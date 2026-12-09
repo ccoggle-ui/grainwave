@@ -10,7 +10,8 @@
 
 default_platform(:android)
 
-PACKAGE_NAME = "org.siloserver.silo"
+# GRAINWAVE-SEAM: fork Play package name; matches the apps' applicationId.
+PACKAGE_NAME = "us.beaconops.grainwave"
 BUNDLES = %w[
   androidApp/build/outputs/bundle/release/androidApp-release.aab
   androidTvApp/build/outputs/bundle/release/androidTvApp-release.aab

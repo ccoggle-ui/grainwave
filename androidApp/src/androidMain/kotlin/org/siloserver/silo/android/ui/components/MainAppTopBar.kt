@@ -104,14 +104,17 @@ fun MainAppTopBar(
 @Composable
 fun SiloWordmark(
     modifier: Modifier = Modifier,
-    width: Dp = 72.dp,
+    // GRAINWAVE-SEAM: Grainwave wordmark aspect (202:48 = 4.21:1)
+    width: Dp = 136.dp,
 ) {
     androidx.compose.foundation.Image(
-        painter = painterResource(id = R.drawable.silo_wordmark),
+        // GRAINWAVE-SEAM: Replace Silo wordmark with Grainwave lockup
+        painter = painterResource(id = R.drawable.grainwave_wordmark),
         contentDescription = stringResource(CommonR.string.app_name),
         contentScale = ContentScale.Fit,
         modifier = modifier
             .width(width)
-            .height(width * 0.52f),
+            // GRAINWAVE-SEAM: Match Grainwave wordmark aspect ratio
+            .height(width * (48f / 202f)),
     )
 }

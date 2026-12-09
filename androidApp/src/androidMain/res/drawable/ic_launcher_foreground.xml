@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Grainwave monogram: stylised wheat-stalk and play-triangle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#E0A526"
+        android:pathData="M51.5,76.8 C34.5,73.5 29.5,52.0 43.5,30.2 C34.8,50.5 38.8,69.5 52.5,73.6 C53.6,74.4 53.0,76.8 51.5,76.8 Z" />
+    <path
+        android:fillColor="#E0A526"
+        android:pathData="M42.91,31.62 C43.77,27.21 47.03,24.84 51.49,25.38 C50.63,29.79 47.37,32.16 42.91,31.62 Z" />
+    <path
+        android:fillColor="#E0A526"
+        android:pathData="M37.7,38.83 C33.49,37.73 31.44,34.44 32.3,30.17 C36.51,31.27 38.56,34.56 37.7,38.83 Z" />
+    <path
+        android:fillColor="#E0A526"
+        android:pathData="M41.61,39.45 C43.17,35.63 46.5,34.15 50.39,35.55 C48.83,39.37 45.5,40.85 41.61,39.45 Z" />
+    <path
+        android:fillColor="#E0A526"
+        android:pathData="M32.01,51.95 C28.11,49.82 26.88,46.06 28.79,42.05 C32.69,44.18 33.92,47.94 32.01,51.95 Z" />
+    <path
+        android:fillColor="#E0A526"
+        android:pathData="M31.97,65.2 C28.94,62.2 28.81,58.4 31.63,55.2 C34.66,58.2 34.79,62.0 31.97,65.2 Z" />
+    <path
+        android:fillColor="#E0A526"
+        android:pathData="M50.5,43.0 Q50.5,39.0 54.04,40.86 L75.46,52.14 Q79.0,54.0 75.46,55.86 L54.04,67.14 Q50.5,69.0 50.5,65.0 Z" />
+</vector>

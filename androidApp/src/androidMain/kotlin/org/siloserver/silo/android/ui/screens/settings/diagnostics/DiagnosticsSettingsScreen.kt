@@ -29,7 +29,7 @@ import java.text.DateFormat
 import java.util.Date
 import org.koin.compose.viewmodel.koinViewModel
 import org.siloserver.silo.android.ui.components.SiloTopBar
-import org.siloserver.silo.android.ui.screens.settings.SILO_PRIVACY_POLICY_URL
+import org.siloserver.silo.android.ui.screens.settings.GRAINWAVE_PRIVACY_POLICY_URL
 import org.siloserver.silo.android.ui.screens.settings.SettingsDestructiveRow
 import org.siloserver.silo.android.ui.screens.settings.SettingsIndexedDropdownRow
 import org.siloserver.silo.android.ui.screens.settings.SettingsNavigationRow
@@ -175,7 +175,7 @@ internal fun DiagnosticsSettingsContent(
                 // choice is made (Settings → About links it too).
                 SettingsNavigationRow(
                     label = stringResource(CommonR.string.settings_about_privacyPolicy),
-                    onClick = { uriHandler.openUri(SILO_PRIVACY_POLICY_URL) },
+                    onClick = { uriHandler.openUri(GRAINWAVE_PRIVACY_POLICY_URL) },
                 )
             }
         }

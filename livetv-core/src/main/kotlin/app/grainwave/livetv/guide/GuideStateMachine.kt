@@ -1,0 +1,790 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Portions adapted from JellyLive (owner-authored, relicensed by the author).
+package app.grainwave.livetv.guide
+
+import app.grainwave.livetv.api.GuideProgrammeDto
+import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.repository.ChannelGroupIds
+import app.grainwave.livetv.repository.ChannelGroupView
+import app.grainwave.livetv.repository.ChannelsError
+import app.grainwave.livetv.repository.ChannelsRefreshResult
+import app.grainwave.livetv.repository.ChannelsState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Step size for guide window alignment and 30-minute timeline ticks. */
+const val GUIDE_TIME_STEP_MS: Long = 30L * 60L * 1_000L
+
+/** Default visible guide span rendered by the grid and header (3 hours = six 30-minute ticks). */
+const val DEFAULT_GUIDE_WINDOW_DURATION_MS: Long = GUIDE_WINDOW_HOURS * 3_600_000L
+
+/** Horizontal prefetch radius around the focused time window (±2 three-hour windows). */
+const val GUIDE_HORIZONTAL_WINDOW_RADIUS: Int = 2
+
+/** Vertical prefetch radius around the focused channel row (±30 rows). */
+const val GUIDE_VERTICAL_PREFETCH_ROWS: Int = 30
+
+private const val HOUR_MS: Long = 3_600_000L
+private const val GUIDE_WINDOW_SPAN_MS: Long = GUIDE_WINDOW_HOURS * HOUR_MS
+
+/** Aligns [epochMs] down to the nearest 30-minute UTC boundary. */
+fun alignToThirtyMinutesUtcMs(epochMs: Long): Long {
+    val remainder = epochMs % GUIDE_TIME_STEP_MS
+    return if (remainder < 0L) epochMs - remainder - GUIDE_TIME_STEP_MS else epochMs - remainder
+}
+
+/** Error reported when loading guide programme windows fails with no cached fallback. */
+data class GuideLoadError(
+    val status: Int,
+    val code: String,
+)
+
+/**
+ * UI state shared by the TV and phone guides: groups, the visible channel rows, the time window,
+ * the focused cell and preview target, and load flags.
+ */
+data class GuideUiState(
+    val groups: List<ChannelGroupView> = emptyList(),
+    val selectedGroupId: String = ChannelGroupIds.ALL,
+    val channels: List<LiveChannelEntity> = emptyList(),
+    val favoriteIds: Set<String> = emptySet(),
+    val windowStartUtcMs: Long = 0L,
+    val windowDurationMs: Long = DEFAULT_GUIDE_WINDOW_DURATION_MS,
+    val programmesByChannel: Map<Int, List<GuideProgrammeDto>> = emptyMap(),
+    val focusedPosition: GuideFocus = GuideFocus(row = 0, column = 0),
+    val focusedChannel: LiveChannelEntity? = null,
+    val focusedProgramme: GuideProgrammeDto? = null,
+    val previewChannel: LiveChannelEntity? = null,
+    val previewProgramme: GuideProgrammeDto? = null,
+    val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
+    val isCatalogStale: Boolean = false,
+    val isGuideStale: Boolean = false,
+    val error: ChannelsError? = null,
+    val guideError: GuideLoadError? = null,
+) {
+    /** The active [ChannelGroupView], or `null` before the catalog loads. */
+    val selectedGroup: ChannelGroupView?
+        get() = groups.firstOrNull { it.id == selectedGroupId }
+
+    /** Exclusive UTC end timestamp of the visible guide window. */
+    val windowEndUtcMs: Long
+        get() = windowStartUtcMs + windowDurationMs
+
+    /** True once at least one channel is available to render. */
+    val readyForFirstPaint: Boolean
+        get() = channels.isNotEmpty()
+
+    /** Chronological programmes cached for [channel], or empty when none are loaded. */
+    fun programmesFor(channel: LiveChannelEntity): List<GuideProgrammeDto> {
+        val numericId = channel.channelId.toIntOrNull() ?: return emptyList()
+        return programmesByChannel[numericId].orEmpty()
+    }
+
+    /** True when [channelId] is in the caller's favorites. */
+    fun isFavorite(channelId: String): Boolean = channelId in favoriteIds
+}
+
+/**
+ * The channel catalog and favorites the guide reads and writes.
+ *
+ * [ChannelRepository] implements it. The interface exists so [GuideStateMachine] can be driven
+ * by an in-memory fake in JVM tests.
+ */
+interface GuideChannelSource {
+    /** Catalog snapshots: groups, channels, favorites and load flags. */
+    val state: Flow<ChannelsState>
+
+    /** Replaces the caller's favorites with [channelIds]; false when the gateway rejected it. */
+    suspend fun setFavorites(channelIds: List<String>): Boolean
+
+    /** Revalidates the channel catalog against the gateway. */
+    suspend fun refresh(): ChannelsRefreshResult
+}
+
+/**
+ * Receives the platform-specific one-shot requests the state machine cannot perform itself:
+ * tuning a channel, saving a reminder, and opening the channel actions menu.
+ */
+interface GuideEffectSink {
+    /** Tune [channelId]; [displayNumber], [channelName] and [logoUrl] are for the player's banner. */
+    fun tuneChannel(channelId: Int, channelName: String, displayNumber: String, logoUrl: String?)
+
+    /** Save a reminder for [programme] on [channelId]. */
+    fun requestReminder(channelId: String, channelName: String, programme: GuideProgrammeDto)
+
+    /** Open the channel actions menu for [channelId]; [programme] is the cell under the long press. */
+    fun showChannelActions(channelId: String, programme: GuideProgrammeDto?)
+}
+
+/**
+ * Platform-neutral guide state machine: the channel rows of the selected group, the aligned guide
+ * window, focus and preview targets, favorites, and the windowed prefetch.
+ *
+ * Owns no Android types. The host supplies [scope] (a ViewModel scope on TV, a composition scope
+ * or a ViewModel on the phone), the [effects] sink, and the guide cache and loader. Every public
+ * method is a direct user intent; [close] stops the focus scheduler and the in-flight window load.
+ */
+class GuideStateMachine(
+    private val scope: CoroutineScope,
+    private val channelRepository: GuideChannelSource,
+    private val guideWindowCache: GuideWindowCache,
+    private val guideWindowLoader: GuideWindowLoader,
+    private val clockMs: () -> Long = System::currentTimeMillis,
+    focusDebounceMs: Long = GuideFocusScheduler.DEFAULT_DEBOUNCE_MS,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val effects: GuideEffectSink,
+) {
+    private val _state = MutableStateFlow(
+        GuideUiState(
+            windowStartUtcMs = alignToThirtyMinutesUtcMs(clockMs()),
+        ),
+    )
+
+    /** Observable guide state for guide screens, group rail, header, preview, and OSD. */
+    val state: StateFlow<GuideUiState> = _state.asStateFlow()
+
+    /*
+     * The channel flow, window shifts, and settled-focus prefetch run on separate coroutines,
+     * so shared coordination state is volatile and rebuildProgrammes() is synchronized to avoid
+     * pairing one group's rows with another group's channel list.
+     */
+    @Volatile
+    private var latestChannelsState: ChannelsState = ChannelsState()
+
+    @Volatile
+    private var lastLoadedGroupId: String? = null
+
+    @Volatile
+    private var lastLoadedChannelIds: List<String> = emptyList()
+
+    @Volatile
+    private var lastWindowStartUtcMs: Long = _state.value.windowStartUtcMs
+
+    private var windowLoadJob: Job? = null
+
+    /**
+     * True once a user move or the initial now move has placed focus. The initial now move runs only before
+     * that, so it never overrides a position the user chose. A merge may re-index the focused column, so
+     * this flag is used instead of the column being 0.
+     */
+    @Volatile
+    private var focusPlaced: Boolean = false
+
+    private val focusScheduler = GuideFocusScheduler(
+        scope = scope,
+        debounceMs = focusDebounceMs,
+    ) { position ->
+        ensureWindowsForFocus(
+            position = position,
+            anchorTimeMs = focusAnchorTimeMs(_state.value),
+            forceRefresh = false,
+        )
+    }
+
+    init {
+        scope.launch {
+            channelRepository.state.collect { channelsState ->
+                onChannelsChanged(channelsState)
+            }
+        }
+    }
+
+    /** The epoch clock the guide reads for "now"; the screen re-reads it as its ticker advances. */
+    val nowUtcMs: Long
+        get() = clockMs()
+
+    /** Clears the preview target. Emits no effect; the preview pane then has nothing to show. */
+    fun clearPreview() {
+        _state.update { it.copy(previewChannel = null, previewProgramme = null) }
+    }
+
+    /**
+     * Emits [GuideEffectSink.showChannelActions] for a long press on [channel] at [programme]
+     * (null on an empty cell).
+     */
+    fun onLongPress(channel: LiveChannelEntity, programme: GuideProgrammeDto?) {
+        effects.showChannelActions(channelId = channel.channelId, programme = programme)
+    }
+
+    /**
+     * The full custom channel order to send to `/me/channel-order`, which replaces every position.
+     *
+     * Walks the gateway groups in group order and puts [editedIds] in place of the edited group's
+     * segment; every other group keeps its current order, so saving one group cannot drop another's.
+     */
+    fun fullCustomOrder(editedGroupId: String, editedIds: List<String>): List<String> =
+        latestChannelsState.groups
+            .filter { !it.isVirtual }
+            .flatMap { group ->
+                if (group.id == editedGroupId) editedIds else group.channels.map { it.channelId }
+            }
+
+    /**
+     * Switches the active channel group, resets focus to `(0, 0)`, updates visible channel rows
+     * immediately, and triggers guide window loading for the new group.
+     */
+    fun selectGroup(groupId: String) {
+        val current = _state.value
+        if (groupId == current.selectedGroupId) return
+        val catalog = latestChannelsState
+        if (catalog.groups.isNotEmpty() && catalog.group(groupId) == null) return
+
+        val nextChannels = catalog.channelsForGroup(groupId)
+        val resetPosition = GuideFocus(row = 0, column = 0)
+        val mergedProgrammes = mergeCachedProgrammes(nextChannels)
+        val nextChannel = nextChannels.firstOrNull()
+        val nextProgramme = resolveProgrammeForCell(
+            channel = nextChannel,
+            column = 0,
+            programmesByChannel = mergedProgrammes,
+            windowStartUtcMs = current.windowStartUtcMs,
+        )
+
+        _state.update { state ->
+            state.copy(
+                selectedGroupId = groupId,
+                channels = nextChannels,
+                programmesByChannel = mergedProgrammes,
+                focusedPosition = resetPosition,
+                focusedChannel = nextChannel,
+                focusedProgramme = nextProgramme,
+                previewChannel = nextChannel,
+                previewProgramme = nextProgramme,
+                guideError = null,
+            )
+        }
+
+        lastLoadedGroupId = groupId
+        lastLoadedChannelIds = nextChannels.map { it.channelId }
+        lastWindowStartUtcMs = current.windowStartUtcMs
+        reloadWindows(position = resetPosition, anchorTimeMs = current.windowStartUtcMs, forceRefresh = false)
+    }
+
+    /** Shifts the visible guide window by [deltaMs], aligned down to 30 minutes, and loads windows. */
+    fun shiftWindow(deltaMs: Long) {
+        setWindowStart(_state.value.windowStartUtcMs + deltaMs)
+    }
+
+    /** Moves the visible guide window start to [startUtcMs] (aligned to 30 minutes) and loads windows. */
+    fun setWindowStart(startUtcMs: Long) {
+        val alignedStart = alignToThirtyMinutesUtcMs(startUtcMs)
+        val current = _state.value
+        if (alignedStart == current.windowStartUtcMs) return
+
+        val nextProgramme = resolveProgrammeAtTime(
+            channel = current.focusedChannel,
+            targetMs = alignedStart,
+            programmesByChannel = current.programmesByChannel,
+        ) ?: current.focusedProgramme
+
+        _state.update { state ->
+            state.copy(
+                windowStartUtcMs = alignedStart,
+                focusedProgramme = nextProgramme,
+                previewProgramme = nextProgramme,
+            )
+        }
+        lastWindowStartUtcMs = alignedStart
+        reloadWindows(position = current.focusedPosition, anchorTimeMs = alignedStart, forceRefresh = false)
+    }
+
+    /** Aligns the guide window back to the current 30-minute slot and loads windows. */
+    fun jumpToNow() {
+        setWindowStart(clockMs())
+    }
+
+    /**
+     * Moves grid focus to `(row, column)`, updates the focused channel/programme, and schedules
+     * debounced prefetch through [GuideFocusScheduler].
+     */
+    fun moveFocus(row: Int, column: Int) {
+        focusPlaced = true
+        val current = _state.value
+        val clampedRow = if (current.channels.isEmpty()) 0 else row.coerceIn(0, current.channels.lastIndex)
+        val clampedCol = column.coerceAtLeast(0)
+        val nextPosition = GuideFocus(row = clampedRow, column = clampedCol)
+        val channel = current.channels.getOrNull(clampedRow)
+        val programme = resolveProgrammeForCell(
+            channel = channel,
+            column = clampedCol,
+            programmesByChannel = current.programmesByChannel,
+            windowStartUtcMs = current.windowStartUtcMs,
+        )
+        _state.update { state ->
+            state.copy(
+                focusedPosition = nextPosition,
+                focusedChannel = channel,
+                focusedProgramme = programme,
+                previewChannel = channel,
+                previewProgramme = programme,
+            )
+        }
+        focusScheduler.onFocus(nextPosition)
+    }
+
+    /**
+     * Focuses the programme airing at [nowMs] on channel [row], for the initial focus of a fresh guide.
+     *
+     * The column is read from this machine's own list and applied under the lock [rebuildProgrammes] takes,
+     * so a window merge cannot insert a programme between the read and the move and leave focus on a
+     * neighbour. Does nothing once focus has been placed. Returns the column focused, or null when nothing
+     * was focused. Emits no effect.
+     */
+    @Synchronized
+    fun focusAiringProgramme(row: Int, nowMs: Long): Int? {
+        if (focusPlaced) return null
+        val current = _state.value
+        val channel = current.channels.getOrNull(row) ?: return null
+        val programmes = current.programmesFor(channel)
+        val column = programmes.indexOfFirst { programme ->
+            val start = parseGuideInstantMs(programme.start) ?: return@indexOfFirst false
+            val end = parseGuideInstantMs(programme.end) ?: return@indexOfFirst false
+            nowMs in start until end
+        }
+        if (column < 0) return null
+        val programme = programmes[column]
+        val position = GuideFocus(row = row, column = column)
+        _state.update { state ->
+            state.copy(
+                focusedPosition = position,
+                focusedChannel = channel,
+                focusedProgramme = programme,
+                previewChannel = channel,
+                previewProgramme = programme,
+            )
+        }
+        focusPlaced = true
+        focusScheduler.onFocus(position)
+        val start = parseGuideInstantMs(programme.start)
+        val end = parseGuideInstantMs(programme.end)
+        val windowStart = _state.value.windowStartUtcMs
+        val windowEnd = _state.value.windowEndUtcMs
+        if (start != null && end != null && (end <= windowStart || start >= windowEnd)) {
+            setWindowStart(alignToThirtyMinutesUtcMs(start))
+        }
+        return column
+    }
+
+    /** Moves focus to the row matching [channelId] (used when returning from fullscreen player). */
+    fun focusChannelById(channelId: String) {
+        val index = _state.value.channels.indexOfFirst { it.channelId == channelId }
+        if (index >= 0) {
+            moveFocus(row = index, column = 0)
+        }
+    }
+
+    /**
+     * Records focus on an explicit [programme] cell at `(row, column)` and feeds [GuideFocusScheduler].
+     */
+    fun focusProgramme(row: Int, column: Int, programme: GuideProgrammeDto?) {
+        focusPlaced = true
+        val current = _state.value
+        val clampedRow = if (current.channels.isEmpty()) 0 else row.coerceIn(0, current.channels.lastIndex)
+        val clampedCol = column.coerceAtLeast(0)
+        val nextPosition = GuideFocus(row = clampedRow, column = clampedCol)
+        val channel = current.channels.getOrNull(clampedRow)
+        val resolved = programme ?: resolveProgrammeForCell(
+            channel = channel,
+            column = clampedCol,
+            programmesByChannel = current.programmesByChannel,
+            windowStartUtcMs = current.windowStartUtcMs,
+        )
+        _state.update { state ->
+            state.copy(
+                focusedPosition = nextPosition,
+                focusedChannel = channel,
+                focusedProgramme = resolved,
+                previewChannel = channel,
+                previewProgramme = resolved,
+            )
+        }
+        focusScheduler.onFocus(nextPosition)
+    }
+
+    /**
+     * Updates the preview pane target for [channel] and optional [programme]. When [programme] is
+     * `null`, resolves the currently airing programme at [clockMs] if cached.
+     */
+    fun requestPreview(channel: LiveChannelEntity, programme: GuideProgrammeDto? = null) {
+        val current = _state.value
+        val resolved = programme ?: resolveProgrammeAtTime(
+            channel = channel,
+            targetMs = clockMs(),
+            programmesByChannel = current.programmesByChannel,
+        )
+        _state.update { state ->
+            state.copy(
+                previewChannel = channel,
+                previewProgramme = resolved,
+            )
+        }
+    }
+
+    /**
+     * Handles OK/click on [programme] for [channel]: future programmes emit a reminder request,
+     * while airing or empty ("No data") cells tune the channel.
+     */
+    fun activateProgramme(channel: LiveChannelEntity, programme: GuideProgrammeDto?) {
+        if (programme != null && isFutureProgramme(programme, clockMs())) {
+            requestReminder(channel, programme)
+        } else {
+            tuneChannel(channel)
+        }
+    }
+
+    /** Emits a one-shot tune request for [channel]. */
+    fun tuneChannel(channel: LiveChannelEntity) {
+        val numericId = channel.channelId.toIntOrNull() ?: return
+        effects.tuneChannel(
+            channelId = numericId,
+            channelName = channel.name,
+            displayNumber = channel.displayNumber,
+            logoUrl = channel.logoUrl,
+        )
+    }
+
+    /** Emits a one-shot reminder request for [programme] on [channel]. */
+    fun requestReminder(channel: LiveChannelEntity, programme: GuideProgrammeDto) {
+        effects.requestReminder(
+            channelId = channel.channelId,
+            channelName = channel.name,
+            programme = programme,
+        )
+    }
+
+    /** Toggles [channelId] in the caller's `/me/favorites` list. */
+    fun toggleFavorite(channelId: String) {
+        scope.launch(ioDispatcher) {
+            val currentFavorites = latestChannelsState
+                .channelsForGroup(ChannelGroupIds.FAVORITES)
+                .map { it.channelId }
+            val updated = if (channelId in currentFavorites) {
+                currentFavorites.filterNot { it == channelId }
+            } else {
+                currentFavorites + channelId
+            }
+            channelRepository.setFavorites(updated)
+        }
+    }
+
+    /** Revalidates the channel catalog and forces a reload of the focused guide windows. */
+    fun refresh() {
+        _state.update { it.copy(isRefreshing = true) }
+        scope.launch {
+            try {
+                channelRepository.refresh()
+                val current = _state.value
+                reloadWindows(
+                    position = current.focusedPosition,
+                    anchorTimeMs = current.windowStartUtcMs,
+                    forceRefresh = true,
+                )
+            } finally {
+                _state.update { it.copy(isRefreshing = false) }
+            }
+        }
+    }
+
+    /** Stops the focus scheduler and the in-flight window load. Call when the host leaves. */
+    fun close() {
+        focusScheduler.cancel()
+        windowLoadJob?.cancel()
+    }
+
+    private fun onChannelsChanged(channelsState: ChannelsState) {
+        latestChannelsState = channelsState
+        val current = _state.value
+        val effectiveGroupId = when {
+            channelsState.groups.isEmpty() -> current.selectedGroupId
+            channelsState.group(current.selectedGroupId) != null -> current.selectedGroupId
+            channelsState.group(ChannelGroupIds.ALL) != null -> ChannelGroupIds.ALL
+            else -> channelsState.groups.first().id
+        }
+        val visibleChannels = channelsState.channelsForGroup(effectiveGroupId)
+        val clampedRow = if (visibleChannels.isEmpty()) 0 else current.focusedPosition.row.coerceIn(0, visibleChannels.lastIndex)
+        val nextPosition = current.focusedPosition.copy(row = clampedRow)
+        val mergedProgrammes = mergeCachedProgrammes(visibleChannels)
+        val focusedChannel = visibleChannels.getOrNull(clampedRow)
+        val focusedProgramme = resolveProgrammeForCell(
+            channel = focusedChannel,
+            column = nextPosition.column,
+            programmesByChannel = mergedProgrammes,
+            windowStartUtcMs = current.windowStartUtcMs,
+        )
+        val previewChannel = current.previewChannel?.let { prev ->
+            visibleChannels.firstOrNull { it.channelId == prev.channelId }
+        } ?: focusedChannel
+        val previewProgramme = current.previewProgramme?.takeIf {
+            previewChannel?.channelId == current.previewChannel?.channelId
+        } ?: focusedProgramme
+
+        _state.update { state ->
+            state.copy(
+                groups = channelsState.groups,
+                selectedGroupId = effectiveGroupId,
+                channels = visibleChannels,
+                favoriteIds = channelsState.favoriteIds,
+                programmesByChannel = mergedProgrammes,
+                focusedPosition = nextPosition,
+                focusedChannel = focusedChannel,
+                focusedProgramme = focusedProgramme,
+                previewChannel = previewChannel,
+                previewProgramme = previewProgramme,
+                isLoading = channelsState.isLoading && visibleChannels.isEmpty(),
+                isRefreshing = channelsState.isLoading && visibleChannels.isNotEmpty(),
+                isCatalogStale = channelsState.stale,
+                error = channelsState.error,
+            )
+        }
+
+        val nextIds = visibleChannels.map { it.channelId }
+        val channelsChanged = effectiveGroupId != lastLoadedGroupId || nextIds != lastLoadedChannelIds
+        if (visibleChannels.isNotEmpty() && channelsChanged) {
+            lastLoadedGroupId = effectiveGroupId
+            lastLoadedChannelIds = nextIds
+            lastWindowStartUtcMs = current.windowStartUtcMs
+            reloadWindows(position = nextPosition, anchorTimeMs = current.windowStartUtcMs, forceRefresh = false)
+        }
+    }
+
+    private fun reloadWindows(
+        position: GuideFocus,
+        anchorTimeMs: Long,
+        forceRefresh: Boolean,
+    ) {
+        windowLoadJob?.cancel()
+        windowLoadJob = scope.launch {
+            ensureWindowsForFocus(
+                position = position,
+                anchorTimeMs = anchorTimeMs,
+                forceRefresh = forceRefresh,
+            )
+        }
+    }
+
+    /**
+     * Loads the focused block and time window first, then prefetches ±2 horizontal 3-hour windows
+     * and ±30 vertical rows in parallel. Called both on initial/group/window changes and from
+     * [GuideFocusScheduler] (`collectLatest`), so a new focus cancels any in-flight prefetch.
+     */
+    private suspend fun ensureWindowsForFocus(
+        position: GuideFocus,
+        anchorTimeMs: Long,
+        forceRefresh: Boolean,
+    ) {
+        val channels = _state.value.channels
+        if (channels.isEmpty()) return
+
+        val clampedRow = position.row.coerceIn(0, channels.lastIndex)
+        val rowBlocks = rowBlocksForFocus(channels, clampedRow)
+        if (rowBlocks.isEmpty()) return
+
+        val centerStart = guideWindowStartUtcMs(anchorTimeMs)
+        val windowStarts = horizontalWindowStarts(centerStart)
+        val focusedBlock = rowBlocks.first()
+
+        try {
+            loadWindow(startUtcMs = centerStart, channelIds = focusedBlock, forceRefresh = forceRefresh, reportCenterError = true)
+            coroutineScope {
+                for (block in rowBlocks.drop(1)) {
+                    launch {
+                        loadWindow(startUtcMs = centerStart, channelIds = block, forceRefresh = forceRefresh, reportCenterError = false)
+                    }
+                }
+                for (windowStart in windowStarts.drop(1)) {
+                    for (block in rowBlocks) {
+                        launch {
+                            loadWindow(startUtcMs = windowStart, channelIds = block, forceRefresh = forceRefresh, reportCenterError = false)
+                        }
+                    }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A failed prefetch must not kill the focus scheduler's collector.
+        }
+    }
+
+    private suspend fun loadWindow(
+        startUtcMs: Long,
+        channelIds: List<Int>,
+        forceRefresh: Boolean,
+        reportCenterError: Boolean,
+    ) {
+        if (channelIds.isEmpty()) return
+        val key = GuideWindowCache.Key.of(startUtcMs, channelIds)
+        if (!forceRefresh && guideWindowCache.get(key) != null) {
+            rebuildProgrammes(stale = null)
+            return
+        }
+
+        when (val result = guideWindowLoader.window(startUtcMs, channelIds, forceRefresh = forceRefresh)) {
+            is GuideWindowLoad.Loaded -> {
+                _state.update { it.copy(guideError = null) }
+                rebuildProgrammes(stale = result.stale)
+            }
+
+            is GuideWindowLoad.Failed -> {
+                if (reportCenterError) {
+                    _state.update {
+                        it.copy(guideError = GuideLoadError(status = result.status, code = result.code))
+                    }
+                }
+            }
+        }
+    }
+
+    @Synchronized
+    private fun rebuildProgrammes(stale: Boolean?) {
+        val current = _state.value
+        val channels = current.channels
+        if (channels.isEmpty()) {
+            _state.update {
+                it.copy(
+                    programmesByChannel = emptyMap(),
+                    isGuideStale = stale ?: false,
+                )
+            }
+            return
+        }
+
+        val merged = mergeCachedProgrammes(channels)
+        val focusedChannel = current.channels.getOrNull(current.focusedPosition.row)
+        val focusedColumn = focusedChannel?.channelId?.toIntOrNull()?.let { channelId ->
+            remapFocusColumn(
+                previous = current.programmesByChannel[channelId].orEmpty(),
+                column = current.focusedPosition.column,
+                merged = merged[channelId].orEmpty(),
+            )
+        } ?: current.focusedPosition.column
+        val focusedProgramme = resolveProgrammeForCell(
+            channel = focusedChannel,
+            column = focusedColumn,
+            programmesByChannel = merged,
+            windowStartUtcMs = current.windowStartUtcMs,
+        )
+        val previewChannel = current.previewChannel ?: focusedChannel
+        val previewProgramme = current.previewProgramme ?: focusedProgramme
+
+        _state.update { state ->
+            state.copy(
+                programmesByChannel = merged,
+                focusedPosition = state.focusedPosition.copy(column = focusedColumn),
+                focusedChannel = focusedChannel,
+                focusedProgramme = focusedProgramme,
+                previewChannel = previewChannel,
+                previewProgramme = previewProgramme,
+                isGuideStale = stale ?: state.isGuideStale,
+            )
+        }
+    }
+
+    private fun mergeCachedProgrammes(channels: List<LiveChannelEntity>): Map<Int, List<GuideProgrammeDto>> {
+        val visibleIds = channels.mapNotNullTo(HashSet()) { it.channelId.toIntOrNull() }
+        if (visibleIds.isEmpty()) return emptyMap()
+        // Iterate newest-first so fresher windows win in mergeGuideWindows(putIfAbsent).
+        val slices = guideWindowCache.snapshot().asReversed().mapNotNull { (_, entry) ->
+            val filtered = entry.programmesByChannelId.filterKeys { it in visibleIds }
+            if (filtered.isEmpty()) null else GuideWindowSlice(entry.startUtcMs, entry.endUtcMs, filtered)
+        }
+        return mergeGuideWindows(slices)
+    }
+
+    private fun rowBlocksForFocus(
+        channels: List<LiveChannelEntity>,
+        focusedRow: Int,
+    ): List<List<Int>> {
+        val blockSize = GUIDE_MAX_CHANNELS_PER_REQUEST
+        val minRow = (focusedRow - GUIDE_VERTICAL_PREFETCH_ROWS).coerceAtLeast(0)
+        val maxRow = (focusedRow + GUIDE_VERTICAL_PREFETCH_ROWS).coerceAtMost(channels.lastIndex)
+        val focusedBlockStart = (focusedRow / blockSize) * blockSize
+        val minBlockStart = (minRow / blockSize) * blockSize
+        val maxBlockStart = (maxRow / blockSize) * blockSize
+
+        val blockStarts = buildList {
+            add(focusedBlockStart)
+            var start = minBlockStart
+            while (start <= maxBlockStart) {
+                if (start != focusedBlockStart) add(start)
+                start += blockSize
+            }
+        }
+        return blockStarts.mapNotNull { start ->
+            val end = minOf(start + blockSize, channels.size)
+            channels.subList(start, end).mapNotNull { it.channelId.toIntOrNull() }.takeIf { it.isNotEmpty() }
+        }
+    }
+
+    private fun horizontalWindowStarts(centerStartUtcMs: Long): List<Long> =
+        listOf(0, 1, -1, 2, -2)
+            .filter { kotlin.math.abs(it) <= GUIDE_HORIZONTAL_WINDOW_RADIUS }
+            .map { offset -> centerStartUtcMs + offset * GUIDE_WINDOW_SPAN_MS }
+
+    private fun focusAnchorTimeMs(state: GuideUiState): Long {
+        val startMs = state.focusedProgramme?.let { parseGuideInstantMs(it.start) }
+        return startMs ?: state.windowStartUtcMs
+    }
+
+    private fun resolveProgrammeForCell(
+        channel: LiveChannelEntity?,
+        column: Int,
+        programmesByChannel: Map<Int, List<GuideProgrammeDto>>,
+        windowStartUtcMs: Long,
+    ): GuideProgrammeDto? {
+        val channelId = channel?.channelId?.toIntOrNull() ?: return null
+        val programmes = programmesByChannel[channelId] ?: return null
+        if (programmes.isEmpty()) return null
+        if (column == 0) {
+            return resolveProgrammeAtTime(channel, windowStartUtcMs, programmesByChannel) ?: programmes.firstOrNull()
+        }
+        return programmes.getOrNull(column)
+    }
+
+    private fun resolveProgrammeAtTime(
+        channel: LiveChannelEntity?,
+        targetMs: Long,
+        programmesByChannel: Map<Int, List<GuideProgrammeDto>>,
+    ): GuideProgrammeDto? {
+        val channelId = channel?.channelId?.toIntOrNull() ?: return null
+        val programmes = programmesByChannel[channelId].orEmpty()
+        if (programmes.isEmpty()) return null
+        return programmes.firstOrNull { programme ->
+            val start = parseGuideInstantMs(programme.start) ?: return@firstOrNull false
+            val end = parseGuideInstantMs(programme.end) ?: return@firstOrNull false
+            targetMs in start until end
+        }
+    }
+
+    private fun isFutureProgramme(programme: GuideProgrammeDto, nowMs: Long): Boolean {
+        val startMs = parseGuideInstantMs(programme.start) ?: return false
+        return startMs > nowMs
+    }
+}
+
+/**
+ * The focus column after a window merge. The column indexes a channel's chronological programme list,
+ * and a merge that adds an earlier programme shifts every later index, so the stored column would name
+ * the neighbour of the cell the user is on. This returns the new index of the programme that [column]
+ * showed in [previous], matched by id. It keeps [column] when that programme is not in [merged].
+ */
+internal fun remapFocusColumn(
+    previous: List<GuideProgrammeDto>,
+    column: Int,
+    merged: List<GuideProgrammeDto>,
+): Int {
+    val shown = previous.getOrNull(column) ?: return column
+    val index = merged.indexOfFirst { it.id == shown.id }
+    return if (index >= 0) index else column
+}

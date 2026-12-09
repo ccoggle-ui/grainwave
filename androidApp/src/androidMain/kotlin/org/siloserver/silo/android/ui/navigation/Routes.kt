@@ -160,6 +160,8 @@ sealed class Route(val route: String) {
     data object Libraries : Route("libraries")
     data object Recommendations : Route("recommendations")
     data object Inbox : Route("inbox")
+    // GRAINWAVE-SEAM: live tv
+    data object LiveTv : Route("live_tv")
 
     // --- Requests ---
     data object Requests : Route("requests")

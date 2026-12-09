@@ -471,6 +471,9 @@ class MainActivity : ComponentActivity() {
         )
         val notificationRoute = notification?.first
         val contentRoute = contentDeepLinkRouteOrNull(intent?.dataString)
+        // GRAINWAVE-SEAM: live tv — `grainwave://livetv/tune/{channelId}`; the Live TV root reads the channel id itself.
+        val liveTvRoute = app.grainwave.livetv.phone.liveTvTuneChannelId(intent?.dataString) // GRAINWAVE-SEAM: live tv
+            ?.let { Route.LiveTv.route }
         val inviteRoute = inviteClaimRouteOrNull(intent?.dataString)
         // A Watch Party invitation (silo://watch-party). Ignored while Watch
         // Party is turned off (D1). The join token stays in memory in
@@ -480,7 +483,7 @@ class MainActivity : ComponentActivity() {
             ?.takeIf { get<WatchPartyExperiment>(WatchPartyExperiment::class.java).enabled.value }
         val partyRoute = partyLink?.let(::watchPartyInviteRoute)
 
-        val route = notificationRoute ?: contentRoute ?: deviceRoute ?: inviteRoute ?: partyRoute ?: return
+        val route = notificationRoute ?: contentRoute ?: liveTvRoute ?: deviceRoute ?: inviteRoute ?: partyRoute ?: return // GRAINWAVE-SEAM: live tv
         if (route == consumedExternalRoute) return
 
         val scope = when {

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phone guide strings. The livetv_phone_ prefix keeps them clear of the other phone Live TV resources. -->
+    <string name="livetv_phone_tab_guide">Guide</string>
+    <string name="livetv_phone_tab_sports">Sports</string>
+    <string name="livetv_phone_tab_recordings">Recordings</string>
+    <string name="livetv_phone_tab_multi_view">Multi-view</string>
+    <string name="livetv_phone_group_favorites">Favorites</string>
+    <string name="livetv_phone_group_all">All</string>
+    <string name="livetv_phone_grid_show">Show EPG grid</string>
+    <string name="livetv_phone_list_show">Show channel list</string>
+    <string name="livetv_phone_grid_earlier">Earlier</string>
+    <string name="livetv_phone_grid_now">Now</string>
+    <string name="livetv_phone_grid_later">Later</string>
+    <string name="livetv_phone_now">Now: %1$s</string>
+    <string name="livetv_phone_next">Next: %1$s</string>
+    <string name="livetv_phone_no_data">No data</string>
+    <string name="livetv_phone_loading">Loading channels</string>
+    <string name="livetv_phone_error">Channels could not be loaded. Pull down to try again.</string>
+    <string name="livetv_phone_empty_group">No channels in this group</string>
+    <string name="livetv_phone_action_favorite_add">Add to favorites</string>
+    <string name="livetv_phone_action_favorite_remove">Remove from favorites</string>
+    <string name="livetv_phone_action_reminder">Set reminder</string>
+    <string name="livetv_phone_action_close">Close</string>
+    <string name="livetv_phone_reminder_saved">Reminder set</string>
+    <string name="livetv_phone_reminder_failed">Reminder could not be saved</string>
+    <!-- Phone search, channel order, reminders list and Live TV settings. -->
+    <string name="livetv_phone_back">Back</string>
+    <string name="livetv_phone_menu_search">Search</string>
+    <string name="livetv_phone_menu_more">More</string>
+    <string name="livetv_phone_menu_order">Channel order</string>
+    <string name="livetv_phone_menu_reminders">Reminders</string>
+    <string name="livetv_phone_menu_settings">Live TV settings</string>
+    <string name="livetv_phone_search_hint">Search channels and programmes</string>
+    <string name="livetv_phone_search_channels">Channels</string>
+    <string name="livetv_phone_search_programmes">Programmes</string>
+    <string name="livetv_phone_search_idle">Type a channel or programme name.</string>
+    <string name="livetv_phone_search_searching">Searching...</string>
+    <string name="livetv_phone_search_empty">No channels or programmes match that search.</string>
+    <string name="livetv_phone_search_error">Search is unavailable right now. Try again.</string>
+    <string name="livetv_phone_search_time_range">%1$s - %2$s</string>
+    <string name="livetv_phone_search_action_watch">Watch now</string>
+    <string name="livetv_phone_search_action_reminder">Set reminder</string>
+    <string name="livetv_phone_search_action_ended">Ended</string>
+    <string name="livetv_phone_order_title">Channel order</string>
+    <string name="livetv_phone_order_hint">Drag a channel\'s handle to move it. The order saves when you let go.</string>
+    <string name="livetv_phone_order_drag_handle">Drag to reorder</string>
+    <string name="livetv_phone_order_saving">Saving order</string>
+    <string name="livetv_phone_order_rolled_back">Save failed. The previous order was restored.</string>
+    <string name="livetv_phone_reminders_title">Reminders</string>
+    <string name="livetv_phone_reminders_empty">No reminders are set.</string>
+    <string name="livetv_phone_reminders_remove">Remove</string>
+    <string name="livetv_phone_settings_start_buffer">Start buffer</string>
+    <string name="livetv_phone_settings_start_buffer_fast">Fast (1.0 s)</string>
+    <string name="livetv_phone_settings_start_buffer_balanced">Balanced (1.5 s)</string>
+    <string name="livetv_phone_settings_start_buffer_stable">Stable (3.0 s)</string>
+    <string name="livetv_phone_settings_start_buffer_help">Fast starts quickest after a channel change; Stable waits longest for a clean picture. Balanced is the default.</string>
+    <string name="livetv_phone_settings_hide_scores">Hide sports scores</string>
+    <string name="livetv_phone_settings_reminders_lead">Reminder lead time</string>
+    <string name="livetv_phone_settings_reminders_lead_value">%1$d min</string>
+    <string name="livetv_phone_settings_reminders_lead_help">Reminders fire 1, 2 or 5 minutes before a programme starts.</string>
+</resources>

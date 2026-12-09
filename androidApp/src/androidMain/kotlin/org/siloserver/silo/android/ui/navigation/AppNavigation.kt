@@ -1512,6 +1512,8 @@ fun AppNavigation(
         composable(Route.Downloads.route) {
             MainScreen(navController, Tab.Downloads)
         }
+        // GRAINWAVE-SEAM: live tv
+        composable(Route.LiveTv.route) { app.grainwave.livetv.phone.LiveTvPhoneRoot() }
         composable(Route.Inbox.route) {
             InboxScreen(
                 onBackClick = { navController.popBackStack() },

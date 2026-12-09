@@ -159,7 +159,8 @@ class HostedDiagnosticsInstallationManager(
     private val store: HostedDiagnosticsCredentialStore,
     private val api: HostedDiagnosticsApi,
     private val environment: ExitReportEnvironment,
-    private val appId: String = "org.siloserver.silo",
+    // GRAINWAVE-SEAM: required from the caller so no built-in Silo package id can leak here.
+    private val appId: String,
 ) {
     private val mutex = Mutex()
 

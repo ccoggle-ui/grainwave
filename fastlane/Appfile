@@ -5,4 +5,5 @@
 # lanes resolve it from PLAY_SERVICE_ACCOUNT_JSON (CI) or a local key file
 # (see play_json_key_data in the Fastfile).
 
-package_name("org.siloserver.silo")
+# GRAINWAVE-SEAM: fork Play package name; matches the apps' applicationId.
+package_name("us.beaconops.grainwave")

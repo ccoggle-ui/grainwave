@@ -1,0 +1,39 @@
+[
+  {
+    "name": "Emulator",
+    "ip": "192.0.2.20",
+    "adbPort": null,
+    "serial": "emulator-5554",
+    "sshHost": "<ssh-user>@192.0.2.20",
+    "adbPath": "adb",
+    "model": "AOSP TV on x86",
+    "tier": "emulator",
+    "sdk": 34,
+    "abi": "x86",
+    "note": "Headless emulator for functional QA only; results from it never count toward T1-T6"
+  },
+  {
+    "name": "Living Room TV",
+    "ip": "192.0.2.42",
+    "adbPort": 5555,
+    "serial": "192.0.2.42:5555",
+    "model": "Chromecast with Google TV 4K (sabrina)",
+    "tier": "real-4k",
+    "sdk": 34,
+    "abi": "armeabi-v7a",
+    "adbPath": "adb",
+    "note": "4K Android TV device. Wireless-debugging ports are dynamic: use connect.ps1 -Device 'Living Room TV' -AdbPort <port> or -Rediscover if the recorded port changes."
+  },
+  {
+    "name": "Phone",
+    "ip": null,
+    "adbPort": null,
+    "serial": "<usb-serial>",
+    "model": "Android Phone",
+    "tier": "real-phone",
+    "sdk": 35,
+    "abi": "arm64-v8a",
+    "adbPath": "adb",
+    "note": "Phone selected by USB serial (no ip/adbPort needed): used for the phone PiP check. connect.ps1 updates sdk from ro.build.version.sdk on first contact."
+  }
+]

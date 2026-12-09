@@ -73,8 +73,8 @@
     <string name="accounts_remove_title">Αφαίρεση του διακομιστή %1$s;</string>
     <string name="accounts_rename">Μετονομασία</string>
     <string name="accounts_title">Λογαριασμοί</string>
-    <string name="android_settings_appLanguageFooter">Η γλώσσα των μενού και των κουμπιών του Silo για αυτό το προφίλ, σε όλες τις συσκευές. Οι γλώσσες ήχου, υποτίτλων και μεταδεδομένων είναι ξεχωριστές ρυθμίσεις.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">Η γλώσσα των μενού και των κουμπιών του Grainwave για αυτό το προφίλ, σε όλες τις συσκευές. Οι γλώσσες ήχου, υποτίτλων και μεταδεδομένων είναι ξεχωριστές ρυθμίσεις.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Κλείσιμο</string>
     <string name="audiobook_about_title">Πληροφορίες</string>
     <string name="audiobook_bookmarks_add">Σελιδοδείκτης εδώ</string>
@@ -799,12 +799,12 @@
     <string name="diagnostics_availability_storageUnavailableDetail">Οι τοπικές αναφορές παραμένουν σε αυτή τη συσκευή.</string>
     <string name="diagnostics_capture_cancel">Ακύρωση καταγραφής</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">Οι αναφορές περιλαμβάνουν την έκδοση και το build της εφαρμογής Silo, την έκδοση Android, το μοντέλο της συσκευής, λεπτομέρειες της κατάρρευσης και αρχεία καταγραφής διαγνωστικών που ελέγχετε. Ένα ψευδώνυμο διαπιστευτήριο εγκατάστασης δεν συνδέεται με λογαριασμό στον αυτοφιλοξενούμενο διακομιστή σας. Το όνομα χρήστη, το email, το προφίλ, η διεύθυνση του διακομιστή και τα αναγνωριστικά συνεδριών αναπαραγωγής παραλείπονται. Οι αναφορές δεν αποστέλλονται ποτέ αυτόματα και ενδέχεται να διατηρούνται έως %1$d ημέρα.</item>
-        <item quantity="other">Οι αναφορές περιλαμβάνουν την έκδοση και το build της εφαρμογής Silo, την έκδοση Android, το μοντέλο της συσκευής, λεπτομέρειες της κατάρρευσης και αρχεία καταγραφής διαγνωστικών που ελέγχετε. Ένα ψευδώνυμο διαπιστευτήριο εγκατάστασης δεν συνδέεται με λογαριασμό στον αυτοφιλοξενούμενο διακομιστή σας. Το όνομα χρήστη, το email, το προφίλ, η διεύθυνση του διακομιστή και τα αναγνωριστικά συνεδριών αναπαραγωγής παραλείπονται. Οι αναφορές δεν αποστέλλονται ποτέ αυτόματα και ενδέχεται να διατηρούνται έως %1$d ημέρες.</item>
+        <item quantity="one">Οι αναφορές περιλαμβάνουν την έκδοση και το build της εφαρμογής Grainwave, την έκδοση Android, το μοντέλο της συσκευής, λεπτομέρειες της κατάρρευσης και αρχεία καταγραφής διαγνωστικών που ελέγχετε. Ένα ψευδώνυμο διαπιστευτήριο εγκατάστασης δεν συνδέεται με λογαριασμό στον αυτοφιλοξενούμενο διακομιστή σας. Το όνομα χρήστη, το email, το προφίλ, η διεύθυνση του διακομιστή και τα αναγνωριστικά συνεδριών αναπαραγωγής παραλείπονται. Οι αναφορές δεν αποστέλλονται ποτέ αυτόματα και ενδέχεται να διατηρούνται έως %1$d ημέρα.</item>
+        <item quantity="other">Οι αναφορές περιλαμβάνουν την έκδοση και το build της εφαρμογής Grainwave, την έκδοση Android, το μοντέλο της συσκευής, λεπτομέρειες της κατάρρευσης και αρχεία καταγραφής διαγνωστικών που ελέγχετε. Ένα ψευδώνυμο διαπιστευτήριο εγκατάστασης δεν συνδέεται με λογαριασμό στον αυτοφιλοξενούμενο διακομιστή σας. Το όνομα χρήστη, το email, το προφίλ, η διεύθυνση του διακομιστή και τα αναγνωριστικά συνεδριών αναπαραγωγής παραλείπονται. Οι αναφορές δεν αποστέλλονται ποτέ αυτόματα και ενδέχεται να διατηρούνται έως %1$d ημέρες.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">Οι αναφορές περιλαμβάνουν την έκδοση και το build της εφαρμογής Silo, την έκδοση Android, το μοντέλο της συσκευής, λεπτομέρειες της κατάρρευσης και αρχεία καταγραφής διαγνωστικών που ελέγχετε. Ένα ψευδώνυμο διαπιστευτήριο εγκατάστασης δεν συνδέεται με λογαριασμό στον αυτοφιλοξενούμενο διακομιστή σας. Το όνομα χρήστη, το email, το προφίλ, η διεύθυνση του διακομιστή και τα αναγνωριστικά συνεδριών αναπαραγωγής παραλείπονται. Οι αναφορές δεν αποστέλλονται ποτέ αυτόματα και ενδέχεται να διατηρούνται έως %1$d ημέρα. Πλήρης πολιτική: %2$s</item>
-        <item quantity="other">Οι αναφορές περιλαμβάνουν την έκδοση και το build της εφαρμογής Silo, την έκδοση Android, το μοντέλο της συσκευής, λεπτομέρειες της κατάρρευσης και αρχεία καταγραφής διαγνωστικών που ελέγχετε. Ένα ψευδώνυμο διαπιστευτήριο εγκατάστασης δεν συνδέεται με λογαριασμό στον αυτοφιλοξενούμενο διακομιστή σας. Το όνομα χρήστη, το email, το προφίλ, η διεύθυνση του διακομιστή και τα αναγνωριστικά συνεδριών αναπαραγωγής παραλείπονται. Οι αναφορές δεν αποστέλλονται ποτέ αυτόματα και ενδέχεται να διατηρούνται έως %1$d ημέρες. Πλήρης πολιτική: %2$s</item>
+        <item quantity="one">Οι αναφορές περιλαμβάνουν την έκδοση και το build της εφαρμογής Grainwave, την έκδοση Android, το μοντέλο της συσκευής, λεπτομέρειες της κατάρρευσης και αρχεία καταγραφής διαγνωστικών που ελέγχετε. Ένα ψευδώνυμο διαπιστευτήριο εγκατάστασης δεν συνδέεται με λογαριασμό στον αυτοφιλοξενούμενο διακομιστή σας. Το όνομα χρήστη, το email, το προφίλ, η διεύθυνση του διακομιστή και τα αναγνωριστικά συνεδριών αναπαραγωγής παραλείπονται. Οι αναφορές δεν αποστέλλονται ποτέ αυτόματα και ενδέχεται να διατηρούνται έως %1$d ημέρα. Πλήρης πολιτική: %2$s</item>
+        <item quantity="other">Οι αναφορές περιλαμβάνουν την έκδοση και το build της εφαρμογής Grainwave, την έκδοση Android, το μοντέλο της συσκευής, λεπτομέρειες της κατάρρευσης και αρχεία καταγραφής διαγνωστικών που ελέγχετε. Ένα ψευδώνυμο διαπιστευτήριο εγκατάστασης δεν συνδέεται με λογαριασμό στον αυτοφιλοξενούμενο διακομιστή σας. Το όνομα χρήστη, το email, το προφίλ, η διεύθυνση του διακομιστή και τα αναγνωριστικά συνεδριών αναπαραγωγής παραλείπονται. Οι αναφορές δεν αποστέλλονται ποτέ αυτόματα και ενδέχεται να διατηρούνται έως %1$d ημέρες. Πλήρης πολιτική: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">Η καταγραφή εκτελείται. Προκαλέστε ξανά το πρόβλημα και, στη συνέχεια, διακόψτε την για έλεγχο.</string>
     <string name="diagnostics_capture_selfHostedFooter">Η συγκατάθεση για τις αναφορές κατάρρευσης συνδέεται με αυτόν τον λογαριασμό διακομιστή. Η καταγραφή εντοπισμού σφαλμάτων είναι ρύθμιση αυτής της συσκευής.</string>
@@ -825,7 +825,7 @@
     <string name="diagnostics_privacyPolicy_scan">Σαρώστε αυτόν τον κωδικό με το τηλέφωνό σας ή πληκτρολογήστε την παρακάτω διεύθυνση για να διαβάσετε ολόκληρη την πολιτική.</string>
     <string name="diagnostics_privacyPolicy_title">Πολιτική απορρήτου</string>
     <string name="diagnostics_prompt_dontSend">Χωρίς αποστολή</string>
-    <string name="diagnostics_prompt_privacyNotice">Η αναφορά περιλαμβάνει την έκδοση και το build της εφαρμογής Silo, την έκδοση Android, το μοντέλο της συσκευής, λεπτομέρειες της κατάρρευσης και αρχεία καταγραφής διαγνωστικών. Το ψευδώνυμο διαπιστευτήριό της δεν συνδέεται με λογαριασμό στον αυτοφιλοξενούμενο διακομιστή σας. Το όνομα χρήστη, το email, το προφίλ, η διεύθυνση του διακομιστή και τα αναγνωριστικά συνεδριών αναπαραγωγής παραλείπονται. Δεν αποστέλλεται ποτέ αυτόματα και ενδέχεται να διατηρηθεί έως 30 ημέρες.</string>
+    <string name="diagnostics_prompt_privacyNotice">Η αναφορά περιλαμβάνει την έκδοση και το build της εφαρμογής Grainwave, την έκδοση Android, το μοντέλο της συσκευής, λεπτομέρειες της κατάρρευσης και αρχεία καταγραφής διαγνωστικών. Το ψευδώνυμο διαπιστευτήριό της δεν συνδέεται με λογαριασμό στον αυτοφιλοξενούμενο διακομιστή σας. Το όνομα χρήστη, το email, το προφίλ, η διεύθυνση του διακομιστή και τα αναγνωριστικά συνεδριών αναπαραγωγής παραλείπονται. Δεν αποστέλλεται ποτέ αυτόματα και ενδέχεται να διατηρηθεί έως 30 ημέρες.</string>
     <string name="diagnostics_prompt_ready_crash">Μια αναφορά κατάρρευσης είναι έτοιμη. Ελέγξτε την πριν αποφασίσετε αν θα τη στείλετε.</string>
     <string name="diagnostics_prompt_ready_manual">Μια χειροκίνητη αναφορά είναι έτοιμη. Ελέγξτε την πριν αποφασίσετε αν θα τη στείλετε.</string>
     <string name="diagnostics_prompt_ready_notResponding">Μια αναφορά μη απόκρισης είναι έτοιμη. Ελέγξτε την πριν αποφασίσετε αν θα τη στείλετε.</string>
@@ -835,7 +835,7 @@
         <item quantity="other">%1$d αναφορές διαγνωστικών είναι έτοιμες. Ελέγξτε τις πριν αποφασίσετε αν θα τις στείλετε.</item>
     </plurals>
     <string name="diagnostics_prompt_review">Έλεγχος</string>
-    <string name="diagnostics_prompt_title">Το Silo αντιμετώπισε πρόβλημα</string>
+    <string name="diagnostics_prompt_title">Το Grainwave αντιμετώπισε πρόβλημα</string>
     <string name="diagnostics_report_accountScoped">Σε επίπεδο λογαριασμού</string>
     <string name="diagnostics_report_archiveEntries">Περιεχόμενα αρχείου</string>
     <string name="diagnostics_report_archiveEntriesHeader">ΠΕΡΙΕΧΟΜΕΝΑ ΑΡΧΕΙΟΥ</string>
@@ -1531,7 +1531,7 @@
     <string name="notifications_age_hours">%1$d ώ.</string>
     <string name="notifications_age_minutes">%1$d λ.</string>
     <string name="notifications_age_now">τώρα</string>
-    <string name="notifications_channel_description">Ιδιωτικές ειδοποιήσεις του Silo</string>
+    <string name="notifications_channel_description">Ιδιωτικές ειδοποιήσεις του Grainwave</string>
     <string name="notifications_channel_name">Ειδοποιήσεις</string>
     <string name="notifications_error_catchUpIncomplete">Η ανάκτηση των ειδοποιήσεων που χάσατε δεν ολοκληρώθηκε. Επιλέξτε «Νέα προσπάθεια» για να συνεχίσετε.</string>
     <string name="notifications_error_checkpoint">Δεν ήταν δυνατή η αποθήκευση της προόδου ανάκτησης των ειδοποιήσεων. Επιλέξτε «Νέα προσπάθεια» για να συνεχίσετε.</string>
@@ -1547,10 +1547,10 @@
     <string name="notifications_inbox_markAllRead">Σήμανση όλων ως αναγνωσμένων</string>
     <string name="notifications_inbox_title">Ειδοποιήσεις</string>
     <string name="notifications_inbox_tvTitle">Τα εισερχόμενά σας</string>
-    <string name="notifications_push_episodeBody">Ανοίξτε το Silo για να το παρακολουθήσετε.</string>
-    <string name="notifications_push_genericBody">Ανοίξτε το Silo για να δείτε τις ειδοποιήσεις.</string>
-    <string name="notifications_push_genericTitle">Ειδοποίηση του Silo</string>
-    <string name="notifications_push_otherBody">Ανοίξτε το Silo για να τη δείτε.</string>
+    <string name="notifications_push_episodeBody">Ανοίξτε το Grainwave για να το παρακολουθήσετε.</string>
+    <string name="notifications_push_genericBody">Ανοίξτε το Grainwave για να δείτε τις ειδοποιήσεις.</string>
+    <string name="notifications_push_genericTitle">Ειδοποίηση του Grainwave</string>
+    <string name="notifications_push_otherBody">Ανοίξτε το Grainwave για να τη δείτε.</string>
     <string name="notifications_push_requestBody">Ο τίτλος που ζητήσατε είναι έτοιμος.</string>
     <string name="notifications_push_watchlistBody">Από τη λίστα παρακολούθησής σας.</string>
     <string name="notifications_type_generic">Ειδοποίηση</string>
@@ -2049,7 +2049,7 @@
     <string name="player_subtitleSync_actionNote">Ευθυγραμμίζει τον χρονισμό με τον ήχο για όλους όσοι παρακολουθούν.</string>
     <string name="player_subtitleSync_actionNoteExternal">Ευθυγραμμίζει τον χρονισμό με τον ήχο για όλους. Το ίδιο το αρχείο δεν αλλάζει.</string>
     <string name="player_subtitleSync_failureGeneric">Ο συγχρονισμός απέτυχε. Δοκιμάστε ξανά.</string>
-    <string name="player_subtitleSync_failureNoAudio">Αυτό το βίντεο δεν έχει ήχο που μπορεί να διαβάσει το Silo.</string>
+    <string name="player_subtitleSync_failureNoAudio">Αυτό το βίντεο δεν έχει ήχο που μπορεί να διαβάσει το Grainwave.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">Οι υπότιτλοι άλλαξαν κατά τον συγχρονισμό. Δοκιμάστε ξανά.</string>
     <string name="player_subtitleSync_failureUnavailable">Ο διακομιστής είναι απασχολημένος. Δοκιμάστε ξανά σε λίγα λεπτά.</string>
     <string name="player_subtitleSync_forbiddenServer">Αυτός ο διακομιστής δεν επιτρέπει την αλλαγή του χρονισμού των υποτίτλων.</string>
@@ -2308,7 +2308,7 @@
     <string name="profiles_manage">Διαχείριση</string>
     <string name="profiles_pinProtected">Προστασία με PIN</string>
     <string name="profiles_quality_auto">Αυτόματα</string>
-    <string name="profiles_rememberOffer_body">Το Silo μπορεί να παραλείπει την οθόνη «Ποιος βλέπει;» και να ανοίγει αυτό το προφίλ κατά την εκκίνηση σε αυτή την τηλεόραση. Μπορείτε να το αλλάξετε αργότερα στις Ρυθμίσεις &gt; Γενικά &gt; Επιλογή προφίλ.</string>
+    <string name="profiles_rememberOffer_body">Το Grainwave μπορεί να παραλείπει την οθόνη «Ποιος βλέπει;» και να ανοίγει αυτό το προφίλ κατά την εκκίνηση σε αυτή την τηλεόραση. Μπορείτε να το αλλάξετε αργότερα στις Ρυθμίσεις &gt; Γενικά &gt; Επιλογή προφίλ.</string>
     <string name="profiles_signedInAs">Έχετε συνδεθεί ως %1$s</string>
     <string name="profiles_subtitleMode_always">Πάντα</string>
     <string name="profiles_subtitleMode_default">Προεπιλογή</string>
@@ -2399,7 +2399,7 @@
     <string name="reader_sync_settingsLoadFailed">Οι ρυθμίσεις ανάγνωσης είναι τοπικές. Δεν ήταν δυνατή η φόρτωση των ρυθμίσεων του διακομιστή.</string>
     <string name="reader_sync_settingsNotLoaded">Οι ρυθμίσεις ανάγνωσης είναι τοπικές. Ανοίξτε ξανά το πρόγραμμα ανάγνωσης για να φορτωθούν οι ρυθμίσεις του διακομιστή.</string>
     <string name="reader_sync_settingsSavedLocally">Οι ρυθμίσεις ανάγνωσης αποθηκεύτηκαν τοπικά. Ανοίξτε ξανά το πρόγραμμα ανάγνωσης πριν από νέα προσπάθεια συγχρονισμού με τον διακομιστή.</string>
-    <string name="remote_battery_message">Επιτρέψτε στο Silo να εκτελείται χωρίς περιορισμούς μπαταρίας, ώστε ο τηλεχειρισμός να παραμένει συνδεδεμένος αφού βγείτε από την εφαρμογή. Στη «Βελτιστοποίηση μπαταρίας», επιλέξτε το Silo και ορίστε το σε «Χωρίς βελτιστοποίηση».</string>
+    <string name="remote_battery_message">Επιτρέψτε στο Grainwave να εκτελείται χωρίς περιορισμούς μπαταρίας, ώστε ο τηλεχειρισμός να παραμένει συνδεδεμένος αφού βγείτε από την εφαρμογή. Στη «Βελτιστοποίηση μπαταρίας», επιλέξτε το Grainwave και ορίστε το σε «Χωρίς βελτιστοποίηση».</string>
     <string name="remote_battery_notNow">Όχι τώρα</string>
     <string name="remote_battery_settings">Ρυθμίσεις μπαταρίας</string>
     <string name="remote_battery_title">Διατήρηση σύνδεσης τηλεχειρισμού</string>
@@ -2579,7 +2579,7 @@
     <string name="search_filter_series">Σειρές</string>
     <string name="search_filter_video">Βίντεο</string>
     <string name="search_filterSelected">%1$s, επιλέχθηκε</string>
-    <string name="search_initial">Αναζήτηση στο Silo</string>
+    <string name="search_initial">Αναζήτηση στο Grainwave</string>
     <string name="search_initialBodyPhone">Βρείτε ταινίες, σειρές, βιβλία, ήχο και πρόσωπα.</string>
     <string name="search_initialBodyVoice">Βρείτε ταινίες, σειρές, βιβλία, ήχο και πρόσωπα. Πατήστε το μικρόφωνο για φωνητική αναζήτηση.</string>
     <string name="search_library">Αναζήτηση στη βιβλιοθήκη σας</string>
@@ -2615,10 +2615,10 @@
     <string name="search_updateFailed">Δεν ήταν δυνατή η ενημέρωση των αποτελεσμάτων</string>
     <string name="search_voice">Φωνητική αναζήτηση</string>
     <string name="search_voiceDialogTitleTv">Φωνητική αναζήτηση</string>
-    <string name="search_voiceMicPermissionTv">Επιτρέψτε την πρόσβαση στο μικρόφωνο για το Silo στις Ρυθμίσεις, για να χρησιμοποιήσετε τη φωνητική αναζήτηση.</string>
+    <string name="search_voiceMicPermissionTv">Επιτρέψτε την πρόσβαση στο μικρόφωνο για το Grainwave στις Ρυθμίσεις, για να χρησιμοποιήσετε τη φωνητική αναζήτηση.</string>
     <string name="search_voiceNetworkErrorTv">Δεν ήταν δυνατή η σύνδεση με τη φωνητική αναζήτηση. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.</string>
     <string name="search_voiceNoMatchTv">Δεν ακούστηκε κάποιος τίτλος. Κλείστε το παράθυρο και δοκιμάστε ξανά.</string>
-    <string name="search_voicePrompt">Αναζήτηση στο Silo</string>
+    <string name="search_voicePrompt">Αναζήτηση στο Grainwave</string>
     <string name="search_voicePromptTv">Πείτε έναν τίτλο</string>
     <string name="search_voiceServiceMicDeniedTv">Η υπηρεσία φωνής δεν μπόρεσε να αποκτήσει πρόσβαση στο μικρόφωνο. Ελέγξτε την πρόσβαση στο μικρόφωνο στις ρυθμίσεις της συσκευής και δοκιμάστε ξανά.</string>
     <string name="search_voiceStartFailedTv">Δεν ήταν δυνατή η έναρξη της φωνητικής αναζήτησης. Κλείστε το παράθυρο και δοκιμάστε ξανά.</string>
@@ -2631,7 +2631,7 @@
     </plurals>
     <string name="servers_accounts_blurb">Οι διακομιστές και οι λογαριασμοί που είναι συνδεδεμένοι σε αυτούς σε αυτήν την τηλεόραση.</string>
     <string name="servers_accounts_footer">Η αποσύνδεση από έναν λογαριασμό τον αφαιρεί μαζί με τις ρυθμίσεις του από αυτήν την τηλεόραση. Ο διακομιστής του παραμένει αποθηκευμένος.</string>
-    <string name="servers_remove_failedToast">Το Silo δεν μπόρεσε να αφαιρέσει τον αποθηκευμένο διακομιστή. Δοκιμάστε ξανά.</string>
+    <string name="servers_remove_failedToast">Το Grainwave δεν μπόρεσε να αφαιρέσει τον αποθηκευμένο διακομιστή. Δοκιμάστε ξανά.</string>
     <string name="servers_remove_optionDetail">Αποσυνδέει όλους τους λογαριασμούς αυτού του διακομιστή και τον αφαιρεί από αυτήν την τηλεόραση.</string>
     <string name="servers_rename_message">Αντικαταστήστε το όνομα που ορίζει ο διακομιστής με ένα όνομα μόνο για αυτήν τη συσκευή.</string>
     <string name="servers_rename_name">Όνομα</string>
@@ -2665,7 +2665,7 @@
     <string name="settings_blurb_subtitles">Γλώσσα, συμπεριφορά και εμφάνιση στην οθόνη.</string>
     <string name="settings_bufferingQuality_always">Αυτόματα</string>
     <string name="settings_bufferingQuality_ask">Πρώτα ερώτηση</string>
-    <string name="settings_bufferingQuality_description">Τι κάνει το Silo στην ποιότητα «Αυτόματα» όταν η αναπαραγωγή σταματά συνεχώς για προσωρινή αποθήκευση. Το Silo ρωτά πάντα πριν μειώσει μια ποιότητα που επιλέξατε.</string>
+    <string name="settings_bufferingQuality_description">Τι κάνει το Grainwave στην ποιότητα «Αυτόματα» όταν η αναπαραγωγή σταματά συνεχώς για προσωρινή αποθήκευση. Το Grainwave ρωτά πάντα πριν μειώσει μια ποιότητα που επιλέξατε.</string>
     <string name="settings_bufferingQuality_never">Ποτέ</string>
     <string name="settings_bufferingQuality_title">Μείωση ποιότητας κατά την προσωρινή αποθήκευση</string>
     <string name="settings_cards_footer">Το μέγεθος αφίσας συγχρονίζεται με άλλες τηλεοράσεις σε αυτό το προφίλ, εκτός αν είναι ενεργή η επιλογή «Μόνο αυτή η συσκευή».</string>
@@ -2751,7 +2751,7 @@
     <string name="settings_downloads_title">Λήψεις</string>
     <string name="settings_downloads_used">Σε χρήση</string>
     <string name="settings_downloads_wifiOnly">Λήψη μόνο μέσω Wi-Fi</string>
-    <string name="settings_episodes_footer">Η επιλογή «Επιστροφή κατά τη συνέχιση» σας μεταφέρει λίγο πίσω όταν επιστρέφετε σε ένα στοιχείο που έχετε δει εν μέρει. Η επιλογή «Ερώτηση συνέχειας παρακολούθησης» ορίζει πόσα επεισόδια αναπαράγονται συνεχόμενα πριν το Silo ρωτήσει αν παρακολουθείτε ακόμη.</string>
+    <string name="settings_episodes_footer">Η επιλογή «Επιστροφή κατά τη συνέχιση» σας μεταφέρει λίγο πίσω όταν επιστρέφετε σε ένα στοιχείο που έχετε δει εν μέρει. Η επιλογή «Ερώτηση συνέχειας παρακολούθησης» ορίζει πόσα επεισόδια αναπαράγονται συνεχόμενα πριν το Grainwave ρωτήσει αν παρακολουθείτε ακόμη.</string>
     <string name="settings_experimental_showAudiobooks">Εμφάνιση ηχητικών βιβλίων</string>
     <string name="settings_experimental_title">Πειραματικές λειτουργίες</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2764,7 +2764,7 @@
     <string name="settings_homeSections_empty">Η Αρχική δεν έχει ακόμη γραμμές με περιεχόμενο για ταξινόμηση.</string>
     <string name="settings_homeSections_hide">Απόκρυψη της γραμμής %1$s</string>
     <string name="settings_homeSections_hint">Επιλέξτε ποιες γραμμές εμφανίζονται στην Αρχική.</string>
-    <string name="settings_homeSections_loadFailed">Το Silo δεν μπόρεσε να ανανεώσει τις γραμμές της Αρχικής. Δοκιμάστε ξανά όταν ο διακομιστής είναι προσβάσιμος.</string>
+    <string name="settings_homeSections_loadFailed">Το Grainwave δεν μπόρεσε να ανανεώσει τις γραμμές της Αρχικής. Δοκιμάστε ξανά όταν ο διακομιστής είναι προσβάσιμος.</string>
     <string name="settings_homeSections_loading">Φόρτωση ενοτήτων της Αρχικής…</string>
     <string name="settings_homeSections_moveEarlier">Μετακίνηση της γραμμής %1$s πιο πάνω</string>
     <string name="settings_homeSections_moveFooter">Χρησιμοποιήστε τα κουμπιά βέλους για να μετακινήσετε τις γραμμές. Η νέα σειρά αποθηκεύεται αμέσως.</string>
@@ -2797,7 +2797,7 @@
     <string name="settings_nextUp_title">Εμφάνιση επόμενων επεισοδίων</string>
     <string name="settings_noLimit">Χωρίς όριο</string>
     <string name="settings_notifications_inApp">Ειδοποιήσεις εντός εφαρμογής</string>
-    <string name="settings_notifications_inAppFooter">Εμφάνιση ειδοποιήσεων μέσα στο Silo καθώς έρχονται νέες κυκλοφορίες.</string>
+    <string name="settings_notifications_inAppFooter">Εμφάνιση ειδοποιήσεων μέσα στο Grainwave καθώς έρχονται νέες κυκλοφορίες.</string>
     <string name="settings_notifications_nextUpFooter">Η επιλογή «Επόμενα επεισόδια» σας ενημερώνει όταν ένα νέο επεισόδιο γίνεται το επόμενο προς παρακολούθηση σε μια σειρά που ακολουθείτε. Για τους τίτλους που ζητήσατε ή προσθέσατε στη λίστα παρακολούθησής σας, λαμβάνετε ειδοποίηση όταν γίνουν διαθέσιμοι.</string>
     <string name="settings_notifications_title">Ειδοποιήσεις</string>
     <string name="settings_notifications_topics">Ειδοποιήσεις για</string>
@@ -2818,15 +2818,15 @@
     <string name="settings_playback_pictureInPicture">Εικόνα σε εικόνα</string>
     <string name="settings_profile">Αλλαγή προφίλ</string>
     <string name="settings_profileLaunch_afterOneHour">Μετά από 1 ώρα</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Εμφάνιση της οθόνης «Ποιος παρακολουθεί;» όταν δεν έχετε χρησιμοποιήσει το Silo για 1 ώρα.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Εμφάνιση της οθόνης «Ποιος παρακολουθεί;» όταν δεν έχετε χρησιμοποιήσει το Grainwave για 1 ώρα.</string>
     <string name="settings_profileLaunch_afterTwelveHours">Μετά από 12 ώρες</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Εμφάνιση της οθόνης «Ποιος παρακολουθεί;» όταν δεν έχετε χρησιμοποιήσει το Silo για 12 ώρες.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Εμφάνιση της οθόνης «Ποιος παρακολουθεί;» όταν δεν έχετε χρησιμοποιήσει το Grainwave για 12 ώρες.</string>
     <string name="settings_profileLaunch_askEveryLaunch">Κάθε φορά</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Εμφάνιση της οθόνης «Ποιος παρακολουθεί;» κάθε φορά που επιστρέφετε στο Silo.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Εμφάνιση της οθόνης «Ποιος παρακολουθεί;» κάθε φορά που επιστρέφετε στο Grainwave.</string>
     <string name="settings_profileLaunch_automatic">Αυτόματα</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">Χρήση του τελευταίου προφίλ που επιλέχθηκε σε αυτή τη συσκευή Android TV. Ένα προστατευμένο προφίλ μπορεί να ανοίξει ξανά χωρίς να ζητηθεί το PIN του.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">Χρήση του τελευταίου προφίλ που επιλέχθηκε σε αυτή τη συσκευή. Ένα προστατευμένο προφίλ μπορεί να ανοίξει ξανά χωρίς να ζητηθεί το PIN του.</string>
-    <string name="settings_profileSelection_footer">Επιλέξτε πότε θα ρωτά το Silo ποιος παρακολουθεί. Αυτό ισχύει μόνο για αυτή τη συσκευή.</string>
+    <string name="settings_profileSelection_footer">Επιλέξτε πότε θα ρωτά το Grainwave ποιος παρακολουθεί. Αυτό ισχύει μόνο για αυτή τη συσκευή.</string>
     <string name="settings_profileSettings_confirmMessage">Αυτό αφαιρεί τις ρυθμίσεις που άλλαξαν σε αυτή τη συσκευή. Οι ρυθμίσεις που ισχύουν μόνο για αυτή τη συσκευή επανέρχονται στις προεπιλογές τους.</string>
     <string name="settings_profileSettings_confirmTitle">Χρήση των ρυθμίσεων του προφίλ σας σε αυτή τη συσκευή;</string>
     <string name="settings_profileSettings_footer">Επιστροφή στις ρυθμίσεις αναπαραγωγής του προφίλ σας σε αυτή τη συσκευή. Οι ρυθμίσεις που ισχύουν μόνο για αυτή τη συσκευή επανέρχονται στις προεπιλογές τους.</string>
@@ -2974,7 +2974,7 @@
     <string name="settings_spoilers_saveFailed">Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων αποφυγής αποκαλύψεων: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">Δεν ήταν δυνατή η αποθήκευση της ρύθμισης.</string>
     <string name="settings_stillWatching_title">Ερώτηση συνέχειας παρακολούθησης</string>
-    <string name="settings_streaming_footer">%1$s Η επιλογή «Αναγκαστική διέλευση HDR» επιτρέπει την αναπαραγωγή HDR όταν αυτή η τηλεόραση δεν αναφέρει υποστήριξη. Δεν αναγκάζει την έξοδο HDMI σε HDR. Το Android μπορεί και πάλι να μετατρέψει την εικόνα σε SDR. Ενεργοποιήστε την μόνο αν έχετε επιβεβαιώσει ότι η τηλεόρασή σας υποστηρίζει τη μορφή της πηγής. Οι μη υποστηριζόμενες μορφές μπορεί να προκαλέσουν μαύρη οθόνη ή λανθασμένα χρώματα. Η επιλογή «Πραγματικές μαύρες μπάρες» εμποδίζει το Silo να σχεδιάζει τις μπάρες γύρω από την εικόνα κατά την αναπαραγωγή. Δοκιμάστε την αν οι μπάρες φαίνονται γκρι σε HDR ή Dolby Vision και απενεργοποιήστε την ξανά αν γίνουν πιο ανοιχτόχρωμες ή εμφανίσουν μια λεπτή γραμμή.</string>
+    <string name="settings_streaming_footer">%1$s Η επιλογή «Αναγκαστική διέλευση HDR» επιτρέπει την αναπαραγωγή HDR όταν αυτή η τηλεόραση δεν αναφέρει υποστήριξη. Δεν αναγκάζει την έξοδο HDMI σε HDR. Το Android μπορεί και πάλι να μετατρέψει την εικόνα σε SDR. Ενεργοποιήστε την μόνο αν έχετε επιβεβαιώσει ότι η τηλεόρασή σας υποστηρίζει τη μορφή της πηγής. Οι μη υποστηριζόμενες μορφές μπορεί να προκαλέσουν μαύρη οθόνη ή λανθασμένα χρώματα. Η επιλογή «Πραγματικές μαύρες μπάρες» εμποδίζει το Grainwave να σχεδιάζει τις μπάρες γύρω από την εικόνα κατά την αναπαραγωγή. Δοκιμάστε την αν οι μπάρες φαίνονται γκρι σε HDR ή Dolby Vision και απενεργοποιήστε την ξανά αν γίνουν πιο ανοιχτόχρωμες ή εμφανίσουν μια λεπτή γραμμή.</string>
     <string name="settings_subtitles">Υπότιτλοι</string>
     <string name="settings_subtitles_appearance">Εμφάνιση</string>
     <string name="settings_subtitles_appearance_followsDevice">Οι υπότιτλοι ακολουθούν το στιλ υποτίτλων αυτής της συσκευής από τις ρυθμίσεις προσβασιμότητας του Android.</string>
@@ -3064,7 +3064,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">Θόλωση εικόνων επεισοδίων που δεν έχετε δει</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">Απόκρυψη της περιγραφής ενός επεισοδίου μέχρι να αρχίσετε να το παρακολουθείτε.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Απόκρυψη περιγραφών επεισοδίων που δεν έχετε δει</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Εναλλακτική γλώσσα που προτιμά το Silo για τίτλους, περιγραφές και εικόνες.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Εναλλακτική γλώσσα που προτιμά το Grainwave για τίτλους, περιγραφές και εικόνες.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Γλώσσα μεταδεδομένων</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">Προεπιλογή βιβλιοθήκης</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Προτιμώμενη γλώσσα μεταδεδομένων για στοιχεία με συγκεκριμένες πρωτότυπες γλώσσες.</string>
@@ -3091,7 +3091,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Συντομεύσεις πλοήγησης</string>
     <string name="settingsManifest_nav_show_audiobooks_description">Εμφάνιση της ενότητας ηχητικών βιβλίων στην πλοήγηση.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Εμφάνιση ηχητικών βιβλίων</string>
-    <string name="settingsManifest_playback_audio_language_description">Επιλέξτε ποια γλώσσα ομιλίας θα προτιμά πρώτα το Silo.</string>
+    <string name="settingsManifest_playback_audio_language_description">Επιλέξτε ποια γλώσσα ομιλίας θα προτιμά πρώτα το Grainwave.</string>
     <string name="settingsManifest_playback_audio_language_label">Προτιμώμενη γλώσσα ήχου</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Καμία προτίμηση</string>
     <string name="settingsManifest_playback_auto_play_next_description">Αυτόματη συνέχιση στο επόμενο επεισόδιο.</string>
@@ -3100,11 +3100,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Προεπισκόπηση επόμενου επεισοδίου</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">Αυτόματη παράλειψη των τίτλων τέλους όταν είναι διαθέσιμη η παράλειψη.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Αυτόματη παράλειψη τίτλων τέλους</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Αυτόματη παράλειψη των εισαγωγών όταν το Silo μπορεί να τις εντοπίσει.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Αυτόματη παράλειψη των εισαγωγών όταν το Grainwave μπορεί να τις εντοπίσει.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Αυτόματη παράλειψη εισαγωγών</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Αυτόματη παράλειψη των ανακεφαλαιώσεων «Στα προηγούμενα» όταν το Silo μπορεί να τις εντοπίσει.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Αυτόματη παράλειψη των ανακεφαλαιώσεων «Στα προηγούμενα» όταν το Grainwave μπορεί να τις εντοπίσει.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Αυτόματη παράλειψη ανακεφαλαιώσεων</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Τι κάνει το Silo με την ποιότητα «Αυτόματα» όταν η αναπαραγωγή σταματά συνεχώς για προσωρινή αποθήκευση. Το Silo ρωτά πάντα πριν μειώσει μια ποιότητα που επιλέξατε.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Τι κάνει το Grainwave με την ποιότητα «Αυτόματα» όταν η αναπαραγωγή σταματά συνεχώς για προσωρινή αποθήκευση. Το Grainwave ρωτά πάντα πριν μειώσει μια ποιότητα που επιλέξατε.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Μείωση ποιότητας κατά την προσωρινή αποθήκευση</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Αυτόματα</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Ερώτηση πρώτα</string>
@@ -3118,16 +3118,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Αυτόματα</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Τι κάνει το Silo όταν ξεκινά μια εισαγωγή: την αφήνει, εμφανίζει το κουμπί «Παράλειψη εισαγωγής» ή την παραλείπει και προσφέρει αναίρεση.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Τι κάνει το Grainwave όταν ξεκινά μια εισαγωγή: την αφήνει, εμφανίζει το κουμπί «Παράλειψη εισαγωγής» ή την παραλείπει και προσφέρει αναίρεση.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Παράλειψη εισαγωγών</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Αυτόματη παράλειψη</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Ερώτηση για παράλειψη</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Ποτέ</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Όριο στο εύρος ζώνης που μπορεί να χρησιμοποιεί η αναπαραγωγή. Χωρίς όριο, το Silo επιλέγει με βάση την επιλεγμένη ανάλυση.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Όριο στο εύρος ζώνης που μπορεί να χρησιμοποιεί η αναπαραγωγή. Χωρίς όριο, το Grainwave επιλέγει με βάση την επιλεγμένη ανάλυση.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Μέγιστος ρυθμός bit</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">Πόσο πριν από το τέλος ενός επεισοδίου εμφανίζεται η ειδοποίηση για το επόμενο επεισόδιο.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Ειδοποίηση για το επόμενο επεισόδιο</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Επιλέξτε την ποιότητα που θα προτιμά το Silo.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Επιλέξτε την ποιότητα που θα προτιμά το Grainwave.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Προτιμώμενη ποιότητα</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3143,10 +3143,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">Εμφάνιση πηγής δείκτη</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">Πώς εμφανίζονται οι υπότιτλοι κατά την αναπαραγωγή.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Εμφάνιση υποτίτλων</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Επιλέξτε ποια γλώσσα υποτίτλων θα προτιμά πρώτα το Silo.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Επιλέξτε ποια γλώσσα υποτίτλων θα προτιμά πρώτα το Grainwave.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Προτιμώμενη γλώσσα υποτίτλων</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Καμία</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Πότε θα ενεργοποιεί το Silo τους υπότιτλους.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Πότε θα ενεργοποιεί το Grainwave τους υπότιτλους.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Υπότιτλοι</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Πάντα ενεργό</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Αυτόματα</string>
@@ -3183,7 +3183,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Προσανατολισμός οθόνης</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Οριζόντιος</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Ελεύθερη περιστροφή</string>
-    <string name="settingsManifest_player_passout_threshold_description">Πόσα επεισόδια αναπαράγονται αυτόματα πριν το Silo σας ρωτήσει αν συνεχίζετε να παρακολουθείτε. Με 0 δεν ρωτά ποτέ.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Πόσα επεισόδια αναπαράγονται αυτόματα πριν το Grainwave σας ρωτήσει αν συνεχίζετε να παρακολουθείτε. Με 0 δεν ρωτά ποτέ.</string>
     <string name="settingsManifest_player_passout_threshold_label">Ερώτηση συνέχισης παρακολούθησης</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">Συνέχιση της αναπαραγωγής σε αιωρούμενο παράθυρο όταν φεύγετε από το πρόγραμμα αναπαραγωγής.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Εικόνα εντός εικόνας</string>
@@ -3227,7 +3227,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Όλα</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Ηχητικά βιβλία</string>
     <string name="settingsManifest_search_media_scope_option_video">Ταινίες και σειρές</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Χρήση του στυλ υποτίτλων του λειτουργικού συστήματος αντί για εκείνο του Silo.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Χρήση του στυλ υποτίτλων του λειτουργικού συστήματος αντί για εκείνο του Grainwave.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Αντιστοίχιση με τις ρυθμίσεις υποτίτλων της συσκευής</string>
     <string name="settingsManifest_ui_app_language_description">Η γλώσσα των μενού, των κουμπιών και των μηνυμάτων της εφαρμογής. Είναι ξεχωριστή από τις γλώσσες ήχου, υποτίτλων και μεταδεδομένων.</string>
     <string name="settingsManifest_ui_app_language_label">Γλώσσα εφαρμογής</string>
@@ -3279,7 +3279,7 @@
     <string name="settingsManifest_ui_text_weight_label">Πάχος κειμένου</string>
     <string name="settingsManifest_ui_text_weight_option_default">Προεπιλογή</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Εντονότερο</string>
-    <string name="settingsManifest_ui_theme_description">Χρωματικό θέμα για τη διεπαφή του Silo.</string>
+    <string name="settingsManifest_ui_theme_description">Χρωματικό θέμα για τη διεπαφή του Grainwave.</string>
     <string name="settingsManifest_ui_theme_label">Θέμα</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3338,7 +3338,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">Βήμα %1$s: %2$s</string>
     <string name="setup_step_finish">Ολοκληρώστε τη ρύθμιση στο τηλέφωνό σας</string>
-    <string name="setup_step_open">Ανοίξτε το Silo στο τηλέφωνό σας</string>
+    <string name="setup_step_open">Ανοίξτε το Grainwave στο τηλέφωνό σας</string>
     <string name="shell_card_boxSet">Σειρά ταινιών</string>
     <string name="shell_card_markFailedRetry">Δοκιμάστε ξανά.</string>
     <string name="shell_card_markUnwatchedFailed">Δεν ήταν δυνατή η επισήμανση ως μη προβεβλημένο. %1$s</string>
@@ -3367,12 +3367,12 @@
     <string name="shell_membership_checkStatus">Έλεγχος κατάστασης</string>
     <string name="shell_membership_legacy_dismiss">Παράβλεψη ειδοποίησης</string>
     <string name="shell_membership_legacy_message">Διατηρήθηκαν παλαιότερες αλλαγές στα Αγαπημένα που δεν είχαν σταλεί. Ελέγξτε τα τρέχοντα Αγαπημένα σας πριν κάνετε νέα επιλογή.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Το Silo δεν μπόρεσε να επιβεβαιώσει με τον διακομιστή την προσθήκη αυτού του τίτλου στα Αγαπημένα σας, οπότε η αλλαγή δεν εμφανίζεται ως αποθηκευμένη.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Το Silo δεν μπόρεσε να επιβεβαιώσει με τον διακομιστή την προσθήκη αυτού του τίτλου στη λίστα παρακολούθησης, οπότε η αλλαγή δεν εμφανίζεται ως αποθηκευμένη.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Το Grainwave δεν μπόρεσε να επιβεβαιώσει με τον διακομιστή την προσθήκη αυτού του τίτλου στα Αγαπημένα σας, οπότε η αλλαγή δεν εμφανίζεται ως αποθηκευμένη.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Το Grainwave δεν μπόρεσε να επιβεβαιώσει με τον διακομιστή την προσθήκη αυτού του τίτλου στη λίστα παρακολούθησης, οπότε η αλλαγή δεν εμφανίζεται ως αποθηκευμένη.</string>
     <string name="shell_membership_notConfirmed_checkLater">Ελέγξτε την κατάσταση μόλις συνδεθείτε.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Το Silo δεν μπόρεσε να επιβεβαιώσει με τον διακομιστή την αφαίρεση αυτού του τίτλου από τα Αγαπημένα σας, οπότε η αλλαγή δεν εμφανίζεται ως αποθηκευμένη.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Το Silo δεν μπόρεσε να επιβεβαιώσει με τον διακομιστή την αφαίρεση αυτού του τίτλου από τη λίστα παρακολούθησης, οπότε η αλλαγή δεν εμφανίζεται ως αποθηκευμένη.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Το Grainwave δεν μπόρεσε να επιβεβαιώσει με τον διακομιστή την αφαίρεση αυτού του τίτλου από τα Αγαπημένα σας, οπότε η αλλαγή δεν εμφανίζεται ως αποθηκευμένη.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Το Grainwave δεν μπόρεσε να επιβεβαιώσει με τον διακομιστή την αφαίρεση αυτού του τίτλου από τη λίστα παρακολούθησης, οπότε η αλλαγή δεν εμφανίζεται ως αποθηκευμένη.</string>
     <string name="shell_membership_notConfirmed_retryLater">Δοκιμάστε ξανά σε λίγο.</string>
     <string name="shell_membership_notConfirmed_title">Η αλλαγή δεν επιβεβαιώθηκε</string>
     <string name="shell_membership_notSaved_addFavorite">Ο διακομιστής δεν συμφωνεί με την αλλαγή σας, οπότε η προσθήκη αυτού του τίτλου στα Αγαπημένα σας δεν αποθηκεύτηκε. Επιλέξτε ξανά, αν εξακολουθείτε να τη θέλετε.</string>
@@ -3453,7 +3453,7 @@
     <string name="signIn_passwordChange_temporary">Προσωρινός κωδικός πρόσβασης</string>
     <string name="signIn_passwordChange_title">Επιλέξτε νέο κωδικό πρόσβασης</string>
     <string name="signIn_passwordChange_tryingAgain">Νέα προσπάθεια…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">Το Silo δεν μπόρεσε να ελέγξει αν αποθηκεύτηκε ο νέος κωδικός πρόσβασής σας. Δοκιμάστε ξανά σε λίγο.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Το Grainwave δεν μπόρεσε να ελέγξει αν αποθηκεύτηκε ο νέος κωδικός πρόσβασής σας. Δοκιμάστε ξανά σε λίγο.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">Ο κωδικός πρόσβασης δεν επιβεβαιώθηκε</string>
     <string name="signIn_provider_accountChanged">Ο λογαριασμός ή ο διακομιστής άλλαξε κατά τη σύνδεση. Δοκιμάστε ξανά.</string>
     <string name="signIn_provider_accountDisabled">Αυτός ο λογαριασμός είναι απενεργοποιημένος.</string>
@@ -3642,7 +3642,7 @@
     <string name="tvPairing_workingDetail">Λήψη του κωδικού σύνδεσης αυτής της τηλεόρασης.</string>
     <string name="tvPairing_workingTitle">Σύνδεση στον\nδιακομιστή %1$s</string>
     <string name="tvPairing_workingTitleAccount">Σύνδεση του λογαριασμού %1$s\nστον διακομιστή %2$s</string>
-    <string name="tvSetup_phoneDetail">Ανοίξτε το Silo σε ένα τηλέφωνο ή tablet στο ίδιο δίκτυο Wi‑Fi. Αποδεχτείτε την κάρτα ρύθμισης και το Silo θα μεταφέρει με ασφάλεια τον διακομιστή και τον λογαριασμό.</string>
+    <string name="tvSetup_phoneDetail">Ανοίξτε το Grainwave σε ένα τηλέφωνο ή tablet στο ίδιο δίκτυο Wi‑Fi. Αποδεχτείτε την κάρτα ρύθμισης και το Grainwave θα μεταφέρει με ασφάλεια τον διακομιστή και τον λογαριασμό.</string>
     <string name="tvSetup_phoneLooking">Αναζήτηση τηλεφώνου ή tablet…</string>
     <string name="tvSetup_phonePill">ΠΡΟΤΕΙΝΟΜΕΝΟ · ΧΡΗΣΗ ΤΗΛΕΦΩΝΟΥ</string>
     <string name="tvSetup_subtitle">Χρησιμοποιήστε το τηλέφωνο ή το tablet σας ή εισαγάγετε τη διεύθυνση του διακομιστή με το τηλεχειριστήριο.</string>
@@ -3678,7 +3678,7 @@
     <string name="tvSignIn_form_hidePassword">Απόκρυψη κωδικού πρόσβασης</string>
     <string name="tvSignIn_form_passwordPlaceholder">Κωδικός πρόσβασης</string>
     <string name="tvSignIn_form_phoneCard">Επιλέξτε «Χρήση του τηλεφώνου σας» για να σαρώσετε έναν κωδικό και να εγκρίνετε από το τηλέφωνό σας. Δεν χρειάζεται πληκτρολόγηση με το τηλεχειριστήριο.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Έχετε συνδεθεί στο Silo στο τηλέφωνό σας; Ανοίξτε το στο ίδιο Wi‑Fi και μπορεί να συνδέσει αυτή την τηλεόραση για εσάς.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Έχετε συνδεθεί στο Grainwave στο τηλέφωνό σας; Ανοίξτε το στο ίδιο Wi‑Fi και μπορεί να συνδέσει αυτή την τηλεόραση για εσάς.</string>
     <string name="tvSignIn_form_providerHint">Αν συνδέεστε μέσω %1$s, χρησιμοποιήστε το τηλέφωνό σας.</string>
     <string name="tvSignIn_form_showPassword">Εμφάνιση κωδικού πρόσβασης</string>
     <string name="tvSignIn_form_submit">Σύνδεση</string>
@@ -3688,7 +3688,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Όνομα χρήστη</string>
     <string name="tvSignIn_lead">Σαρώστε τον κωδικό με την κάμερα του τηλεφώνου σας ή μεταβείτε στη διεύθυνση %1$s και πληκτρολογήστε τον. Εγκρίνετε στο τηλέφωνό σας και αυτή η τηλεόραση θα συνδεθεί αυτόματα.</string>
     <string name="tvSignIn_leadNoPage">Σαρώστε τον κωδικό με την κάμερα του τηλεφώνου σας ή μεταβείτε στη σελίδα /activate του διακομιστή σας και πληκτρολογήστε τον. Εγκρίνετε στο τηλέφωνό σας και αυτή η τηλεόραση θα συνδεθεί αυτόματα.</string>
-    <string name="tvSignIn_nearbyHint">Έχετε το Silo στο τηλέφωνό σας; Ανοίξτε το στο ίδιο Wi‑Fi για να συνδέσετε αυτή την τηλεόραση.</string>
+    <string name="tvSignIn_nearbyHint">Έχετε το Grainwave στο τηλέφωνό σας; Ανοίξτε το στο ίδιο Wi‑Fi για να συνδέσετε αυτή την τηλεόραση.</string>
     <string name="tvSignIn_network_continueAs">Συνέχεια ως %1$s</string>
     <string name="tvSignIn_network_continueWith">Συνέχεια μέσω %1$s</string>
     <string name="tvSignIn_network_noCodeBody">Αυτή η τηλεόραση απέκτησε πρόσβαση στον διακομιστή %1$s μέσω του παρόχου %2$s, ο οποίος γνωρίζει σε ποιον ανήκει.</string>
@@ -3700,16 +3700,16 @@
     <string name="tvSignIn_providerFallback">του παρόχου σύνδεσης</string>
     <string name="tvSignIn_qrDescription">Κωδικός QR σύνδεσης. Ή μεταβείτε στη διεύθυνση %1$s κάθετος activate και πληκτρολογήστε τον κωδικό %2$s.</string>
     <string name="tvSignIn_server_httpsNote">Η ασφαλής σύνδεση HTTPS δοκιμάζεται αυτόματα.</string>
-    <string name="tvSignIn_server_phoneCard">Ανοίξτε το Silo σε ένα τηλέφωνο ή tablet στο ίδιο Wi‑Fi και πατήστε «Ρύθμιση». Θα ολοκληρώσει τη διαδικασία για εσάς.</string>
+    <string name="tvSignIn_server_phoneCard">Ανοίξτε το Grainwave σε ένα τηλέφωνο ή tablet στο ίδιο Wi‑Fi και πατήστε «Ρύθμιση». Θα ολοκληρώσει τη διαδικασία για εσάς.</string>
     <string name="tvSignIn_server_unreachableWithReason">Δεν ήταν δυνατή η πρόσβαση στον διακομιστή: %1$s</string>
     <string name="tvSignIn_sessionExpired">Αποσυνδεθήκατε από τον διακομιστή %1$s. Συνδεθείτε ξανά.</string>
     <string name="tvSignIn_setup_cardBody">Αυτός ο λογαριασμός διαχειρίζεται τον διακομιστή. Μπορείτε να προσθέσετε περισσότερους λογαριασμούς αργότερα από τη διαχείριση στον ιστό.</string>
     <string name="tvSignIn_setup_cardTitle">Ο πρώτος λογαριασμός</string>
-    <string name="tvSignIn_signOut_localFailed">Το Silo δεν μπόρεσε να εκκαθαρίσει την αποθηκευμένη σύνδεση σε αυτή τη συσκευή. Δοκιμάστε να αποσυνδεθείτε ξανά.</string>
+    <string name="tvSignIn_signOut_localFailed">Το Grainwave δεν μπόρεσε να εκκαθαρίσει την αποθηκευμένη σύνδεση σε αυτή τη συσκευή. Δοκιμάστε να αποσυνδεθείτε ξανά.</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Δεν ήταν δυνατός ο τερματισμός της απομακρυσμένης αναπαραγωγής. Δοκιμάστε να αποσυνδεθείτε ξανά.</string>
     <string name="tvSignIn_signOut_sessionChanged">Η ενεργή περίοδος σύνδεσης άλλαξε. Δοκιμάστε να αποσυνδεθείτε ξανά.</string>
     <string name="tvSignIn_signup_body">Γίνετε μέλος αυτού του διακομιστή Silo με την πρόσκλησή σας.</string>
-    <string name="tvSignIn_signup_phoneCard">Έχετε ήδη λογαριασμό; Ανοίξτε το Silo σε ένα τηλέφωνο ή tablet στο ίδιο Wi‑Fi και μπορεί να συνδέσει αυτή την τηλεόραση για εσάς.</string>
+    <string name="tvSignIn_signup_phoneCard">Έχετε ήδη λογαριασμό; Ανοίξτε το Grainwave σε ένα τηλέφωνο ή tablet στο ίδιο Wi‑Fi και μπορεί να συνδέσει αυτή την τηλεόραση για εσάς.</string>
     <string name="tvSignIn_signup_signInInstead">Σύνδεση σε υπάρχοντα λογαριασμό</string>
     <string name="tvSignIn_status_couldntFinish">Δεν ήταν δυνατή η ολοκλήρωση της σύνδεσης σε αυτή την τηλεόραση.</string>
     <string name="tvSignIn_status_denied">Η σύνδεση απορρίφθηκε.</string>

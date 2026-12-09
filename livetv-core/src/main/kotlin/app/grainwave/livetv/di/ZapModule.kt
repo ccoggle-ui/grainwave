@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.grainwave.livetv.di
+
+import app.grainwave.livetv.zap.LastChannelStore
+import app.grainwave.livetv.zap.LastChannelTracker
+import app.grainwave.livetv.zap.PreferencesLastChannelStore
+import app.grainwave.livetv.zap.SystemZapScheduler
+import app.grainwave.livetv.zap.ZapScheduler
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.Module
+import org.koin.core.qualifier.named
+import org.koin.dsl.module
+
+private val LIVETV_ZAP_DATA_STORE = named("livetv_zap_datastore")
+
+/**
+ * Koin definitions for the zapping engine.
+ *
+ * [LastChannelTracker] is a `single`: the pair of most recent channels must outlive a player screen
+ * so Last Channel still flips after the guide was opened and closed. The scheduler is a `single`
+ * too, so tests and screens share one seam.
+ *
+ * `ChannelNavigator`, `ChannelZapDebouncer` and `NumberEntryBuffer` are deliberately not bound
+ * here: each carries the player screen's own `CoroutineScope` and its tune callback, which a Koin
+ * definition cannot supply without parameters. Todo 43 builds them from `get<ZapScheduler>()` and
+ * `get<LastChannelTracker>()`.
+ */
+val zapModule: Module =
+    module {
+        single(LIVETV_ZAP_DATA_STORE) { PreferencesLastChannelStore.createDataStore(androidContext()) }
+        single<LastChannelStore> { PreferencesLastChannelStore(get(LIVETV_ZAP_DATA_STORE)) }
+        single { LastChannelTracker(store = get()) }
+        single<ZapScheduler> { SystemZapScheduler }
+    }

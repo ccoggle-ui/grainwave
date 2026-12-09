@@ -3,6 +3,12 @@
 Releases run from GitHub Actions on `main`. Each run picks its own version and
 build number from the repository's tags.
 
+Grainwave builds use the application id `us.beaconops.grainwave` for both the
+phone and TV apps, so they publish as one Play listing (Play routes each build
+by manifest feature filtering). The Gradle `namespace` values and the Kotlin
+package root stay `org.siloserver.silo`. A Grainwave install does not upgrade
+the stock Silo app in place; the two packages install side by side.
+
 ## Tester build
 
 Actions → **Release** → Run workflow, leaving `bump` on `build`.

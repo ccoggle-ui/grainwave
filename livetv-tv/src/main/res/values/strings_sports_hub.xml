@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sports hub and Live TV section tabs (todo 49). Names carry the `livetv_sports_` prefix. -->
+    <string name="livetv_section_guide">Guide</string>
+    <string name="livetv_sports_tab">Sports</string>
+    <string name="livetv_sports_calendar">Calendar</string>
+    <string name="livetv_sports_later_today">Later today</string>
+    <string name="livetv_sports_loading">Loading sports...</string>
+    <string name="livetv_sports_empty">No games on the schedule right now.</string>
+    <string name="livetv_sports_load_error">Sports couldn\'t load. Try again later.</string>
+    <string name="livetv_sports_no_channels">No channel carries this game.</string>
+    <string name="livetv_sports_channels_exhausted">None of the channels for this game could play.</string>
+    <string name="livetv_sports_refresh_failed">Couldn\'t refresh the scores.</string>
+    <string name="livetv_sports_followed">Following team.</string>
+    <string name="livetv_sports_unfollowed">Unfollowed team.</string>
+    <string name="livetv_sports_follow_failed">Couldn\'t update your followed teams.</string>
+    <string name="livetv_sports_follow_team">Follow %1$s</string>
+    <string name="livetv_sports_unfollow_team">Unfollow %1$s</string>
+    <string name="livetv_sports_set_reminder">Set reminder</string>
+    <string name="livetv_sports_game_details">Game details</string>
+    <string name="livetv_sports_channel_picker_title">Channels</string>
+    <string name="livetv_sports_channels_loading">Loading channels...</string>
+    <string name="livetv_sports_card_channels">%1$d channels</string>
+</resources>

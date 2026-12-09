@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Live TV reminders (todo 36). Names are `livetv_`-prefixed so this library's resources
+         can never collide with the app's or another module's. -->
+    <string name="livetv_reminder_channel_name">Live TV reminders</string>
+    <string name="livetv_reminder_channel_description">Programmes you asked to be reminded about</string>
+    <string name="livetv_reminder_notification_text">Starting now</string>
+    <string name="livetv_reminder_watch_action">Watch</string>
+</resources>

@@ -129,4 +129,5 @@ internal fun tvFormatShortDateTime(epochMs: Long): String =
  * Shown as footer text, and as a QR the viewer can scan from the pane's
  * Privacy Policy row.
  */
-internal const val PRIVACY_POLICY_URL = "https://siloserver.org/privacy"
+// GRAINWAVE-SEAM: Grainwave privacy policy; this app's policy, not upstream Silo's.
+internal const val PRIVACY_POLICY_URL = "https://github.com/ccoggle-ui/grainwave/blob/main/PRIVACY.md"

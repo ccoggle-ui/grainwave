@@ -73,8 +73,8 @@
     <string name="accounts_remove_title">%1$s kaldırılsın mı?</string>
     <string name="accounts_rename">Yeniden adlandır</string>
     <string name="accounts_title">Hesaplar</string>
-    <string name="android_settings_appLanguageFooter">Bu profilde Silo’nun menü ve düğmelerinin dili; tüm cihazlarda geçerlidir. Ses, altyazı ve meta veri dilleri ayrı ayarlardır.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">Bu profilde Grainwave’in menü ve düğmelerinin dili; tüm cihazlarda geçerlidir. Ses, altyazı ve meta veri dilleri ayrı ayarlardır.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Kapat</string>
     <string name="audiobook_about_title">Hakkında</string>
     <string name="audiobook_bookmarks_add">Buraya yer işareti ekle</string>
@@ -799,12 +799,12 @@
     <string name="diagnostics_availability_storageUnavailableDetail">Yerel raporlar bu cihazda kalır.</string>
     <string name="diagnostics_capture_cancel">Kaydı iptal et</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">Raporlar Silo uygulama sürümünü ve derlemesini, Android sürümünü, cihaz modelini, kilitlenme ayrıntılarını ve incelediğiniz tanılama günlüklerini içerir. Takma adlı bir kurulum kimlik bilgisi kullanılır ve bu bilgi, kendi barındırdığınız sunucudaki bir hesapla ilişkilendirilmez. Kullanıcı adı, e-posta, profil, sunucu adresi ve oynatma oturumu kimlikleri dahil edilmez. Raporlar hiçbir zaman otomatik olarak gönderilmez ve en fazla %1$d gün saklanabilir.</item>
-        <item quantity="other">Raporlar Silo uygulama sürümünü ve derlemesini, Android sürümünü, cihaz modelini, kilitlenme ayrıntılarını ve incelediğiniz tanılama günlüklerini içerir. Takma adlı bir kurulum kimlik bilgisi kullanılır ve bu bilgi, kendi barındırdığınız sunucudaki bir hesapla ilişkilendirilmez. Kullanıcı adı, e-posta, profil, sunucu adresi ve oynatma oturumu kimlikleri dahil edilmez. Raporlar hiçbir zaman otomatik olarak gönderilmez ve en fazla %1$d gün saklanabilir.</item>
+        <item quantity="one">Raporlar Grainwave uygulama sürümünü ve derlemesini, Android sürümünü, cihaz modelini, kilitlenme ayrıntılarını ve incelediğiniz tanılama günlüklerini içerir. Takma adlı bir kurulum kimlik bilgisi kullanılır ve bu bilgi, kendi barındırdığınız sunucudaki bir hesapla ilişkilendirilmez. Kullanıcı adı, e-posta, profil, sunucu adresi ve oynatma oturumu kimlikleri dahil edilmez. Raporlar hiçbir zaman otomatik olarak gönderilmez ve en fazla %1$d gün saklanabilir.</item>
+        <item quantity="other">Raporlar Grainwave uygulama sürümünü ve derlemesini, Android sürümünü, cihaz modelini, kilitlenme ayrıntılarını ve incelediğiniz tanılama günlüklerini içerir. Takma adlı bir kurulum kimlik bilgisi kullanılır ve bu bilgi, kendi barındırdığınız sunucudaki bir hesapla ilişkilendirilmez. Kullanıcı adı, e-posta, profil, sunucu adresi ve oynatma oturumu kimlikleri dahil edilmez. Raporlar hiçbir zaman otomatik olarak gönderilmez ve en fazla %1$d gün saklanabilir.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">Raporlar Silo uygulama sürümünü ve derlemesini, Android sürümünü, cihaz modelini, kilitlenme ayrıntılarını ve incelediğiniz tanılama günlüklerini içerir. Takma adlı bir kurulum kimlik bilgisi kullanılır ve bu bilgi, kendi barındırdığınız sunucudaki bir hesapla ilişkilendirilmez. Kullanıcı adı, e-posta, profil, sunucu adresi ve oynatma oturumu kimlikleri dahil edilmez. Raporlar hiçbir zaman otomatik olarak gönderilmez ve en fazla %1$d gün saklanabilir. Politikanın tamamı: %2$s</item>
-        <item quantity="other">Raporlar Silo uygulama sürümünü ve derlemesini, Android sürümünü, cihaz modelini, kilitlenme ayrıntılarını ve incelediğiniz tanılama günlüklerini içerir. Takma adlı bir kurulum kimlik bilgisi kullanılır ve bu bilgi, kendi barındırdığınız sunucudaki bir hesapla ilişkilendirilmez. Kullanıcı adı, e-posta, profil, sunucu adresi ve oynatma oturumu kimlikleri dahil edilmez. Raporlar hiçbir zaman otomatik olarak gönderilmez ve en fazla %1$d gün saklanabilir. Politikanın tamamı: %2$s</item>
+        <item quantity="one">Raporlar Grainwave uygulama sürümünü ve derlemesini, Android sürümünü, cihaz modelini, kilitlenme ayrıntılarını ve incelediğiniz tanılama günlüklerini içerir. Takma adlı bir kurulum kimlik bilgisi kullanılır ve bu bilgi, kendi barındırdığınız sunucudaki bir hesapla ilişkilendirilmez. Kullanıcı adı, e-posta, profil, sunucu adresi ve oynatma oturumu kimlikleri dahil edilmez. Raporlar hiçbir zaman otomatik olarak gönderilmez ve en fazla %1$d gün saklanabilir. Politikanın tamamı: %2$s</item>
+        <item quantity="other">Raporlar Grainwave uygulama sürümünü ve derlemesini, Android sürümünü, cihaz modelini, kilitlenme ayrıntılarını ve incelediğiniz tanılama günlüklerini içerir. Takma adlı bir kurulum kimlik bilgisi kullanılır ve bu bilgi, kendi barındırdığınız sunucudaki bir hesapla ilişkilendirilmez. Kullanıcı adı, e-posta, profil, sunucu adresi ve oynatma oturumu kimlikleri dahil edilmez. Raporlar hiçbir zaman otomatik olarak gönderilmez ve en fazla %1$d gün saklanabilir. Politikanın tamamı: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">Kayıt sürüyor. Sorunu yeniden oluşturun, ardından incelemek için durdurun.</string>
     <string name="diagnostics_capture_selfHostedFooter">Kilitlenme raporu onayı bu sunucu hesabına bağlıdır. Hata ayıklama günlüğü bu cihaza özgü bir ayardır.</string>
@@ -825,7 +825,7 @@
     <string name="diagnostics_privacyPolicy_scan">Politikanın tamamını okumak için bu kodu telefonunuzla tarayın veya aşağıdaki adresi yazın.</string>
     <string name="diagnostics_privacyPolicy_title">Gizlilik Politikası</string>
     <string name="diagnostics_prompt_dontSend">Gönderme</string>
-    <string name="diagnostics_prompt_privacyNotice">Rapor; Silo uygulama sürümünü ve derlemesini, Android sürümünü, cihaz modelini, kilitlenme ayrıntılarını ve tanılama günlüklerini içerir. Raporun takma adlı kimlik bilgisi, kendi barındırdığınız sunucudaki bir hesapla ilişkilendirilmez. Kullanıcı adı, e-posta, profil, sunucu adresi ve oynatma oturumu kimlikleri dahil edilmez. Rapor hiçbir zaman otomatik olarak gönderilmez ve en fazla 30 gün saklanabilir.</string>
+    <string name="diagnostics_prompt_privacyNotice">Rapor; Grainwave uygulama sürümünü ve derlemesini, Android sürümünü, cihaz modelini, kilitlenme ayrıntılarını ve tanılama günlüklerini içerir. Raporun takma adlı kimlik bilgisi, kendi barındırdığınız sunucudaki bir hesapla ilişkilendirilmez. Kullanıcı adı, e-posta, profil, sunucu adresi ve oynatma oturumu kimlikleri dahil edilmez. Rapor hiçbir zaman otomatik olarak gönderilmez ve en fazla 30 gün saklanabilir.</string>
     <string name="diagnostics_prompt_ready_crash">Bir kilitlenme raporu hazır. Gönderip göndermemeye karar vermeden önce raporu inceleyin.</string>
     <string name="diagnostics_prompt_ready_manual">Bir manuel rapor hazır. Gönderip göndermemeye karar vermeden önce raporu inceleyin.</string>
     <string name="diagnostics_prompt_ready_notResponding">Bir yanıt vermeme raporu hazır. Gönderip göndermemeye karar vermeden önce raporu inceleyin.</string>
@@ -835,7 +835,7 @@
         <item quantity="other">%1$d tanılama raporu hazır. Gönderip göndermemeye karar vermeden önce raporları inceleyin.</item>
     </plurals>
     <string name="diagnostics_prompt_review">İncele</string>
-    <string name="diagnostics_prompt_title">Silo bir sorunla karşılaştı</string>
+    <string name="diagnostics_prompt_title">Grainwave bir sorunla karşılaştı</string>
     <string name="diagnostics_report_accountScoped">Hesap kapsamlı</string>
     <string name="diagnostics_report_archiveEntries">Arşiv girdileri</string>
     <string name="diagnostics_report_archiveEntriesHeader">ARŞİV GİRDİLERİ</string>
@@ -1531,7 +1531,7 @@
     <string name="notifications_age_hours">%1$d sa</string>
     <string name="notifications_age_minutes">%1$d dk</string>
     <string name="notifications_age_now">şimdi</string>
-    <string name="notifications_channel_description">Özel Silo bildirim uyarıları</string>
+    <string name="notifications_channel_description">Özel Grainwave bildirim uyarıları</string>
     <string name="notifications_channel_name">Bildirimler</string>
     <string name="notifications_error_catchUpIncomplete">Kaçırılan bildirimler tamamen yüklenemedi. Devam etmek için yeniden deneyin.</string>
     <string name="notifications_error_checkpoint">Kaçırılan bildirimlerin yüklenme ilerlemesi kaydedilemedi. Devam etmek için yeniden deneyin.</string>
@@ -1547,10 +1547,10 @@
     <string name="notifications_inbox_markAllRead">Tümünü okundu işaretle</string>
     <string name="notifications_inbox_title">Bildirimler</string>
     <string name="notifications_inbox_tvTitle">Gelen kutunuz</string>
-    <string name="notifications_push_episodeBody">İzlemek için Silo’yu açın.</string>
-    <string name="notifications_push_genericBody">Bildirimleri görmek için Silo’yu açın.</string>
-    <string name="notifications_push_genericTitle">Silo bildirimi</string>
-    <string name="notifications_push_otherBody">Görüntülemek için Silo’yu açın.</string>
+    <string name="notifications_push_episodeBody">İzlemek için Grainwave’i açın.</string>
+    <string name="notifications_push_genericBody">Bildirimleri görmek için Grainwave’i açın.</string>
+    <string name="notifications_push_genericTitle">Grainwave bildirimi</string>
+    <string name="notifications_push_otherBody">Görüntülemek için Grainwave’i açın.</string>
     <string name="notifications_push_requestBody">İstediğiniz içerik hazır.</string>
     <string name="notifications_push_watchlistBody">İzleme listenizden.</string>
     <string name="notifications_type_generic">Bildirim</string>
@@ -2049,7 +2049,7 @@
     <string name="player_subtitleSync_actionNote">Zamanlamayı, izleyen herkes için sesle eşleştirir.</string>
     <string name="player_subtitleSync_actionNoteExternal">Zamanlamayı herkes için sesle eşleştirir. Dosyanın kendisi değiştirilmez.</string>
     <string name="player_subtitleSync_failureGeneric">Eşitleme başarısız oldu. Tekrar deneyin.</string>
-    <string name="player_subtitleSync_failureNoAudio">Bu videoda Silo’nun okuyabileceği ses yok.</string>
+    <string name="player_subtitleSync_failureNoAudio">Bu videoda Grainwave’in okuyabileceği ses yok.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">Altyazı eşitlenirken değişti. Tekrar deneyin.</string>
     <string name="player_subtitleSync_failureUnavailable">Sunucu meşgul. Birkaç dakika sonra tekrar deneyin.</string>
     <string name="player_subtitleSync_forbiddenServer">Bu sunucu altyazı zamanlamasının değiştirilmesine izin vermiyor.</string>
@@ -2308,7 +2308,7 @@
     <string name="profiles_manage">Yönet</string>
     <string name="profiles_pinProtected">PIN korumalı</string>
     <string name="profiles_quality_auto">Otomatik</string>
-    <string name="profiles_rememberOffer_body">Silo, bu TV’de açıldığında “Kim izliyor?” ekranını atlayıp bu profili açabilir. Bunu daha sonra Ayarlar &gt; Genel &gt; Profil seçimi altından değiştirebilirsiniz.</string>
+    <string name="profiles_rememberOffer_body">Grainwave, bu TV’de açıldığında “Kim izliyor?” ekranını atlayıp bu profili açabilir. Bunu daha sonra Ayarlar &gt; Genel &gt; Profil seçimi altından değiştirebilirsiniz.</string>
     <string name="profiles_signedInAs">Oturum açan: %1$s</string>
     <string name="profiles_subtitleMode_always">Her zaman</string>
     <string name="profiles_subtitleMode_default">Varsayılan</string>
@@ -2399,7 +2399,7 @@
     <string name="reader_sync_settingsLoadFailed">Okuyucu ayarları yerel. Sunucu ayarları yüklenemedi.</string>
     <string name="reader_sync_settingsNotLoaded">Okuyucu ayarları yerel. Sunucu ayarlarını yüklemek için okuyucuyu yeniden açın.</string>
     <string name="reader_sync_settingsSavedLocally">Okuyucu ayarları yerel olarak kaydedildi. Sunucu eşitlemesini yeniden denemeden önce okuyucuyu yeniden açın.</string>
-    <string name="remote_battery_message">Uygulamadan çıktıktan sonra Uzaktan Kumanda’nın bağlı kalabilmesi için Silo’nun pil kısıtlaması olmadan çalışmasına izin verin. Pil optimizasyonu’nda Silo’yu seçin ve Optimize edilmemiş olarak ayarlayın.</string>
+    <string name="remote_battery_message">Uygulamadan çıktıktan sonra Uzaktan Kumanda’nın bağlı kalabilmesi için Grainwave’in pil kısıtlaması olmadan çalışmasına izin verin. Pil optimizasyonu’nda Grainwave’i seçin ve Optimize edilmemiş olarak ayarlayın.</string>
     <string name="remote_battery_notNow">Şimdi değil</string>
     <string name="remote_battery_settings">Pil ayarları</string>
     <string name="remote_battery_title">Uzaktan Kumanda bağlı kalsın</string>
@@ -2579,7 +2579,7 @@
     <string name="search_filter_series">Diziler</string>
     <string name="search_filter_video">Video</string>
     <string name="search_filterSelected">%1$s, seçili</string>
-    <string name="search_initial">Silo’da ara</string>
+    <string name="search_initial">Grainwave’de ara</string>
     <string name="search_initialBodyPhone">Film, dizi, kitap, ses ve kişi bulun.</string>
     <string name="search_initialBodyVoice">Film, dizi, kitap, ses ve kişi bulun. Sesle aramak için mikrofona dokunun.</string>
     <string name="search_library">Kitaplığınızda arayın</string>
@@ -2615,10 +2615,10 @@
     <string name="search_updateFailed">Sonuçlar güncellenemedi</string>
     <string name="search_voice">Sesle ara</string>
     <string name="search_voiceDialogTitleTv">Sesli arama</string>
-    <string name="search_voiceMicPermissionTv">Sesli aramayı kullanmak için Ayarlar’dan Silo’nun mikrofona erişmesine izin verin.</string>
+    <string name="search_voiceMicPermissionTv">Sesli aramayı kullanmak için Ayarlar’dan Grainwave’in mikrofona erişmesine izin verin.</string>
     <string name="search_voiceNetworkErrorTv">Sesli aramaya bağlanılamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
     <string name="search_voiceNoMatchTv">Bir içerik adı duyulamadı. Kapatıp tekrar deneyin.</string>
-    <string name="search_voicePrompt">Silo’da ara</string>
+    <string name="search_voicePrompt">Grainwave’de ara</string>
     <string name="search_voicePromptTv">Bir içerik adı söyleyin</string>
     <string name="search_voiceServiceMicDeniedTv">Ses hizmeti mikrofona erişemedi. Cihaz ayarlarından mikrofon erişimini kontrol edip tekrar deneyin.</string>
     <string name="search_voiceStartFailedTv">Sesli arama başlatılamadı. Kapatıp tekrar deneyin.</string>
@@ -2631,7 +2631,7 @@
     </plurals>
     <string name="servers_accounts_blurb">Sunucular ve bu TV’de bunlarda oturum açılmış hesaplar.</string>
     <string name="servers_accounts_footer">Bir hesabın oturumunu kapatmak, hesabı ve ayarlarını bu TV’den kaldırır. Hesabın sunucusu kayıtlı kalır.</string>
-    <string name="servers_remove_failedToast">Silo kayıtlı sunucuyu kaldıramadı. Lütfen tekrar deneyin.</string>
+    <string name="servers_remove_failedToast">Grainwave kayıtlı sunucuyu kaldıramadı. Lütfen tekrar deneyin.</string>
     <string name="servers_remove_optionDetail">Bu sunucudaki tüm hesapların oturumunu kapatır ve sunucuyu bu TV’den kaldırır.</string>
     <string name="servers_rename_message">Sunucunun sağladığı ad yerine yalnızca bu cihazda görünecek bir etiket kullanın.</string>
     <string name="servers_rename_name">Ad</string>
@@ -2665,7 +2665,7 @@
     <string name="settings_blurb_subtitles">Dil, davranış ve ekrandaki görünüm.</string>
     <string name="settings_bufferingQuality_always">Otomatik olarak</string>
     <string name="settings_bufferingQuality_ask">Önce sor</string>
-    <string name="settings_bufferingQuality_description">Oynatma sürekli arabelleğe alındığında Silo’nun “Otomatik” kalitede ne yapacağı. Silo, seçtiğiniz bir kaliteyi düşürmeden önce her zaman sorar.</string>
+    <string name="settings_bufferingQuality_description">Oynatma sürekli arabelleğe alındığında Grainwave’in “Otomatik” kalitede ne yapacağı. Grainwave, seçtiğiniz bir kaliteyi düşürmeden önce her zaman sorar.</string>
     <string name="settings_bufferingQuality_never">Asla</string>
     <string name="settings_bufferingQuality_title">Arabelleğe alırken kaliteyi düşür</string>
     <string name="settings_cards_footer">“Yalnızca bu cihaz” açık değilse poster boyutu bu profildeki diğer TV’lerle eşitlenir.</string>
@@ -2751,7 +2751,7 @@
     <string name="settings_downloads_title">İndirilenler</string>
     <string name="settings_downloads_used">Kullanılan</string>
     <string name="settings_downloads_wifiOnly">Yalnızca Wi-Fi ile indir</string>
-    <string name="settings_episodes_footer">“Devam ederken geri sar”, kısmen izlediğiniz bir içeriğe döndüğünüzde biraz geri sarar. “Hâlâ izliyor musunuz sorusu”, Silo’nun hâlâ izleyip izlemediğinizi sormadan önce art arda kaç bölüm oynatacağını belirler.</string>
+    <string name="settings_episodes_footer">“Devam ederken geri sar”, kısmen izlediğiniz bir içeriğe döndüğünüzde biraz geri sarar. “Hâlâ izliyor musunuz sorusu”, Grainwave’in hâlâ izleyip izlemediğinizi sormadan önce art arda kaç bölüm oynatacağını belirler.</string>
     <string name="settings_experimental_showAudiobooks">Sesli kitapları göster</string>
     <string name="settings_experimental_title">Deneysel</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2764,7 +2764,7 @@
     <string name="settings_homeSections_empty">Ana sayfada henüz düzenlenecek dolu satır yok.</string>
     <string name="settings_homeSections_hide">%1$s satırını gizle</string>
     <string name="settings_homeSections_hint">Ana sayfada hangi satırların görüneceğini seçin.</string>
-    <string name="settings_homeSections_loadFailed">Silo, Ana sayfa satırlarını yenileyemedi. Sunucuya erişilebildiğinde tekrar deneyin.</string>
+    <string name="settings_homeSections_loadFailed">Grainwave, Ana sayfa satırlarını yenileyemedi. Sunucuya erişilebildiğinde tekrar deneyin.</string>
     <string name="settings_homeSections_loading">Ana sayfa kısımları yükleniyor…</string>
     <string name="settings_homeSections_moveEarlier">%1$s satırını yukarı taşı</string>
     <string name="settings_homeSections_moveFooter">Satırları taşımak için ok düğmelerini kullanın. Yeni sıra hemen kaydedilir.</string>
@@ -2797,7 +2797,7 @@
     <string name="settings_nextUp_title">Sıradaki bölümleri göster</string>
     <string name="settings_noLimit">Sınır yok</string>
     <string name="settings_notifications_inApp">Uygulama içi bildirimler</string>
-    <string name="settings_notifications_inAppFooter">Yeni içerikler geldikçe Silo’da uyarılar gösterilir.</string>
+    <string name="settings_notifications_inAppFooter">Yeni içerikler geldikçe Grainwave’de uyarılar gösterilir.</string>
     <string name="settings_notifications_nextUpFooter">Sıradaki bölümler seçeneği, takip ettiğiniz bir dizide yeni bir bölüm izlenecek sıradaki bölüm olduğunda size haber verir. İstediğiniz veya izleme listenize eklediğiniz içerikler geldiğinde de bildirim alırsınız.</string>
     <string name="settings_notifications_title">Bildirimler</string>
     <string name="settings_notifications_topics">Şunlar için bildir</string>
@@ -2818,15 +2818,15 @@
     <string name="settings_playback_pictureInPicture">Resim içinde resim</string>
     <string name="settings_profile">Profil değiştir</string>
     <string name="settings_profileLaunch_afterOneHour">1 saat sonra</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Silo’dan 1 saat uzak kaldığınızda “Kim izliyor?” ekranı gösterilir.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Grainwave’den 1 saat uzak kaldığınızda “Kim izliyor?” ekranı gösterilir.</string>
     <string name="settings_profileLaunch_afterTwelveHours">12 saat sonra</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Silo’dan 12 saat uzak kaldığınızda “Kim izliyor?” ekranı gösterilir.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Grainwave’den 12 saat uzak kaldığınızda “Kim izliyor?” ekranı gösterilir.</string>
     <string name="settings_profileLaunch_askEveryLaunch">Her seferinde</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Silo’ya her döndüğünüzde “Kim izliyor?” ekranı gösterilir.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Grainwave’e her döndüğünüzde “Kim izliyor?” ekranı gösterilir.</string>
     <string name="settings_profileLaunch_automatic">Otomatik</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">Bu Android TV’de son seçilen profil kullanılır. Korumalı bir profil PIN sorulmadan yeniden açılabilir.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">Bu cihazda son seçilen profil kullanılır. Korumalı bir profil PIN sorulmadan yeniden açılabilir.</string>
-    <string name="settings_profileSelection_footer">Silo’nun kimin izlediğini ne zaman soracağını seçin. Bu yalnızca bu cihaz için geçerlidir.</string>
+    <string name="settings_profileSelection_footer">Grainwave’in kimin izlediğini ne zaman soracağını seçin. Bu yalnızca bu cihaz için geçerlidir.</string>
     <string name="settings_profileSettings_confirmMessage">Bu işlem, bu cihazda değiştirilen ayarları kaldırır. Yalnızca bu cihaz için geçerli olan ayarlar varsayılanlarına döner.</string>
     <string name="settings_profileSettings_confirmTitle">Bu cihazda profilinizin ayarları kullanılsın mı?</string>
     <string name="settings_profileSettings_footer">Bu cihazda profilinizin oynatma ayarlarına geri döner. Yalnızca bu cihaz için geçerli olan ayarlar varsayılanlarına döner.</string>
@@ -2974,7 +2974,7 @@
     <string name="settings_spoilers_saveFailed">Spoiler ayarları kaydedilemedi: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">Ayar kaydedilemedi.</string>
     <string name="settings_stillWatching_title">“Hâlâ izliyor musunuz?” sorusu</string>
-    <string name="settings_streaming_footer">%1$s “HDR geçişini zorla”, bu TV destek bildirmediğinde HDR oynatmaya izin verir. HDMI çıkışını HDR’ye zorlamaz; Android görüntüyü yine de SDR’ye dönüştürebilir. Yalnızca TV’nizin kaynak biçimini desteklediğini doğruladıysanız etkinleştirin. Desteklenmeyen biçimler siyah ekrana veya yanlış renklere yol açabilir. “Gerçek siyah bantlar”, Silo’nun oynatma sırasında görüntünün etrafındaki bantları çizmesini engeller. Bantlar HDR veya Dolby Vision’da gri görünüyorsa deneyin; açıklaşırlarsa veya ince bir çizgi görünürse yeniden kapatın.</string>
+    <string name="settings_streaming_footer">%1$s “HDR geçişini zorla”, bu TV destek bildirmediğinde HDR oynatmaya izin verir. HDMI çıkışını HDR’ye zorlamaz; Android görüntüyü yine de SDR’ye dönüştürebilir. Yalnızca TV’nizin kaynak biçimini desteklediğini doğruladıysanız etkinleştirin. Desteklenmeyen biçimler siyah ekrana veya yanlış renklere yol açabilir. “Gerçek siyah bantlar”, Grainwave’in oynatma sırasında görüntünün etrafındaki bantları çizmesini engeller. Bantlar HDR veya Dolby Vision’da gri görünüyorsa deneyin; açıklaşırlarsa veya ince bir çizgi görünürse yeniden kapatın.</string>
     <string name="settings_subtitles">Altyazılar</string>
     <string name="settings_subtitles_appearance">Görünüm</string>
     <string name="settings_subtitles_appearance_followsDevice">Altyazılar, Android’in erişilebilirlik ayarlarındaki bu cihazın altyazı stilini izler.</string>
@@ -3064,7 +3064,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">İzlenmemiş bölüm görsellerini bulanıklaştır</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">İzlemeye başlayana kadar bölümün açıklamasını gizler.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">İzlenmemiş bölüm açıklamalarını gizle</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Silo’nun başlıklar, açıklamalar ve görseller için tercih ettiği yedek dil.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Grainwave’in başlıklar, açıklamalar ve görseller için tercih ettiği yedek dil.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Meta veri dili</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">Kitaplık varsayılanı</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Belirli özgün dillerdeki öğeler için tercih edilen meta veri dili.</string>
@@ -3091,7 +3091,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Gezinme kısayolları</string>
     <string name="settingsManifest_nav_show_audiobooks_description">Gezinmede Sesli kitaplar kısmını gösterir.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Sesli kitapları göster</string>
-    <string name="settingsManifest_playback_audio_language_description">Silo’nun öncelikle tercih edeceği konuşma dilini seçin.</string>
+    <string name="settingsManifest_playback_audio_language_description">Grainwave’in öncelikle tercih edeceği konuşma dilini seçin.</string>
     <string name="settingsManifest_playback_audio_language_label">Tercih edilen ses dili</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Tercih yok</string>
     <string name="settingsManifest_playback_auto_play_next_description">Otomatik olarak sonraki bölüme geçer.</string>
@@ -3100,11 +3100,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Sonraki bölümü önizle</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">Atlama mümkün olduğunda kapanış jeneriğini otomatik olarak geçer.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Jeneriği otomatik atla</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Silo algılayabildiğinde girişleri otomatik olarak atlar.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Grainwave algılayabildiğinde girişleri otomatik olarak atlar.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Girişleri otomatik atla</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Silo algılayabildiğinde “önceki bölümlerde” özetlerini otomatik olarak atlar.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Grainwave algılayabildiğinde “önceki bölümlerde” özetlerini otomatik olarak atlar.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Özetleri otomatik atla</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Oynatma “Otomatik” kalitede sürekli arabelleğe alındığında Silo’nun ne yapacağı. Silo, sizin seçtiğiniz bir kaliteyi düşürmeden önce her zaman sorar.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Oynatma “Otomatik” kalitede sürekli arabelleğe alındığında Grainwave’in ne yapacağı. Grainwave, sizin seçtiğiniz bir kaliteyi düşürmeden önce her zaman sorar.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Arabelleğe alırken kaliteyi düşür</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Otomatik olarak</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Önce sor</string>
@@ -3118,16 +3118,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Otomatik</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Bir giriş başladığında Silo’nun ne yapacağı: dokunmamak, Girişi Atla düğmesi sunmak veya girişi atlayıp geri alma seçeneği sunmak.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Bir giriş başladığında Grainwave’in ne yapacağı: dokunmamak, Girişi Atla düğmesi sunmak veya girişi atlayıp geri alma seçeneği sunmak.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Girişleri atla</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Otomatik atla</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Atlamak için sor</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Asla</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Oynatmanın kullanabileceği bant genişliğini sınırlar. Sınır yoksa Silo, seçilen çözünürlüğe göre belirler.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Oynatmanın kullanabileceği bant genişliğini sınırlar. Sınır yoksa Grainwave, seçilen çözünürlüğe göre belirler.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">En yüksek bit hızı</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">Sıradaki bölüm isteminin, bölümün bitiminden ne kadar önce görüneceği.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Sıradaki bölüm istemi</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Silo’nun tercih edeceği kaliteyi seçin.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Grainwave’in tercih edeceği kaliteyi seçin.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Tercih edilen kalite</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3143,10 +3143,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">İşaretçi kaynağını göster</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">Oynatma sırasında altyazıların nasıl görüntüleneceği.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Altyazı görünümü</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Silo’nun öncelikle tercih edeceği altyazı dilini seçin.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Grainwave’in öncelikle tercih edeceği altyazı dilini seçin.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Tercih edilen altyazı dili</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Yok</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Silo’nun altyazıları ne zaman açacağı.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Grainwave’in altyazıları ne zaman açacağı.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Altyazılar</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Her zaman açık</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Otomatik</string>
@@ -3183,7 +3183,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Ekran yönü</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Yatay</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Serbestçe döndür</string>
-    <string name="settingsManifest_player_passout_threshold_description">Silo’nun hâlâ izleyip izlemediğinizi sormadan önce otomatik oynatılacak bölüm sayısı. 0 olursa hiç sormaz.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Grainwave’in hâlâ izleyip izlemediğinizi sormadan önce otomatik oynatılacak bölüm sayısı. 0 olursa hiç sormaz.</string>
     <string name="settingsManifest_player_passout_threshold_label">Hâlâ izliyor musunuz sorusu</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">Oynatıcıdan çıktığınızda kayan bir pencerede oynatmaya devam eder.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Resim içinde resim</string>
@@ -3227,7 +3227,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Tümü</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Sesli kitaplar</string>
     <string name="settingsManifest_search_media_scope_option_video">Filmler ve diziler</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Silo’nun altyazı stili yerine işletim sisteminin altyazı stilini kullanır.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Grainwave’in altyazı stili yerine işletim sisteminin altyazı stilini kullanır.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Cihaz altyazı ayarlarını kullan</string>
     <string name="settingsManifest_ui_app_language_description">Uygulamanın menülerinin, düğmelerinin ve mesajlarının dili. Ses, altyazı ve meta veri dillerinden ayrıdır.</string>
     <string name="settingsManifest_ui_app_language_label">Uygulama dili</string>
@@ -3279,7 +3279,7 @@
     <string name="settingsManifest_ui_text_weight_label">Metin kalınlığı</string>
     <string name="settingsManifest_ui_text_weight_option_default">Varsayılan</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Daha kalın</string>
-    <string name="settingsManifest_ui_theme_description">Silo arayüzünün renk teması.</string>
+    <string name="settingsManifest_ui_theme_description">Grainwave arayüzünün renk teması.</string>
     <string name="settingsManifest_ui_theme_label">Tema</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3338,7 +3338,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">Adım %1$s: %2$s</string>
     <string name="setup_step_finish">Telefonunuzda tamamlayın</string>
-    <string name="setup_step_open">Telefonunuzda Silo’yu açın</string>
+    <string name="setup_step_open">Telefonunuzda Grainwave’i açın</string>
     <string name="shell_card_boxSet">Film serisi</string>
     <string name="shell_card_markFailedRetry">Tekrar deneyin.</string>
     <string name="shell_card_markUnwatchedFailed">İzlenmedi olarak işaretlenemedi. %1$s</string>
@@ -3367,12 +3367,12 @@
     <string name="shell_membership_checkStatus">Durumu kontrol et</string>
     <string name="shell_membership_legacy_dismiss">Bildirimi kapat</string>
     <string name="shell_membership_legacy_message">Daha önce gönderilmemiş favori değişiklikleri korundu. Yeni bir seçim yapmadan önce mevcut favorilerinizi gözden geçirin.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Silo, bu içeriğin favorilerinize eklendiğini sunucuyla doğrulayamadı; bu nedenle değişiklik kaydedilmiş olarak gösterilmiyor.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo, bu içeriğin izleme listesine eklendiğini sunucuyla doğrulayamadı; bu nedenle değişiklik kaydedilmiş olarak gösterilmiyor.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave, bu içeriğin favorilerinize eklendiğini sunucuyla doğrulayamadı; bu nedenle değişiklik kaydedilmiş olarak gösterilmiyor.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave, bu içeriğin izleme listesine eklendiğini sunucuyla doğrulayamadı; bu nedenle değişiklik kaydedilmiş olarak gösterilmiyor.</string>
     <string name="shell_membership_notConfirmed_checkLater">Bağlandığınızda durumunu kontrol edin.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo, bu içeriğin favorilerinizden kaldırıldığını sunucuyla doğrulayamadı; bu nedenle değişiklik kaydedilmiş olarak gösterilmiyor.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo, bu içeriğin izleme listesinden kaldırıldığını sunucuyla doğrulayamadı; bu nedenle değişiklik kaydedilmiş olarak gösterilmiyor.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave, bu içeriğin favorilerinizden kaldırıldığını sunucuyla doğrulayamadı; bu nedenle değişiklik kaydedilmiş olarak gösterilmiyor.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave, bu içeriğin izleme listesinden kaldırıldığını sunucuyla doğrulayamadı; bu nedenle değişiklik kaydedilmiş olarak gösterilmiyor.</string>
     <string name="shell_membership_notConfirmed_retryLater">Biraz sonra tekrar deneyin.</string>
     <string name="shell_membership_notConfirmed_title">Değişiklik doğrulanmadı</string>
     <string name="shell_membership_notSaved_addFavorite">Sunucudaki durum değişikliğinizle eşleşmiyor; bu nedenle bu içeriği favorilerinize ekleme işleminiz kaydedilmedi. Hâlâ istiyorsanız yeniden seçin.</string>
@@ -3453,7 +3453,7 @@
     <string name="signIn_passwordChange_temporary">Geçici parola</string>
     <string name="signIn_passwordChange_title">Yeni bir parola seçin</string>
     <string name="signIn_passwordChange_tryingAgain">Yeniden deneniyor…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">Silo, yeni parolanızın kaydedilip kaydedilmediğini kontrol edemedi. Birazdan tekrar deneyin.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Grainwave, yeni parolanızın kaydedilip kaydedilmediğini kontrol edemedi. Birazdan tekrar deneyin.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">Parola doğrulanamadı</string>
     <string name="signIn_provider_accountChanged">Siz oturum açarken hesap veya sunucu değişti. Tekrar deneyin.</string>
     <string name="signIn_provider_accountDisabled">Bu hesap devre dışı.</string>
@@ -3642,7 +3642,7 @@
     <string name="tvPairing_workingDetail">Bu TV’nin oturum açma kodu alınıyor.</string>
     <string name="tvPairing_workingTitle">%1$s sunucusunda\noturum açılıyor</string>
     <string name="tvPairing_workingTitleAccount">%2$s sunucusunda\n%1$s için oturum açılıyor</string>
-    <string name="tvSetup_phoneDetail">Aynı Wi‑Fi ağındaki bir telefonda veya tablette Silo’yu açın. Kurulum kartını kabul edin; Silo sunucuyu ve hesabı güvenli şekilde aktarır.</string>
+    <string name="tvSetup_phoneDetail">Aynı Wi‑Fi ağındaki bir telefonda veya tablette Grainwave’i açın. Kurulum kartını kabul edin; Grainwave sunucuyu ve hesabı güvenli şekilde aktarır.</string>
     <string name="tvSetup_phoneLooking">Telefon veya tablet aranıyor…</string>
     <string name="tvSetup_phonePill">ÖNERİLEN · TELEFONUNUZU KULLANIN</string>
     <string name="tvSetup_subtitle">Telefonunuzu veya tabletinizi kullanın ya da sunucu adresini kumandayla girin.</string>
@@ -3678,7 +3678,7 @@
     <string name="tvSignIn_form_hidePassword">Parolayı gizle</string>
     <string name="tvSignIn_form_passwordPlaceholder">Parola</string>
     <string name="tvSignIn_form_phoneCard">Bir kod tarayıp telefonunuzda onaylamak için “Bunun yerine telefonu kullan” seçeneğini seçin. Kumandayla bir şey yazmanız gerekmez.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Telefonunuzda Silo’da oturum açtınız mı? Uygulamayı aynı Wi‑Fi ağında açın, bu TV’de sizin yerinize oturum açabilir.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Telefonunuzda Grainwave’de oturum açtınız mı? Uygulamayı aynı Wi‑Fi ağında açın, bu TV’de sizin yerinize oturum açabilir.</string>
     <string name="tvSignIn_form_providerHint">%1$s ile oturum açıyorsanız bunun yerine telefonunuzu kullanın.</string>
     <string name="tvSignIn_form_showPassword">Parolayı göster</string>
     <string name="tvSignIn_form_submit">Oturum aç</string>
@@ -3688,7 +3688,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Kullanıcı adı</string>
     <string name="tvSignIn_lead">Kodu telefonunuzun kamerasıyla tarayın veya %1$s adresine gidip kodu girin. Telefonunuzda onaylayın, bu TV kendiliğinden oturum açar.</string>
     <string name="tvSignIn_leadNoPage">Kodu telefonunuzun kamerasıyla tarayın veya sunucunuzun /activate sayfasına gidip kodu girin. Telefonunuzda onaylayın, bu TV kendiliğinden oturum açar.</string>
-    <string name="tvSignIn_nearbyHint">Telefonunuzda Silo var mı? Bu TV’de oturum açmak için uygulamayı aynı Wi‑Fi ağında açın.</string>
+    <string name="tvSignIn_nearbyHint">Telefonunuzda Grainwave var mı? Bu TV’de oturum açmak için uygulamayı aynı Wi‑Fi ağında açın.</string>
     <string name="tvSignIn_network_continueAs">%1$s olarak devam et</string>
     <string name="tvSignIn_network_continueWith">%1$s ile devam et</string>
     <string name="tvSignIn_network_noCodeBody">Bu TV, %1$s sunucusuna %2$s aracılığıyla ulaştı ve %2$s cihazın kime ait olduğunu biliyor.</string>
@@ -3700,16 +3700,16 @@
     <string name="tvSignIn_providerFallback">oturum açma sağlayıcısı</string>
     <string name="tvSignIn_qrDescription">Oturum açma QR kodu. Veya %1$s eğik çizgi activate adresine gidip %2$s kodunu girin.</string>
     <string name="tvSignIn_server_httpsNote">Güvenli HTTPS otomatik olarak denenir.</string>
-    <string name="tvSignIn_server_phoneCard">Aynı Wi‑Fi ağındaki bir telefon veya tablette Silo’yu açıp “Kur” seçeneğine dokunun. Kurulumu sizin yerinize tamamlar.</string>
+    <string name="tvSignIn_server_phoneCard">Aynı Wi‑Fi ağındaki bir telefon veya tablette Grainwave’i açıp “Kur” seçeneğine dokunun. Kurulumu sizin yerinize tamamlar.</string>
     <string name="tvSignIn_server_unreachableWithReason">Sunucuya ulaşılamadı: %1$s</string>
     <string name="tvSignIn_sessionExpired">%1$s sunucusundaki oturumunuz kapatıldı. Yeniden oturum açın.</string>
     <string name="tvSignIn_setup_cardBody">Bu hesap sunucuyu yönetir. Daha fazla hesabı daha sonra web yönetim panelinden ekleyin.</string>
     <string name="tvSignIn_setup_cardTitle">İlk hesap</string>
-    <string name="tvSignIn_signOut_localFailed">Silo, bu cihazdaki kayıtlı oturum bilgilerini temizleyemedi. Oturumu kapatmayı tekrar deneyin.</string>
+    <string name="tvSignIn_signOut_localFailed">Grainwave, bu cihazdaki kayıtlı oturum bilgilerini temizleyemedi. Oturumu kapatmayı tekrar deneyin.</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Uzaktan oynatma sonlandırılamadı. Oturumu kapatmayı tekrar deneyin.</string>
     <string name="tvSignIn_signOut_sessionChanged">Etkin oturum değişti. Oturumu kapatmayı tekrar deneyin.</string>
     <string name="tvSignIn_signup_body">Davetinizle bu Silo sunucusuna katılın.</string>
-    <string name="tvSignIn_signup_phoneCard">Zaten hesabınız var mı? Aynı Wi‑Fi ağındaki bir telefon veya tablette Silo’yu açın, bu TV’de sizin yerinize oturum açabilir.</string>
+    <string name="tvSignIn_signup_phoneCard">Zaten hesabınız var mı? Aynı Wi‑Fi ağındaki bir telefon veya tablette Grainwave’i açın, bu TV’de sizin yerinize oturum açabilir.</string>
     <string name="tvSignIn_signup_signInInstead">Bunun yerine oturum aç</string>
     <string name="tvSignIn_status_couldntFinish">Bu TV’de oturum açma tamamlanamadı.</string>
     <string name="tvSignIn_status_denied">Oturum açma reddedildi.</string>

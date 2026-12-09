@@ -24,6 +24,7 @@ captures/
 *.ear
 *.apk
 *.aab
+dist/
 
 # Local configuration and secrets
 .env
@@ -32,15 +33,27 @@ captures/
 google-services.json
 *.jks
 *.keystore
+*.p12
+*.pem
+*.key
+*.pfx
+*.jceks
+*service-account*.json
+*play-publisher*.json
+tools/device/devices.json
 
 # Local agent/tooling state
 /.agents/
 /.claude/
 .codex/
 .cursor/
+.omo/
+.openchamber/
 .worktrees/
 .playwright-mcp/
 .playwright-cli/
+scripts/remote/run-gradle.args
+scripts/remote/last-exit.txt
 
 # Logs and OS files
 *.log

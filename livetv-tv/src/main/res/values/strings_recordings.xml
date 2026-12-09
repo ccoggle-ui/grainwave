@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Live TV DVR (todo 60). Names carry the `livetv_recording` prefix so they cannot collide with other Live TV strings. -->
+    <string name="livetv_recordings_tab">Recordings</string>
+    <string name="livetv_recordings_title">Recordings</string>
+    <string name="livetv_recordings_section_scheduled">Scheduled</string>
+    <string name="livetv_recordings_section_in_progress">In progress</string>
+    <string name="livetv_recordings_section_completed">Completed</string>
+    <string name="livetv_recordings_play">Play</string>
+    <string name="livetv_recordings_delete">Delete</string>
+    <string name="livetv_recordings_retry">Try again</string>
+    <string name="livetv_recordings_empty">No recordings yet. Choose Record on a channel or programme to add one.</string>
+    <string name="livetv_recordings_load_failed">Couldn\'t load your recordings. Check the connection and try again.</string>
+    <string name="livetv_recording_scheduled">Recording scheduled.</string>
+    <string name="livetv_recording_nothing_to_record">Nothing is on air on that channel to record.</string>
+    <string name="livetv_recording_limit_reached">You have reached your recording limit. Delete a recording to make room.</string>
+    <string name="livetv_recording_conflict">That overlaps a recording you already have.</string>
+    <string name="livetv_recording_schedule_failed">Couldn\'t schedule that recording. Check the connection and try again.</string>
+    <string name="livetv_recording_delete_failed">Couldn\'t delete that recording. Try again.</string>
+    <string name="livetv_recording_play_failed">Couldn\'t play that recording. Try again.</string>
+    <string name="livetv_recording_paused">Paused</string>
+    <string name="livetv_recording_finished">Recording finished</string>
+</resources>

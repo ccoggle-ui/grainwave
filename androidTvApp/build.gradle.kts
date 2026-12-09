@@ -143,6 +143,9 @@ kotlin {
             // Installs the Baseline Profile into the app at first run so hot paths
             // are AOT-compiled — faster cold start on TV hardware.
             implementation(libs.androidx.profileinstaller)
+            // GRAINWAVE-SEAM: Live TV data layer plus the 10-foot live UI.
+            implementation(project(":livetv-core"))
+            implementation(project(":livetv-tv"))
         }
 
         // JUnit 4 behavior tests plus a small Robolectric Compose harness for
@@ -182,7 +185,8 @@ android {
         // phone app requires android.hardware.touchscreen). The `namespace`
         // above stays distinct so the generated R/BuildConfig classes don't
         // collide with the phone module.
-        applicationId = "org.siloserver.silo"
+        // GRAINWAVE-SEAM: fork application id; the namespace above stays upstream.
+        applicationId = "us.beaconops.grainwave"
         minSdk = 24
         targetSdk = 36
         // Two artifacts under one listing need distinct versionCodes: phone =

@@ -29,3 +29,7 @@ include(":androidApp")
 include(":androidTvApp")
 include(":baselineprofile")
 include(":baselineprofile-tv")
+// GRAINWAVE-SEAM: Live TV modules; upstream has no live TV and never includes these.
+include(":livetv-core")
+include(":livetv-tv")
+include(":livetv-phone")

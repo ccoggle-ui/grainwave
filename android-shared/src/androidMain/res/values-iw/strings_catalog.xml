@@ -75,8 +75,8 @@
     <string name="accounts_remove_title">להסיר את השרת %1$s?</string>
     <string name="accounts_rename">שינוי שם</string>
     <string name="accounts_title">חשבונות</string>
-    <string name="android_settings_appLanguageFooter">השפה של התפריטים והכפתורים ב-Silo בפרופיל הזה, בכל המכשירים. שפות האודיו, הכתוביות והמטא-נתונים הן הגדרות נפרדות.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">השפה של התפריטים והכפתורים ב-Grainwave בפרופיל הזה, בכל המכשירים. שפות האודיו, הכתוביות והמטא-נתונים הן הגדרות נפרדות.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">סגירה</string>
     <string name="audiobook_about_title">מידע</string>
     <string name="audiobook_bookmarks_add">הוספת סימנייה כאן</string>
@@ -823,14 +823,14 @@
     <string name="diagnostics_availability_storageUnavailableDetail">הדוחות המקומיים נשארים במכשיר הזה.</string>
     <string name="diagnostics_capture_cancel">ביטול האיסוף</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">הדוחות כוללים את הגרסה וה-build של אפליקציית Silo, את גרסת Android, את דגם המכשיר, את פרטי הקריסה ויומני אבחון שבדקת. פרטי זיהוי ההתקנה הפסבדונימיים לא מקושרים לחשבון בשרת שלך באירוח עצמי. שם המשתמש, האימייל, הפרופיל, כתובת השרת ומזהי סשן ההפעלה לא נכללים. הדוחות אף פעם לא נשלחים אוטומטית ועשויים להישמר עד יום אחד.</item>
-        <item quantity="two">הדוחות כוללים את הגרסה וה-build של אפליקציית Silo, את גרסת Android, את דגם המכשיר, את פרטי הקריסה ויומני אבחון שבדקת. פרטי זיהוי ההתקנה הפסבדונימיים לא מקושרים לחשבון בשרת שלך באירוח עצמי. שם המשתמש, האימייל, הפרופיל, כתובת השרת ומזהי סשן ההפעלה לא נכללים. הדוחות אף פעם לא נשלחים אוטומטית ועשויים להישמר עד יומיים.</item>
-        <item quantity="other">הדוחות כוללים את הגרסה וה-build של אפליקציית Silo, את גרסת Android, את דגם המכשיר, את פרטי הקריסה ויומני אבחון שבדקת. פרטי זיהוי ההתקנה הפסבדונימיים לא מקושרים לחשבון בשרת שלך באירוח עצמי. שם המשתמש, האימייל, הפרופיל, כתובת השרת ומזהי סשן ההפעלה לא נכללים. הדוחות אף פעם לא נשלחים אוטומטית ועשויים להישמר עד %1$d ימים.</item>
+        <item quantity="one">הדוחות כוללים את הגרסה וה-build של אפליקציית Grainwave, את גרסת Android, את דגם המכשיר, את פרטי הקריסה ויומני אבחון שבדקת. פרטי זיהוי ההתקנה הפסבדונימיים לא מקושרים לחשבון בשרת שלך באירוח עצמי. שם המשתמש, האימייל, הפרופיל, כתובת השרת ומזהי סשן ההפעלה לא נכללים. הדוחות אף פעם לא נשלחים אוטומטית ועשויים להישמר עד יום אחד.</item>
+        <item quantity="two">הדוחות כוללים את הגרסה וה-build של אפליקציית Grainwave, את גרסת Android, את דגם המכשיר, את פרטי הקריסה ויומני אבחון שבדקת. פרטי זיהוי ההתקנה הפסבדונימיים לא מקושרים לחשבון בשרת שלך באירוח עצמי. שם המשתמש, האימייל, הפרופיל, כתובת השרת ומזהי סשן ההפעלה לא נכללים. הדוחות אף פעם לא נשלחים אוטומטית ועשויים להישמר עד יומיים.</item>
+        <item quantity="other">הדוחות כוללים את הגרסה וה-build של אפליקציית Grainwave, את גרסת Android, את דגם המכשיר, את פרטי הקריסה ויומני אבחון שבדקת. פרטי זיהוי ההתקנה הפסבדונימיים לא מקושרים לחשבון בשרת שלך באירוח עצמי. שם המשתמש, האימייל, הפרופיל, כתובת השרת ומזהי סשן ההפעלה לא נכללים. הדוחות אף פעם לא נשלחים אוטומטית ועשויים להישמר עד %1$d ימים.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">הדוחות כוללים את הגרסה וה-build של אפליקציית Silo, את גרסת Android, את דגם המכשיר, את פרטי הקריסה ויומני אבחון שבדקת. פרטי זיהוי ההתקנה הפסבדונימיים לא מקושרים לחשבון בשרת שלך באירוח עצמי. שם המשתמש, האימייל, הפרופיל, כתובת השרת ומזהי סשן ההפעלה לא נכללים. הדוחות אף פעם לא נשלחים אוטומטית ועשויים להישמר עד יום אחד. המדיניות המלאה: %2$s</item>
-        <item quantity="two">הדוחות כוללים את הגרסה וה-build של אפליקציית Silo, את גרסת Android, את דגם המכשיר, את פרטי הקריסה ויומני אבחון שבדקת. פרטי זיהוי ההתקנה הפסבדונימיים לא מקושרים לחשבון בשרת שלך באירוח עצמי. שם המשתמש, האימייל, הפרופיל, כתובת השרת ומזהי סשן ההפעלה לא נכללים. הדוחות אף פעם לא נשלחים אוטומטית ועשויים להישמר עד יומיים. המדיניות המלאה: %2$s</item>
-        <item quantity="other">הדוחות כוללים את הגרסה וה-build של אפליקציית Silo, את גרסת Android, את דגם המכשיר, את פרטי הקריסה ויומני אבחון שבדקת. פרטי זיהוי ההתקנה הפסבדונימיים לא מקושרים לחשבון בשרת שלך באירוח עצמי. שם המשתמש, האימייל, הפרופיל, כתובת השרת ומזהי סשן ההפעלה לא נכללים. הדוחות אף פעם לא נשלחים אוטומטית ועשויים להישמר עד %1$d ימים. המדיניות המלאה: %2$s</item>
+        <item quantity="one">הדוחות כוללים את הגרסה וה-build של אפליקציית Grainwave, את גרסת Android, את דגם המכשיר, את פרטי הקריסה ויומני אבחון שבדקת. פרטי זיהוי ההתקנה הפסבדונימיים לא מקושרים לחשבון בשרת שלך באירוח עצמי. שם המשתמש, האימייל, הפרופיל, כתובת השרת ומזהי סשן ההפעלה לא נכללים. הדוחות אף פעם לא נשלחים אוטומטית ועשויים להישמר עד יום אחד. המדיניות המלאה: %2$s</item>
+        <item quantity="two">הדוחות כוללים את הגרסה וה-build של אפליקציית Grainwave, את גרסת Android, את דגם המכשיר, את פרטי הקריסה ויומני אבחון שבדקת. פרטי זיהוי ההתקנה הפסבדונימיים לא מקושרים לחשבון בשרת שלך באירוח עצמי. שם המשתמש, האימייל, הפרופיל, כתובת השרת ומזהי סשן ההפעלה לא נכללים. הדוחות אף פעם לא נשלחים אוטומטית ועשויים להישמר עד יומיים. המדיניות המלאה: %2$s</item>
+        <item quantity="other">הדוחות כוללים את הגרסה וה-build של אפליקציית Grainwave, את גרסת Android, את דגם המכשיר, את פרטי הקריסה ויומני אבחון שבדקת. פרטי זיהוי ההתקנה הפסבדונימיים לא מקושרים לחשבון בשרת שלך באירוח עצמי. שם המשתמש, האימייל, הפרופיל, כתובת השרת ומזהי סשן ההפעלה לא נכללים. הדוחות אף פעם לא נשלחים אוטומטית ועשויים להישמר עד %1$d ימים. המדיניות המלאה: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">האיסוף פועל. יש לשחזר את הבעיה ואז לעצור כדי לבדוק.</string>
     <string name="diagnostics_capture_selfHostedFooter">ההסכמה לדוחות קריסה קשורה לחשבון השרת הזה. רישום ניפוי באגים הוא הגדרה של המכשיר הזה.</string>
@@ -851,7 +851,7 @@
     <string name="diagnostics_privacyPolicy_scan">כדי לקרוא את המדיניות המלאה, יש לסרוק את הקוד הזה בטלפון או להקליד את הכתובת שלמטה.</string>
     <string name="diagnostics_privacyPolicy_title">מדיניות פרטיות</string>
     <string name="diagnostics_prompt_dontSend">לא לשלוח</string>
-    <string name="diagnostics_prompt_privacyNotice">הדוח כולל את הגרסה וה-build של אפליקציית Silo, את גרסת Android, את דגם המכשיר, את פרטי הקריסה ויומני אבחון. פרטי הזיהוי הפסבדונימיים שלו לא מקושרים לחשבון בשרת שלך באירוח עצמי. שם המשתמש, האימייל, הפרופיל, כתובת השרת ומזהי סשן ההפעלה לא נכללים. הדוח אף פעם לא נשלח אוטומטית ועשוי להישמר עד 30 יום.</string>
+    <string name="diagnostics_prompt_privacyNotice">הדוח כולל את הגרסה וה-build של אפליקציית Grainwave, את גרסת Android, את דגם המכשיר, את פרטי הקריסה ויומני אבחון. פרטי הזיהוי הפסבדונימיים שלו לא מקושרים לחשבון בשרת שלך באירוח עצמי. שם המשתמש, האימייל, הפרופיל, כתובת השרת ומזהי סשן ההפעלה לא נכללים. הדוח אף פעם לא נשלח אוטומטית ועשוי להישמר עד 30 יום.</string>
     <string name="diagnostics_prompt_ready_crash">דוח קריסה מוכן. יש לבדוק אותו לפני ההחלטה אם לשלוח אותו.</string>
     <string name="diagnostics_prompt_ready_manual">דוח ידני מוכן. יש לבדוק אותו לפני ההחלטה אם לשלוח אותו.</string>
     <string name="diagnostics_prompt_ready_notResponding">דוח על חוסר תגובה מוכן. יש לבדוק אותו לפני ההחלטה אם לשלוח אותו.</string>
@@ -862,7 +862,7 @@
         <item quantity="other">%1$d דוחות אבחון מוכנים. יש לבדוק אותם לפני ההחלטה אם לשלוח אותם.</item>
     </plurals>
     <string name="diagnostics_prompt_review">בדיקה</string>
-    <string name="diagnostics_prompt_title">התרחשה בעיה ב-Silo</string>
+    <string name="diagnostics_prompt_title">התרחשה בעיה ב-Grainwave</string>
     <string name="diagnostics_report_accountScoped">ברמת החשבון</string>
     <string name="diagnostics_report_archiveEntries">קבצים בארכיון</string>
     <string name="diagnostics_report_archiveEntriesHeader">קבצים בארכיון</string>
@@ -1578,7 +1578,7 @@
     <string name="notifications_age_hours">%1$d שע׳</string>
     <string name="notifications_age_minutes">%1$d דק׳</string>
     <string name="notifications_age_now">עכשיו</string>
-    <string name="notifications_channel_description">התראות פרטיות של Silo</string>
+    <string name="notifications_channel_description">התראות פרטיות של Grainwave</string>
     <string name="notifications_channel_name">התראות</string>
     <string name="notifications_error_catchUpIncomplete">טעינת ההתראות שהוחמצו לא הושלמה. יש לנסות שוב כדי להמשיך.</string>
     <string name="notifications_error_checkpoint">לא ניתן היה לשמור את נקודת ההתקדמות בטעינת ההתראות שהוחמצו. יש לנסות שוב כדי להמשיך.</string>
@@ -1594,10 +1594,10 @@
     <string name="notifications_inbox_markAllRead">סימון הכול כנקרא</string>
     <string name="notifications_inbox_title">התראות</string>
     <string name="notifications_inbox_tvTitle">תיבת ההתראות שלך</string>
-    <string name="notifications_push_episodeBody">אפשר לפתוח את Silo כדי לצפות.</string>
-    <string name="notifications_push_genericBody">אפשר לפתוח את Silo כדי לבדוק את ההתראות.</string>
-    <string name="notifications_push_genericTitle">התראה מ-Silo</string>
-    <string name="notifications_push_otherBody">אפשר לפתוח את Silo כדי לראות אותה.</string>
+    <string name="notifications_push_episodeBody">אפשר לפתוח את Grainwave כדי לצפות.</string>
+    <string name="notifications_push_genericBody">אפשר לפתוח את Grainwave כדי לבדוק את ההתראות.</string>
+    <string name="notifications_push_genericTitle">התראה מ-Grainwave</string>
+    <string name="notifications_push_otherBody">אפשר לפתוח את Grainwave כדי לראות אותה.</string>
     <string name="notifications_push_requestBody">הפריט שביקשת מוכן.</string>
     <string name="notifications_push_watchlistBody">מרשימת הצפייה שלך.</string>
     <string name="notifications_type_generic">התראה</string>
@@ -2125,7 +2125,7 @@
     <string name="player_subtitleSync_actionNote">התזמון מותאם לאודיו עבור כל הצופים.</string>
     <string name="player_subtitleSync_actionNoteExternal">התזמון מותאם לאודיו עבור כולם. הקובץ עצמו לא משתנה.</string>
     <string name="player_subtitleSync_failureGeneric">הסנכרון נכשל. אפשר לנסות שוב.</string>
-    <string name="player_subtitleSync_failureNoAudio">בסרטון הזה אין אודיו ש-Silo יכול לקרוא.</string>
+    <string name="player_subtitleSync_failureNoAudio">בסרטון הזה אין אודיו ש-Grainwave יכול לקרוא.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">הכתוביות השתנו במהלך הסנכרון. אפשר לנסות שוב.</string>
     <string name="player_subtitleSync_failureUnavailable">השרת עמוס. אפשר לנסות שוב בעוד כמה דקות.</string>
     <string name="player_subtitleSync_forbiddenServer">השרת הזה לא מאפשר לשנות את תזמון הכתוביות.</string>
@@ -2386,7 +2386,7 @@
     <string name="profiles_manage">ניהול</string>
     <string name="profiles_pinProtected">מוגן בקוד PIN</string>
     <string name="profiles_quality_auto">אוטומטי</string>
-    <string name="profiles_rememberOffer_body">כש-Silo מופעל בטלוויזיה הזו, הוא יכול לדלג על המסך ”מי צופה?” ולפתוח את הפרופיל הזה. אפשר לשנות את זה בהמשך בהגדרות ← כללי ← בחירת פרופיל.</string>
+    <string name="profiles_rememberOffer_body">כש-Grainwave מופעל בטלוויזיה הזו, הוא יכול לדלג על המסך ”מי צופה?” ולפתוח את הפרופיל הזה. אפשר לשנות את זה בהמשך בהגדרות ← כללי ← בחירת פרופיל.</string>
     <string name="profiles_signedInAs">התחברת בתור %1$s</string>
     <string name="profiles_subtitleMode_always">תמיד</string>
     <string name="profiles_subtitleMode_default">ברירת מחדל</string>
@@ -2478,7 +2478,7 @@
     <string name="reader_sync_settingsLoadFailed">הגדרות הקורא מקומיות. לא ניתן היה לטעון את ההגדרות מהשרת.</string>
     <string name="reader_sync_settingsNotLoaded">הגדרות הקורא מקומיות. יש לפתוח מחדש את הקורא כדי לטעון את ההגדרות מהשרת.</string>
     <string name="reader_sync_settingsSavedLocally">הגדרות הקורא נשמרו באופן מקומי. יש לפתוח מחדש את הקורא לפני ניסיון חוזר לסנכרן עם השרת.</string>
-    <string name="remote_battery_message">יש לאפשר ל-Silo לפעול ללא הגבלות סוללה כדי שהשלט הרחוק יישאר מחובר גם אחרי היציאה מהאפליקציה. בהגדרה ”אופטימיזציה של הסוללה” יש לבחור ב-Silo ולהגדיר ”ללא אופטימיזציה”.</string>
+    <string name="remote_battery_message">יש לאפשר ל-Grainwave לפעול ללא הגבלות סוללה כדי שהשלט הרחוק יישאר מחובר גם אחרי היציאה מהאפליקציה. בהגדרה ”אופטימיזציה של הסוללה” יש לבחור ב-Grainwave ולהגדיר ”ללא אופטימיזציה”.</string>
     <string name="remote_battery_notNow">לא עכשיו</string>
     <string name="remote_battery_settings">הגדרות סוללה</string>
     <string name="remote_battery_title">שמירה על חיבור השלט הרחוק</string>
@@ -2665,7 +2665,7 @@
     <string name="search_filter_series">סדרות</string>
     <string name="search_filter_video">וידאו</string>
     <string name="search_filterSelected">האפשרות שנבחרה: %1$s</string>
-    <string name="search_initial">חיפוש ב-Silo</string>
+    <string name="search_initial">חיפוש ב-Grainwave</string>
     <string name="search_initialBodyPhone">אפשר למצוא סרטים, סדרות, ספרים, אודיו ואנשים.</string>
     <string name="search_initialBodyVoice">אפשר למצוא סרטים, סדרות, ספרים, אודיו ואנשים. אפשר להקיש על המיקרופון כדי לחפש בקול.</string>
     <string name="search_library">חיפוש בספרייה שלך</string>
@@ -2704,10 +2704,10 @@
     <string name="search_updateFailed">לא ניתן היה לעדכן את התוצאות</string>
     <string name="search_voice">חיפוש קולי</string>
     <string name="search_voiceDialogTitleTv">חיפוש קולי</string>
-    <string name="search_voiceMicPermissionTv">כדי להשתמש בחיפוש קולי, יש לאפשר ל-Silo גישה למיקרופון בהגדרות.</string>
+    <string name="search_voiceMicPermissionTv">כדי להשתמש בחיפוש קולי, יש לאפשר ל-Grainwave גישה למיקרופון בהגדרות.</string>
     <string name="search_voiceNetworkErrorTv">לא ניתן היה להתחבר לחיפוש הקולי. יש לבדוק את החיבור ולנסות שוב.</string>
     <string name="search_voiceNoMatchTv">לא נשמע שם של פריט. יש לסגור ולנסות שוב.</string>
-    <string name="search_voicePrompt">חיפוש ב-Silo</string>
+    <string name="search_voicePrompt">חיפוש ב-Grainwave</string>
     <string name="search_voicePromptTv">יש לומר שם של פריט</string>
     <string name="search_voiceServiceMicDeniedTv">לשירות הקולי אין גישה למיקרופון. יש לבדוק את הגישה למיקרופון בהגדרות המכשיר ולנסות שוב.</string>
     <string name="search_voiceStartFailedTv">לא ניתן היה להפעיל את החיפוש הקולי. יש לסגור ולנסות שוב.</string>
@@ -2721,7 +2721,7 @@
     </plurals>
     <string name="servers_accounts_blurb">שרתים והחשבונות המחוברים אליהם בטלוויזיה הזו.</string>
     <string name="servers_accounts_footer">התנתקות מחשבון מסירה אותו ואת ההגדרות שלו מהטלוויזיה הזו. השרת שלו נשאר שמור.</string>
-    <string name="servers_remove_failedToast">לא ניתן היה להסיר את השרת השמור ב-Silo. אפשר לנסות שוב.</string>
+    <string name="servers_remove_failedToast">לא ניתן היה להסיר את השרת השמור ב-Grainwave. אפשר לנסות שוב.</string>
     <string name="servers_remove_optionDetail">התנתקות מכל החשבונות בשרת הזה והסרתו מהטלוויזיה הזו.</string>
     <string name="servers_rename_message">אפשר להחליף את השם שהשרת מספק בתווית למכשיר הזה בלבד.</string>
     <string name="servers_rename_name">שם</string>
@@ -2755,7 +2755,7 @@
     <string name="settings_blurb_subtitles">שפה, התנהגות ומראה על המסך.</string>
     <string name="settings_bufferingQuality_always">אוטומטית</string>
     <string name="settings_bufferingQuality_ask">שאלה מראש</string>
-    <string name="settings_bufferingQuality_description">הפעולה של Silo במצב ”אוטומטי” כשההפעלה נעצרת שוב ושוב לטעינה. לפני הפחתה של איכות שבחרת, Silo תמיד שואל.</string>
+    <string name="settings_bufferingQuality_description">הפעולה של Grainwave במצב ”אוטומטי” כשההפעלה נעצרת שוב ושוב לטעינה. לפני הפחתה של איכות שבחרת, Grainwave תמיד שואל.</string>
     <string name="settings_bufferingQuality_never">אף פעם</string>
     <string name="settings_bufferingQuality_title">הפחתת האיכות בזמן טעינה</string>
     <string name="settings_cards_footer">גודל הפוסטרים מסונכרן עם טלוויזיות אחרות בפרופיל הזה, אלא אם האפשרות ”במכשיר הזה בלבד” מופעלת.</string>
@@ -2845,7 +2845,7 @@
     <string name="settings_downloads_title">הורדות</string>
     <string name="settings_downloads_used">בשימוש</string>
     <string name="settings_downloads_wifiOnly">הורדה רק ב-Wi-Fi</string>
-    <string name="settings_episodes_footer">האפשרות ”חזרה לאחור בהמשך צפייה” מחזירה מעט אחורה כשחוזרים לפריט שנצפה בחלקו. האפשרות ”שאלת המשך צפייה” קובעת כמה פרקים יופעלו ברצף לפני ש-Silo ישאל אם הצפייה עדיין נמשכת.</string>
+    <string name="settings_episodes_footer">האפשרות ”חזרה לאחור בהמשך צפייה” מחזירה מעט אחורה כשחוזרים לפריט שנצפה בחלקו. האפשרות ”שאלת המשך צפייה” קובעת כמה פרקים יופעלו ברצף לפני ש-Grainwave ישאל אם הצפייה עדיין נמשכת.</string>
     <string name="settings_experimental_showAudiobooks">הצגת ספרי שמע</string>
     <string name="settings_experimental_title">ניסיוני</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2893,7 +2893,7 @@
     <string name="settings_nextUp_title">הצגת הפרק הבא</string>
     <string name="settings_noLimit">ללא הגבלה</string>
     <string name="settings_notifications_inApp">התראות בתוך האפליקציה</string>
-    <string name="settings_notifications_inAppFooter">הצגת התראות בתוך Silo כשמגיעים פריטים חדשים.</string>
+    <string name="settings_notifications_inAppFooter">הצגת התראות בתוך Grainwave כשמגיעים פריטים חדשים.</string>
     <string name="settings_notifications_nextUpFooter">האפשרות ”הפרקים הבאים” שולחת אליך התראה כשפרק חדש הופך לפרק הבא לצפייה בסדרה שבמעקב שלך. על פריטים שביקשת או שהוספת לרשימת הצפייה תישלח אליך התראה כשהם יגיעו.</string>
     <string name="settings_notifications_title">התראות</string>
     <string name="settings_notifications_topics">קבלת התראות על</string>
@@ -2914,15 +2914,15 @@
     <string name="settings_playback_pictureInPicture">תמונה בתוך תמונה</string>
     <string name="settings_profile">החלפת פרופיל</string>
     <string name="settings_profileLaunch_afterOneHour">אחרי שעה</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">הצגת המסך ”מי צופה?” אחרי שעה בלי שימוש ב-Silo.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">הצגת המסך ”מי צופה?” אחרי שעה בלי שימוש ב-Grainwave.</string>
     <string name="settings_profileLaunch_afterTwelveHours">אחרי 12 שעות</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">הצגת המסך ”מי צופה?” אחרי 12 שעות בלי שימוש ב-Silo.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">הצגת המסך ”מי צופה?” אחרי 12 שעות בלי שימוש ב-Grainwave.</string>
     <string name="settings_profileLaunch_askEveryLaunch">בכל פעם</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">הצגת המסך ”מי צופה?” בכל חזרה ל-Silo.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">הצגת המסך ”מי צופה?” בכל חזרה ל-Grainwave.</string>
     <string name="settings_profileLaunch_automatic">אוטומטי</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">שימוש בפרופיל האחרון שנבחר במכשיר Android TV הזה. פרופיל מוגן יכול להיפתח שוב בלי לבקש את קוד ה-PIN שלו.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">שימוש בפרופיל האחרון שנבחר במכשיר הזה. פרופיל מוגן יכול להיפתח שוב בלי לבקש את קוד ה-PIN שלו.</string>
-    <string name="settings_profileSelection_footer">אפשר לבחור מתי Silo ישאל מי צופה. ההגדרה חלה רק על המכשיר הזה.</string>
+    <string name="settings_profileSelection_footer">אפשר לבחור מתי Grainwave ישאל מי צופה. ההגדרה חלה רק על המכשיר הזה.</string>
     <string name="settings_profileSettings_confirmMessage">הפעולה הזו מסירה את ההגדרות ששונו במכשיר הזה. הגדרות שחלות רק על המכשיר הזה יחזרו לברירות המחדל שלהן.</string>
     <string name="settings_profileSettings_confirmTitle">להשתמש בהגדרות הפרופיל שלך במכשיר הזה?</string>
     <string name="settings_profileSettings_footer">חזרה להגדרות ההפעלה של הפרופיל שלך במכשיר הזה. הגדרות שחלות רק על המכשיר הזה יחזרו לברירות המחדל שלהן.</string>
@@ -3070,7 +3070,7 @@
     <string name="settings_spoilers_saveFailed">לא ניתן היה לשמור את הגדרות הספוילרים: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">לא ניתן היה לשמור את ההגדרה.</string>
     <string name="settings_stillWatching_title">שאלה אם עדיין צופים</string>
-    <string name="settings_streaming_footer">%1$s האפשרות ”העברת HDR כפויה” מאפשרת הפעלה ב-HDR כשהטלוויזיה הזו לא מדווחת על תמיכה. היא לא מכריחה את יציאת ה-HDMI לעבור ל-HDR; ייתכן ש-Android עדיין ימיר את התמונה ל-SDR. יש להפעיל אותה רק אחרי שווידאת שהטלוויזיה שלך תומכת בפורמט המקור. פורמטים שלא נתמכים עלולים לגרום למסך שחור או לצבעים שגויים. האפשרות ”פסים שחורים אמיתיים” מונעת מ-Silo לצייר את הפסים סביב התמונה בזמן ההפעלה. כדאי לנסות אותה אם הפסים נראים אפורים ב-HDR או ב-Dolby Vision, ולכבות אותה שוב אם הם מתבהרים או מציגים קו דק.</string>
+    <string name="settings_streaming_footer">%1$s האפשרות ”העברת HDR כפויה” מאפשרת הפעלה ב-HDR כשהטלוויזיה הזו לא מדווחת על תמיכה. היא לא מכריחה את יציאת ה-HDMI לעבור ל-HDR; ייתכן ש-Android עדיין ימיר את התמונה ל-SDR. יש להפעיל אותה רק אחרי שווידאת שהטלוויזיה שלך תומכת בפורמט המקור. פורמטים שלא נתמכים עלולים לגרום למסך שחור או לצבעים שגויים. האפשרות ”פסים שחורים אמיתיים” מונעת מ-Grainwave לצייר את הפסים סביב התמונה בזמן ההפעלה. כדאי לנסות אותה אם הפסים נראים אפורים ב-HDR או ב-Dolby Vision, ולכבות אותה שוב אם הם מתבהרים או מציגים קו דק.</string>
     <string name="settings_subtitles">כתוביות</string>
     <string name="settings_subtitles_appearance">מראה</string>
     <string name="settings_subtitles_appearance_followsDevice">הכתוביות פועלות לפי סגנון הכתוביות של המכשיר הזה מהגדרות הנגישות של Android.</string>
@@ -3160,7 +3160,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">טשטוש תמונות של פרקים שלא נצפו</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">הסתרת התיאור של פרק עד שמתחילים לצפות בו.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">הסתרת תיאורים של פרקים שלא נצפו</string>
-    <string name="settingsManifest_catalog_metadata_language_description">השפה החלופית ש-Silo מעדיף לכותרות, לתיאורים ולתמונות.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">השפה החלופית ש-Grainwave מעדיף לכותרות, לתיאורים ולתמונות.</string>
     <string name="settingsManifest_catalog_metadata_language_label">שפת המטא-נתונים</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">ברירת המחדל של הספרייה</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">שפת המטא-נתונים המועדפת לפריטים בשפות מקור מסוימות.</string>
@@ -3187,7 +3187,7 @@
     <string name="settingsManifest_nav_shortcuts_label">קיצורי ניווט</string>
     <string name="settingsManifest_nav_show_audiobooks_description">הצגת האזור ”ספרי שמע” בניווט.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">הצגת ספרי שמע</string>
-    <string name="settingsManifest_playback_audio_language_description">בחירת שפת הדיבור ש-Silo יעדיף קודם.</string>
+    <string name="settingsManifest_playback_audio_language_description">בחירת שפת הדיבור ש-Grainwave יעדיף קודם.</string>
     <string name="settingsManifest_playback_audio_language_label">שפת שמע מועדפת</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">ללא העדפה</string>
     <string name="settingsManifest_playback_auto_play_next_description">מעבר אוטומטי לפרק הבא.</string>
@@ -3196,11 +3196,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">תצוגה מקדימה של הפרק הבא</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">דילוג אוטומטי על קרדיטי הסיום כשאפשר לדלג.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">דילוג אוטומטי על קרדיטים</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">דילוג אוטומטי על פתיחים כש-Silo מזהה אותם.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">דילוג אוטומטי על פתיחים כש-Grainwave מזהה אותם.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">דילוג אוטומטי על פתיחים</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">דילוג אוטומטי על סיכומי ”בפרקים הקודמים” כש-Silo מזהה אותם.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">דילוג אוטומטי על סיכומי ”בפרקים הקודמים” כש-Grainwave מזהה אותם.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">דילוג אוטומטי על סיכומים</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">מה Silo עושה במצב אוטומטי כשההפעלה נעצרת שוב ושוב לטעינה. Silo תמיד שואל לפני הפחתה של איכות שבחרת.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">מה Grainwave עושה במצב אוטומטי כשההפעלה נעצרת שוב ושוב לטעינה. Grainwave תמיד שואל לפני הפחתה של איכות שבחרת.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">הפחתת איכות בזמן טעינה</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">אוטומטית</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">בקשת אישור קודם</string>
@@ -3214,16 +3214,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">אוטומטי</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">מה Silo עושה כשפתיח מתחיל: שום דבר, הצגת הכפתור ”דילוג על הפתיח”, או דילוג עליו עם אפשרות לביטול.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">מה Grainwave עושה כשפתיח מתחיל: שום דבר, הצגת הכפתור ”דילוג על הפתיח”, או דילוג עליו עם אפשרות לביטול.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">דילוג על פתיחים</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">דילוג אוטומטי</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">הצעה לדלג</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">אף פעם</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">הגבלת רוחב הפס שההפעלה יכולה לנצל. ללא הגבלה, Silo בוחר לפי הרזולוציה שנבחרה.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">הגבלת רוחב הפס שההפעלה יכולה לנצל. ללא הגבלה, Grainwave בוחר לפי הרזולוציה שנבחרה.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">קצב סיביות מרבי</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">כמה זמן לפני סוף הפרק תופיע ההודעה על הפרק הבא.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">הודעת הפרק הבא</string>
-    <string name="settingsManifest_playback_preferred_quality_description">בחירת האיכות ש-Silo יעדיף.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">בחירת האיכות ש-Grainwave יעדיף.</string>
     <string name="settingsManifest_playback_preferred_quality_label">איכות מועדפת</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3239,10 +3239,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">הצגת מקור הסימון</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">אופן הצגת הכתוביות בזמן ההפעלה.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">מראה הכתוביות</string>
-    <string name="settingsManifest_playback_subtitle_language_description">בחירת שפת הכתוביות ש-Silo יעדיף קודם.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">בחירת שפת הכתוביות ש-Grainwave יעדיף קודם.</string>
     <string name="settingsManifest_playback_subtitle_language_label">שפת כתוביות מועדפת</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">ללא</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">מתי Silo יפעיל כתוביות.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">מתי Grainwave יפעיל כתוביות.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">כתוביות</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">מופעל תמיד</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">אוטומטי</string>
@@ -3279,7 +3279,7 @@
     <string name="settingsManifest_player_orientation_mode_label">כיוון המסך</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">לרוחב</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">סיבוב חופשי</string>
-    <string name="settingsManifest_player_passout_threshold_description">כמה פרקים יופעלו אוטומטית לפני ש-Silo ישאל אם הצפייה עדיין נמשכת. הערך 0 מבטל את השאלה.</string>
+    <string name="settingsManifest_player_passout_threshold_description">כמה פרקים יופעלו אוטומטית לפני ש-Grainwave ישאל אם הצפייה עדיין נמשכת. הערך 0 מבטל את השאלה.</string>
     <string name="settingsManifest_player_passout_threshold_label">שאלת המשך צפייה</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">המשך ההפעלה בחלון צף ביציאה מהנגן.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">תמונה בתוך תמונה</string>
@@ -3323,7 +3323,7 @@
     <string name="settingsManifest_search_media_scope_option_all">הכול</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">ספרי שמע</string>
     <string name="settingsManifest_search_media_scope_option_video">סרטים וסדרות</string>
-    <string name="settingsManifest_subtitle_matches_device_description">שימוש בסגנון הכתוביות של מערכת ההפעלה במקום הסגנון של Silo.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">שימוש בסגנון הכתוביות של מערכת ההפעלה במקום הסגנון של Grainwave.</string>
     <string name="settingsManifest_subtitle_matches_device_label">התאמה להגדרות הכתוביות של המכשיר</string>
     <string name="settingsManifest_ui_app_language_description">שפת התפריטים, הכפתורים וההודעות באפליקציה. נפרדת משפות האודיו, הכתוביות והמטא-נתונים.</string>
     <string name="settingsManifest_ui_app_language_label">שפת האפליקציה</string>
@@ -3375,7 +3375,7 @@
     <string name="settingsManifest_ui_text_weight_label">עובי הטקסט</string>
     <string name="settingsManifest_ui_text_weight_option_default">ברירת מחדל</string>
     <string name="settingsManifest_ui_text_weight_option_strong">מודגש יותר</string>
-    <string name="settingsManifest_ui_theme_description">ערכת הצבעים של ממשק Silo.</string>
+    <string name="settingsManifest_ui_theme_description">ערכת הצבעים של ממשק Grainwave.</string>
     <string name="settingsManifest_ui_theme_label">ערכת נושא</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">קולנוע בהיר</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">סטודיו קובלט</string>
@@ -3434,7 +3434,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">שלב %1$s: %2$s</string>
     <string name="setup_step_finish">סיום בטלפון</string>
-    <string name="setup_step_open">פתיחת Silo בטלפון</string>
+    <string name="setup_step_open">פתיחת Grainwave בטלפון</string>
     <string name="shell_card_boxSet">סדרת סרטים</string>
     <string name="shell_card_markFailedRetry">אפשר לנסות שוב.</string>
     <string name="shell_card_markUnwatchedFailed">לא ניתן היה לסמן כלא נצפה. %1$s</string>
@@ -3463,12 +3463,12 @@
     <string name="shell_membership_checkStatus">בדיקת סטטוס</string>
     <string name="shell_membership_legacy_dismiss">סגירת ההודעה</string>
     <string name="shell_membership_legacy_message">שינויים קודמים במועדפים שלא נשלחו נשמרו. יש לבדוק את המועדפים הנוכחיים לפני בחירה חדשה.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Silo לא הצליח לאשר מול השרת את הוספת הפריט הזה למועדפים שלך, ולכן הוא לא מוצג כשמור.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo לא הצליח לאשר מול השרת את הוספת הפריט הזה לרשימת הצפייה שלך, ולכן הוא לא מוצג כשמור.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave לא הצליח לאשר מול השרת את הוספת הפריט הזה למועדפים שלך, ולכן הוא לא מוצג כשמור.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave לא הצליח לאשר מול השרת את הוספת הפריט הזה לרשימת הצפייה שלך, ולכן הוא לא מוצג כשמור.</string>
     <string name="shell_membership_notConfirmed_checkLater">אפשר לבדוק את הסטטוס כשהחיבור יחזור.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo לא הצליח לאשר מול השרת את הסרת הפריט הזה מהמועדפים שלך, ולכן השינוי לא מוצג כשמור.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo לא הצליח לאשר מול השרת את הסרת הפריט הזה מרשימת הצפייה שלך, ולכן השינוי לא מוצג כשמור.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave לא הצליח לאשר מול השרת את הסרת הפריט הזה מהמועדפים שלך, ולכן השינוי לא מוצג כשמור.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave לא הצליח לאשר מול השרת את הסרת הפריט הזה מרשימת הצפייה שלך, ולכן השינוי לא מוצג כשמור.</string>
     <string name="shell_membership_notConfirmed_retryLater">אפשר לנסות שוב בעוד רגע.</string>
     <string name="shell_membership_notConfirmed_title">השינוי לא אושר</string>
     <string name="shell_membership_notSaved_addFavorite">המצב בשרת לא תואם לשינוי שלך, ולכן הוספת הפריט הזה למועדפים לא נשמרה. אפשר לבחור שוב אם השינוי עדיין רצוי.</string>
@@ -3551,7 +3551,7 @@
     <string name="signIn_passwordChange_temporary">סיסמה זמנית</string>
     <string name="signIn_passwordChange_title">בחירת סיסמה חדשה</string>
     <string name="signIn_passwordChange_tryingAgain">מתבצע ניסיון חוזר…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">ל-Silo לא הייתה אפשרות לבדוק אם הסיסמה החדשה נשמרה. אפשר לנסות שוב בעוד רגע.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">ל-Grainwave לא הייתה אפשרות לבדוק אם הסיסמה החדשה נשמרה. אפשר לנסות שוב בעוד רגע.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">הסיסמה לא אומתה</string>
     <string name="signIn_provider_accountChanged">החשבון או השרת השתנו במהלך ההתחברות. אפשר לנסות שוב.</string>
     <string name="signIn_provider_accountDisabled">החשבון הזה מושבת.</string>
@@ -3741,7 +3741,7 @@
     <string name="tvPairing_workingDetail">מתבצעת קבלת קוד ההתחברות של הטלוויזיה הזו.</string>
     <string name="tvPairing_workingTitle">מתבצעת התחברות\nלשרת %1$s</string>
     <string name="tvPairing_workingTitleAccount">מתבצעת התחברות של החשבון %1$s\nבשרת %2$s</string>
-    <string name="tvSetup_phoneDetail">יש לפתוח את Silo בטלפון או בטאבלט שמחוברים לאותה רשת Wi‑Fi. אחרי אישור כרטיס ההגדרה, Silo יעביר באופן מאובטח את השרת והחשבון.</string>
+    <string name="tvSetup_phoneDetail">יש לפתוח את Grainwave בטלפון או בטאבלט שמחוברים לאותה רשת Wi‑Fi. אחרי אישור כרטיס ההגדרה, Grainwave יעביר באופן מאובטח את השרת והחשבון.</string>
     <string name="tvSetup_phoneLooking">מתבצע חיפוש של טלפון או טאבלט…</string>
     <string name="tvSetup_phonePill">מומלץ · שימוש בטלפון שלך</string>
     <string name="tvSetup_subtitle">אפשר להשתמש בטלפון או בטאבלט, או להזין את כתובת השרת בעזרת השלט.</string>
@@ -3777,7 +3777,7 @@
     <string name="tvSignIn_form_hidePassword">הסתרת הסיסמה</string>
     <string name="tvSignIn_form_passwordPlaceholder">סיסמה</string>
     <string name="tvSignIn_form_phoneCard">יש לבחור באפשרות ”שימוש בטלפון במקום זאת” כדי לסרוק קוד ולאשר בטלפון. אין צורך להקליד עם השלט.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">התחברת ל-Silo בטלפון? אפשר לפתוח את האפליקציה באותה רשת Wi‑Fi, והיא תחבר את הטלוויזיה הזו בשבילך.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">התחברת ל-Grainwave בטלפון? אפשר לפתוח את האפליקציה באותה רשת Wi‑Fi, והיא תחבר את הטלוויזיה הזו בשבילך.</string>
     <string name="tvSignIn_form_providerHint">אם ההתחברות שלך היא דרך %1$s, יש להשתמש בטלפון במקום זאת.</string>
     <string name="tvSignIn_form_showPassword">הצגת הסיסמה</string>
     <string name="tvSignIn_form_submit">התחברות</string>
@@ -3787,7 +3787,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">שם משתמש</string>
     <string name="tvSignIn_lead">יש לסרוק את הקוד במצלמה של הטלפון, או לעבור לכתובת %1$s ולהזין אותו. אחרי האישור בטלפון, הטלוויזיה הזו תתחבר מעצמה.</string>
     <string name="tvSignIn_leadNoPage">יש לסרוק את הקוד במצלמה של הטלפון, או לעבור לדף \u200e/activate בשרת שלך ולהזין אותו. אחרי האישור בטלפון, הטלוויזיה הזו תתחבר מעצמה.</string>
-    <string name="tvSignIn_nearbyHint">יש לך Silo בטלפון? אפשר לפתוח את האפליקציה באותה רשת Wi‑Fi כדי לחבר את הטלוויזיה הזו.</string>
+    <string name="tvSignIn_nearbyHint">יש לך Grainwave בטלפון? אפשר לפתוח את האפליקציה באותה רשת Wi‑Fi כדי לחבר את הטלוויזיה הזו.</string>
     <string name="tvSignIn_network_continueAs">המשך בתור %1$s</string>
     <string name="tvSignIn_network_continueWith">המשך דרך %1$s</string>
     <string name="tvSignIn_network_noCodeBody">הטלוויזיה הזו הגיעה לשרת %1$s דרך הספק %2$s, שיודע למי היא שייכת.</string>
@@ -3799,7 +3799,7 @@
     <string name="tvSignIn_providerFallback">ספק ההתחברות</string>
     <string name="tvSignIn_qrDescription">קוד QR להתחברות. אפשר גם לעבור לכתובת %1$s לוכסן activate ולהזין את הקוד %2$s.</string>
     <string name="tvSignIn_server_httpsNote">נעשה ניסיון אוטומטי להתחבר ב-HTTPS מאובטח.</string>
-    <string name="tvSignIn_server_phoneCard">אפשר לפתוח את Silo בטלפון או בטאבלט באותה רשת Wi‑Fi ולהקיש על ”הגדרה”. האפליקציה תשלים את התהליך בשבילך.</string>
+    <string name="tvSignIn_server_phoneCard">אפשר לפתוח את Grainwave בטלפון או בטאבלט באותה רשת Wi‑Fi ולהקיש על ”הגדרה”. האפליקציה תשלים את התהליך בשבילך.</string>
     <string name="tvSignIn_server_unreachableWithReason">לא ניתן היה להתחבר לשרת: %1$s</string>
     <string name="tvSignIn_sessionExpired">בוצעה התנתקות מהשרת %1$s. יש להתחבר שוב.</string>
     <string name="tvSignIn_setup_cardBody">החשבון הזה מנהל את השרת. אפשר להוסיף חשבונות נוספים בהמשך מממשק הניהול באינטרנט.</string>
@@ -3808,7 +3808,7 @@
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">לא ניתן היה לסיים את ההפעלה מרחוק. אפשר לנסות להתנתק שוב.</string>
     <string name="tvSignIn_signOut_sessionChanged">הסשן הפעיל השתנה. אפשר לנסות להתנתק שוב.</string>
     <string name="tvSignIn_signup_body">הצטרפות לשרת Silo הזה עם ההזמנה שלך.</string>
-    <string name="tvSignIn_signup_phoneCard">כבר יש לך חשבון? אפשר לפתוח את Silo בטלפון או בטאבלט באותה רשת Wi‑Fi, והאפליקציה תחבר את הטלוויזיה הזו בשבילך.</string>
+    <string name="tvSignIn_signup_phoneCard">כבר יש לך חשבון? אפשר לפתוח את Grainwave בטלפון או בטאבלט באותה רשת Wi‑Fi, והאפליקציה תחבר את הטלוויזיה הזו בשבילך.</string>
     <string name="tvSignIn_signup_signInInstead">התחברות במקום זאת</string>
     <string name="tvSignIn_status_couldntFinish">לא ניתן היה להשלים את ההתחברות בטלוויזיה הזו.</string>
     <string name="tvSignIn_status_denied">ההתחברות נדחתה.</string>

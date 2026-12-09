@@ -73,8 +73,8 @@
     <string name="accounts_remove_title">Eltávolítja a(z) %1$s szervert?</string>
     <string name="accounts_rename">Átnevezés</string>
     <string name="accounts_title">Fiókok</string>
-    <string name="android_settings_appLanguageFooter">A Silo menüinek és gombjainak nyelve ennél a profilnál, minden eszközön. A hang, a felirat és a metaadatok nyelve külön beállítás.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">A Grainwave menüinek és gombjainak nyelve ennél a profilnál, minden eszközön. A hang, a felirat és a metaadatok nyelve külön beállítás.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Bezárás</string>
     <string name="audiobook_about_title">Ismertető</string>
     <string name="audiobook_bookmarks_add">Könyvjelző elhelyezése</string>
@@ -799,12 +799,12 @@
     <string name="diagnostics_availability_storageUnavailableDetail">A helyi jelentések ezen az eszközön maradnak.</string>
     <string name="diagnostics_capture_cancel">Rögzítés megszakítása</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">A jelentések tartalmazzák a Silo alkalmazás verzióját és buildszámát, az Android-verziót, az eszköz típusát, az összeomlás részleteit és az Ön által áttekintett diagnosztikai naplókat. Az álnevesített telepítési hitelesítő adat nem kapcsolódik az Ön saját üzemeltetésű szerverén lévő fiókhoz. A felhasználónév, az e-mail-cím, a profil, a szervercím és a lejátszási munkamenet-azonosítók kimaradnak. A Silo soha nem küldi el automatikusan a jelentéseket, és legfeljebb %1$d napig tárolhatók.</item>
-        <item quantity="other">A jelentések tartalmazzák a Silo alkalmazás verzióját és buildszámát, az Android-verziót, az eszköz típusát, az összeomlás részleteit és az Ön által áttekintett diagnosztikai naplókat. Az álnevesített telepítési hitelesítő adat nem kapcsolódik az Ön saját üzemeltetésű szerverén lévő fiókhoz. A felhasználónév, az e-mail-cím, a profil, a szervercím és a lejátszási munkamenet-azonosítók kimaradnak. A Silo soha nem küldi el automatikusan a jelentéseket, és legfeljebb %1$d napig tárolhatók.</item>
+        <item quantity="one">A jelentések tartalmazzák a Grainwave alkalmazás verzióját és buildszámát, az Android-verziót, az eszköz típusát, az összeomlás részleteit és az Ön által áttekintett diagnosztikai naplókat. Az álnevesített telepítési hitelesítő adat nem kapcsolódik az Ön saját üzemeltetésű szerverén lévő fiókhoz. A felhasználónév, az e-mail-cím, a profil, a szervercím és a lejátszási munkamenet-azonosítók kimaradnak. A Grainwave soha nem küldi el automatikusan a jelentéseket, és legfeljebb %1$d napig tárolhatók.</item>
+        <item quantity="other">A jelentések tartalmazzák a Grainwave alkalmazás verzióját és buildszámát, az Android-verziót, az eszköz típusát, az összeomlás részleteit és az Ön által áttekintett diagnosztikai naplókat. Az álnevesített telepítési hitelesítő adat nem kapcsolódik az Ön saját üzemeltetésű szerverén lévő fiókhoz. A felhasználónév, az e-mail-cím, a profil, a szervercím és a lejátszási munkamenet-azonosítók kimaradnak. A Grainwave soha nem küldi el automatikusan a jelentéseket, és legfeljebb %1$d napig tárolhatók.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">A jelentések tartalmazzák a Silo alkalmazás verzióját és buildszámát, az Android-verziót, az eszköz típusát, az összeomlás részleteit és az Ön által áttekintett diagnosztikai naplókat. Az álnevesített telepítési hitelesítő adat nem kapcsolódik az Ön saját üzemeltetésű szerverén lévő fiókhoz. A felhasználónév, az e-mail-cím, a profil, a szervercím és a lejátszási munkamenet-azonosítók kimaradnak. A Silo soha nem küldi el automatikusan a jelentéseket, és legfeljebb %1$d napig tárolhatók. Teljes szabályzat: %2$s</item>
-        <item quantity="other">A jelentések tartalmazzák a Silo alkalmazás verzióját és buildszámát, az Android-verziót, az eszköz típusát, az összeomlás részleteit és az Ön által áttekintett diagnosztikai naplókat. Az álnevesített telepítési hitelesítő adat nem kapcsolódik az Ön saját üzemeltetésű szerverén lévő fiókhoz. A felhasználónév, az e-mail-cím, a profil, a szervercím és a lejátszási munkamenet-azonosítók kimaradnak. A Silo soha nem küldi el automatikusan a jelentéseket, és legfeljebb %1$d napig tárolhatók. Teljes szabályzat: %2$s</item>
+        <item quantity="one">A jelentések tartalmazzák a Grainwave alkalmazás verzióját és buildszámát, az Android-verziót, az eszköz típusát, az összeomlás részleteit és az Ön által áttekintett diagnosztikai naplókat. Az álnevesített telepítési hitelesítő adat nem kapcsolódik az Ön saját üzemeltetésű szerverén lévő fiókhoz. A felhasználónév, az e-mail-cím, a profil, a szervercím és a lejátszási munkamenet-azonosítók kimaradnak. A Grainwave soha nem küldi el automatikusan a jelentéseket, és legfeljebb %1$d napig tárolhatók. Teljes szabályzat: %2$s</item>
+        <item quantity="other">A jelentések tartalmazzák a Grainwave alkalmazás verzióját és buildszámát, az Android-verziót, az eszköz típusát, az összeomlás részleteit és az Ön által áttekintett diagnosztikai naplókat. Az álnevesített telepítési hitelesítő adat nem kapcsolódik az Ön saját üzemeltetésű szerverén lévő fiókhoz. A felhasználónév, az e-mail-cím, a profil, a szervercím és a lejátszási munkamenet-azonosítók kimaradnak. A Grainwave soha nem küldi el automatikusan a jelentéseket, és legfeljebb %1$d napig tárolhatók. Teljes szabályzat: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">A rögzítés folyamatban van. Idézze elő a hibát, majd állítsa le az áttekintéshez.</string>
     <string name="diagnostics_capture_selfHostedFooter">Az összeomlási jelentésekhez adott hozzájárulás ehhez a szerverfiókhoz kötődik. A hibakeresési naplózás ennek az eszköznek a beállítása.</string>
@@ -825,7 +825,7 @@
     <string name="diagnostics_privacyPolicy_scan">A teljes szabályzat elolvasásához olvassa be ezt a kódot a telefonjával, vagy írja be az alábbi címet.</string>
     <string name="diagnostics_privacyPolicy_title">Adatvédelmi szabályzat</string>
     <string name="diagnostics_prompt_dontSend">Ne küldje</string>
-    <string name="diagnostics_prompt_privacyNotice">A jelentés tartalmazza a Silo alkalmazás verzióját és buildszámát, az Android-verziót, az eszköz típusát, az összeomlás részleteit és a diagnosztikai naplókat. Álnevesített hitelesítő adata nem kapcsolódik az Ön saját üzemeltetésű szerverén lévő fiókhoz. A felhasználónév, az e-mail-cím, a profil, a szervercím és a lejátszási munkamenet-azonosítók kimaradnak belőle. A Silo soha nem küldi el automatikusan, és legfeljebb 30 napig tárolható.</string>
+    <string name="diagnostics_prompt_privacyNotice">A jelentés tartalmazza a Grainwave alkalmazás verzióját és buildszámát, az Android-verziót, az eszköz típusát, az összeomlás részleteit és a diagnosztikai naplókat. Álnevesített hitelesítő adata nem kapcsolódik az Ön saját üzemeltetésű szerverén lévő fiókhoz. A felhasználónév, az e-mail-cím, a profil, a szervercím és a lejátszási munkamenet-azonosítók kimaradnak belőle. A Grainwave soha nem küldi el automatikusan, és legfeljebb 30 napig tárolható.</string>
     <string name="diagnostics_prompt_ready_crash">Egy összeomlási jelentés elkészült. Tekintse át, mielőtt eldönti, hogy elküldi-e.</string>
     <string name="diagnostics_prompt_ready_manual">Egy kézi jelentés elkészült. Tekintse át, mielőtt eldönti, hogy elküldi-e.</string>
     <string name="diagnostics_prompt_ready_notResponding">Egy lefagyásról szóló jelentés elkészült. Tekintse át, mielőtt eldönti, hogy elküldi-e.</string>
@@ -835,7 +835,7 @@
         <item quantity="other">%1$d diagnosztikai jelentés elkészült. Tekintse át őket, mielőtt eldönti, hogy elküldi-e őket.</item>
     </plurals>
     <string name="diagnostics_prompt_review">Áttekintés</string>
-    <string name="diagnostics_prompt_title">A Silo hibába ütközött</string>
+    <string name="diagnostics_prompt_title">A Grainwave hibába ütközött</string>
     <string name="diagnostics_report_accountScoped">Fiókszintű</string>
     <string name="diagnostics_report_archiveEntries">Archívum elemei</string>
     <string name="diagnostics_report_archiveEntriesHeader">ARCHÍVUM ELEMEI</string>
@@ -1531,7 +1531,7 @@
     <string name="notifications_age_hours">%1$d ó</string>
     <string name="notifications_age_minutes">%1$d p</string>
     <string name="notifications_age_now">most</string>
-    <string name="notifications_channel_description">Privát Silo-értesítések</string>
+    <string name="notifications_channel_description">Privát Grainwave-értesítések</string>
     <string name="notifications_channel_name">Értesítések</string>
     <string name="notifications_error_catchUpIncomplete">Az elmulasztott értesítések betöltése nem fejeződött be. A folytatáshoz válassza az Újra lehetőséget.</string>
     <string name="notifications_error_checkpoint">Az elmulasztott értesítések betöltésekor nem sikerült menteni az előrehaladást. A folytatáshoz válassza az Újra lehetőséget.</string>
@@ -1547,10 +1547,10 @@
     <string name="notifications_inbox_markAllRead">Összes olvasottnak jelölése</string>
     <string name="notifications_inbox_title">Értesítések</string>
     <string name="notifications_inbox_tvTitle">Beérkezett értesítések</string>
-    <string name="notifications_push_episodeBody">A megtekintéshez nyissa meg a Silót.</string>
-    <string name="notifications_push_genericBody">Az értesítések megtekintéséhez nyissa meg a Silót.</string>
-    <string name="notifications_push_genericTitle">Silo-értesítés</string>
-    <string name="notifications_push_otherBody">A megtekintéshez nyissa meg a Silót.</string>
+    <string name="notifications_push_episodeBody">A megtekintéshez nyissa meg a Grainwave-et.</string>
+    <string name="notifications_push_genericBody">Az értesítések megtekintéséhez nyissa meg a Grainwave-et.</string>
+    <string name="notifications_push_genericTitle">Grainwave-értesítés</string>
+    <string name="notifications_push_otherBody">A megtekintéshez nyissa meg a Grainwave-et.</string>
     <string name="notifications_push_requestBody">A kért tartalom elérhető.</string>
     <string name="notifications_push_watchlistBody">A figyelőlistáról.</string>
     <string name="notifications_type_generic">Értesítés</string>
@@ -2049,7 +2049,7 @@
     <string name="player_subtitleSync_actionNote">Minden néző számára a hanghoz igazítja az időzítést.</string>
     <string name="player_subtitleSync_actionNoteExternal">Mindenki számára a hanghoz igazítja az időzítést. Magát a fájlt nem módosítja.</string>
     <string name="player_subtitleSync_failureGeneric">A szinkronizálás sikertelen. Próbálja újra.</string>
-    <string name="player_subtitleSync_failureNoAudio">Ennek a videónak nincs olyan hangja, amelyet a Silo be tud olvasni.</string>
+    <string name="player_subtitleSync_failureNoAudio">Ennek a videónak nincs olyan hangja, amelyet a Grainwave be tud olvasni.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">A felirat megváltozott a szinkronizálás közben. Próbálja újra.</string>
     <string name="player_subtitleSync_failureUnavailable">A szerver foglalt. Próbálja újra néhány perc múlva.</string>
     <string name="player_subtitleSync_forbiddenServer">Ez a szerver nem engedélyezi a feliratok időzítésének módosítását.</string>
@@ -2308,7 +2308,7 @@
     <string name="profiles_manage">Kezelés</string>
     <string name="profiles_pinProtected">PIN-kóddal védett</string>
     <string name="profiles_quality_auto">Automatikus</string>
-    <string name="profiles_rememberOffer_body">A Silo kihagyhatja a „Ki néz?” képernyőt, és megnyithatja ezt a profilt, amikor ezen a TV-n elindul. Ezt később itt módosíthatja: Beállítások &gt; Általános &gt; Profilválasztás.</string>
+    <string name="profiles_rememberOffer_body">A Grainwave kihagyhatja a „Ki néz?” képernyőt, és megnyithatja ezt a profilt, amikor ezen a TV-n elindul. Ezt később itt módosíthatja: Beállítások &gt; Általános &gt; Profilválasztás.</string>
     <string name="profiles_signedInAs">Bejelentkezve: %1$s</string>
     <string name="profiles_subtitleMode_always">Mindig</string>
     <string name="profiles_subtitleMode_default">Alapértelmezett</string>
@@ -2399,7 +2399,7 @@
     <string name="reader_sync_settingsLoadFailed">Az olvasóbeállítások helyiek. Nem sikerült betölteni a szerver beállításait.</string>
     <string name="reader_sync_settingsNotLoaded">Az olvasóbeállítások helyiek. A szerver beállításainak betöltéséhez nyissa meg újra az olvasót.</string>
     <string name="reader_sync_settingsSavedLocally">Az olvasóbeállítások helyben vannak mentve. A szerverrel való szinkronizálás újrapróbálása előtt nyissa meg újra az olvasót.</string>
-    <string name="remote_battery_message">Engedélyezze, hogy a Silo akkumulátorkorlátozások nélkül fusson, így a Távvezérlés az alkalmazásból való kilépés után is csatlakozva maradhat. Az „Akkumulátor-optimalizálás” részben válassza a Silót, és állítsa „Nincs optimalizálva” értékre.</string>
+    <string name="remote_battery_message">Engedélyezze, hogy a Grainwave akkumulátorkorlátozások nélkül fusson, így a Távvezérlés az alkalmazásból való kilépés után is csatlakozva maradhat. Az „Akkumulátor-optimalizálás” részben válassza a Grainwave-et, és állítsa „Nincs optimalizálva” értékre.</string>
     <string name="remote_battery_notNow">Most nem</string>
     <string name="remote_battery_settings">Akkumulátor-beállítások</string>
     <string name="remote_battery_title">A Távvezérlés kapcsolatának megtartása</string>
@@ -2579,7 +2579,7 @@
     <string name="search_filter_series">Sorozatok</string>
     <string name="search_filter_video">Videó</string>
     <string name="search_filterSelected">%1$s, kiválasztva</string>
-    <string name="search_initial">Keresés a Silóban</string>
+    <string name="search_initial">Keresés a Grainwave-ben</string>
     <string name="search_initialBodyPhone">Keressen filmeket, sorozatokat, könyveket, hanganyagokat és személyeket.</string>
     <string name="search_initialBodyVoice">Keressen filmeket, sorozatokat, könyveket, hanganyagokat és személyeket. Hangalapú kereséshez koppintson a mikrofonra.</string>
     <string name="search_library">Keresés a könyvtárban</string>
@@ -2615,10 +2615,10 @@
     <string name="search_updateFailed">Nem sikerült frissíteni a találatokat</string>
     <string name="search_voice">Hangalapú keresés</string>
     <string name="search_voiceDialogTitleTv">Hangalapú keresés</string>
-    <string name="search_voiceMicPermissionTv">A hangalapú kereséshez engedélyezze a Silo számára a mikrofon-hozzáférést a Beállításokban.</string>
+    <string name="search_voiceMicPermissionTv">A hangalapú kereséshez engedélyezze a Grainwave számára a mikrofon-hozzáférést a Beállításokban.</string>
     <string name="search_voiceNetworkErrorTv">Nem sikerült csatlakozni a hangalapú kereséshez. Ellenőrizze a kapcsolatot, és próbálja újra.</string>
     <string name="search_voiceNoMatchTv">Nem sikerült címet felismerni. Zárja be, és próbálja újra.</string>
-    <string name="search_voicePrompt">Keresés a Silóban</string>
+    <string name="search_voicePrompt">Keresés a Grainwave-ben</string>
     <string name="search_voicePromptTv">Mondjon egy címet</string>
     <string name="search_voiceServiceMicDeniedTv">A hangszolgáltatás nem fér hozzá a mikrofonhoz. Ellenőrizze a mikrofon-hozzáférést az eszköz beállításaiban, és próbálja újra.</string>
     <string name="search_voiceStartFailedTv">Nem sikerült elindítani a hangalapú keresést. Zárja be, és próbálja újra.</string>
@@ -2631,7 +2631,7 @@
     </plurals>
     <string name="servers_accounts_blurb">Szerverek és az ezen a TV-n hozzájuk bejelentkezett fiókok.</string>
     <string name="servers_accounts_footer">A fiókból való kijelentkezés eltávolítja a fiókot és a beállításait erről a TV-ről. A szerver mentve marad.</string>
-    <string name="servers_remove_failedToast">A Silo nem tudta eltávolítani a mentett szervert. Próbálja újra.</string>
+    <string name="servers_remove_failedToast">A Grainwave nem tudta eltávolítani a mentett szervert. Próbálja újra.</string>
     <string name="servers_remove_optionDetail">Kijelentkezik a szerver összes fiókjából, és eltávolítja a szervert erről a TV-ről.</string>
     <string name="servers_rename_message">Írja felül a szerver által megadott nevet egy csak ezen az eszközön érvényes címkével.</string>
     <string name="servers_rename_name">Név</string>
@@ -2665,7 +2665,7 @@
     <string name="settings_blurb_subtitles">Nyelv, működés és megjelenés a képernyőn.</string>
     <string name="settings_bufferingQuality_always">Automatikusan</string>
     <string name="settings_bufferingQuality_ask">Rákérdezés</string>
-    <string name="settings_bufferingQuality_description">Ez határozza meg, mit tesz a Silo az Auto minőségnél, ha a lejátszás ismételten pufferel. A Silo mindig rákérdez, mielőtt csökkentené az Ön által választott minőséget.</string>
+    <string name="settings_bufferingQuality_description">Ez határozza meg, mit tesz a Grainwave az Auto minőségnél, ha a lejátszás ismételten pufferel. A Grainwave mindig rákérdez, mielőtt csökkentené az Ön által választott minőséget.</string>
     <string name="settings_bufferingQuality_never">Soha</string>
     <string name="settings_bufferingQuality_title">Minőség csökkentése puffereléskor</string>
     <string name="settings_cards_footer">A plakátméret szinkronizálódik a profil többi TV-jével, hacsak nincs bekapcsolva a Csak ez az eszköz kapcsoló.</string>
@@ -2751,7 +2751,7 @@
     <string name="settings_downloads_title">Letöltések</string>
     <string name="settings_downloads_used">Felhasznált</string>
     <string name="settings_downloads_wifiOnly">Letöltés csak Wi-Fi-n</string>
-    <string name="settings_episodes_footer">A Visszatekerés folytatáskor beállítás visszaugrik, amikor visszatér egy részben megtekintett címhez. A Még nézi? kérdés beállítás megadja, hány epizód játszható le egymás után, mielőtt a Silo megkérdezi, hogy még nézi-e.</string>
+    <string name="settings_episodes_footer">A Visszatekerés folytatáskor beállítás visszaugrik, amikor visszatér egy részben megtekintett címhez. A Még nézi? kérdés beállítás megadja, hány epizód játszható le egymás után, mielőtt a Grainwave megkérdezi, hogy még nézi-e.</string>
     <string name="settings_experimental_showAudiobooks">Hangoskönyvek megjelenítése</string>
     <string name="settings_experimental_title">Kísérleti</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2764,7 +2764,7 @@
     <string name="settings_homeSections_empty">A Kezdőlapon még nincsenek tartalommal rendelkező, rendezhető sorok.</string>
     <string name="settings_homeSections_hide">Elrejtés: %1$s</string>
     <string name="settings_homeSections_hint">Válassza ki, mely sorok jelenjenek meg a Kezdőlapon.</string>
-    <string name="settings_homeSections_loadFailed">A Silo nem tudta frissíteni a Kezdőlap sorait. Próbálja újra, amikor a szerver elérhető.</string>
+    <string name="settings_homeSections_loadFailed">A Grainwave nem tudta frissíteni a Kezdőlap sorait. Próbálja újra, amikor a szerver elérhető.</string>
     <string name="settings_homeSections_loading">Kezdőlap-szakaszok betöltése…</string>
     <string name="settings_homeSections_moveEarlier">Áthelyezés feljebb: %1$s</string>
     <string name="settings_homeSections_moveFooter">A sorok áthelyezéséhez használja a nyílgombokat. Az új sorrend azonnal mentésre kerül.</string>
@@ -2797,7 +2797,7 @@
     <string name="settings_nextUp_title">Következő epizódok megjelenítése</string>
     <string name="settings_noLimit">Nincs korlát</string>
     <string name="settings_notifications_inApp">Alkalmazáson belüli értesítések</string>
-    <string name="settings_notifications_inAppFooter">Értesítések megjelenítése a Silón belül, amikor új megjelenések érkeznek.</string>
+    <string name="settings_notifications_inAppFooter">Értesítések megjelenítése a Grainwave-en belül, amikor új megjelenések érkeznek.</string>
     <string name="settings_notifications_nextUpFooter">A Következő epizódok funkció értesíti, ha egy követett sorozatban egy új epizód válik a következő megtekintendő epizóddá. A kért vagy a figyelőlistához hozzáadott címekről akkor kap értesítést, amikor megérkeznek.</string>
     <string name="settings_notifications_title">Értesítések</string>
     <string name="settings_notifications_topics">Értesítés a következőkről</string>
@@ -2818,15 +2818,15 @@
     <string name="settings_playback_pictureInPicture">Kép a képben</string>
     <string name="settings_profile">Profilváltás</string>
     <string name="settings_profileLaunch_afterOneHour">1 óra után</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Megjeleníti a „Ki néz?” képernyőt, ha 1 órája nem használta a Silót.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Megjeleníti a „Ki néz?” képernyőt, ha 1 órája nem használta a Grainwave-et.</string>
     <string name="settings_profileLaunch_afterTwelveHours">12 óra után</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Megjeleníti a „Ki néz?” képernyőt, ha 12 órája nem használta a Silót.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Megjeleníti a „Ki néz?” képernyőt, ha 12 órája nem használta a Grainwave-et.</string>
     <string name="settings_profileLaunch_askEveryLaunch">Minden alkalommal</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Megjeleníti a „Ki néz?” képernyőt, valahányszor visszatér a Silóba.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Megjeleníti a „Ki néz?” képernyőt, valahányszor visszatér a Grainwave-be.</string>
     <string name="settings_profileLaunch_automatic">Automatikus</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">A legutóbb ezen az Android TV-n kiválasztott profil használata. A védett profil a PIN-kód kérése nélkül is újra megnyílhat.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">A legutóbb ezen az eszközön kiválasztott profil használata. A védett profil a PIN-kód kérése nélkül is újra megnyílhat.</string>
-    <string name="settings_profileSelection_footer">Válassza ki, mikor kérdezze meg a Silo, hogy ki néz. Ez csak erre az eszközre vonatkozik.</string>
+    <string name="settings_profileSelection_footer">Válassza ki, mikor kérdezze meg a Grainwave, hogy ki néz. Ez csak erre az eszközre vonatkozik.</string>
     <string name="settings_profileSettings_confirmMessage">Ez eltávolítja az ezen az eszközön módosított beállításokat. A csak erre az eszközre vonatkozó beállítások visszaállnak az alapértelmezettre.</string>
     <string name="settings_profileSettings_confirmTitle">A profil beállításait használja ezen az eszközön?</string>
     <string name="settings_profileSettings_footer">Visszaállítja a profil lejátszási beállításait ezen az eszközön. A csak erre az eszközre vonatkozó beállítások visszaállnak az alapértelmezettre.</string>
@@ -2974,7 +2974,7 @@
     <string name="settings_spoilers_saveFailed">Nem sikerült menteni a spoilerbeállításokat: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">Nem sikerült menteni a beállítást.</string>
     <string name="settings_stillWatching_title">„Még nézi?” kérdés</string>
-    <string name="settings_streaming_footer">%1$s A „HDR-átvitel kényszerítése” lehetővé teszi a HDR-lejátszást akkor is, ha ez a TV nem jelzi a támogatását. Nem kapcsolja HDR-módba a HDMI-kimenetet; az Android ettől még SDR-re alakíthatja a képet. Csak akkor kapcsolja be, ha meggyőződött arról, hogy a TV támogatja a forrás formátumát. A nem támogatott formátumok fekete képernyőt vagy hibás színeket okozhatnak. A „Valódi fekete sávok” beállítással a Silo lejátszás közben nem rajzolja meg a kép körüli sávokat. Próbálja ki, ha a sávok HDR vagy Dolby Vision esetén szürkének látszanak, és kapcsolja ki újra, ha világosabbá válnak, vagy vékony vonal jelenik meg rajtuk.</string>
+    <string name="settings_streaming_footer">%1$s A „HDR-átvitel kényszerítése” lehetővé teszi a HDR-lejátszást akkor is, ha ez a TV nem jelzi a támogatását. Nem kapcsolja HDR-módba a HDMI-kimenetet; az Android ettől még SDR-re alakíthatja a képet. Csak akkor kapcsolja be, ha meggyőződött arról, hogy a TV támogatja a forrás formátumát. A nem támogatott formátumok fekete képernyőt vagy hibás színeket okozhatnak. A „Valódi fekete sávok” beállítással a Grainwave lejátszás közben nem rajzolja meg a kép körüli sávokat. Próbálja ki, ha a sávok HDR vagy Dolby Vision esetén szürkének látszanak, és kapcsolja ki újra, ha világosabbá válnak, vagy vékony vonal jelenik meg rajtuk.</string>
     <string name="settings_subtitles">Feliratok</string>
     <string name="settings_subtitles_appearance">Megjelenés</string>
     <string name="settings_subtitles_appearance_followsDevice">A feliratok ennek az eszköznek az Android kisegítő lehetőségeiben beállított feliratstílusát követik.</string>
@@ -3064,7 +3064,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">Meg nem nézett epizódok képeinek elhomályosítása</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">Az epizód leírása rejtve marad, amíg el nem kezdi nézni.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Meg nem nézett epizódok leírásának elrejtése</string>
-    <string name="settingsManifest_catalog_metadata_language_description">A tartaléknyelv, amelyet a Silo a címekhez, leírásokhoz és borítóképekhez előnyben részesít.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">A tartaléknyelv, amelyet a Grainwave a címekhez, leírásokhoz és borítóképekhez előnyben részesít.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Metaadatok nyelve</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">A könyvtár alapértéke</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Előnyben részesített metaadatnyelv a meghatározott eredeti nyelvű elemekhez.</string>
@@ -3091,7 +3091,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Navigációs parancsikonok</string>
     <string name="settingsManifest_nav_show_audiobooks_description">A Hangoskönyvek szakasz megjelenítése a navigációban.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Hangoskönyvek megjelenítése</string>
-    <string name="settingsManifest_playback_audio_language_description">Válassza ki, melyik beszélt nyelvet részesítse előnyben elsőként a Silo.</string>
+    <string name="settingsManifest_playback_audio_language_description">Válassza ki, melyik beszélt nyelvet részesítse előnyben elsőként a Grainwave.</string>
     <string name="settingsManifest_playback_audio_language_label">Előnyben részesített hangnyelv</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Nincs preferencia</string>
     <string name="settingsManifest_playback_auto_play_next_description">Automatikus továbblépés a következő epizódra.</string>
@@ -3100,11 +3100,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Következő epizód előnézete</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">A záró stáblista automatikus átugrása, ha az átugrás elérhető.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Stáblista automatikus átugrása</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">A bevezetők automatikus átugrása, ha a Silo felismeri őket.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">A bevezetők automatikus átugrása, ha a Grainwave felismeri őket.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Bevezetők automatikus átugrása</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Az „előző részek tartalmából” összefoglalók automatikus átugrása, ha a Silo felismeri őket.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Az „előző részek tartalmából” összefoglalók automatikus átugrása, ha a Grainwave felismeri őket.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Összefoglalók automatikus átugrása</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Mit tegyen a Silo Auto beállításnál, ha a lejátszás folyamatosan pufferel. A Silo mindig rákérdez, mielőtt csökkenti az Ön által választott minőséget.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Mit tegyen a Grainwave Auto beállításnál, ha a lejátszás folyamatosan pufferel. A Grainwave mindig rákérdez, mielőtt csökkenti az Ön által választott minőséget.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Minőség csökkentése puffereléskor</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Automatikusan</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Rákérdezés előtte</string>
@@ -3118,16 +3118,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Automatikus</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Mit tegyen a Silo, amikor elkezdődik egy bevezető: hagyja, felajánlja a Bevezető átugrása gombot, vagy átugorja, és felajánlja a visszavonást.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Mit tegyen a Grainwave, amikor elkezdődik egy bevezető: hagyja, felajánlja a Bevezető átugrása gombot, vagy átugorja, és felajánlja a visszavonást.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Bevezetők átugrása</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Automatikus átugrás</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Rákérdezés az átugrásra</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Soha</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Korlátozza, mekkora sávszélességet használhat a lejátszás. Korlát nélkül a Silo a választott felbontáshoz igazítja.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Korlátozza, mekkora sávszélességet használhat a lejátszás. Korlát nélkül a Grainwave a választott felbontáshoz igazítja.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Maximális bitsebesség</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">Mennyivel az epizód vége előtt jelenjen meg a következő epizódra vonatkozó ajánlat.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Következő epizód ajánlata</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Válassza ki, melyik minőséget részesítse előnyben a Silo.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Válassza ki, melyik minőséget részesítse előnyben a Grainwave.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Előnyben részesített minőség</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3143,10 +3143,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">Jelölő forrásának megjelenítése</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">A feliratok megjelenése lejátszás közben.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Felirat megjelenése</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Válassza ki, melyik feliratnyelvet részesítse előnyben elsőként a Silo.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Válassza ki, melyik feliratnyelvet részesítse előnyben elsőként a Grainwave.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Előnyben részesített feliratnyelv</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Nincs</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Mikor kapcsolja be a Silo a feliratokat.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Mikor kapcsolja be a Grainwave a feliratokat.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Feliratok</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Mindig be</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Automatikus</string>
@@ -3183,7 +3183,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Képernyő tájolása</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Fekvő</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Szabad forgatás</string>
-    <string name="settingsManifest_player_passout_threshold_description">Hány epizód játszódjon le automatikusan, mielőtt a Silo megkérdezi, hogy még nézi-e. 0 esetén soha nem kérdez.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Hány epizód játszódjon le automatikusan, mielőtt a Grainwave megkérdezi, hogy még nézi-e. 0 esetén soha nem kérdez.</string>
     <string name="settingsManifest_player_passout_threshold_label">„Még nézi?” kérdés</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">A lejátszás folytatása lebegő ablakban, amikor elhagyja a lejátszót.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Kép a képben</string>
@@ -3227,7 +3227,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Minden</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Hangoskönyvek</string>
     <string name="settingsManifest_search_media_scope_option_video">Filmek és sorozatok</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Az operációs rendszer feliratstílusának használata a Silo stílusa helyett.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Az operációs rendszer feliratstílusának használata a Grainwave stílusa helyett.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Az eszköz feliratbeállításainak használata</string>
     <string name="settingsManifest_ui_app_language_description">Az alkalmazás menüinek, gombjainak és üzeneteinek nyelve. Független a hang-, a felirat- és a metaadat-nyelvtől.</string>
     <string name="settingsManifest_ui_app_language_label">Alkalmazás nyelve</string>
@@ -3279,7 +3279,7 @@
     <string name="settingsManifest_ui_text_weight_label">Betűvastagság</string>
     <string name="settingsManifest_ui_text_weight_option_default">Alapértelmezett</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Vastagabb</string>
-    <string name="settingsManifest_ui_theme_description">A Silo felület színtémája.</string>
+    <string name="settingsManifest_ui_theme_description">A Grainwave felület színtémája.</string>
     <string name="settingsManifest_ui_theme_label">Téma</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3338,7 +3338,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">%1$s. lépés: %2$s</string>
     <string name="setup_step_finish">Fejezze be a telefonon</string>
-    <string name="setup_step_open">Nyissa meg a Silót a telefonon</string>
+    <string name="setup_step_open">Nyissa meg a Grainwave-et a telefonon</string>
     <string name="shell_card_boxSet">Filmsorozat</string>
     <string name="shell_card_markFailedRetry">Próbálja újra.</string>
     <string name="shell_card_markUnwatchedFailed">Nem sikerült nem megtekintettként megjelölni. %1$s</string>
@@ -3367,12 +3367,12 @@
     <string name="shell_membership_checkStatus">Állapot ellenőrzése</string>
     <string name="shell_membership_legacy_dismiss">Értesítés elvetése</string>
     <string name="shell_membership_legacy_message">A korábbi, el nem küldött kedvencmódosítások megmaradtak. Új választás előtt tekintse át a jelenlegi kedvenceit.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">A Silo nem tudta megerősíteni a szerverrel, hogy ez a cím bekerült a kedvencek közé, ezért nem jelenik meg mentettként.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">A Silo nem tudta megerősíteni a szerverrel, hogy ez a cím felkerült a figyelőlistára, ezért nem jelenik meg mentettként.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">A Grainwave nem tudta megerősíteni a szerverrel, hogy ez a cím bekerült a kedvencek közé, ezért nem jelenik meg mentettként.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">A Grainwave nem tudta megerősíteni a szerverrel, hogy ez a cím felkerült a figyelőlistára, ezért nem jelenik meg mentettként.</string>
     <string name="shell_membership_notConfirmed_checkLater">Ellenőrizze az állapotát, amint csatlakozott.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">A Silo nem tudta megerősíteni a szerverrel, hogy ez a cím kikerült a kedvencek közül, ezért nem jelenik meg mentettként.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">A Silo nem tudta megerősíteni a szerverrel, hogy ez a cím lekerült a figyelőlistáról, ezért nem jelenik meg mentettként.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">A Grainwave nem tudta megerősíteni a szerverrel, hogy ez a cím kikerült a kedvencek közül, ezért nem jelenik meg mentettként.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">A Grainwave nem tudta megerősíteni a szerverrel, hogy ez a cím lekerült a figyelőlistáról, ezért nem jelenik meg mentettként.</string>
     <string name="shell_membership_notConfirmed_retryLater">Próbálja újra egy kis idő múlva.</string>
     <string name="shell_membership_notConfirmed_title">A módosítás nincs megerősítve</string>
     <string name="shell_membership_notSaved_addFavorite">A szerveren lévő állapot nem egyezik a módosítással, ezért a cím hozzáadása a kedvencekhez nem lett mentve. Ha továbbra is szeretné, válassza újra.</string>
@@ -3453,7 +3453,7 @@
     <string name="signIn_passwordChange_temporary">Ideiglenes jelszó</string>
     <string name="signIn_passwordChange_title">Válasszon új jelszót</string>
     <string name="signIn_passwordChange_tryingAgain">Újrapróbálkozás…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">A Silo nem tudta ellenőrizni, hogy az új jelszó mentése megtörtént-e. Próbálja újra egy kis idő múlva.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">A Grainwave nem tudta ellenőrizni, hogy az új jelszó mentése megtörtént-e. Próbálja újra egy kis idő múlva.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">A jelszó nincs megerősítve</string>
     <string name="signIn_provider_accountChanged">A fiók vagy a szerver megváltozott a bejelentkezés közben. Próbálja újra.</string>
     <string name="signIn_provider_accountDisabled">Ez a fiók le van tiltva.</string>
@@ -3642,7 +3642,7 @@
     <string name="tvPairing_workingDetail">Bejelentkezési kód lekérése ehhez a TV-hez.</string>
     <string name="tvPairing_workingTitle">Bejelentkezés:\n%1$s</string>
     <string name="tvPairing_workingTitleAccount">%1$s bejelentkeztetése\nszerver: %2$s</string>
-    <string name="tvSetup_phoneDetail">Nyissa meg a Silót egy ugyanazon a Wi‑Fi-hálózaton lévő telefonon vagy táblagépen. Fogadja el a beállítási kártyát, és a Silo biztonságosan áthozza a szervert és a fiókot.</string>
+    <string name="tvSetup_phoneDetail">Nyissa meg a Grainwave-et egy ugyanazon a Wi‑Fi-hálózaton lévő telefonon vagy táblagépen. Fogadja el a beállítási kártyát, és a Grainwave biztonságosan áthozza a szervert és a fiókot.</string>
     <string name="tvSetup_phoneLooking">Telefon vagy táblagép keresése…</string>
     <string name="tvSetup_phonePill">AJÁNLOTT · TELEFONNAL</string>
     <string name="tvSetup_subtitle">Használja a telefonját vagy táblagépét, vagy adja meg a szerver címét a távirányítóval.</string>
@@ -3678,7 +3678,7 @@
     <string name="tvSignIn_form_hidePassword">Jelszó elrejtése</string>
     <string name="tvSignIn_form_passwordPlaceholder">Jelszó</string>
     <string name="tvSignIn_form_phoneCard">Válassza a „Bejelentkezés telefonnal” lehetőséget, ha a telefonjával szeretne beolvasni egy kódot és jóváhagyni a bejelentkezést. A távirányítóval semmit sem kell begépelni.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Be van jelentkezve a Silóba a telefonján? Nyissa meg ugyanazon a Wi‑Fi-hálózaton, és a telefon bejelentkezteti ezt a TV-t.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Be van jelentkezve a Grainwave-be a telefonján? Nyissa meg ugyanazon a Wi‑Fi-hálózaton, és a telefon bejelentkezteti ezt a TV-t.</string>
     <string name="tvSignIn_form_providerHint">Ha a következővel jelentkezik be: %1$s, használja inkább a telefonját.</string>
     <string name="tvSignIn_form_showPassword">Jelszó megjelenítése</string>
     <string name="tvSignIn_form_submit">Bejelentkezés</string>
@@ -3688,7 +3688,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Felhasználónév</string>
     <string name="tvSignIn_lead">Olvassa be a kódot a telefon kamerájával, vagy nyissa meg ezt az oldalt: %1$s, és adja meg ott a kódot. Hagyja jóvá a telefonján, és ez a TV magától bejelentkezik.</string>
     <string name="tvSignIn_leadNoPage">Olvassa be a kódot a telefon kamerájával, vagy nyissa meg a szerver /activate oldalát, és adja meg ott a kódot. Hagyja jóvá a telefonján, és ez a TV magától bejelentkezik.</string>
-    <string name="tvSignIn_nearbyHint">Van Silo a telefonján? Nyissa meg ugyanazon a Wi‑Fi-hálózaton, és bejelentkeztetheti vele ezt a TV-t.</string>
+    <string name="tvSignIn_nearbyHint">Van Grainwave a telefonján? Nyissa meg ugyanazon a Wi‑Fi-hálózaton, és bejelentkeztetheti vele ezt a TV-t.</string>
     <string name="tvSignIn_network_continueAs">Folytatás %1$s néven</string>
     <string name="tvSignIn_network_continueWith">Folytatás ezzel: %1$s</string>
     <string name="tvSignIn_network_noCodeBody">Ez a TV a(z) %2$s szolgáltatón keresztül érte el a(z) %1$s szervert, és a szolgáltató tudja, kié az eszköz.</string>
@@ -3700,16 +3700,16 @@
     <string name="tvSignIn_providerFallback">a bejelentkezési szolgáltató</string>
     <string name="tvSignIn_qrDescription">Bejelentkezési QR-kód. Vagy nyissa meg ezt a címet: %1$s perjel activate, és adja meg ezt a kódot: %2$s.</string>
     <string name="tvSignIn_server_httpsNote">Az alkalmazás automatikusan megpróbálja a biztonságos HTTPS-kapcsolatot.</string>
-    <string name="tvSignIn_server_phoneCard">Nyissa meg a Silót egy telefonon vagy táblagépen ugyanazon a Wi‑Fi-hálózaton, és koppintson a Beállítás gombra. Az alkalmazás elvégzi ezt Ön helyett.</string>
+    <string name="tvSignIn_server_phoneCard">Nyissa meg a Grainwave-et egy telefonon vagy táblagépen ugyanazon a Wi‑Fi-hálózaton, és koppintson a Beállítás gombra. Az alkalmazás elvégzi ezt Ön helyett.</string>
     <string name="tvSignIn_server_unreachableWithReason">Nem sikerült elérni a szervert: %1$s</string>
     <string name="tvSignIn_sessionExpired">Kijelentkezett a(z) %1$s szerverről. Jelentkezzen be újra.</string>
     <string name="tvSignIn_setup_cardBody">Ez a fiók kezeli a szervert. További fiókokat később a webes adminfelületen adhat hozzá.</string>
     <string name="tvSignIn_setup_cardTitle">Az első fiók</string>
-    <string name="tvSignIn_signOut_localFailed">A Silo nem tudta törölni a mentett bejelentkezést ezen az eszközön. Próbáljon meg újra kijelentkezni.</string>
+    <string name="tvSignIn_signOut_localFailed">A Grainwave nem tudta törölni a mentett bejelentkezést ezen az eszközön. Próbáljon meg újra kijelentkezni.</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Nem sikerült leállítani a távoli lejátszást. Próbáljon meg újra kijelentkezni.</string>
     <string name="tvSignIn_signOut_sessionChanged">Az aktív munkamenet megváltozott. Próbáljon meg újra kijelentkezni.</string>
     <string name="tvSignIn_signup_body">Csatlakozzon ehhez a Silo szerverhez a meghívójával.</string>
-    <string name="tvSignIn_signup_phoneCard">Már van fiókja? Nyissa meg a Silót egy telefonon vagy táblagépen ugyanazon a Wi‑Fi-hálózaton, és az bejelentkezteti ezt a TV-t.</string>
+    <string name="tvSignIn_signup_phoneCard">Már van fiókja? Nyissa meg a Grainwave-et egy telefonon vagy táblagépen ugyanazon a Wi‑Fi-hálózaton, és az bejelentkezteti ezt a TV-t.</string>
     <string name="tvSignIn_signup_signInInstead">Inkább bejelentkezés</string>
     <string name="tvSignIn_status_couldntFinish">Nem sikerült befejezni a bejelentkezést ezen a TV-n.</string>
     <string name="tvSignIn_status_denied">A bejelentkezést elutasították.</string>

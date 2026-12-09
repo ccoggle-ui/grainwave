@@ -77,8 +77,8 @@
     <string name="accounts_remove_title">Вилучити %1$s?</string>
     <string name="accounts_rename">Перейменувати</string>
     <string name="accounts_title">Облікові записи</string>
-    <string name="android_settings_appLanguageFooter">Мова меню й кнопок Silo для цього профілю на всіх пристроях. Мови аудіо, субтитрів і метаданих – окремі налаштування.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">Мова меню й кнопок Grainwave для цього профілю на всіх пристроях. Мови аудіо, субтитрів і метаданих – окремі налаштування.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Закрити</string>
     <string name="audiobook_about_title">Опис</string>
     <string name="audiobook_bookmarks_add">Додати закладку</string>
@@ -847,16 +847,16 @@
     <string name="diagnostics_availability_storageUnavailableDetail">Локальні звіти залишаються на цьому пристрої.</string>
     <string name="diagnostics_capture_cancel">Скасувати запис</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">Звіти містять версію й збірку застосунку Silo, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d дня.</item>
-        <item quantity="few">Звіти містять версію й збірку застосунку Silo, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d днів.</item>
-        <item quantity="many">Звіти містять версію й збірку застосунку Silo, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d днів.</item>
-        <item quantity="other">Звіти містять версію й збірку застосунку Silo, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d дня.</item>
+        <item quantity="one">Звіти містять версію й збірку застосунку Grainwave, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d дня.</item>
+        <item quantity="few">Звіти містять версію й збірку застосунку Grainwave, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d днів.</item>
+        <item quantity="many">Звіти містять версію й збірку застосунку Grainwave, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d днів.</item>
+        <item quantity="other">Звіти містять версію й збірку застосунку Grainwave, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d дня.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">Звіти містять версію й збірку застосунку Silo, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d дня. Повна політика: %2$s</item>
-        <item quantity="few">Звіти містять версію й збірку застосунку Silo, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d днів. Повна політика: %2$s</item>
-        <item quantity="many">Звіти містять версію й збірку застосунку Silo, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d днів. Повна політика: %2$s</item>
-        <item quantity="other">Звіти містять версію й збірку застосунку Silo, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d дня. Повна політика: %2$s</item>
+        <item quantity="one">Звіти містять версію й збірку застосунку Grainwave, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d дня. Повна політика: %2$s</item>
+        <item quantity="few">Звіти містять версію й збірку застосунку Grainwave, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d днів. Повна політика: %2$s</item>
+        <item quantity="many">Звіти містять версію й збірку застосунку Grainwave, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d днів. Повна політика: %2$s</item>
+        <item quantity="other">Звіти містять версію й збірку застосунку Grainwave, версію Android, модель пристрою, відомості про збій і діагностичні логи, які ви переглядаєте. Псевдонімні облікові дані встановлення не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіти ніколи не надсилаються автоматично й можуть зберігатися до %1$d дня. Повна політика: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">Запис триває. Відтворіть проблему, а потім зупиніть запис, щоб переглянути звіт.</string>
     <string name="diagnostics_capture_selfHostedFooter">Згода на надсилання звітів про збої прив’язана до цього облікового запису на сервері. Журнал налагодження – це налаштування цього пристрою.</string>
@@ -877,7 +877,7 @@
     <string name="diagnostics_privacyPolicy_scan">Відскануйте цей код телефоном або введіть адресу нижче, щоб прочитати повну політику.</string>
     <string name="diagnostics_privacyPolicy_title">Політика конфіденційності</string>
     <string name="diagnostics_prompt_dontSend">Не надсилати</string>
-    <string name="diagnostics_prompt_privacyNotice">Звіт містить версію й збірку застосунку Silo, версію Android, модель пристрою, відомості про збій і діагностичні логи. Його псевдонімні облікові дані не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіт ніколи не надсилається автоматично й може зберігатися до 30 днів.</string>
+    <string name="diagnostics_prompt_privacyNotice">Звіт містить версію й збірку застосунку Grainwave, версію Android, модель пристрою, відомості про збій і діагностичні логи. Його псевдонімні облікові дані не пов’язані з обліковим записом на вашому власному сервері. Ім’я користувача, електронна пошта, профіль, адреса сервера та ідентифікатори сеансів відтворення не додаються. Звіт ніколи не надсилається автоматично й може зберігатися до 30 днів.</string>
     <string name="diagnostics_prompt_ready_crash">Звіт про збій готовий. Перегляньте його, перш ніж вирішити, чи надсилати.</string>
     <string name="diagnostics_prompt_ready_manual">Звіт, створений вручну, готовий. Перегляньте його, перш ніж вирішити, чи надсилати.</string>
     <string name="diagnostics_prompt_ready_notResponding">Звіт про зависання готовий. Перегляньте його, перш ніж вирішити, чи надсилати.</string>
@@ -889,7 +889,7 @@
         <item quantity="other">Підготовлено %1$d діагностичного звіту. Перегляньте їх, перш ніж вирішити, чи надсилати.</item>
     </plurals>
     <string name="diagnostics_prompt_review">Переглянути</string>
-    <string name="diagnostics_prompt_title">У Silo виникла проблема</string>
+    <string name="diagnostics_prompt_title">У Grainwave виникла проблема</string>
     <string name="diagnostics_report_accountScoped">Увесь обліковий запис</string>
     <string name="diagnostics_report_archiveEntries">Файли архіву</string>
     <string name="diagnostics_report_archiveEntriesHeader">ФАЙЛИ АРХІВУ</string>
@@ -1625,7 +1625,7 @@
     <string name="notifications_age_hours">%1$d год</string>
     <string name="notifications_age_minutes">%1$d хв</string>
     <string name="notifications_age_now">зараз</string>
-    <string name="notifications_channel_description">Приватні сповіщення Silo</string>
+    <string name="notifications_channel_description">Приватні сповіщення Grainwave</string>
     <string name="notifications_channel_name">Сповіщення</string>
     <string name="notifications_error_catchUpIncomplete">Пропущені сповіщення завантажено не повністю. Повторіть спробу, щоб продовжити.</string>
     <string name="notifications_error_checkpoint">Не вдалося зберегти прогрес завантаження пропущених сповіщень. Повторіть спробу, щоб продовжити.</string>
@@ -1641,10 +1641,10 @@
     <string name="notifications_inbox_markAllRead">Позначити всі як прочитані</string>
     <string name="notifications_inbox_title">Сповіщення</string>
     <string name="notifications_inbox_tvTitle">Ваші вхідні</string>
-    <string name="notifications_push_episodeBody">Відкрийте Silo, щоб переглянути.</string>
-    <string name="notifications_push_genericBody">Відкрийте Silo, щоб переглянути сповіщення.</string>
-    <string name="notifications_push_genericTitle">Сповіщення Silo</string>
-    <string name="notifications_push_otherBody">Відкрийте Silo, щоб переглянути.</string>
+    <string name="notifications_push_episodeBody">Відкрийте Grainwave, щоб переглянути.</string>
+    <string name="notifications_push_genericBody">Відкрийте Grainwave, щоб переглянути сповіщення.</string>
+    <string name="notifications_push_genericTitle">Сповіщення Grainwave</string>
+    <string name="notifications_push_otherBody">Відкрийте Grainwave, щоб переглянути.</string>
     <string name="notifications_push_requestBody">Те, що ви запитали, уже доступне.</string>
     <string name="notifications_push_watchlistBody">З вашого списку перегляду.</string>
     <string name="notifications_type_generic">Сповіщення</string>
@@ -2201,7 +2201,7 @@
     <string name="player_subtitleSync_actionNote">Синхронізує час субтитрів з аудіо для всіх, хто дивиться.</string>
     <string name="player_subtitleSync_actionNoteExternal">Синхронізує час субтитрів з аудіо для всіх. Сам файл не змінюється.</string>
     <string name="player_subtitleSync_failureGeneric">Не вдалося синхронізувати. Спробуйте ще раз.</string>
-    <string name="player_subtitleSync_failureNoAudio">У цьому відео немає аудіо, яке Silo може прочитати.</string>
+    <string name="player_subtitleSync_failureNoAudio">У цьому відео немає аудіо, яке Grainwave може прочитати.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">Субтитри змінилися під час синхронізації. Спробуйте ще раз.</string>
     <string name="player_subtitleSync_failureUnavailable">Сервер зайнятий. Спробуйте ще раз за кілька хвилин.</string>
     <string name="player_subtitleSync_forbiddenServer">Цей сервер не дозволяє змінювати час субтитрів.</string>
@@ -2464,7 +2464,7 @@
     <string name="profiles_manage">Керувати</string>
     <string name="profiles_pinProtected">Захищено PIN-кодом</string>
     <string name="profiles_quality_auto">Автоматично</string>
-    <string name="profiles_rememberOffer_body">Silo може пропускати екран «Хто дивиться?» і відкривати цей профіль під час запуску на цьому телевізорі. Це можна змінити пізніше в розділі Налаштування &gt; Загальні &gt; Вибір профілю.</string>
+    <string name="profiles_rememberOffer_body">Grainwave може пропускати екран «Хто дивиться?» і відкривати цей профіль під час запуску на цьому телевізорі. Це можна змінити пізніше в розділі Налаштування &gt; Загальні &gt; Вибір профілю.</string>
     <string name="profiles_signedInAs">Ви ввійшли як %1$s</string>
     <string name="profiles_subtitleMode_always">Завжди</string>
     <string name="profiles_subtitleMode_default">Типово</string>
@@ -2557,7 +2557,7 @@
     <string name="reader_sync_settingsLoadFailed">Налаштування читалки локальні. Не вдалося завантажити налаштування із сервера.</string>
     <string name="reader_sync_settingsNotLoaded">Налаштування читалки локальні. Відкрийте читалку знову, щоб завантажити налаштування із сервера.</string>
     <string name="reader_sync_settingsSavedLocally">Налаштування читалки збережено локально. Відкрийте читалку знову, перш ніж повторювати синхронізацію із сервером.</string>
-    <string name="remote_battery_message">Дозвольте Silo працювати без обмежень батареї, щоб дистанційне керування залишалося під’єднаним після виходу із застосунку. У розділі «Оптимізація батареї» виберіть Silo і встановіть «Не оптимізовано».</string>
+    <string name="remote_battery_message">Дозвольте Grainwave працювати без обмежень батареї, щоб дистанційне керування залишалося під’єднаним після виходу із застосунку. У розділі «Оптимізація батареї» виберіть Grainwave і встановіть «Не оптимізовано».</string>
     <string name="remote_battery_notNow">Не зараз</string>
     <string name="remote_battery_settings">Налаштування батареї</string>
     <string name="remote_battery_title">Не розривати з’єднання дистанційного керування</string>
@@ -2751,7 +2751,7 @@
     <string name="search_filter_series">Серіали</string>
     <string name="search_filter_video">Відео</string>
     <string name="search_filterSelected">%1$s, вибрано</string>
-    <string name="search_initial">Пошук у Silo</string>
+    <string name="search_initial">Пошук у Grainwave</string>
     <string name="search_initialBodyPhone">Знаходьте фільми, серіали, книги, аудіо й людей.</string>
     <string name="search_initialBodyVoice">Знаходьте фільми, серіали, книги, аудіо й людей. Торкніться мікрофона, щоб шукати голосом.</string>
     <string name="search_library">Пошук вмісту бібліотеки</string>
@@ -2793,10 +2793,10 @@
     <string name="search_updateFailed">Не вдалося оновити результати</string>
     <string name="search_voice">Шукати голосом</string>
     <string name="search_voiceDialogTitleTv">Голосовий пошук</string>
-    <string name="search_voiceMicPermissionTv">Щоб користуватися голосовим пошуком, дозвольте Silo доступ до мікрофона в налаштуваннях.</string>
+    <string name="search_voiceMicPermissionTv">Щоб користуватися голосовим пошуком, дозвольте Grainwave доступ до мікрофона в налаштуваннях.</string>
     <string name="search_voiceNetworkErrorTv">Не вдалося під’єднатися до голосового пошуку. Перевірте з’єднання й спробуйте ще раз.</string>
     <string name="search_voiceNoMatchTv">Назву не розпізнано. Закрийте й спробуйте ще раз.</string>
-    <string name="search_voicePrompt">Пошук у Silo</string>
+    <string name="search_voicePrompt">Пошук у Grainwave</string>
     <string name="search_voicePromptTv">Промовте назву</string>
     <string name="search_voiceServiceMicDeniedTv">Голосова служба не має доступу до мікрофона. Перевірте доступ до мікрофона в налаштуваннях пристрою й спробуйте ще раз.</string>
     <string name="search_voiceStartFailedTv">Не вдалося запустити голосовий пошук. Закрийте й спробуйте ще раз.</string>
@@ -2811,7 +2811,7 @@
     </plurals>
     <string name="servers_accounts_blurb">Сервери й облікові записи, з яких виконано вхід на цьому телевізорі.</string>
     <string name="servers_accounts_footer">Вихід з облікового запису вилучає його та його налаштування з цього телевізора. Сервер залишається збереженим.</string>
-    <string name="servers_remove_failedToast">Silo не вдалося вилучити збережений сервер. Спробуйте ще раз.</string>
+    <string name="servers_remove_failedToast">Grainwave не вдалося вилучити збережений сервер. Спробуйте ще раз.</string>
     <string name="servers_remove_optionDetail">Виконує вихід з усіх облікових записів на цьому сервері й вилучає його з цього телевізора.</string>
     <string name="servers_rename_message">Замініть назву, надану сервером, на власну лише для цього пристрою.</string>
     <string name="servers_rename_name">Назва</string>
@@ -2845,7 +2845,7 @@
     <string name="settings_blurb_subtitles">Мова, поведінка й вигляд на екрані.</string>
     <string name="settings_bufferingQuality_always">Автоматично</string>
     <string name="settings_bufferingQuality_ask">Спершу запитати</string>
-    <string name="settings_bufferingQuality_description">Що робить Silo в режимі «Авто», коли відтворення постійно буферизується. Перш ніж знизити вибрану вами якість, Silo завжди запитує.</string>
+    <string name="settings_bufferingQuality_description">Що робить Grainwave в режимі «Авто», коли відтворення постійно буферизується. Перш ніж знизити вибрану вами якість, Grainwave завжди запитує.</string>
     <string name="settings_bufferingQuality_never">Ніколи</string>
     <string name="settings_bufferingQuality_title">Знижувати якість під час буферизації</string>
     <string name="settings_cards_footer">Розмір постерів синхронізується з іншими телевізорами в цьому профілі, якщо не ввімкнено «Лише цей пристрій».</string>
@@ -2939,7 +2939,7 @@
     <string name="settings_downloads_title">Завантаження</string>
     <string name="settings_downloads_used">Використано</string>
     <string name="settings_downloads_wifiOnly">Завантажувати лише через Wi-Fi</string>
-    <string name="settings_episodes_footer">«Перемотування під час відновлення» повертає трохи назад, коли ви продовжуєте частково переглянуте. «Запит „Ви ще дивитеся?“» визначає, скільки епізодів поспіль відтворюється, перш ніж Silo запитає, чи ви ще дивитеся.</string>
+    <string name="settings_episodes_footer">«Перемотування під час відновлення» повертає трохи назад, коли ви продовжуєте частково переглянуте. «Запит „Ви ще дивитеся?“» визначає, скільки епізодів поспіль відтворюється, перш ніж Grainwave запитає, чи ви ще дивитеся.</string>
     <string name="settings_experimental_showAudiobooks">Показувати аудіокниги</string>
     <string name="settings_experimental_title">Експериментальне</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2952,7 +2952,7 @@
     <string name="settings_homeSections_empty">На головному екрані ще немає заповнених рядів для впорядкування.</string>
     <string name="settings_homeSections_hide">Сховати %1$s</string>
     <string name="settings_homeSections_hint">Виберіть, які ряди відображаються на головному екрані.</string>
-    <string name="settings_homeSections_loadFailed">Silo не вдалося оновити ряди головного екрана. Спробуйте ще раз, коли сервер буде доступний.</string>
+    <string name="settings_homeSections_loadFailed">Grainwave не вдалося оновити ряди головного екрана. Спробуйте ще раз, коли сервер буде доступний.</string>
     <string name="settings_homeSections_loading">Завантаження розділів головного екрана…</string>
     <string name="settings_homeSections_moveEarlier">Перемістити %1$s вище</string>
     <string name="settings_homeSections_moveFooter">Переміщуйте ряди кнопками зі стрілками. Новий порядок зберігається одразу.</string>
@@ -2989,7 +2989,7 @@
     <string name="settings_nextUp_title">Показ наступних епізодів</string>
     <string name="settings_noLimit">Без обмежень</string>
     <string name="settings_notifications_inApp">Сповіщення в застосунку</string>
-    <string name="settings_notifications_inAppFooter">Показувати сповіщення в Silo, коли з’являються новинки.</string>
+    <string name="settings_notifications_inAppFooter">Показувати сповіщення в Grainwave, коли з’являються новинки.</string>
     <string name="settings_notifications_nextUpFooter">«Наступні епізоди» сповіщають вас, коли новий епізод стає наступним для перегляду в серіалі, за яким ви стежите. Про назви, які ви запитали або додали до списку перегляду, ви отримаєте сповіщення, щойно вони з’являться.</string>
     <string name="settings_notifications_title">Сповіщення</string>
     <string name="settings_notifications_topics">Сповіщати про</string>
@@ -3010,15 +3010,15 @@
     <string name="settings_playback_pictureInPicture">Картинка в картинці</string>
     <string name="settings_profile">Змінити профіль</string>
     <string name="settings_profileLaunch_afterOneHour">Через 1 годину</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Показувати «Хто дивиться», якщо вас не було в Silo 1 годину.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Показувати «Хто дивиться», якщо вас не було в Grainwave 1 годину.</string>
     <string name="settings_profileLaunch_afterTwelveHours">Через 12 годин</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Показувати «Хто дивиться», якщо вас не було в Silo 12 годин.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Показувати «Хто дивиться», якщо вас не було в Grainwave 12 годин.</string>
     <string name="settings_profileLaunch_askEveryLaunch">Щоразу</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Показувати «Хто дивиться» щоразу, коли ви повертаєтеся в Silo.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Показувати «Хто дивиться» щоразу, коли ви повертаєтеся в Grainwave.</string>
     <string name="settings_profileLaunch_automatic">Автоматично</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">Використовувати останній профіль, вибраний на цьому пристрої Android TV. Захищений профіль може відкритися знову без запиту PIN-коду.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">Використовувати останній профіль, вибраний на цьому пристрої. Захищений профіль може відкритися знову без запиту PIN-коду.</string>
-    <string name="settings_profileSelection_footer">Виберіть, коли Silo запитуватиме, хто дивиться. Це стосується лише цього пристрою.</string>
+    <string name="settings_profileSelection_footer">Виберіть, коли Grainwave запитуватиме, хто дивиться. Це стосується лише цього пристрою.</string>
     <string name="settings_profileSettings_confirmMessage">Буде видалено налаштування, змінені на цьому пристрої. Налаштування, що діють лише на цьому пристрої, повернуться до типових значень.</string>
     <string name="settings_profileSettings_confirmTitle">Використовувати налаштування профілю на цьому пристрої?</string>
     <string name="settings_profileSettings_footer">Повертає налаштування відтворення вашого профілю на цьому пристрої. Налаштування, що діють лише на цьому пристрої, повернуться до типових значень.</string>
@@ -3166,7 +3166,7 @@
     <string name="settings_spoilers_saveFailed">Не вдалося зберегти налаштування спойлерів: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">Не вдалося зберегти налаштування.</string>
     <string name="settings_stillWatching_title">Запит «Ви ще дивитеся?»</string>
-    <string name="settings_streaming_footer">%1$s «Примусова передача HDR» дозволяє відтворювати HDR, навіть коли цей телевізор не повідомляє про підтримку. Вона не перемикає вихід HDMI у режим HDR примусово; Android однаково може перетворити зображення на SDR. Вмикайте її, лише якщо ви переконалися, що ваш телевізор підтримує формат джерела. Непідтримувані формати можуть спричинити чорний екран або неправильні кольори. «Справжні чорні смуги» не дають Silo малювати смуги навколо зображення під час відтворення. Спробуйте цей параметр, якщо в HDR або Dolby Vision смуги виглядають сірими, і вимкніть його знову, якщо вони стануть світлішими або з’явиться тонка лінія.</string>
+    <string name="settings_streaming_footer">%1$s «Примусова передача HDR» дозволяє відтворювати HDR, навіть коли цей телевізор не повідомляє про підтримку. Вона не перемикає вихід HDMI у режим HDR примусово; Android однаково може перетворити зображення на SDR. Вмикайте її, лише якщо ви переконалися, що ваш телевізор підтримує формат джерела. Непідтримувані формати можуть спричинити чорний екран або неправильні кольори. «Справжні чорні смуги» не дають Grainwave малювати смуги навколо зображення під час відтворення. Спробуйте цей параметр, якщо в HDR або Dolby Vision смуги виглядають сірими, і вимкніть його знову, якщо вони стануть світлішими або з’явиться тонка лінія.</string>
     <string name="settings_subtitles">Субтитри</string>
     <string name="settings_subtitles_appearance">Вигляд</string>
     <string name="settings_subtitles_appearance_followsDevice">Субтитри відповідають стилю субтитрів цього пристрою з налаштувань спеціальних можливостей Android.</string>
@@ -3256,7 +3256,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">Розмивати зображення непереглянутих епізодів</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">Приховувати опис епізоду, доки ви не почнете його дивитися.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Приховувати описи непереглянутих епізодів</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Резервна мова, якій Silo надає перевагу для назв, описів і обкладинок.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Резервна мова, якій Grainwave надає перевагу для назв, описів і обкладинок.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Мова метаданих</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">Типово для бібліотеки</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Бажана мова метаданих для об’єктів із певною мовою оригіналу.</string>
@@ -3283,7 +3283,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Ярлики навігації</string>
     <string name="settingsManifest_nav_show_audiobooks_description">Показувати розділ аудіокниг у навігації.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Показувати аудіокниги</string>
-    <string name="settingsManifest_playback_audio_language_description">Виберіть, якій мові озвучення Silo має надавати перевагу.</string>
+    <string name="settingsManifest_playback_audio_language_description">Виберіть, якій мові озвучення Grainwave має надавати перевагу.</string>
     <string name="settingsManifest_playback_audio_language_label">Бажана мова аудіо</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Без переваги</string>
     <string name="settingsManifest_playback_auto_play_next_description">Автоматично переходити до наступного епізоду.</string>
@@ -3292,11 +3292,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Прев’ю наступного епізоду</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">Автоматично пропускати фінальні титри, коли це можливо.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Автопропуск титрів</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Автоматично пропускати заставки, коли Silo може їх розпізнати.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Автоматично пропускати заставки, коли Grainwave може їх розпізнати.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Автопропуск заставок</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Автоматично пропускати перекази «Раніше в серіалі», коли Silo може їх розпізнати.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Автоматично пропускати перекази «Раніше в серіалі», коли Grainwave може їх розпізнати.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Автопропуск переказів</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Що робить Silo в режимі «Авто», якщо відтворення постійно буферизується. Silo завжди питає, перш ніж знизити вибрану вами якість.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Що робить Grainwave в режимі «Авто», якщо відтворення постійно буферизується. Grainwave завжди питає, перш ніж знизити вибрану вами якість.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Знижувати якість під час буферизації</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Автоматично</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Спершу запитати</string>
@@ -3310,16 +3310,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Автоматично</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Що робить Silo, коли починається заставка: нічого не робить, пропонує кнопку «Пропустити заставку» або пропускає її з можливістю скасувати.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Що робить Grainwave, коли починається заставка: нічого не робить, пропонує кнопку «Пропустити заставку» або пропускає її з можливістю скасувати.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Пропуск заставок</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Пропускати автоматично</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Пропонувати пропуск</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Ніколи</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Обмежити пропускну здатність, яку може використовувати відтворення. Без обмеження Silo вибирає бітрейт відповідно до вибраної роздільної здатності.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Обмежити пропускну здатність, яку може використовувати відтворення. Без обмеження Grainwave вибирає бітрейт відповідно до вибраної роздільної здатності.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Максимальний бітрейт</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">За скільки до кінця епізоду з’являється підказка з наступним епізодом.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Підказка з наступним епізодом</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Виберіть якість, якій Silo має надавати перевагу.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Виберіть якість, якій Grainwave має надавати перевагу.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Бажана якість</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3335,10 +3335,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">Показувати джерело мітки</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">Як відображаються субтитри під час відтворення.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Вигляд субтитрів</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Виберіть, якій мові субтитрів Silo має надавати перевагу.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Виберіть, якій мові субтитрів Grainwave має надавати перевагу.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Бажана мова субтитрів</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Немає</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Коли Silo має вмикати субтитри.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Коли Grainwave має вмикати субтитри.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Субтитри</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Завжди увімк.</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Автоматично</string>
@@ -3375,7 +3375,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Орієнтація екрана</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Альбомна</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Обертати вільно</string>
-    <string name="settingsManifest_player_passout_threshold_description">Скільки епізодів відтворюється автоматично, перш ніж Silo запитає, чи ви ще дивитеся. 0 – ніколи не запитувати.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Скільки епізодів відтворюється автоматично, перш ніж Grainwave запитає, чи ви ще дивитеся. 0 – ніколи не запитувати.</string>
     <string name="settingsManifest_player_passout_threshold_label">Запит «Ви ще дивитеся?»</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">Продовжувати відтворення в плаваючому вікні, коли ви виходите з плеєра.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Картинка в картинці</string>
@@ -3419,7 +3419,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Усе</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Аудіокниги</string>
     <string name="settingsManifest_search_media_scope_option_video">Фільми й серіали</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Використовувати стиль субтитрів операційної системи замість стилю Silo.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Використовувати стиль субтитрів операційної системи замість стилю Grainwave.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Використовувати налаштування субтитрів пристрою</string>
     <string name="settingsManifest_ui_app_language_description">Мова меню, кнопок і повідомлень застосунку. Не залежить від мови аудіо, субтитрів і метаданих.</string>
     <string name="settingsManifest_ui_app_language_label">Мова застосунку</string>
@@ -3471,7 +3471,7 @@
     <string name="settingsManifest_ui_text_weight_label">Товщина тексту</string>
     <string name="settingsManifest_ui_text_weight_option_default">За замовчуванням</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Жирніший</string>
-    <string name="settingsManifest_ui_theme_description">Колірна тема інтерфейсу Silo.</string>
+    <string name="settingsManifest_ui_theme_description">Колірна тема інтерфейсу Grainwave.</string>
     <string name="settingsManifest_ui_theme_label">Тема</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3530,7 +3530,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">Крок %1$s: %2$s</string>
     <string name="setup_step_finish">Завершіть на телефоні</string>
-    <string name="setup_step_open">Відкрийте Silo на телефоні</string>
+    <string name="setup_step_open">Відкрийте Grainwave на телефоні</string>
     <string name="shell_card_boxSet">Франшиза</string>
     <string name="shell_card_markFailedRetry">Спробуйте ще раз.</string>
     <string name="shell_card_markUnwatchedFailed">Не вдалося позначити як непереглянуте. %1$s</string>
@@ -3559,12 +3559,12 @@
     <string name="shell_membership_checkStatus">Перевірити статус</string>
     <string name="shell_membership_legacy_dismiss">Закрити сповіщення</string>
     <string name="shell_membership_legacy_message">Попередні ненадіслані зміни в обраному збережено. Перегляньте поточне обране, перш ніж робити новий вибір.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Silo не вдалося підтвердити на сервері додавання цієї назви до обраного, тому зміну не показано як збережену.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo не вдалося підтвердити на сервері додавання цієї назви до списку перегляду, тому зміну не показано як збережену.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave не вдалося підтвердити на сервері додавання цієї назви до обраного, тому зміну не показано як збережену.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave не вдалося підтвердити на сервері додавання цієї назви до списку перегляду, тому зміну не показано як збережену.</string>
     <string name="shell_membership_notConfirmed_checkLater">Перевірте її статус, коли з’явиться з’єднання.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo не вдалося підтвердити на сервері вилучення цієї назви з обраного, тому зміну не показано як збережену.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo не вдалося підтвердити на сервері вилучення цієї назви зі списку перегляду, тому зміну не показано як збережену.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave не вдалося підтвердити на сервері вилучення цієї назви з обраного, тому зміну не показано як збережену.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave не вдалося підтвердити на сервері вилучення цієї назви зі списку перегляду, тому зміну не показано як збережену.</string>
     <string name="shell_membership_notConfirmed_retryLater">Спробуйте ще раз за мить.</string>
     <string name="shell_membership_notConfirmed_title">Зміну не підтверджено</string>
     <string name="shell_membership_notSaved_addFavorite">Стан на сервері не відповідає вашій зміні, тому додавання цієї назви до обраного не збережено. Виберіть знову, якщо досі цього хочете.</string>
@@ -3649,7 +3649,7 @@
     <string name="signIn_passwordChange_temporary">Тимчасовий пароль</string>
     <string name="signIn_passwordChange_title">Виберіть новий пароль</string>
     <string name="signIn_passwordChange_tryingAgain">Повторна спроба…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">Silo не вдалося перевірити, чи збережено ваш новий пароль. Спробуйте ще раз за мить.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Grainwave не вдалося перевірити, чи збережено ваш новий пароль. Спробуйте ще раз за мить.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">Пароль не підтверджено</string>
     <string name="signIn_provider_accountChanged">Під час входу змінився обліковий запис або сервер. Спробуйте ще раз.</string>
     <string name="signIn_provider_accountDisabled">Цей обліковий запис вимкнено.</string>
@@ -3840,7 +3840,7 @@
     <string name="tvPairing_workingDetail">Отримання коду для входу на цьому телевізорі.</string>
     <string name="tvPairing_workingTitle">Вхід\nна %1$s</string>
     <string name="tvPairing_workingTitleAccount">Вхід для %1$s\nна %2$s</string>
-    <string name="tvSetup_phoneDetail">Відкрийте Silo на телефоні або планшеті в тій самій мережі Wi‑Fi. Прийміть картку налаштування, і Silo безпечно перенесе сервер та обліковий запис.</string>
+    <string name="tvSetup_phoneDetail">Відкрийте Grainwave на телефоні або планшеті в тій самій мережі Wi‑Fi. Прийміть картку налаштування, і Grainwave безпечно перенесе сервер та обліковий запис.</string>
     <string name="tvSetup_phoneLooking">Пошук телефона або планшета…</string>
     <string name="tvSetup_phonePill">РЕКОМЕНДОВАНО · ЗА ДОПОМОГОЮ ТЕЛЕФОНА</string>
     <string name="tvSetup_subtitle">Скористайтеся телефоном або планшетом чи введіть адресу сервера за допомогою пульта.</string>
@@ -3876,7 +3876,7 @@
     <string name="tvSignIn_form_hidePassword">Сховати пароль</string>
     <string name="tvSignIn_form_passwordPlaceholder">Пароль</string>
     <string name="tvSignIn_form_phoneCard">Виберіть «Увійти через телефон», щоб відсканувати код і підтвердити вхід на телефоні. Нічого не потрібно вводити пультом.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Ви ввійшли в Silo на телефоні? Відкрийте застосунок у тій самій мережі Wi‑Fi, і він зможе виконати вхід на цьому телевізорі за вас.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Ви ввійшли в Grainwave на телефоні? Відкрийте застосунок у тій самій мережі Wi‑Fi, і він зможе виконати вхід на цьому телевізорі за вас.</string>
     <string name="tvSignIn_form_providerHint">Якщо ви входите через %1$s, скористайтеся телефоном.</string>
     <string name="tvSignIn_form_showPassword">Показати пароль</string>
     <string name="tvSignIn_form_submit">Увійти</string>
@@ -3886,7 +3886,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Ім’я користувача</string>
     <string name="tvSignIn_lead">Відскануйте код камерою телефона або перейдіть на %1$s і введіть його. Підтвердьте вхід на телефоні, і цей телевізор увійде автоматично.</string>
     <string name="tvSignIn_leadNoPage">Відскануйте код камерою телефона або перейдіть на сторінку /activate вашого сервера й введіть його. Підтвердьте вхід на телефоні, і цей телевізор увійде автоматично.</string>
-    <string name="tvSignIn_nearbyHint">Маєте Silo на телефоні? Відкрийте застосунок у тій самій мережі Wi‑Fi, щоб увійти на цьому телевізорі.</string>
+    <string name="tvSignIn_nearbyHint">Маєте Grainwave на телефоні? Відкрийте застосунок у тій самій мережі Wi‑Fi, щоб увійти на цьому телевізорі.</string>
     <string name="tvSignIn_network_continueAs">Продовжити як %1$s</string>
     <string name="tvSignIn_network_continueWith">Продовжити через %1$s</string>
     <string name="tvSignIn_network_noCodeBody">Цей телевізор під’єднався до сервера %1$s через %2$s, а цей постачальник знає, чий це пристрій.</string>
@@ -3898,16 +3898,16 @@
     <string name="tvSignIn_providerFallback">постачальника входу</string>
     <string name="tvSignIn_qrDescription">QR-код для входу. Або перейдіть на %1$s скісна риска activate і введіть %2$s.</string>
     <string name="tvSignIn_server_httpsNote">Захищене з’єднання HTTPS пробується автоматично.</string>
-    <string name="tvSignIn_server_phoneCard">Відкрийте Silo на телефоні чи планшеті в тій самій мережі Wi‑Fi і торкніться «Налаштувати». Застосунок завершить усе за вас.</string>
+    <string name="tvSignIn_server_phoneCard">Відкрийте Grainwave на телефоні чи планшеті в тій самій мережі Wi‑Fi і торкніться «Налаштувати». Застосунок завершить усе за вас.</string>
     <string name="tvSignIn_server_unreachableWithReason">Не вдалося зв’язатися із сервером: %1$s</string>
     <string name="tvSignIn_sessionExpired">Сеанс на сервері %1$s завершено. Увійдіть знову.</string>
     <string name="tvSignIn_setup_cardBody">Цей обліковий запис керує сервером. Інші облікові записи можна додати пізніше у вебінтерфейсі адміністратора.</string>
     <string name="tvSignIn_setup_cardTitle">Перший обліковий запис</string>
-    <string name="tvSignIn_signOut_localFailed">Silo не вдалося очистити збережені дані входу на цьому пристрої. Спробуйте вийти ще раз.</string>
+    <string name="tvSignIn_signOut_localFailed">Grainwave не вдалося очистити збережені дані входу на цьому пристрої. Спробуйте вийти ще раз.</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Не вдалося завершити віддалене відтворення. Спробуйте вийти ще раз.</string>
     <string name="tvSignIn_signOut_sessionChanged">Активний сеанс змінився. Спробуйте вийти ще раз.</string>
     <string name="tvSignIn_signup_body">Приєднайтеся до цього сервера Silo за запрошенням.</string>
-    <string name="tvSignIn_signup_phoneCard">Уже маєте обліковий запис? Відкрийте Silo на телефоні чи планшеті в тій самій мережі Wi‑Fi, і застосунок зможе виконати вхід на цьому телевізорі за вас.</string>
+    <string name="tvSignIn_signup_phoneCard">Уже маєте обліковий запис? Відкрийте Grainwave на телефоні чи планшеті в тій самій мережі Wi‑Fi, і застосунок зможе виконати вхід на цьому телевізорі за вас.</string>
     <string name="tvSignIn_signup_signInInstead">Перейти до входу</string>
     <string name="tvSignIn_status_couldntFinish">Не вдалося завершити вхід на цьому телевізорі.</string>
     <string name="tvSignIn_status_denied">Вхід відхилено.</string>

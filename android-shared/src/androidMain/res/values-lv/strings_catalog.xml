@@ -75,8 +75,8 @@
     <string name="accounts_remove_title">Vai noņemt serveri %1$s?</string>
     <string name="accounts_rename">Pārdēvēt</string>
     <string name="accounts_title">Konti</string>
-    <string name="android_settings_appLanguageFooter">Silo izvēlņu un pogu valoda šim profilam visās ierīcēs. Audio, subtitru un metadatu valodas ir atsevišķi iestatījumi.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">Grainwave izvēlņu un pogu valoda šim profilam visās ierīcēs. Audio, subtitru un metadatu valodas ir atsevišķi iestatījumi.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Aizvērt</string>
     <string name="audiobook_about_title">Apraksts</string>
     <string name="audiobook_bookmarks_add">Pievienot grāmatzīmi šeit</string>
@@ -823,14 +823,14 @@
     <string name="diagnostics_availability_storageUnavailableDetail">Lokālie pārskati paliek šajā ierīcē.</string>
     <string name="diagnostics_capture_cancel">Atcelt tveršanu</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="zero">Pārskatos ir iekļauta Silo lietotnes versija un būvējums, Android versija, ierīces modelis, avārijas informācija un diagnostikas žurnāli, ko pārskatāt. Pseidonīmie instalācijas akreditācijas dati nav saistīti ar kontu jūsu pašmitinātajā serverī. Lietotājvārds, e-pasts, profils, servera adrese un atskaņošanas sesiju ID netiek iekļauti. Pārskati nekad netiek sūtīti automātiski, un tos var glabāt līdz %1$d dienām.</item>
-        <item quantity="one">Pārskatos ir iekļauta Silo lietotnes versija un būvējums, Android versija, ierīces modelis, avārijas informācija un diagnostikas žurnāli, ko pārskatāt. Pseidonīmie instalācijas akreditācijas dati nav saistīti ar kontu jūsu pašmitinātajā serverī. Lietotājvārds, e-pasts, profils, servera adrese un atskaņošanas sesiju ID netiek iekļauti. Pārskati nekad netiek sūtīti automātiski, un tos var glabāt līdz %1$d dienai.</item>
-        <item quantity="other">Pārskatos ir iekļauta Silo lietotnes versija un būvējums, Android versija, ierīces modelis, avārijas informācija un diagnostikas žurnāli, ko pārskatāt. Pseidonīmie instalācijas akreditācijas dati nav saistīti ar kontu jūsu pašmitinātajā serverī. Lietotājvārds, e-pasts, profils, servera adrese un atskaņošanas sesiju ID netiek iekļauti. Pārskati nekad netiek sūtīti automātiski, un tos var glabāt līdz %1$d dienām.</item>
+        <item quantity="zero">Pārskatos ir iekļauta Grainwave lietotnes versija un būvējums, Android versija, ierīces modelis, avārijas informācija un diagnostikas žurnāli, ko pārskatāt. Pseidonīmie instalācijas akreditācijas dati nav saistīti ar kontu jūsu pašmitinātajā serverī. Lietotājvārds, e-pasts, profils, servera adrese un atskaņošanas sesiju ID netiek iekļauti. Pārskati nekad netiek sūtīti automātiski, un tos var glabāt līdz %1$d dienām.</item>
+        <item quantity="one">Pārskatos ir iekļauta Grainwave lietotnes versija un būvējums, Android versija, ierīces modelis, avārijas informācija un diagnostikas žurnāli, ko pārskatāt. Pseidonīmie instalācijas akreditācijas dati nav saistīti ar kontu jūsu pašmitinātajā serverī. Lietotājvārds, e-pasts, profils, servera adrese un atskaņošanas sesiju ID netiek iekļauti. Pārskati nekad netiek sūtīti automātiski, un tos var glabāt līdz %1$d dienai.</item>
+        <item quantity="other">Pārskatos ir iekļauta Grainwave lietotnes versija un būvējums, Android versija, ierīces modelis, avārijas informācija un diagnostikas žurnāli, ko pārskatāt. Pseidonīmie instalācijas akreditācijas dati nav saistīti ar kontu jūsu pašmitinātajā serverī. Lietotājvārds, e-pasts, profils, servera adrese un atskaņošanas sesiju ID netiek iekļauti. Pārskati nekad netiek sūtīti automātiski, un tos var glabāt līdz %1$d dienām.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="zero">Pārskatos ir iekļauta Silo lietotnes versija un būvējums, Android versija, ierīces modelis, avārijas informācija un diagnostikas žurnāli, ko pārskatāt. Pseidonīmie instalācijas akreditācijas dati nav saistīti ar kontu jūsu pašmitinātajā serverī. Lietotājvārds, e-pasts, profils, servera adrese un atskaņošanas sesiju ID netiek iekļauti. Pārskati nekad netiek sūtīti automātiski, un tos var glabāt līdz %1$d dienām. Pilnā politika: %2$s</item>
-        <item quantity="one">Pārskatos ir iekļauta Silo lietotnes versija un būvējums, Android versija, ierīces modelis, avārijas informācija un diagnostikas žurnāli, ko pārskatāt. Pseidonīmie instalācijas akreditācijas dati nav saistīti ar kontu jūsu pašmitinātajā serverī. Lietotājvārds, e-pasts, profils, servera adrese un atskaņošanas sesiju ID netiek iekļauti. Pārskati nekad netiek sūtīti automātiski, un tos var glabāt līdz %1$d dienai. Pilnā politika: %2$s</item>
-        <item quantity="other">Pārskatos ir iekļauta Silo lietotnes versija un būvējums, Android versija, ierīces modelis, avārijas informācija un diagnostikas žurnāli, ko pārskatāt. Pseidonīmie instalācijas akreditācijas dati nav saistīti ar kontu jūsu pašmitinātajā serverī. Lietotājvārds, e-pasts, profils, servera adrese un atskaņošanas sesiju ID netiek iekļauti. Pārskati nekad netiek sūtīti automātiski, un tos var glabāt līdz %1$d dienām. Pilnā politika: %2$s</item>
+        <item quantity="zero">Pārskatos ir iekļauta Grainwave lietotnes versija un būvējums, Android versija, ierīces modelis, avārijas informācija un diagnostikas žurnāli, ko pārskatāt. Pseidonīmie instalācijas akreditācijas dati nav saistīti ar kontu jūsu pašmitinātajā serverī. Lietotājvārds, e-pasts, profils, servera adrese un atskaņošanas sesiju ID netiek iekļauti. Pārskati nekad netiek sūtīti automātiski, un tos var glabāt līdz %1$d dienām. Pilnā politika: %2$s</item>
+        <item quantity="one">Pārskatos ir iekļauta Grainwave lietotnes versija un būvējums, Android versija, ierīces modelis, avārijas informācija un diagnostikas žurnāli, ko pārskatāt. Pseidonīmie instalācijas akreditācijas dati nav saistīti ar kontu jūsu pašmitinātajā serverī. Lietotājvārds, e-pasts, profils, servera adrese un atskaņošanas sesiju ID netiek iekļauti. Pārskati nekad netiek sūtīti automātiski, un tos var glabāt līdz %1$d dienai. Pilnā politika: %2$s</item>
+        <item quantity="other">Pārskatos ir iekļauta Grainwave lietotnes versija un būvējums, Android versija, ierīces modelis, avārijas informācija un diagnostikas žurnāli, ko pārskatāt. Pseidonīmie instalācijas akreditācijas dati nav saistīti ar kontu jūsu pašmitinātajā serverī. Lietotājvārds, e-pasts, profils, servera adrese un atskaņošanas sesiju ID netiek iekļauti. Pārskati nekad netiek sūtīti automātiski, un tos var glabāt līdz %1$d dienām. Pilnā politika: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">Notiek tveršana. Atkārtojiet problēmu un pēc tam apturiet, lai pārskatītu.</string>
     <string name="diagnostics_capture_selfHostedFooter">Piekrišana avāriju pārskatiem ir saistīta ar šo servera kontu. Atkļūdošanas žurnālēšana ir šīs ierīces iestatījums.</string>
@@ -851,7 +851,7 @@
     <string name="diagnostics_privacyPolicy_scan">Lai izlasītu visu politiku, skenējiet šo kodu ar tālruni vai ievadiet tālāk norādīto adresi.</string>
     <string name="diagnostics_privacyPolicy_title">Privātuma politika</string>
     <string name="diagnostics_prompt_dontSend">Nesūtīt</string>
-    <string name="diagnostics_prompt_privacyNotice">Pārskatā ir iekļauta Silo lietotnes versija un būvējums, Android versija, ierīces modelis, avārijas informācija un diagnostikas žurnāli. Tā pseidonīmie akreditācijas dati nav saistīti ar kontu jūsu pašmitinātajā serverī. Lietotājvārds, e-pasts, profils, servera adrese un atskaņošanas sesiju ID netiek iekļauti. Tas nekad netiek sūtīts automātiski, un to var glabāt līdz 30 dienām.</string>
+    <string name="diagnostics_prompt_privacyNotice">Pārskatā ir iekļauta Grainwave lietotnes versija un būvējums, Android versija, ierīces modelis, avārijas informācija un diagnostikas žurnāli. Tā pseidonīmie akreditācijas dati nav saistīti ar kontu jūsu pašmitinātajā serverī. Lietotājvārds, e-pasts, profils, servera adrese un atskaņošanas sesiju ID netiek iekļauti. Tas nekad netiek sūtīts automātiski, un to var glabāt līdz 30 dienām.</string>
     <string name="diagnostics_prompt_ready_crash">Avārijas pārskats ir gatavs. Pārskatiet to, pirms izlemjat, vai to sūtīt.</string>
     <string name="diagnostics_prompt_ready_manual">Manuālais pārskats ir gatavs. Pārskatiet to, pirms izlemjat, vai to sūtīt.</string>
     <string name="diagnostics_prompt_ready_notResponding">Pārskats par nereaģēšanu ir gatavs. Pārskatiet to, pirms izlemjat, vai to sūtīt.</string>
@@ -862,7 +862,7 @@
         <item quantity="other">%1$d diagnostikas pārskati ir gatavi. Pārskatiet tos, pirms izlemjat, vai tos sūtīt.</item>
     </plurals>
     <string name="diagnostics_prompt_review">Pārskatīt</string>
-    <string name="diagnostics_prompt_title">Silo lietotnē radās problēma</string>
+    <string name="diagnostics_prompt_title">Grainwave lietotnē radās problēma</string>
     <string name="diagnostics_report_accountScoped">Attiecas uz kontu</string>
     <string name="diagnostics_report_archiveEntries">Arhīva ieraksti</string>
     <string name="diagnostics_report_archiveEntriesHeader">ARHĪVA IERAKSTI</string>
@@ -1578,7 +1578,7 @@
     <string name="notifications_age_hours">%1$d h</string>
     <string name="notifications_age_minutes">%1$d min</string>
     <string name="notifications_age_now">tagad</string>
-    <string name="notifications_channel_description">Privāti Silo paziņojumu brīdinājumi</string>
+    <string name="notifications_channel_description">Privāti Grainwave paziņojumu brīdinājumi</string>
     <string name="notifications_channel_name">Paziņojumi</string>
     <string name="notifications_error_catchUpIncomplete">Nokavēto paziņojumu ielāde nav pabeigta. Mēģiniet vēlreiz, lai turpinātu.</string>
     <string name="notifications_error_checkpoint">Neizdevās saglabāt nokavēto paziņojumu ielādes progresu. Mēģiniet vēlreiz, lai turpinātu.</string>
@@ -1594,10 +1594,10 @@
     <string name="notifications_inbox_markAllRead">Atzīmēt visus kā lasītus</string>
     <string name="notifications_inbox_title">Paziņojumi</string>
     <string name="notifications_inbox_tvTitle">Jūsu iesūtne</string>
-    <string name="notifications_push_episodeBody">Atveriet Silo, lai skatītos.</string>
-    <string name="notifications_push_genericBody">Atveriet Silo, lai pārbaudītu paziņojumus.</string>
-    <string name="notifications_push_genericTitle">Silo paziņojums</string>
-    <string name="notifications_push_otherBody">Atveriet Silo, lai to skatītu.</string>
+    <string name="notifications_push_episodeBody">Atveriet Grainwave, lai skatītos.</string>
+    <string name="notifications_push_genericBody">Atveriet Grainwave, lai pārbaudītu paziņojumus.</string>
+    <string name="notifications_push_genericTitle">Grainwave paziņojums</string>
+    <string name="notifications_push_otherBody">Atveriet Grainwave, lai to skatītu.</string>
     <string name="notifications_push_requestBody">Jūsu pieprasītais vienums ir gatavs skatīšanai.</string>
     <string name="notifications_push_watchlistBody">No jūsu skatīšanās saraksta.</string>
     <string name="notifications_type_generic">Paziņojums</string>
@@ -2125,7 +2125,7 @@
     <string name="player_subtitleSync_actionNote">Saskaņo laiku ar audio visiem skatītājiem.</string>
     <string name="player_subtitleSync_actionNoteExternal">Saskaņo laiku ar audio visiem skatītājiem. Pats fails netiek mainīts.</string>
     <string name="player_subtitleSync_failureGeneric">Sinhronizācija neizdevās. Mēģiniet vēlreiz.</string>
-    <string name="player_subtitleSync_failureNoAudio">Šim video nav audio, ko Silo varētu nolasīt.</string>
+    <string name="player_subtitleSync_failureNoAudio">Šim video nav audio, ko Grainwave varētu nolasīt.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">Sinhronizācijas laikā subtitri mainījās. Mēģiniet vēlreiz.</string>
     <string name="player_subtitleSync_failureUnavailable">Serveris ir aizņemts. Mēģiniet vēlreiz pēc dažām minūtēm.</string>
     <string name="player_subtitleSync_forbiddenServer">Šis serveris neļauj mainīt subtitru laiku.</string>
@@ -2386,7 +2386,7 @@
     <string name="profiles_manage">Pārvaldīt</string>
     <string name="profiles_pinProtected">Aizsargāts ar PIN</string>
     <string name="profiles_quality_auto">Automātiski</string>
-    <string name="profiles_rememberOffer_body">Silo var izlaist ekrānu „Kas skatās?” un atvērt šo profilu, kad lietotne tiek palaista šajā televizorā. To var mainīt vēlāk sadaļā „Iestatījumi &gt; Vispārīgi &gt; Profila atlase”.</string>
+    <string name="profiles_rememberOffer_body">Grainwave var izlaist ekrānu „Kas skatās?” un atvērt šo profilu, kad lietotne tiek palaista šajā televizorā. To var mainīt vēlāk sadaļā „Iestatījumi &gt; Vispārīgi &gt; Profila atlase”.</string>
     <string name="profiles_signedInAs">Jūs pierakstījāties kā %1$s</string>
     <string name="profiles_subtitleMode_always">Vienmēr</string>
     <string name="profiles_subtitleMode_default">Pēc noklusējuma</string>
@@ -2478,7 +2478,7 @@
     <string name="reader_sync_settingsLoadFailed">Lasītāja iestatījumi ir lokāli. Servera iestatījumus neizdevās ielādēt.</string>
     <string name="reader_sync_settingsNotLoaded">Lasītāja iestatījumi ir lokāli. Atveriet lasītāju vēlreiz, lai ielādētu servera iestatījumus.</string>
     <string name="reader_sync_settingsSavedLocally">Lasītāja iestatījumi ir saglabāti lokāli. Pirms atkārtotas sinhronizācijas ar serveri atveriet lasītāju vēlreiz.</string>
-    <string name="remote_battery_message">Atļaujiet Silo darboties bez akumulatora ierobežojumiem, lai tālvadība paliktu savienota arī pēc tam, kad izejat no lietotnes. Sadaļā „Akumulatora optimizācija” izvēlieties Silo un iestatiet „Nav optimizēts”.</string>
+    <string name="remote_battery_message">Atļaujiet Grainwave darboties bez akumulatora ierobežojumiem, lai tālvadība paliktu savienota arī pēc tam, kad izejat no lietotnes. Sadaļā „Akumulatora optimizācija” izvēlieties Grainwave un iestatiet „Nav optimizēts”.</string>
     <string name="remote_battery_notNow">Ne tagad</string>
     <string name="remote_battery_settings">Akumulatora iestatījumi</string>
     <string name="remote_battery_title">Uzturēt tālvadības savienojumu</string>
@@ -2665,7 +2665,7 @@
     <string name="search_filter_series">Seriāli</string>
     <string name="search_filter_video">Video</string>
     <string name="search_filterSelected">%1$s, atlasīts</string>
-    <string name="search_initial">Meklēt Silo</string>
+    <string name="search_initial">Meklēt Grainwave</string>
     <string name="search_initialBodyPhone">Atrodiet filmas, seriālus, grāmatas, audio un personas.</string>
     <string name="search_initialBodyVoice">Atrodiet filmas, seriālus, grāmatas, audio un personas. Pieskarieties mikrofonam, lai meklētu ar balsi.</string>
     <string name="search_library">Meklēt savā bibliotēkā</string>
@@ -2704,10 +2704,10 @@
     <string name="search_updateFailed">Neizdevās atjaunināt rezultātus</string>
     <string name="search_voice">Meklēt ar balsi</string>
     <string name="search_voiceDialogTitleTv">Meklēšana ar balsi</string>
-    <string name="search_voiceMicPermissionTv">Lai izmantotu meklēšanu ar balsi, sadaļā „Iestatījumi” atļaujiet Silo piekļūt mikrofonam.</string>
+    <string name="search_voiceMicPermissionTv">Lai izmantotu meklēšanu ar balsi, sadaļā „Iestatījumi” atļaujiet Grainwave piekļūt mikrofonam.</string>
     <string name="search_voiceNetworkErrorTv">Neizdevās izveidot savienojumu ar meklēšanu ar balsi. Pārbaudiet savienojumu un mēģiniet vēlreiz.</string>
     <string name="search_voiceNoMatchTv">Nosaukums netika sadzirdēts. Aizveriet un mēģiniet vēlreiz.</string>
-    <string name="search_voicePrompt">Meklēt Silo</string>
+    <string name="search_voicePrompt">Meklēt Grainwave</string>
     <string name="search_voicePromptTv">Pasakiet nosaukumu</string>
     <string name="search_voiceServiceMicDeniedTv">Balss pakalpojumam neizdevās piekļūt mikrofonam. Pārbaudiet piekļuvi mikrofonam ierīces iestatījumos un mēģiniet vēlreiz.</string>
     <string name="search_voiceStartFailedTv">Neizdevās sākt meklēšanu ar balsi. Aizveriet un mēģiniet vēlreiz.</string>
@@ -2721,7 +2721,7 @@
     </plurals>
     <string name="servers_accounts_blurb">Serveri un to konti, kuros šajā televizorā ir veikta pierakstīšanās.</string>
     <string name="servers_accounts_footer">Izrakstoties no konta, tas un tā iestatījumi tiek noņemti no šī televizora. Tā serveris paliek saglabāts.</string>
-    <string name="servers_remove_failedToast">Silo neizdevās noņemt saglabāto serveri. Mēģiniet vēlreiz.</string>
+    <string name="servers_remove_failedToast">Grainwave neizdevās noņemt saglabāto serveri. Mēģiniet vēlreiz.</string>
     <string name="servers_remove_optionDetail">Izraksta no visiem šī servera kontiem un noņem serveri no šī televizora.</string>
     <string name="servers_rename_message">Servera piešķirtā nosaukuma vietā izmantojiet nosaukumu, kas paredzēts tikai šai ierīcei.</string>
     <string name="servers_rename_name">Nosaukums</string>
@@ -2755,7 +2755,7 @@
     <string name="settings_blurb_subtitles">Valoda, darbība un izskats ekrānā.</string>
     <string name="settings_bufferingQuality_always">Automātiski</string>
     <string name="settings_bufferingQuality_ask">Vispirms jautāt</string>
-    <string name="settings_bufferingQuality_description">Ko Silo dara ar kvalitāti „Auto”, ja atskaņošana pastāvīgi buferizējas. Pirms jūsu izvēlētās kvalitātes pazemināšanas Silo vienmēr jautā.</string>
+    <string name="settings_bufferingQuality_description">Ko Grainwave dara ar kvalitāti „Auto”, ja atskaņošana pastāvīgi buferizējas. Pirms jūsu izvēlētās kvalitātes pazemināšanas Grainwave vienmēr jautā.</string>
     <string name="settings_bufferingQuality_never">Nekad</string>
     <string name="settings_bufferingQuality_title">Pazemināt kvalitāti buferizācijas laikā</string>
     <string name="settings_cards_footer">Plakātu izmērs tiek sinhronizēts ar citiem šī profila televizoriem, ja vien nav ieslēgta opcija „Tikai šī ierīce”.</string>
@@ -2845,7 +2845,7 @@
     <string name="settings_downloads_title">Lejupielādes</string>
     <string name="settings_downloads_used">Izmantots</string>
     <string name="settings_downloads_wifiOnly">Lejupielādēt tikai Wi-Fi tīklā</string>
-    <string name="settings_episodes_footer">Iestatījums „Attīt, turpinot” pārtin atpakaļ, kad atgriežaties pie daļēji noskatīta vienuma. Iestatījums „Vaicāt, vai joprojām skatāties” nosaka, cik epizožu pēc kārtas tiek atskaņotas, pirms Silo jautā, vai joprojām skatāties.</string>
+    <string name="settings_episodes_footer">Iestatījums „Attīt, turpinot” pārtin atpakaļ, kad atgriežaties pie daļēji noskatīta vienuma. Iestatījums „Vaicāt, vai joprojām skatāties” nosaka, cik epizožu pēc kārtas tiek atskaņotas, pirms Grainwave jautā, vai joprojām skatāties.</string>
     <string name="settings_experimental_showAudiobooks">Rādīt audiogrāmatas</string>
     <string name="settings_experimental_title">Eksperimentālās funkcijas</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2858,7 +2858,7 @@
     <string name="settings_homeSections_empty">Ekrānā „Sākums” vēl nav rindu ar saturu, ko kārtot.</string>
     <string name="settings_homeSections_hide">Paslēpt rindu „%1$s”</string>
     <string name="settings_homeSections_hint">Izvēlieties, kuras rindas rādīt ekrānā „Sākums”.</string>
-    <string name="settings_homeSections_loadFailed">Silo lietotnei neizdevās atsvaidzināt ekrāna „Sākums” rindas. Mēģiniet vēlreiz, kad serveris būs sasniedzams.</string>
+    <string name="settings_homeSections_loadFailed">Grainwave lietotnei neizdevās atsvaidzināt ekrāna „Sākums” rindas. Mēģiniet vēlreiz, kad serveris būs sasniedzams.</string>
     <string name="settings_homeSections_loading">Notiek ekrāna „Sākums” sadaļu ielāde…</string>
     <string name="settings_homeSections_moveEarlier">Pārvietot rindu „%1$s” augstāk</string>
     <string name="settings_homeSections_moveFooter">Izmantojiet bultiņu pogas, lai pārvietotu rindas. Jaunā secība tiek saglabāta uzreiz.</string>
@@ -2893,7 +2893,7 @@
     <string name="settings_nextUp_title">Rādīt nākamās epizodes</string>
     <string name="settings_noLimit">Bez ierobežojuma</string>
     <string name="settings_notifications_inApp">Paziņojumi lietotnē</string>
-    <string name="settings_notifications_inAppFooter">Rādīt brīdinājumus Silo lietotnē, tiklīdz parādās jaunumi.</string>
+    <string name="settings_notifications_inAppFooter">Rādīt brīdinājumus Grainwave lietotnē, tiklīdz parādās jaunumi.</string>
     <string name="settings_notifications_nextUpFooter">Iestatījums „Nākamās epizodes” paziņo, kad jauna epizode kļūst par nākamo skatāmo epizodi seriālā, kuram sekojat. Par vienumiem, kurus pieprasījāt vai pievienojāt skatīšanās sarakstam, jūs saņemsiet paziņojumu, kad tie būs pieejami.</string>
     <string name="settings_notifications_title">Paziņojumi</string>
     <string name="settings_notifications_topics">Paziņot par</string>
@@ -2914,15 +2914,15 @@
     <string name="settings_playback_pictureInPicture">Attēls attēlā</string>
     <string name="settings_profile">Mainīt profilu</string>
     <string name="settings_profileLaunch_afterOneHour">Pēc 1 stundas</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Rādīt ekrānu „Kas skatās?”, ja kopš pēdējās Silo izmantošanas pagājusi 1 stunda.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Rādīt ekrānu „Kas skatās?”, ja kopš pēdējās Grainwave izmantošanas pagājusi 1 stunda.</string>
     <string name="settings_profileLaunch_afterTwelveHours">Pēc 12 stundām</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Rādīt ekrānu „Kas skatās?”, ja kopš pēdējās Silo izmantošanas pagājušas 12 stundas.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Rādīt ekrānu „Kas skatās?”, ja kopš pēdējās Grainwave izmantošanas pagājušas 12 stundas.</string>
     <string name="settings_profileLaunch_askEveryLaunch">Katru reizi</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Rādīt ekrānu „Kas skatās?” ikreiz, kad atgriežaties Silo lietotnē.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Rādīt ekrānu „Kas skatās?” ikreiz, kad atgriežaties Grainwave lietotnē.</string>
     <string name="settings_profileLaunch_automatic">Automātiski</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">Izmantot pēdējo šajā Android TV ierīcē atlasīto profilu. Aizsargātu profilu var atvērt atkārtoti, neprasot tā PIN.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">Izmantot pēdējo šajā ierīcē atlasīto profilu. Aizsargātu profilu var atvērt atkārtoti, neprasot tā PIN.</string>
-    <string name="settings_profileSelection_footer">Izvēlieties, kad Silo jautās, kas skatās. Tas attiecas tikai uz šo ierīci.</string>
+    <string name="settings_profileSelection_footer">Izvēlieties, kad Grainwave jautās, kas skatās. Tas attiecas tikai uz šo ierīci.</string>
     <string name="settings_profileSettings_confirmMessage">Tiks noņemti šajā ierīcē mainītie iestatījumi. Iestatījumi, kas attiecas tikai uz šo ierīci, tiks atiestatīti uz noklusējuma vērtībām.</string>
     <string name="settings_profileSettings_confirmTitle">Vai izmantot jūsu profila iestatījumus šajā ierīcē?</string>
     <string name="settings_profileSettings_footer">Atjauno jūsu profila atskaņošanas iestatījumus šajā ierīcē. Iestatījumi, kas attiecas tikai uz šo ierīci, tiek atiestatīti uz noklusējuma vērtībām.</string>
@@ -3070,7 +3070,7 @@
     <string name="settings_spoilers_saveFailed">Neizdevās saglabāt sižeta atklāšanas iestatījumus: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">Neizdevās saglabāt iestatījumu.</string>
     <string name="settings_stillWatching_title">Jautājums „Vai joprojām skatāties?”</string>
-    <string name="settings_streaming_footer">%1$s Opcija „Piespiedu HDR caurlaide” ļauj atskaņot HDR saturu, ja šis televizors neziņo par tā atbalstu. Tā nepārslēdz HDMI izvadi HDR režīmā; Android joprojām var konvertēt attēlu uz SDR. Ieslēdziet to tikai tad, ja esat pārliecinājušies, ka jūsu televizors atbalsta avota formātu. Neatbalstīti formāti var radīt melnu ekrānu vai nepareizas krāsas. Opcija „Patiesas melnās joslas” neļauj Silo atskaņošanas laikā zīmēt joslas ap attēlu. Izmēģiniet to, ja HDR vai Dolby Vision režīmā joslas izskatās pelēkas, un izslēdziet to atkal, ja tās kļūst gaišākas vai tajās redzama plāna līnija.</string>
+    <string name="settings_streaming_footer">%1$s Opcija „Piespiedu HDR caurlaide” ļauj atskaņot HDR saturu, ja šis televizors neziņo par tā atbalstu. Tā nepārslēdz HDMI izvadi HDR režīmā; Android joprojām var konvertēt attēlu uz SDR. Ieslēdziet to tikai tad, ja esat pārliecinājušies, ka jūsu televizors atbalsta avota formātu. Neatbalstīti formāti var radīt melnu ekrānu vai nepareizas krāsas. Opcija „Patiesas melnās joslas” neļauj Grainwave atskaņošanas laikā zīmēt joslas ap attēlu. Izmēģiniet to, ja HDR vai Dolby Vision režīmā joslas izskatās pelēkas, un izslēdziet to atkal, ja tās kļūst gaišākas vai tajās redzama plāna līnija.</string>
     <string name="settings_subtitles">Subtitri</string>
     <string name="settings_subtitles_appearance">Izskats</string>
     <string name="settings_subtitles_appearance_followsDevice">Subtitri atbilst šīs ierīces parakstu stilam no Android pieejamības iestatījumiem.</string>
@@ -3160,7 +3160,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">Izpludināt neskatīto epizožu attēlus</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">Paslēpj epizodes aprakstu, līdz sākat to skatīties.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Paslēpt neskatīto epizožu aprakstus</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Rezerves valoda, kurai Silo dod priekšroku nosaukumiem, aprakstiem un attēliem.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Rezerves valoda, kurai Grainwave dod priekšroku nosaukumiem, aprakstiem un attēliem.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Metadatu valoda</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">Bibliotēkas noklusējums</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Vēlamā metadatu valoda vienumiem noteiktās oriģinālvalodās.</string>
@@ -3187,7 +3187,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Navigācijas saīsnes</string>
     <string name="settingsManifest_nav_show_audiobooks_description">Rāda sadaļu „Audiogrāmatas” navigācijā.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Rādīt audiogrāmatas</string>
-    <string name="settingsManifest_playback_audio_language_description">Izvēlieties, kurai runātajai valodai Silo jādod priekšroka vispirms.</string>
+    <string name="settingsManifest_playback_audio_language_description">Izvēlieties, kurai runātajai valodai Grainwave jādod priekšroka vispirms.</string>
     <string name="settingsManifest_playback_audio_language_label">Vēlamā audio valoda</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Bez preferences</string>
     <string name="settingsManifest_playback_auto_play_next_description">Automātiski pāriet uz nākamo epizodi.</string>
@@ -3196,11 +3196,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Nākamās epizodes priekšskatījums</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">Automātiski izlaiž beigu titrus, ja izlaišana ir pieejama.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Automātiski izlaist titrus</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Automātiski izlaiž ievadus, ja Silo tos spēj noteikt.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Automātiski izlaiž ievadus, ja Grainwave tos spēj noteikt.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Automātiski izlaist ievadus</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Automātiski izlaiž iepriekšējo epizožu kopsavilkumus, ja Silo tos spēj noteikt.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Automātiski izlaiž iepriekšējo epizožu kopsavilkumus, ja Grainwave tos spēj noteikt.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Automātiski izlaist kopsavilkumus</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Ko Silo dara ar kvalitāti „Auto”, ja atskaņošana atkārtoti buferizējas. Pirms jūsu izvēlētās kvalitātes pazemināšanas Silo vienmēr jautā.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Ko Grainwave dara ar kvalitāti „Auto”, ja atskaņošana atkārtoti buferizējas. Pirms jūsu izvēlētās kvalitātes pazemināšanas Grainwave vienmēr jautā.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Pazemināt kvalitāti buferizācijas laikā</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Automātiski</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Vispirms jautāt</string>
@@ -3214,16 +3214,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Automātiski</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Ko Silo dara, kad sākas ievads: neko nedara, piedāvā pogu „Izlaist ievadu” vai izlaiž to un piedāvā atsaukšanu.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Ko Grainwave dara, kad sākas ievads: neko nedara, piedāvā pogu „Izlaist ievadu” vai izlaiž to un piedāvā atsaukšanu.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Ievadu izlaišana</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Izlaist automātiski</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Jautāt, vai izlaist</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Nekad</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Ierobežo, cik daudz joslas platuma atskaņošana drīkst izmantot. Ja ierobežojuma nav, Silo izvēlas atbilstoši izvēlētajai izšķirtspējai.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Ierobežo, cik daudz joslas platuma atskaņošana drīkst izmantot. Ja ierobežojuma nav, Grainwave izvēlas atbilstoši izvēlētajai izšķirtspējai.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Maksimālais bitu ātrums</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">Cik ilgi pirms epizodes beigām parādās uzvedne par nākamo epizodi.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Nākamās epizodes uzvedne</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Izvēlieties kvalitāti, kurai Silo jādod priekšroka.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Izvēlieties kvalitāti, kurai Grainwave jādod priekšroka.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Vēlamā kvalitāte</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3239,10 +3239,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">Rādīt marķiera avotu</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">Kā subtitri tiek attēloti atskaņošanas laikā.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Subtitru izskats</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Izvēlieties, kurai subtitru valodai Silo jādod priekšroka vispirms.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Izvēlieties, kurai subtitru valodai Grainwave jādod priekšroka vispirms.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Vēlamā subtitru valoda</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Nav</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Kad Silo jāieslēdz subtitri.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Kad Grainwave jāieslēdz subtitri.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Subtitri</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Vienmēr ieslēgts</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Automātiski</string>
@@ -3279,7 +3279,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Ekrāna orientācija</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Ainava</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Brīvi griezt</string>
-    <string name="settingsManifest_player_passout_threshold_description">Cik epizodes tiek automātiski atskaņotas, pirms Silo jautā, vai jūs vēl skatāties. 0 – nekad nejautāt.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Cik epizodes tiek automātiski atskaņotas, pirms Grainwave jautā, vai jūs vēl skatāties. 0 – nekad nejautāt.</string>
     <string name="settingsManifest_player_passout_threshold_label">Jautājums „Vai vēl skatāties?”</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">Turpināt atskaņošanu peldošā logā, kad aizverat atskaņotāju.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Attēls attēlā</string>
@@ -3323,7 +3323,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Viss</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Audiogrāmatas</string>
     <string name="settingsManifest_search_media_scope_option_video">Filmas un seriāli</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Izmantot operētājsistēmas parakstu stilu, nevis Silo stilu.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Izmantot operētājsistēmas parakstu stilu, nevis Grainwave stilu.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Atbilst ierīces parakstu iestatījumiem</string>
     <string name="settingsManifest_ui_app_language_description">Lietotnes izvēlņu, pogu un ziņojumu valoda. Atsevišķi no audio, subtitru un metadatu valodām.</string>
     <string name="settingsManifest_ui_app_language_label">Lietotnes valoda</string>
@@ -3375,7 +3375,7 @@
     <string name="settingsManifest_ui_text_weight_label">Teksta biezums</string>
     <string name="settingsManifest_ui_text_weight_option_default">Noklusējums</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Treknāks</string>
-    <string name="settingsManifest_ui_theme_description">Silo saskarnes krāsu motīvs.</string>
+    <string name="settingsManifest_ui_theme_description">Grainwave saskarnes krāsu motīvs.</string>
     <string name="settingsManifest_ui_theme_label">Motīvs</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3434,7 +3434,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">%1$s. darbība: %2$s</string>
     <string name="setup_step_finish">Pabeidziet tālrunī</string>
-    <string name="setup_step_open">Atveriet Silo savā tālrunī</string>
+    <string name="setup_step_open">Atveriet Grainwave savā tālrunī</string>
     <string name="shell_card_boxSet">Filmu sērija</string>
     <string name="shell_card_markFailedRetry">Mēģiniet vēlreiz.</string>
     <string name="shell_card_markUnwatchedFailed">Neizdevās atzīmēt kā neskatītu. %1$s</string>
@@ -3463,12 +3463,12 @@
     <string name="shell_membership_checkStatus">Pārbaudīt statusu</string>
     <string name="shell_membership_legacy_dismiss">Aizvērt paziņojumu</string>
     <string name="shell_membership_legacy_message">Iepriekšējās nenosūtītās izlases izmaiņas tika saglabātas. Pirms jaunas izvēles pārskatiet pašreizējo izlasi.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Silo neizdevās ar serveri apstiprināt šī vienuma pievienošanu jūsu izlasei, tāpēc tas netiek rādīts kā saglabāts.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo neizdevās ar serveri apstiprināt šī vienuma pievienošanu jūsu skatīšanās sarakstam, tāpēc tas netiek rādīts kā saglabāts.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave neizdevās ar serveri apstiprināt šī vienuma pievienošanu jūsu izlasei, tāpēc tas netiek rādīts kā saglabāts.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave neizdevās ar serveri apstiprināt šī vienuma pievienošanu jūsu skatīšanās sarakstam, tāpēc tas netiek rādīts kā saglabāts.</string>
     <string name="shell_membership_notConfirmed_checkLater">Kad būs izveidots savienojums, pārbaudiet tā statusu.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo neizdevās ar serveri apstiprināt šī vienuma noņemšanu no jūsu izlases, tāpēc tas netiek rādīts kā saglabāts.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo neizdevās ar serveri apstiprināt šī vienuma noņemšanu no jūsu skatīšanās saraksta, tāpēc tas netiek rādīts kā saglabāts.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave neizdevās ar serveri apstiprināt šī vienuma noņemšanu no jūsu izlases, tāpēc tas netiek rādīts kā saglabāts.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave neizdevās ar serveri apstiprināt šī vienuma noņemšanu no jūsu skatīšanās saraksta, tāpēc tas netiek rādīts kā saglabāts.</string>
     <string name="shell_membership_notConfirmed_retryLater">Pēc brīža mēģiniet vēlreiz.</string>
     <string name="shell_membership_notConfirmed_title">Izmaiņas nav apstiprinātas</string>
     <string name="shell_membership_notSaved_addFavorite">Servera dati neatbilst jūsu izmaiņām, tāpēc šī vienuma pievienošana jūsu izlasei netika saglabāta. Ja joprojām to vēlaties, izvēlieties vēlreiz.</string>
@@ -3551,7 +3551,7 @@
     <string name="signIn_passwordChange_temporary">Pagaidu parole</string>
     <string name="signIn_passwordChange_title">Izvēlieties jaunu paroli</string>
     <string name="signIn_passwordChange_tryingAgain">Notiek atkārtots mēģinājums…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">Silo neizdevās pārbaudīt, vai jūsu jaunā parole ir saglabāta. Pēc brīža mēģiniet vēlreiz.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Grainwave neizdevās pārbaudīt, vai jūsu jaunā parole ir saglabāta. Pēc brīža mēģiniet vēlreiz.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">Parole nav apstiprināta</string>
     <string name="signIn_provider_accountChanged">Pierakstīšanās laikā mainījās konts vai serveris. Mēģiniet vēlreiz.</string>
     <string name="signIn_provider_accountDisabled">Šis konts ir atspējots.</string>
@@ -3741,7 +3741,7 @@
     <string name="tvPairing_workingDetail">Notiek šī televizora pierakstīšanās koda iegūšana…</string>
     <string name="tvPairing_workingTitle">Notiek pierakstīšanās\nserverī %1$s…</string>
     <string name="tvPairing_workingTitleAccount">Notiek konta %1$s pierakstīšana\nserverī %2$s…</string>
-    <string name="tvSetup_phoneDetail">Atveriet Silo tālrunī vai planšetdatorā, kas savienots ar to pašu Wi‑Fi tīklu. Pieņemiet iestatīšanas karti, un Silo droši pārnesīs serveri un kontu.</string>
+    <string name="tvSetup_phoneDetail">Atveriet Grainwave tālrunī vai planšetdatorā, kas savienots ar to pašu Wi‑Fi tīklu. Pieņemiet iestatīšanas karti, un Grainwave droši pārnesīs serveri un kontu.</string>
     <string name="tvSetup_phoneLooking">Notiek tālruņa vai planšetdatora meklēšana…</string>
     <string name="tvSetup_phonePill">IETEICAMS · IZMANTOT TĀLRUNI</string>
     <string name="tvSetup_subtitle">Izmantojiet tālruni vai planšetdatoru vai ievadiet servera adresi ar pulti.</string>
@@ -3777,7 +3777,7 @@
     <string name="tvSignIn_form_hidePassword">Slēpt paroli</string>
     <string name="tvSignIn_form_passwordPlaceholder">Parole</string>
     <string name="tvSignIn_form_phoneCard">Atlasiet „Izmantot tālruni”, lai noskenētu kodu un apstiprinātu tālrunī. Ar pulti nekas nav jāievada.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Vai tālrunī pierakstījāties Silo lietotnē? Atveriet to tajā pašā Wi‑Fi tīklā, un lietotne var pierakstīt šo televizoru jūsu vietā.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Vai tālrunī pierakstījāties Grainwave lietotnē? Atveriet to tajā pašā Wi‑Fi tīklā, un lietotne var pierakstīt šo televizoru jūsu vietā.</string>
     <string name="tvSignIn_form_providerHint">Ja pierakstāties ar %1$s, izmantojiet tālruni.</string>
     <string name="tvSignIn_form_showPassword">Rādīt paroli</string>
     <string name="tvSignIn_form_submit">Pierakstīties</string>
@@ -3787,7 +3787,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Lietotājvārds</string>
     <string name="tvSignIn_lead">Noskenējiet kodu ar tālruņa kameru vai atveriet %1$s un ievadiet to. Apstipriniet tālrunī, un šis televizors pierakstīsies automātiski.</string>
     <string name="tvSignIn_leadNoPage">Noskenējiet kodu ar tālruņa kameru vai atveriet sava servera lapu /activate un ievadiet to. Apstipriniet tālrunī, un šis televizors pierakstīsies automātiski.</string>
-    <string name="tvSignIn_nearbyHint">Vai jūsu tālrunī ir Silo? Atveriet to tajā pašā Wi‑Fi tīklā, lai pierakstītu šo televizoru.</string>
+    <string name="tvSignIn_nearbyHint">Vai jūsu tālrunī ir Grainwave? Atveriet to tajā pašā Wi‑Fi tīklā, lai pierakstītu šo televizoru.</string>
     <string name="tvSignIn_network_continueAs">Turpināt kā %1$s</string>
     <string name="tvSignIn_network_continueWith">Turpināt ar %1$s</string>
     <string name="tvSignIn_network_noCodeBody">Šis televizors sasniedza serveri %1$s, izmantojot %2$s, kas zina, kam televizors pieder.</string>
@@ -3799,16 +3799,16 @@
     <string name="tvSignIn_providerFallback">pierakstīšanās nodrošinātājs</string>
     <string name="tvSignIn_qrDescription">Pierakstīšanās QR kods. Vai atveriet %1$s slīpsvītra activate un ievadiet %2$s.</string>
     <string name="tvSignIn_server_httpsNote">Drošs HTTPS savienojums tiek mēģināts automātiski.</string>
-    <string name="tvSignIn_server_phoneCard">Atveriet Silo tālrunī vai planšetdatorā tajā pašā Wi‑Fi tīklā un pieskarieties „Iestatīt”. Lietotne pabeigs iestatīšanu jūsu vietā.</string>
+    <string name="tvSignIn_server_phoneCard">Atveriet Grainwave tālrunī vai planšetdatorā tajā pašā Wi‑Fi tīklā un pieskarieties „Iestatīt”. Lietotne pabeigs iestatīšanu jūsu vietā.</string>
     <string name="tvSignIn_server_unreachableWithReason">Neizdevās sasniegt serveri: %1$s</string>
     <string name="tvSignIn_sessionExpired">Jūs izrakstīja no servera %1$s. Pierakstieties vēlreiz.</string>
     <string name="tvSignIn_setup_cardBody">Tas pārvalda serveri. Citus kontus vēlāk varat pievienot tīmekļa administrēšanas panelī.</string>
     <string name="tvSignIn_setup_cardTitle">Pirmais konts</string>
-    <string name="tvSignIn_signOut_localFailed">Silo neizdevās notīrīt saglabāto pierakstīšanos šajā ierīcē. Mēģiniet izrakstīties vēlreiz.</string>
+    <string name="tvSignIn_signOut_localFailed">Grainwave neizdevās notīrīt saglabāto pierakstīšanos šajā ierīcē. Mēģiniet izrakstīties vēlreiz.</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Neizdevās beigt attālo atskaņošanu. Mēģiniet izrakstīties vēlreiz.</string>
     <string name="tvSignIn_signOut_sessionChanged">Aktīvā sesija mainījās. Mēģiniet izrakstīties vēlreiz.</string>
     <string name="tvSignIn_signup_body">Pievienojieties šim Silo serverim, izmantojot ielūgumu.</string>
-    <string name="tvSignIn_signup_phoneCard">Jums jau ir konts? Atveriet Silo tālrunī vai planšetdatorā tajā pašā Wi‑Fi tīklā, un lietotne var pierakstīt šo televizoru jūsu vietā.</string>
+    <string name="tvSignIn_signup_phoneCard">Jums jau ir konts? Atveriet Grainwave tālrunī vai planšetdatorā tajā pašā Wi‑Fi tīklā, un lietotne var pierakstīt šo televizoru jūsu vietā.</string>
     <string name="tvSignIn_signup_signInInstead">Tā vietā pierakstīties</string>
     <string name="tvSignIn_status_couldntFinish">Neizdevās pabeigt pierakstīšanos šajā televizorā.</string>
     <string name="tvSignIn_status_denied">Pierakstīšanās tika noraidīta.</string>

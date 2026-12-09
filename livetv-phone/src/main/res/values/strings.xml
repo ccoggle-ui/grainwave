@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phone Live TV UI. Names are `livetv_`-prefixed so this library's resources can never
+         collide with the app's or another module's. -->
+    <string name="livetv_nav_title">Live TV</string>
+    <string name="livetv_settings_title">Live TV</string>
+    <string name="livetv_status_enabled">Enabled</string>
+    <string name="livetv_status_not_enabled">Not enabled</string>
+    <string name="livetv_status_no_gateway">No gateway</string>
+    <string name="livetv_status_unknown">Checking…</string>
+    <string name="livetv_loading">Looking for a Live TV gateway…</string>
+    <string name="livetv_enabled_message">Live TV is enabled on %1$s</string>
+    <string name="livetv_not_enabled_message">Ask your server admin to enable Live TV</string>
+    <string name="livetv_no_gateway_message">No Live TV gateway answered for this server.</string>
+    <string name="livetv_settings_gateway">Gateway</string>
+    <string name="livetv_settings_manual_url">Manual gateway URL</string>
+    <string name="livetv_settings_save">Save</string>
+    <string name="livetv_settings_clear">Clear</string>
+    <string name="livetv_settings_prefer_lan">Prefer LAN</string>
+    <string name="livetv_settings_prefer_lan_description">Use the gateway\'s local network address when this device can reach it.</string>
+    <string name="livetv_settings_start_buffer">Start buffer</string>
+    <string name="livetv_settings_start_buffer_placeholder">Default</string>
+    <string name="livetv_settings_back">Back</string>
+    <string name="livetv_debug_tune_first">Tune first channel</string>
+    <string name="livetv_debug_tuning">tuning</string>
+    <string name="livetv_debug_close">Close</string>
+</resources>

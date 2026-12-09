@@ -1020,6 +1020,8 @@ class DiagnosticsUploaderTest {
             InMemoryHostedCredentialStore(credentials),
             hostedApi,
             environment,
+            // GRAINWAVE-SEAM: explicit app id after the fork identity change.
+            appId = "test.app",
         )
         val sent = FakeSentRecorder()
         val redactionTokens = RecordingRedactionTokenProvider(redactionValues)

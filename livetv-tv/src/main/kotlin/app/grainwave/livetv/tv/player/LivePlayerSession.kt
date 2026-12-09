@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.grainwave.livetv.tv.player
+
+import androidx.media3.common.Player
+import app.grainwave.livetv.player.LiveChannel
+import app.grainwave.livetv.player.LivePlayerController
+import app.grainwave.livetv.player.LiveState
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * What the fullscreen player screen needs from a controller: its state, its Media3 player, a tune
+ * and a release. [LivePlayerController] is a concrete class, so the screen depends on this seam and
+ * a test passes a fake.
+ */
+interface LivePlayerSession {
+    val state: StateFlow<LiveState>
+
+    /** The Media3 player for a `PlayerView`, or null once released. */
+    val player: Player?
+
+    fun tune(channel: LiveChannel)
+
+    /** Stops the stream and frees its slot. The session must not be used afterwards. */
+    fun release()
+}
+
+/** Binds the screen to the real controller. The controller stays in `:livetv-core`, unchanged. */
+fun LivePlayerController.asLivePlayerSession(): LivePlayerSession =
+    object : LivePlayerSession {
+        override val state: StateFlow<LiveState>
+            get() = this@asLivePlayerSession.state
+
+        override val player: Player?
+            get() = this@asLivePlayerSession.player
+
+        override fun tune(channel: LiveChannel) {
+            this@asLivePlayerSession.tune(channel)
+        }
+
+        override fun release() {
+            this@asLivePlayerSession.release()
+        }
+    }

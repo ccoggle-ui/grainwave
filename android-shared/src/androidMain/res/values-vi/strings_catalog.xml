@@ -73,8 +73,8 @@
     <string name="accounts_remove_title">Gỡ %1$s?</string>
     <string name="accounts_rename">Đổi tên</string>
     <string name="accounts_title">Tài khoản</string>
-    <string name="android_settings_appLanguageFooter">Ngôn ngữ của menu và nút trong Silo cho hồ sơ này, trên mọi thiết bị. Ngôn ngữ âm thanh, phụ đề và siêu dữ liệu là các cài đặt riêng.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">Ngôn ngữ của menu và nút trong Grainwave cho hồ sơ này, trên mọi thiết bị. Ngôn ngữ âm thanh, phụ đề và siêu dữ liệu là các cài đặt riêng.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Đóng</string>
     <string name="audiobook_about_title">Giới thiệu</string>
     <string name="audiobook_bookmarks_add">Đánh dấu tại đây</string>
@@ -799,12 +799,12 @@
     <string name="diagnostics_availability_storageUnavailableDetail">Các báo cáo cục bộ vẫn được giữ trên thiết bị này.</string>
     <string name="diagnostics_capture_cancel">Hủy ghi nhận</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">Báo cáo bao gồm phiên bản và bản dựng ứng dụng Silo, phiên bản Android, kiểu máy thiết bị, chi tiết sự cố và nhật ký chẩn đoán mà bạn xem lại. Thông tin xác thực bí danh của bản cài đặt không được liên kết với tài khoản trên máy chủ tự lưu trữ của bạn. Tên người dùng, email, hồ sơ, địa chỉ máy chủ và ID phiên phát được lược bỏ. Báo cáo không bao giờ được gửi tự động và có thể được lưu giữ tối đa %1$d ngày.</item>
-        <item quantity="other">Báo cáo bao gồm phiên bản và bản dựng ứng dụng Silo, phiên bản Android, kiểu máy thiết bị, chi tiết sự cố và nhật ký chẩn đoán mà bạn xem lại. Thông tin xác thực bí danh của bản cài đặt không được liên kết với tài khoản trên máy chủ tự lưu trữ của bạn. Tên người dùng, email, hồ sơ, địa chỉ máy chủ và ID phiên phát được lược bỏ. Báo cáo không bao giờ được gửi tự động và có thể được lưu giữ tối đa %1$d ngày.</item>
+        <item quantity="one">Báo cáo bao gồm phiên bản và bản dựng ứng dụng Grainwave, phiên bản Android, kiểu máy thiết bị, chi tiết sự cố và nhật ký chẩn đoán mà bạn xem lại. Thông tin xác thực bí danh của bản cài đặt không được liên kết với tài khoản trên máy chủ tự lưu trữ của bạn. Tên người dùng, email, hồ sơ, địa chỉ máy chủ và ID phiên phát được lược bỏ. Báo cáo không bao giờ được gửi tự động và có thể được lưu giữ tối đa %1$d ngày.</item>
+        <item quantity="other">Báo cáo bao gồm phiên bản và bản dựng ứng dụng Grainwave, phiên bản Android, kiểu máy thiết bị, chi tiết sự cố và nhật ký chẩn đoán mà bạn xem lại. Thông tin xác thực bí danh của bản cài đặt không được liên kết với tài khoản trên máy chủ tự lưu trữ của bạn. Tên người dùng, email, hồ sơ, địa chỉ máy chủ và ID phiên phát được lược bỏ. Báo cáo không bao giờ được gửi tự động và có thể được lưu giữ tối đa %1$d ngày.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">Báo cáo bao gồm phiên bản và bản dựng ứng dụng Silo, phiên bản Android, kiểu máy thiết bị, chi tiết sự cố và nhật ký chẩn đoán mà bạn xem lại. Thông tin xác thực bí danh của bản cài đặt không được liên kết với tài khoản trên máy chủ tự lưu trữ của bạn. Tên người dùng, email, hồ sơ, địa chỉ máy chủ và ID phiên phát được lược bỏ. Báo cáo không bao giờ được gửi tự động và có thể được lưu giữ tối đa %1$d ngày. Chính sách đầy đủ: %2$s</item>
-        <item quantity="other">Báo cáo bao gồm phiên bản và bản dựng ứng dụng Silo, phiên bản Android, kiểu máy thiết bị, chi tiết sự cố và nhật ký chẩn đoán mà bạn xem lại. Thông tin xác thực bí danh của bản cài đặt không được liên kết với tài khoản trên máy chủ tự lưu trữ của bạn. Tên người dùng, email, hồ sơ, địa chỉ máy chủ và ID phiên phát được lược bỏ. Báo cáo không bao giờ được gửi tự động và có thể được lưu giữ tối đa %1$d ngày. Chính sách đầy đủ: %2$s</item>
+        <item quantity="one">Báo cáo bao gồm phiên bản và bản dựng ứng dụng Grainwave, phiên bản Android, kiểu máy thiết bị, chi tiết sự cố và nhật ký chẩn đoán mà bạn xem lại. Thông tin xác thực bí danh của bản cài đặt không được liên kết với tài khoản trên máy chủ tự lưu trữ của bạn. Tên người dùng, email, hồ sơ, địa chỉ máy chủ và ID phiên phát được lược bỏ. Báo cáo không bao giờ được gửi tự động và có thể được lưu giữ tối đa %1$d ngày. Chính sách đầy đủ: %2$s</item>
+        <item quantity="other">Báo cáo bao gồm phiên bản và bản dựng ứng dụng Grainwave, phiên bản Android, kiểu máy thiết bị, chi tiết sự cố và nhật ký chẩn đoán mà bạn xem lại. Thông tin xác thực bí danh của bản cài đặt không được liên kết với tài khoản trên máy chủ tự lưu trữ của bạn. Tên người dùng, email, hồ sơ, địa chỉ máy chủ và ID phiên phát được lược bỏ. Báo cáo không bao giờ được gửi tự động và có thể được lưu giữ tối đa %1$d ngày. Chính sách đầy đủ: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">Đang ghi nhận. Tái hiện sự cố, rồi dừng để xem lại.</string>
     <string name="diagnostics_capture_selfHostedFooter">Sự đồng ý gửi báo cáo sự cố gắn với tài khoản máy chủ này. Ghi nhật ký gỡ lỗi là cài đặt cho thiết bị này.</string>
@@ -825,7 +825,7 @@
     <string name="diagnostics_privacyPolicy_scan">Quét mã này bằng điện thoại hoặc nhập địa chỉ bên dưới để đọc toàn bộ chính sách.</string>
     <string name="diagnostics_privacyPolicy_title">Chính sách quyền riêng tư</string>
     <string name="diagnostics_prompt_dontSend">Không gửi</string>
-    <string name="diagnostics_prompt_privacyNotice">Báo cáo bao gồm phiên bản và bản dựng ứng dụng Silo, phiên bản Android, kiểu máy thiết bị, chi tiết sự cố và nhật ký chẩn đoán. Thông tin xác thực bí danh của báo cáo không được liên kết với tài khoản trên máy chủ tự lưu trữ của bạn. Tên người dùng, email, hồ sơ, địa chỉ máy chủ và ID phiên phát được lược bỏ. Báo cáo không bao giờ được gửi tự động và có thể được lưu giữ tối đa 30 ngày.</string>
+    <string name="diagnostics_prompt_privacyNotice">Báo cáo bao gồm phiên bản và bản dựng ứng dụng Grainwave, phiên bản Android, kiểu máy thiết bị, chi tiết sự cố và nhật ký chẩn đoán. Thông tin xác thực bí danh của báo cáo không được liên kết với tài khoản trên máy chủ tự lưu trữ của bạn. Tên người dùng, email, hồ sơ, địa chỉ máy chủ và ID phiên phát được lược bỏ. Báo cáo không bao giờ được gửi tự động và có thể được lưu giữ tối đa 30 ngày.</string>
     <string name="diagnostics_prompt_ready_crash">Đã có báo cáo sự cố. Xem lại báo cáo trước khi quyết định có gửi hay không.</string>
     <string name="diagnostics_prompt_ready_manual">Đã có báo cáo thủ công. Xem lại báo cáo trước khi quyết định có gửi hay không.</string>
     <string name="diagnostics_prompt_ready_notResponding">Đã có báo cáo về việc ứng dụng không phản hồi. Xem lại báo cáo trước khi quyết định có gửi hay không.</string>
@@ -835,7 +835,7 @@
         <item quantity="other">%1$d báo cáo chẩn đoán đã sẵn sàng. Xem lại các báo cáo trước khi quyết định có gửi hay không.</item>
     </plurals>
     <string name="diagnostics_prompt_review">Xem lại</string>
-    <string name="diagnostics_prompt_title">Silo đã gặp sự cố</string>
+    <string name="diagnostics_prompt_title">Grainwave đã gặp sự cố</string>
     <string name="diagnostics_report_accountScoped">Theo tài khoản</string>
     <string name="diagnostics_report_archiveEntries">Mục trong tệp lưu trữ</string>
     <string name="diagnostics_report_archiveEntriesHeader">MỤC TRONG TỆP LƯU TRỮ</string>
@@ -1531,7 +1531,7 @@
     <string name="notifications_age_hours">%1$d giờ</string>
     <string name="notifications_age_minutes">%1$d phút</string>
     <string name="notifications_age_now">vừa xong</string>
-    <string name="notifications_channel_description">Cảnh báo thông báo riêng tư của Silo</string>
+    <string name="notifications_channel_description">Cảnh báo thông báo riêng tư của Grainwave</string>
     <string name="notifications_channel_name">Thông báo</string>
     <string name="notifications_error_catchUpIncomplete">Chưa tải xong các thông báo đã bỏ lỡ. Thử lại để tiếp tục.</string>
     <string name="notifications_error_checkpoint">Không thể lưu điểm kiểm tra khi tải các thông báo đã bỏ lỡ. Thử lại để tiếp tục.</string>
@@ -1547,10 +1547,10 @@
     <string name="notifications_inbox_markAllRead">Đánh dấu tất cả là đã đọc</string>
     <string name="notifications_inbox_title">Thông báo</string>
     <string name="notifications_inbox_tvTitle">Hộp thư của bạn</string>
-    <string name="notifications_push_episodeBody">Mở Silo để xem.</string>
-    <string name="notifications_push_genericBody">Mở Silo để kiểm tra thông báo.</string>
-    <string name="notifications_push_genericTitle">Thông báo Silo</string>
-    <string name="notifications_push_otherBody">Mở Silo để xem.</string>
+    <string name="notifications_push_episodeBody">Mở Grainwave để xem.</string>
+    <string name="notifications_push_genericBody">Mở Grainwave để kiểm tra thông báo.</string>
+    <string name="notifications_push_genericTitle">Thông báo Grainwave</string>
+    <string name="notifications_push_otherBody">Mở Grainwave để xem.</string>
     <string name="notifications_push_requestBody">Nội dung bạn yêu cầu đã sẵn sàng.</string>
     <string name="notifications_push_watchlistBody">Từ danh sách xem của bạn.</string>
     <string name="notifications_type_generic">Thông báo</string>
@@ -2049,7 +2049,7 @@
     <string name="player_subtitleSync_actionNote">Khớp thời gian với âm thanh cho mọi người đang xem.</string>
     <string name="player_subtitleSync_actionNoteExternal">Khớp thời gian với âm thanh cho mọi người. Tệp gốc không bị thay đổi.</string>
     <string name="player_subtitleSync_failureGeneric">Đồng bộ không thành công. Vui lòng thử lại.</string>
-    <string name="player_subtitleSync_failureNoAudio">Video này không có âm thanh mà Silo đọc được.</string>
+    <string name="player_subtitleSync_failureNoAudio">Video này không có âm thanh mà Grainwave đọc được.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">Phụ đề đã thay đổi trong khi đồng bộ. Vui lòng thử lại.</string>
     <string name="player_subtitleSync_failureUnavailable">Máy chủ đang bận. Vui lòng thử lại sau vài phút.</string>
     <string name="player_subtitleSync_forbiddenServer">Máy chủ này không cho phép thay đổi thời gian phụ đề.</string>
@@ -2308,7 +2308,7 @@
     <string name="profiles_manage">Quản lý</string>
     <string name="profiles_pinProtected">Được bảo vệ bằng PIN</string>
     <string name="profiles_quality_auto">Tự động</string>
-    <string name="profiles_rememberOffer_body">Silo có thể bỏ qua màn hình Ai đang xem và mở hồ sơ này khi khởi động trên TV này. Bạn có thể thay đổi tùy chọn này sau trong Cài đặt &gt; Chung &gt; Chọn hồ sơ.</string>
+    <string name="profiles_rememberOffer_body">Grainwave có thể bỏ qua màn hình Ai đang xem và mở hồ sơ này khi khởi động trên TV này. Bạn có thể thay đổi tùy chọn này sau trong Cài đặt &gt; Chung &gt; Chọn hồ sơ.</string>
     <string name="profiles_signedInAs">Đã đăng nhập với tên %1$s</string>
     <string name="profiles_subtitleMode_always">Luôn bật</string>
     <string name="profiles_subtitleMode_default">Mặc định</string>
@@ -2399,7 +2399,7 @@
     <string name="reader_sync_settingsLoadFailed">Cài đặt trình đọc chỉ có trên thiết bị này. Không thể tải cài đặt từ máy chủ.</string>
     <string name="reader_sync_settingsNotLoaded">Cài đặt trình đọc chỉ có trên thiết bị này. Mở lại trình đọc để tải cài đặt từ máy chủ.</string>
     <string name="reader_sync_settingsSavedLocally">Cài đặt trình đọc đã được lưu trên thiết bị này. Mở lại trình đọc trước khi thử đồng bộ lại với máy chủ.</string>
-    <string name="remote_battery_message">Cho phép Silo chạy mà không bị hạn chế pin để Điều khiển từ xa vẫn giữ kết nối sau khi bạn rời ứng dụng. Trong Tối ưu hóa pin, chọn Silo và đặt thành Không tối ưu hóa.</string>
+    <string name="remote_battery_message">Cho phép Grainwave chạy mà không bị hạn chế pin để Điều khiển từ xa vẫn giữ kết nối sau khi bạn rời ứng dụng. Trong Tối ưu hóa pin, chọn Grainwave và đặt thành Không tối ưu hóa.</string>
     <string name="remote_battery_notNow">Để sau</string>
     <string name="remote_battery_settings">Cài đặt pin</string>
     <string name="remote_battery_title">Giữ kết nối Điều khiển từ xa</string>
@@ -2579,7 +2579,7 @@
     <string name="search_filter_series">Phim bộ</string>
     <string name="search_filter_video">Video</string>
     <string name="search_filterSelected">%1$s, đã chọn</string>
-    <string name="search_initial">Tìm kiếm trên Silo</string>
+    <string name="search_initial">Tìm kiếm trên Grainwave</string>
     <string name="search_initialBodyPhone">Tìm phim, phim bộ, sách, âm thanh và người.</string>
     <string name="search_initialBodyVoice">Tìm phim, phim bộ, sách, âm thanh và người. Nhấn vào micrô để tìm kiếm bằng giọng nói.</string>
     <string name="search_library">Tìm kiếm trong thư viện của bạn</string>
@@ -2615,10 +2615,10 @@
     <string name="search_updateFailed">Không thể cập nhật kết quả</string>
     <string name="search_voice">Tìm kiếm bằng giọng nói</string>
     <string name="search_voiceDialogTitleTv">Tìm kiếm bằng giọng nói</string>
-    <string name="search_voiceMicPermissionTv">Cho phép Silo truy cập micrô trong Cài đặt để dùng tìm kiếm bằng giọng nói.</string>
+    <string name="search_voiceMicPermissionTv">Cho phép Grainwave truy cập micrô trong Cài đặt để dùng tìm kiếm bằng giọng nói.</string>
     <string name="search_voiceNetworkErrorTv">Không thể kết nối với dịch vụ tìm kiếm bằng giọng nói. Kiểm tra kết nối và thử lại.</string>
     <string name="search_voiceNoMatchTv">Không nghe thấy tên tựa nào. Đóng và thử lại.</string>
-    <string name="search_voicePrompt">Tìm kiếm trên Silo</string>
+    <string name="search_voicePrompt">Tìm kiếm trên Grainwave</string>
     <string name="search_voicePromptTv">Nói tên một tựa</string>
     <string name="search_voiceServiceMicDeniedTv">Dịch vụ giọng nói không thể truy cập micrô. Kiểm tra quyền truy cập micrô trong cài đặt thiết bị và thử lại.</string>
     <string name="search_voiceStartFailedTv">Không thể bắt đầu tìm kiếm bằng giọng nói. Đóng và thử lại.</string>
@@ -2631,7 +2631,7 @@
     </plurals>
     <string name="servers_accounts_blurb">Các máy chủ và tài khoản đã đăng nhập vào chúng trên TV này.</string>
     <string name="servers_accounts_footer">Khi đăng xuất khỏi một tài khoản, tài khoản đó và cài đặt của nó sẽ bị xóa khỏi TV này. Máy chủ của tài khoản vẫn được lưu.</string>
-    <string name="servers_remove_failedToast">Silo không thể xóa máy chủ đã lưu. Vui lòng thử lại.</string>
+    <string name="servers_remove_failedToast">Grainwave không thể xóa máy chủ đã lưu. Vui lòng thử lại.</string>
     <string name="servers_remove_optionDetail">Đăng xuất mọi tài khoản trên máy chủ này và xóa máy chủ khỏi TV này.</string>
     <string name="servers_rename_message">Thay tên do máy chủ cung cấp bằng một nhãn chỉ dành cho thiết bị này.</string>
     <string name="servers_rename_name">Tên</string>
@@ -2665,7 +2665,7 @@
     <string name="settings_blurb_subtitles">Ngôn ngữ, cách hoạt động và giao diện trên màn hình.</string>
     <string name="settings_bufferingQuality_always">Tự động</string>
     <string name="settings_bufferingQuality_ask">Hỏi trước</string>
-    <string name="settings_bufferingQuality_description">Việc Silo làm ở chế độ Tự động khi quá trình phát liên tục phải tải vào bộ đệm. Silo luôn hỏi trước khi giảm chất lượng mà bạn đã chọn.</string>
+    <string name="settings_bufferingQuality_description">Việc Grainwave làm ở chế độ Tự động khi quá trình phát liên tục phải tải vào bộ đệm. Grainwave luôn hỏi trước khi giảm chất lượng mà bạn đã chọn.</string>
     <string name="settings_bufferingQuality_never">Không bao giờ</string>
     <string name="settings_bufferingQuality_title">Giảm chất lượng khi tải vào bộ đệm</string>
     <string name="settings_cards_footer">Cỡ áp phích được đồng bộ với các TV khác trên hồ sơ này, trừ khi bật Chỉ thiết bị này.</string>
@@ -2751,7 +2751,7 @@
     <string name="settings_downloads_title">Tải xuống</string>
     <string name="settings_downloads_used">Đã dùng</string>
     <string name="settings_downloads_wifiOnly">Chỉ tải xuống qua Wi-Fi</string>
-    <string name="settings_episodes_footer">Tua lại khi tiếp tục sẽ lùi lại một đoạn khi bạn quay lại nội dung đang xem dở. Lời nhắc vẫn đang xem đặt số tập phát liên tiếp trước khi Silo hỏi bạn có còn đang xem không.</string>
+    <string name="settings_episodes_footer">Tua lại khi tiếp tục sẽ lùi lại một đoạn khi bạn quay lại nội dung đang xem dở. Lời nhắc vẫn đang xem đặt số tập phát liên tiếp trước khi Grainwave hỏi bạn có còn đang xem không.</string>
     <string name="settings_experimental_showAudiobooks">Hiển thị sách nói</string>
     <string name="settings_experimental_title">Thử nghiệm</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2764,7 +2764,7 @@
     <string name="settings_homeSections_empty">Trang chủ chưa có hàng nào có nội dung để sắp xếp.</string>
     <string name="settings_homeSections_hide">Ẩn %1$s</string>
     <string name="settings_homeSections_hint">Chọn các hàng xuất hiện trên Trang chủ.</string>
-    <string name="settings_homeSections_loadFailed">Silo không thể làm mới các hàng trên Trang chủ. Hãy thử lại khi kết nối được với máy chủ.</string>
+    <string name="settings_homeSections_loadFailed">Grainwave không thể làm mới các hàng trên Trang chủ. Hãy thử lại khi kết nối được với máy chủ.</string>
     <string name="settings_homeSections_loading">Đang tải các mục Trang chủ…</string>
     <string name="settings_homeSections_moveEarlier">Đưa %1$s lên trước</string>
     <string name="settings_homeSections_moveFooter">Dùng các nút mũi tên để di chuyển hàng. Thứ tự mới được lưu ngay.</string>
@@ -2797,7 +2797,7 @@
     <string name="settings_nextUp_title">Hiển thị Tập tiếp theo</string>
     <string name="settings_noLimit">Không giới hạn</string>
     <string name="settings_notifications_inApp">Thông báo trong ứng dụng</string>
-    <string name="settings_notifications_inAppFooter">Hiển thị thông báo trong Silo khi có nội dung mới phát hành.</string>
+    <string name="settings_notifications_inAppFooter">Hiển thị thông báo trong Grainwave khi có nội dung mới phát hành.</string>
     <string name="settings_notifications_nextUpFooter">Tập tiếp theo thông báo cho bạn khi một tập mới trở thành tập tiếp theo cần xem trong phim bộ bạn đang theo dõi. Bạn cũng sẽ nhận được thông báo khi các nội dung bạn đã yêu cầu hoặc thêm vào danh sách xem có sẵn.</string>
     <string name="settings_notifications_title">Thông báo</string>
     <string name="settings_notifications_topics">Nhận thông báo về</string>
@@ -2818,15 +2818,15 @@
     <string name="settings_playback_pictureInPicture">Hình trong hình</string>
     <string name="settings_profile">Chuyển hồ sơ</string>
     <string name="settings_profileLaunch_afterOneHour">Sau 1 giờ</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Hiển thị “Ai đang xem” khi bạn rời Silo được 1 giờ.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Hiển thị “Ai đang xem” khi bạn rời Grainwave được 1 giờ.</string>
     <string name="settings_profileLaunch_afterTwelveHours">Sau 12 giờ</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Hiển thị “Ai đang xem” khi bạn rời Silo được 12 giờ.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Hiển thị “Ai đang xem” khi bạn rời Grainwave được 12 giờ.</string>
     <string name="settings_profileLaunch_askEveryLaunch">Mỗi lần mở</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Hiển thị “Ai đang xem” mỗi khi bạn quay lại Silo.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Hiển thị “Ai đang xem” mỗi khi bạn quay lại Grainwave.</string>
     <string name="settings_profileLaunch_automatic">Tự động</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">Dùng hồ sơ được chọn gần nhất trên Android TV này. Hồ sơ được bảo vệ có thể mở lại mà không hỏi mã PIN.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">Dùng hồ sơ được chọn gần nhất trên thiết bị này. Hồ sơ được bảo vệ có thể mở lại mà không hỏi mã PIN.</string>
-    <string name="settings_profileSelection_footer">Chọn thời điểm Silo hỏi ai đang xem. Tùy chọn này chỉ áp dụng cho thiết bị này.</string>
+    <string name="settings_profileSelection_footer">Chọn thời điểm Grainwave hỏi ai đang xem. Tùy chọn này chỉ áp dụng cho thiết bị này.</string>
     <string name="settings_profileSettings_confirmMessage">Thao tác này sẽ xóa các cài đặt đã thay đổi trên thiết bị này. Các cài đặt chỉ áp dụng cho thiết bị này sẽ trở về mặc định.</string>
     <string name="settings_profileSettings_confirmTitle">Dùng cài đặt của hồ sơ trên thiết bị này?</string>
     <string name="settings_profileSettings_footer">Trở lại dùng cài đặt phát lại của hồ sơ trên thiết bị này. Các cài đặt chỉ áp dụng cho thiết bị này sẽ trở về mặc định.</string>
@@ -2974,7 +2974,7 @@
     <string name="settings_spoilers_saveFailed">Không thể lưu cài đặt chống tiết lộ nội dung: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">Không thể lưu cài đặt.</string>
     <string name="settings_stillWatching_title">Lời nhắc còn đang xem</string>
-    <string name="settings_streaming_footer">%1$s Buộc truyền qua HDR cho phép phát HDR khi TV này không báo hỗ trợ. Tùy chọn này không buộc đầu ra HDMI chuyển sang HDR; Android vẫn có thể chuyển hình ảnh sang SDR. Chỉ bật khi bạn đã xác nhận TV hỗ trợ định dạng nguồn. Định dạng không được hỗ trợ có thể gây màn hình đen hoặc sai màu. Viền đen thực khiến Silo không vẽ các viền quanh hình ảnh khi phát. Hãy thử nếu các viền trông xám trong HDR hoặc Dolby Vision, và tắt lại nếu chúng sáng hơn hoặc hiện một đường mảnh.</string>
+    <string name="settings_streaming_footer">%1$s Buộc truyền qua HDR cho phép phát HDR khi TV này không báo hỗ trợ. Tùy chọn này không buộc đầu ra HDMI chuyển sang HDR; Android vẫn có thể chuyển hình ảnh sang SDR. Chỉ bật khi bạn đã xác nhận TV hỗ trợ định dạng nguồn. Định dạng không được hỗ trợ có thể gây màn hình đen hoặc sai màu. Viền đen thực khiến Grainwave không vẽ các viền quanh hình ảnh khi phát. Hãy thử nếu các viền trông xám trong HDR hoặc Dolby Vision, và tắt lại nếu chúng sáng hơn hoặc hiện một đường mảnh.</string>
     <string name="settings_subtitles">Phụ đề</string>
     <string name="settings_subtitles_appearance">Giao diện</string>
     <string name="settings_subtitles_appearance_followsDevice">Phụ đề tuân theo kiểu phụ đề của thiết bị này trong cài đặt hỗ trợ tiếp cận của Android.</string>
@@ -3064,7 +3064,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">Làm mờ hình ảnh tập chưa xem</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">Ẩn mô tả của tập cho đến khi bạn bắt đầu xem.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Ẩn mô tả tập chưa xem</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Ngôn ngữ dự phòng Silo ưu tiên cho tiêu đề, mô tả và ảnh minh họa.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Ngôn ngữ dự phòng Grainwave ưu tiên cho tiêu đề, mô tả và ảnh minh họa.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Ngôn ngữ siêu dữ liệu</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">Mặc định của thư viện</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Ngôn ngữ siêu dữ liệu ưu tiên cho các mục có ngôn ngữ gốc cụ thể.</string>
@@ -3091,7 +3091,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Lối tắt điều hướng</string>
     <string name="settingsManifest_nav_show_audiobooks_description">Hiển thị phần Sách nói trong thanh điều hướng.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Hiển thị sách nói</string>
-    <string name="settingsManifest_playback_audio_language_description">Chọn ngôn ngữ nói mà Silo ưu tiên trước tiên.</string>
+    <string name="settingsManifest_playback_audio_language_description">Chọn ngôn ngữ nói mà Grainwave ưu tiên trước tiên.</string>
     <string name="settingsManifest_playback_audio_language_label">Ngôn ngữ âm thanh ưu tiên</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Không ưu tiên</string>
     <string name="settingsManifest_playback_auto_play_next_description">Tự động chuyển sang tập tiếp theo.</string>
@@ -3100,11 +3100,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Xem trước tập tiếp theo</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">Tự động bỏ qua danh đề cuối phim khi có thể bỏ qua.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Tự động bỏ qua danh đề cuối</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Tự động bỏ qua đoạn mở đầu khi Silo phát hiện được.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Tự động bỏ qua đoạn mở đầu khi Grainwave phát hiện được.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Tự động bỏ qua đoạn mở đầu</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Tự động bỏ qua đoạn tóm tắt “tập trước” khi Silo phát hiện được.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Tự động bỏ qua đoạn tóm tắt “tập trước” khi Grainwave phát hiện được.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Tự động bỏ qua đoạn tóm tắt</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Việc Silo làm ở chế độ Tự động khi phát lại liên tục phải tải vào bộ đệm. Silo luôn hỏi trước khi giảm chất lượng bạn đã chọn.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Việc Grainwave làm ở chế độ Tự động khi phát lại liên tục phải tải vào bộ đệm. Grainwave luôn hỏi trước khi giảm chất lượng bạn đã chọn.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Giảm chất lượng khi tải vào bộ đệm</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Tự động</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Hỏi trước</string>
@@ -3118,16 +3118,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Tự động</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Việc Silo làm khi đoạn mở đầu bắt đầu: để nguyên, hiển thị nút Bỏ qua đoạn mở đầu, hoặc bỏ qua và cho phép hoàn tác.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Việc Grainwave làm khi đoạn mở đầu bắt đầu: để nguyên, hiển thị nút Bỏ qua đoạn mở đầu, hoặc bỏ qua và cho phép hoàn tác.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Bỏ qua đoạn mở đầu</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Tự động bỏ qua</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Hỏi để bỏ qua</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Không bao giờ</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Giới hạn băng thông mà việc phát có thể dùng. Nếu không giới hạn, Silo sẽ tự chọn theo độ phân giải đã chọn.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Giới hạn băng thông mà việc phát có thể dùng. Nếu không giới hạn, Grainwave sẽ tự chọn theo độ phân giải đã chọn.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Tốc độ bit tối đa</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">Lời nhắc Tập tiếp theo xuất hiện bao lâu trước khi tập kết thúc.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Lời nhắc Tập tiếp theo</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Chọn chất lượng mà Silo nên ưu tiên.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Chọn chất lượng mà Grainwave nên ưu tiên.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Chất lượng ưu tiên</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3143,10 +3143,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">Hiển thị nguồn của mốc</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">Cách hiển thị phụ đề khi phát.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Giao diện phụ đề</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Chọn ngôn ngữ phụ đề mà Silo ưu tiên trước tiên.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Chọn ngôn ngữ phụ đề mà Grainwave ưu tiên trước tiên.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Ngôn ngữ phụ đề ưu tiên</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Không có</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Thời điểm Silo bật phụ đề.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Thời điểm Grainwave bật phụ đề.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Phụ đề</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Luôn bật</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Tự động</string>
@@ -3183,7 +3183,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Hướng màn hình</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Ngang</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Xoay tự do</string>
-    <string name="settingsManifest_player_passout_threshold_description">Số tập tự động phát trước khi Silo hỏi bạn có còn đang xem không. 0 thì không bao giờ hỏi.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Số tập tự động phát trước khi Grainwave hỏi bạn có còn đang xem không. 0 thì không bao giờ hỏi.</string>
     <string name="settingsManifest_player_passout_threshold_label">Lời nhắc vẫn đang xem</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">Tiếp tục phát trong cửa sổ nổi khi bạn rời trình phát.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Hình trong hình</string>
@@ -3227,7 +3227,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Tất cả</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Sách nói</string>
     <string name="settingsManifest_search_media_scope_option_video">Phim và phim bộ</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Dùng kiểu phụ đề của hệ điều hành thay vì của Silo.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Dùng kiểu phụ đề của hệ điều hành thay vì của Grainwave.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Theo cài đặt phụ đề của thiết bị</string>
     <string name="settingsManifest_ui_app_language_description">Ngôn ngữ của menu, nút và thông báo trong ứng dụng. Tách biệt với ngôn ngữ âm thanh, phụ đề và siêu dữ liệu.</string>
     <string name="settingsManifest_ui_app_language_label">Ngôn ngữ ứng dụng</string>
@@ -3279,7 +3279,7 @@
     <string name="settingsManifest_ui_text_weight_label">Độ đậm chữ</string>
     <string name="settingsManifest_ui_text_weight_option_default">Mặc định</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Đậm hơn</string>
-    <string name="settingsManifest_ui_theme_description">Chủ đề màu cho giao diện Silo.</string>
+    <string name="settingsManifest_ui_theme_description">Chủ đề màu cho giao diện Grainwave.</string>
     <string name="settingsManifest_ui_theme_label">Chủ đề</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3338,7 +3338,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">Bước %1$s: %2$s</string>
     <string name="setup_step_finish">Hoàn tất trên điện thoại</string>
-    <string name="setup_step_open">Mở Silo trên điện thoại</string>
+    <string name="setup_step_open">Mở Grainwave trên điện thoại</string>
     <string name="shell_card_boxSet">Loạt phim</string>
     <string name="shell_card_markFailedRetry">Vui lòng thử lại.</string>
     <string name="shell_card_markUnwatchedFailed">Không thể đánh dấu là chưa xem. %1$s</string>
@@ -3367,12 +3367,12 @@
     <string name="shell_membership_checkStatus">Kiểm tra trạng thái</string>
     <string name="shell_membership_legacy_dismiss">Đóng thông báo</string>
     <string name="shell_membership_legacy_message">Đã giữ lại các thay đổi yêu thích chưa gửi trước đó. Xem lại mục Yêu thích hiện tại trước khi đưa ra lựa chọn mới.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Silo không thể xác nhận với máy chủ việc thêm mục này vào Yêu thích, nên mục này không hiển thị là đã lưu.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo không thể xác nhận với máy chủ việc thêm mục này vào danh sách xem, nên mục này không hiển thị là đã lưu.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave không thể xác nhận với máy chủ việc thêm mục này vào Yêu thích, nên mục này không hiển thị là đã lưu.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave không thể xác nhận với máy chủ việc thêm mục này vào danh sách xem, nên mục này không hiển thị là đã lưu.</string>
     <string name="shell_membership_notConfirmed_checkLater">Kiểm tra trạng thái khi bạn đã kết nối.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo không thể xác nhận với máy chủ việc xóa mục này khỏi Yêu thích, nên thay đổi này không hiển thị là đã lưu.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo không thể xác nhận với máy chủ việc xóa mục này khỏi danh sách xem, nên thay đổi này không hiển thị là đã lưu.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave không thể xác nhận với máy chủ việc xóa mục này khỏi Yêu thích, nên thay đổi này không hiển thị là đã lưu.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave không thể xác nhận với máy chủ việc xóa mục này khỏi danh sách xem, nên thay đổi này không hiển thị là đã lưu.</string>
     <string name="shell_membership_notConfirmed_retryLater">Vui lòng thử lại sau giây lát.</string>
     <string name="shell_membership_notConfirmed_title">Chưa xác nhận thay đổi</string>
     <string name="shell_membership_notSaved_addFavorite">Máy chủ không khớp với thay đổi của bạn, nên việc thêm mục này vào Yêu thích chưa được lưu. Chọn lại nếu bạn vẫn muốn.</string>
@@ -3453,7 +3453,7 @@
     <string name="signIn_passwordChange_temporary">Mật khẩu tạm thời</string>
     <string name="signIn_passwordChange_title">Chọn mật khẩu mới</string>
     <string name="signIn_passwordChange_tryingAgain">Đang thử lại…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">Silo không thể kiểm tra mật khẩu mới đã được lưu hay chưa. Vui lòng thử lại sau giây lát.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Grainwave không thể kiểm tra mật khẩu mới đã được lưu hay chưa. Vui lòng thử lại sau giây lát.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">Chưa xác nhận được mật khẩu</string>
     <string name="signIn_provider_accountChanged">Tài khoản hoặc máy chủ đã thay đổi trong khi bạn đang đăng nhập. Vui lòng thử lại.</string>
     <string name="signIn_provider_accountDisabled">Tài khoản này đã bị vô hiệu hóa.</string>
@@ -3642,7 +3642,7 @@
     <string name="tvPairing_workingDetail">Đang lấy mã đăng nhập của TV này.</string>
     <string name="tvPairing_workingTitle">Đang đăng nhập vào\n%1$s</string>
     <string name="tvPairing_workingTitleAccount">Đang đăng nhập %1$s\ntrên %2$s</string>
-    <string name="tvSetup_phoneDetail">Mở Silo trên điện thoại hoặc máy tính bảng dùng cùng mạng Wi‑Fi. Chấp nhận thẻ thiết lập và Silo sẽ chuyển máy chủ cùng tài khoản sang một cách an toàn.</string>
+    <string name="tvSetup_phoneDetail">Mở Grainwave trên điện thoại hoặc máy tính bảng dùng cùng mạng Wi‑Fi. Chấp nhận thẻ thiết lập và Grainwave sẽ chuyển máy chủ cùng tài khoản sang một cách an toàn.</string>
     <string name="tvSetup_phoneLooking">Đang tìm điện thoại hoặc máy tính bảng…</string>
     <string name="tvSetup_phonePill">KHUYÊN DÙNG · DÙNG ĐIỆN THOẠI</string>
     <string name="tvSetup_subtitle">Dùng điện thoại hoặc máy tính bảng, hoặc nhập địa chỉ máy chủ bằng điều khiển.</string>
@@ -3678,7 +3678,7 @@
     <string name="tvSignIn_form_hidePassword">Ẩn mật khẩu</string>
     <string name="tvSignIn_form_passwordPlaceholder">Mật khẩu</string>
     <string name="tvSignIn_form_phoneCard">Chọn “Dùng điện thoại thay thế” để quét mã và phê duyệt trên điện thoại. Không cần nhập gì bằng điều khiển.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Đã đăng nhập Silo trên điện thoại? Mở ứng dụng trên cùng mạng Wi‑Fi để đăng nhập TV này giúp bạn.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Đã đăng nhập Grainwave trên điện thoại? Mở ứng dụng trên cùng mạng Wi‑Fi để đăng nhập TV này giúp bạn.</string>
     <string name="tvSignIn_form_providerHint">Nếu bạn đăng nhập bằng %1$s, hãy dùng điện thoại thay thế.</string>
     <string name="tvSignIn_form_showPassword">Hiển thị mật khẩu</string>
     <string name="tvSignIn_form_submit">Đăng nhập</string>
@@ -3688,7 +3688,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Tên người dùng</string>
     <string name="tvSignIn_lead">Quét mã bằng camera của điện thoại, hoặc truy cập %1$s và nhập mã. Phê duyệt trên điện thoại và TV này sẽ tự đăng nhập.</string>
     <string name="tvSignIn_leadNoPage">Quét mã bằng camera của điện thoại, hoặc truy cập trang /activate của máy chủ và nhập mã. Phê duyệt trên điện thoại và TV này sẽ tự đăng nhập.</string>
-    <string name="tvSignIn_nearbyHint">Có Silo trên điện thoại? Mở ứng dụng trên cùng mạng Wi‑Fi để đăng nhập TV này.</string>
+    <string name="tvSignIn_nearbyHint">Có Grainwave trên điện thoại? Mở ứng dụng trên cùng mạng Wi‑Fi để đăng nhập TV này.</string>
     <string name="tvSignIn_network_continueAs">Tiếp tục với tư cách %1$s</string>
     <string name="tvSignIn_network_continueWith">Tiếp tục với %1$s</string>
     <string name="tvSignIn_network_noCodeBody">TV này đã kết nối với %1$s qua %2$s, và %2$s biết thiết bị này thuộc về ai.</string>
@@ -3700,16 +3700,16 @@
     <string name="tvSignIn_providerFallback">nhà cung cấp đăng nhập</string>
     <string name="tvSignIn_qrDescription">Mã QR đăng nhập. Hoặc truy cập %1$s gạch chéo activate và nhập %2$s.</string>
     <string name="tvSignIn_server_httpsNote">Tự động thử kết nối HTTPS bảo mật.</string>
-    <string name="tvSignIn_server_phoneCard">Mở Silo trên điện thoại hoặc máy tính bảng dùng cùng mạng Wi‑Fi rồi nhấn Thiết lập. Ứng dụng sẽ hoàn tất việc này giúp bạn.</string>
+    <string name="tvSignIn_server_phoneCard">Mở Grainwave trên điện thoại hoặc máy tính bảng dùng cùng mạng Wi‑Fi rồi nhấn Thiết lập. Ứng dụng sẽ hoàn tất việc này giúp bạn.</string>
     <string name="tvSignIn_server_unreachableWithReason">Không thể kết nối với máy chủ: %1$s</string>
     <string name="tvSignIn_sessionExpired">Bạn đã bị đăng xuất khỏi %1$s. Đăng nhập lại.</string>
     <string name="tvSignIn_setup_cardBody">Tài khoản này quản lý máy chủ. Thêm tài khoản khác sau trong trang quản trị web.</string>
     <string name="tvSignIn_setup_cardTitle">Tài khoản đầu tiên</string>
-    <string name="tvSignIn_signOut_localFailed">Silo không thể xóa thông tin đăng nhập đã lưu trên thiết bị này. Vui lòng thử đăng xuất lại.</string>
+    <string name="tvSignIn_signOut_localFailed">Grainwave không thể xóa thông tin đăng nhập đã lưu trên thiết bị này. Vui lòng thử đăng xuất lại.</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Không thể dừng phát từ xa. Thử đăng xuất lại.</string>
     <string name="tvSignIn_signOut_sessionChanged">Phiên đang dùng đã thay đổi. Thử đăng xuất lại.</string>
     <string name="tvSignIn_signup_body">Tham gia máy chủ Silo này bằng lời mời của bạn.</string>
-    <string name="tvSignIn_signup_phoneCard">Đã có tài khoản? Mở Silo trên điện thoại hoặc máy tính bảng dùng cùng mạng Wi‑Fi để đăng nhập TV này giúp bạn.</string>
+    <string name="tvSignIn_signup_phoneCard">Đã có tài khoản? Mở Grainwave trên điện thoại hoặc máy tính bảng dùng cùng mạng Wi‑Fi để đăng nhập TV này giúp bạn.</string>
     <string name="tvSignIn_signup_signInInstead">Chuyển sang đăng nhập</string>
     <string name="tvSignIn_status_couldntFinish">Không thể hoàn tất đăng nhập trên TV này.</string>
     <string name="tvSignIn_status_denied">Đã từ chối đăng nhập.</string>

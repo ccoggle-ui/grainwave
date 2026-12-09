@@ -86,23 +86,24 @@ private fun Step(number: Int, title: String, picture: @Composable () -> Unit) {
     }
 }
 
-/** The Silo app icon: the mark on the deep blue field. */
+/** The Grainwave app icon: the amber monogram on charcoal. */
 @Composable
 private fun AppIconPicture() {
     Box(
         Modifier
             .size(46.dp)
             .clip(RoundedCornerShape(11.dp))
-            .background(colorResource(R.color.silo_icon_background))
+            // GRAINWAVE-SEAM: Use Grainwave charcoal icon background
+            .background(colorResource(R.color.grainwave_icon_background))
             .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(11.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        // The icon draws the mark at 84% of its height.
         Image(
-            painter = painterResource(R.drawable.silo_mark),
+            // GRAINWAVE-SEAM: Use Grainwave monogram mark
+            painter = painterResource(R.drawable.grainwave_mark),
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.height(38.5.dp),
+            modifier = Modifier.size(34.dp),
         )
     }
 }

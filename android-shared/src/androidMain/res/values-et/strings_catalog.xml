@@ -73,8 +73,8 @@
     <string name="accounts_remove_title">Kas eemaldada server %1$s?</string>
     <string name="accounts_rename">Nimeta ümber</string>
     <string name="accounts_title">Kontod</string>
-    <string name="android_settings_appLanguageFooter">Silo menüüde ja nuppude keel selle profiili jaoks kõigis seadmetes. Heli, subtiitrite ja metaandmete keel on eraldi seadistused.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">Grainwave menüüde ja nuppude keel selle profiili jaoks kõigis seadmetes. Heli, subtiitrite ja metaandmete keel on eraldi seadistused.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Sulge</string>
     <string name="audiobook_about_title">Teave</string>
     <string name="audiobook_bookmarks_add">Lisa siia järjehoidja</string>
@@ -799,12 +799,12 @@
     <string name="diagnostics_availability_storageUnavailableDetail">Kohalikud aruanded jäävad sellesse seadmesse.</string>
     <string name="diagnostics_capture_cancel">Tühista salvestamine</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">Aruanded sisaldavad Silo rakenduse versiooni ja järku, Androidi versiooni, seadme mudelit, kokkujooksmise üksikasju ja diagnostikalogisid, mille te üle vaatate. Pseudonüümne installimandaat ei ole seotud teie isehostitud serveri ühegi kontoga. Kasutajanimi, e-post, profiil, serveri aadress ja esitusseansside ID-d jäetakse välja. Aruandeid ei saadeta kunagi automaatselt ja neid võidakse säilitada kuni %1$d päev.</item>
-        <item quantity="other">Aruanded sisaldavad Silo rakenduse versiooni ja järku, Androidi versiooni, seadme mudelit, kokkujooksmise üksikasju ja diagnostikalogisid, mille te üle vaatate. Pseudonüümne installimandaat ei ole seotud teie isehostitud serveri ühegi kontoga. Kasutajanimi, e-post, profiil, serveri aadress ja esitusseansside ID-d jäetakse välja. Aruandeid ei saadeta kunagi automaatselt ja neid võidakse säilitada kuni %1$d päeva.</item>
+        <item quantity="one">Aruanded sisaldavad Grainwave rakenduse versiooni ja järku, Androidi versiooni, seadme mudelit, kokkujooksmise üksikasju ja diagnostikalogisid, mille te üle vaatate. Pseudonüümne installimandaat ei ole seotud teie isehostitud serveri ühegi kontoga. Kasutajanimi, e-post, profiil, serveri aadress ja esitusseansside ID-d jäetakse välja. Aruandeid ei saadeta kunagi automaatselt ja neid võidakse säilitada kuni %1$d päev.</item>
+        <item quantity="other">Aruanded sisaldavad Grainwave rakenduse versiooni ja järku, Androidi versiooni, seadme mudelit, kokkujooksmise üksikasju ja diagnostikalogisid, mille te üle vaatate. Pseudonüümne installimandaat ei ole seotud teie isehostitud serveri ühegi kontoga. Kasutajanimi, e-post, profiil, serveri aadress ja esitusseansside ID-d jäetakse välja. Aruandeid ei saadeta kunagi automaatselt ja neid võidakse säilitada kuni %1$d päeva.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">Aruanded sisaldavad Silo rakenduse versiooni ja järku, Androidi versiooni, seadme mudelit, kokkujooksmise üksikasju ja diagnostikalogisid, mille te üle vaatate. Pseudonüümne installimandaat ei ole seotud teie isehostitud serveri ühegi kontoga. Kasutajanimi, e-post, profiil, serveri aadress ja esitusseansside ID-d jäetakse välja. Aruandeid ei saadeta kunagi automaatselt ja neid võidakse säilitada kuni %1$d päev. Täielik privaatsuspoliitika: %2$s</item>
-        <item quantity="other">Aruanded sisaldavad Silo rakenduse versiooni ja järku, Androidi versiooni, seadme mudelit, kokkujooksmise üksikasju ja diagnostikalogisid, mille te üle vaatate. Pseudonüümne installimandaat ei ole seotud teie isehostitud serveri ühegi kontoga. Kasutajanimi, e-post, profiil, serveri aadress ja esitusseansside ID-d jäetakse välja. Aruandeid ei saadeta kunagi automaatselt ja neid võidakse säilitada kuni %1$d päeva. Täielik privaatsuspoliitika: %2$s</item>
+        <item quantity="one">Aruanded sisaldavad Grainwave rakenduse versiooni ja järku, Androidi versiooni, seadme mudelit, kokkujooksmise üksikasju ja diagnostikalogisid, mille te üle vaatate. Pseudonüümne installimandaat ei ole seotud teie isehostitud serveri ühegi kontoga. Kasutajanimi, e-post, profiil, serveri aadress ja esitusseansside ID-d jäetakse välja. Aruandeid ei saadeta kunagi automaatselt ja neid võidakse säilitada kuni %1$d päev. Täielik privaatsuspoliitika: %2$s</item>
+        <item quantity="other">Aruanded sisaldavad Grainwave rakenduse versiooni ja järku, Androidi versiooni, seadme mudelit, kokkujooksmise üksikasju ja diagnostikalogisid, mille te üle vaatate. Pseudonüümne installimandaat ei ole seotud teie isehostitud serveri ühegi kontoga. Kasutajanimi, e-post, profiil, serveri aadress ja esitusseansside ID-d jäetakse välja. Aruandeid ei saadeta kunagi automaatselt ja neid võidakse säilitada kuni %1$d päeva. Täielik privaatsuspoliitika: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">Salvestamine käib. Tekitage probleem uuesti ja peatage seejärel salvestamine, et see üle vaadata.</string>
     <string name="diagnostics_capture_selfHostedFooter">Kokkujooksmise aruannete nõusolek on seotud selle serverikontoga. Silumislogimine on selle seadme seadistus.</string>
@@ -825,7 +825,7 @@
     <string name="diagnostics_privacyPolicy_scan">Täieliku privaatsuspoliitika lugemiseks skannige see kood telefoniga või sisestage allolev aadress.</string>
     <string name="diagnostics_privacyPolicy_title">Privaatsuspoliitika</string>
     <string name="diagnostics_prompt_dontSend">Ära saada</string>
-    <string name="diagnostics_prompt_privacyNotice">Aruanne sisaldab Silo rakenduse versiooni ja järku, Androidi versiooni, seadme mudelit, kokkujooksmise üksikasju ja diagnostikalogisid. Selle pseudonüümne mandaat ei ole seotud teie isehostitud serveri ühegi kontoga. Kasutajanimi, e-post, profiil, serveri aadress ja esitusseansside ID-d jäetakse välja. Seda ei saadeta kunagi automaatselt ja seda võidakse säilitada kuni 30 päeva.</string>
+    <string name="diagnostics_prompt_privacyNotice">Aruanne sisaldab Grainwave rakenduse versiooni ja järku, Androidi versiooni, seadme mudelit, kokkujooksmise üksikasju ja diagnostikalogisid. Selle pseudonüümne mandaat ei ole seotud teie isehostitud serveri ühegi kontoga. Kasutajanimi, e-post, profiil, serveri aadress ja esitusseansside ID-d jäetakse välja. Seda ei saadeta kunagi automaatselt ja seda võidakse säilitada kuni 30 päeva.</string>
     <string name="diagnostics_prompt_ready_crash">Kokkujooksmise aruanne on valmis. Vaadake see üle, enne kui otsustate, kas see saata.</string>
     <string name="diagnostics_prompt_ready_manual">Käsitsi loodud aruanne on valmis. Vaadake see üle, enne kui otsustate, kas see saata.</string>
     <string name="diagnostics_prompt_ready_notResponding">Aruanne rakenduse mittereageerimise kohta on valmis. Vaadake see üle, enne kui otsustate, kas see saata.</string>
@@ -835,7 +835,7 @@
         <item quantity="other">%1$d diagnostikaaruannet on valmis. Vaadake need üle, enne kui otsustate, kas need saata.</item>
     </plurals>
     <string name="diagnostics_prompt_review">Vaata üle</string>
-    <string name="diagnostics_prompt_title">Silos tekkis probleem</string>
+    <string name="diagnostics_prompt_title">Grainwave’is tekkis probleem</string>
     <string name="diagnostics_report_accountScoped">Kontopõhine</string>
     <string name="diagnostics_report_archiveEntries">Arhiivi kirjed</string>
     <string name="diagnostics_report_archiveEntriesHeader">ARHIIVI KIRJED</string>
@@ -1531,7 +1531,7 @@
     <string name="notifications_age_hours">%1$d h</string>
     <string name="notifications_age_minutes">%1$d min</string>
     <string name="notifications_age_now">nüüd</string>
-    <string name="notifications_channel_description">Silo privaatsed teavitused</string>
+    <string name="notifications_channel_description">Grainwave privaatsed teavitused</string>
     <string name="notifications_channel_name">Teavitused</string>
     <string name="notifications_error_catchUpIncomplete">Vahelejäänud teavituste laadimine jäi pooleli. Jätkamiseks valige „Proovi uuesti“.</string>
     <string name="notifications_error_checkpoint">Vahelejäänud teavituste laadimise edenemist ei õnnestunud salvestada. Jätkamiseks valige „Proovi uuesti“.</string>
@@ -1547,10 +1547,10 @@
     <string name="notifications_inbox_markAllRead">Märgi kõik loetuks</string>
     <string name="notifications_inbox_title">Teavitused</string>
     <string name="notifications_inbox_tvTitle">Teie postkast</string>
-    <string name="notifications_push_episodeBody">Vaatamiseks avage Silo.</string>
-    <string name="notifications_push_genericBody">Teavituste vaatamiseks avage Silo.</string>
-    <string name="notifications_push_genericTitle">Silo teavitus</string>
-    <string name="notifications_push_otherBody">Selle vaatamiseks avage Silo.</string>
+    <string name="notifications_push_episodeBody">Vaatamiseks avage Grainwave.</string>
+    <string name="notifications_push_genericBody">Teavituste vaatamiseks avage Grainwave.</string>
+    <string name="notifications_push_genericTitle">Grainwave teavitus</string>
+    <string name="notifications_push_otherBody">Selle vaatamiseks avage Grainwave.</string>
     <string name="notifications_push_requestBody">Teie taotletud pealkiri on saadaval.</string>
     <string name="notifications_push_watchlistBody">Teie vaatamisloendist.</string>
     <string name="notifications_type_generic">Teavitus</string>
@@ -2049,7 +2049,7 @@
     <string name="player_subtitleSync_actionNote">Sobitab ajastuse heliga kõigi vaatajate jaoks.</string>
     <string name="player_subtitleSync_actionNoteExternal">Sobitab ajastuse heliga kõigi jaoks. Faili ennast ei muudeta.</string>
     <string name="player_subtitleSync_failureGeneric">Sünkroonimine ebaõnnestus. Proovige uuesti.</string>
-    <string name="player_subtitleSync_failureNoAudio">Selles videos pole heli, mida Silo saaks lugeda.</string>
+    <string name="player_subtitleSync_failureNoAudio">Selles videos pole heli, mida Grainwave saaks lugeda.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">Subtiitrid muutusid sünkroonimise ajal. Proovige uuesti.</string>
     <string name="player_subtitleSync_failureUnavailable">Server on hõivatud. Proovige mõne minuti pärast uuesti.</string>
     <string name="player_subtitleSync_forbiddenServer">See server ei luba subtiitrite ajastust muuta.</string>
@@ -2308,7 +2308,7 @@
     <string name="profiles_manage">Halda</string>
     <string name="profiles_pinProtected">PIN-kaitsega</string>
     <string name="profiles_quality_auto">Automaatne</string>
-    <string name="profiles_rememberOffer_body">Silo saab ekraani „Kes vaatab?“ vahele jätta ja selle profiili avada, kui rakendus selles teleris käivitub. Saate seda hiljem muuta jaotises Seaded &gt; Üldine &gt; Profiili valik.</string>
+    <string name="profiles_rememberOffer_body">Grainwave saab ekraani „Kes vaatab?“ vahele jätta ja selle profiili avada, kui rakendus selles teleris käivitub. Saate seda hiljem muuta jaotises Seaded &gt; Üldine &gt; Profiili valik.</string>
     <string name="profiles_signedInAs">Sisse logitud kasutajana %1$s</string>
     <string name="profiles_subtitleMode_always">Alati</string>
     <string name="profiles_subtitleMode_default">Vaikimisi</string>
@@ -2399,7 +2399,7 @@
     <string name="reader_sync_settingsLoadFailed">Lugeri seaded on kohalikud. Serveri seadeid ei õnnestunud laadida.</string>
     <string name="reader_sync_settingsNotLoaded">Lugeri seaded on kohalikud. Serveri seadete laadimiseks avage luger uuesti.</string>
     <string name="reader_sync_settingsSavedLocally">Lugeri seaded on salvestatud kohalikult. Enne serveriga sünkroonimise uuesti proovimist avage luger uuesti.</string>
-    <string name="remote_battery_message">Lubage Silol töötada ilma akupiiranguteta, et kaugjuhtimine püsiks ühendatud ka pärast rakendusest lahkumist. Valige jaotises „Aku optimeerimine“ Silo ja määrake selle väärtuseks „Pole optimeeritud“.</string>
+    <string name="remote_battery_message">Lubage Grainwave’il töötada ilma akupiiranguteta, et kaugjuhtimine püsiks ühendatud ka pärast rakendusest lahkumist. Valige jaotises „Aku optimeerimine“ Grainwave ja määrake selle väärtuseks „Pole optimeeritud“.</string>
     <string name="remote_battery_notNow">Mitte praegu</string>
     <string name="remote_battery_settings">Aku seaded</string>
     <string name="remote_battery_title">Hoidke kaugjuhtimine ühendatud</string>
@@ -2579,7 +2579,7 @@
     <string name="search_filter_series">Sarjad</string>
     <string name="search_filter_video">Video</string>
     <string name="search_filterSelected">%1$s, valitud</string>
-    <string name="search_initial">Otsi Silost</string>
+    <string name="search_initial">Otsi Grainwave’ist</string>
     <string name="search_initialBodyPhone">Leidke filme, sarju, raamatuid, heli ja inimesi.</string>
     <string name="search_initialBodyVoice">Leidke filme, sarju, raamatuid, heli ja inimesi. Häälega otsimiseks puudutage mikrofoni.</string>
     <string name="search_library">Otsi oma meediakogust</string>
@@ -2615,10 +2615,10 @@
     <string name="search_updateFailed">Tulemuste värskendamine ebaõnnestus</string>
     <string name="search_voice">Otsi häälega</string>
     <string name="search_voiceDialogTitleTv">Häälotsing</string>
-    <string name="search_voiceMicPermissionTv">Häälotsingu kasutamiseks lubage rakenduses „Seaded“ Silole juurdepääs mikrofonile.</string>
+    <string name="search_voiceMicPermissionTv">Häälotsingu kasutamiseks lubage rakenduses „Seaded“ Grainwave’ile juurdepääs mikrofonile.</string>
     <string name="search_voiceNetworkErrorTv">Häälotsinguga ei õnnestunud ühendust luua. Kontrollige ühendust ja proovige uuesti.</string>
     <string name="search_voiceNoMatchTv">Pealkirja ei kuuldud. Sulgege ja proovige uuesti.</string>
-    <string name="search_voicePrompt">Otsi Silost</string>
+    <string name="search_voicePrompt">Otsi Grainwave’ist</string>
     <string name="search_voicePromptTv">Öelge pealkiri</string>
     <string name="search_voiceServiceMicDeniedTv">Hääleteenusel ei õnnestunud mikrofonile juurde pääseda. Kontrollige seadme seadetes mikrofoni juurdepääsu ja proovige uuesti.</string>
     <string name="search_voiceStartFailedTv">Häälotsingu käivitamine ebaõnnestus. Sulgege ja proovige uuesti.</string>
@@ -2631,7 +2631,7 @@
     </plurals>
     <string name="servers_accounts_blurb">Serverid ja kontod, millega selles teleris on sisse logitud.</string>
     <string name="servers_accounts_footer">Kontost välja logimine eemaldab konto ja selle seaded sellest telerist. Konto server jääb salvestatuks.</string>
-    <string name="servers_remove_failedToast">Silo ei saanud salvestatud serverit eemaldada. Proovige uuesti.</string>
+    <string name="servers_remove_failedToast">Grainwave ei saanud salvestatud serverit eemaldada. Proovige uuesti.</string>
     <string name="servers_remove_optionDetail">Logib välja kõigist selle serveri kontodest ja eemaldab serveri sellest telerist.</string>
     <string name="servers_rename_message">Asendage serveri antud nimi sildiga, mis kehtib ainult selles seadmes.</string>
     <string name="servers_rename_name">Nimi</string>
@@ -2665,7 +2665,7 @@
     <string name="settings_blurb_subtitles">Keel, käitumine ja välimus ekraanil.</string>
     <string name="settings_bufferingQuality_always">Automaatselt</string>
     <string name="settings_bufferingQuality_ask">Küsi enne</string>
-    <string name="settings_bufferingQuality_description">Mida Silo teeb režiimis „Auto“, kui esitus aina puhverdub. Kui olete kvaliteedi ise valinud, küsib Silo alati enne selle alandamist.</string>
+    <string name="settings_bufferingQuality_description">Mida Grainwave teeb režiimis „Auto“, kui esitus aina puhverdub. Kui olete kvaliteedi ise valinud, küsib Grainwave alati enne selle alandamist.</string>
     <string name="settings_bufferingQuality_never">Mitte kunagi</string>
     <string name="settings_bufferingQuality_title">Kvaliteedi alandamine puhverdamisel</string>
     <string name="settings_cards_footer">Postri suurus sünkroonitakse selle profiili teiste teleritega, välja arvatud juhul, kui valik „Ainult see seade“ on sees.</string>
@@ -2751,7 +2751,7 @@
     <string name="settings_downloads_title">Allalaadimised</string>
     <string name="settings_downloads_used">Kasutatud</string>
     <string name="settings_downloads_wifiOnly">Laadi alla ainult Wi-Fi kaudu</string>
-    <string name="settings_episodes_footer">„Tagasikerimine jätkamisel“ kerib tagasi, kui naasete osaliselt vaadatud pealkirja juurde. „Vaatamise jätkamise küsimus“ määrab, mitu osa järjest esitatakse, enne kui Silo küsib, kas te veel vaatate.</string>
+    <string name="settings_episodes_footer">„Tagasikerimine jätkamisel“ kerib tagasi, kui naasete osaliselt vaadatud pealkirja juurde. „Vaatamise jätkamise küsimus“ määrab, mitu osa järjest esitatakse, enne kui Grainwave küsib, kas te veel vaatate.</string>
     <string name="settings_experimental_showAudiobooks">Näita audioraamatuid</string>
     <string name="settings_experimental_title">Katseline</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2764,7 +2764,7 @@
     <string name="settings_homeSections_empty">Avalehel pole veel sisuga ridu, mida korraldada.</string>
     <string name="settings_homeSections_hide">Peida rida %1$s</string>
     <string name="settings_homeSections_hint">Valige, millised read Avalehel kuvatakse.</string>
-    <string name="settings_homeSections_loadFailed">Silo ei saanud Avalehe ridu värskendada. Proovige uuesti, kui server on kättesaadav.</string>
+    <string name="settings_homeSections_loadFailed">Grainwave ei saanud Avalehe ridu värskendada. Proovige uuesti, kui server on kättesaadav.</string>
     <string name="settings_homeSections_loading">Avalehe jaotiste laadimine…</string>
     <string name="settings_homeSections_moveEarlier">Liiguta rida %1$s ettepoole</string>
     <string name="settings_homeSections_moveFooter">Ridade liigutamiseks kasutage noolenuppe. Uus järjekord salvestatakse kohe.</string>
@@ -2797,7 +2797,7 @@
     <string name="settings_nextUp_title">Näita järgmist osa</string>
     <string name="settings_noLimit">Piiranguta</string>
     <string name="settings_notifications_inApp">Rakendusesisesed teavitused</string>
-    <string name="settings_notifications_inAppFooter">Kuvab Silos teateid, kui lisandub uusi väljalaskeid.</string>
+    <string name="settings_notifications_inAppFooter">Kuvab Grainwave’is teateid, kui lisandub uusi väljalaskeid.</string>
     <string name="settings_notifications_nextUpFooter">„Järgmised osad“ teavitab teid, kui teie jälgitavas sarjas saab uus osa järgmiseks vaadatavaks osaks. Kui teie taotletud või vaatamisloendisse lisatud pealkirjad saabuvad, saate neist teavituse.</string>
     <string name="settings_notifications_title">Teavitused</string>
     <string name="settings_notifications_topics">Teavita mind</string>
@@ -2818,15 +2818,15 @@
     <string name="settings_playback_pictureInPicture">Pilt pildis</string>
     <string name="settings_profile">Vaheta profiili</string>
     <string name="settings_profileLaunch_afterOneHour">1 tunni pärast</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Kuva „Kes vaatab?“ näidatakse, kui olete olnud Silost eemal 1 tund.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Kuva „Kes vaatab?“ näidatakse, kui olete olnud Grainwave’ist eemal 1 tund.</string>
     <string name="settings_profileLaunch_afterTwelveHours">12 tunni pärast</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Kuva „Kes vaatab?“ näidatakse, kui olete olnud Silost eemal 12 tundi.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Kuva „Kes vaatab?“ näidatakse, kui olete olnud Grainwave’ist eemal 12 tundi.</string>
     <string name="settings_profileLaunch_askEveryLaunch">Iga kord</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Kuva „Kes vaatab?“ näidatakse alati, kui naasete Silosse.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Kuva „Kes vaatab?“ näidatakse alati, kui naasete Grainwave’isse.</string>
     <string name="settings_profileLaunch_automatic">Automaatne</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">Kasutatakse selles Android TV seadmes viimati valitud profiili. Kaitstud profiil võib uuesti avaneda ilma PIN-koodi küsimata.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">Kasutatakse selles seadmes viimati valitud profiili. Kaitstud profiil võib uuesti avaneda ilma PIN-koodi küsimata.</string>
-    <string name="settings_profileSelection_footer">Valige, millal Silo küsib, kes vaatab. See kehtib ainult selles seadmes.</string>
+    <string name="settings_profileSelection_footer">Valige, millal Grainwave küsib, kes vaatab. See kehtib ainult selles seadmes.</string>
     <string name="settings_profileSettings_confirmMessage">See eemaldab selles seadmes muudetud seadistused. Ainult selles seadmes kehtivad seadistused lähevad tagasi vaikeväärtustele.</string>
     <string name="settings_profileSettings_confirmTitle">Kas kasutada selles seadmes oma profiili seadeid?</string>
     <string name="settings_profileSettings_footer">Taastab selles seadmes teie profiili esitusseaded. Ainult selles seadmes kehtivad seadistused lähevad tagasi vaikeväärtustele.</string>
@@ -2974,7 +2974,7 @@
     <string name="settings_spoilers_saveFailed">Spoilerite seadete salvestamine ebaõnnestus: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">Seadistust ei õnnestunud salvestada.</string>
     <string name="settings_stillWatching_title">Vaatamise jätkamise küsimus</string>
-    <string name="settings_streaming_footer">%1$s „Sunnitud HDR-läbilaskmine“ võimaldab HDR-esitust ka siis, kui see teler toetust ei teata. See ei lülita HDMI-väljundit sunniviisiliselt HDR-režiimi; Android võib pilti siiski SDR-iks teisendada. Lubage see ainult siis, kui olete kindlaks teinud, et teie teler toetab lähtevormingut. Toetamata vormingud võivad põhjustada musta ekraani või valesid värve. „Tõelised mustad ribad“ takistab Silot esituse ajal pildi ümber ribasid joonistamast. Proovige seda, kui ribad paistavad HDR-i või Dolby Visioni puhul hallid, ja lülitage see uuesti välja, kui need muutuvad heledamaks või neil on näha peen joon.</string>
+    <string name="settings_streaming_footer">%1$s „Sunnitud HDR-läbilaskmine“ võimaldab HDR-esitust ka siis, kui see teler toetust ei teata. See ei lülita HDMI-väljundit sunniviisiliselt HDR-režiimi; Android võib pilti siiski SDR-iks teisendada. Lubage see ainult siis, kui olete kindlaks teinud, et teie teler toetab lähtevormingut. Toetamata vormingud võivad põhjustada musta ekraani või valesid värve. „Tõelised mustad ribad“ takistab Grainwave’i esituse ajal pildi ümber ribasid joonistamast. Proovige seda, kui ribad paistavad HDR-i või Dolby Visioni puhul hallid, ja lülitage see uuesti välja, kui need muutuvad heledamaks või neil on näha peen joon.</string>
     <string name="settings_subtitles">Subtiitrid</string>
     <string name="settings_subtitles_appearance">Välimus</string>
     <string name="settings_subtitles_appearance_followsDevice">Subtiitrid järgivad selle seadme subtiitrite stiili Androidi juurdepääsetavuse seadetest.</string>
@@ -3064,7 +3064,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">Vaatamata osade piltide hägustamine</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">Peidab osa kirjelduse, kuni hakkate seda vaatama.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Vaatamata osade kirjelduste peitmine</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Varukeel, mida Silo eelistab pealkirjade, kirjelduste ja piltide jaoks.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Varukeel, mida Grainwave eelistab pealkirjade, kirjelduste ja piltide jaoks.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Metaandmete keel</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">Meediakogu vaikeväärtus</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Metaandmete eelistatud keel kindla originaalkeelega üksuste jaoks.</string>
@@ -3091,7 +3091,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Navigeerimise otseteed</string>
     <string name="settingsManifest_nav_show_audiobooks_description">Näitab navigeerimises jaotist „Audioraamatud“.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Audioraamatute näitamine</string>
-    <string name="settingsManifest_playback_audio_language_description">Valige, millist kõnekeelt Silo peaks esmajärjekorras eelistama.</string>
+    <string name="settingsManifest_playback_audio_language_description">Valige, millist kõnekeelt Grainwave peaks esmajärjekorras eelistama.</string>
     <string name="settingsManifest_playback_audio_language_label">Eelistatud helikeel</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Eelistus puudub</string>
     <string name="settingsManifest_playback_auto_play_next_description">Jätkab automaatselt järgmise osaga.</string>
@@ -3100,11 +3100,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Järgmise osa eelvaade</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">Jätab lõputiitrid automaatselt vahele, kui vahelejätmine on saadaval.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Lõputiitrite automaatne vahelejätmine</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Hüppab introdest automaatselt üle, kui Silo suudab need tuvastada.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Hüppab introdest automaatselt üle, kui Grainwave suudab need tuvastada.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Introde automaatne vahelejätmine</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Jätab „Eelmises osas“ kokkuvõtted automaatselt vahele, kui Silo suudab need tuvastada.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Jätab „Eelmises osas“ kokkuvõtted automaatselt vahele, kui Grainwave suudab need tuvastada.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Kokkuvõtete automaatne vahelejätmine</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Mida Silo teeb kvaliteedi „Auto“ korral, kui esitus pidevalt puhverdab. Enne teie valitud kvaliteedi langetamist küsib Silo alati luba.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Mida Grainwave teeb kvaliteedi „Auto“ korral, kui esitus pidevalt puhverdab. Enne teie valitud kvaliteedi langetamist küsib Grainwave alati luba.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Kvaliteedi langetamine puhverdamisel</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Automaatselt</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Küsi enne</string>
@@ -3118,16 +3118,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Automaatne</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Mida Silo teeb, kui intro algab: ei tee midagi, pakub nuppu „Jäta intro vahele“ või jätab intro vahele ja pakub võimalust see tagasi võtta.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Mida Grainwave teeb, kui intro algab: ei tee midagi, pakub nuppu „Jäta intro vahele“ või jätab intro vahele ja pakub võimalust see tagasi võtta.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Introde vahelejätmine</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Jäta automaatselt vahele</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Küsi enne vahelejätmist</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Mitte kunagi</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Piirab, kui palju ribalaiust esitus kasutada tohib. Kui piirangut pole, valib Silo bitikiiruse valitud eraldusvõime järgi.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Piirab, kui palju ribalaiust esitus kasutada tohib. Kui piirangut pole, valib Grainwave bitikiiruse valitud eraldusvõime järgi.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Maksimaalne bitikiirus</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">Kui palju enne osa lõppu ilmub järgmise osa viip.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Järgmise osa viip</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Valige kvaliteet, mida Silo peaks eelistama.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Valige kvaliteet, mida Grainwave peaks eelistama.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Eelistatud kvaliteet</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3143,10 +3143,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">Märgendi allika näitamine</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">Kuidas subtiitreid esituse ajal kuvatakse.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Subtiitrite välimus</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Valige, millist subtiitrite keelt Silo peaks esmajärjekorras eelistama.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Valige, millist subtiitrite keelt Grainwave peaks esmajärjekorras eelistama.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Eelistatud subtiitrite keel</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Puudub</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Millal Silo peaks subtiitrid sisse lülitama.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Millal Grainwave peaks subtiitrid sisse lülitama.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Subtiitrid</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Alati sees</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Automaatne</string>
@@ -3183,7 +3183,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Ekraani suund</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Horisontaalne</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Pööra vabalt</string>
-    <string name="settingsManifest_player_passout_threshold_description">Mitu osa esitatakse automaatselt, enne kui Silo küsib, kas te veel vaatate. Väärtusega 0 ei küsita kunagi.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Mitu osa esitatakse automaatselt, enne kui Grainwave küsib, kas te veel vaatate. Väärtusega 0 ei küsita kunagi.</string>
     <string name="settingsManifest_player_passout_threshold_label">Vaatamise jätkamise küsimus</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">Jätkab esitust ujuvas aknas, kui mängijast lahkute.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Pilt pildis</string>
@@ -3227,7 +3227,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Kõik</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Audioraamatud</string>
     <string name="settingsManifest_search_media_scope_option_video">Filmid ja sarjad</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Kasutab Silo subtiitrite stiili asemel operatsioonisüsteemi oma.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Kasutab Grainwave subtiitrite stiili asemel operatsioonisüsteemi oma.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Seadme subtiitrite seadistuse järgimine</string>
     <string name="settingsManifest_ui_app_language_description">Rakenduse menüüde, nuppude ja teadete keel. Ei sõltu heli, subtiitrite ega metaandmete keelest.</string>
     <string name="settingsManifest_ui_app_language_label">Rakenduse keel</string>
@@ -3279,7 +3279,7 @@
     <string name="settingsManifest_ui_text_weight_label">Teksti paksus</string>
     <string name="settingsManifest_ui_text_weight_option_default">Vaikimisi</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Paksem</string>
-    <string name="settingsManifest_ui_theme_description">Silo liidese värviteema.</string>
+    <string name="settingsManifest_ui_theme_description">Grainwave liidese värviteema.</string>
     <string name="settingsManifest_ui_theme_label">Teema</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3338,7 +3338,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">Samm %1$s: %2$s</string>
     <string name="setup_step_finish">Lõpetage telefonis</string>
-    <string name="setup_step_open">Avage telefonis Silo</string>
+    <string name="setup_step_open">Avage telefonis Grainwave</string>
     <string name="shell_card_boxSet">Filmisari</string>
     <string name="shell_card_markFailedRetry">Proovige uuesti.</string>
     <string name="shell_card_markUnwatchedFailed">Vaatamatuks märkimine ebaõnnestus. %1$s</string>
@@ -3367,12 +3367,12 @@
     <string name="shell_membership_checkStatus">Kontrolli olekut</string>
     <string name="shell_membership_legacy_dismiss">Sulge teade</string>
     <string name="shell_membership_legacy_message">Varasemad saatmata lemmikute muudatused säilitati. Enne uue valiku tegemist vaadake üle oma praegused lemmikud.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Silo ei saanud serveriga kinnitada selle pealkirja lisamist teie lemmikutesse, seega ei kuvata seda salvestatuna.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo ei saanud serveriga kinnitada selle pealkirja lisamist teie vaatamisloendisse, seega ei kuvata seda salvestatuna.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave ei saanud serveriga kinnitada selle pealkirja lisamist teie lemmikutesse, seega ei kuvata seda salvestatuna.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave ei saanud serveriga kinnitada selle pealkirja lisamist teie vaatamisloendisse, seega ei kuvata seda salvestatuna.</string>
     <string name="shell_membership_notConfirmed_checkLater">Kontrollige selle olekut, kui ühendus on loodud.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo ei saanud serveriga kinnitada selle pealkirja eemaldamist teie lemmikutest, seega ei kuvata seda salvestatuna.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo ei saanud serveriga kinnitada selle pealkirja eemaldamist teie vaatamisloendist, seega ei kuvata seda salvestatuna.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave ei saanud serveriga kinnitada selle pealkirja eemaldamist teie lemmikutest, seega ei kuvata seda salvestatuna.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave ei saanud serveriga kinnitada selle pealkirja eemaldamist teie vaatamisloendist, seega ei kuvata seda salvestatuna.</string>
     <string name="shell_membership_notConfirmed_retryLater">Proovige hetke pärast uuesti.</string>
     <string name="shell_membership_notConfirmed_title">Muudatust ei kinnitatud</string>
     <string name="shell_membership_notSaved_addFavorite">Serveri andmed ei ühti teie muudatusega, seega selle pealkirja lisamist teie lemmikutesse ei salvestatud. Kui soovite seda endiselt, valige uuesti.</string>
@@ -3453,7 +3453,7 @@
     <string name="signIn_passwordChange_temporary">Ajutine parool</string>
     <string name="signIn_passwordChange_title">Valige uus parool</string>
     <string name="signIn_passwordChange_tryingAgain">Uuesti proovimine…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">Silo ei saanud kontrollida, kas teie uus parool salvestati. Proovige hetke pärast uuesti.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Grainwave ei saanud kontrollida, kas teie uus parool salvestati. Proovige hetke pärast uuesti.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">Parool pole kinnitatud</string>
     <string name="signIn_provider_accountChanged">Konto või server muutus sisselogimise ajal. Proovige uuesti.</string>
     <string name="signIn_provider_accountDisabled">See konto on keelatud.</string>
@@ -3642,7 +3642,7 @@
     <string name="tvPairing_workingDetail">Selle teleri sisselogimiskoodi hankimine…</string>
     <string name="tvPairing_workingTitle">Sisselogimine\nserverisse %1$s</string>
     <string name="tvPairing_workingTitleAccount">Konto %1$s sisselogimine\nserverisse %2$s</string>
-    <string name="tvSetup_phoneDetail">Avage Silo samas Wi‑Fi-võrgus olevas telefonis või tahvelarvutis. Nõustuge seadistuskaardiga ja Silo toob serveri ja konto turvaliselt üle.</string>
+    <string name="tvSetup_phoneDetail">Avage Grainwave samas Wi‑Fi-võrgus olevas telefonis või tahvelarvutis. Nõustuge seadistuskaardiga ja Grainwave toob serveri ja konto turvaliselt üle.</string>
     <string name="tvSetup_phoneLooking">Telefoni või tahvelarvuti otsimine…</string>
     <string name="tvSetup_phonePill">SOOVITATAV · KASUTAGE OMA TELEFONI</string>
     <string name="tvSetup_subtitle">Kasutage oma telefoni või tahvelarvutit või sisestage serveri aadress puldiga.</string>
@@ -3678,7 +3678,7 @@
     <string name="tvSignIn_form_hidePassword">Peida parool</string>
     <string name="tvSignIn_form_passwordPlaceholder">Parool</string>
     <string name="tvSignIn_form_phoneCard">Valige „Kasuta hoopis telefoni“, et skannida kood ja kinnitada telefonis. Puldiga ei pea midagi tippima.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Kas olete telefonis Silosse sisse logitud? Avage see samas Wi‑Fi-võrgus ja see saab selle teleri teie eest sisse logida.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Kas olete telefonis Grainwave’isse sisse logitud? Avage see samas Wi‑Fi-võrgus ja see saab selle teleri teie eest sisse logida.</string>
     <string name="tvSignIn_form_providerHint">Kui kasutate sisselogimiseks teenust %1$s, kasutage hoopis telefoni.</string>
     <string name="tvSignIn_form_showPassword">Näita parooli</string>
     <string name="tvSignIn_form_submit">Logi sisse</string>
@@ -3688,7 +3688,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Kasutajanimi</string>
     <string name="tvSignIn_lead">Skannige kood telefoni kaameraga või avage aadress %1$s ja sisestage kood. Kinnitage telefonis ja see teler logib sisse automaatselt.</string>
     <string name="tvSignIn_leadNoPage">Skannige kood telefoni kaameraga või avage oma serveri leht /activate ja sisestage kood. Kinnitage telefonis ja see teler logib sisse automaatselt.</string>
-    <string name="tvSignIn_nearbyHint">Kas teie telefonis on Silo? Selle teleri sisselogimiseks avage see samas Wi‑Fi-võrgus.</string>
+    <string name="tvSignIn_nearbyHint">Kas teie telefonis on Grainwave? Selle teleri sisselogimiseks avage see samas Wi‑Fi-võrgus.</string>
     <string name="tvSignIn_network_continueAs">Jätka kasutajana %1$s</string>
     <string name="tvSignIn_network_continueWith">Jätka teenusega %1$s</string>
     <string name="tvSignIn_network_noCodeBody">See teler jõudis serverisse %1$s teenuse %2$s kaudu, mis teab, kellele teler kuulub.</string>
@@ -3700,16 +3700,16 @@
     <string name="tvSignIn_providerFallback">sisselogimise teenusepakkuja</string>
     <string name="tvSignIn_qrDescription">Sisselogimise QR-kood. Või avage aadress %1$s kaldkriips activate ja sisestage kood %2$s.</string>
     <string name="tvSignIn_server_httpsNote">Turvalist HTTPS-ühendust proovitakse automaatselt.</string>
-    <string name="tvSignIn_server_phoneCard">Avage Silo samas Wi‑Fi-võrgus olevas telefonis või tahvelarvutis ja puudutage „Seadista“. See viib seadistamise teie eest lõpule.</string>
+    <string name="tvSignIn_server_phoneCard">Avage Grainwave samas Wi‑Fi-võrgus olevas telefonis või tahvelarvutis ja puudutage „Seadista“. See viib seadistamise teie eest lõpule.</string>
     <string name="tvSignIn_server_unreachableWithReason">Serveriga ei saanud ühendust: %1$s</string>
     <string name="tvSignIn_sessionExpired">Teid logiti serverist %1$s välja. Logige sisse uuesti.</string>
     <string name="tvSignIn_setup_cardBody">See konto haldab serverit. Lisage hiljem rohkem kontosid veebipõhisest halduspaneelist.</string>
     <string name="tvSignIn_setup_cardTitle">Esimene konto</string>
-    <string name="tvSignIn_signOut_localFailed">Silo ei saanud selles seadmes salvestatud sisselogimisandmeid kustutada. Proovige uuesti välja logida.</string>
+    <string name="tvSignIn_signOut_localFailed">Grainwave ei saanud selles seadmes salvestatud sisselogimisandmeid kustutada. Proovige uuesti välja logida.</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Kaugesitust ei õnnestunud lõpetada. Proovige uuesti välja logida.</string>
     <string name="tvSignIn_signOut_sessionChanged">Aktiivne seanss muutus. Proovige uuesti välja logida.</string>
     <string name="tvSignIn_signup_body">Liituge kutse abil selle Silo serveriga.</string>
-    <string name="tvSignIn_signup_phoneCard">Kas teil on juba konto? Avage Silo samas Wi‑Fi-võrgus olevas telefonis või tahvelarvutis ja see saab selle teleri teie eest sisse logida.</string>
+    <string name="tvSignIn_signup_phoneCard">Kas teil on juba konto? Avage Grainwave samas Wi‑Fi-võrgus olevas telefonis või tahvelarvutis ja see saab selle teleri teie eest sisse logida.</string>
     <string name="tvSignIn_signup_signInInstead">Pigem logi sisse</string>
     <string name="tvSignIn_status_couldntFinish">Selles teleris ei õnnestunud sisselogimist lõpule viia.</string>
     <string name="tvSignIn_status_denied">Sisselogimine lükati tagasi.</string>

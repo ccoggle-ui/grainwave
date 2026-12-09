@@ -1,5 +1,5 @@
-# Groups the release notes GitHub generates by the labels silo-triage puts on
-# pull requests. Store notes keep only the Features and Fixes sections
+# Groups the release notes GitHub generates by PR labels.
+# Store notes keep only the Features and Fixes sections
 # (scripts/release-version.py). See docs/releasing.md.
 changelog:
   categories:

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fullscreen Live TV player: banner, number entry and error overlays. -->
+    <string name="livetv_player_now">Now</string>
+    <string name="livetv_player_next">Next</string>
+    <string name="livetv_player_tuning">Tuning…</string>
+    <string name="livetv_player_retrying">Retrying %1$d/%2$d</string>
+    <string name="livetv_player_stream_limit_title">All your streams are in use</string>
+    <string name="livetv_player_stream_limit_user">Your account has reached its stream limit.</string>
+    <string name="livetv_player_stream_limit_global">The server has reached its stream limit. Try again later.</string>
+    <string name="livetv_player_stream_limit_other">Reason: %1$s</string>
+    <string name="livetv_player_upstream_title">This channel is unavailable right now</string>
+    <string name="livetv_player_upstream_body">The source did not respond. Try again in a moment.</string>
+    <string name="livetv_player_failed_title">This channel could not be played</string>
+    <string name="livetv_player_not_enabled">Live TV is not enabled for your account.</string>
+    <string name="livetv_player_try_again">Try again</string>
+</resources>

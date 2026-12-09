@@ -102,11 +102,13 @@ fun MarqueeStage(
     }
 }
 
-/** The Silo wordmark for a first-run top bar. */
+/** The Grainwave wordmark for a first-run top bar. */
 @Composable
-fun MarqueeWordmark(width: Dp = 92.dp) {
+// GRAINWAVE-SEAM: Grainwave wordmark width and drawable
+fun MarqueeWordmark(width: Dp = 144.dp) {
     Image(
-        painter = painterResource(R.drawable.silo_wordmark),
+        // GRAINWAVE-SEAM: Replace Silo wordmark with Grainwave lockup
+        painter = painterResource(R.drawable.grainwave_wordmark),
         contentDescription = stringResource(CommonR.string.app_name),
         contentScale = ContentScale.Fit,
         modifier = Modifier.width(width),

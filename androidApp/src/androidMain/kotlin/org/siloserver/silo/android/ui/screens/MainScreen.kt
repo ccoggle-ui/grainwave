@@ -339,7 +339,8 @@ fun MainScreen(
             profileId = activeEntry?.profileId ?: headerState.activeProfile?.id,
         )
     }
-    val visibleTabs = remember(mediaCapabilities, downloadRecords, activeScopeLocalBytes) {
+    val liveTvEnabled = app.grainwave.livetv.phone.rememberLiveTvEnabled() // GRAINWAVE-SEAM: live tv
+    val visibleTabs = remember(mediaCapabilities, downloadRecords, activeScopeLocalBytes, liveTvEnabled) {
         val hasAnyDownload = shouldShowDownloadsTab(
             serverRecordCount = downloadRecords.size,
             activeScopeLocalBytes = activeScopeLocalBytes,
@@ -347,6 +348,7 @@ fun MainScreen(
         visibleMobileTabs(
             capabilities = mediaCapabilities,
             showDownloads = hasAnyDownload,
+            liveTvEnabled = liveTvEnabled, // GRAINWAVE-SEAM: live tv
         )
     }
 
@@ -757,6 +759,8 @@ fun MainScreen(
                             contentTopPadding = tabContentTop,
                         )
                     }
+                    // GRAINWAVE-SEAM: live tv
+                    Tab.LiveTv -> app.grainwave.livetv.phone.LiveTvPhoneRoot()
                 }
             }
 

@@ -75,8 +75,8 @@
     <string name="accounts_remove_title">Retirer %1$s ?</string>
     <string name="accounts_rename">Renommer</string>
     <string name="accounts_title">Comptes</string>
-    <string name="android_settings_appLanguageFooter">La langue des menus et boutons de Silo pour ce profil, sur tous les appareils. Les langues de l’audio, des sous-titres et des métadonnées sont des paramètres distincts.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">La langue des menus et boutons de Grainwave pour ce profil, sur tous les appareils. Les langues de l’audio, des sous-titres et des métadonnées sont des paramètres distincts.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Fermer</string>
     <string name="audiobook_about_title">À propos</string>
     <string name="audiobook_bookmarks_add">Ajouter un signet ici</string>
@@ -823,14 +823,14 @@
     <string name="diagnostics_availability_storageUnavailableDetail">Les rapports locaux restent sur cet appareil.</string>
     <string name="diagnostics_capture_cancel">Annuler la capture</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">Les rapports incluent la version et le build de l’application Silo, la version d’Android, le modèle de l’appareil, les détails du plantage et les journaux de diagnostic que vous examinez. Un identifiant d’installation pseudonyme n’est lié à aucun compte de votre serveur auto-hébergé. Le nom d’utilisateur, l’adresse e-mail, le profil, l’adresse du serveur et les identifiants de session de lecture sont omis. Les rapports ne sont jamais envoyés automatiquement et peuvent être conservés jusqu’à %1$d jour.</item>
-        <item quantity="many">Les rapports incluent la version et le build de l’application Silo, la version d’Android, le modèle de l’appareil, les détails du plantage et les journaux de diagnostic que vous examinez. Un identifiant d’installation pseudonyme n’est lié à aucun compte de votre serveur auto-hébergé. Le nom d’utilisateur, l’adresse e-mail, le profil, l’adresse du serveur et les identifiants de session de lecture sont omis. Les rapports ne sont jamais envoyés automatiquement et peuvent être conservés jusqu’à %1$d de jours.</item>
-        <item quantity="other">Les rapports incluent la version et le build de l’application Silo, la version d’Android, le modèle de l’appareil, les détails du plantage et les journaux de diagnostic que vous examinez. Un identifiant d’installation pseudonyme n’est lié à aucun compte de votre serveur auto-hébergé. Le nom d’utilisateur, l’adresse e-mail, le profil, l’adresse du serveur et les identifiants de session de lecture sont omis. Les rapports ne sont jamais envoyés automatiquement et peuvent être conservés jusqu’à %1$d jours.</item>
+        <item quantity="one">Les rapports incluent la version et le build de l’application Grainwave, la version d’Android, le modèle de l’appareil, les détails du plantage et les journaux de diagnostic que vous examinez. Un identifiant d’installation pseudonyme n’est lié à aucun compte de votre serveur auto-hébergé. Le nom d’utilisateur, l’adresse e-mail, le profil, l’adresse du serveur et les identifiants de session de lecture sont omis. Les rapports ne sont jamais envoyés automatiquement et peuvent être conservés jusqu’à %1$d jour.</item>
+        <item quantity="many">Les rapports incluent la version et le build de l’application Grainwave, la version d’Android, le modèle de l’appareil, les détails du plantage et les journaux de diagnostic que vous examinez. Un identifiant d’installation pseudonyme n’est lié à aucun compte de votre serveur auto-hébergé. Le nom d’utilisateur, l’adresse e-mail, le profil, l’adresse du serveur et les identifiants de session de lecture sont omis. Les rapports ne sont jamais envoyés automatiquement et peuvent être conservés jusqu’à %1$d de jours.</item>
+        <item quantity="other">Les rapports incluent la version et le build de l’application Grainwave, la version d’Android, le modèle de l’appareil, les détails du plantage et les journaux de diagnostic que vous examinez. Un identifiant d’installation pseudonyme n’est lié à aucun compte de votre serveur auto-hébergé. Le nom d’utilisateur, l’adresse e-mail, le profil, l’adresse du serveur et les identifiants de session de lecture sont omis. Les rapports ne sont jamais envoyés automatiquement et peuvent être conservés jusqu’à %1$d jours.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">Les rapports incluent la version et le build de l’application Silo, la version d’Android, le modèle de l’appareil, les détails du plantage et les journaux de diagnostic que vous examinez. Un identifiant d’installation pseudonyme n’est lié à aucun compte de votre serveur auto-hébergé. Le nom d’utilisateur, l’adresse e-mail, le profil, l’adresse du serveur et les identifiants de session de lecture sont omis. Les rapports ne sont jamais envoyés automatiquement et peuvent être conservés jusqu’à %1$d jour. Politique complète : %2$s</item>
-        <item quantity="many">Les rapports incluent la version et le build de l’application Silo, la version d’Android, le modèle de l’appareil, les détails du plantage et les journaux de diagnostic que vous examinez. Un identifiant d’installation pseudonyme n’est lié à aucun compte de votre serveur auto-hébergé. Le nom d’utilisateur, l’adresse e-mail, le profil, l’adresse du serveur et les identifiants de session de lecture sont omis. Les rapports ne sont jamais envoyés automatiquement et peuvent être conservés jusqu’à %1$d de jours. Politique complète : %2$s</item>
-        <item quantity="other">Les rapports incluent la version et le build de l’application Silo, la version d’Android, le modèle de l’appareil, les détails du plantage et les journaux de diagnostic que vous examinez. Un identifiant d’installation pseudonyme n’est lié à aucun compte de votre serveur auto-hébergé. Le nom d’utilisateur, l’adresse e-mail, le profil, l’adresse du serveur et les identifiants de session de lecture sont omis. Les rapports ne sont jamais envoyés automatiquement et peuvent être conservés jusqu’à %1$d jours. Politique complète : %2$s</item>
+        <item quantity="one">Les rapports incluent la version et le build de l’application Grainwave, la version d’Android, le modèle de l’appareil, les détails du plantage et les journaux de diagnostic que vous examinez. Un identifiant d’installation pseudonyme n’est lié à aucun compte de votre serveur auto-hébergé. Le nom d’utilisateur, l’adresse e-mail, le profil, l’adresse du serveur et les identifiants de session de lecture sont omis. Les rapports ne sont jamais envoyés automatiquement et peuvent être conservés jusqu’à %1$d jour. Politique complète : %2$s</item>
+        <item quantity="many">Les rapports incluent la version et le build de l’application Grainwave, la version d’Android, le modèle de l’appareil, les détails du plantage et les journaux de diagnostic que vous examinez. Un identifiant d’installation pseudonyme n’est lié à aucun compte de votre serveur auto-hébergé. Le nom d’utilisateur, l’adresse e-mail, le profil, l’adresse du serveur et les identifiants de session de lecture sont omis. Les rapports ne sont jamais envoyés automatiquement et peuvent être conservés jusqu’à %1$d de jours. Politique complète : %2$s</item>
+        <item quantity="other">Les rapports incluent la version et le build de l’application Grainwave, la version d’Android, le modèle de l’appareil, les détails du plantage et les journaux de diagnostic que vous examinez. Un identifiant d’installation pseudonyme n’est lié à aucun compte de votre serveur auto-hébergé. Le nom d’utilisateur, l’adresse e-mail, le profil, l’adresse du serveur et les identifiants de session de lecture sont omis. Les rapports ne sont jamais envoyés automatiquement et peuvent être conservés jusqu’à %1$d jours. Politique complète : %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">Capture en cours. Reproduisez le problème, puis arrêtez-la pour examiner le rapport.</string>
     <string name="diagnostics_capture_selfHostedFooter">Le consentement aux rapports de plantage est lié à ce compte serveur. La journalisation de débogage est un paramètre propre à cet appareil.</string>
@@ -851,7 +851,7 @@
     <string name="diagnostics_privacyPolicy_scan">Scannez ce code avec votre téléphone ou saisissez l’adresse ci-dessous pour lire la politique complète.</string>
     <string name="diagnostics_privacyPolicy_title">Politique de confidentialité</string>
     <string name="diagnostics_prompt_dontSend">Ne pas envoyer</string>
-    <string name="diagnostics_prompt_privacyNotice">Le rapport inclut la version et le build de l’application Silo, la version d’Android, le modèle de l’appareil, les détails du plantage et les journaux de diagnostic. Son identifiant pseudonyme n’est lié à aucun compte de votre serveur auto-hébergé. Le nom d’utilisateur, l’adresse e-mail, le profil, l’adresse du serveur et les identifiants de session de lecture sont omis. Il n’est jamais envoyé automatiquement et peut être conservé jusqu’à 30 jours.</string>
+    <string name="diagnostics_prompt_privacyNotice">Le rapport inclut la version et le build de l’application Grainwave, la version d’Android, le modèle de l’appareil, les détails du plantage et les journaux de diagnostic. Son identifiant pseudonyme n’est lié à aucun compte de votre serveur auto-hébergé. Le nom d’utilisateur, l’adresse e-mail, le profil, l’adresse du serveur et les identifiants de session de lecture sont omis. Il n’est jamais envoyé automatiquement et peut être conservé jusqu’à 30 jours.</string>
     <string name="diagnostics_prompt_ready_crash">Un rapport de plantage est prêt. Examinez-le avant de décider de l’envoyer ou non.</string>
     <string name="diagnostics_prompt_ready_manual">Un rapport manuel est prêt. Examinez-le avant de décider de l’envoyer ou non.</string>
     <string name="diagnostics_prompt_ready_notResponding">Un rapport de blocage est prêt. Examinez-le avant de décider de l’envoyer ou non.</string>
@@ -862,7 +862,7 @@
         <item quantity="other">%1$d rapports de diagnostic sont prêts. Examinez-les avant de décider de les envoyer ou non.</item>
     </plurals>
     <string name="diagnostics_prompt_review">Examiner</string>
-    <string name="diagnostics_prompt_title">Silo a rencontré un problème</string>
+    <string name="diagnostics_prompt_title">Grainwave a rencontré un problème</string>
     <string name="diagnostics_report_accountScoped">Lié au compte</string>
     <string name="diagnostics_report_archiveEntries">Fichiers de l’archive</string>
     <string name="diagnostics_report_archiveEntriesHeader">FICHIERS DE L’ARCHIVE</string>
@@ -1578,7 +1578,7 @@
     <string name="notifications_age_hours">%1$d h</string>
     <string name="notifications_age_minutes">%1$d min</string>
     <string name="notifications_age_now">à l’instant</string>
-    <string name="notifications_channel_description">Alertes de notifications privées de Silo</string>
+    <string name="notifications_channel_description">Alertes de notifications privées de Grainwave</string>
     <string name="notifications_channel_name">Notifications</string>
     <string name="notifications_error_catchUpIncomplete">La récupération des notifications est incomplète. Réessayez pour continuer.</string>
     <string name="notifications_error_checkpoint">La récupération des notifications n’a pas pu enregistrer sa progression. Réessayez pour continuer.</string>
@@ -1594,10 +1594,10 @@
     <string name="notifications_inbox_markAllRead">Tout marquer comme lu</string>
     <string name="notifications_inbox_title">Notifications</string>
     <string name="notifications_inbox_tvTitle">Votre boîte de réception</string>
-    <string name="notifications_push_episodeBody">Ouvrez Silo pour regarder.</string>
-    <string name="notifications_push_genericBody">Ouvrez Silo pour consulter vos notifications.</string>
-    <string name="notifications_push_genericTitle">Notification Silo</string>
-    <string name="notifications_push_otherBody">Ouvrez Silo pour l’afficher.</string>
+    <string name="notifications_push_episodeBody">Ouvrez Grainwave pour regarder.</string>
+    <string name="notifications_push_genericBody">Ouvrez Grainwave pour consulter vos notifications.</string>
+    <string name="notifications_push_genericTitle">Notification Grainwave</string>
+    <string name="notifications_push_otherBody">Ouvrez Grainwave pour l’afficher.</string>
     <string name="notifications_push_requestBody">Le titre que vous avez demandé est disponible.</string>
     <string name="notifications_push_watchlistBody">De votre liste à voir.</string>
     <string name="notifications_type_generic">Notification</string>
@@ -2125,7 +2125,7 @@
     <string name="player_subtitleSync_actionNote">Cale le minutage sur l’audio pour toutes les personnes qui regardent.</string>
     <string name="player_subtitleSync_actionNoteExternal">Cale le minutage sur l’audio pour tout le monde. Le fichier lui-même n’est pas modifié.</string>
     <string name="player_subtitleSync_failureGeneric">Échec de la synchronisation. Réessayez.</string>
-    <string name="player_subtitleSync_failureNoAudio">Cette vidéo ne contient aucun audio lisible par Silo.</string>
+    <string name="player_subtitleSync_failureNoAudio">Cette vidéo ne contient aucun audio lisible par Grainwave.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">Le sous-titre a changé pendant la synchronisation. Réessayez.</string>
     <string name="player_subtitleSync_failureUnavailable">Le serveur est occupé. Réessayez dans quelques minutes.</string>
     <string name="player_subtitleSync_forbiddenServer">Ce serveur ne permet pas de modifier le minutage des sous-titres.</string>
@@ -2386,7 +2386,7 @@
     <string name="profiles_manage">Gérer</string>
     <string name="profiles_pinProtected">Protégé par PIN</string>
     <string name="profiles_quality_auto">Automatique</string>
-    <string name="profiles_rememberOffer_body">Silo peut passer l’écran « Qui regarde ? » et ouvrir ce profil au démarrage sur cette TV. Vous pourrez modifier ce choix plus tard dans Paramètres &gt; Général &gt; Sélection du profil.</string>
+    <string name="profiles_rememberOffer_body">Grainwave peut passer l’écran « Qui regarde ? » et ouvrir ce profil au démarrage sur cette TV. Vous pourrez modifier ce choix plus tard dans Paramètres &gt; Général &gt; Sélection du profil.</string>
     <string name="profiles_signedInAs">Compte connecté : %1$s</string>
     <string name="profiles_subtitleMode_always">Toujours</string>
     <string name="profiles_subtitleMode_default">Par défaut</string>
@@ -2478,7 +2478,7 @@
     <string name="reader_sync_settingsLoadFailed">Les paramètres de lecture sont locaux. Impossible de charger les paramètres du serveur.</string>
     <string name="reader_sync_settingsNotLoaded">Les paramètres de lecture sont locaux. Rouvrez la liseuse pour charger les paramètres du serveur.</string>
     <string name="reader_sync_settingsSavedLocally">Les paramètres de lecture sont enregistrés localement. Rouvrez la liseuse avant de réessayer la synchronisation avec le serveur.</string>
-    <string name="remote_battery_message">Autorisez Silo à fonctionner sans restrictions de batterie pour que la télécommande reste connectée lorsque vous quittez l’app. Dans Optimisation de la batterie, choisissez Silo et sélectionnez Non optimisée.</string>
+    <string name="remote_battery_message">Autorisez Grainwave à fonctionner sans restrictions de batterie pour que la télécommande reste connectée lorsque vous quittez l’app. Dans Optimisation de la batterie, choisissez Grainwave et sélectionnez Non optimisée.</string>
     <string name="remote_battery_notNow">Plus tard</string>
     <string name="remote_battery_settings">Paramètres de la batterie</string>
     <string name="remote_battery_title">Garder la télécommande connectée</string>
@@ -2665,7 +2665,7 @@
     <string name="search_filter_series">Séries</string>
     <string name="search_filter_video">Vidéo</string>
     <string name="search_filterSelected">%1$s, sélectionné</string>
-    <string name="search_initial">Rechercher dans Silo</string>
+    <string name="search_initial">Rechercher dans Grainwave</string>
     <string name="search_initialBodyPhone">Trouvez des films, des séries, des livres, de l’audio et des personnes.</string>
     <string name="search_initialBodyVoice">Trouvez des films, des séries, des livres, de l’audio et des personnes. Touchez le micro pour rechercher par la voix.</string>
     <string name="search_library">Rechercher dans votre bibliothèque</string>
@@ -2704,10 +2704,10 @@
     <string name="search_updateFailed">Impossible de mettre à jour les résultats</string>
     <string name="search_voice">Rechercher par la voix</string>
     <string name="search_voiceDialogTitleTv">Recherche vocale</string>
-    <string name="search_voiceMicPermissionTv">Autorisez l’accès au micro pour Silo dans les Paramètres pour utiliser la recherche vocale.</string>
+    <string name="search_voiceMicPermissionTv">Autorisez l’accès au micro pour Grainwave dans les Paramètres pour utiliser la recherche vocale.</string>
     <string name="search_voiceNetworkErrorTv">Impossible de se connecter à la recherche vocale. Vérifiez votre connexion et réessayez.</string>
     <string name="search_voiceNoMatchTv">Aucun titre entendu. Fermez et réessayez.</string>
-    <string name="search_voicePrompt">Rechercher dans Silo</string>
+    <string name="search_voicePrompt">Rechercher dans Grainwave</string>
     <string name="search_voicePromptTv">Dites un titre</string>
     <string name="search_voiceServiceMicDeniedTv">Le service vocal n’a pas pu accéder au micro. Vérifiez l’accès au micro dans les paramètres de l’appareil et réessayez.</string>
     <string name="search_voiceStartFailedTv">Impossible de lancer la recherche vocale. Fermez et réessayez.</string>
@@ -2721,7 +2721,7 @@
     </plurals>
     <string name="servers_accounts_blurb">Les serveurs et les comptes qui y sont connectés sur cette TV.</string>
     <string name="servers_accounts_footer">Se déconnecter d’un compte le retire de cette TV avec ses paramètres. Son serveur reste enregistré.</string>
-    <string name="servers_remove_failedToast">Silo n’a pas pu retirer le serveur enregistré. Réessayez.</string>
+    <string name="servers_remove_failedToast">Grainwave n’a pas pu retirer le serveur enregistré. Réessayez.</string>
     <string name="servers_remove_optionDetail">Déconnecte tous les comptes de ce serveur et le retire de cette TV.</string>
     <string name="servers_rename_message">Remplacez le nom fourni par le serveur par un libellé propre à cet appareil.</string>
     <string name="servers_rename_name">Nom</string>
@@ -2755,7 +2755,7 @@
     <string name="settings_blurb_subtitles">Langue, comportement et apparence à l’écran.</string>
     <string name="settings_bufferingQuality_always">Automatiquement</string>
     <string name="settings_bufferingQuality_ask">Demander d’abord</string>
-    <string name="settings_bufferingQuality_description">Ce que fait Silo en qualité Auto quand la lecture se met sans cesse en mémoire tampon. Silo demande toujours avant de baisser une qualité que vous avez choisie.</string>
+    <string name="settings_bufferingQuality_description">Ce que fait Grainwave en qualité Auto quand la lecture se met sans cesse en mémoire tampon. Grainwave demande toujours avant de baisser une qualité que vous avez choisie.</string>
     <string name="settings_bufferingQuality_never">Jamais</string>
     <string name="settings_bufferingQuality_title">Baisser la qualité en cas de mise en mémoire tampon</string>
     <string name="settings_cards_footer">La taille des affiches se synchronise avec les autres TV de ce profil, sauf si Cet appareil uniquement est activé.</string>
@@ -2845,7 +2845,7 @@
     <string name="settings_downloads_title">Téléchargements</string>
     <string name="settings_downloads_used">Utilisé</string>
     <string name="settings_downloads_wifiOnly">Télécharger en Wi-Fi uniquement</string>
-    <string name="settings_episodes_footer">Reculer à la reprise revient un peu en arrière quand vous reprenez un titre en partie regardé. Vérification de visionnage définit combien d’épisodes sont lus d’affilée avant que Silo vous demande si vous regardez toujours.</string>
+    <string name="settings_episodes_footer">Reculer à la reprise revient un peu en arrière quand vous reprenez un titre en partie regardé. Vérification de visionnage définit combien d’épisodes sont lus d’affilée avant que Grainwave vous demande si vous regardez toujours.</string>
     <string name="settings_experimental_showAudiobooks">Afficher les livres audio</string>
     <string name="settings_experimental_title">Expérimental</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2893,7 +2893,7 @@
     <string name="settings_nextUp_title">Afficher Prochains épisodes</string>
     <string name="settings_noLimit">Aucune limite</string>
     <string name="settings_notifications_inApp">Notifications dans l’application</string>
-    <string name="settings_notifications_inAppFooter">Afficher des alertes dans Silo à l’arrivée de nouvelles sorties.</string>
+    <string name="settings_notifications_inAppFooter">Afficher des alertes dans Grainwave à l’arrivée de nouvelles sorties.</string>
     <string name="settings_notifications_nextUpFooter">L’option Prochains épisodes vous avertit quand un nouvel épisode devient le prochain à regarder dans une série que vous suivez. Les titres que vous avez demandés ou ajoutés à votre liste à voir vous envoient une notification à leur arrivée.</string>
     <string name="settings_notifications_title">Notifications</string>
     <string name="settings_notifications_topics">M’avertir pour</string>
@@ -2914,15 +2914,15 @@
     <string name="settings_playback_pictureInPicture">Image dans l’image</string>
     <string name="settings_profile">Changer de profil</string>
     <string name="settings_profileLaunch_afterOneHour">Après 1 heure</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Afficher « Qui regarde ? » lorsque vous avez quitté Silo depuis 1 heure.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Afficher « Qui regarde ? » lorsque vous avez quitté Grainwave depuis 1 heure.</string>
     <string name="settings_profileLaunch_afterTwelveHours">Après 12 heures</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Afficher « Qui regarde ? » lorsque vous avez quitté Silo depuis 12 heures.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Afficher « Qui regarde ? » lorsque vous avez quitté Grainwave depuis 12 heures.</string>
     <string name="settings_profileLaunch_askEveryLaunch">Chaque fois</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Afficher « Qui regarde ? » chaque fois que vous revenez dans Silo.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Afficher « Qui regarde ? » chaque fois que vous revenez dans Grainwave.</string>
     <string name="settings_profileLaunch_automatic">Automatique</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">Utiliser le dernier profil sélectionné sur cet appareil Android TV. Un profil protégé peut se rouvrir sans demander son PIN.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">Utiliser le dernier profil sélectionné sur cet appareil. Un profil protégé peut se rouvrir sans demander son PIN.</string>
-    <string name="settings_profileSelection_footer">Choisissez quand Silo demande qui regarde. Ce choix ne s’applique qu’à cet appareil.</string>
+    <string name="settings_profileSelection_footer">Choisissez quand Grainwave demande qui regarde. Ce choix ne s’applique qu’à cet appareil.</string>
     <string name="settings_profileSettings_confirmMessage">Cela supprime les paramètres modifiés sur cet appareil. Les paramètres propres à cet appareil reprennent leurs valeurs par défaut.</string>
     <string name="settings_profileSettings_confirmTitle">Utiliser les paramètres de votre profil sur cet appareil ?</string>
     <string name="settings_profileSettings_footer">Rétablit les paramètres de lecture de votre profil sur cet appareil. Les paramètres propres à cet appareil reprennent leurs valeurs par défaut.</string>
@@ -3070,7 +3070,7 @@
     <string name="settings_spoilers_saveFailed">Impossible d’enregistrer les paramètres anti-spoilers : %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">Impossible d’enregistrer le paramètre.</string>
     <string name="settings_stillWatching_title">Demande de confirmation de visionnage</string>
-    <string name="settings_streaming_footer">%1$s Forcer le passthrough HDR permet la lecture HDR lorsque cette TV n’en signale pas la prise en charge. Cette option ne force pas la sortie HDMI en HDR ; Android peut quand même convertir l’image en SDR. Activez-la uniquement si vous avez vérifié que votre TV prend en charge le format de la source. Les formats non pris en charge peuvent produire un écran noir ou des couleurs incorrectes. Vraies bandes noires empêche Silo de dessiner les bandes autour de l’image pendant la lecture. Essayez cette option si elles paraissent grises en HDR ou en Dolby Vision, et désactivez-la si elles s’éclaircissent ou affichent une fine ligne.</string>
+    <string name="settings_streaming_footer">%1$s Forcer le passthrough HDR permet la lecture HDR lorsque cette TV n’en signale pas la prise en charge. Cette option ne force pas la sortie HDMI en HDR ; Android peut quand même convertir l’image en SDR. Activez-la uniquement si vous avez vérifié que votre TV prend en charge le format de la source. Les formats non pris en charge peuvent produire un écran noir ou des couleurs incorrectes. Vraies bandes noires empêche Grainwave de dessiner les bandes autour de l’image pendant la lecture. Essayez cette option si elles paraissent grises en HDR ou en Dolby Vision, et désactivez-la si elles s’éclaircissent ou affichent une fine ligne.</string>
     <string name="settings_subtitles">Sous-titres</string>
     <string name="settings_subtitles_appearance">Apparence</string>
     <string name="settings_subtitles_appearance_followsDevice">Les sous-titres suivent le style de sous-titres de cet appareil défini dans les paramètres d’accessibilité d’Android.</string>
@@ -3160,7 +3160,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">Flouter les images des épisodes non vus</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">Masque la description d’un épisode jusqu’à ce que vous commenciez à le regarder.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Masquer les descriptions des épisodes non vus</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Langue de repli que Silo privilégie pour les titres, les descriptions et les visuels.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Langue de repli que Grainwave privilégie pour les titres, les descriptions et les visuels.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Langue des métadonnées</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">Valeur par défaut de la bibliothèque</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Langue des métadonnées préférée pour les éléments dans certaines langues originales.</string>
@@ -3187,7 +3187,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Raccourcis de navigation</string>
     <string name="settingsManifest_nav_show_audiobooks_description">Affiche la section Livres audio dans la navigation.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Afficher les livres audio</string>
-    <string name="settingsManifest_playback_audio_language_description">Choisissez la langue parlée que Silo doit privilégier en premier.</string>
+    <string name="settingsManifest_playback_audio_language_description">Choisissez la langue parlée que Grainwave doit privilégier en premier.</string>
     <string name="settingsManifest_playback_audio_language_label">Langue audio préférée</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Aucune préférence</string>
     <string name="settingsManifest_playback_auto_play_next_description">Passe automatiquement à l’épisode suivant.</string>
@@ -3196,11 +3196,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Aperçu de l’épisode suivant</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">Passe automatiquement le générique de fin quand c’est possible.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Passer automatiquement le générique</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Passe automatiquement les intros quand Silo peut les détecter.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Passe automatiquement les intros quand Grainwave peut les détecter.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Passer automatiquement les intros</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Passe automatiquement les récapitulatifs « Précédemment dans… » quand Silo peut les détecter.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Passe automatiquement les récapitulatifs « Précédemment dans… » quand Grainwave peut les détecter.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Passer automatiquement les récaps</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Ce que fait Silo en qualité Auto quand la lecture se met sans cesse en mémoire tampon. Silo demande toujours avant de baisser une qualité que vous avez choisie.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Ce que fait Grainwave en qualité Auto quand la lecture se met sans cesse en mémoire tampon. Grainwave demande toujours avant de baisser une qualité que vous avez choisie.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Baisser la qualité en cas de mise en mémoire tampon</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Automatiquement</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Demander d’abord</string>
@@ -3214,16 +3214,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Automatique</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Ce que fait Silo au début d’une intro : ne rien faire, proposer un bouton « Passer l’intro », ou la passer et proposer d’annuler.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Ce que fait Grainwave au début d’une intro : ne rien faire, proposer un bouton « Passer l’intro », ou la passer et proposer d’annuler.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Passer les intros</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Passer automatiquement</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Proposer de passer</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Jamais</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Limite la bande passante que la lecture peut utiliser. Sans limite, Silo choisit selon la résolution sélectionnée.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Limite la bande passante que la lecture peut utiliser. Sans limite, Grainwave choisit selon la résolution sélectionnée.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Débit maximal</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">Combien de temps avant la fin d’un épisode l’invite de l’épisode suivant apparaît.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Invite de l’épisode suivant</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Choisissez la qualité que Silo doit privilégier.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Choisissez la qualité que Grainwave doit privilégier.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Qualité préférée</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3239,10 +3239,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">Afficher la source du marqueur</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">La façon dont les sous-titres sont affichés pendant la lecture.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Apparence des sous-titres</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Choisissez la langue de sous-titres que Silo doit privilégier en premier.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Choisissez la langue de sous-titres que Grainwave doit privilégier en premier.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Langue de sous-titres préférée</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Aucune</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Quand Silo doit activer les sous-titres.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Quand Grainwave doit activer les sous-titres.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Sous-titres</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Toujours activé</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Automatique</string>
@@ -3279,7 +3279,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Orientation de l’écran</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Paysage</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Rotation libre</string>
-    <string name="settingsManifest_player_passout_threshold_description">Nombre d’épisodes lus automatiquement avant que Silo vous demande si vous regardez toujours. Avec 0, Silo ne demande jamais.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Nombre d’épisodes lus automatiquement avant que Grainwave vous demande si vous regardez toujours. Avec 0, Grainwave ne demande jamais.</string>
     <string name="settingsManifest_player_passout_threshold_label">Question « Vous regardez toujours ? »</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">Poursuivre la lecture dans une fenêtre flottante lorsque vous quittez le lecteur.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Image dans l’image</string>
@@ -3323,7 +3323,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Tout</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Livres audio</string>
     <string name="settingsManifest_search_media_scope_option_video">Films et séries</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Utiliser le style de sous-titres du système d’exploitation au lieu de celui de Silo.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Utiliser le style de sous-titres du système d’exploitation au lieu de celui de Grainwave.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Utiliser les paramètres de sous-titres de l’appareil</string>
     <string name="settingsManifest_ui_app_language_description">Langue des menus, boutons et messages de l’application. Distincte des langues de l’audio, des sous-titres et des métadonnées.</string>
     <string name="settingsManifest_ui_app_language_label">Langue de l’application</string>
@@ -3375,7 +3375,7 @@
     <string name="settingsManifest_ui_text_weight_label">Épaisseur du texte</string>
     <string name="settingsManifest_ui_text_weight_option_default">Par défaut</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Plus gras</string>
-    <string name="settingsManifest_ui_theme_description">Thème de couleurs de l’interface Silo.</string>
+    <string name="settingsManifest_ui_theme_description">Thème de couleurs de l’interface Grainwave.</string>
     <string name="settingsManifest_ui_theme_label">Thème</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3434,7 +3434,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">Étape %1$s : %2$s</string>
     <string name="setup_step_finish">Terminez sur votre téléphone</string>
-    <string name="setup_step_open">Ouvrez Silo sur votre téléphone</string>
+    <string name="setup_step_open">Ouvrez Grainwave sur votre téléphone</string>
     <string name="shell_card_boxSet">Saga</string>
     <string name="shell_card_markFailedRetry">Réessayez.</string>
     <string name="shell_card_markUnwatchedFailed">Impossible de marquer comme non vu. %1$s</string>
@@ -3463,12 +3463,12 @@
     <string name="shell_membership_checkStatus">Vérifier l’état</string>
     <string name="shell_membership_legacy_dismiss">Fermer l’avis</string>
     <string name="shell_membership_legacy_message">Des modifications de favoris non envoyées auparavant ont été conservées. Vérifiez vos favoris actuels avant de faire un nouveau choix.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Silo n’a pas pu confirmer auprès du serveur l’ajout de ce titre à vos favoris, il n’apparaît donc pas comme enregistré.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo n’a pas pu confirmer auprès du serveur l’ajout de ce titre à votre liste à voir, il n’apparaît donc pas comme enregistré.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave n’a pas pu confirmer auprès du serveur l’ajout de ce titre à vos favoris, il n’apparaît donc pas comme enregistré.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave n’a pas pu confirmer auprès du serveur l’ajout de ce titre à votre liste à voir, il n’apparaît donc pas comme enregistré.</string>
     <string name="shell_membership_notConfirmed_checkLater">Vérifiez son état une fois la connexion rétablie.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo n’a pas pu confirmer auprès du serveur le retrait de ce titre de vos favoris, il n’apparaît donc pas comme enregistré.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo n’a pas pu confirmer auprès du serveur le retrait de ce titre de votre liste à voir, il n’apparaît donc pas comme enregistré.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave n’a pas pu confirmer auprès du serveur le retrait de ce titre de vos favoris, il n’apparaît donc pas comme enregistré.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave n’a pas pu confirmer auprès du serveur le retrait de ce titre de votre liste à voir, il n’apparaît donc pas comme enregistré.</string>
     <string name="shell_membership_notConfirmed_retryLater">Réessayez dans un instant.</string>
     <string name="shell_membership_notConfirmed_title">Modification non confirmée</string>
     <string name="shell_membership_notSaved_addFavorite">L’état du serveur ne correspond pas à votre modification, l’ajout de ce titre à vos favoris n’a donc pas été enregistré. Refaites votre choix si vous le souhaitez toujours.</string>
@@ -3551,7 +3551,7 @@
     <string name="signIn_passwordChange_temporary">Mot de passe temporaire</string>
     <string name="signIn_passwordChange_title">Choisissez un nouveau mot de passe</string>
     <string name="signIn_passwordChange_tryingAgain">Nouvelle tentative…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">Silo n’a pas pu vérifier si votre nouveau mot de passe a été enregistré. Réessayez dans un instant.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Grainwave n’a pas pu vérifier si votre nouveau mot de passe a été enregistré. Réessayez dans un instant.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">Mot de passe non confirmé</string>
     <string name="signIn_provider_accountChanged">Le compte ou le serveur a changé pendant la connexion. Réessayez.</string>
     <string name="signIn_provider_accountDisabled">Ce compte est désactivé.</string>
@@ -3741,7 +3741,7 @@
     <string name="tvPairing_workingDetail">Obtention du code de connexion de cette TV.</string>
     <string name="tvPairing_workingTitle">Connexion à\n%1$s</string>
     <string name="tvPairing_workingTitleAccount">Connexion de %1$s\nsur %2$s</string>
-    <string name="tvSetup_phoneDetail">Ouvrez Silo sur un téléphone ou une tablette connecté au même Wi‑Fi. Acceptez la carte de configuration et Silo transférera le serveur et le compte en toute sécurité.</string>
+    <string name="tvSetup_phoneDetail">Ouvrez Grainwave sur un téléphone ou une tablette connecté au même Wi‑Fi. Acceptez la carte de configuration et Grainwave transférera le serveur et le compte en toute sécurité.</string>
     <string name="tvSetup_phoneLooking">Recherche d’un téléphone ou d’une tablette…</string>
     <string name="tvSetup_phonePill">RECOMMANDÉ · UTILISEZ VOTRE TÉLÉPHONE</string>
     <string name="tvSetup_subtitle">Utilisez votre téléphone ou votre tablette, ou saisissez l’adresse du serveur avec la télécommande.</string>
@@ -3777,7 +3777,7 @@
     <string name="tvSignIn_form_hidePassword">Masquer le mot de passe</string>
     <string name="tvSignIn_form_passwordPlaceholder">Mot de passe</string>
     <string name="tvSignIn_form_phoneCard">Choisissez « Utiliser plutôt votre téléphone » pour scanner un code et approuver sur votre téléphone. Rien à saisir avec la télécommande.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Votre téléphone est connecté à Silo ? Ouvrez Silo sur le même Wi‑Fi et il pourra connecter cette TV pour vous.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Votre téléphone est connecté à Grainwave ? Ouvrez Grainwave sur le même Wi‑Fi et il pourra connecter cette TV pour vous.</string>
     <string name="tvSignIn_form_providerHint">Si vous vous connectez avec %1$s, utilisez plutôt votre téléphone.</string>
     <string name="tvSignIn_form_showPassword">Afficher le mot de passe</string>
     <string name="tvSignIn_form_submit">Se connecter</string>
@@ -3787,7 +3787,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Nom d’utilisateur</string>
     <string name="tvSignIn_lead">Scannez le code avec l’appareil photo de votre téléphone, ou accédez à %1$s et saisissez-le. Approuvez sur votre téléphone et cette TV se connecte d’elle-même.</string>
     <string name="tvSignIn_leadNoPage">Scannez le code avec l’appareil photo de votre téléphone, ou accédez à la page /activate de votre serveur et saisissez-le. Approuvez sur votre téléphone et cette TV se connecte d’elle-même.</string>
-    <string name="tvSignIn_nearbyHint">Vous avez Silo sur votre téléphone ? Ouvrez-le sur le même Wi‑Fi pour connecter cette TV.</string>
+    <string name="tvSignIn_nearbyHint">Vous avez Grainwave sur votre téléphone ? Ouvrez-le sur le même Wi‑Fi pour connecter cette TV.</string>
     <string name="tvSignIn_network_continueAs">Continuer en tant que %1$s</string>
     <string name="tvSignIn_network_continueWith">Continuer avec %1$s</string>
     <string name="tvSignIn_network_noCodeBody">Cette TV a joint %1$s via %2$s, qui sait à qui elle appartient.</string>
@@ -3799,16 +3799,16 @@
     <string name="tvSignIn_providerFallback">votre fournisseur de connexion</string>
     <string name="tvSignIn_qrDescription">QR code de connexion. Ou accédez à %1$s barre oblique activate et saisissez %2$s.</string>
     <string name="tvSignIn_server_httpsNote">Une connexion HTTPS sécurisée est tentée automatiquement.</string>
-    <string name="tvSignIn_server_phoneCard">Ouvrez Silo sur un téléphone ou une tablette connecté au même Wi‑Fi et touchez Configurer. L’app termine la configuration pour vous.</string>
+    <string name="tvSignIn_server_phoneCard">Ouvrez Grainwave sur un téléphone ou une tablette connecté au même Wi‑Fi et touchez Configurer. L’app termine la configuration pour vous.</string>
     <string name="tvSignIn_server_unreachableWithReason">Impossible de joindre le serveur : %1$s</string>
     <string name="tvSignIn_sessionExpired">Votre session sur %1$s a pris fin. Reconnectez-vous.</string>
     <string name="tvSignIn_setup_cardBody">Ce compte administre le serveur. Ajoutez d’autres comptes plus tard depuis l’administration web.</string>
     <string name="tvSignIn_setup_cardTitle">Le premier compte</string>
-    <string name="tvSignIn_signOut_localFailed">Silo n’a pas pu effacer la connexion enregistrée sur cet appareil. Essayez à nouveau de vous déconnecter.</string>
+    <string name="tvSignIn_signOut_localFailed">Grainwave n’a pas pu effacer la connexion enregistrée sur cet appareil. Essayez à nouveau de vous déconnecter.</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Impossible d’arrêter la lecture à distance. Essayez à nouveau de vous déconnecter.</string>
     <string name="tvSignIn_signOut_sessionChanged">La session active a changé. Essayez à nouveau de vous déconnecter.</string>
     <string name="tvSignIn_signup_body">Rejoignez ce serveur Silo avec votre invitation.</string>
-    <string name="tvSignIn_signup_phoneCard">Vous avez déjà un compte ? Ouvrez Silo sur un téléphone ou une tablette connecté au même Wi‑Fi et il pourra connecter cette TV pour vous.</string>
+    <string name="tvSignIn_signup_phoneCard">Vous avez déjà un compte ? Ouvrez Grainwave sur un téléphone ou une tablette connecté au même Wi‑Fi et il pourra connecter cette TV pour vous.</string>
     <string name="tvSignIn_signup_signInInstead">Se connecter plutôt</string>
     <string name="tvSignIn_status_couldntFinish">Impossible de terminer la connexion sur cette TV.</string>
     <string name="tvSignIn_status_denied">La connexion a été refusée.</string>

@@ -102,11 +102,13 @@ fun SiloLogo(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(
-            painter = painterResource(id = R.drawable.silo_wordmark),
-            contentDescription = "Silo", // i18n-ignore
+            // GRAINWAVE-SEAM: Replace Silo wordmark with Grainwave lockup
+            painter = painterResource(id = R.drawable.grainwave_wordmark),
+            // GRAINWAVE-SEAM: Use localized Grainwave app_name
+            contentDescription = stringResource(CommonR.string.app_name),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp),
+                .height(48.dp),
             contentScale = ContentScale.Fit,
         )
         Spacer(modifier = Modifier.height(4.dp))

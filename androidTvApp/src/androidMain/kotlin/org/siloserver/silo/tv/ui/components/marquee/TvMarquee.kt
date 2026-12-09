@@ -200,10 +200,12 @@ fun TvMarqueeScreen(
         Column(Modifier.fillMaxSize().padding(horizontal = 45.dp, vertical = 30.dp)) {
             Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
                 Image(
-                    painter = painterResource(R.drawable.silo_wordmark),
+                    // GRAINWAVE-SEAM: Replace Silo wordmark with Grainwave lockup
+                    painter = painterResource(R.drawable.grainwave_wordmark),
                     contentDescription = stringResource(CommonR.string.app_name),
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.width(75.dp),
+                    // GRAINWAVE-SEAM: Match Grainwave wordmark aspect
+                    modifier = Modifier.width(135.dp),
                 )
                 Spacer(Modifier.weight(1f))
                 accessory()

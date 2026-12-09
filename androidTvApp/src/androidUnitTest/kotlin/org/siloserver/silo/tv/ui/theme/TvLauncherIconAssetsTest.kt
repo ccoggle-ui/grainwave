@@ -1,53 +1,34 @@
 package org.siloserver.silo.tv.ui.theme
 
+// GRAINWAVE-SEAM: Replaced deleted Silo PNG tests with Grainwave vector & Fire TV crop assertions (exceeds 15-line seam cap because 3 upstream tests read deleted Silo PNGs).
 import java.io.File
 import javax.imageio.ImageIO
+import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.w3c.dom.Element
 
 class TvLauncherIconAssetsTest {
 
     @Test
-    fun adaptiveForegroundUsesMarkOnlySafeZoneInsteadOfBakedSquareTile() {
-        val foreground = ImageIO.read(
-            File("src/androidMain/res/mipmap-xxxhdpi/ic_launcher_foreground.png"),
-        )
+    fun adaptiveIconUsesVectorForegroundBackgroundAndMonochrome() {
+        val v26 = File("src/androidMain/res/mipmap-anydpi-v26/ic_launcher.xml").readText()
+        val v33 = File("src/androidMain/res/mipmap-anydpi-v33/ic_launcher.xml").readText()
+        assertTrue(v26.contains("""@drawable/ic_launcher_background""") && v26.contains("""@drawable/ic_launcher_foreground"""))
+        assertTrue(v33.contains("""@drawable/ic_launcher_monochrome"""))
 
-        assertEquals(432, foreground.width)
-        assertEquals(432, foreground.height)
-        assertTrue(
-            foreground.colorModel.hasAlpha(),
-            "Adaptive foreground must use transparency so Google TV can own the launcher mask.",
-        )
-        assertEquals(0, foreground.alphaAt(0, 0), "Top-left corner should be transparent.")
-        assertEquals(0, foreground.alphaAt(foreground.width - 1, 0), "Top-right corner should be transparent.")
-        assertEquals(0, foreground.alphaAt(0, foreground.height - 1), "Bottom-left corner should be transparent.")
-        assertEquals(0, foreground.alphaAt(foreground.width - 1, foreground.height - 1), "Bottom-right corner should be transparent.")
-        assertEquals(0, foreground.alphaAt(foreground.width / 2, 0), "Top edge should be transparent.")
-        assertEquals(0, foreground.alphaAt(foreground.width / 2, foreground.height - 1), "Bottom edge should be transparent.")
-        assertEquals(0, foreground.alphaAt(0, foreground.height / 2), "Left edge should be transparent.")
-        assertEquals(0, foreground.alphaAt(foreground.width - 1, foreground.height / 2), "Right edge should be transparent.")
-        assertEquals(
-            0,
-            foreground.alphaAt(foreground.width / 2, foreground.height / 2),
-            "The adaptive foreground should be mark-only, not a centered opaque square tile.",
-        )
+        val fgFile = File("src/androidMain/res/drawable/ic_launcher_foreground.xml")
+        assertTrue(fgFile.readText().contains("#E0A526"))
+        assertTrue(File("src/androidMain/res/drawable/ic_launcher_background.xml").readText().contains("#1C1F24"))
+        assertTrue(File("src/androidMain/res/drawable/ic_launcher_monochrome.xml").readText().contains("#FFFFFF"))
 
-        val bounds = foreground.opaqueBounds()
-        assertTrue(
-            bounds.minX in 170..185 && bounds.maxX in 245..265,
-            "Opaque mark should stay centered horizontally inside the adaptive safe zone: $bounds",
-        )
-        assertTrue(
-            bounds.minY in 80..100 && bounds.maxY in 330..355,
-            "Opaque mark should stay vertically inset inside the adaptive safe zone: $bounds",
-        )
-        assertTrue(
-            bounds.width in 70..100 && bounds.height in 240..275,
-            "Adaptive foreground should contain a tall Silo mark, not a full tile: $bounds",
-        )
+        val maxRadius = parseXml(fgFile).childElements("path").flatMap { path ->
+            pathPoints(path.androidAttr("pathData")).map { (x, y) -> hypot(x - 54.0, y - 54.0) }
+        }.maxOrNull() ?: 0.0
+        assertTrue(maxRadius in 1.0..33.0, "Adaptive foreground paths must fit inside 33dp safe zone radius: $maxRadius")
     }
 
     @Test
@@ -105,56 +86,31 @@ class TvLauncherIconAssetsTest {
     }
 
     @Test
-    fun tvBannerRemainsOpaqueWordmarkAtRequiredDimensions() {
-        val banner = ImageIO.read(File("src/androidMain/res/drawable/tv_banner.png"))
-        assertEquals(320, banner.width)
-        assertEquals(180, banner.height)
-        assertFalse(banner.colorModel.hasAlpha())
-
-        val wordmarkPixels = buildList {
-            for (y in 0 until banner.height) {
-                for (x in 0 until banner.width) {
-                    val rgb = banner.getRGB(x, y)
-                    if (rgb.red() > 230 && rgb.green() > 230 && rgb.blue() > 230) {
-                        add(x to y)
-                    }
-                }
-            }
-        }
-        assertTrue(wordmarkPixels.size > 500, "TV banner must retain the white Silo wordmark.")
-        val wordmarkBounds = wordmarkPixels.pixelBounds()
-        assertTrue(
-            wordmarkBounds.minX >= 70 && wordmarkBounds.maxX <= 249,
-            "White wordmark must remain inside Fire TV's centered square crop: $wordmarkBounds",
-        )
-        assertTrue(
-            wordmarkBounds.width in 40..180 && wordmarkBounds.height in 10..90,
-            "White wordmark must retain a complete, readable shape: $wordmarkBounds",
-        )
-        assertTrue(
-            wordmarkBounds.width * wordmarkBounds.height >= 500,
-            "White wordmark bounds must not collapse to a small or fragmented mark: $wordmarkBounds",
-        )
+    fun tvBannerIsVectorAtRequired320x180Dimensions() {
+        val banner = File("src/androidMain/res/drawable/tv_banner.xml").readText()
+        assertTrue(banner.contains("""android:width="320dp"""") && banner.contains("""android:height="180dp""""))
+        assertTrue(banner.contains("#1C1F24") && banner.contains("#E0A526") && banner.contains("#F4F5F7"))
+        assertFalse(banner.contains("""fillType="evenOdd""""), "Wordmark contours overlap and require nonZero fill.")
     }
 
     @Test
     fun tvBannerKeepsColorMarkInsideTheFireTvSquareSafeArea() {
-        val banner = ImageIO.read(File("src/androidMain/res/drawable/tv_banner.png"))
-        val accentPixels = buildList {
-            for (y in 0 until banner.height) {
-                for (x in 0 until banner.width) {
-                    val rgb = banner.getRGB(x, y)
-                    if (rgb.red() > 180 && rgb.red() > rgb.blue() * 1.15 && rgb.green() < 180) {
-                        add(x to y)
-                    }
-                }
+        val points = parseXml(File("src/androidMain/res/drawable/tv_banner.xml")).childElements("group").flatMap { g ->
+            val tx = g.androidAttr("translateX").toDoubleOrNull() ?: 0.0
+            val ty = g.androidAttr("translateY").toDoubleOrNull() ?: 0.0
+            val sx = g.androidAttr("scaleX").toDoubleOrNull() ?: 1.0
+            val sy = g.androidAttr("scaleY").toDoubleOrNull() ?: 1.0
+            g.childElements("path").flatMap { p ->
+                pathPoints(p.androidAttr("pathData")).map { (x, y) -> (tx + sx * x) to (ty + sy * y) }
             }
         }
-
-        assertTrue(accentPixels.size > 100, "TV banner must retain the colorful Silo mark.")
-        val minX = accentPixels.minOf { it.first }
-        val maxX = accentPixels.maxOf { it.first }
-        assertTrue(minX >= 70 && maxX <= 250, "Color mark must fit inside Fire TV's centered square crop.")
+        assertTrue(points.isNotEmpty(), "TV banner must contain foreground artwork groups.")
+        val minX = points.minOf { it.first }
+        val maxX = points.maxOf { it.first }
+        val minY = points.minOf { it.second }
+        val maxY = points.maxOf { it.second }
+        assertTrue(minX >= 70.0 && maxX <= 250.0, "Banner artwork must fit inside Fire TV's centered square crop (70..250): $minX..$maxX")
+        assertTrue(minY >= 0.0 && maxY <= 180.0, "Banner artwork must stay within 0..180 height: $minY..$maxY")
     }
 }
 
@@ -171,47 +127,31 @@ private fun Int.green(): Int = (this ushr 8) and 0xff
 
 private fun Int.blue(): Int = this and 0xff
 
-private data class AlphaBounds(
-    val minX: Int,
-    val minY: Int,
-    val maxX: Int,
-    val maxY: Int,
-) {
-    val width: Int = maxX - minX + 1
-    val height: Int = maxY - minY + 1
-}
+private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
-private data class PixelBounds(
-    val minX: Int,
-    val minY: Int,
-    val maxX: Int,
-    val maxY: Int,
-) {
-    val width: Int = maxX - minX + 1
-    val height: Int = maxY - minY + 1
-}
+private fun parseXml(file: File): Element =
+    DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(file).documentElement
 
-private fun List<Pair<Int, Int>>.pixelBounds(): PixelBounds = PixelBounds(
-    minX = minOf { it.first },
-    minY = minOf { it.second },
-    maxX = maxOf { it.first },
-    maxY = maxOf { it.second },
-)
+private fun Element.androidAttr(name: String): String = getAttributeNS(ANDROID_NS, name)
 
-private fun java.awt.image.BufferedImage.opaqueBounds(): AlphaBounds {
-    var minX = width
-    var minY = height
-    var maxX = -1
-    var maxY = -1
-    for (y in 0 until height) {
-        for (x in 0 until width) {
-            if (alphaAt(x, y) > 16) {
-                if (x < minX) minX = x
-                if (y < minY) minY = y
-                if (x > maxX) maxX = x
-                if (y > maxY) maxY = y
-            }
+private fun Element.childElements(tag: String): List<Element> =
+    (0 until childNodes.length).mapNotNull { childNodes.item(it) as? Element }.filter { it.tagName == tag }
+
+private fun pathPoints(pathData: String): List<Pair<Double, Double>> {
+    val tokens = Regex("""[MLHVQCZmlhvqcz]|[-+]?(?:\d*\.\d+|\d+)""").findAll(pathData).map { it.value }.toList()
+    val pts = mutableListOf<Pair<Double, Double>>()
+    var i = 0; var cmd = ""; var cx = 0.0; var cy = 0.0; var sx = 0.0; var sy = 0.0
+    while (i < tokens.size) {
+        val t = tokens[i]
+        if (t.length == 1 && t[0].isLetter()) { cmd = t; i++; if (cmd == "Z" || cmd == "z") { cx = sx; cy = sy }; continue }
+        when (cmd) {
+            "M", "L" -> { cx = tokens[i].toDouble(); cy = tokens[i + 1].toDouble(); i += 2; if (cmd == "M") { sx = cx; sy = cy; cmd = "L" }; pts.add(cx to cy) }
+            "H" -> { cx = tokens[i++].toDouble(); pts.add(cx to cy) }
+            "V" -> { cy = tokens[i++].toDouble(); pts.add(cx to cy) }
+            "Q" -> { pts.add(tokens[i].toDouble() to tokens[i + 1].toDouble()); cx = tokens[i + 2].toDouble(); cy = tokens[i + 3].toDouble(); i += 4; pts.add(cx to cy) }
+            "C" -> { pts.add(tokens[i].toDouble() to tokens[i + 1].toDouble()); pts.add(tokens[i + 2].toDouble() to tokens[i + 3].toDouble()); cx = tokens[i + 4].toDouble(); cy = tokens[i + 5].toDouble(); i += 6; pts.add(cx to cy) }
+            else -> error("Unsupported SVG path command '$cmd' in pathData")
         }
     }
-    return AlphaBounds(minX = minX, minY = minY, maxX = maxX, maxY = maxY)
+    return pts
 }

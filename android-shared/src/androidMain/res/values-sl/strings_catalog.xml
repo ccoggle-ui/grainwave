@@ -77,8 +77,8 @@
     <string name="accounts_remove_title">Želite odstraniti strežnik %1$s?</string>
     <string name="accounts_rename">Preimenuj</string>
     <string name="accounts_title">Računi</string>
-    <string name="android_settings_appLanguageFooter">Jezik menijev in gumbov aplikacije Silo za ta profil v vseh napravah. Jeziki zvoka, podnapisov in metapodatkov so ločene nastavitve.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">Jezik menijev in gumbov aplikacije Grainwave za ta profil v vseh napravah. Jeziki zvoka, podnapisov in metapodatkov so ločene nastavitve.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Zapri</string>
     <string name="audiobook_about_title">O knjigi</string>
     <string name="audiobook_bookmarks_add">Dodaj zaznamek</string>
@@ -847,16 +847,16 @@
     <string name="diagnostics_availability_storageUnavailableDetail">Lokalna poročila ostanejo v tej napravi.</string>
     <string name="diagnostics_capture_cancel">Prekliči zajem</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">Poročila vključujejo različico in številko gradnje aplikacije Silo, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dan.</item>
-        <item quantity="two">Poročila vključujejo različico in številko gradnje aplikacije Silo, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dneva.</item>
-        <item quantity="few">Poročila vključujejo različico in številko gradnje aplikacije Silo, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dni.</item>
-        <item quantity="other">Poročila vključujejo različico in številko gradnje aplikacije Silo, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dni.</item>
+        <item quantity="one">Poročila vključujejo različico in številko gradnje aplikacije Grainwave, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dan.</item>
+        <item quantity="two">Poročila vključujejo različico in številko gradnje aplikacije Grainwave, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dneva.</item>
+        <item quantity="few">Poročila vključujejo različico in številko gradnje aplikacije Grainwave, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dni.</item>
+        <item quantity="other">Poročila vključujejo različico in številko gradnje aplikacije Grainwave, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dni.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">Poročila vključujejo različico in številko gradnje aplikacije Silo, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dan. Celoten pravilnik: %2$s</item>
-        <item quantity="two">Poročila vključujejo različico in številko gradnje aplikacije Silo, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dneva. Celoten pravilnik: %2$s</item>
-        <item quantity="few">Poročila vključujejo različico in številko gradnje aplikacije Silo, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dni. Celoten pravilnik: %2$s</item>
-        <item quantity="other">Poročila vključujejo različico in številko gradnje aplikacije Silo, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dni. Celoten pravilnik: %2$s</item>
+        <item quantity="one">Poročila vključujejo različico in številko gradnje aplikacije Grainwave, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dan. Celoten pravilnik: %2$s</item>
+        <item quantity="two">Poročila vključujejo različico in številko gradnje aplikacije Grainwave, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dneva. Celoten pravilnik: %2$s</item>
+        <item quantity="few">Poročila vključujejo različico in številko gradnje aplikacije Grainwave, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dni. Celoten pravilnik: %2$s</item>
+        <item quantity="other">Poročila vključujejo različico in številko gradnje aplikacije Grainwave, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike, ki jih pregledate. Psevdonimna poverilnica namestitve ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Poročila se nikoli ne pošljejo samodejno in se lahko hranijo največ %1$d dni. Celoten pravilnik: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">Zajem poteka. Ponovite težavo, nato ga ustavite in preglejte.</string>
     <string name="diagnostics_capture_selfHostedFooter">Soglasje za poročila o zrušitvah je vezano na ta račun na strežniku. Beleženje za odpravljanje napak je nastavitev za to napravo.</string>
@@ -877,7 +877,7 @@
     <string name="diagnostics_privacyPolicy_scan">Skenirajte to kodo s telefonom ali vnesite spodnji naslov, da preberete celoten pravilnik.</string>
     <string name="diagnostics_privacyPolicy_title">Pravilnik o zasebnosti</string>
     <string name="diagnostics_prompt_dontSend">Ne pošlji</string>
-    <string name="diagnostics_prompt_privacyNotice">Poročilo vključuje različico in številko gradnje aplikacije Silo, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike. Njegova psevdonimna poverilnica ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Nikoli se ne pošlje samodejno in se lahko hrani največ 30 dni.</string>
+    <string name="diagnostics_prompt_privacyNotice">Poročilo vključuje različico in številko gradnje aplikacije Grainwave, različico Androida, model naprave, podrobnosti o zrušitvi in diagnostične dnevnike. Njegova psevdonimna poverilnica ni povezana z računom na strežniku, ki ga gostite sami. Uporabniško ime, e-pošta, profil, naslov strežnika in ID-ji sej predvajanja so izpuščeni. Nikoli se ne pošlje samodejno in se lahko hrani največ 30 dni.</string>
     <string name="diagnostics_prompt_ready_crash">Poročilo o zrušitvi je pripravljeno. Preglejte ga, preden se odločite, ali ga boste poslali.</string>
     <string name="diagnostics_prompt_ready_manual">Ročno poročilo je pripravljeno. Preglejte ga, preden se odločite, ali ga boste poslali.</string>
     <string name="diagnostics_prompt_ready_notResponding">Poročilo o neodzivnosti je pripravljeno. Preglejte ga, preden se odločite, ali ga boste poslali.</string>
@@ -889,7 +889,7 @@
         <item quantity="other">%1$d diagnostičnih poročil je pripravljenih. Preglejte jih, preden se odločite, ali jih boste poslali.</item>
     </plurals>
     <string name="diagnostics_prompt_review">Preglej</string>
-    <string name="diagnostics_prompt_title">V aplikaciji Silo je prišlo do težave</string>
+    <string name="diagnostics_prompt_title">V aplikaciji Grainwave je prišlo do težave</string>
     <string name="diagnostics_report_accountScoped">Na ravni računa</string>
     <string name="diagnostics_report_archiveEntries">Vnosi v arhivu</string>
     <string name="diagnostics_report_archiveEntriesHeader">VNOSI V ARHIVU</string>
@@ -1625,7 +1625,7 @@
     <string name="notifications_age_hours">%1$d h</string>
     <string name="notifications_age_minutes">%1$d min</string>
     <string name="notifications_age_now">zdaj</string>
-    <string name="notifications_channel_description">Zasebna obvestila aplikacije Silo</string>
+    <string name="notifications_channel_description">Zasebna obvestila aplikacije Grainwave</string>
     <string name="notifications_channel_name">Obvestila</string>
     <string name="notifications_error_catchUpIncomplete">Nalaganje zamujenih obvestil ni dokončano. Poskusite znova, da nadaljujete.</string>
     <string name="notifications_error_checkpoint">Pri nalaganju zamujenih obvestil ni bilo mogoče shraniti napredka. Poskusite znova, da nadaljujete.</string>
@@ -1641,10 +1641,10 @@
     <string name="notifications_inbox_markAllRead">Označi vse kot prebrano</string>
     <string name="notifications_inbox_title">Obvestila</string>
     <string name="notifications_inbox_tvTitle">Vaš nabiralnik</string>
-    <string name="notifications_push_episodeBody">Za ogled epizode odprite aplikacijo Silo.</string>
-    <string name="notifications_push_genericBody">Za ogled obvestil odprite aplikacijo Silo.</string>
-    <string name="notifications_push_genericTitle">Obvestilo aplikacije Silo</string>
-    <string name="notifications_push_otherBody">Za ogled odprite aplikacijo Silo.</string>
+    <string name="notifications_push_episodeBody">Za ogled epizode odprite aplikacijo Grainwave.</string>
+    <string name="notifications_push_genericBody">Za ogled obvestil odprite aplikacijo Grainwave.</string>
+    <string name="notifications_push_genericTitle">Obvestilo aplikacije Grainwave</string>
+    <string name="notifications_push_otherBody">Za ogled odprite aplikacijo Grainwave.</string>
     <string name="notifications_push_requestBody">Naslov, ki ste ga zahtevali, je pripravljen.</string>
     <string name="notifications_push_watchlistBody">Z vašega seznama za ogled.</string>
     <string name="notifications_type_generic">Obvestilo</string>
@@ -2201,7 +2201,7 @@
     <string name="player_subtitleSync_actionNote">Uskladi časovanje z zvokom za vse gledalce.</string>
     <string name="player_subtitleSync_actionNoteExternal">Uskladi časovanje z zvokom za vse. Datoteka sama ostane nespremenjena.</string>
     <string name="player_subtitleSync_failureGeneric">Sinhronizacija ni uspela. Poskusite znova.</string>
-    <string name="player_subtitleSync_failureNoAudio">Ta video nima zvoka, ki bi ga aplikacija Silo lahko prebrala.</string>
+    <string name="player_subtitleSync_failureNoAudio">Ta video nima zvoka, ki bi ga aplikacija Grainwave lahko prebrala.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">Podnapisi so se med sinhronizacijo spremenili. Poskusite znova.</string>
     <string name="player_subtitleSync_failureUnavailable">Strežnik je zaseden. Poskusite znova čez nekaj minut.</string>
     <string name="player_subtitleSync_forbiddenServer">Ta strežnik ne dovoli spreminjanja časovanja podnapisov.</string>
@@ -2464,7 +2464,7 @@
     <string name="profiles_manage">Upravljaj</string>
     <string name="profiles_pinProtected">Zaščiteno s PIN-kodo</string>
     <string name="profiles_quality_auto">Samodejno</string>
-    <string name="profiles_rememberOffer_body">Silo lahko preskoči zaslon „Kdo gleda“ in ob zagonu na tem televizorju odpre ta profil. To lahko pozneje spremenite v razdelku Nastavitve &gt; Splošno &gt; Izbira profila.</string>
+    <string name="profiles_rememberOffer_body">Grainwave lahko preskoči zaslon „Kdo gleda“ in ob zagonu na tem televizorju odpre ta profil. To lahko pozneje spremenite v razdelku Nastavitve &gt; Splošno &gt; Izbira profila.</string>
     <string name="profiles_signedInAs">Prijavljeni kot %1$s</string>
     <string name="profiles_subtitleMode_always">Vedno</string>
     <string name="profiles_subtitleMode_default">Privzeto</string>
@@ -2557,7 +2557,7 @@
     <string name="reader_sync_settingsLoadFailed">Nastavitve bralnika so lokalne. Nastavitev s strežnika ni bilo mogoče naložiti.</string>
     <string name="reader_sync_settingsNotLoaded">Nastavitve bralnika so lokalne. Znova odprite bralnik, da naložite nastavitve s strežnika.</string>
     <string name="reader_sync_settingsSavedLocally">Nastavitve bralnika so shranjene lokalno. Pred ponovnim poskusom sinhronizacije s strežnikom znova odprite bralnik.</string>
-    <string name="remote_battery_message">Aplikaciji Silo dovolite delovanje brez omejitev baterije, da daljinsko upravljanje ostane povezano tudi, ko zapustite aplikacijo. V razdelku Optimizacija baterije izberite Silo in jo nastavite na Ni optimizirano.</string>
+    <string name="remote_battery_message">Aplikaciji Grainwave dovolite delovanje brez omejitev baterije, da daljinsko upravljanje ostane povezano tudi, ko zapustite aplikacijo. V razdelku Optimizacija baterije izberite Grainwave in jo nastavite na Ni optimizirano.</string>
     <string name="remote_battery_notNow">Ne zdaj</string>
     <string name="remote_battery_settings">Nastavitve baterije</string>
     <string name="remote_battery_title">Ohranite povezavo za daljinsko upravljanje</string>
@@ -2751,7 +2751,7 @@
     <string name="search_filter_series">Serije</string>
     <string name="search_filter_video">Video</string>
     <string name="search_filterSelected">%1$s, izbrano</string>
-    <string name="search_initial">Iskanje v aplikaciji Silo</string>
+    <string name="search_initial">Iskanje v aplikaciji Grainwave</string>
     <string name="search_initialBodyPhone">Poiščite filme, serije, knjige, zvok in osebe.</string>
     <string name="search_initialBodyVoice">Poiščite filme, serije, knjige, zvok in osebe. Za glasovno iskanje tapnite mikrofon.</string>
     <string name="search_library">Preiščite svojo knjižnico</string>
@@ -2793,10 +2793,10 @@
     <string name="search_updateFailed">Rezultatov ni bilo mogoče posodobiti</string>
     <string name="search_voice">Glasovno iskanje</string>
     <string name="search_voiceDialogTitleTv">Glasovno iskanje</string>
-    <string name="search_voiceMicPermissionTv">Za glasovno iskanje v Nastavitvah dovolite aplikaciji Silo dostop do mikrofona.</string>
+    <string name="search_voiceMicPermissionTv">Za glasovno iskanje v Nastavitvah dovolite aplikaciji Grainwave dostop do mikrofona.</string>
     <string name="search_voiceNetworkErrorTv">Povezave z glasovnim iskanjem ni bilo mogoče vzpostaviti. Preverite povezavo in poskusite znova.</string>
     <string name="search_voiceNoMatchTv">Naslova ni bilo mogoče slišati. Zaprite in poskusite znova.</string>
-    <string name="search_voicePrompt">Iskanje v aplikaciji Silo</string>
+    <string name="search_voicePrompt">Iskanje v aplikaciji Grainwave</string>
     <string name="search_voicePromptTv">Izgovorite naslov</string>
     <string name="search_voiceServiceMicDeniedTv">Glasovna storitev ni mogla dostopati do mikrofona. Preverite dostop do mikrofona v nastavitvah naprave in poskusite znova.</string>
     <string name="search_voiceStartFailedTv">Glasovnega iskanja ni bilo mogoče zagnati. Zaprite in poskusite znova.</string>
@@ -2811,7 +2811,7 @@
     </plurals>
     <string name="servers_accounts_blurb">Strežniki in računi, ki so na tem televizorju prijavljeni vanje.</string>
     <string name="servers_accounts_footer">Odjava iz računa odstrani račun in njegove nastavitve s tega televizorja. Njegov strežnik ostane shranjen.</string>
-    <string name="servers_remove_failedToast">Aplikacija Silo ni mogla odstraniti shranjenega strežnika. Poskusite znova.</string>
+    <string name="servers_remove_failedToast">Aplikacija Grainwave ni mogla odstraniti shranjenega strežnika. Poskusite znova.</string>
     <string name="servers_remove_optionDetail">Odjavi vse račune na tem strežniku in ga odstrani s tega televizorja.</string>
     <string name="servers_rename_message">Ime, ki ga določa strežnik, zamenjajte z oznako samo za to napravo.</string>
     <string name="servers_rename_name">Ime</string>
@@ -2845,7 +2845,7 @@
     <string name="settings_blurb_subtitles">Jezik, vedenje in videz na zaslonu.</string>
     <string name="settings_bufferingQuality_always">Samodejno</string>
     <string name="settings_bufferingQuality_ask">Najprej vprašaj</string>
-    <string name="settings_bufferingQuality_description">Kaj Silo naredi pri kakovosti Auto, ko se predvajanje vztrajno medpomni. Pred znižanjem kakovosti, ki ste jo izbrali sami, Silo vedno vpraša.</string>
+    <string name="settings_bufferingQuality_description">Kaj Grainwave naredi pri kakovosti Auto, ko se predvajanje vztrajno medpomni. Pred znižanjem kakovosti, ki ste jo izbrali sami, Grainwave vedno vpraša.</string>
     <string name="settings_bufferingQuality_never">Nikoli</string>
     <string name="settings_bufferingQuality_title">Nižja kakovost ob medpomnjenju</string>
     <string name="settings_cards_footer">Velikost plakatov se sinhronizira z drugimi televizorji v tem profilu, razen če je vklopljeno „Samo ta naprava“.</string>
@@ -2939,7 +2939,7 @@
     <string name="settings_downloads_title">Prenosi</string>
     <string name="settings_downloads_used">Porabljeno</string>
     <string name="settings_downloads_wifiOnly">Prenašaj samo prek omrežja Wi-Fi</string>
-    <string name="settings_episodes_footer">Možnost Previj nazaj ob nadaljevanju previje nazaj, ko se vrnete k delno ogledanemu naslovu. Možnost Vprašanje, ali še gledate določa, koliko epizod se predvaja zaporedoma, preden vas Silo vpraša, ali še gledate.</string>
+    <string name="settings_episodes_footer">Možnost Previj nazaj ob nadaljevanju previje nazaj, ko se vrnete k delno ogledanemu naslovu. Možnost Vprašanje, ali še gledate določa, koliko epizod se predvaja zaporedoma, preden vas Grainwave vpraša, ali še gledate.</string>
     <string name="settings_experimental_showAudiobooks">Prikaži zvočne knjige</string>
     <string name="settings_experimental_title">Preizkusno</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2952,7 +2952,7 @@
     <string name="settings_homeSections_empty">Zaslon Domov še nima vrstic z vsebino, ki bi jih lahko razvrstili.</string>
     <string name="settings_homeSections_hide">Skrij vrstico %1$s</string>
     <string name="settings_homeSections_hint">Izberite, katere vrstice so prikazane na zaslonu Domov.</string>
-    <string name="settings_homeSections_loadFailed">Aplikacija Silo ni mogla osvežiti vrstic zaslona Domov. Poskusite znova, ko bo strežnik dosegljiv.</string>
+    <string name="settings_homeSections_loadFailed">Aplikacija Grainwave ni mogla osvežiti vrstic zaslona Domov. Poskusite znova, ko bo strežnik dosegljiv.</string>
     <string name="settings_homeSections_loading">Nalaganje razdelkov zaslona Domov …</string>
     <string name="settings_homeSections_moveEarlier">Premakni vrstico %1$s višje</string>
     <string name="settings_homeSections_moveFooter">Za premikanje vrstic uporabite puščične gumbe. Novi vrstni red se shrani takoj.</string>
@@ -2989,7 +2989,7 @@
     <string name="settings_nextUp_title">Prikaz naslednje epizode</string>
     <string name="settings_noLimit">Brez omejitve</string>
     <string name="settings_notifications_inApp">Obvestila v aplikaciji</string>
-    <string name="settings_notifications_inAppFooter">Prikaži opozorila v aplikaciji Silo, ko so na voljo nove izdaje.</string>
+    <string name="settings_notifications_inAppFooter">Prikaži opozorila v aplikaciji Grainwave, ko so na voljo nove izdaje.</string>
     <string name="settings_notifications_nextUpFooter">Možnost „Naslednje epizode“ vas obvesti, ko nova epizoda postane naslednja za ogled v seriji, ki jo spremljate. Naslovi, ki ste jih zahtevali ali dodali na seznam za ogled, vas obvestijo, ko prispejo.</string>
     <string name="settings_notifications_title">Obvestila</string>
     <string name="settings_notifications_topics">Obveščaj me o</string>
@@ -3010,15 +3010,15 @@
     <string name="settings_playback_pictureInPicture">Slika v sliki</string>
     <string name="settings_profile">Zamenjaj profil</string>
     <string name="settings_profileLaunch_afterOneHour">Po 1 uri</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Prikaži zaslon „Kdo gleda“, ko ste bili 1 uro odsotni iz aplikacije Silo.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Prikaži zaslon „Kdo gleda“, ko ste bili 1 uro odsotni iz aplikacije Grainwave.</string>
     <string name="settings_profileLaunch_afterTwelveHours">Po 12 urah</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Prikaži zaslon „Kdo gleda“, ko ste bili 12 ur odsotni iz aplikacije Silo.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Prikaži zaslon „Kdo gleda“, ko ste bili 12 ur odsotni iz aplikacije Grainwave.</string>
     <string name="settings_profileLaunch_askEveryLaunch">Vsakič</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Prikaži zaslon „Kdo gleda“ ob vsaki vrnitvi v aplikacijo Silo.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Prikaži zaslon „Kdo gleda“ ob vsaki vrnitvi v aplikacijo Grainwave.</string>
     <string name="settings_profileLaunch_automatic">Samodejno</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">Uporabi zadnji profil, izbran v tej napravi Android TV. Zaščiten profil se lahko znova odpre brez zahteve po PIN-kodi.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">Uporabi zadnji profil, izbran v tej napravi. Zaščiten profil se lahko znova odpre brez zahteve po PIN-kodi.</string>
-    <string name="settings_profileSelection_footer">Izberite, kdaj Silo vpraša, kdo gleda. To velja samo za to napravo.</string>
+    <string name="settings_profileSelection_footer">Izberite, kdaj Grainwave vpraša, kdo gleda. To velja samo za to napravo.</string>
     <string name="settings_profileSettings_confirmMessage">S tem odstranite nastavitve, spremenjene v tej napravi. Nastavitve, ki veljajo samo za to napravo, se vrnejo na privzete vrednosti.</string>
     <string name="settings_profileSettings_confirmTitle">Želite v tej napravi uporabiti nastavitve svojega profila?</string>
     <string name="settings_profileSettings_footer">V tej napravi se vrne na nastavitve predvajanja vašega profila. Nastavitve, ki veljajo samo za to napravo, se vrnejo na privzete vrednosti.</string>
@@ -3166,7 +3166,7 @@
     <string name="settings_spoilers_saveFailed">Nastavitev za razkrivanje vsebine ni bilo mogoče shraniti: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">Nastavitve ni bilo mogoče shraniti.</string>
     <string name="settings_stillWatching_title">Vprašanje, ali še gledate</string>
-    <string name="settings_streaming_footer">%1$s Možnost „Vsili prepust HDR“ omogoča predvajanje HDR, ko ta televizor ne sporoča podpore. Izhoda HDMI ne preklopi prisilno v HDR; Android lahko sliko še vedno pretvori v SDR. Vklopite jo le, če ste preverili, da vaš televizor podpira izvorni format. Nepodprti formati lahko povzročijo črn zaslon ali napačne barve. Možnost „Prave črne obrobe“ prepreči, da bi Silo med predvajanjem risal obrobe okoli slike. Preizkusite jo, če so obrobe v HDR ali Dolby Vision videti sive, in jo znova izklopite, če postanejo svetlejše ali se na njih pokaže tanka črta.</string>
+    <string name="settings_streaming_footer">%1$s Možnost „Vsili prepust HDR“ omogoča predvajanje HDR, ko ta televizor ne sporoča podpore. Izhoda HDMI ne preklopi prisilno v HDR; Android lahko sliko še vedno pretvori v SDR. Vklopite jo le, če ste preverili, da vaš televizor podpira izvorni format. Nepodprti formati lahko povzročijo črn zaslon ali napačne barve. Možnost „Prave črne obrobe“ prepreči, da bi Grainwave med predvajanjem risal obrobe okoli slike. Preizkusite jo, če so obrobe v HDR ali Dolby Vision videti sive, in jo znova izklopite, če postanejo svetlejše ali se na njih pokaže tanka črta.</string>
     <string name="settings_subtitles">Podnapisi</string>
     <string name="settings_subtitles_appearance">Videz</string>
     <string name="settings_subtitles_appearance_followsDevice">Podnapisi sledijo slogu napisov te naprave iz nastavitev dostopnosti sistema Android.</string>
@@ -3256,7 +3256,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">Zamegli slike neogledanih epizod</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">Skrij opis epizode, dokler je ne začnete gledati.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Skrij opise neogledanih epizod</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Nadomestni jezik, ki ga Silo prednostno uporablja za naslove, opise in slike.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Nadomestni jezik, ki ga Grainwave prednostno uporablja za naslove, opise in slike.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Jezik metapodatkov</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">Privzeto za knjižnico</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Prednostni jezik metapodatkov za elemente v določenih izvirnih jezikih.</string>
@@ -3283,7 +3283,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Bližnjice za navigacijo</string>
     <string name="settingsManifest_nav_show_audiobooks_description">V navigaciji prikaži razdelek z zvočnimi knjigami.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Prikaži zvočne knjige</string>
-    <string name="settingsManifest_playback_audio_language_description">Izberite, kateri govorjeni jezik naj ima Silo na prvem mestu.</string>
+    <string name="settingsManifest_playback_audio_language_description">Izberite, kateri govorjeni jezik naj ima Grainwave na prvem mestu.</string>
     <string name="settingsManifest_playback_audio_language_label">Prednostni jezik zvoka</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Brez prednostne izbire</string>
     <string name="settingsManifest_playback_auto_play_next_description">Samodejno nadaljuj z naslednjo epizodo.</string>
@@ -3292,11 +3292,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Predogled naslednje epizode</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">Samodejno preskoči odjavno špico, kadar je preskok na voljo.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Samodejno preskoči odjavno špico</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Samodejno preskoči uvode, kadar jih Silo zazna.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Samodejno preskoči uvode, kadar jih Grainwave zazna.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Samodejno preskoči uvode</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Samodejno preskoči povzetke „v prejšnjih epizodah“, kadar jih Silo zazna.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Samodejno preskoči povzetke „v prejšnjih epizodah“, kadar jih Grainwave zazna.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Samodejno preskoči povzetke</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Kaj Silo naredi pri kakovosti Auto, ko se predvajanje nenehno medpomni. Preden zniža kakovost, ki ste jo izbrali sami, Silo vedno vpraša.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Kaj Grainwave naredi pri kakovosti Auto, ko se predvajanje nenehno medpomni. Preden zniža kakovost, ki ste jo izbrali sami, Grainwave vedno vpraša.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Znižaj kakovost pri medpomnjenju</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Samodejno</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Najprej vprašaj</string>
@@ -3310,16 +3310,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Samodejno</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Kaj Silo naredi, ko se začne uvod: ga pusti, ponudi gumb „Preskoči uvod“ ali ga preskoči in ponudi razveljavitev.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Kaj Grainwave naredi, ko se začne uvod: ga pusti, ponudi gumb „Preskoči uvod“ ali ga preskoči in ponudi razveljavitev.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Preskakovanje uvodov</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Preskoči samodejno</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Vprašaj za preskok</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Nikoli</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Omeji, koliko pasovne širine lahko porabi predvajanje. Brez omejitve Silo izbere glede na izbrano ločljivost.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Omeji, koliko pasovne širine lahko porabi predvajanje. Brez omejitve Grainwave izbere glede na izbrano ločljivost.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Največja bitna hitrost</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">Koliko pred koncem epizode se prikaže poziv za naslednjo epizodo.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Poziv za naslednjo epizodo</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Izberite kakovost, ki naj jo Silo uporablja prednostno.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Izberite kakovost, ki naj jo Grainwave uporablja prednostno.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Prednostna kakovost</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3335,10 +3335,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">Prikaži vir oznake</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">Kako so podnapisi prikazani med predvajanjem.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Videz podnapisov</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Izberite, kateri jezik podnapisov naj ima Silo na prvem mestu.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Izberite, kateri jezik podnapisov naj ima Grainwave na prvem mestu.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Prednostni jezik podnapisov</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Brez</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Kdaj naj Silo vklopi podnapise.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Kdaj naj Grainwave vklopi podnapise.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Podnapisi</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Vedno vklopljeno</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Samodejno</string>
@@ -3375,7 +3375,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Usmerjenost zaslona</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Ležeče</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Prosto vrtenje</string>
-    <string name="settingsManifest_player_passout_threshold_description">Koliko epizod se samodejno predvaja, preden vas Silo vpraša, ali še gledate. Pri 0 nikoli ne vpraša.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Koliko epizod se samodejno predvaja, preden vas Grainwave vpraša, ali še gledate. Pri 0 nikoli ne vpraša.</string>
     <string name="settingsManifest_player_passout_threshold_label">Poziv „Še gledate?“</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">Nadaljuj predvajanje v plavajočem oknu, ko zapustite predvajalnik.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Slika v sliki</string>
@@ -3419,7 +3419,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Vse</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Zvočne knjige</string>
     <string name="settingsManifest_search_media_scope_option_video">Filmi in serije</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Uporabi slog podnapisov operacijskega sistema namesto sloga aplikacije Silo.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Uporabi slog podnapisov operacijskega sistema namesto sloga aplikacije Grainwave.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Ujemanje z nastavitvami podnapisov naprave</string>
     <string name="settingsManifest_ui_app_language_description">Jezik menijev, gumbov in sporočil aplikacije. Ločeno od jezikov zvoka, podnapisov in metapodatkov.</string>
     <string name="settingsManifest_ui_app_language_label">Jezik aplikacije</string>
@@ -3471,7 +3471,7 @@
     <string name="settingsManifest_ui_text_weight_label">Debelina besedila</string>
     <string name="settingsManifest_ui_text_weight_option_default">Privzeto</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Krepkejše</string>
-    <string name="settingsManifest_ui_theme_description">Barvna tema vmesnika Silo.</string>
+    <string name="settingsManifest_ui_theme_description">Barvna tema vmesnika Grainwave.</string>
     <string name="settingsManifest_ui_theme_label">Tema</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3530,7 +3530,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">Korak %1$s: %2$s</string>
     <string name="setup_step_finish">Dokončajte v telefonu</string>
-    <string name="setup_step_open">Odprite aplikacijo Silo v telefonu</string>
+    <string name="setup_step_open">Odprite aplikacijo Grainwave v telefonu</string>
     <string name="shell_card_boxSet">Filmska serija</string>
     <string name="shell_card_markFailedRetry">Poskusite znova.</string>
     <string name="shell_card_markUnwatchedFailed">Ni bilo mogoče označiti kot neogledano. %1$s</string>
@@ -3559,12 +3559,12 @@
     <string name="shell_membership_checkStatus">Preveri stanje</string>
     <string name="shell_membership_legacy_dismiss">Zapri obvestilo</string>
     <string name="shell_membership_legacy_message">Prejšnje neposlane spremembe priljubljenih so bile ohranjene. Preden se znova odločite, preglejte trenutne priljubljene.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Aplikacija Silo pri strežniku ni mogla potrditi dodajanja tega naslova med priljubljene, zato ni prikazan kot shranjen.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Aplikacija Silo pri strežniku ni mogla potrditi dodajanja tega naslova na seznam za ogled, zato ni prikazan kot shranjen.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Aplikacija Grainwave pri strežniku ni mogla potrditi dodajanja tega naslova med priljubljene, zato ni prikazan kot shranjen.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Aplikacija Grainwave pri strežniku ni mogla potrditi dodajanja tega naslova na seznam za ogled, zato ni prikazan kot shranjen.</string>
     <string name="shell_membership_notConfirmed_checkLater">Ko boste povezani, preverite njeno stanje.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Aplikacija Silo pri strežniku ni mogla potrditi odstranitve tega naslova iz priljubljenih, zato ni prikazana kot shranjena.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Aplikacija Silo pri strežniku ni mogla potrditi odstranitve tega naslova s seznama za ogled, zato ni prikazana kot shranjena.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Aplikacija Grainwave pri strežniku ni mogla potrditi odstranitve tega naslova iz priljubljenih, zato ni prikazana kot shranjena.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Aplikacija Grainwave pri strežniku ni mogla potrditi odstranitve tega naslova s seznama za ogled, zato ni prikazana kot shranjena.</string>
     <string name="shell_membership_notConfirmed_retryLater">Čez trenutek poskusite znova.</string>
     <string name="shell_membership_notConfirmed_title">Sprememba ni potrjena</string>
     <string name="shell_membership_notSaved_addFavorite">Stanje na strežniku se ne ujema z vašo spremembo, zato dodajanje tega naslova med priljubljene ni bilo shranjeno. Če to še želite, izberite znova.</string>
@@ -3649,7 +3649,7 @@
     <string name="signIn_passwordChange_temporary">Začasno geslo</string>
     <string name="signIn_passwordChange_title">Izberite novo geslo</string>
     <string name="signIn_passwordChange_tryingAgain">Ponovni poskus …</string>
-    <string name="signIn_passwordChange_unconfirmedLead">V aplikaciji Silo ni bilo mogoče preveriti, ali je bilo vaše novo geslo shranjeno. Čez trenutek poskusite znova.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">V aplikaciji Grainwave ni bilo mogoče preveriti, ali je bilo vaše novo geslo shranjeno. Čez trenutek poskusite znova.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">Geslo ni potrjeno</string>
     <string name="signIn_provider_accountChanged">Račun ali strežnik se je med prijavo spremenil. Poskusite znova.</string>
     <string name="signIn_provider_accountDisabled">Ta račun je onemogočen.</string>
@@ -3840,7 +3840,7 @@
     <string name="tvPairing_workingDetail">Pridobivanje kode za prijavo tega televizorja.</string>
     <string name="tvPairing_workingTitle">Prijavljanje v\nstrežnik %1$s</string>
     <string name="tvPairing_workingTitleAccount">Prijavljanje računa %1$s\nv strežnik %2$s</string>
-    <string name="tvSetup_phoneDetail">Odprite aplikacijo Silo na telefonu ali tabličnem računalniku v istem omrežju Wi‑Fi. Sprejmite kartico za nastavljanje in aplikacija Silo bo varno prenesla strežnik in račun.</string>
+    <string name="tvSetup_phoneDetail">Odprite aplikacijo Grainwave na telefonu ali tabličnem računalniku v istem omrežju Wi‑Fi. Sprejmite kartico za nastavljanje in aplikacija Grainwave bo varno prenesla strežnik in račun.</string>
     <string name="tvSetup_phoneLooking">Iskanje telefona ali tabličnega računalnika …</string>
     <string name="tvSetup_phonePill">PRIPOROČENO · UPORABITE TELEFON</string>
     <string name="tvSetup_subtitle">Uporabite telefon ali tablični računalnik ali pa vnesite naslov strežnika z daljinskim upravljalnikom.</string>
@@ -3876,7 +3876,7 @@
     <string name="tvSignIn_form_hidePassword">Skrij geslo</string>
     <string name="tvSignIn_form_passwordPlaceholder">Geslo</string>
     <string name="tvSignIn_form_phoneCard">Izberite „Raje uporabi telefon“, da skenirate kodo in odobrite na telefonu. Z daljinskim upravljalnikom vam ni treba ničesar vnašati.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Ste v aplikacijo Silo prijavljeni na telefonu? Odprite jo v istem omrežju Wi‑Fi in namesto vas lahko prijavi ta televizor.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Ste v aplikacijo Grainwave prijavljeni na telefonu? Odprite jo v istem omrežju Wi‑Fi in namesto vas lahko prijavi ta televizor.</string>
     <string name="tvSignIn_form_providerHint">Če se prijavljate prek ponudnika %1$s, raje uporabite telefon.</string>
     <string name="tvSignIn_form_showPassword">Prikaži geslo</string>
     <string name="tvSignIn_form_submit">Prijava</string>
@@ -3886,7 +3886,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Uporabniško ime</string>
     <string name="tvSignIn_lead">Kodo skenirajte s kamero telefona ali obiščite %1$s in jo vnesite. Odobrite na telefonu in ta televizor se prijavi sam.</string>
     <string name="tvSignIn_leadNoPage">Kodo skenirajte s kamero telefona ali odprite stran /activate na svojem strežniku in jo vnesite. Odobrite na telefonu in ta televizor se prijavi sam.</string>
-    <string name="tvSignIn_nearbyHint">Imate Silo na telefonu? Odprite aplikacijo v istem omrežju Wi‑Fi, da prijavite ta televizor.</string>
+    <string name="tvSignIn_nearbyHint">Imate Grainwave na telefonu? Odprite aplikacijo v istem omrežju Wi‑Fi, da prijavite ta televizor.</string>
     <string name="tvSignIn_network_continueAs">Nadaljuj kot %1$s</string>
     <string name="tvSignIn_network_continueWith">Nadaljuj prek ponudnika %1$s</string>
     <string name="tvSignIn_network_noCodeBody">Ta televizor je dostopil do strežnika %1$s prek ponudnika %2$s, ki ve, komu pripada.</string>
@@ -3898,16 +3898,16 @@
     <string name="tvSignIn_providerFallback">prijave</string>
     <string name="tvSignIn_qrDescription">QR-koda za prijavo. Ali pa obiščite %1$s poševnica activate in vnesite %2$s.</string>
     <string name="tvSignIn_server_httpsNote">Varna povezava HTTPS se preizkusi samodejno.</string>
-    <string name="tvSignIn_server_phoneCard">Odprite Silo na telefonu ali tablici v istem omrežju Wi‑Fi in tapnite Nastavi. Aplikacija bo to dokončala namesto vas.</string>
+    <string name="tvSignIn_server_phoneCard">Odprite Grainwave na telefonu ali tablici v istem omrežju Wi‑Fi in tapnite Nastavi. Aplikacija bo to dokončala namesto vas.</string>
     <string name="tvSignIn_server_unreachableWithReason">Strežnika ni bilo mogoče doseči: %1$s</string>
     <string name="tvSignIn_sessionExpired">Odjavljeni ste bili s strežnika %1$s. Znova se prijavite.</string>
     <string name="tvSignIn_setup_cardBody">Ta račun upravlja strežnik. Več računov lahko pozneje dodate v spletni skrbniški plošči.</string>
     <string name="tvSignIn_setup_cardTitle">Prvi račun</string>
-    <string name="tvSignIn_signOut_localFailed">Aplikaciji Silo ni uspelo počistiti shranjene prijave v tej napravi. Poskusite se znova odjaviti.</string>
+    <string name="tvSignIn_signOut_localFailed">Aplikaciji Grainwave ni uspelo počistiti shranjene prijave v tej napravi. Poskusite se znova odjaviti.</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Oddaljenega predvajanja ni bilo mogoče končati. Poskusite se znova odjaviti.</string>
     <string name="tvSignIn_signOut_sessionChanged">Aktivna seja se je spremenila. Poskusite se znova odjaviti.</string>
     <string name="tvSignIn_signup_body">S svojim povabilom se pridružite temu strežniku Silo.</string>
-    <string name="tvSignIn_signup_phoneCard">Že imate račun? Odprite Silo na telefonu ali tablici v istem omrežju Wi‑Fi in aplikacija lahko namesto vas prijavi ta televizor.</string>
+    <string name="tvSignIn_signup_phoneCard">Že imate račun? Odprite Grainwave na telefonu ali tablici v istem omrežju Wi‑Fi in aplikacija lahko namesto vas prijavi ta televizor.</string>
     <string name="tvSignIn_signup_signInInstead">Raje se prijavi</string>
     <string name="tvSignIn_status_couldntFinish">Prijave na tem televizorju ni bilo mogoče dokončati.</string>
     <string name="tvSignIn_status_denied">Prijava je bila zavrnjena.</string>

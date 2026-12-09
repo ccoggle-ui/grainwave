@@ -219,10 +219,13 @@ fun TvChangeAccountScreen(
                 .padding(horizontal = 45.dp, vertical = 30.dp),
         ) {
             Image(
-                painter = painterResource(R.drawable.silo_wordmark),
-                contentDescription = "Silo", // i18n-ignore
+                // GRAINWAVE-SEAM: Replace Silo wordmark with Grainwave lockup
+                painter = painterResource(R.drawable.grainwave_wordmark),
+                // GRAINWAVE-SEAM: Use localized Grainwave app_name
+                contentDescription = stringResource(CommonR.string.app_name),
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.height(32.dp).width(63.dp),
+                // GRAINWAVE-SEAM: Match Grainwave wordmark aspect
+                modifier = Modifier.height(32.dp).width(135.dp),
             )
             TvMarqueeHeadline(
                 text = stringResource(CommonR.string.accounts_headline),

@@ -75,8 +75,8 @@
     <string name="accounts_remove_title">Vols eliminar %1$s?</string>
     <string name="accounts_rename">Canvia el nom</string>
     <string name="accounts_title">Comptes</string>
-    <string name="android_settings_appLanguageFooter">L’idioma dels menús i botons de Silo per a aquest perfil, en tots els dispositius. Els idiomes d’àudio, de subtítols i de metadades són opcions independents.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">L’idioma dels menús i botons de Grainwave per a aquest perfil, en tots els dispositius. Els idiomes d’àudio, de subtítols i de metadades són opcions independents.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Tanca</string>
     <string name="audiobook_about_title">Informació</string>
     <string name="audiobook_bookmarks_add">Afegeix un marcador aquí</string>
@@ -823,14 +823,14 @@
     <string name="diagnostics_availability_storageUnavailableDetail">Els informes locals es queden en aquest dispositiu.</string>
     <string name="diagnostics_capture_cancel">Cancel·la la captura</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">Els informes inclouen la versió i la compilació de l’app Silo, la versió d’Android, el model del dispositiu, els detalls de l’error i els registres de diagnòstic que revisis. Una credencial d’instal·lació pseudònima no està vinculada a cap compte del teu servidor autoallotjat. S’ometen el nom d’usuari, el correu electrònic, el perfil, l’adreça del servidor i els ID de sessió de reproducció. Els informes no s’envien mai automàticament i es poden conservar fins a %1$d dia.</item>
-        <item quantity="many">Els informes inclouen la versió i la compilació de l’app Silo, la versió d’Android, el model del dispositiu, els detalls de l’error i els registres de diagnòstic que revisis. Una credencial d’instal·lació pseudònima no està vinculada a cap compte del teu servidor autoallotjat. S’ometen el nom d’usuari, el correu electrònic, el perfil, l’adreça del servidor i els ID de sessió de reproducció. Els informes no s’envien mai automàticament i es poden conservar fins a %1$d de dies.</item>
-        <item quantity="other">Els informes inclouen la versió i la compilació de l’app Silo, la versió d’Android, el model del dispositiu, els detalls de l’error i els registres de diagnòstic que revisis. Una credencial d’instal·lació pseudònima no està vinculada a cap compte del teu servidor autoallotjat. S’ometen el nom d’usuari, el correu electrònic, el perfil, l’adreça del servidor i els ID de sessió de reproducció. Els informes no s’envien mai automàticament i es poden conservar fins a %1$d dies.</item>
+        <item quantity="one">Els informes inclouen la versió i la compilació de l’app Grainwave, la versió d’Android, el model del dispositiu, els detalls de l’error i els registres de diagnòstic que revisis. Una credencial d’instal·lació pseudònima no està vinculada a cap compte del teu servidor autoallotjat. S’ometen el nom d’usuari, el correu electrònic, el perfil, l’adreça del servidor i els ID de sessió de reproducció. Els informes no s’envien mai automàticament i es poden conservar fins a %1$d dia.</item>
+        <item quantity="many">Els informes inclouen la versió i la compilació de l’app Grainwave, la versió d’Android, el model del dispositiu, els detalls de l’error i els registres de diagnòstic que revisis. Una credencial d’instal·lació pseudònima no està vinculada a cap compte del teu servidor autoallotjat. S’ometen el nom d’usuari, el correu electrònic, el perfil, l’adreça del servidor i els ID de sessió de reproducció. Els informes no s’envien mai automàticament i es poden conservar fins a %1$d de dies.</item>
+        <item quantity="other">Els informes inclouen la versió i la compilació de l’app Grainwave, la versió d’Android, el model del dispositiu, els detalls de l’error i els registres de diagnòstic que revisis. Una credencial d’instal·lació pseudònima no està vinculada a cap compte del teu servidor autoallotjat. S’ometen el nom d’usuari, el correu electrònic, el perfil, l’adreça del servidor i els ID de sessió de reproducció. Els informes no s’envien mai automàticament i es poden conservar fins a %1$d dies.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">Els informes inclouen la versió i la compilació de l’app Silo, la versió d’Android, el model del dispositiu, els detalls de l’error i els registres de diagnòstic que revisis. Una credencial d’instal·lació pseudònima no està vinculada a cap compte del teu servidor autoallotjat. S’ometen el nom d’usuari, el correu electrònic, el perfil, l’adreça del servidor i els ID de sessió de reproducció. Els informes no s’envien mai automàticament i es poden conservar fins a %1$d dia. Política completa: %2$s</item>
-        <item quantity="many">Els informes inclouen la versió i la compilació de l’app Silo, la versió d’Android, el model del dispositiu, els detalls de l’error i els registres de diagnòstic que revisis. Una credencial d’instal·lació pseudònima no està vinculada a cap compte del teu servidor autoallotjat. S’ometen el nom d’usuari, el correu electrònic, el perfil, l’adreça del servidor i els ID de sessió de reproducció. Els informes no s’envien mai automàticament i es poden conservar fins a %1$d de dies. Política completa: %2$s</item>
-        <item quantity="other">Els informes inclouen la versió i la compilació de l’app Silo, la versió d’Android, el model del dispositiu, els detalls de l’error i els registres de diagnòstic que revisis. Una credencial d’instal·lació pseudònima no està vinculada a cap compte del teu servidor autoallotjat. S’ometen el nom d’usuari, el correu electrònic, el perfil, l’adreça del servidor i els ID de sessió de reproducció. Els informes no s’envien mai automàticament i es poden conservar fins a %1$d dies. Política completa: %2$s</item>
+        <item quantity="one">Els informes inclouen la versió i la compilació de l’app Grainwave, la versió d’Android, el model del dispositiu, els detalls de l’error i els registres de diagnòstic que revisis. Una credencial d’instal·lació pseudònima no està vinculada a cap compte del teu servidor autoallotjat. S’ometen el nom d’usuari, el correu electrònic, el perfil, l’adreça del servidor i els ID de sessió de reproducció. Els informes no s’envien mai automàticament i es poden conservar fins a %1$d dia. Política completa: %2$s</item>
+        <item quantity="many">Els informes inclouen la versió i la compilació de l’app Grainwave, la versió d’Android, el model del dispositiu, els detalls de l’error i els registres de diagnòstic que revisis. Una credencial d’instal·lació pseudònima no està vinculada a cap compte del teu servidor autoallotjat. S’ometen el nom d’usuari, el correu electrònic, el perfil, l’adreça del servidor i els ID de sessió de reproducció. Els informes no s’envien mai automàticament i es poden conservar fins a %1$d de dies. Política completa: %2$s</item>
+        <item quantity="other">Els informes inclouen la versió i la compilació de l’app Grainwave, la versió d’Android, el model del dispositiu, els detalls de l’error i els registres de diagnòstic que revisis. Una credencial d’instal·lació pseudònima no està vinculada a cap compte del teu servidor autoallotjat. S’ometen el nom d’usuari, el correu electrònic, el perfil, l’adreça del servidor i els ID de sessió de reproducció. Els informes no s’envien mai automàticament i es poden conservar fins a %1$d dies. Política completa: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">La captura està en marxa. Reprodueix el problema i atura-la per revisar-la.</string>
     <string name="diagnostics_capture_selfHostedFooter">El consentiment dels informes d’error està vinculat a aquest compte del servidor. El registre de depuració és una opció d’aquest dispositiu.</string>
@@ -851,7 +851,7 @@
     <string name="diagnostics_privacyPolicy_scan">Escaneja aquest codi amb el telèfon o escriu l’adreça següent per llegir la política completa.</string>
     <string name="diagnostics_privacyPolicy_title">Política de privadesa</string>
     <string name="diagnostics_prompt_dontSend">No enviïs</string>
-    <string name="diagnostics_prompt_privacyNotice">L’informe inclou la versió i la compilació de l’app Silo, la versió d’Android, el model del dispositiu, els detalls de l’error i els registres de diagnòstic. La seva credencial pseudònima no està vinculada a cap compte del teu servidor autoallotjat. S’ometen el nom d’usuari, el correu electrònic, el perfil, l’adreça del servidor i els ID de sessió de reproducció. No s’envia mai automàticament i es pot conservar fins a 30 dies.</string>
+    <string name="diagnostics_prompt_privacyNotice">L’informe inclou la versió i la compilació de l’app Grainwave, la versió d’Android, el model del dispositiu, els detalls de l’error i els registres de diagnòstic. La seva credencial pseudònima no està vinculada a cap compte del teu servidor autoallotjat. S’ometen el nom d’usuari, el correu electrònic, el perfil, l’adreça del servidor i els ID de sessió de reproducció. No s’envia mai automàticament i es pot conservar fins a 30 dies.</string>
     <string name="diagnostics_prompt_ready_crash">Hi ha un informe d’error a punt. Revisa’l abans de decidir si l’envies.</string>
     <string name="diagnostics_prompt_ready_manual">Hi ha un informe manual a punt. Revisa’l abans de decidir si l’envies.</string>
     <string name="diagnostics_prompt_ready_notResponding">Hi ha un informe d’aplicació sense resposta a punt. Revisa’l abans de decidir si l’envies.</string>
@@ -862,7 +862,7 @@
         <item quantity="other">%1$d informes de diagnòstic estan a punt. Revisa’ls abans de decidir si els envies.</item>
     </plurals>
     <string name="diagnostics_prompt_review">Revisa</string>
-    <string name="diagnostics_prompt_title">Silo ha tingut un problema</string>
+    <string name="diagnostics_prompt_title">Grainwave ha tingut un problema</string>
     <string name="diagnostics_report_accountScoped">Àmbit del compte</string>
     <string name="diagnostics_report_archiveEntries">Fitxers del paquet</string>
     <string name="diagnostics_report_archiveEntriesHeader">FITXERS DEL PAQUET</string>
@@ -1578,7 +1578,7 @@
     <string name="notifications_age_hours">%1$d h</string>
     <string name="notifications_age_minutes">%1$d min</string>
     <string name="notifications_age_now">ara</string>
-    <string name="notifications_channel_description">Alertes privades de notificacions de Silo</string>
+    <string name="notifications_channel_description">Alertes privades de notificacions de Grainwave</string>
     <string name="notifications_channel_name">Notificacions</string>
     <string name="notifications_error_catchUpIncomplete">La recuperació de notificacions no s’ha completat. Torna-ho a provar per continuar.</string>
     <string name="notifications_error_checkpoint">La recuperació de notificacions no ha pogut desar el punt de control. Torna-ho a provar per continuar.</string>
@@ -1594,10 +1594,10 @@
     <string name="notifications_inbox_markAllRead">Marca-ho tot com a llegit</string>
     <string name="notifications_inbox_title">Notificacions</string>
     <string name="notifications_inbox_tvTitle">La teva safata d’entrada</string>
-    <string name="notifications_push_episodeBody">Obre Silo per veure’l.</string>
-    <string name="notifications_push_genericBody">Obre Silo per consultar les notificacions.</string>
-    <string name="notifications_push_genericTitle">Notificació de Silo</string>
-    <string name="notifications_push_otherBody">Obre Silo per veure-la.</string>
+    <string name="notifications_push_episodeBody">Obre Grainwave per veure’l.</string>
+    <string name="notifications_push_genericBody">Obre Grainwave per consultar les notificacions.</string>
+    <string name="notifications_push_genericTitle">Notificació de Grainwave</string>
+    <string name="notifications_push_otherBody">Obre Grainwave per veure-la.</string>
     <string name="notifications_push_requestBody">El títol que has sol·licitat ja està a punt.</string>
     <string name="notifications_push_watchlistBody">De la teva llista per veure.</string>
     <string name="notifications_type_generic">Notificació</string>
@@ -2125,7 +2125,7 @@
     <string name="player_subtitleSync_actionNote">Fa coincidir la sincronització amb l’àudio per a tothom que ho estigui mirant.</string>
     <string name="player_subtitleSync_actionNoteExternal">Fa coincidir la sincronització amb l’àudio per a tothom. El fitxer en si no es modifica.</string>
     <string name="player_subtitleSync_failureGeneric">La sincronització ha fallat. Torna-ho a provar.</string>
-    <string name="player_subtitleSync_failureNoAudio">Aquest vídeo no té cap àudio que Silo pugui llegir.</string>
+    <string name="player_subtitleSync_failureNoAudio">Aquest vídeo no té cap àudio que Grainwave pugui llegir.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">Els subtítols han canviat mentre se sincronitzaven. Torna-ho a provar.</string>
     <string name="player_subtitleSync_failureUnavailable">El servidor està ocupat. Torna-ho a provar d’aquí a uns minuts.</string>
     <string name="player_subtitleSync_forbiddenServer">Aquest servidor no permet canviar la sincronització dels subtítols.</string>
@@ -2386,7 +2386,7 @@
     <string name="profiles_manage">Gestiona</string>
     <string name="profiles_pinProtected">Protegit amb PIN</string>
     <string name="profiles_quality_auto">Automàtica</string>
-    <string name="profiles_rememberOffer_body">Silo pot ometre Qui està mirant i obrir aquest perfil quan s’iniciï en aquesta TV. Pots canviar-ho més endavant a Configuració &gt; General &gt; Selecció de perfil.</string>
+    <string name="profiles_rememberOffer_body">Grainwave pot ometre Qui està mirant i obrir aquest perfil quan s’iniciï en aquesta TV. Pots canviar-ho més endavant a Configuració &gt; General &gt; Selecció de perfil.</string>
     <string name="profiles_signedInAs">Sessió iniciada com a %1$s</string>
     <string name="profiles_subtitleMode_always">Sempre</string>
     <string name="profiles_subtitleMode_default">Per defecte</string>
@@ -2478,7 +2478,7 @@
     <string name="reader_sync_settingsLoadFailed">La configuració del lector és local. No s’ha pogut carregar la configuració del servidor.</string>
     <string name="reader_sync_settingsNotLoaded">La configuració del lector és local. Torna a obrir el lector per carregar la configuració del servidor.</string>
     <string name="reader_sync_settingsSavedLocally">La configuració del lector s’ha desat localment. Torna a obrir el lector abans de tornar a provar la sincronització amb el servidor.</string>
-    <string name="remote_battery_message">Permet que Silo s’executi sense restriccions de bateria perquè el control remot es mantingui connectat quan surtis de l’aplicació. A Optimització de la bateria, tria Silo i defineix-la com a No optimitzada.</string>
+    <string name="remote_battery_message">Permet que Grainwave s’executi sense restriccions de bateria perquè el control remot es mantingui connectat quan surtis de l’aplicació. A Optimització de la bateria, tria Grainwave i defineix-la com a No optimitzada.</string>
     <string name="remote_battery_notNow">Ara no</string>
     <string name="remote_battery_settings">Configuració de la bateria</string>
     <string name="remote_battery_title">Mantén el control remot connectat</string>
@@ -2665,7 +2665,7 @@
     <string name="search_filter_series">Sèries</string>
     <string name="search_filter_video">Vídeo</string>
     <string name="search_filterSelected">%1$s, opció seleccionada</string>
-    <string name="search_initial">Cerca a Silo</string>
+    <string name="search_initial">Cerca a Grainwave</string>
     <string name="search_initialBodyPhone">Troba pel·lícules, sèries, llibres, àudio i persones.</string>
     <string name="search_initialBodyVoice">Troba pel·lícules, sèries, llibres, àudio i persones. Toca el micròfon per cercar per veu.</string>
     <string name="search_library">Cerca a la biblioteca</string>
@@ -2704,10 +2704,10 @@
     <string name="search_updateFailed">No s’han pogut actualitzar els resultats</string>
     <string name="search_voice">Cerca per veu</string>
     <string name="search_voiceDialogTitleTv">Cerca per veu</string>
-    <string name="search_voiceMicPermissionTv">Permet l’accés al micròfon per a Silo a Configuració per utilitzar la cerca per veu.</string>
+    <string name="search_voiceMicPermissionTv">Permet l’accés al micròfon per a Grainwave a Configuració per utilitzar la cerca per veu.</string>
     <string name="search_voiceNetworkErrorTv">No s’ha pogut connectar amb la cerca per veu. Comprova la connexió i torna-ho a provar.</string>
     <string name="search_voiceNoMatchTv">No s’ha sentit cap títol. Tanca i torna-ho a provar.</string>
-    <string name="search_voicePrompt">Cerca a Silo</string>
+    <string name="search_voicePrompt">Cerca a Grainwave</string>
     <string name="search_voicePromptTv">Digues un títol</string>
     <string name="search_voiceServiceMicDeniedTv">El servei de veu no ha pogut accedir al micròfon. Comprova l’accés al micròfon a la configuració del dispositiu i torna-ho a provar.</string>
     <string name="search_voiceStartFailedTv">No s’ha pogut iniciar la cerca per veu. Tanca i torna-ho a provar.</string>
@@ -2721,7 +2721,7 @@
     </plurals>
     <string name="servers_accounts_blurb">Els servidors i els comptes que hi tenen la sessió iniciada en aquesta TV.</string>
     <string name="servers_accounts_footer">Si tanques la sessió d’un compte, el compte i les seves opcions s’eliminen d’aquesta TV. El servidor continua desat.</string>
-    <string name="servers_remove_failedToast">Silo no ha pogut treure el servidor desat. Torna-ho a provar.</string>
+    <string name="servers_remove_failedToast">Grainwave no ha pogut treure el servidor desat. Torna-ho a provar.</string>
     <string name="servers_remove_optionDetail">Tanca la sessió de tots els comptes d’aquest servidor i el treu d’aquesta TV.</string>
     <string name="servers_rename_message">Substitueix el nom que proporciona el servidor per una etiqueta només per a aquest dispositiu.</string>
     <string name="servers_rename_name">Nom</string>
@@ -2755,7 +2755,7 @@
     <string name="settings_blurb_subtitles">Idioma, comportament i aparença a la pantalla.</string>
     <string name="settings_bufferingQuality_always">Automàticament</string>
     <string name="settings_bufferingQuality_ask">Pregunta abans</string>
-    <string name="settings_bufferingQuality_description">Què fa Silo amb la qualitat Auto quan la reproducció s’atura sovint per carregar. Silo sempre pregunta abans de reduir una qualitat que hagis triat.</string>
+    <string name="settings_bufferingQuality_description">Què fa Grainwave amb la qualitat Auto quan la reproducció s’atura sovint per carregar. Grainwave sempre pregunta abans de reduir una qualitat que hagis triat.</string>
     <string name="settings_bufferingQuality_never">Mai</string>
     <string name="settings_bufferingQuality_title">Reducció de qualitat en carregar</string>
     <string name="settings_cards_footer">La mida dels pòsters se sincronitza amb altres TV d’aquest perfil tret que Només aquest dispositiu estigui activat.</string>
@@ -2845,7 +2845,7 @@
     <string name="settings_downloads_title">Baixades</string>
     <string name="settings_downloads_used">Utilitzat</string>
     <string name="settings_downloads_wifiOnly">Baixa només amb Wi-Fi</string>
-    <string name="settings_episodes_footer">Rebobina en reprendre retrocedeix quan tornes a un títol que has vist en part. Pregunta si encara mires estableix quants episodis es reprodueixen seguits abans que Silo et pregunti si encara mires.</string>
+    <string name="settings_episodes_footer">Rebobina en reprendre retrocedeix quan tornes a un títol que has vist en part. Pregunta si encara mires estableix quants episodis es reprodueixen seguits abans que Grainwave et pregunti si encara mires.</string>
     <string name="settings_experimental_showAudiobooks">Mostra els audiollibres</string>
     <string name="settings_experimental_title">Experimental</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2858,7 +2858,7 @@
     <string name="settings_homeSections_empty">Inici encara no té files amb contingut per ordenar.</string>
     <string name="settings_homeSections_hide">Amaga %1$s</string>
     <string name="settings_homeSections_hint">Tria quines files apareixen a Inici.</string>
-    <string name="settings_homeSections_loadFailed">Silo no ha pogut actualitzar les files d’Inici. Torna-ho a provar quan el servidor estigui accessible.</string>
+    <string name="settings_homeSections_loadFailed">Grainwave no ha pogut actualitzar les files d’Inici. Torna-ho a provar quan el servidor estigui accessible.</string>
     <string name="settings_homeSections_loading">S’estan carregant les seccions d’Inici…</string>
     <string name="settings_homeSections_moveEarlier">Mou %1$s una posició amunt</string>
     <string name="settings_homeSections_moveFooter">Utilitza els botons de fletxa per moure les files. El nou ordre es desa immediatament.</string>
@@ -2893,7 +2893,7 @@
     <string name="settings_nextUp_title">Mostra Propers episodis</string>
     <string name="settings_noLimit">Sense límit</string>
     <string name="settings_notifications_inApp">Notificacions a l’aplicació</string>
-    <string name="settings_notifications_inAppFooter">Mostra alertes dins de Silo quan arribin estrenes noves.</string>
+    <string name="settings_notifications_inAppFooter">Mostra alertes dins de Grainwave quan arribin estrenes noves.</string>
     <string name="settings_notifications_nextUpFooter">L’opció Propers episodis t’avisa quan un episodi nou passa a ser el següent per veure en una sèrie que segueixes. Els títols que has sol·licitat o que has afegit a la teva llista per veure t’envien una notificació quan arriben.</string>
     <string name="settings_notifications_title">Notificacions</string>
     <string name="settings_notifications_topics">Avisa’m sobre</string>
@@ -2914,15 +2914,15 @@
     <string name="settings_playback_pictureInPicture">Imatge sobre imatge</string>
     <string name="settings_profile">Canvia de perfil</string>
     <string name="settings_profileLaunch_afterOneHour">Després d’1 hora</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Mostra la pantalla Qui està mirant quan faci 1 hora que no fas servir Silo.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Mostra la pantalla Qui està mirant quan faci 1 hora que no fas servir Grainwave.</string>
     <string name="settings_profileLaunch_afterTwelveHours">Després de 12 hores</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Mostra la pantalla Qui està mirant quan faci 12 hores que no fas servir Silo.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Mostra la pantalla Qui està mirant quan faci 12 hores que no fas servir Grainwave.</string>
     <string name="settings_profileLaunch_askEveryLaunch">Cada vegada</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Mostra la pantalla Qui està mirant cada vegada que tornis a Silo.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Mostra la pantalla Qui està mirant cada vegada que tornis a Grainwave.</string>
     <string name="settings_profileLaunch_automatic">Automàtica</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">Utilitza l’últim perfil seleccionat en aquest Android TV. Un perfil protegit es pot tornar a obrir sense demanar-ne el PIN.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">Utilitza l’últim perfil seleccionat en aquest dispositiu. Un perfil protegit es pot tornar a obrir sense demanar-ne el PIN.</string>
-    <string name="settings_profileSelection_footer">Tria quan et pregunta Silo qui està mirant. Només s’aplica a aquest dispositiu.</string>
+    <string name="settings_profileSelection_footer">Tria quan et pregunta Grainwave qui està mirant. Només s’aplica a aquest dispositiu.</string>
     <string name="settings_profileSettings_confirmMessage">Això elimina les opcions canviades en aquest dispositiu. Les opcions que només s’apliquen a aquest dispositiu tornen als valors predeterminats.</string>
     <string name="settings_profileSettings_confirmTitle">Vols utilitzar la configuració del teu perfil en aquest dispositiu?</string>
     <string name="settings_profileSettings_footer">Torna a la configuració de reproducció del teu perfil en aquest dispositiu. Les opcions que només s’apliquen a aquest dispositiu tornen als valors predeterminats.</string>
@@ -3070,7 +3070,7 @@
     <string name="settings_spoilers_saveFailed">No s’han pogut desar les opcions d’espòilers: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">No s’ha pogut desar l’opció.</string>
     <string name="settings_stillWatching_title">Pregunta si encara mires</string>
-    <string name="settings_streaming_footer">%1$s Força el pas directe d’HDR permet la reproducció HDR quan aquesta TV no n’indica la compatibilitat. No força la sortida HDMI a HDR; Android encara pot convertir la imatge a SDR. Activa-ho només si has confirmat que la TV és compatible amb el format d’origen. Els formats no compatibles poden mostrar una pantalla negra o colors incorrectes. Barres negres reals fa que Silo no dibuixi les barres al voltant de la imatge durant la reproducció. Prova-ho si es veuen grises amb HDR o Dolby Vision, i torna-ho a desactivar si es tornen més clares o mostren una línia fina.</string>
+    <string name="settings_streaming_footer">%1$s Força el pas directe d’HDR permet la reproducció HDR quan aquesta TV no n’indica la compatibilitat. No força la sortida HDMI a HDR; Android encara pot convertir la imatge a SDR. Activa-ho només si has confirmat que la TV és compatible amb el format d’origen. Els formats no compatibles poden mostrar una pantalla negra o colors incorrectes. Barres negres reals fa que Grainwave no dibuixi les barres al voltant de la imatge durant la reproducció. Prova-ho si es veuen grises amb HDR o Dolby Vision, i torna-ho a desactivar si es tornen més clares o mostren una línia fina.</string>
     <string name="settings_subtitles">Subtítols</string>
     <string name="settings_subtitles_appearance">Aparença</string>
     <string name="settings_subtitles_appearance_followsDevice">Els subtítols segueixen l’estil de subtítols d’aquest dispositiu definit a la configuració d’accessibilitat d’Android.</string>
@@ -3160,7 +3160,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">Difumina les imatges dels episodis no vistos</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">Amaga la descripció d’un episodi fins que el comencis a veure.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Amaga les descripcions dels episodis no vistos</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Idioma alternatiu que Silo prefereix per als títols, les descripcions i les imatges.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Idioma alternatiu que Grainwave prefereix per als títols, les descripcions i les imatges.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Idioma de les metadades</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">Predeterminat de la biblioteca</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Idioma de les metadades preferit per als elements en determinats idiomes originals.</string>
@@ -3187,7 +3187,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Dreceres de navegació</string>
     <string name="settingsManifest_nav_show_audiobooks_description">Mostra la secció Audiollibres a la navegació.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Mostra els audiollibres</string>
-    <string name="settingsManifest_playback_audio_language_description">Tria quin idioma parlat ha de preferir Silo en primer lloc.</string>
+    <string name="settingsManifest_playback_audio_language_description">Tria quin idioma parlat ha de preferir Grainwave en primer lloc.</string>
     <string name="settingsManifest_playback_audio_language_label">Idioma d’àudio preferit</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Sense preferència</string>
     <string name="settingsManifest_playback_auto_play_next_description">Continua automàticament amb l’episodi següent.</string>
@@ -3196,11 +3196,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Previsualitza l’episodi següent</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">Passa automàticament els crèdits finals quan es poden ometre.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Omet automàticament els crèdits</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Salta automàticament les introduccions quan Silo les pot detectar.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Salta automàticament les introduccions quan Grainwave les pot detectar.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Omet automàticament les introduccions</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Omet automàticament els resums «anteriorment a…» quan Silo els pot detectar.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Omet automàticament els resums «anteriorment a…» quan Grainwave els pot detectar.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Omet automàticament els resums</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Què fa Silo amb la qualitat Auto quan la reproducció es continua aturant per carregar. Silo sempre pregunta abans de baixar una qualitat que has triat tu.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Què fa Grainwave amb la qualitat Auto quan la reproducció es continua aturant per carregar. Grainwave sempre pregunta abans de baixar una qualitat que has triat tu.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Redueix la qualitat quan s’atura per carregar</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Automàticament</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Pregunta abans</string>
@@ -3214,16 +3214,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Automàtica</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Què fa Silo quan comença una introducció: no fer res, oferir el botó Omet la introducció o ometre-la i oferir l’opció de desfer-ho.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Què fa Grainwave quan comença una introducció: no fer res, oferir el botó Omet la introducció o ometre-la i oferir l’opció de desfer-ho.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Omet les introduccions</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Omet automàticament</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Pregunta si cal ometre</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Mai</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Limita l’amplada de banda que pot fer servir la reproducció. Sense límit, Silo tria segons la resolució escollida.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Limita l’amplada de banda que pot fer servir la reproducció. Sense límit, Grainwave tria segons la resolució escollida.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Velocitat de bits màxima</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">Quant de temps abans del final d’un episodi apareix l’avís de l’episodi següent.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Avís de l’episodi següent</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Tria la qualitat que ha de preferir Silo.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Tria la qualitat que ha de preferir Grainwave.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Qualitat preferida</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3239,10 +3239,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">Mostra la font del marcador</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">Com es mostren els subtítols durant la reproducció.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Aparença dels subtítols</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Tria quin idioma de subtítols ha de preferir Silo en primer lloc.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Tria quin idioma de subtítols ha de preferir Grainwave en primer lloc.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Idioma de subtítols preferit</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Cap</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Quan ha d’activar Silo els subtítols.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Quan ha d’activar Grainwave els subtítols.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Subtítols</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Sempre activats</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Automàtic</string>
@@ -3279,7 +3279,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Orientació de la pantalla</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Horitzontal</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Gira lliurement</string>
-    <string name="settingsManifest_player_passout_threshold_description">Quants episodis es reprodueixen automàticament abans que Silo et pregunti si encara mires. Amb 0 no ho pregunta mai.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Quants episodis es reprodueixen automàticament abans que Grainwave et pregunti si encara mires. Amb 0 no ho pregunta mai.</string>
     <string name="settingsManifest_player_passout_threshold_label">Avís per comprovar si encara mires</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">Continua la reproducció en una finestra flotant quan surts del reproductor.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Imatge dins d’imatge</string>
@@ -3323,7 +3323,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Tot</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Audiollibres</string>
     <string name="settingsManifest_search_media_scope_option_video">Pel·lícules i sèries</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Utilitza l’estil de subtítols del sistema operatiu en lloc del de Silo.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Utilitza l’estil de subtítols del sistema operatiu en lloc del de Grainwave.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Segueix la configuració de subtítols del dispositiu</string>
     <string name="settingsManifest_ui_app_language_description">Idioma dels menús, els botons i els missatges de l’aplicació. És independent dels idiomes d’àudio, de subtítols i de metadades.</string>
     <string name="settingsManifest_ui_app_language_label">Idioma de l’aplicació</string>
@@ -3375,7 +3375,7 @@
     <string name="settingsManifest_ui_text_weight_label">Gruix del text</string>
     <string name="settingsManifest_ui_text_weight_option_default">Per defecte</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Més gruixut</string>
-    <string name="settingsManifest_ui_theme_description">Tema de colors de la interfície de Silo.</string>
+    <string name="settingsManifest_ui_theme_description">Tema de colors de la interfície de Grainwave.</string>
     <string name="settingsManifest_ui_theme_label">Tema</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3434,7 +3434,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">Pas %1$s: %2$s</string>
     <string name="setup_step_finish">Acaba al telèfon</string>
-    <string name="setup_step_open">Obre Silo al telèfon</string>
+    <string name="setup_step_open">Obre Grainwave al telèfon</string>
     <string name="shell_card_boxSet">Saga</string>
     <string name="shell_card_markFailedRetry">Torna-ho a provar.</string>
     <string name="shell_card_markUnwatchedFailed">No s’ha pogut marcar com a no vist. %1$s</string>
@@ -3463,12 +3463,12 @@
     <string name="shell_membership_checkStatus">Comprova l’estat</string>
     <string name="shell_membership_legacy_dismiss">Descarta l’avís</string>
     <string name="shell_membership_legacy_message">S’han conservat canvis anteriors de preferits que no s’havien enviat. Revisa els teus preferits actuals abans de tornar a triar.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Silo no ha pogut confirmar amb el servidor que s’ha afegit aquest títol als teus preferits, així que no es mostra com a desat.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo no ha pogut confirmar amb el servidor que s’ha afegit aquest títol a la teva llista per veure, així que no es mostra com a desat.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave no ha pogut confirmar amb el servidor que s’ha afegit aquest títol als teus preferits, així que no es mostra com a desat.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave no ha pogut confirmar amb el servidor que s’ha afegit aquest títol a la teva llista per veure, així que no es mostra com a desat.</string>
     <string name="shell_membership_notConfirmed_checkLater">Comprova’n l’estat quan tinguis connexió.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo no ha pogut confirmar amb el servidor que s’ha tret aquest títol dels teus preferits, així que no es mostra com a desat.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo no ha pogut confirmar amb el servidor que s’ha tret aquest títol de la teva llista per veure, així que no es mostra com a desat.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave no ha pogut confirmar amb el servidor que s’ha tret aquest títol dels teus preferits, així que no es mostra com a desat.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave no ha pogut confirmar amb el servidor que s’ha tret aquest títol de la teva llista per veure, així que no es mostra com a desat.</string>
     <string name="shell_membership_notConfirmed_retryLater">Torna-ho a provar d’aquí a un moment.</string>
     <string name="shell_membership_notConfirmed_title">Canvi no confirmat</string>
     <string name="shell_membership_notSaved_addFavorite">El servidor no coincideix amb el canvi, així que no s’ha desat l’acció d’afegir aquest títol als teus preferits. Torna a triar-ho si encara ho vols.</string>
@@ -3551,7 +3551,7 @@
     <string name="signIn_passwordChange_temporary">Contrasenya temporal</string>
     <string name="signIn_passwordChange_title">Tria una contrasenya nova</string>
     <string name="signIn_passwordChange_tryingAgain">S’està tornant a provar…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">Silo no ha pogut comprovar si s’ha desat la contrasenya nova. Torna-ho a provar d’aquí a un moment.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Grainwave no ha pogut comprovar si s’ha desat la contrasenya nova. Torna-ho a provar d’aquí a un moment.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">Contrasenya no confirmada</string>
     <string name="signIn_provider_accountChanged">El compte o el servidor han canviat durant l’inici de sessió. Torna-ho a provar.</string>
     <string name="signIn_provider_accountDisabled">Aquest compte està desactivat.</string>
@@ -3741,7 +3741,7 @@
     <string name="tvPairing_workingDetail">S’està obtenint el codi d’inici de sessió d’aquesta TV.</string>
     <string name="tvPairing_workingTitle">S’està iniciant la sessió\na %1$s</string>
     <string name="tvPairing_workingTitleAccount">S’està iniciant la sessió del compte %1$s\na %2$s</string>
-    <string name="tvSetup_phoneDetail">Obre Silo en un telèfon o una tauleta connectats a la mateixa Wi‑Fi. Accepta la targeta de configuració i Silo hi transferirà de manera segura el servidor i el compte.</string>
+    <string name="tvSetup_phoneDetail">Obre Grainwave en un telèfon o una tauleta connectats a la mateixa Wi‑Fi. Accepta la targeta de configuració i Grainwave hi transferirà de manera segura el servidor i el compte.</string>
     <string name="tvSetup_phoneLooking">S’està cercant un telèfon o una tauleta…</string>
     <string name="tvSetup_phonePill">RECOMANAT · UTILITZA EL TELÈFON</string>
     <string name="tvSetup_subtitle">Utilitza el telèfon o la tauleta, o introdueix l’adreça del servidor amb el comandament.</string>
@@ -3777,7 +3777,7 @@
     <string name="tvSignIn_form_hidePassword">Amaga la contrasenya</string>
     <string name="tvSignIn_form_passwordPlaceholder">Contrasenya</string>
     <string name="tvSignIn_form_phoneCard">Tria «Utilitza el telèfon» per escanejar un codi i aprovar-ho al telèfon. No cal escriure res amb el comandament.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Has iniciat la sessió a Silo al telèfon? Obre’l a la mateixa Wi‑Fi i podrà iniciar la sessió en aquesta TV per tu.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Has iniciat la sessió a Grainwave al telèfon? Obre’l a la mateixa Wi‑Fi i podrà iniciar la sessió en aquesta TV per tu.</string>
     <string name="tvSignIn_form_providerHint">Si fas servir %1$s per iniciar la sessió, utilitza el telèfon.</string>
     <string name="tvSignIn_form_showPassword">Mostra la contrasenya</string>
     <string name="tvSignIn_form_submit">Inicia la sessió</string>
@@ -3787,7 +3787,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Nom d’usuari</string>
     <string name="tvSignIn_lead">Escaneja el codi amb la càmera del telèfon o ves a %1$s i introdueix-lo. Aprova-ho al telèfon i aquesta TV inicia la sessió automàticament.</string>
     <string name="tvSignIn_leadNoPage">Escaneja el codi amb la càmera del telèfon o ves a la pàgina /activate del teu servidor i introdueix-lo. Aprova-ho al telèfon i aquesta TV inicia la sessió automàticament.</string>
-    <string name="tvSignIn_nearbyHint">Tens Silo al telèfon? Obre’l a la mateixa Wi‑Fi per iniciar la sessió en aquesta TV.</string>
+    <string name="tvSignIn_nearbyHint">Tens Grainwave al telèfon? Obre’l a la mateixa Wi‑Fi per iniciar la sessió en aquesta TV.</string>
     <string name="tvSignIn_network_continueAs">Continua com a %1$s</string>
     <string name="tvSignIn_network_continueWith">Continua amb %1$s</string>
     <string name="tvSignIn_network_noCodeBody">Aquesta TV s’ha connectat a %1$s mitjançant %2$s, que sap a qui pertany.</string>
@@ -3799,16 +3799,16 @@
     <string name="tvSignIn_providerFallback">el proveïdor d’inici de sessió</string>
     <string name="tvSignIn_qrDescription">Codi QR d’inici de sessió. O ves a %1$s barra activate i introdueix %2$s.</string>
     <string name="tvSignIn_server_httpsNote">Es prova HTTPS segur automàticament.</string>
-    <string name="tvSignIn_server_phoneCard">Obre Silo en un telèfon o una tauleta a la mateixa Wi‑Fi i toca Configura. Ho acabarà per tu.</string>
+    <string name="tvSignIn_server_phoneCard">Obre Grainwave en un telèfon o una tauleta a la mateixa Wi‑Fi i toca Configura. Ho acabarà per tu.</string>
     <string name="tvSignIn_server_unreachableWithReason">No s’ha pogut connectar amb el servidor: %1$s</string>
     <string name="tvSignIn_sessionExpired">S’ha tancat la sessió a %1$s. Torna a iniciar la sessió.</string>
     <string name="tvSignIn_setup_cardBody">Aquest compte gestiona el servidor. Més endavant podràs afegir més comptes des de l’administració web.</string>
     <string name="tvSignIn_setup_cardTitle">El primer compte</string>
-    <string name="tvSignIn_signOut_localFailed">Silo no ha pogut esborrar l’inici de sessió desat en aquest dispositiu. Prova de tornar a tancar la sessió.</string>
+    <string name="tvSignIn_signOut_localFailed">Grainwave no ha pogut esborrar l’inici de sessió desat en aquest dispositiu. Prova de tornar a tancar la sessió.</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">No s’ha pogut aturar la reproducció remota. Prova de tornar a tancar la sessió.</string>
     <string name="tvSignIn_signOut_sessionChanged">La sessió activa ha canviat. Prova de tornar a tancar la sessió.</string>
     <string name="tvSignIn_signup_body">Uneix-te a aquest servidor de Silo amb la teva invitació.</string>
-    <string name="tvSignIn_signup_phoneCard">Ja tens un compte? Obre Silo en un telèfon o una tauleta a la mateixa Wi‑Fi i podrà iniciar la sessió en aquesta TV per tu.</string>
+    <string name="tvSignIn_signup_phoneCard">Ja tens un compte? Obre Grainwave en un telèfon o una tauleta a la mateixa Wi‑Fi i podrà iniciar la sessió en aquesta TV per tu.</string>
     <string name="tvSignIn_signup_signInInstead">Inicia la sessió</string>
     <string name="tvSignIn_status_couldntFinish">No s’ha pogut acabar d’iniciar la sessió en aquesta TV.</string>
     <string name="tvSignIn_status_denied">S’ha rebutjat l’inici de sessió.</string>

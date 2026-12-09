@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- TV Live TV root toolbar and reminder notices. The `livetv_root_` prefix keeps these clear of other modules' strings. -->
+    <string name="livetv_root_search">Search</string>
+    <string name="livetv_root_settings">Live TV settings</string>
+    <string name="livetv_root_reminder_saved">Reminder set</string>
+    <string name="livetv_root_reminder_failed">Reminder not saved. Try again.</string>
+</resources>

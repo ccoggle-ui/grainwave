@@ -140,9 +140,9 @@
     <!-- Title of the Accounts settings screen listing servers and accounts (Android phone; Apple Settings > Accounts on iPhone, iPad and Mac, and the Apple TV Accounts pane heading), and the Apple Settings row or button that opens it. -->
     <string name="accounts_title">Accounts</string>
     <!-- Android phone and TV: help text under the App language setting (phone Settings → Interface, TV Settings → General). -->
-    <string name="android_settings_appLanguageFooter">The language of Silo’s menus and buttons for this profile, on every device. Audio, subtitle and metadata languages are separate settings.</string>
+    <string name="android_settings_appLanguageFooter">The language of Grainwave’s menus and buttons for this profile, on every device. Audio, subtitle and metadata languages are separate settings.</string>
     <!-- The app's name, shown on both phone and TV. Brand name, normally not translated. -->
-    <string name="app_name">Silo</string>
+    <string name="app_name">Grainwave</string>
     <!-- Android TV: audiobook player description panel; row that closes the panel. -->
     <string name="audiobook_about_close">Close</string>
     <!-- Android phone and TV: audiobook player; heading of the book description (phone, below the controls), and title of the TV description panel and its row in the TV More panel. -->
@@ -1525,13 +1525,13 @@
     <string name="diagnostics_capture_cancel">Cancel Capture</string>
     <!-- Android phone: privacy footer under the Diagnostics settings Capture section when reports go to Silo Diagnostics. {days}: how many days Silo Diagnostics may keep a report. -->
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">Reports include the Silo app version and build, Android version, device model, crash details, and diagnostic logs you review. A pseudonymous installation credential is not linked to an account on your self-hosted server. Username, email, profile, server address, and playback session IDs are omitted. Reports are never sent automatically and may be retained for up to %1$d day.</item>
-        <item quantity="other">Reports include the Silo app version and build, Android version, device model, crash details, and diagnostic logs you review. A pseudonymous installation credential is not linked to an account on your self-hosted server. Username, email, profile, server address, and playback session IDs are omitted. Reports are never sent automatically and may be retained for up to %1$d days.</item>
+        <item quantity="one">Reports include the Grainwave app version and build, Android version, device model, crash details, and diagnostic logs you review. A pseudonymous installation credential is not linked to an account on your self-hosted server. Username, email, profile, server address, and playback session IDs are omitted. Reports are never sent automatically and may be retained for up to %1$d day.</item>
+        <item quantity="other">Reports include the Grainwave app version and build, Android version, device model, crash details, and diagnostic logs you review. A pseudonymous installation credential is not linked to an account on your self-hosted server. Username, email, profile, server address, and playback session IDs are omitted. Reports are never sent automatically and may be retained for up to %1$d days.</item>
     </plurals>
     <!-- Android TV: privacy footer under the Diagnostics settings pane's Capture section when reports go to Silo Diagnostics. {days}: how many days Silo Diagnostics may keep a report; {url}: the privacy policy's web address, unchanged. -->
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">Reports include the Silo app version and build, Android version, device model, crash details, and diagnostic logs you review. A pseudonymous installation credential is not linked to an account on your self-hosted server. Username, email, profile, server address, and playback session IDs are omitted. Reports are never sent automatically and may be retained for up to %1$d day. Full policy: %2$s</item>
-        <item quantity="other">Reports include the Silo app version and build, Android version, device model, crash details, and diagnostic logs you review. A pseudonymous installation credential is not linked to an account on your self-hosted server. Username, email, profile, server address, and playback session IDs are omitted. Reports are never sent automatically and may be retained for up to %1$d days. Full policy: %2$s</item>
+        <item quantity="one">Reports include the Grainwave app version and build, Android version, device model, crash details, and diagnostic logs you review. A pseudonymous installation credential is not linked to an account on your self-hosted server. Username, email, profile, server address, and playback session IDs are omitted. Reports are never sent automatically and may be retained for up to %1$d day. Full policy: %2$s</item>
+        <item quantity="other">Reports include the Grainwave app version and build, Android version, device model, crash details, and diagnostic logs you review. A pseudonymous installation credential is not linked to an account on your self-hosted server. Username, email, profile, server address, and playback session IDs are omitted. Reports are never sent automatically and may be retained for up to %1$d days. Full policy: %2$s</item>
     </plurals>
     <!-- Android TV: footer in the Diagnostics settings pane's Timed Capture section while a capture is running. -->
     <string name="diagnostics_capture_runningFooterTv">Capture is running. Reproduce the issue, then stop to review.</string>
@@ -1572,7 +1572,7 @@
     <!-- Android phone and TV: crash prompt button that closes the prompt without sending the report. -->
     <string name="diagnostics_prompt_dontSend">Don\'t send</string>
     <!-- Android phone and TV: privacy notice in the crash prompt when the report would go to Silo Diagnostics. -->
-    <string name="diagnostics_prompt_privacyNotice">The report includes the Silo app version and build, Android version, device model, crash details, and diagnostic logs. Its pseudonymous credential is not linked to an account on your self-hosted server. Username, email, profile, server address, and playback session IDs are omitted. It never sends automatically and may be retained for up to 30 days.</string>
+    <string name="diagnostics_prompt_privacyNotice">The report includes the Grainwave app version and build, Android version, device model, crash details, and diagnostic logs. Its pseudonymous credential is not linked to an account on your self-hosted server. Username, email, profile, server address, and playback session IDs are omitted. It never sends automatically and may be retained for up to 30 days.</string>
     <!-- Android phone and TV: crash prompt text when one crash report is waiting. -->
     <string name="diagnostics_prompt_ready_crash">A crash report is ready. Review it before deciding whether to send it.</string>
     <!-- Android phone and TV: crash prompt text when one report the user captured by hand is waiting. -->
@@ -1589,7 +1589,7 @@
     <!-- Android phone and TV: crash prompt button that opens the waiting report's details before deciding to send it. -->
     <string name="diagnostics_prompt_review">Review</string>
     <!-- Android phone and TV: title of the prompt shown after a crash or freeze, offering to review and send a diagnostics report. -->
-    <string name="diagnostics_prompt_title">Silo encountered a problem</string>
+    <string name="diagnostics_prompt_title">Grainwave encountered a problem</string>
     <!-- Android phone and TV: value of a report's Captured profile line when the report belongs to the account rather than one profile. -->
     <string name="diagnostics_report_accountScoped">Account scoped</string>
     <!-- Android phone: section heading on a report's details above the list of files in the report. -->
@@ -2921,7 +2921,7 @@
     <!-- Phone and TV: how long ago a notification arrived, on its inbox card, when under a minute ago. -->
     <string name="notifications_age_now">now</string>
     <!-- Phone: description of Silo's notification channel, shown in the system's app notification settings. -->
-    <string name="notifications_channel_description">Private Silo notification alerts</string>
+    <string name="notifications_channel_description">Private Grainwave notification alerts</string>
     <!-- Phone: name of Silo's notification channel, shown in the system's app notification settings. -->
     <string name="notifications_channel_name">Notifications</string>
     <!-- Android phone and TV: Notifications inbox; notice above the list when loading the notifications missed while away stopped part way. -->
@@ -2953,13 +2953,13 @@
     <!-- TV: large title of the notifications inbox. -->
     <string name="notifications_inbox_tvTitle">Your Inbox</string>
     <!-- Phone: body of a new-episode push notification when the episode number and title are unknown. -->
-    <string name="notifications_push_episodeBody">Open Silo to watch.</string>
+    <string name="notifications_push_episodeBody">Open Grainwave to watch.</string>
     <!-- Phone: body of a push notification whose content the app could not load or attribute to a profile. -->
-    <string name="notifications_push_genericBody">Open Silo to check notifications.</string>
+    <string name="notifications_push_genericBody">Open Grainwave to check notifications.</string>
     <!-- Phone: title of a push notification whose content the app could not load or attribute to a profile. -->
-    <string name="notifications_push_genericTitle">Silo notification</string>
+    <string name="notifications_push_genericTitle">Grainwave notification</string>
     <!-- Phone: body of a push notification of a type the app does not know, when it carries no text of its own. -->
-    <string name="notifications_push_otherBody">Open Silo to view it.</string>
+    <string name="notifications_push_otherBody">Open Grainwave to view it.</string>
     <!-- Phone: body of a request-fulfilled push notification when the title's name is unknown. -->
     <string name="notifications_push_requestBody">Your requested title is ready.</string>
     <!-- Phone: body of a push notification saying a title on the user's watchlist has arrived in the library; the title above it names the movie or series. -->
@@ -3870,7 +3870,7 @@
     <!-- Apple iOS/tvOS/macOS: why a subtitle sync failed when the server gave no known reason, in the sync card and under the timing actions. Shown under the selected subtitle's timing actions in the player: the iOS Audio & Subtitles sheet, the macOS player options panel and the tvOS info panel's Subtitles tab. Android phone and TV player subtitle timing: same reason under the timing actions and on the sync card. -->
     <string name="player_subtitleSync_failureGeneric">Sync failed. Try again.</string>
     <!-- Apple iOS/tvOS/macOS: why a subtitle sync failed, in the sync card and under the timing actions. Shown under the selected subtitle's timing actions in the player: the iOS Audio & Subtitles sheet, the macOS player options panel and the tvOS info panel's Subtitles tab. Android phone and TV player subtitle timing: same reason under the timing actions and on the sync card. -->
-    <string name="player_subtitleSync_failureNoAudio">This video has no audio Silo can read.</string>
+    <string name="player_subtitleSync_failureNoAudio">This video has no audio Grainwave can read.</string>
     <!-- Apple iOS/tvOS/macOS: why a subtitle sync failed, in the sync card and under the timing actions. Shown under the selected subtitle's timing actions in the player: the iOS Audio & Subtitles sheet, the macOS player options panel and the tvOS info panel's Subtitles tab. Android phone and TV player subtitle timing: same reason under the timing actions and on the sync card. -->
     <string name="player_subtitleSync_failureSubtitleChanged">The subtitle changed while it was syncing. Try again.</string>
     <!-- Apple iOS/tvOS/macOS: why a subtitle sync failed, in the sync card and under the timing actions. Shown under the selected subtitle's timing actions in the player: the iOS Audio & Subtitles sheet, the macOS player options panel and the tvOS info panel's Subtitles tab. Android phone and TV player subtitle timing: same reason under the timing actions and on the sync card. -->
@@ -4382,7 +4382,7 @@
     <!-- Phone: Auto option of the quality picker on the Edit Profile form; the profile uses no fixed quality. -->
     <string name="profiles_quality_auto">Auto</string>
     <!-- TV: body of the dialog offering to open the chosen profile automatically. Settings > General > Profile Selection is a path in the TV settings; keep it consistent with those labels. -->
-    <string name="profiles_rememberOffer_body">Silo can skip Who\'s Watching and open this profile when it starts on this TV. You can change this later in Settings &gt; General &gt; Profile Selection.</string>
+    <string name="profiles_rememberOffer_body">Grainwave can skip Who\'s Watching and open this profile when it starts on this TV. You can change this later in Settings &gt; General &gt; Profile Selection.</string>
     <!-- Roku, phone and TV: subtitle on the profile picker screen. 1: the name of the signed-in account. Apple (iPhone, iPad, Mac, Apple TV): same line under the heading on Who's watching?. -->
     <string name="profiles_signedInAs">Signed in as %1$s</string>
     <!-- Phone: option of the subtitle picker on the profile form: always show subtitles. -->
@@ -4561,7 +4561,7 @@
     <!-- Android phone: ebook reader bottom bar; sync problem message.  -->
     <string name="reader_sync_settingsSavedLocally">Reader settings are saved locally. Reopen the reader before retrying server sync.</string>
     <!-- Body of a phone dialog explaining that battery restrictions can disconnect Remote Control (controlling a TV or player from the phone) once the app is in the background. Names the system settings entries to choose. -->
-    <string name="remote_battery_message">Allow Silo to run without battery restrictions so Remote Control can stay connected after you leave the app. In Battery optimization, choose Silo and set it to Not optimized.</string>
+    <string name="remote_battery_message">Allow Grainwave to run without battery restrictions so Remote Control can stay connected after you leave the app. In Battery optimization, choose Grainwave and set it to Not optimized.</string>
     <!-- Dialog button on the phone that dismisses the Remote Control battery prompt without changing settings. -->
     <string name="remote_battery_notNow">Not now</string>
     <!-- Dialog button on the phone that opens the system battery settings for the app. -->
@@ -4900,7 +4900,7 @@
     <!-- Screen reader announcement for a selected item: on Roku, the selected search filter; on Android TV, the selected color swatch in the player subtitle Appearance page. {name}: the item's label, such as Movies or White. -->
     <string name="search_filterSelected">%1$s, selected</string>
     <!-- Heading of the search screen before the user types anything. -->
-    <string name="search_initial">Search Silo</string>
+    <string name="search_initial">Search Grainwave</string>
     <!-- Android phone: body of the search screen before the user types, when voice search is unavailable. -->
     <string name="search_initialBodyPhone">Find movies, shows, books, audio, and people.</string>
     <!-- Android phone: body of the search screen before the user types, when voice search is available. -->
@@ -4963,13 +4963,13 @@
     <!-- Android TV: voice search dialog on devices that use the older speech recognizer: dialog title while listening and when microphone access is needed. -->
     <string name="search_voiceDialogTitleTv">Voice search</string>
     <!-- Android TV: voice search dialog on devices that use the older speech recognizer: shown when Silo doesn't have microphone permission. 'Settings' is the device's Settings app. -->
-    <string name="search_voiceMicPermissionTv">Allow microphone access for Silo in Settings to use voice search.</string>
+    <string name="search_voiceMicPermissionTv">Allow microphone access for Grainwave in Settings to use voice search.</string>
     <!-- Android TV: voice search dialog on devices that use the older speech recognizer: shown when the recognizer can't reach its network service. -->
     <string name="search_voiceNetworkErrorTv">Couldn\'t connect to voice search. Check your connection and try again.</string>
     <!-- Android TV: voice search dialog on devices that use the older speech recognizer: shown when no speech was recognized. 'Close' is the dialog's Cancel button. -->
     <string name="search_voiceNoMatchTv">Didn\'t hear a title. Close and try again.</string>
     <!-- Android phone: prompt the system speech recognizer shows while listening for a spoken search. -->
-    <string name="search_voicePrompt">Search Silo</string>
+    <string name="search_voicePrompt">Search Grainwave</string>
     <!-- Android TV: prompt the system speech recognizer shows while listening for a spoken search. -->
     <string name="search_voicePromptTv">Speak a title</string>
     <!-- Android TV: voice search dialog on devices that use the older speech recognizer: shown when Silo has microphone permission but the device's voice service doesn't. -->
@@ -4992,7 +4992,7 @@
     <!-- Android TV: footer at the bottom of Settings → Accounts. -->
     <string name="servers_accounts_footer">Signing out of an account removes it and its settings from this TV. Its server stays saved.</string>
     <!-- Toast on Android TV (and error on Apple TV) shown when removing a saved server did not finish. On Android TV it appears when removing from Settings → Accounts or Sign Out & Remove Server. -->
-    <string name="servers_remove_failedToast">Silo couldn\'t remove the saved server. Please try again.</string>
+    <string name="servers_remove_failedToast">Grainwave couldn\'t remove the saved server. Please try again.</string>
     <!-- Android TV: smaller line under the Remove server choice in the remove-server dialog in Settings → Accounts. -->
     <string name="servers_remove_optionDetail">Signs out of every account on this server and removes it from this TV.</string>
     <!-- Android phone: explanation in the rename-server dialog in Settings → Accounts. -->
@@ -5060,7 +5060,7 @@
     <!-- Option in the Android buffering quality setting: ask the user before lowering quality. Apple iOS/tvOS/macOS: choice in the buffering quality setting. -->
     <string name="settings_bufferingQuality_ask">Ask first</string>
     <!-- Help text under the Android Lower quality when buffering setting, explaining what Auto does and that a quality the user picked always prompts first. Apple Settings > Playback (iPhone, iPad, Mac) and Apple TV Settings > Playback: sentence in the quality footer. -->
-    <string name="settings_bufferingQuality_description">What Silo does on Auto when playback keeps buffering. Silo always asks before lowering a quality you picked.</string>
+    <string name="settings_bufferingQuality_description">What Grainwave does on Auto when playback keeps buffering. Grainwave always asks before lowering a quality you picked.</string>
     <!-- Option in the Android buffering quality setting: never lower quality automatically. Apple iOS/tvOS/macOS: choice in the buffering quality setting. -->
     <string name="settings_bufferingQuality_never">Never</string>
     <!-- Title of the buffering quality setting in Android playback settings; controls lowering video quality when playback keeps buffering. Apple Settings > Playback (iPhone, iPad, Mac) and Apple TV Settings > Playback: row and picker title. -->
@@ -5220,7 +5220,7 @@
     <!-- Android phone: switch on Settings → Downloads that allows downloading only on Wi-Fi. -->
     <string name="settings_downloads_wifiOnly">Download over Wi-Fi Only</string>
     <!-- Android phone and TV. Phone: footer under Episodes on Settings → Playback. Rewind on Resume and Still Watching Prompt name the rows settings.playback.resumeRewind and settings.playback.stillWatching. TV: Settings > Playback > Episodes: help text. Rewind on Resume and Still Watching Prompt are row names above it. -->
-    <string name="settings_episodes_footer">Rewind on Resume skips back when you return to a partly watched title. Still Watching Prompt sets how many episodes play in a row before Silo asks whether you\'re still watching.</string>
+    <string name="settings_episodes_footer">Rewind on Resume skips back when you return to a partly watched title. Still Watching Prompt sets how many episodes play in a row before Grainwave asks whether you\'re still watching.</string>
     <!-- Switch that shows audiobooks. On Android phone it is in the Settings overview Experimental group; on Apple iPhone and iPad it is in the Settings overview Extra Features group. On Android TV and Apple TV, Settings > General > Top Menu: it adds an Audiobooks tab to the top menu. -->
     <string name="settings_experimental_showAudiobooks">Show Audiobooks</string>
     <!-- Android phone and TV. Phone: heading of the Settings overview group with features still being tested. TV: Settings > General: heading of the group with features that are not finished yet. -->
@@ -5246,7 +5246,7 @@
     <!-- Android TV Home Sections editor: line under the editor's heading while showing or hiding rows. -->
     <string name="settings_homeSections_hint">Choose which rows appear on Home.</string>
     <!-- Android TV Home Sections editor: shown when Home's rows couldn't be loaded. -->
-    <string name="settings_homeSections_loadFailed">Silo couldn’t refresh the Home rows. Try again when the server is reachable.</string>
+    <string name="settings_homeSections_loadFailed">Grainwave couldn’t refresh the Home rows. Try again when the server is reachable.</string>
     <!-- Android TV Home Sections editor: shown while Home's rows load. -->
     <string name="settings_homeSections_loading">Loading Home sections…</string>
     <!-- Android TV Home Sections editor: spoken label of the button that moves the row up one place. {title}: the row's title, such as Continue Watching. -->
@@ -5306,7 +5306,7 @@
     <!-- Android phone: switch on Settings → Notifications that turns alerts inside the app on. -->
     <string name="settings_notifications_inApp">In-App Notifications</string>
     <!-- Android phone: footer under the In-App Notifications switch on Settings → Notifications. -->
-    <string name="settings_notifications_inAppFooter">Show alerts inside Silo as new releases arrive.</string>
+    <string name="settings_notifications_inAppFooter">Show alerts inside Grainwave as new releases arrive.</string>
     <!-- Android phone: footer under the Next Up switch on Settings → Notifications. It explains the switch, and that requested and watchlisted titles notify on their own when they arrive. -->
     <string name="settings_notifications_nextUpFooter">Next Up tells you when a new episode becomes the next one to watch in a series you\'re following. Titles you requested or added to your watchlist notify you when they arrive.</string>
     <!-- Android phone: Settings overview row and page title for in-app notification options. -->
@@ -5348,15 +5348,15 @@
     <!-- Short-label choice in the profile selection setting: show the profile picker after being away one hour. Shown in the Roku profile selection picker, on Android, and on Apple (iPhone, iPad, Mac, Apple TV) in Settings > General profile selection. -->
     <string name="settings_profileLaunch_afterOneHour">After 1 Hour</string>
     <!-- Explanation under the After 1 Hour profile selection choice: in the Roku profile picker, on Android, and in Apple Settings > General profile selection (iPhone, iPad, Mac, Apple TV). Who's Watching is the name of the profile picker screen. -->
-    <string name="settings_profileLaunch_afterOneHour_detail">Show Who\'s Watching when you\'ve been away from Silo for 1 hour.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Show Who\'s Watching when you\'ve been away from Grainwave for 1 hour.</string>
     <!-- Short-label choice in the profile selection setting: show the profile picker after being away twelve hours. Shown in the Roku profile selection picker, on Android, and on Apple (iPhone, iPad, Mac, Apple TV) in Settings > General profile selection. -->
     <string name="settings_profileLaunch_afterTwelveHours">After 12 Hours</string>
     <!-- Explanation under the After 12 Hours profile selection choice: in the Roku profile picker, on Android, and in Apple Settings > General profile selection (iPhone, iPad, Mac, Apple TV). Who's Watching is the name of the profile picker screen. -->
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Show Who\'s Watching when you\'ve been away from Silo for 12 hours.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Show Who\'s Watching when you\'ve been away from Grainwave for 12 hours.</string>
     <!-- Short-label choice in the profile selection setting: always show the profile picker. Shown in the Roku profile selection picker, on Android, and on Apple (iPhone, iPad, Mac, Apple TV) in Settings > General profile selection. -->
     <string name="settings_profileLaunch_askEveryLaunch">Every Time</string>
     <!-- Explanation under the Every Time profile selection choice: in the Roku profile picker, on Android, and in Apple Settings > General profile selection (iPhone, iPad, Mac, Apple TV). Who's Watching is the name of the profile picker screen. -->
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Show Who\'s Watching whenever you return to Silo.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Show Who\'s Watching whenever you return to Grainwave.</string>
     <!-- Choice in the profile selection setting: reuse the last profile without asking. Shown in the Roku profile selection picker, on Android, and on Apple (iPhone, iPad, Mac, Apple TV) in Settings > General profile selection. -->
     <string name="settings_profileLaunch_automatic">Automatic</string>
     <!-- Android TV Settings > General > Profile Selection: explanation under the Automatic choice. A protected profile is one with a PIN. -->
@@ -5364,7 +5364,7 @@
     <!-- Explanation under the Automatic choice in Settings > Profile Selection on Android phone and Apple (iPhone, iPad, Mac). A protected profile is one with a PIN. -->
     <string name="settings_profileLaunch_automatic_detailPhone">Use the last profile selected on this device. A protected profile can reopen without asking for its PIN.</string>
     <!-- Android phone: footer on the Settings → Profile Selection page above the choices. -->
-    <string name="settings_profileSelection_footer">Choose when Silo asks who\'s watching. This applies only to this device.</string>
+    <string name="settings_profileSelection_footer">Choose when Grainwave asks who\'s watching. This applies only to this device.</string>
     <!-- Android phone and TV: body of the dialog confirming Use Profile Settings in Playback settings. -->
     <string name="settings_profileSettings_confirmMessage">This removes the settings changed on this device. Settings that only apply to this device go back to their defaults.</string>
     <!-- Android phone and TV: title of the dialog confirming Use Profile Settings in Playback settings. Apple Settings > Playback (iPhone, iPad, Mac) and Apple TV Settings > Playback: same dialog title. -->
@@ -5660,7 +5660,7 @@
     <!-- Android phone and TV. Phone: row on Settings → Playback that picks how many episodes auto-play before Silo asks whether you're still watching (Off or a number). TV: Settings > Playback > Episodes: row label and picker title for how many episodes play in a row before Silo asks whether you're still watching. -->
     <string name="settings_stillWatching_title">Still Watching Prompt</string>
     <!-- Android TV Settings > Playback > Streaming: help text under the streaming rows. Force HDR Passthrough and True Black Bars are switch names above it. {description}: one or more sentences describing the chosen resolution and bitrate, written by the app. -->
-    <string name="settings_streaming_footer">%1$s Force HDR Passthrough allows HDR playback when this TV doesn\'t report support. It does not force the HDMI output into HDR; Android may still convert the picture to SDR. Enable it only if you\'ve confirmed your TV supports the source format. Unsupported formats may produce a black screen or incorrect colors. True Black Bars stops Silo from drawing the bars around the picture during playback. Try it if they look grey in HDR or Dolby Vision, and turn it off again if they get lighter or show a thin line.</string>
+    <string name="settings_streaming_footer">%1$s Force HDR Passthrough allows HDR playback when this TV doesn\'t report support. It does not force the HDMI output into HDR; Android may still convert the picture to SDR. Enable it only if you\'ve confirmed your TV supports the source format. Unsupported formats may produce a black screen or incorrect colors. True Black Bars stops Grainwave from drawing the bars around the picture during playback. Try it if they look grey in HDR or Dolby Vision, and turn it off again if they get lighter or show a thin line.</string>
     <!-- Name of the Subtitles settings category. Shown in the Roku category list, as the Android Settings overview row and page title, and on Apple as the overview row, Apple TV rail and the Subtitles page title. -->
     <string name="settings_subtitles">Subtitles</string>
     <!-- Android phone: heading above the subtitle preview and style switches on Settings → Subtitles. Apple Settings > Subtitles (iPhone, iPad, Mac): heading above the subtitle preview. -->
@@ -5840,7 +5840,7 @@
     <!-- Label of the catalog.hide_unwatched_episode_overviews setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Hide unwatched episode descriptions</string>
     <!-- Help text under the catalog.metadata_language setting. From the server's settings manifest. -->
-    <string name="settingsManifest_catalog_metadata_language_description">Fallback language Silo prefers for titles, descriptions, and artwork.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Fallback language Grainwave prefers for titles, descriptions, and artwork.</string>
     <!-- Label of the catalog.metadata_language setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_catalog_metadata_language_label">Metadata language</string>
     <!-- Choice for the catalog.metadata_language setting that leaves it unset. From the server's settings manifest. -->
@@ -5894,7 +5894,7 @@
     <!-- Label of the nav.show_audiobooks setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_nav_show_audiobooks_label">Show audiobooks</string>
     <!-- Help text under the playback.audio_language setting. From the server's settings manifest. -->
-    <string name="settingsManifest_playback_audio_language_description">Choose which spoken language Silo should prefer first.</string>
+    <string name="settingsManifest_playback_audio_language_description">Choose which spoken language Grainwave should prefer first.</string>
     <!-- Label of the playback.audio_language setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_playback_audio_language_label">Preferred audio language</string>
     <!-- Choice for the playback.audio_language setting that leaves it unset. From the server's settings manifest. -->
@@ -5912,15 +5912,15 @@
     <!-- Label of the playback.auto_skip_credits setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_playback_auto_skip_credits_label">Auto-skip credits</string>
     <!-- Help text under the playback.auto_skip_intro setting. From the server's settings manifest. -->
-    <string name="settingsManifest_playback_auto_skip_intro_description">Jump past intros automatically when Silo can detect them.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Jump past intros automatically when Grainwave can detect them.</string>
     <!-- Label of the playback.auto_skip_intro setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_playback_auto_skip_intro_label">Auto-skip intros</string>
     <!-- Help text under the playback.auto_skip_recap setting. From the server's settings manifest. -->
-    <string name="settingsManifest_playback_auto_skip_recap_description">Skip \"previously on\" recaps automatically when Silo can detect them.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Skip \"previously on\" recaps automatically when Grainwave can detect them.</string>
     <!-- Label of the playback.auto_skip_recap setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_playback_auto_skip_recap_label">Auto-skip recaps</string>
     <!-- Help text under the playback.buffering_quality_mode setting. From the server's settings manifest. -->
-    <string name="settingsManifest_playback_buffering_quality_mode_description">What Silo does on Auto when playback keeps buffering. Silo always asks before lowering a quality you picked.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">What Grainwave does on Auto when playback keeps buffering. Grainwave always asks before lowering a quality you picked.</string>
     <!-- Label of the playback.buffering_quality_mode setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_playback_buffering_quality_mode_label">Lower quality when buffering</string>
     <!-- Choice "always" for the playback.buffering_quality_mode setting. From the server's settings manifest. -->
@@ -5948,7 +5948,7 @@
     <!-- Choice "auto" for the playback.cellular_preferred_quality setting. From the server's settings manifest. -->
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Auto</string>
     <!-- Help text under the playback.intro_skip_mode setting. From the server's settings manifest. -->
-    <string name="settingsManifest_playback_intro_skip_mode_description">What Silo does when an intro starts: leave it alone, offer a Skip Intro button, or skip it and offer an undo.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">What Grainwave does when an intro starts: leave it alone, offer a Skip Intro button, or skip it and offer an undo.</string>
     <!-- Label of the playback.intro_skip_mode setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_playback_intro_skip_mode_label">Skip intros</string>
     <!-- Choice "always" for the playback.intro_skip_mode setting. From the server's settings manifest. -->
@@ -5958,7 +5958,7 @@
     <!-- Choice "never" for the playback.intro_skip_mode setting. From the server's settings manifest. -->
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Never</string>
     <!-- Help text under the playback.max_bitrate_kbps setting. From the server's settings manifest. -->
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Cap how much bandwidth playback may use. No cap means Silo picks for the chosen resolution.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Cap how much bandwidth playback may use. No cap means Grainwave picks for the chosen resolution.</string>
     <!-- Label of the playback.max_bitrate_kbps setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Maximum bitrate</string>
     <!-- Help text under the playback.next_up_prompt_seconds setting. From the server's settings manifest. -->
@@ -5966,7 +5966,7 @@
     <!-- Label of the playback.next_up_prompt_seconds setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Next up prompt</string>
     <!-- Help text under the playback.preferred_quality setting. From the server's settings manifest. -->
-    <string name="settingsManifest_playback_preferred_quality_description">Pick the quality Silo should prefer.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Pick the quality Grainwave should prefer.</string>
     <!-- Label of the playback.preferred_quality setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_playback_preferred_quality_label">Preferred quality</string>
     <!-- Choice "1080p" for the playback.preferred_quality setting. From the server's settings manifest. -->
@@ -5998,13 +5998,13 @@
     <!-- Label of the playback.subtitle_appearance setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_playback_subtitle_appearance_label">Subtitle appearance</string>
     <!-- Help text under the playback.subtitle_language setting. From the server's settings manifest. -->
-    <string name="settingsManifest_playback_subtitle_language_description">Choose which subtitle language Silo should prefer first.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Choose which subtitle language Grainwave should prefer first.</string>
     <!-- Label of the playback.subtitle_language setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_playback_subtitle_language_label">Preferred subtitle language</string>
     <!-- Choice for the playback.subtitle_language setting that leaves it unset. From the server's settings manifest. -->
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">None</string>
     <!-- Help text under the playback.subtitle_mode setting. From the server's settings manifest. -->
-    <string name="settingsManifest_playback_subtitle_mode_description">When Silo should turn subtitles on.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">When Grainwave should turn subtitles on.</string>
     <!-- Label of the playback.subtitle_mode setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_playback_subtitle_mode_label">Subtitles</string>
     <!-- Choice "always" for the playback.subtitle_mode setting. From the server's settings manifest. -->
@@ -6078,7 +6078,7 @@
     <!-- Choice "rotateFreely" for the player.orientation_mode setting. From the server's settings manifest. -->
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Rotate freely</string>
     <!-- Help text under the player.passout_threshold setting. From the server's settings manifest. -->
-    <string name="settingsManifest_player_passout_threshold_description">How many episodes auto-play before Silo asks whether you are still watching. 0 never asks.</string>
+    <string name="settingsManifest_player_passout_threshold_description">How many episodes auto-play before Grainwave asks whether you are still watching. 0 never asks.</string>
     <!-- Label of the player.passout_threshold setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_player_passout_threshold_label">Still watching prompt</string>
     <!-- Help text under the player.picture_in_picture_enabled setting. From the server's settings manifest. -->
@@ -6166,7 +6166,7 @@
     <!-- Choice "video" for the search.media_scope setting. From the server's settings manifest. -->
     <string name="settingsManifest_search_media_scope_option_video">Movies and series</string>
     <!-- Help text under the subtitle.matches_device setting. From the server's settings manifest. -->
-    <string name="settingsManifest_subtitle_matches_device_description">Use the operating system\'s caption style instead of Silo\'s.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Use the operating system\'s caption style instead of Grainwave\'s.</string>
     <!-- Label of the subtitle.matches_device setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_subtitle_matches_device_label">Match device caption settings</string>
     <!-- Help text under the ui.app_language setting. From the server's settings manifest. -->
@@ -6270,7 +6270,7 @@
     <!-- Choice "strong" for the ui.text_weight setting. From the server's settings manifest. -->
     <string name="settingsManifest_ui_text_weight_option_strong">Bolder</string>
     <!-- Help text under the ui.theme setting. From the server's settings manifest. -->
-    <string name="settingsManifest_ui_theme_description">Colour theme for the Silo interface.</string>
+    <string name="settingsManifest_ui_theme_description">Colour theme for the Grainwave interface.</string>
     <!-- Label of the ui.theme setting in settings screens. From the server's settings manifest. -->
     <string name="settingsManifest_ui_theme_label">Theme</string>
     <!-- Choice "cinema-light" for the ui.theme setting. From the server's settings manifest. -->
@@ -6388,7 +6388,7 @@
     <!-- Third of three numbered steps on Roku and Android TV for phone setup: complete the remaining setup on the phone. Apple TV: same third step on the set-up-with-a-phone screen. -->
     <string name="setup_step_finish">Finish on your phone</string>
     <!-- First of three short numbered steps on Roku and Android TV for setting up with a phone: open the Silo app on the phone. Apple TV: same first step on the set-up-with-a-phone screen. -->
-    <string name="setup_step_open">Open Silo on your phone</string>
+    <string name="setup_step_open">Open Grainwave on your phone</string>
     <!-- Android phone: pill in the corner of a box set's poster card (a group of related movies), setting it apart from a single movie. -->
     <string name="shell_card_boxSet">Box set</string>
     <!-- Android TV: second sentence of the watched/unwatched failure toast when the server gave no error message (fills shell.card.markWatchedFailed / markUnwatchedFailed). -->
@@ -6446,17 +6446,17 @@
     <!-- Phone and Android TV: non-modal banner shown once after an update kept Favorites changes that an older app version never sent. -->
     <string name="shell_membership_legacy_message">Earlier unsent favorite changes were retained. Review your current Favorites before making a new choice.</string>
     <!-- Phone and Android TV: first sentence of the Change Not Confirmed dialog after the viewer added a title to Favorites; shell.membership.notConfirmed.checkLater or retryLater follows after a space. -->
-    <string name="shell_membership_notConfirmed_addFavorite">Silo couldn\'t confirm adding this title to your Favorites with the server, so it isn\'t shown as saved.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave couldn\'t confirm adding this title to your Favorites with the server, so it isn\'t shown as saved.</string>
     <!-- Phone and Android TV: first sentence of the Change Not Confirmed dialog after the viewer added a title to the Watchlist; shell.membership.notConfirmed.checkLater or retryLater follows after a space. -->
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo couldn\'t confirm adding this title to your Watchlist with the server, so it isn\'t shown as saved.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave couldn\'t confirm adding this title to your Watchlist with the server, so it isn\'t shown as saved.</string>
     <!-- Phone and Android TV: second sentence of the Change Not Confirmed dialog when the change was recorded and waits to be checked (the button is Check Status). -->
     <string name="shell_membership_notConfirmed_checkLater">Check its status once you\'re connected.</string>
     <!-- Phone and TV: body of the "Change Not Confirmed" notice after a favorite or watchlist change the server didn't confirm. It joins two sentences so a language can reorder them or drop the space. {change}: the sentence saying which change wasn't confirmed (a shell.membership.notConfirmed.add*/remove* message); {next}: the sentence saying what to do next (shell.membership.notConfirmed.checkLater or retryLater). -->
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
     <!-- Phone and Android TV: first sentence of the Change Not Confirmed dialog after the viewer removed a title from Favorites; shell.membership.notConfirmed.checkLater or retryLater follows after a space. -->
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo couldn\'t confirm removing this title from your Favorites with the server, so it isn\'t shown as saved.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave couldn\'t confirm removing this title from your Favorites with the server, so it isn\'t shown as saved.</string>
     <!-- Phone and Android TV: first sentence of the Change Not Confirmed dialog after the viewer removed a title from the Watchlist; shell.membership.notConfirmed.checkLater or retryLater follows after a space. -->
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo couldn\'t confirm removing this title from your Watchlist with the server, so it isn\'t shown as saved.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave couldn\'t confirm removing this title from your Watchlist with the server, so it isn\'t shown as saved.</string>
     <!-- Phone and Android TV: second sentence of the Change Not Confirmed dialog when the change wasn't recorded (the button is Try Again). -->
     <string name="shell_membership_notConfirmed_retryLater">Try again in a moment.</string>
     <!-- Phone and Android TV: title of the dialog shown when a Favorites or Watchlist change could not be confirmed with the server (for example while offline). -->
@@ -6612,7 +6612,7 @@
     <!-- Android phone Choose a new password screen, shown after signing in with a temporary password an admin set: button label while finishing the sign-in again after the password changed. Apple (iPhone, iPad, Mac): same button label. -->
     <string name="signIn_passwordChange_tryingAgain">Trying again…</string>
     <!-- Android phone Choose a new password screen, shown after signing in with a temporary password an admin set: text under Password not confirmed. Apple (iPhone, iPad, Mac): same text. -->
-    <string name="signIn_passwordChange_unconfirmedLead">Silo couldn\'t check whether your new password was saved. Try again in a moment.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Grainwave couldn\'t check whether your new password was saved. Try again in a moment.</string>
     <!-- Android phone Choose a new password screen, shown after signing in with a temporary password an admin set: headline when the app couldn't tell whether the new password was saved. Apple (iPhone, iPad, Mac): same headline. -->
     <string name="signIn_passwordChange_unconfirmedTitle">Password not confirmed</string>
     <!-- Android phone sign-in screen: error when the active account or server changed before a sign-in finished. -->
@@ -6987,7 +6987,7 @@
     <!-- Android TV large headline while signing in an account. Line break is intentional. {account}: the account name; {server}: the server name. -->
     <string name="tvPairing_workingTitleAccount">Signing in %1$s\non %2$s</string>
     <!-- Android TV first-run setup text describing the phone method: open Silo on a phone or tablet on the same Wi-Fi and accept the setup card. -->
-    <string name="tvSetup_phoneDetail">Open Silo on a phone or tablet on the same Wi‑Fi. Accept the setup card and Silo will securely bring over the server and account.</string>
+    <string name="tvSetup_phoneDetail">Open Grainwave on a phone or tablet on the same Wi‑Fi. Accept the setup card and Grainwave will securely bring over the server and account.</string>
     <!-- Android TV first-run setup progress line while it searches for nearby phones or tablets. -->
     <string name="tvSetup_phoneLooking">Looking for a phone or tablet…</string>
     <!-- Android TV first-run setup pill label, in capitals, marking the recommended option of setting up with a phone. -->
@@ -7059,7 +7059,7 @@
     <!-- Android TV: card beside the password form pointing to the "Use your phone instead" button (tvSignIn.form.usePhone); keep that quoted label matching it. -->
     <string name="tvSignIn_form_phoneCard">Choose \"Use your phone instead\" to scan a code and approve on your phone. Nothing to type with the remote.</string>
     <!-- Android TV: card beside the password form on a server without code sign-in, saying a nearby phone can sign the TV in. -->
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Signed in to Silo on your phone? Open it on the same Wi‑Fi and it can sign this TV in for you.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Signed in to Grainwave on your phone? Open it on the same Wi‑Fi and it can sign this TV in for you.</string>
     <!-- Android TV hint under the password form for users who normally use an external sign-in. {provider}: the provider name. Apple TV: same hint under the password form. -->
     <string name="tvSignIn_form_providerHint">If you sign in with %1$s, use your phone instead.</string>
     <!-- Android TV accessibility label for the toggle that reveals the typed password. -->
@@ -7079,7 +7079,7 @@
     <!-- Android TV: instruction on the code sign-in screen when the page address isn't known yet. Keep /activate unchanged. -->
     <string name="tvSignIn_leadNoPage">Scan the code with your phone\'s camera, or go to your server\'s /activate page and enter it. Approve on your phone and this TV signs in by itself.</string>
     <!-- Android TV hint on the sign-in screen saying nearby phones with Silo on the same Wi-Fi can sign in this TV. Apple TV: same hint on the sign-in screen. -->
-    <string name="tvSignIn_nearbyHint">Have Silo on your phone? Open it on the same Wi‑Fi to sign in this TV.</string>
+    <string name="tvSignIn_nearbyHint">Have Grainwave on your phone? Open it on the same Wi‑Fi to sign in this TV.</string>
     <!-- Android TV and phone sign-in button that signs in with the identity a network provider (such as Tailscale) reports for this device. {account}: that identity's name. Apple (iPhone, iPad, Mac, Apple TV): same network sign-in button. -->
     <string name="tvSignIn_network_continueAs">Continue as %1$s</string>
     <!-- Android TV and phone sign-in button to sign in using a network provider when it names no identity. {provider}: the provider's name. Apple (iPhone, iPad, Mac, Apple TV): same network sign-in button. -->
@@ -7103,7 +7103,7 @@
     <!-- Android TV: note under the server address field when the address isn't plain HTTP. -->
     <string name="tvSignIn_server_httpsNote">Secure HTTPS is tried automatically.</string>
     <!-- Android TV: card beside the server address form saying a nearby phone or tablet can set the TV up. "Set up" is the phone app's button. -->
-    <string name="tvSignIn_server_phoneCard">Open Silo on a phone or tablet on the same Wi‑Fi and tap Set up. It finishes this for you.</string>
+    <string name="tvSignIn_server_phoneCard">Open Grainwave on a phone or tablet on the same Wi‑Fi and tap Set up. It finishes this for you.</string>
     <!-- Android TV: error on the server address screen when the server answered with an error. 1: the server's own error message. -->
     <string name="tvSignIn_server_unreachableWithReason">Could not reach server: %1$s</string>
     <!-- Android TV message when the saved session ended, prompting a new sign-in. {server}: the server name. -->
@@ -7113,7 +7113,7 @@
     <!-- Android TV: title of the card beside the first-account setup form. -->
     <string name="tvSignIn_setup_cardTitle">The first account</string>
     <!-- Android TV: message shown when a sign-out failed because the saved sign-in couldn't be cleared on the TV. Apple (iPhone, iPad, Mac, Apple TV): same message in the Account Update alert. -->
-    <string name="tvSignIn_signOut_localFailed">Silo couldn\'t clear the saved sign-in on this device. Please try signing out again.</string>
+    <string name="tvSignIn_signOut_localFailed">Grainwave couldn\'t clear the saved sign-in on this device. Please try signing out again.</string>
     <!-- Android TV: message shown when a sign-out was refused because playback started from a phone couldn't be ended. Apple TV: same message in the Account Update alert. -->
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Couldn\'t end remote playback. Try signing out again.</string>
     <!-- Android TV: message shown when a sign-out was refused because the active server or account changed before it finished. -->
@@ -7121,7 +7121,7 @@
     <!-- Android TV: text under the heading of the invite sign-up screen. -->
     <string name="tvSignIn_signup_body">Join this Silo server with your invite.</string>
     <!-- Android TV: card beside the sign-up form saying a nearby phone or tablet can sign the TV in. -->
-    <string name="tvSignIn_signup_phoneCard">Already have an account? Open Silo on a phone or tablet on the same Wi‑Fi and it can sign this TV in for you.</string>
+    <string name="tvSignIn_signup_phoneCard">Already have an account? Open Grainwave on a phone or tablet on the same Wi‑Fi and it can sign this TV in for you.</string>
     <!-- Android TV: button on the sign-up form that goes back to sign-in. -->
     <string name="tvSignIn_signup_signInInstead">Sign in instead</string>
     <!-- Android TV status when sign-in did not complete on this TV. Apple TV: same status under the code. -->

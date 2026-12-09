@@ -83,6 +83,14 @@
                 <!-- A Roku's pairing link: silo://cast?v=2&host=…&port=…&id=… -->
                 <data android:host="cast" />
             </intent-filter>
+            <!-- GRAINWAVE-SEAM: live tv -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <!-- grainwave://livetv/tune/{channelId}: a reminder's Watch action opens Live TV tuned to it. -->
+                <data android:scheme="grainwave" android:host="livetv" android:pathPrefix="/tune/" />
+            </intent-filter>
         </activity>
 
         <!-- External sign-in (OIDC) redirect: the server sends the browser to

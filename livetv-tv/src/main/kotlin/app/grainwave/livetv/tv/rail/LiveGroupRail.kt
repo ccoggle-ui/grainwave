@@ -1,0 +1,361 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Group filter rail: adapted from `headentclient` (`@2d3a1ccd`, `EpgGridScreen.kt`, MIT).
+// Ported from JellyLive `GroupRail.kt` (owner-authored, relicensed by the author) to the Silo TV
+// theme and the `:livetv-core` group model.
+package app.grainwave.livetv.tv.rail
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.LocalContentColor
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import androidx.tv.material3.surfaceColorAtElevation
+import app.grainwave.livetv.repository.ChannelGroupIds
+import app.grainwave.livetv.repository.ChannelGroupView
+import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
+import app.grainwave.livetv.tv.liveRailTrace
+
+internal const val LIVE_GROUP_RAIL_TAG: String = "live_group_rail"
+internal const val LIVE_GROUP_RAIL_HANDLE_TAG: String = "live_group_rail_handle"
+
+internal fun liveGroupRailItemTag(groupId: String): String = "live_group_rail_item_$groupId"
+
+val LIVE_GROUP_RAIL_WIDTH: Dp = 200.dp
+val LIVE_GROUP_RAIL_COLLAPSED_WIDTH: Dp = 48.dp
+
+private val ROW_SHAPE = RoundedCornerShape(8.dp)
+private val LABEL_FONT_SIZE = 18.sp
+private val LABEL_LINE_HEIGHT = 20.sp
+private const val LABEL_MAX_LINES: Int = 2
+private val ROW_MIN_HEIGHT = 52.dp
+private val COUNT_BADGE_FONT_SIZE = 12.sp
+private const val REVEAL_MAX_FRAMES: Int = 60
+
+/**
+ * Left-hand channel group rail for the Live TV guide. Stateless apart from the focus memory of
+ * the last row the user visited, which lives in [rememberSaveable] because it is UI state.
+ *
+ * Collapsed, the rail is a narrow handle. Moving focus onto the handle (the caller points the
+ * guide's first column's `left` at [railFocusRequester]) opens it, and focus lands on the last
+ * row visited. Leaving the rail collapses it again. Pressing right from a row moves focus to
+ * [guideFocusRequester].
+ *
+ * [groups] is the `ChannelRepository` group list: Favorites, All, then the gateway groups.
+ */
+@Composable
+fun LiveGroupRail(
+    groups: List<ChannelGroupView>,
+    selectedGroupId: String,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onSelectGroup: (String) -> Unit,
+    railFocusRequester: FocusRequester,
+    guideFocusRequester: FocusRequester,
+    modifier: Modifier = Modifier,
+) {
+    val entryFocusRequester = remember { FocusRequester() }
+    val listState = rememberLazyListState()
+    var railHasFocus by remember { mutableStateOf(false) }
+    var lastFocusedGroupId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Set when the handle takes focus. Opening replaces the handle with the rows, which drops
+    // focus from the rail; that blur must not collapse the rail again.
+    var reopening by remember { mutableStateOf(false) }
+
+    val restoreId = lastFocusedGroupId?.takeIf { id -> groups.any { it.id == id } } ?: selectedGroupId
+    val restoreIndex = groups.indexOfFirst { it.id == restoreId }
+
+    // Only when the rail itself holds focus, so a rail that starts expanded does not steal focus
+    // from the guide.
+    LaunchedEffect(expanded, railHasFocus) {
+        if (expanded && railHasFocus) {
+            withFrameNanos { }
+            val granted = entryFocusRequester.tryRequestFocus()
+            liveRailTrace { "expanded with rail focus: entry requestFocus granted=$granted" }
+        }
+    }
+
+    // Opening from the handle hands focus to the restore row once that row is composed and fully
+    // visible. Keyed on `reopening` alone, so the focus loss from replacing the handle cannot cancel it.
+    LaunchedEffect(expanded, reopening) {
+        if (expanded && reopening) {
+            liveRailTrace { "reopen start restoreIndex=$restoreIndex railHasFocus=$railHasFocus" }
+            try {
+                if (restoreIndex >= 0) listState.revealRow(restoreIndex)
+                liveRailTrace { "reopen revealRow done firstVisible=${listState.firstVisibleItemIndex}" }
+                // A refused request (the row is not attached or focusable yet) retries on later frames.
+                requestFocusWhenAttached(traceLabel = "reopenRow", stopWhen = { railHasFocus }) { entryFocusRequester }
+            } finally {
+                reopening = false
+                liveRailTrace { "reopen finished, reopening=false" }
+            }
+        }
+    }
+
+    Box(
+        modifier =
+            modifier
+                .width(if (expanded) LIVE_GROUP_RAIL_WIDTH else LIVE_GROUP_RAIL_COLLAPSED_WIDTH)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.background)
+                .testTag(LIVE_GROUP_RAIL_TAG)
+                .onFocusChanged { focus ->
+                    liveRailTrace {
+                        "rail hasFocus=${focus.hasFocus} expanded=$expanded reopening=$reopening railHasFocus=$railHasFocus"
+                    }
+                    if (railHasFocus && !focus.hasFocus && !reopening) onExpandedChange(false)
+                    railHasFocus = focus.hasFocus
+                }
+                .focusRequester(railFocusRequester)
+                .focusGroup()
+                .focusProperties {
+                    onEnter = {
+                        liveRailTrace { "rail onEnter expanded=$expanded" }
+                        entryFocusRequester.tryRequestFocus()
+                    }
+                },
+    ) {
+        if (expanded) {
+            LazyColumn(
+                state = listState,
+                contentPadding = groupRailContentPadding(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxSize().padding(end = 4.dp),
+            ) {
+                itemsIndexed(groups, key = { index, group -> "$index:${group.id}" }) { index, group ->
+                    val label =
+                        when (group.id) {
+                            ChannelGroupIds.FAVORITES -> stringResource(R.string.livetv_group_rail_favorites)
+                            ChannelGroupIds.ALL -> stringResource(R.string.livetv_group_rail_all)
+                            else -> group.name
+                        }
+                    GroupRailRow(
+                        label = label,
+                        count = group.count,
+                        selected = group.id == selectedGroupId,
+                        onClick = { onSelectGroup(group.id) },
+                        modifier =
+                            Modifier
+                                .testTag(liveGroupRailItemTag(group.id))
+                                .then(
+                                    if (index == restoreIndex) {
+                                        Modifier.focusRequester(entryFocusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                ).onFocusChanged {
+                                    liveRailTrace { "row $index focused=${it.isFocused}" }
+                                    if (it.isFocused) lastFocusedGroupId = group.id
+                                }
+                                .focusProperties { right = guideFocusRequester },
+                    )
+                }
+            }
+        } else {
+            CollapsedRailHandle(
+                onOpen = {
+                    liveRailTrace { "handle open: reopening=true, expanding" }
+                    reopening = true
+                    onExpandedChange(true)
+                },
+                entryFocusRequester = entryFocusRequester,
+                guideFocusRequester = guideFocusRequester,
+            )
+        }
+    }
+}
+
+private fun groupRailContentPadding(): PaddingValues =
+    PaddingValues(start = 2.dp, top = 4.dp, end = 2.dp, bottom = 8.dp)
+
+@Composable
+private fun CollapsedRailHandle(
+    onOpen: () -> Unit,
+    entryFocusRequester: FocusRequester,
+    guideFocusRequester: FocusRequester,
+) {
+    val description = stringResource(R.string.livetv_group_rail_expand_description)
+    Surface(
+        onClick = onOpen,
+        shape = ClickableSurfaceDefaults.shape(ROW_SHAPE),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                focusedContainerColor = MaterialTheme.colorScheme.inverseSurface,
+                focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+            ),
+        border =
+            ClickableSurfaceDefaults.border(
+                focusedBorder =
+                    Border(
+                        border = BorderStroke(width = 2.dp, color = MaterialTheme.colorScheme.primary),
+                        shape = ROW_SHAPE,
+                    ),
+            ),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(4.dp)
+                .testTag(LIVE_GROUP_RAIL_HANDLE_TAG)
+                .semantics { contentDescription = description }
+                .focusRequester(entryFocusRequester)
+                .onFocusChanged {
+                    liveRailTrace { "handle focused=${it.isFocused}" }
+                    if (it.isFocused) onOpen()
+                }
+                .focusProperties { right = guideFocusRequester },
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(text = ">", fontSize = LABEL_FONT_SIZE)
+        }
+    }
+}
+
+@Composable
+private fun GroupRailRow(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(ROW_SHAPE),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor =
+                    if (selected) {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
+                    },
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                focusedContainerColor = MaterialTheme.colorScheme.inverseSurface,
+                focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+            ),
+        border =
+            ClickableSurfaceDefaults.border(
+                focusedBorder =
+                    Border(
+                        border = BorderStroke(width = 2.dp, color = MaterialTheme.colorScheme.primary),
+                        shape = ROW_SHAPE,
+                    ),
+            ),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = ROW_MIN_HEIGHT)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+        ) {
+            Text(
+                text = label,
+                fontSize = LABEL_FONT_SIZE,
+                lineHeight = LABEL_LINE_HEIGHT,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = LABEL_MAX_LINES,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .background(
+                            color = LocalContentColor.current.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(6.dp),
+                        ).padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = count.coerceAtLeast(0).toString(),
+                    fontSize = COUNT_BADGE_FONT_SIZE,
+                    fontWeight = FontWeight.Medium,
+                    color = LocalContentColor.current.copy(alpha = 0.85f),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Requests focus and reports whether it was accepted. `requestFocus()` returns false when focus is
+ * refused and throws when the requester is not attached yet; both mean focus did not move.
+ */
+private fun FocusRequester.tryRequestFocus(): Boolean = runCatching { requestFocus() }.getOrDefault(false)
+
+/**
+ * Scrolls the list the least that makes the row at [index] composed and fully inside the viewport.
+ * A row already fully visible does not move the list, so a rail that opens with its first rows in
+ * view keeps them. A row outside the composed window is pinned to the top first, then revealed.
+ */
+private suspend fun LazyListState.revealRow(index: Int) {
+    // Nothing is measured before the first layout; one frame lets the list measure its items.
+    withFrameNanos { }
+    if (layoutInfo.visibleItemsInfo.none { it.index == index }) {
+        scrollToItem(index)
+        var frames = 0
+        while (layoutInfo.visibleItemsInfo.none { it.index == index } && frames < REVEAL_MAX_FRAMES) {
+            withFrameNanos { }
+            frames++
+        }
+    }
+    val info = layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    val overflowBelow = item.offset + item.size - info.viewportEndOffset
+    val overflowAbove = info.viewportStartOffset - item.offset
+    when {
+        overflowBelow > 0 -> scrollBy(overflowBelow.toFloat())
+        overflowAbove > 0 -> scrollBy(-overflowAbove.toFloat())
+    }
+}

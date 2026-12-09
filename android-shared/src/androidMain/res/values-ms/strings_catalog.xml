@@ -71,8 +71,8 @@
     <string name="accounts_remove_title">Alih keluar %1$s?</string>
     <string name="accounts_rename">Namakan semula</string>
     <string name="accounts_title">Akaun</string>
-    <string name="android_settings_appLanguageFooter">Bahasa menu dan butang Silo untuk profil ini, pada setiap peranti. Bahasa audio, sari kata dan metadata ialah tetapan yang berasingan.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">Bahasa menu dan butang Grainwave untuk profil ini, pada setiap peranti. Bahasa audio, sari kata dan metadata ialah tetapan yang berasingan.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Tutup</string>
     <string name="audiobook_about_title">Perihal</string>
     <string name="audiobook_bookmarks_add">Tandakan di sini</string>
@@ -775,10 +775,10 @@
     <string name="diagnostics_availability_storageUnavailableDetail">Laporan setempat kekal pada peranti ini.</string>
     <string name="diagnostics_capture_cancel">Batalkan tangkapan</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="other">Laporan merangkumi versi dan binaan apl Silo, versi Android, model peranti, butiran ranap dan log diagnostik yang anda semak. Bukti kelayakan pemasangan bernama samaran tidak dipautkan kepada akaun pada pelayan yang anda hos sendiri. Nama pengguna, e-mel, profil, alamat pelayan dan ID sesi main balik tidak disertakan. Laporan tidak sekali-kali dihantar secara automatik dan boleh disimpan sehingga %1$d hari.</item>
+        <item quantity="other">Laporan merangkumi versi dan binaan apl Grainwave, versi Android, model peranti, butiran ranap dan log diagnostik yang anda semak. Bukti kelayakan pemasangan bernama samaran tidak dipautkan kepada akaun pada pelayan yang anda hos sendiri. Nama pengguna, e-mel, profil, alamat pelayan dan ID sesi main balik tidak disertakan. Laporan tidak sekali-kali dihantar secara automatik dan boleh disimpan sehingga %1$d hari.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="other">Laporan merangkumi versi dan binaan apl Silo, versi Android, model peranti, butiran ranap dan log diagnostik yang anda semak. Bukti kelayakan pemasangan bernama samaran tidak dipautkan kepada akaun pada pelayan yang anda hos sendiri. Nama pengguna, e-mel, profil, alamat pelayan dan ID sesi main balik tidak disertakan. Laporan tidak sekali-kali dihantar secara automatik dan boleh disimpan sehingga %1$d hari. Dasar penuh: %2$s</item>
+        <item quantity="other">Laporan merangkumi versi dan binaan apl Grainwave, versi Android, model peranti, butiran ranap dan log diagnostik yang anda semak. Bukti kelayakan pemasangan bernama samaran tidak dipautkan kepada akaun pada pelayan yang anda hos sendiri. Nama pengguna, e-mel, profil, alamat pelayan dan ID sesi main balik tidak disertakan. Laporan tidak sekali-kali dihantar secara automatik dan boleh disimpan sehingga %1$d hari. Dasar penuh: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">Tangkapan sedang berjalan. Hasilkan semula masalah itu, kemudian hentikan untuk menyemak.</string>
     <string name="diagnostics_capture_selfHostedFooter">Persetujuan laporan ranap terikat pada akaun pelayan ini. Pengelogan nyahpepijat ialah tetapan untuk peranti ini.</string>
@@ -799,7 +799,7 @@
     <string name="diagnostics_privacyPolicy_scan">Imbas kod ini dengan telefon anda, atau taipkan alamat di bawah, untuk membaca dasar penuh.</string>
     <string name="diagnostics_privacyPolicy_title">Dasar Privasi</string>
     <string name="diagnostics_prompt_dontSend">Jangan hantar</string>
-    <string name="diagnostics_prompt_privacyNotice">Laporan merangkumi versi dan binaan apl Silo, versi Android, model peranti, butiran ranap dan log diagnostik. Bukti kelayakan bernama samarannya tidak dipautkan kepada akaun pada pelayan yang anda hos sendiri. Nama pengguna, e-mel, profil, alamat pelayan dan ID sesi main balik tidak disertakan. Laporan tidak sekali-kali dihantar secara automatik dan boleh disimpan sehingga 30 hari.</string>
+    <string name="diagnostics_prompt_privacyNotice">Laporan merangkumi versi dan binaan apl Grainwave, versi Android, model peranti, butiran ranap dan log diagnostik. Bukti kelayakan bernama samarannya tidak dipautkan kepada akaun pada pelayan yang anda hos sendiri. Nama pengguna, e-mel, profil, alamat pelayan dan ID sesi main balik tidak disertakan. Laporan tidak sekali-kali dihantar secara automatik dan boleh disimpan sehingga 30 hari.</string>
     <string name="diagnostics_prompt_ready_crash">Laporan ranap sudah sedia. Semak laporan sebelum memutuskan sama ada mahu menghantarnya.</string>
     <string name="diagnostics_prompt_ready_manual">Laporan manual sudah sedia. Semak laporan sebelum memutuskan sama ada mahu menghantarnya.</string>
     <string name="diagnostics_prompt_ready_notResponding">Laporan tidak bertindak balas sudah sedia. Semak laporan sebelum memutuskan sama ada mahu menghantarnya.</string>
@@ -808,7 +808,7 @@
         <item quantity="other">%1$d laporan diagnostik sudah sedia. Semak laporan sebelum memutuskan sama ada mahu menghantarnya.</item>
     </plurals>
     <string name="diagnostics_prompt_review">Semak</string>
-    <string name="diagnostics_prompt_title">Silo menghadapi masalah</string>
+    <string name="diagnostics_prompt_title">Grainwave menghadapi masalah</string>
     <string name="diagnostics_report_accountScoped">Skop akaun</string>
     <string name="diagnostics_report_archiveEntries">Entri arkib</string>
     <string name="diagnostics_report_archiveEntriesHeader">ENTRI ARKIB</string>
@@ -1484,7 +1484,7 @@
     <string name="notifications_age_hours">%1$d j</string>
     <string name="notifications_age_minutes">%1$d min</string>
     <string name="notifications_age_now">sekarang</string>
-    <string name="notifications_channel_description">Makluman pemberitahuan peribadi Silo</string>
+    <string name="notifications_channel_description">Makluman pemberitahuan peribadi Grainwave</string>
     <string name="notifications_channel_name">Pemberitahuan</string>
     <string name="notifications_error_catchUpIncomplete">Pemuatan pemberitahuan yang terlepas tidak lengkap. Cuba lagi untuk meneruskan.</string>
     <string name="notifications_error_checkpoint">Tidak dapat menyimpan titik semak pemuatan pemberitahuan yang terlepas. Cuba lagi untuk meneruskan.</string>
@@ -1500,10 +1500,10 @@
     <string name="notifications_inbox_markAllRead">Tandakan semua sebagai dibaca</string>
     <string name="notifications_inbox_title">Pemberitahuan</string>
     <string name="notifications_inbox_tvTitle">Peti masuk</string>
-    <string name="notifications_push_episodeBody">Buka Silo untuk menonton.</string>
-    <string name="notifications_push_genericBody">Buka Silo untuk menyemak pemberitahuan.</string>
-    <string name="notifications_push_genericTitle">Pemberitahuan Silo</string>
-    <string name="notifications_push_otherBody">Buka Silo untuk melihatnya.</string>
+    <string name="notifications_push_episodeBody">Buka Grainwave untuk menonton.</string>
+    <string name="notifications_push_genericBody">Buka Grainwave untuk menyemak pemberitahuan.</string>
+    <string name="notifications_push_genericTitle">Pemberitahuan Grainwave</string>
+    <string name="notifications_push_otherBody">Buka Grainwave untuk melihatnya.</string>
     <string name="notifications_push_requestBody">Tajuk yang anda minta sudah sedia.</string>
     <string name="notifications_push_watchlistBody">Daripada senarai tontonan anda.</string>
     <string name="notifications_type_generic">Pemberitahuan</string>
@@ -1973,7 +1973,7 @@
     <string name="player_subtitleSync_actionNote">Menyelaraskan masa dengan audio untuk semua penonton.</string>
     <string name="player_subtitleSync_actionNoteExternal">Menyelaraskan masa dengan audio untuk semua orang. Fail itu sendiri tidak diubah.</string>
     <string name="player_subtitleSync_failureGeneric">Penyegerakan gagal. Sila cuba lagi.</string>
-    <string name="player_subtitleSync_failureNoAudio">Video ini tiada audio yang boleh dibaca oleh Silo.</string>
+    <string name="player_subtitleSync_failureNoAudio">Video ini tiada audio yang boleh dibaca oleh Grainwave.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">Sari kata berubah semasa disegerakkan. Sila cuba lagi.</string>
     <string name="player_subtitleSync_failureUnavailable">Pelayan sibuk. Cuba lagi dalam beberapa minit.</string>
     <string name="player_subtitleSync_forbiddenServer">Pelayan ini tidak membenarkan perubahan pemasaan sari kata.</string>
@@ -2230,7 +2230,7 @@
     <string name="profiles_manage">Urus</string>
     <string name="profiles_pinProtected">Dilindungi PIN</string>
     <string name="profiles_quality_auto">Auto</string>
-    <string name="profiles_rememberOffer_body">Silo boleh melangkau skrin Siapa yang menonton dan membuka profil ini apabila dimulakan pada TV ini. Anda boleh menukarnya kemudian dalam Tetapan &gt; Umum &gt; Pemilihan profil.</string>
+    <string name="profiles_rememberOffer_body">Grainwave boleh melangkau skrin Siapa yang menonton dan membuka profil ini apabila dimulakan pada TV ini. Anda boleh menukarnya kemudian dalam Tetapan &gt; Umum &gt; Pemilihan profil.</string>
     <string name="profiles_signedInAs">Log masuk sebagai %1$s</string>
     <string name="profiles_subtitleMode_always">Sentiasa</string>
     <string name="profiles_subtitleMode_default">Lalai</string>
@@ -2320,7 +2320,7 @@
     <string name="reader_sync_settingsLoadFailed">Tetapan pembaca hanya pada peranti ini. Tetapan pelayan tidak dapat dimuatkan.</string>
     <string name="reader_sync_settingsNotLoaded">Tetapan pembaca hanya pada peranti ini. Buka semula pembaca untuk memuatkan tetapan pelayan.</string>
     <string name="reader_sync_settingsSavedLocally">Tetapan pembaca disimpan secara setempat. Buka semula pembaca sebelum mencuba penyegerakan pelayan lagi.</string>
-    <string name="remote_battery_message">Benarkan Silo berjalan tanpa sekatan bateri supaya Kawalan Jauh kekal bersambung selepas anda meninggalkan apl. Dalam Pengoptimuman bateri, pilih Silo dan tetapkan kepada Tidak dioptimumkan.</string>
+    <string name="remote_battery_message">Benarkan Grainwave berjalan tanpa sekatan bateri supaya Kawalan Jauh kekal bersambung selepas anda meninggalkan apl. Dalam Pengoptimuman bateri, pilih Grainwave dan tetapkan kepada Tidak dioptimumkan.</string>
     <string name="remote_battery_notNow">Bukan sekarang</string>
     <string name="remote_battery_settings">Tetapan bateri</string>
     <string name="remote_battery_title">Pastikan Kawalan Jauh kekal bersambung</string>
@@ -2493,7 +2493,7 @@
     <string name="search_filter_series">Siri</string>
     <string name="search_filter_video">Video</string>
     <string name="search_filterSelected">%1$s, dipilih</string>
-    <string name="search_initial">Cari dalam Silo</string>
+    <string name="search_initial">Cari dalam Grainwave</string>
     <string name="search_initialBodyPhone">Cari filem, siri, buku, audio dan orang.</string>
     <string name="search_initialBodyVoice">Cari filem, siri, buku, audio dan orang. Ketik mikrofon untuk mencari dengan suara.</string>
     <string name="search_library">Cari dalam pustaka anda</string>
@@ -2526,10 +2526,10 @@
     <string name="search_updateFailed">Tidak dapat mengemas kini hasil</string>
     <string name="search_voice">Cari dengan suara</string>
     <string name="search_voiceDialogTitleTv">Carian suara</string>
-    <string name="search_voiceMicPermissionTv">Benarkan akses mikrofon untuk Silo dalam Tetapan untuk menggunakan carian suara.</string>
+    <string name="search_voiceMicPermissionTv">Benarkan akses mikrofon untuk Grainwave dalam Tetapan untuk menggunakan carian suara.</string>
     <string name="search_voiceNetworkErrorTv">Tidak dapat menyambung ke carian suara. Semak sambungan anda dan cuba lagi.</string>
     <string name="search_voiceNoMatchTv">Tiada tajuk didengar. Tutup dan cuba lagi.</string>
-    <string name="search_voicePrompt">Cari dalam Silo</string>
+    <string name="search_voicePrompt">Cari dalam Grainwave</string>
     <string name="search_voicePromptTv">Sebutkan tajuk</string>
     <string name="search_voiceServiceMicDeniedTv">Perkhidmatan suara tidak dapat mengakses mikrofon. Semak akses mikrofon dalam tetapan peranti dan cuba lagi.</string>
     <string name="search_voiceStartFailedTv">Carian suara tidak dapat dimulakan. Tutup dan cuba lagi.</string>
@@ -2541,7 +2541,7 @@
     </plurals>
     <string name="servers_accounts_blurb">Pelayan dan akaun yang log masuk ke pelayan itu pada TV ini.</string>
     <string name="servers_accounts_footer">Log keluar daripada akaun akan mengalih keluar akaun itu dan tetapannya daripada TV ini. Pelayannya kekal disimpan.</string>
-    <string name="servers_remove_failedToast">Silo tidak dapat mengalih keluar pelayan yang disimpan. Sila cuba lagi.</string>
+    <string name="servers_remove_failedToast">Grainwave tidak dapat mengalih keluar pelayan yang disimpan. Sila cuba lagi.</string>
     <string name="servers_remove_optionDetail">Log keluar daripada setiap akaun pada pelayan ini dan alih keluar pelayan itu daripada TV ini.</string>
     <string name="servers_rename_message">Gantikan nama yang diberikan oleh pelayan dengan label untuk peranti ini sahaja.</string>
     <string name="servers_rename_name">Nama</string>
@@ -2575,7 +2575,7 @@
     <string name="settings_blurb_subtitles">Bahasa, kelakuan dan rupa pada skrin.</string>
     <string name="settings_bufferingQuality_always">Secara automatik</string>
     <string name="settings_bufferingQuality_ask">Tanya dahulu</string>
-    <string name="settings_bufferingQuality_description">Perkara yang Silo lakukan pada Auto apabila main balik terus menimbal. Silo sentiasa bertanya sebelum menurunkan kualiti yang anda pilih.</string>
+    <string name="settings_bufferingQuality_description">Perkara yang Grainwave lakukan pada Auto apabila main balik terus menimbal. Grainwave sentiasa bertanya sebelum menurunkan kualiti yang anda pilih.</string>
     <string name="settings_bufferingQuality_never">Jangan</string>
     <string name="settings_bufferingQuality_title">Turunkan kualiti semasa menimbal</string>
     <string name="settings_cards_footer">Saiz poster disegerakkan dengan TV lain pada profil ini melainkan Peranti ini sahaja dihidupkan.</string>
@@ -2657,7 +2657,7 @@
     <string name="settings_downloads_title">Muat turun</string>
     <string name="settings_downloads_used">Digunakan</string>
     <string name="settings_downloads_wifiOnly">Muat turun melalui Wi-Fi sahaja</string>
-    <string name="settings_episodes_footer">Undur semasa sambung semula melangkau ke belakang apabila anda kembali ke tajuk yang separa ditonton. Gesaan masih menonton menetapkan bilangan episod yang dimainkan berturut-turut sebelum Silo bertanya sama ada anda masih menonton.</string>
+    <string name="settings_episodes_footer">Undur semasa sambung semula melangkau ke belakang apabila anda kembali ke tajuk yang separa ditonton. Gesaan masih menonton menetapkan bilangan episod yang dimainkan berturut-turut sebelum Grainwave bertanya sama ada anda masih menonton.</string>
     <string name="settings_experimental_showAudiobooks">Tunjukkan buku audio</string>
     <string name="settings_experimental_title">Percubaan</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2670,7 +2670,7 @@
     <string name="settings_homeSections_empty">Laman Utama belum mempunyai baris berisi untuk disusun.</string>
     <string name="settings_homeSections_hide">Sembunyikan %1$s</string>
     <string name="settings_homeSections_hint">Pilih baris yang dipaparkan di Laman Utama.</string>
-    <string name="settings_homeSections_loadFailed">Silo tidak dapat memuat semula baris Laman Utama. Cuba lagi apabila pelayan boleh dicapai.</string>
+    <string name="settings_homeSections_loadFailed">Grainwave tidak dapat memuat semula baris Laman Utama. Cuba lagi apabila pelayan boleh dicapai.</string>
     <string name="settings_homeSections_loading">Memuatkan bahagian Laman Utama…</string>
     <string name="settings_homeSections_moveEarlier">Alihkan %1$s lebih awal</string>
     <string name="settings_homeSections_moveFooter">Gunakan butang anak panah untuk mengalihkan baris. Susunan baharu disimpan serta-merta.</string>
@@ -2701,7 +2701,7 @@
     <string name="settings_nextUp_title">Tunjukkan episod seterusnya</string>
     <string name="settings_noLimit">Tiada had</string>
     <string name="settings_notifications_inApp">Pemberitahuan dalam apl</string>
-    <string name="settings_notifications_inAppFooter">Tunjukkan makluman dalam Silo apabila keluaran baharu tiba.</string>
+    <string name="settings_notifications_inAppFooter">Tunjukkan makluman dalam Grainwave apabila keluaran baharu tiba.</string>
     <string name="settings_notifications_nextUpFooter">Episod seterusnya memberitahu anda apabila episod baharu menjadi episod seterusnya untuk ditonton dalam siri yang anda ikuti. Anda akan diberitahu apabila tajuk yang anda minta atau tambahkan ke senarai tontonan tiba.</string>
     <string name="settings_notifications_title">Pemberitahuan</string>
     <string name="settings_notifications_topics">Beritahu saya tentang</string>
@@ -2722,15 +2722,15 @@
     <string name="settings_playback_pictureInPicture">Gambar dalam gambar</string>
     <string name="settings_profile">Tukar profil</string>
     <string name="settings_profileLaunch_afterOneHour">Selepas 1 jam</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Tunjukkan Siapa yang menonton apabila anda meninggalkan Silo selama 1 jam.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Tunjukkan Siapa yang menonton apabila anda meninggalkan Grainwave selama 1 jam.</string>
     <string name="settings_profileLaunch_afterTwelveHours">Selepas 12 jam</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Tunjukkan Siapa yang menonton apabila anda meninggalkan Silo selama 12 jam.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Tunjukkan Siapa yang menonton apabila anda meninggalkan Grainwave selama 12 jam.</string>
     <string name="settings_profileLaunch_askEveryLaunch">Setiap kali</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Tunjukkan Siapa yang menonton setiap kali anda kembali ke Silo.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Tunjukkan Siapa yang menonton setiap kali anda kembali ke Grainwave.</string>
     <string name="settings_profileLaunch_automatic">Automatik</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">Gunakan profil terakhir yang dipilih pada Android TV ini. Profil yang dilindungi boleh dibuka semula tanpa meminta PIN profil itu.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">Gunakan profil terakhir yang dipilih pada peranti ini. Profil yang dilindungi boleh dibuka semula tanpa meminta PIN profil itu.</string>
-    <string name="settings_profileSelection_footer">Pilih bila Silo bertanya siapa yang menonton. Ini hanya digunakan pada peranti ini.</string>
+    <string name="settings_profileSelection_footer">Pilih bila Grainwave bertanya siapa yang menonton. Ini hanya digunakan pada peranti ini.</string>
     <string name="settings_profileSettings_confirmMessage">Ini mengalih keluar tetapan yang diubah pada peranti ini. Tetapan yang hanya digunakan pada peranti ini kembali kepada lalainya.</string>
     <string name="settings_profileSettings_confirmTitle">Gunakan tetapan profil anda pada peranti ini?</string>
     <string name="settings_profileSettings_footer">Kembali kepada tetapan main balik profil anda pada peranti ini. Tetapan yang hanya digunakan pada peranti ini kembali kepada lalainya.</string>
@@ -2878,7 +2878,7 @@
     <string name="settings_spoilers_saveFailed">Tidak dapat menyimpan tetapan pendedahan cerita: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">Tidak dapat menyimpan tetapan.</string>
     <string name="settings_stillWatching_title">Gesaan masih menonton</string>
-    <string name="settings_streaming_footer">%1$s Paksa laluan HDR membenarkan main balik HDR apabila TV ini tidak melaporkan sokongan. Pilihan ini tidak memaksa output HDMI ke HDR; Android mungkin masih menukar gambar kepada SDR. Dayakan pilihan ini hanya jika anda telah mengesahkan TV anda menyokong format sumber. Format yang tidak disokong mungkin menghasilkan skrin hitam atau warna yang salah. Bar hitam sebenar menghentikan Silo daripada melukis bar di sekeliling gambar semasa main balik. Cuba pilihan ini jika bar kelihatan kelabu dalam HDR atau Dolby Vision, dan matikannya semula jika bar menjadi lebih cerah atau menunjukkan garis nipis.</string>
+    <string name="settings_streaming_footer">%1$s Paksa laluan HDR membenarkan main balik HDR apabila TV ini tidak melaporkan sokongan. Pilihan ini tidak memaksa output HDMI ke HDR; Android mungkin masih menukar gambar kepada SDR. Dayakan pilihan ini hanya jika anda telah mengesahkan TV anda menyokong format sumber. Format yang tidak disokong mungkin menghasilkan skrin hitam atau warna yang salah. Bar hitam sebenar menghentikan Grainwave daripada melukis bar di sekeliling gambar semasa main balik. Cuba pilihan ini jika bar kelihatan kelabu dalam HDR atau Dolby Vision, dan matikannya semula jika bar menjadi lebih cerah atau menunjukkan garis nipis.</string>
     <string name="settings_subtitles">Sari kata</string>
     <string name="settings_subtitles_appearance">Penampilan</string>
     <string name="settings_subtitles_appearance_followsDevice">Sari kata mengikut gaya kapsyen peranti ini daripada tetapan kebolehcapaian Android.</string>
@@ -2968,7 +2968,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">Kaburkan imej episod yang belum ditonton</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">Sembunyikan penerangan episod sehingga anda mula menontonnya.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Sembunyikan penerangan episod yang belum ditonton</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Bahasa sandaran yang diutamakan Silo untuk tajuk, penerangan dan karya seni.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Bahasa sandaran yang diutamakan Grainwave untuk tajuk, penerangan dan karya seni.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Bahasa metadata</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">Lalai pustaka</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Bahasa metadata pilihan untuk item dalam bahasa asal tertentu.</string>
@@ -2995,7 +2995,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Pintasan navigasi</string>
     <string name="settingsManifest_nav_show_audiobooks_description">Tunjukkan bahagian Buku audio dalam navigasi.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Tunjukkan buku audio</string>
-    <string name="settingsManifest_playback_audio_language_description">Pilih bahasa pertuturan yang patut diutamakan dahulu oleh Silo.</string>
+    <string name="settingsManifest_playback_audio_language_description">Pilih bahasa pertuturan yang patut diutamakan dahulu oleh Grainwave.</string>
     <string name="settingsManifest_playback_audio_language_label">Bahasa audio pilihan</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Tiada pilihan</string>
     <string name="settingsManifest_playback_auto_play_next_description">Teruskan ke episod seterusnya secara automatik.</string>
@@ -3004,11 +3004,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Pratonton episod seterusnya</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">Langkau kredit penutup secara automatik apabila langkauan tersedia.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Langkau kredit secara automatik</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Langkau intro secara automatik apabila Silo dapat mengesannya.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Langkau intro secara automatik apabila Grainwave dapat mengesannya.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Langkau intro secara automatik</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Langkau imbasan “sebelum ini” secara automatik apabila Silo dapat mengesannya.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Langkau imbasan “sebelum ini” secara automatik apabila Grainwave dapat mengesannya.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Langkau imbasan secara automatik</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Tindakan Silo pada Auto apabila main balik terus menimbal. Silo sentiasa bertanya sebelum menurunkan kualiti yang anda pilih.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Tindakan Grainwave pada Auto apabila main balik terus menimbal. Grainwave sentiasa bertanya sebelum menurunkan kualiti yang anda pilih.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Turunkan kualiti semasa menimbal</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Secara automatik</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Tanya dahulu</string>
@@ -3022,16 +3022,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Auto</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Tindakan Silo apabila intro bermula: biarkan sahaja, tawarkan butang Langkau intro, atau langkau intro dan tawarkan pilihan buat asal.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Tindakan Grainwave apabila intro bermula: biarkan sahaja, tawarkan butang Langkau intro, atau langkau intro dan tawarkan pilihan buat asal.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Langkau intro</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Langkau secara automatik</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Tanya untuk melangkau</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Jangan sekali-kali</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Hadkan jumlah lebar jalur yang boleh digunakan oleh main balik. Tanpa had, Silo memilih mengikut resolusi yang dipilih.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Hadkan jumlah lebar jalur yang boleh digunakan oleh main balik. Tanpa had, Grainwave memilih mengikut resolusi yang dipilih.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Kadar bit maksimum</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">Berapa lama sebelum episod tamat gesaan episod seterusnya dipaparkan.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Gesaan episod seterusnya</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Pilih kualiti yang patut diutamakan oleh Silo.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Pilih kualiti yang patut diutamakan oleh Grainwave.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Kualiti pilihan</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3047,10 +3047,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">Tunjukkan sumber penanda</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">Cara sari kata dipaparkan semasa main balik.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Penampilan sari kata</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Pilih bahasa sari kata yang patut diutamakan dahulu oleh Silo.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Pilih bahasa sari kata yang patut diutamakan dahulu oleh Grainwave.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Bahasa sari kata pilihan</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Tiada</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Bila Silo patut menghidupkan sari kata.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Bila Grainwave patut menghidupkan sari kata.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Sari kata</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Sentiasa hidup</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Auto</string>
@@ -3087,7 +3087,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Orientasi skrin</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Landskap</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Putar bebas</string>
-    <string name="settingsManifest_player_passout_threshold_description">Bilangan episod yang dimainkan secara automatik sebelum Silo bertanya sama ada anda masih menonton. 0 tidak pernah bertanya.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Bilangan episod yang dimainkan secara automatik sebelum Grainwave bertanya sama ada anda masih menonton. 0 tidak pernah bertanya.</string>
     <string name="settingsManifest_player_passout_threshold_label">Gesaan masih menonton</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">Terus main dalam tetingkap terapung apabila anda meninggalkan pemain.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Gambar dalam gambar</string>
@@ -3131,7 +3131,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Semua</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Buku audio</string>
     <string name="settingsManifest_search_media_scope_option_video">Filem dan siri</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Gunakan gaya kapsyen sistem pengendalian dan bukannya gaya Silo.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Gunakan gaya kapsyen sistem pengendalian dan bukannya gaya Grainwave.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Padankan tetapan kapsyen peranti</string>
     <string name="settingsManifest_ui_app_language_description">Bahasa menu, butang dan mesej apl. Berasingan daripada bahasa audio, sari kata dan metadata.</string>
     <string name="settingsManifest_ui_app_language_label">Bahasa apl</string>
@@ -3183,7 +3183,7 @@
     <string name="settingsManifest_ui_text_weight_label">Ketebalan teks</string>
     <string name="settingsManifest_ui_text_weight_option_default">Lalai</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Lebih tebal</string>
-    <string name="settingsManifest_ui_theme_description">Tema warna untuk antara muka Silo.</string>
+    <string name="settingsManifest_ui_theme_description">Tema warna untuk antara muka Grainwave.</string>
     <string name="settingsManifest_ui_theme_label">Tema</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3242,7 +3242,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">Langkah %1$s: %2$s</string>
     <string name="setup_step_finish">Selesaikan pada telefon anda</string>
-    <string name="setup_step_open">Buka Silo pada telefon anda</string>
+    <string name="setup_step_open">Buka Grainwave pada telefon anda</string>
     <string name="shell_card_boxSet">Siri filem</string>
     <string name="shell_card_markFailedRetry">Sila cuba lagi.</string>
     <string name="shell_card_markUnwatchedFailed">Tidak dapat menanda sebagai belum ditonton. %1$s</string>
@@ -3271,12 +3271,12 @@
     <string name="shell_membership_checkStatus">Semak status</string>
     <string name="shell_membership_legacy_dismiss">Tutup notis</string>
     <string name="shell_membership_legacy_message">Perubahan kegemaran terdahulu yang belum dihantar telah dikekalkan. Semak kegemaran semasa anda sebelum membuat pilihan baharu.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Silo tidak dapat mengesahkan penambahan tajuk ini ke kegemaran anda dengan pelayan, jadi tajuk ini tidak ditunjukkan sebagai disimpan.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo tidak dapat mengesahkan penambahan tajuk ini ke senarai tontonan anda dengan pelayan, jadi tajuk ini tidak ditunjukkan sebagai disimpan.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave tidak dapat mengesahkan penambahan tajuk ini ke kegemaran anda dengan pelayan, jadi tajuk ini tidak ditunjukkan sebagai disimpan.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave tidak dapat mengesahkan penambahan tajuk ini ke senarai tontonan anda dengan pelayan, jadi tajuk ini tidak ditunjukkan sebagai disimpan.</string>
     <string name="shell_membership_notConfirmed_checkLater">Semak statusnya sebaik sahaja anda disambungkan.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo tidak dapat mengesahkan pengalihan keluar tajuk ini daripada kegemaran anda dengan pelayan, jadi tajuk ini tidak ditunjukkan sebagai disimpan.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo tidak dapat mengesahkan pengalihan keluar tajuk ini daripada senarai tontonan anda dengan pelayan, jadi tajuk ini tidak ditunjukkan sebagai disimpan.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave tidak dapat mengesahkan pengalihan keluar tajuk ini daripada kegemaran anda dengan pelayan, jadi tajuk ini tidak ditunjukkan sebagai disimpan.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave tidak dapat mengesahkan pengalihan keluar tajuk ini daripada senarai tontonan anda dengan pelayan, jadi tajuk ini tidak ditunjukkan sebagai disimpan.</string>
     <string name="shell_membership_notConfirmed_retryLater">Cuba lagi sebentar lagi.</string>
     <string name="shell_membership_notConfirmed_title">Perubahan tidak disahkan</string>
     <string name="shell_membership_notSaved_addFavorite">Pelayan tidak sepadan dengan perubahan anda, jadi penambahan tajuk ini ke kegemaran anda tidak disimpan. Pilih semula jika anda masih mahukannya.</string>
@@ -3355,7 +3355,7 @@
     <string name="signIn_passwordChange_temporary">Kata laluan sementara</string>
     <string name="signIn_passwordChange_title">Pilih kata laluan baharu</string>
     <string name="signIn_passwordChange_tryingAgain">Mencuba lagi…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">Silo tidak dapat menyemak sama ada kata laluan baharu anda telah disimpan. Cuba lagi sebentar lagi.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Grainwave tidak dapat menyemak sama ada kata laluan baharu anda telah disimpan. Cuba lagi sebentar lagi.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">Kata laluan tidak disahkan</string>
     <string name="signIn_provider_accountChanged">Akaun atau pelayan berubah semasa anda log masuk. Sila cuba lagi.</string>
     <string name="signIn_provider_accountDisabled">Akaun ini dilumpuhkan.</string>
@@ -3543,7 +3543,7 @@
     <string name="tvPairing_workingDetail">Mendapatkan kod log masuk TV ini.</string>
     <string name="tvPairing_workingTitle">Log masuk ke\n%1$s</string>
     <string name="tvPairing_workingTitleAccount">Log masuk %1$s\ndi %2$s</string>
-    <string name="tvSetup_phoneDetail">Buka Silo pada telefon atau tablet di Wi‑Fi yang sama. Terima kad persediaan dan Silo akan membawa pelayan dan akaun ke sini dengan selamat.</string>
+    <string name="tvSetup_phoneDetail">Buka Grainwave pada telefon atau tablet di Wi‑Fi yang sama. Terima kad persediaan dan Grainwave akan membawa pelayan dan akaun ke sini dengan selamat.</string>
     <string name="tvSetup_phoneLooking">Mencari telefon atau tablet…</string>
     <string name="tvSetup_phonePill">DISYORKAN · GUNA TELEFON ANDA</string>
     <string name="tvSetup_subtitle">Gunakan telefon atau tablet anda, atau masukkan alamat pelayan dengan alat kawalan jauh.</string>
@@ -3579,7 +3579,7 @@
     <string name="tvSignIn_form_hidePassword">Sembunyikan kata laluan</string>
     <string name="tvSignIn_form_passwordPlaceholder">Kata laluan</string>
     <string name="tvSignIn_form_phoneCard">Pilih “Gunakan telefon anda” untuk mengimbas kod dan meluluskan pada telefon anda. Tiada apa-apa perlu ditaip dengan alat kawalan jauh.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Sudah log masuk ke Silo pada telefon anda? Buka Silo pada Wi‑Fi yang sama dan telefon itu boleh log masuk ke TV ini untuk anda.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Sudah log masuk ke Grainwave pada telefon anda? Buka Grainwave pada Wi‑Fi yang sama dan telefon itu boleh log masuk ke TV ini untuk anda.</string>
     <string name="tvSignIn_form_providerHint">Jika anda log masuk dengan %1$s, gunakan telefon anda.</string>
     <string name="tvSignIn_form_showPassword">Tunjukkan kata laluan</string>
     <string name="tvSignIn_form_submit">Log masuk</string>
@@ -3589,7 +3589,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Nama pengguna</string>
     <string name="tvSignIn_lead">Imbas kod dengan kamera telefon anda, atau pergi ke %1$s dan masukkan kod itu. Luluskan pada telefon anda dan TV ini akan log masuk dengan sendirinya.</string>
     <string name="tvSignIn_leadNoPage">Imbas kod dengan kamera telefon anda, atau pergi ke halaman /activate pelayan anda dan masukkan kod itu. Luluskan pada telefon anda dan TV ini akan log masuk dengan sendirinya.</string>
-    <string name="tvSignIn_nearbyHint">Ada Silo pada telefon anda? Buka Silo pada Wi‑Fi yang sama untuk log masuk ke TV ini.</string>
+    <string name="tvSignIn_nearbyHint">Ada Grainwave pada telefon anda? Buka Grainwave pada Wi‑Fi yang sama untuk log masuk ke TV ini.</string>
     <string name="tvSignIn_network_continueAs">Teruskan sebagai %1$s</string>
     <string name="tvSignIn_network_continueWith">Teruskan dengan %1$s</string>
     <string name="tvSignIn_network_noCodeBody">TV ini mencapai pelayan %1$s melalui %2$s, yang mengetahui pemilik peranti ini.</string>
@@ -3601,16 +3601,16 @@
     <string name="tvSignIn_providerFallback">pembekal log masuk</string>
     <string name="tvSignIn_qrDescription">Kod QR log masuk. Atau pergi ke %1$s garis condong activate dan masukkan %2$s.</string>
     <string name="tvSignIn_server_httpsNote">HTTPS selamat dicuba secara automatik.</string>
-    <string name="tvSignIn_server_phoneCard">Buka Silo pada telefon atau tablet di Wi‑Fi yang sama dan ketik Sediakan. Silo akan menyelesaikan langkah ini untuk anda.</string>
+    <string name="tvSignIn_server_phoneCard">Buka Grainwave pada telefon atau tablet di Wi‑Fi yang sama dan ketik Sediakan. Grainwave akan menyelesaikan langkah ini untuk anda.</string>
     <string name="tvSignIn_server_unreachableWithReason">Tidak dapat mencapai pelayan: %1$s</string>
     <string name="tvSignIn_sessionExpired">Anda telah dilog keluar dari pelayan %1$s. Log masuk semula.</string>
     <string name="tvSignIn_setup_cardBody">Akaun ini mengendalikan pelayan. Tambah lebih banyak akaun kemudian melalui pentadbiran web.</string>
     <string name="tvSignIn_setup_cardTitle">Akaun pertama</string>
-    <string name="tvSignIn_signOut_localFailed">Silo tidak dapat mengosongkan log masuk yang disimpan pada peranti ini. Sila cuba log keluar lagi.</string>
+    <string name="tvSignIn_signOut_localFailed">Grainwave tidak dapat mengosongkan log masuk yang disimpan pada peranti ini. Sila cuba log keluar lagi.</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Tidak dapat menamatkan main balik jauh. Cuba log keluar lagi.</string>
     <string name="tvSignIn_signOut_sessionChanged">Sesi aktif telah berubah. Cuba log keluar lagi.</string>
     <string name="tvSignIn_signup_body">Sertai pelayan Silo ini dengan jemputan anda.</string>
-    <string name="tvSignIn_signup_phoneCard">Sudah mempunyai akaun? Buka Silo pada telefon atau tablet di Wi‑Fi yang sama dan peranti itu boleh log masuk ke TV ini untuk anda.</string>
+    <string name="tvSignIn_signup_phoneCard">Sudah mempunyai akaun? Buka Grainwave pada telefon atau tablet di Wi‑Fi yang sama dan peranti itu boleh log masuk ke TV ini untuk anda.</string>
     <string name="tvSignIn_signup_signInInstead">Log masuk</string>
     <string name="tvSignIn_status_couldntFinish">Tidak dapat menyelesaikan log masuk pada TV ini.</string>
     <string name="tvSignIn_status_denied">Log masuk ditolak.</string>

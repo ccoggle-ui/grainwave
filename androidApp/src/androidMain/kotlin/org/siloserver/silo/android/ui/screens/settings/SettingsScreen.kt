@@ -68,8 +68,9 @@ import org.siloserver.silo.model.settings.LanguageOptions
 import org.siloserver.silo.model.settings.QualityChoices
 import org.siloserver.silo.model.settings.SettingKeys
 
-/** Silo's privacy policy, linked from About and from Diagnostics. */
-internal const val SILO_PRIVACY_POLICY_URL = "https://siloserver.org/privacy"
+// GRAINWAVE-SEAM: Grainwave privacy policy; this app's policy, not upstream Silo's.
+/** Grainwave's privacy policy, linked from About and from Diagnostics. */
+internal const val GRAINWAVE_PRIVACY_POLICY_URL = "https://github.com/ccoggle-ui/grainwave/blob/main/PRIVACY.md"
 
 /**
  * The Settings overview, laid out like the Apple apps' (silo-apple
@@ -111,6 +112,7 @@ fun SettingsScreen(
     val uriHandler = LocalUriHandler.current
     var query by rememberSaveable { mutableStateOf("") }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+    var showLiveTvSettings by rememberSaveable { mutableStateOf(false) } // GRAINWAVE-SEAM: live tv
     val listState = rememberLazyListState()
     // The large title scrolls away and the bar takes the title over, the way
     // a large navigation title collapses to an inline one.
@@ -378,9 +380,24 @@ fun SettingsScreen(
                 }
             }
 
+            // GRAINWAVE-SEAM: live tv
+            item(key = "livetv") {
+                SettingsSection(title = stringResource(app.grainwave.livetv.phone.R.string.livetv_settings_title)) {
+                    SettingsNavigationRow(
+                        label = stringResource(app.grainwave.livetv.phone.R.string.livetv_settings_title),
+                        value = app.grainwave.livetv.phone.rememberLiveTvStatusLabel(),
+                        onClick = { showLiveTvSettings = true },
+                    )
+                }
+            }
+
             if (matchesAbout) {
                 item(key = "about") {
-                    SettingsSection(title = stringResource(CommonR.string.settings_about_title)) {
+                    // GRAINWAVE-SEAM: Grainwave attribution footer and repository links
+                    SettingsSection(
+                        title = stringResource(CommonR.string.settings_about_title),
+                        footer = stringResource(CommonR.string.grainwave_about_footer),
+                    ) {
                         // Includes the build number so a support report and the
                         // server's admin Activity page name the exact same build,
                         // in the "1.0.0 (5)" form Play, TestFlight and the server's
@@ -393,8 +410,10 @@ fun SettingsScreen(
                         SettingsNavigationRow(
                             label = stringResource(CommonR.string.settings_about_privacyPolicy),
                             icon = Icons.Filled.PanTool,
-                            onClick = { uriHandler.openUri(SILO_PRIVACY_POLICY_URL) },
+                            onClick = { uriHandler.openUri(GRAINWAVE_PRIVACY_POLICY_URL) },
                         )
+                        SettingsNavigationRow(label = stringResource(CommonR.string.grainwave_about_sourceRepo), icon = Icons.Filled.Info, onClick = { uriHandler.openUri("https://github.com/ccoggle-ui/grainwave") })
+                        SettingsNavigationRow(label = stringResource(CommonR.string.grainwave_about_upstreamRepo), icon = Icons.Filled.Info, onClick = { uriHandler.openUri("https://github.com/Silo-Server/silo-android") })
                     }
                 }
             }
@@ -408,6 +427,9 @@ fun SettingsScreen(
             }
         }
     }
+
+    // GRAINWAVE-SEAM: live tv
+    if (showLiveTvSettings) app.grainwave.livetv.phone.LiveTvSettingsScreen(onDismiss = { showLiveTvSettings = false })
 
     // Same dialog the profile menu raises, so the answer to "are you sure?"
     // does not depend on which of the two routes was taken.

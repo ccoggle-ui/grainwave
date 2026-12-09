@@ -73,8 +73,8 @@
     <string name="accounts_remove_title">%1$s हटाएँ?</string>
     <string name="accounts_rename">नाम बदलें</string>
     <string name="accounts_title">खाते</string>
-    <string name="android_settings_appLanguageFooter">इस प्रोफ़ाइल के लिए, हर डिवाइस पर, Silo के मेन्यू और बटन की भाषा। ऑडियो, सबटाइटल और मेटाडेटा की भाषाएँ अलग सेटिंग हैं।</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">इस प्रोफ़ाइल के लिए, हर डिवाइस पर, Grainwave के मेन्यू और बटन की भाषा। ऑडियो, सबटाइटल और मेटाडेटा की भाषाएँ अलग सेटिंग हैं।</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">बंद करें</string>
     <string name="audiobook_about_title">जानकारी</string>
     <string name="audiobook_bookmarks_add">यहाँ बुकमार्क करें</string>
@@ -799,12 +799,12 @@
     <string name="diagnostics_availability_storageUnavailableDetail">लोकल रिपोर्टें इस डिवाइस पर बनी रहती हैं।</string>
     <string name="diagnostics_capture_cancel">कैप्चर रद्द करें</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">रिपोर्ट में Silo ऐप का वर्शन और बिल्ड, Android वर्शन, डिवाइस मॉडल, क्रैश की जानकारी और आपके द्वारा देखे गए डायग्नोस्टिक लॉग शामिल होते हैं। छद्मनाम वाला इंस्टॉलेशन क्रेडेंशियल आपके सेल्फ़-होस्टेड सर्वर के किसी खाते से जुड़ा नहीं होता। उपयोगकर्ता नाम, ईमेल, प्रोफ़ाइल, सर्वर पता और प्लेबैक सेशन ID शामिल नहीं किए जाते। रिपोर्टें कभी अपने-आप नहीं भेजी जातीं और इन्हें %1$d दिन तक रखा जा सकता है।</item>
-        <item quantity="other">रिपोर्ट में Silo ऐप का वर्शन और बिल्ड, Android वर्शन, डिवाइस मॉडल, क्रैश की जानकारी और आपके द्वारा देखे गए डायग्नोस्टिक लॉग शामिल होते हैं। छद्मनाम वाला इंस्टॉलेशन क्रेडेंशियल आपके सेल्फ़-होस्टेड सर्वर के किसी खाते से जुड़ा नहीं होता। उपयोगकर्ता नाम, ईमेल, प्रोफ़ाइल, सर्वर पता और प्लेबैक सेशन ID शामिल नहीं किए जाते। रिपोर्टें कभी अपने-आप नहीं भेजी जातीं और इन्हें %1$d दिन तक रखा जा सकता है।</item>
+        <item quantity="one">रिपोर्ट में Grainwave ऐप का वर्शन और बिल्ड, Android वर्शन, डिवाइस मॉडल, क्रैश की जानकारी और आपके द्वारा देखे गए डायग्नोस्टिक लॉग शामिल होते हैं। छद्मनाम वाला इंस्टॉलेशन क्रेडेंशियल आपके सेल्फ़-होस्टेड सर्वर के किसी खाते से जुड़ा नहीं होता। उपयोगकर्ता नाम, ईमेल, प्रोफ़ाइल, सर्वर पता और प्लेबैक सेशन ID शामिल नहीं किए जाते। रिपोर्टें कभी अपने-आप नहीं भेजी जातीं और इन्हें %1$d दिन तक रखा जा सकता है।</item>
+        <item quantity="other">रिपोर्ट में Grainwave ऐप का वर्शन और बिल्ड, Android वर्शन, डिवाइस मॉडल, क्रैश की जानकारी और आपके द्वारा देखे गए डायग्नोस्टिक लॉग शामिल होते हैं। छद्मनाम वाला इंस्टॉलेशन क्रेडेंशियल आपके सेल्फ़-होस्टेड सर्वर के किसी खाते से जुड़ा नहीं होता। उपयोगकर्ता नाम, ईमेल, प्रोफ़ाइल, सर्वर पता और प्लेबैक सेशन ID शामिल नहीं किए जाते। रिपोर्टें कभी अपने-आप नहीं भेजी जातीं और इन्हें %1$d दिन तक रखा जा सकता है।</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">रिपोर्ट में Silo ऐप का वर्शन और बिल्ड, Android वर्शन, डिवाइस मॉडल, क्रैश की जानकारी और आपके द्वारा देखे गए डायग्नोस्टिक लॉग शामिल होते हैं। छद्मनाम वाला इंस्टॉलेशन क्रेडेंशियल आपके सेल्फ़-होस्टेड सर्वर के किसी खाते से जुड़ा नहीं होता। उपयोगकर्ता नाम, ईमेल, प्रोफ़ाइल, सर्वर पता और प्लेबैक सेशन ID शामिल नहीं किए जाते। रिपोर्टें कभी अपने-आप नहीं भेजी जातीं और इन्हें %1$d दिन तक रखा जा सकता है। पूरी नीति: %2$s</item>
-        <item quantity="other">रिपोर्ट में Silo ऐप का वर्शन और बिल्ड, Android वर्शन, डिवाइस मॉडल, क्रैश की जानकारी और आपके द्वारा देखे गए डायग्नोस्टिक लॉग शामिल होते हैं। छद्मनाम वाला इंस्टॉलेशन क्रेडेंशियल आपके सेल्फ़-होस्टेड सर्वर के किसी खाते से जुड़ा नहीं होता। उपयोगकर्ता नाम, ईमेल, प्रोफ़ाइल, सर्वर पता और प्लेबैक सेशन ID शामिल नहीं किए जाते। रिपोर्टें कभी अपने-आप नहीं भेजी जातीं और इन्हें %1$d दिन तक रखा जा सकता है। पूरी नीति: %2$s</item>
+        <item quantity="one">रिपोर्ट में Grainwave ऐप का वर्शन और बिल्ड, Android वर्शन, डिवाइस मॉडल, क्रैश की जानकारी और आपके द्वारा देखे गए डायग्नोस्टिक लॉग शामिल होते हैं। छद्मनाम वाला इंस्टॉलेशन क्रेडेंशियल आपके सेल्फ़-होस्टेड सर्वर के किसी खाते से जुड़ा नहीं होता। उपयोगकर्ता नाम, ईमेल, प्रोफ़ाइल, सर्वर पता और प्लेबैक सेशन ID शामिल नहीं किए जाते। रिपोर्टें कभी अपने-आप नहीं भेजी जातीं और इन्हें %1$d दिन तक रखा जा सकता है। पूरी नीति: %2$s</item>
+        <item quantity="other">रिपोर्ट में Grainwave ऐप का वर्शन और बिल्ड, Android वर्शन, डिवाइस मॉडल, क्रैश की जानकारी और आपके द्वारा देखे गए डायग्नोस्टिक लॉग शामिल होते हैं। छद्मनाम वाला इंस्टॉलेशन क्रेडेंशियल आपके सेल्फ़-होस्टेड सर्वर के किसी खाते से जुड़ा नहीं होता। उपयोगकर्ता नाम, ईमेल, प्रोफ़ाइल, सर्वर पता और प्लेबैक सेशन ID शामिल नहीं किए जाते। रिपोर्टें कभी अपने-आप नहीं भेजी जातीं और इन्हें %1$d दिन तक रखा जा सकता है। पूरी नीति: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">कैप्चर चल रहा है। समस्या को दोहराएँ, फिर समीक्षा के लिए रोकें।</string>
     <string name="diagnostics_capture_selfHostedFooter">क्रैश रिपोर्ट की सहमति इस सर्वर खाते से जुड़ी है। डीबग लॉगिंग इस डिवाइस की सेटिंग है।</string>
@@ -825,7 +825,7 @@
     <string name="diagnostics_privacyPolicy_scan">पूरी नीति पढ़ने के लिए अपने फ़ोन से यह कोड स्कैन करें, या नीचे दिया गया पता टाइप करें।</string>
     <string name="diagnostics_privacyPolicy_title">निजता नीति</string>
     <string name="diagnostics_prompt_dontSend">न भेजें</string>
-    <string name="diagnostics_prompt_privacyNotice">रिपोर्ट में Silo ऐप का वर्शन और बिल्ड, Android वर्शन, डिवाइस मॉडल, क्रैश की जानकारी और डायग्नोस्टिक लॉग शामिल होते हैं। इसका छद्मनाम क्रेडेंशियल आपके सेल्फ़-होस्टेड सर्वर के किसी खाते से जुड़ा नहीं होता। उपयोगकर्ता नाम, ईमेल, प्रोफ़ाइल, सर्वर पता और प्लेबैक सेशन ID शामिल नहीं किए जाते। यह कभी अपने-आप नहीं भेजी जाती और इसे 30 दिन तक रखा जा सकता है।</string>
+    <string name="diagnostics_prompt_privacyNotice">रिपोर्ट में Grainwave ऐप का वर्शन और बिल्ड, Android वर्शन, डिवाइस मॉडल, क्रैश की जानकारी और डायग्नोस्टिक लॉग शामिल होते हैं। इसका छद्मनाम क्रेडेंशियल आपके सेल्फ़-होस्टेड सर्वर के किसी खाते से जुड़ा नहीं होता। उपयोगकर्ता नाम, ईमेल, प्रोफ़ाइल, सर्वर पता और प्लेबैक सेशन ID शामिल नहीं किए जाते। यह कभी अपने-आप नहीं भेजी जाती और इसे 30 दिन तक रखा जा सकता है।</string>
     <string name="diagnostics_prompt_ready_crash">एक क्रैश रिपोर्ट तैयार है। भेजने का फ़ैसला करने से पहले इसकी समीक्षा करें।</string>
     <string name="diagnostics_prompt_ready_manual">एक मैन्युअल रिपोर्ट तैयार है। भेजने का फ़ैसला करने से पहले इसकी समीक्षा करें।</string>
     <string name="diagnostics_prompt_ready_notResponding">ऐप के जवाब न देने की एक रिपोर्ट तैयार है। भेजने का फ़ैसला करने से पहले इसकी समीक्षा करें।</string>
@@ -835,7 +835,7 @@
         <item quantity="other">%1$d डायग्नोस्टिक्स रिपोर्टें तैयार हैं। भेजने का फ़ैसला करने से पहले इनकी समीक्षा करें।</item>
     </plurals>
     <string name="diagnostics_prompt_review">समीक्षा करें</string>
-    <string name="diagnostics_prompt_title">Silo में कोई समस्या आई</string>
+    <string name="diagnostics_prompt_title">Grainwave में कोई समस्या आई</string>
     <string name="diagnostics_report_accountScoped">खाते तक सीमित</string>
     <string name="diagnostics_report_archiveEntries">आर्काइव की एंट्री</string>
     <string name="diagnostics_report_archiveEntriesHeader">आर्काइव की एंट्री</string>
@@ -1531,7 +1531,7 @@
     <string name="notifications_age_hours">%1$d घं॰</string>
     <string name="notifications_age_minutes">%1$d मि॰</string>
     <string name="notifications_age_now">अभी</string>
-    <string name="notifications_channel_description">Silo की निजी सूचनाएँ</string>
+    <string name="notifications_channel_description">Grainwave की निजी सूचनाएँ</string>
     <string name="notifications_channel_name">सूचनाएँ</string>
     <string name="notifications_error_catchUpIncomplete">छूटी हुई सूचनाएँ पूरी तरह लोड नहीं हो सकीं। जारी रखने के लिए फिर से कोशिश करें।</string>
     <string name="notifications_error_checkpoint">छूटी हुई सूचनाएँ लोड करने की प्रगति सेव नहीं की जा सकी। जारी रखने के लिए फिर से कोशिश करें।</string>
@@ -1547,10 +1547,10 @@
     <string name="notifications_inbox_markAllRead">सभी को पढ़ा हुआ मार्क करें</string>
     <string name="notifications_inbox_title">सूचनाएँ</string>
     <string name="notifications_inbox_tvTitle">आपका इनबॉक्स</string>
-    <string name="notifications_push_episodeBody">देखने के लिए Silo खोलें।</string>
-    <string name="notifications_push_genericBody">सूचनाएँ देखने के लिए Silo खोलें।</string>
-    <string name="notifications_push_genericTitle">Silo सूचना</string>
-    <string name="notifications_push_otherBody">इसे देखने के लिए Silo खोलें।</string>
+    <string name="notifications_push_episodeBody">देखने के लिए Grainwave खोलें।</string>
+    <string name="notifications_push_genericBody">सूचनाएँ देखने के लिए Grainwave खोलें।</string>
+    <string name="notifications_push_genericTitle">Grainwave सूचना</string>
+    <string name="notifications_push_otherBody">इसे देखने के लिए Grainwave खोलें।</string>
     <string name="notifications_push_requestBody">आपका अनुरोध किया गया टाइटल तैयार है।</string>
     <string name="notifications_push_watchlistBody">आपकी वॉचलिस्ट से।</string>
     <string name="notifications_type_generic">सूचना</string>
@@ -2049,7 +2049,7 @@
     <string name="player_subtitleSync_actionNote">देखने वाले सभी लोगों के लिए टाइमिंग को ऑडियो से मिलाता है।</string>
     <string name="player_subtitleSync_actionNoteExternal">सभी के लिए टाइमिंग को ऑडियो से मिलाता है। फ़ाइल खुद नहीं बदली जाती।</string>
     <string name="player_subtitleSync_failureGeneric">सिंक नहीं हो सका। फिर से कोशिश करें।</string>
-    <string name="player_subtitleSync_failureNoAudio">इस वीडियो में ऐसा कोई ऑडियो नहीं है जिसे Silo पढ़ सके।</string>
+    <string name="player_subtitleSync_failureNoAudio">इस वीडियो में ऐसा कोई ऑडियो नहीं है जिसे Grainwave पढ़ सके।</string>
     <string name="player_subtitleSync_failureSubtitleChanged">सिंक होते समय सबटाइटल बदल गया। फिर से कोशिश करें।</string>
     <string name="player_subtitleSync_failureUnavailable">सर्वर व्यस्त है। कुछ मिनट बाद फिर से कोशिश करें।</string>
     <string name="player_subtitleSync_forbiddenServer">यह सर्वर सबटाइटल की टाइमिंग बदलने की अनुमति नहीं देता।</string>
@@ -2308,7 +2308,7 @@
     <string name="profiles_manage">मैनेज करें</string>
     <string name="profiles_pinProtected">PIN से सुरक्षित</string>
     <string name="profiles_quality_auto">ऑटो</string>
-    <string name="profiles_rememberOffer_body">इस टीवी पर शुरू होने पर Silo “कौन देख रहा है?” स्क्रीन छोड़कर सीधे यह प्रोफ़ाइल खोल सकता है। इसे बाद में सेटिंग &gt; सामान्य &gt; प्रोफ़ाइल चयन में बदला जा सकता है।</string>
+    <string name="profiles_rememberOffer_body">इस टीवी पर शुरू होने पर Grainwave “कौन देख रहा है?” स्क्रीन छोड़कर सीधे यह प्रोफ़ाइल खोल सकता है। इसे बाद में सेटिंग &gt; सामान्य &gt; प्रोफ़ाइल चयन में बदला जा सकता है।</string>
     <string name="profiles_signedInAs">%1$s के रूप में साइन इन किया गया</string>
     <string name="profiles_subtitleMode_always">हमेशा</string>
     <string name="profiles_subtitleMode_default">डिफ़ॉल्ट</string>
@@ -2399,7 +2399,7 @@
     <string name="reader_sync_settingsLoadFailed">रीडर की सेटिंग सिर्फ़ इस डिवाइस की हैं। सर्वर की सेटिंग लोड नहीं हो सकीं।</string>
     <string name="reader_sync_settingsNotLoaded">रीडर की सेटिंग सिर्फ़ इस डिवाइस की हैं। सर्वर की सेटिंग लोड करने के लिए रीडर फिर से खोलें।</string>
     <string name="reader_sync_settingsSavedLocally">रीडर की सेटिंग इस डिवाइस पर सेव की गई हैं। सर्वर से सिंक की फिर से कोशिश करने से पहले रीडर फिर से खोलें।</string>
-    <string name="remote_battery_message">Silo को बैटरी की पाबंदियों के बिना चलने की अनुमति दें, ताकि ऐप से बाहर जाने के बाद भी रिमोट कंट्रोल कनेक्ट रहे। बैटरी ऑप्टिमाइज़ेशन में Silo चुनें और उसे “ऑप्टिमाइज़ नहीं किया गया” पर सेट करें।</string>
+    <string name="remote_battery_message">Grainwave को बैटरी की पाबंदियों के बिना चलने की अनुमति दें, ताकि ऐप से बाहर जाने के बाद भी रिमोट कंट्रोल कनेक्ट रहे। बैटरी ऑप्टिमाइज़ेशन में Grainwave चुनें और उसे “ऑप्टिमाइज़ नहीं किया गया” पर सेट करें।</string>
     <string name="remote_battery_notNow">अभी नहीं</string>
     <string name="remote_battery_settings">बैटरी सेटिंग</string>
     <string name="remote_battery_title">रिमोट कंट्रोल कनेक्ट रखें</string>
@@ -2579,7 +2579,7 @@
     <string name="search_filter_series">सीरीज़</string>
     <string name="search_filter_video">वीडियो</string>
     <string name="search_filterSelected">%1$s, चुना गया</string>
-    <string name="search_initial">Silo में खोजें</string>
+    <string name="search_initial">Grainwave में खोजें</string>
     <string name="search_initialBodyPhone">फ़िल्में, सीरीज़, किताबें, ऑडियो और लोग ढूँढें।</string>
     <string name="search_initialBodyVoice">फ़िल्में, सीरीज़, किताबें, ऑडियो और लोग ढूँढें। बोलकर खोजने के लिए माइक पर टैप करें।</string>
     <string name="search_library">अपनी लाइब्रेरी में खोजें</string>
@@ -2615,10 +2615,10 @@
     <string name="search_updateFailed">नतीजे अपडेट नहीं किए जा सके</string>
     <string name="search_voice">बोलकर खोजें</string>
     <string name="search_voiceDialogTitleTv">वॉइस सर्च</string>
-    <string name="search_voiceMicPermissionTv">वॉइस सर्च इस्तेमाल करने के लिए सेटिंग में Silo को माइक्रोफ़ोन की अनुमति दें।</string>
+    <string name="search_voiceMicPermissionTv">वॉइस सर्च इस्तेमाल करने के लिए सेटिंग में Grainwave को माइक्रोफ़ोन की अनुमति दें।</string>
     <string name="search_voiceNetworkErrorTv">वॉइस सर्च से कनेक्ट नहीं हो सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
     <string name="search_voiceNoMatchTv">कोई टाइटल सुनाई नहीं दिया। बंद करें और फिर से कोशिश करें।</string>
-    <string name="search_voicePrompt">Silo में खोजें</string>
+    <string name="search_voicePrompt">Grainwave में खोजें</string>
     <string name="search_voicePromptTv">कोई टाइटल बोलें</string>
     <string name="search_voiceServiceMicDeniedTv">वॉइस सेवा को माइक्रोफ़ोन का ऐक्सेस नहीं मिल सका। डिवाइस की सेटिंग में माइक्रोफ़ोन की अनुमति जाँचें और फिर से कोशिश करें।</string>
     <string name="search_voiceStartFailedTv">वॉइस सर्च शुरू नहीं हो सका। बंद करें और फिर से कोशिश करें।</string>
@@ -2631,7 +2631,7 @@
     </plurals>
     <string name="servers_accounts_blurb">सर्वर और इस टीवी पर उनमें साइन इन किए गए खाते।</string>
     <string name="servers_accounts_footer">किसी खाते से साइन आउट करने पर उसे और उसकी सेटिंग को इस टीवी से हटा दिया जाता है। उसका सर्वर सेव रहता है।</string>
-    <string name="servers_remove_failedToast">Silo सेव किया गया सर्वर नहीं हटा सका। कृपया फिर से कोशिश करें।</string>
+    <string name="servers_remove_failedToast">Grainwave सेव किया गया सर्वर नहीं हटा सका। कृपया फिर से कोशिश करें।</string>
     <string name="servers_remove_optionDetail">इस सर्वर के हर खाते से साइन आउट करता है और इसे इस टीवी से हटा देता है।</string>
     <string name="servers_rename_message">सर्वर से मिले नाम की जगह सिर्फ़ इस डिवाइस के लिए कोई लेबल इस्तेमाल करें।</string>
     <string name="servers_rename_name">नाम</string>
@@ -2665,7 +2665,7 @@
     <string name="settings_blurb_subtitles">भाषा, व्यवहार और स्क्रीन पर दिखावट।</string>
     <string name="settings_bufferingQuality_always">अपने-आप</string>
     <string name="settings_bufferingQuality_ask">पहले पूछें</string>
-    <string name="settings_bufferingQuality_description">प्लेबैक बार-बार बफ़र होने पर “ऑटो” क्वालिटी में Silo क्या करता है। आपकी चुनी हुई क्वालिटी कम करने से पहले Silo हमेशा पूछता है।</string>
+    <string name="settings_bufferingQuality_description">प्लेबैक बार-बार बफ़र होने पर “ऑटो” क्वालिटी में Grainwave क्या करता है। आपकी चुनी हुई क्वालिटी कम करने से पहले Grainwave हमेशा पूछता है।</string>
     <string name="settings_bufferingQuality_never">कभी नहीं</string>
     <string name="settings_bufferingQuality_title">बफ़र होने पर क्वालिटी कम करें</string>
     <string name="settings_cards_footer">जब तक “सिर्फ़ यह डिवाइस” चालू न हो, पोस्टर का साइज़ इस प्रोफ़ाइल वाले दूसरे टीवी के साथ सिंक होता है।</string>
@@ -2751,7 +2751,7 @@
     <string name="settings_downloads_title">डाउनलोड</string>
     <string name="settings_downloads_used">इस्तेमाल हुआ</string>
     <string name="settings_downloads_wifiOnly">सिर्फ़ Wi-Fi पर डाउनलोड करें</string>
-    <string name="settings_episodes_footer">जारी रखने पर रिवाइंड, आंशिक रूप से देखे गए टाइटल पर लौटने पर थोड़ा पीछे ले जाता है। अब भी देख रहे हैं प्रॉम्प्ट तय करता है कि Silo के यह पूछने से पहले कि आप अब भी देख रहे हैं या नहीं, लगातार कितने एपिसोड चलें।</string>
+    <string name="settings_episodes_footer">जारी रखने पर रिवाइंड, आंशिक रूप से देखे गए टाइटल पर लौटने पर थोड़ा पीछे ले जाता है। अब भी देख रहे हैं प्रॉम्प्ट तय करता है कि Grainwave के यह पूछने से पहले कि आप अब भी देख रहे हैं या नहीं, लगातार कितने एपिसोड चलें।</string>
     <string name="settings_experimental_showAudiobooks">ऑडियोबुक दिखाएँ</string>
     <string name="settings_experimental_title">प्रायोगिक</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2764,7 +2764,7 @@
     <string name="settings_homeSections_empty">होम में अभी व्यवस्थित करने के लिए भरी हुई पंक्तियाँ नहीं हैं।</string>
     <string name="settings_homeSections_hide">%1$s छिपाएँ</string>
     <string name="settings_homeSections_hint">चुनें कि होम पर कौन-सी पंक्तियाँ दिखें।</string>
-    <string name="settings_homeSections_loadFailed">Silo होम की पंक्तियाँ रीफ़्रेश नहीं कर सका। सर्वर से कनेक्ट हो पाने पर फिर से कोशिश करें।</string>
+    <string name="settings_homeSections_loadFailed">Grainwave होम की पंक्तियाँ रीफ़्रेश नहीं कर सका। सर्वर से कनेक्ट हो पाने पर फिर से कोशिश करें।</string>
     <string name="settings_homeSections_loading">होम सेक्शन लोड हो रहे हैं…</string>
     <string name="settings_homeSections_moveEarlier">%1$s को ऊपर ले जाएँ</string>
     <string name="settings_homeSections_moveFooter">पंक्तियाँ खिसकाने के लिए तीर वाले बटन इस्तेमाल करें। नया क्रम तुरंत सेव हो जाता है।</string>
@@ -2797,7 +2797,7 @@
     <string name="settings_nextUp_title">अगले एपिसोड दिखाना</string>
     <string name="settings_noLimit">कोई सीमा नहीं</string>
     <string name="settings_notifications_inApp">ऐप में सूचनाएँ</string>
-    <string name="settings_notifications_inAppFooter">नई रिलीज़ आने पर Silo में ही अलर्ट दिखाएँ।</string>
+    <string name="settings_notifications_inAppFooter">नई रिलीज़ आने पर Grainwave में ही अलर्ट दिखाएँ।</string>
     <string name="settings_notifications_nextUpFooter">“अगले एपिसोड” से आपको तब सूचना मिलती है जब आपकी फ़ॉलो की गई किसी सीरीज़ में कोई नया एपिसोड देखने के लिए अगला एपिसोड बन जाता है। आपके अनुरोध किए गए या आपकी वॉचलिस्ट में जोड़े गए टाइटल के आने पर आपको सूचना मिलती है।</string>
     <string name="settings_notifications_title">सूचनाएँ</string>
     <string name="settings_notifications_topics">इनके बारे में सूचित करें</string>
@@ -2818,15 +2818,15 @@
     <string name="settings_playback_pictureInPicture">पिक्चर-इन-पिक्चर</string>
     <string name="settings_profile">प्रोफ़ाइल बदलें</string>
     <string name="settings_profileLaunch_afterOneHour">1 घंटे बाद</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Silo से 1 घंटे दूर रहने पर “कौन देख रहा है?” दिखाएँ।</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Grainwave से 1 घंटे दूर रहने पर “कौन देख रहा है?” दिखाएँ।</string>
     <string name="settings_profileLaunch_afterTwelveHours">12 घंटे बाद</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Silo से 12 घंटे दूर रहने पर “कौन देख रहा है?” दिखाएँ।</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Grainwave से 12 घंटे दूर रहने पर “कौन देख रहा है?” दिखाएँ।</string>
     <string name="settings_profileLaunch_askEveryLaunch">हर बार</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Silo पर हर बार लौटने पर “कौन देख रहा है?” दिखाएँ।</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Grainwave पर हर बार लौटने पर “कौन देख रहा है?” दिखाएँ।</string>
     <string name="settings_profileLaunch_automatic">अपने-आप</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">इस Android TV पर आखिरी बार चुनी गई प्रोफ़ाइल इस्तेमाल करें। सुरक्षित प्रोफ़ाइल उसका PIN पूछे बिना फिर से खुल सकती है।</string>
     <string name="settings_profileLaunch_automatic_detailPhone">इस डिवाइस पर आखिरी बार चुनी गई प्रोफ़ाइल इस्तेमाल करें। सुरक्षित प्रोफ़ाइल उसका PIN पूछे बिना फिर से खुल सकती है।</string>
-    <string name="settings_profileSelection_footer">चुनें कि Silo कब पूछे कि कौन देख रहा है। यह सिर्फ़ इस डिवाइस पर लागू होता है।</string>
+    <string name="settings_profileSelection_footer">चुनें कि Grainwave कब पूछे कि कौन देख रहा है। यह सिर्फ़ इस डिवाइस पर लागू होता है।</string>
     <string name="settings_profileSettings_confirmMessage">इससे इस डिवाइस पर बदली गई सेटिंग हट जाएँगी। जो सेटिंग सिर्फ़ इस डिवाइस पर लागू होती हैं, वे अपने डिफ़ॉल्ट पर लौट जाएँगी।</string>
     <string name="settings_profileSettings_confirmTitle">इस डिवाइस पर अपनी प्रोफ़ाइल की सेटिंग इस्तेमाल करें?</string>
     <string name="settings_profileSettings_footer">इस डिवाइस पर आपकी प्रोफ़ाइल की प्लेबैक सेटिंग पर लौट जाता है। जो सेटिंग सिर्फ़ इस डिवाइस पर लागू होती हैं, वे अपने डिफ़ॉल्ट पर लौट जाती हैं।</string>
@@ -2974,7 +2974,7 @@
     <string name="settings_spoilers_saveFailed">स्पॉइलर सेटिंग सेव नहीं की जा सकी: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">सेटिंग सेव नहीं की जा सकी।</string>
     <string name="settings_stillWatching_title">“अभी भी देख रहे हैं?” प्रॉम्प्ट</string>
-    <string name="settings_streaming_footer">%1$s “फ़ोर्स HDR पासथ्रू” से HDR प्लेबैक तब भी हो पाता है जब यह टीवी सपोर्ट की जानकारी नहीं देता। यह HDMI आउटपुट को ज़बरदस्ती HDR में नहीं बदलता; Android फिर भी तस्वीर को SDR में बदल सकता है। इसे सिर्फ़ तभी चालू करें जब आपने पक्का कर लिया हो कि आपका टीवी सोर्स फ़ॉर्मैट सपोर्ट करता है। सपोर्ट न होने वाले फ़ॉर्मैट से काली स्क्रीन या गलत रंग दिख सकते हैं। “ट्रू ब्लैक बार” चालू होने पर Silo प्लेबैक के दौरान तस्वीर के आसपास के बार नहीं बनाता। अगर HDR या Dolby Vision में वे सलेटी दिखें, तो इसे आज़माएँ, और अगर वे हल्के हो जाएँ या उनमें पतली लाइन दिखे, तो इसे फिर से बंद करें।</string>
+    <string name="settings_streaming_footer">%1$s “फ़ोर्स HDR पासथ्रू” से HDR प्लेबैक तब भी हो पाता है जब यह टीवी सपोर्ट की जानकारी नहीं देता। यह HDMI आउटपुट को ज़बरदस्ती HDR में नहीं बदलता; Android फिर भी तस्वीर को SDR में बदल सकता है। इसे सिर्फ़ तभी चालू करें जब आपने पक्का कर लिया हो कि आपका टीवी सोर्स फ़ॉर्मैट सपोर्ट करता है। सपोर्ट न होने वाले फ़ॉर्मैट से काली स्क्रीन या गलत रंग दिख सकते हैं। “ट्रू ब्लैक बार” चालू होने पर Grainwave प्लेबैक के दौरान तस्वीर के आसपास के बार नहीं बनाता। अगर HDR या Dolby Vision में वे सलेटी दिखें, तो इसे आज़माएँ, और अगर वे हल्के हो जाएँ या उनमें पतली लाइन दिखे, तो इसे फिर से बंद करें।</string>
     <string name="settings_subtitles">सबटाइटल</string>
     <string name="settings_subtitles_appearance">दिखावट</string>
     <string name="settings_subtitles_appearance_followsDevice">सबटाइटल Android की ऐक्सेसिबिलिटी सेटिंग में इस डिवाइस के लिए चुनी गई कैप्शन स्टाइल के अनुसार दिखते हैं।</string>
@@ -3064,7 +3064,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">न देखे गए एपिसोड की तस्वीरें धुंधली करें</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">एपिसोड देखना शुरू करने तक उसका विवरण छिपाएँ।</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">न देखे गए एपिसोड के विवरण छिपाएँ</string>
-    <string name="settingsManifest_catalog_metadata_language_description">टाइटल, विवरण और आर्टवर्क के लिए फ़ॉलबैक भाषा, जिसे Silo प्राथमिकता देता है।</string>
+    <string name="settingsManifest_catalog_metadata_language_description">टाइटल, विवरण और आर्टवर्क के लिए फ़ॉलबैक भाषा, जिसे Grainwave प्राथमिकता देता है।</string>
     <string name="settingsManifest_catalog_metadata_language_label">मेटाडेटा की भाषा</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">लाइब्रेरी का डिफ़ॉल्ट</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">खास मूल भाषाओं वाले आइटम के लिए पसंदीदा मेटाडेटा भाषा।</string>
@@ -3091,7 +3091,7 @@
     <string name="settingsManifest_nav_shortcuts_label">नेविगेशन शॉर्टकट</string>
     <string name="settingsManifest_nav_show_audiobooks_description">नेविगेशन में ऑडियोबुक सेक्शन दिखाएँ।</string>
     <string name="settingsManifest_nav_show_audiobooks_label">ऑडियोबुक दिखाएँ</string>
-    <string name="settingsManifest_playback_audio_language_description">चुनें कि Silo सबसे पहले किस बोली जाने वाली भाषा को प्राथमिकता दे।</string>
+    <string name="settingsManifest_playback_audio_language_description">चुनें कि Grainwave सबसे पहले किस बोली जाने वाली भाषा को प्राथमिकता दे।</string>
     <string name="settingsManifest_playback_audio_language_label">पसंदीदा ऑडियो भाषा</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">कोई प्राथमिकता नहीं</string>
     <string name="settingsManifest_playback_auto_play_next_description">अगला एपिसोड अपने-आप चलाएँ।</string>
@@ -3100,11 +3100,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">अगले एपिसोड का प्रीव्यू</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">छोड़ने का विकल्प उपलब्ध होने पर एंड क्रेडिट अपने-आप छोड़ें।</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">क्रेडिट अपने-आप छोड़ें</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">जब Silo इंट्रो पहचान सके, तब उन्हें अपने-आप छोड़ें।</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">जब Grainwave इंट्रो पहचान सके, तब उन्हें अपने-आप छोड़ें।</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">इंट्रो अपने-आप छोड़ें</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">जब Silo “पिछले एपिसोड में” वाले रीकैप पहचान सके, तब उन्हें अपने-आप छोड़ें।</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">जब Grainwave “पिछले एपिसोड में” वाले रीकैप पहचान सके, तब उन्हें अपने-आप छोड़ें।</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">रीकैप अपने-आप छोड़ें</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">प्लेबैक बार-बार बफ़र होने पर “ऑटो” क्वालिटी में Silo क्या करे। आपकी चुनी हुई क्वालिटी कम करने से पहले Silo हमेशा पूछता है।</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">प्लेबैक बार-बार बफ़र होने पर “ऑटो” क्वालिटी में Grainwave क्या करे। आपकी चुनी हुई क्वालिटी कम करने से पहले Grainwave हमेशा पूछता है।</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">बफ़र होने पर क्वालिटी कम करें</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">अपने-आप</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">पहले पूछें</string>
@@ -3118,16 +3118,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">ऑटो</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">इंट्रो शुरू होने पर Silo क्या करे: कुछ न करे, “इंट्रो छोड़ें” बटन दिखाए, या इंट्रो छोड़कर उसे पहले जैसा करने का विकल्प दे।</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">इंट्रो शुरू होने पर Grainwave क्या करे: कुछ न करे, “इंट्रो छोड़ें” बटन दिखाए, या इंट्रो छोड़कर उसे पहले जैसा करने का विकल्प दे।</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">इंट्रो छोड़ें</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">अपने-आप छोड़ें</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">छोड़ने से पहले पूछें</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">कभी नहीं</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">प्लेबैक में बैंडविड्थ इस्तेमाल की सीमा तय करें। कोई सीमा न होने पर Silo चुने गए रिज़ॉल्यूशन के हिसाब से बिटरेट चुनता है।</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">प्लेबैक में बैंडविड्थ इस्तेमाल की सीमा तय करें। कोई सीमा न होने पर Grainwave चुने गए रिज़ॉल्यूशन के हिसाब से बिटरेट चुनता है।</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">अधिकतम बिटरेट</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">एपिसोड खत्म होने से कितनी देर पहले अगले एपिसोड का प्रॉम्प्ट दिखे।</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">अगले एपिसोड का प्रॉम्प्ट</string>
-    <string name="settingsManifest_playback_preferred_quality_description">चुनें कि Silo किस क्वालिटी को प्राथमिकता दे।</string>
+    <string name="settingsManifest_playback_preferred_quality_description">चुनें कि Grainwave किस क्वालिटी को प्राथमिकता दे।</string>
     <string name="settingsManifest_playback_preferred_quality_label">पसंदीदा क्वालिटी</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3143,10 +3143,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">मार्कर का सोर्स दिखाएँ</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">प्लेबैक के दौरान सबटाइटल कैसे दिखते हैं।</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">सबटाइटल का रूप</string>
-    <string name="settingsManifest_playback_subtitle_language_description">चुनें कि Silo सबसे पहले किस सबटाइटल भाषा को प्राथमिकता दे।</string>
+    <string name="settingsManifest_playback_subtitle_language_description">चुनें कि Grainwave सबसे पहले किस सबटाइटल भाषा को प्राथमिकता दे।</string>
     <string name="settingsManifest_playback_subtitle_language_label">पसंदीदा सबटाइटल भाषा</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">कोई नहीं</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Silo सबटाइटल कब चालू करे।</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Grainwave सबटाइटल कब चालू करे।</string>
     <string name="settingsManifest_playback_subtitle_mode_label">सबटाइटल</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">हमेशा चालू</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">ऑटो</string>
@@ -3183,7 +3183,7 @@
     <string name="settingsManifest_player_orientation_mode_label">स्क्रीन ओरिएंटेशन</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">लैंडस्केप</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">किसी भी दिशा में घुमाएँ</string>
-    <string name="settingsManifest_player_passout_threshold_description">Silo के यह पूछने से पहले कि क्या आप अभी भी देख रहे हैं, कितने एपिसोड अपने-आप चलें। 0 पर कभी नहीं पूछा जाता।</string>
+    <string name="settingsManifest_player_passout_threshold_description">Grainwave के यह पूछने से पहले कि क्या आप अभी भी देख रहे हैं, कितने एपिसोड अपने-आप चलें। 0 पर कभी नहीं पूछा जाता।</string>
     <string name="settingsManifest_player_passout_threshold_label">“अभी भी देख रहे हैं?” प्रॉम्प्ट</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">प्लेयर से बाहर जाने पर फ़्लोटिंग विंडो में चलाना जारी रखें।</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">पिक्चर-इन-पिक्चर</string>
@@ -3227,7 +3227,7 @@
     <string name="settingsManifest_search_media_scope_option_all">सब कुछ</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">ऑडियोबुक</string>
     <string name="settingsManifest_search_media_scope_option_video">फ़िल्में और सीरीज़</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Silo की कैप्शन स्टाइल के बजाय ऑपरेटिंग सिस्टम की कैप्शन स्टाइल इस्तेमाल करें।</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Grainwave की कैप्शन स्टाइल के बजाय ऑपरेटिंग सिस्टम की कैप्शन स्टाइल इस्तेमाल करें।</string>
     <string name="settingsManifest_subtitle_matches_device_label">डिवाइस की कैप्शन सेटिंग के अनुसार</string>
     <string name="settingsManifest_ui_app_language_description">ऐप के मेन्यू, बटन और मैसेज की भाषा। यह ऑडियो, सबटाइटल और मेटाडेटा की भाषाओं से अलग है।</string>
     <string name="settingsManifest_ui_app_language_label">ऐप की भाषा</string>
@@ -3279,7 +3279,7 @@
     <string name="settingsManifest_ui_text_weight_label">टेक्स्ट की मोटाई</string>
     <string name="settingsManifest_ui_text_weight_option_default">डिफ़ॉल्ट</string>
     <string name="settingsManifest_ui_text_weight_option_strong">ज़्यादा मोटा</string>
-    <string name="settingsManifest_ui_theme_description">Silo इंटरफ़ेस की रंग थीम।</string>
+    <string name="settingsManifest_ui_theme_description">Grainwave इंटरफ़ेस की रंग थीम।</string>
     <string name="settingsManifest_ui_theme_label">थीम</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3338,7 +3338,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">चरण %1$s: %2$s</string>
     <string name="setup_step_finish">अपने फ़ोन पर पूरा करें</string>
-    <string name="setup_step_open">अपने फ़ोन पर Silo खोलें</string>
+    <string name="setup_step_open">अपने फ़ोन पर Grainwave खोलें</string>
     <string name="shell_card_boxSet">फ़िल्म सीरीज़</string>
     <string name="shell_card_markFailedRetry">फिर से कोशिश करें।</string>
     <string name="shell_card_markUnwatchedFailed">“नहीं देखा गया” के रूप में मार्क नहीं किया जा सका। %1$s</string>
@@ -3367,12 +3367,12 @@
     <string name="shell_membership_checkStatus">स्टेटस जाँचें</string>
     <string name="shell_membership_legacy_dismiss">सूचना बंद करें</string>
     <string name="shell_membership_legacy_message">पसंदीदा में किए गए पहले के बदलाव, जो भेजे नहीं गए थे, रखे गए हैं। नया विकल्प चुनने से पहले अपने मौजूदा पसंदीदा देख लें।</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Silo सर्वर से इस टाइटल को आपके पसंदीदा में जोड़ने की पुष्टि नहीं कर सका, इसलिए इसे सेव किया हुआ नहीं दिखाया गया है।</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo सर्वर से इस टाइटल को आपकी वॉचलिस्ट में जोड़ने की पुष्टि नहीं कर सका, इसलिए इसे सेव किया हुआ नहीं दिखाया गया है।</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave सर्वर से इस टाइटल को आपके पसंदीदा में जोड़ने की पुष्टि नहीं कर सका, इसलिए इसे सेव किया हुआ नहीं दिखाया गया है।</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave सर्वर से इस टाइटल को आपकी वॉचलिस्ट में जोड़ने की पुष्टि नहीं कर सका, इसलिए इसे सेव किया हुआ नहीं दिखाया गया है।</string>
     <string name="shell_membership_notConfirmed_checkLater">कनेक्ट होने के बाद इसका स्टेटस जाँचें।</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo सर्वर से इस टाइटल को आपके पसंदीदा से हटाने की पुष्टि नहीं कर सका, इसलिए इसे सेव किया हुआ नहीं दिखाया गया है।</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo सर्वर से इस टाइटल को आपकी वॉचलिस्ट से हटाने की पुष्टि नहीं कर सका, इसलिए इसे सेव किया हुआ नहीं दिखाया गया है।</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave सर्वर से इस टाइटल को आपके पसंदीदा से हटाने की पुष्टि नहीं कर सका, इसलिए इसे सेव किया हुआ नहीं दिखाया गया है।</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave सर्वर से इस टाइटल को आपकी वॉचलिस्ट से हटाने की पुष्टि नहीं कर सका, इसलिए इसे सेव किया हुआ नहीं दिखाया गया है।</string>
     <string name="shell_membership_notConfirmed_retryLater">थोड़ी देर में फिर से कोशिश करें।</string>
     <string name="shell_membership_notConfirmed_title">बदलाव की पुष्टि नहीं हुई</string>
     <string name="shell_membership_notSaved_addFavorite">सर्वर आपके बदलाव से मेल नहीं खाता, इसलिए इस टाइटल को आपके पसंदीदा में जोड़ना सेव नहीं हुआ। अगर अब भी यह बदलाव चाहिए, तो फिर से चुनें।</string>
@@ -3453,7 +3453,7 @@
     <string name="signIn_passwordChange_temporary">अस्थायी पासवर्ड</string>
     <string name="signIn_passwordChange_title">नया पासवर्ड चुनें</string>
     <string name="signIn_passwordChange_tryingAgain">फिर से कोशिश की जा रही है…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">Silo यह नहीं जाँच सका कि आपका नया पासवर्ड सेव हुआ या नहीं। थोड़ी देर में फिर से कोशिश करें।</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Grainwave यह नहीं जाँच सका कि आपका नया पासवर्ड सेव हुआ या नहीं। थोड़ी देर में फिर से कोशिश करें।</string>
     <string name="signIn_passwordChange_unconfirmedTitle">पासवर्ड की पुष्टि नहीं हुई</string>
     <string name="signIn_provider_accountChanged">साइन इन के दौरान खाता या सर्वर बदल गया। फिर से कोशिश करें।</string>
     <string name="signIn_provider_accountDisabled">यह खाता बंद कर दिया गया है।</string>
@@ -3642,7 +3642,7 @@
     <string name="tvPairing_workingDetail">इस टीवी का साइन इन कोड लिया जा रहा है।</string>
     <string name="tvPairing_workingTitle">%1$s में\nसाइन इन हो रहा है…</string>
     <string name="tvPairing_workingTitleAccount">%2$s पर %1$s का\nसाइन इन हो रहा है…</string>
-    <string name="tvSetup_phoneDetail">उसी Wi‑Fi से जुड़े फ़ोन या टैबलेट पर Silo खोलें। सेटअप कार्ड स्वीकार करें, और Silo सर्वर और खाते को सुरक्षित रूप से यहाँ ले आएगा।</string>
+    <string name="tvSetup_phoneDetail">उसी Wi‑Fi से जुड़े फ़ोन या टैबलेट पर Grainwave खोलें। सेटअप कार्ड स्वीकार करें, और Grainwave सर्वर और खाते को सुरक्षित रूप से यहाँ ले आएगा।</string>
     <string name="tvSetup_phoneLooking">फ़ोन या टैबलेट खोजा जा रहा है…</string>
     <string name="tvSetup_phonePill">सुझाया गया · अपने फ़ोन का इस्तेमाल करें</string>
     <string name="tvSetup_subtitle">अपने फ़ोन या टैबलेट का इस्तेमाल करें, या रिमोट से सर्वर का पता डालें।</string>
@@ -3678,7 +3678,7 @@
     <string name="tvSignIn_form_hidePassword">पासवर्ड छिपाएँ</string>
     <string name="tvSignIn_form_passwordPlaceholder">पासवर्ड</string>
     <string name="tvSignIn_form_phoneCard">कोड स्कैन करके अपने फ़ोन पर मंज़ूरी देने के लिए “इसके बजाय फ़ोन इस्तेमाल करें” चुनें। रिमोट से कुछ भी टाइप नहीं करना होगा।</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">क्या आपके फ़ोन पर Silo में साइन इन है? उसे इसी Wi‑Fi पर खोलें, वह आपके लिए इस टीवी में साइन इन कर सकता है।</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">क्या आपके फ़ोन पर Grainwave में साइन इन है? उसे इसी Wi‑Fi पर खोलें, वह आपके लिए इस टीवी में साइन इन कर सकता है।</string>
     <string name="tvSignIn_form_providerHint">%1$s से साइन इन करने पर इसके बजाय अपना फ़ोन इस्तेमाल करें।</string>
     <string name="tvSignIn_form_showPassword">पासवर्ड दिखाएँ</string>
     <string name="tvSignIn_form_submit">साइन इन करें</string>
@@ -3688,7 +3688,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">उपयोगकर्ता नाम</string>
     <string name="tvSignIn_lead">अपने फ़ोन के कैमरे से कोड स्कैन करें या %1$s पर जाकर उसे डालें। अपने फ़ोन पर मंज़ूरी दें, यह टीवी अपने-आप साइन इन हो जाएगा।</string>
     <string name="tvSignIn_leadNoPage">अपने फ़ोन के कैमरे से कोड स्कैन करें या अपने सर्वर के /activate पेज पर जाकर उसे डालें। अपने फ़ोन पर मंज़ूरी दें, यह टीवी अपने-आप साइन इन हो जाएगा।</string>
-    <string name="tvSignIn_nearbyHint">क्या आपके फ़ोन पर Silo है? इस टीवी में साइन इन करने के लिए उसे इसी Wi‑Fi पर खोलें।</string>
+    <string name="tvSignIn_nearbyHint">क्या आपके फ़ोन पर Grainwave है? इस टीवी में साइन इन करने के लिए उसे इसी Wi‑Fi पर खोलें।</string>
     <string name="tvSignIn_network_continueAs">%1$s के रूप में जारी रखें</string>
     <string name="tvSignIn_network_continueWith">%1$s से जारी रखें</string>
     <string name="tvSignIn_network_noCodeBody">यह टीवी %2$s के ज़रिए %1$s तक पहुँचा है, जिसे पता है कि यह किसका है।</string>
@@ -3700,16 +3700,16 @@
     <string name="tvSignIn_providerFallback">साइन इन प्रोवाइडर</string>
     <string name="tvSignIn_qrDescription">साइन इन QR कोड। या %1$s स्लैश activate पर जाएँ और %2$s डालें।</string>
     <string name="tvSignIn_server_httpsNote">सुरक्षित HTTPS अपने-आप आज़माया जाता है।</string>
-    <string name="tvSignIn_server_phoneCard">इसी Wi‑Fi पर किसी फ़ोन या टैबलेट में Silo खोलें और “सेट अप करें” पर टैप करें। वह आपके लिए यह काम पूरा कर देगा।</string>
+    <string name="tvSignIn_server_phoneCard">इसी Wi‑Fi पर किसी फ़ोन या टैबलेट में Grainwave खोलें और “सेट अप करें” पर टैप करें। वह आपके लिए यह काम पूरा कर देगा।</string>
     <string name="tvSignIn_server_unreachableWithReason">सर्वर तक नहीं पहुँचा जा सका: %1$s</string>
     <string name="tvSignIn_sessionExpired">आपको %1$s से साइन आउट कर दिया गया। फिर से साइन इन करें।</string>
     <string name="tvSignIn_setup_cardBody">यह खाता सर्वर को चलाता है। बाद में वेब एडमिन से और खाते जोड़ें।</string>
     <string name="tvSignIn_setup_cardTitle">पहला खाता</string>
-    <string name="tvSignIn_signOut_localFailed">Silo इस डिवाइस पर सेव किया गया साइन इन साफ़ नहीं कर सका। कृपया फिर से साइन आउट करके देखें।</string>
+    <string name="tvSignIn_signOut_localFailed">Grainwave इस डिवाइस पर सेव किया गया साइन इन साफ़ नहीं कर सका। कृपया फिर से साइन आउट करके देखें।</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">रिमोट प्लेबैक खत्म नहीं किया जा सका। फिर से साइन आउट करके देखें।</string>
     <string name="tvSignIn_signOut_sessionChanged">ऐक्टिव सेशन बदल गया। फिर से साइन आउट करके देखें।</string>
     <string name="tvSignIn_signup_body">अपने इनवाइट से इस Silo सर्वर से जुड़ें।</string>
-    <string name="tvSignIn_signup_phoneCard">क्या आपका खाता पहले से है? इसी Wi‑Fi पर किसी फ़ोन या टैबलेट में Silo खोलें, वह आपके लिए इस टीवी में साइन इन कर सकता है।</string>
+    <string name="tvSignIn_signup_phoneCard">क्या आपका खाता पहले से है? इसी Wi‑Fi पर किसी फ़ोन या टैबलेट में Grainwave खोलें, वह आपके लिए इस टीवी में साइन इन कर सकता है।</string>
     <string name="tvSignIn_signup_signInInstead">इसके बजाय साइन इन करें</string>
     <string name="tvSignIn_status_couldntFinish">इस टीवी पर साइन इन पूरा नहीं हो सका।</string>
     <string name="tvSignIn_status_denied">साइन इन अस्वीकार कर दिया गया।</string>

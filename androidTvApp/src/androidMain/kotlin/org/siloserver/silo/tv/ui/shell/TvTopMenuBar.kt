@@ -129,6 +129,7 @@ object TvTopMenuLayout {
  */
 private sealed class TvTopMenuFocus {
     data object Home : TvTopMenuFocus()
+    data object LiveTv : TvTopMenuFocus() // GRAINWAVE-SEAM: live tv
     data class Tab(val type: TvLibraryTabType) : TvTopMenuFocus()
     data object ForYou : TvTopMenuFocus()
     data object Calendar : TvTopMenuFocus()
@@ -207,6 +208,7 @@ fun TvTopMenuBar(
     val homeFocusRequester = remember { FocusRequester() }
     val calendarFocusRequester = remember { FocusRequester() }
     val forYouFocusRequester = remember { FocusRequester() }
+    val liveTvFocusRequester = remember { FocusRequester() } // GRAINWAVE-SEAM: live tv
     val searchFocusRequester = remember { FocusRequester() }
     val profileFocusRequester = remember { FocusRequester() }
     // One requester per library-type tab; stable across recompositions so a
@@ -246,6 +248,7 @@ fun TvTopMenuBar(
 
     fun focusForRoot(root: TvRootDestination): TvTopMenuFocus = when (root) {
         TvRootDestination.Home -> TvTopMenuFocus.Home
+        TvRootDestination.LiveTv -> TvTopMenuFocus.LiveTv // GRAINWAVE-SEAM: live tv
         TvRootDestination.ForYou -> TvTopMenuFocus.ForYou
         TvRootDestination.Calendar -> TvTopMenuFocus.Calendar
         is TvRootDestination.LibraryType -> TvTopMenuFocus.Tab(root.type)
@@ -258,6 +261,7 @@ fun TvTopMenuBar(
 
     fun requesterForFocus(focus: TvTopMenuFocus): FocusRequester = when (focus) {
         TvTopMenuFocus.Home -> homeFocusRequester
+        TvTopMenuFocus.LiveTv -> liveTvFocusRequester // GRAINWAVE-SEAM: live tv
         is TvTopMenuFocus.Tab -> tabFocusRequesters[focus.type] ?: homeFocusRequester
         TvTopMenuFocus.ForYou -> forYouFocusRequester
         TvTopMenuFocus.Calendar -> calendarFocusRequester
@@ -274,6 +278,7 @@ fun TvTopMenuBar(
 
     fun selectedEntryRequester(): FocusRequester = when (val root = selectedRoot) {
         TvRootDestination.Home -> homeFocusRequester
+        TvRootDestination.LiveTv -> liveTvFocusRequester // GRAINWAVE-SEAM: live tv
         TvRootDestination.Calendar -> calendarFocusRequester
         is TvRootDestination.LibraryType -> tabFocusRequesters[root.type] ?: homeFocusRequester
         TvRootDestination.ForYou -> forYouFocusRequester
@@ -567,6 +572,16 @@ fun TvTopMenuBar(
                         },
                         onClick = { onSelectRoot(TvRootDestination.Home) },
                     )
+                    // GRAINWAVE-SEAM: live tv
+                    TvRootDestination.LiveTv -> TvTopMenuTab(
+                        label = stringResource(app.grainwave.livetv.tv.R.string.livetv_nav_title),
+                        isSelected = selectedRoot == TvRootDestination.LiveTv,
+                        isFocused = focusedButton == TvTopMenuFocus.LiveTv,
+                        canFocus = canFocusButton(TvTopMenuFocus.LiveTv),
+                        focusRequester = liveTvFocusRequester,
+                        onFocusChanged = { hasFocus -> focusedButton = if (hasFocus) TvTopMenuFocus.LiveTv else focusedButton.takeUnless { it == TvTopMenuFocus.LiveTv } },
+                        onClick = { onSelectRoot(TvRootDestination.LiveTv) },
+                    )
 
                     is TvRootDestination.LibraryType -> {
                         val type = destination.type
@@ -682,11 +697,12 @@ data class TvAccountState(
 internal fun TvAccountState.shownName(): String =
     displayName ?: stringResource(CommonR.string.topBar_profileFallback)
 
-/** The Silo brand lockup image, sized to the bar. */
+/** The Grainwave brand lockup image, sized to the bar. */
 @Composable
 private fun TvSiloWordmark() {
     Image(
-        painter = painterResource(id = R.drawable.silo_wordmark),
+        // GRAINWAVE-SEAM: Replace Silo wordmark with Grainwave lockup
+        painter = painterResource(id = R.drawable.grainwave_wordmark),
         contentDescription = stringResource(CommonR.string.app_name),
         contentScale = ContentScale.Fit,
         modifier = Modifier
@@ -695,9 +711,10 @@ private fun TvSiloWordmark() {
     )
 }
 
-/** Brand lockup height inside the 32dp bar; the drawable is 764:400. */
+/** Brand lockup height inside the 32dp bar; grainwave_wordmark is 202:48. */
 private val TvSiloWordmarkHeight = 26.dp
-private const val TvSiloWordmarkAspect = 764f / 400f
+// GRAINWAVE-SEAM: Match Grainwave wordmark aspect ratio (202:48)
+private const val TvSiloWordmarkAspect = 202f / 48f
 
 /**
  * A center-cluster type tab with inverted-capsule chrome (§5.1):

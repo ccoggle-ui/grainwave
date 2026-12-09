@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Live TV settings screen, completed in todo 46. Every name is `livetv_settings_`-prefixed;
+         keys shared with todo 37's placeholder stay in the module's strings.xml. -->
+    <string name="livetv_settings_manual_url_hint">https://gateway.example.com/livetv</string>
+    <string name="livetv_settings_manual_url_example" translatable="false">https://gateway.example.com/livetv</string>
+    <string name="livetv_settings_manual_url_save">Save gateway address</string>
+    <string name="livetv_settings_manual_url_description">Leave this empty to use the gateway this server advertises. Set it only for a gateway on your own network or another advanced setup.</string>
+    <string name="livetv_settings_section_connection">Connection</string>
+    <string name="livetv_settings_section_playback">Playback</string>
+    <string name="livetv_settings_section_sports_reminders">Sports and reminders</string>
+    <string name="livetv_settings_connection_mode_label">Connection mode</string>
+    <string name="livetv_settings_connection_mode_automatic">Automatic</string>
+    <string name="livetv_settings_connection_mode_manual">Manual address</string>
+    <string name="livetv_settings_connection_status_label">Status</string>
+    <string name="livetv_settings_connection_status_checking">Checking gateway…</string>
+    <string name="livetv_settings_connection_status_connected">Connected</string>
+    <string name="livetv_settings_connection_status_not_enabled">Live TV is not enabled for this account. Ask your server admin to enable it.</string>
+    <string name="livetv_settings_connection_status_no_gateway">Gateway not found</string>
+    <string name="livetv_settings_connection_status_no_gateway_help">Check your network connection or manual address, or return to automatic discovery.</string>
+    <string name="livetv_settings_connection_status_unknown">Status not confirmed</string>
+    <string name="livetv_settings_connection_status_unknown_help">Check your sign-in or server if this persists.</string>
+    <string name="livetv_settings_connection_overview">Most people leave the manual address blank so Silo discovers your gateway automatically.</string>
+    <string name="livetv_settings_manual_url_label">Manual gateway address (optional)</string>
+    <string name="livetv_settings_manual_url_example_caption">Example: %1$s</string>
+    <string name="livetv_settings_manual_url_help">Get this address from your server admin. Use an http:// or https:// origin with a host and optional port or path, for a trusted gateway only. Do not enter a password, token, or playlist URL.</string>
+    <string name="livetv_settings_manual_url_recovery">If the Live TV guide closes after saving an unreachable address, open Settings → Live TV and choose Use automatic discovery.</string>
+    <string name="livetv_settings_use_automatic">Use automatic discovery</string>
+    <string name="livetv_settings_manual_url_error_whitespace">Remove spaces from the gateway address.</string>
+    <string name="livetv_settings_manual_url_error_userinfo">Do not include a username or password in the gateway address.</string>
+    <string name="livetv_settings_manual_url_error_query_fragment">Do not include query parameters or fragments (? or #) in the gateway address.</string>
+    <string name="livetv_settings_manual_url_error_scheme">Gateway address must start with http:// or https://.</string>
+    <string name="livetv_settings_manual_url_error_port">Gateway port must be between 1 and 65535.</string>
+    <string name="livetv_settings_manual_url_error_invalid">Enter a valid gateway address with a host, such as https://gateway.example.com/livetv.</string>
+    <string name="livetv_settings_prefer_lan_help">Select turns this On or Off. When On, automatic discovery uses a reachable local network address when available. Does not change manual routing.</string>
+    <string name="livetv_settings_start_buffer_fast">Fast (1.0 s)</string>
+    <string name="livetv_settings_start_buffer_balanced">Balanced (1.5 s)</string>
+    <string name="livetv_settings_start_buffer_stable">Stable (3.0 s)</string>
+    <string name="livetv_settings_start_buffer_options">Select cycles through Fast (1.0 s), Balanced (1.5 s, default), and Stable (3.0 s). Faster starts sooner after tuning; Stable buffers longer for uneven connections.</string>
+    <string name="livetv_settings_hide_scores">Hide sports scores</string>
+    <string name="livetv_settings_hide_scores_help">Select turns this On or Off. On hides scores on Live TV sports screens; Off shows them where available.</string>
+    <string name="livetv_settings_reminders_lead">Reminder lead time</string>
+    <string name="livetv_settings_reminders_lead_value">%1$d min</string>
+    <string name="livetv_settings_reminders_lead_options">Select cycles through 1, 2, or 5 minutes ahead of programme start.</string>
+    <string name="livetv_settings_close">Close</string>
+</resources>

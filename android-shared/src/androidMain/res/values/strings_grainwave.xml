@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="grainwave_about_footer">Grainwave — a Silo client with Live TV. Based on Silo (AGPL-3.0). Not affiliated with Silo Media L.L.C.</string>
+    <string name="grainwave_about_sourceRepo">Source code</string>
+    <string name="grainwave_about_upstreamRepo">Based on Silo (upstream)</string>
+</resources>

@@ -73,8 +73,8 @@
     <string name="accounts_remove_title">Fjerne %1$s?</string>
     <string name="accounts_rename">Gi nytt navn</string>
     <string name="accounts_title">Kontoer</string>
-    <string name="android_settings_appLanguageFooter">Språket i Silos menyer og knapper for denne profilen, på alle enheter. Språk for lyd, undertekster og metadata er egne innstillinger.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">Språket i Grainwaves menyer og knapper for denne profilen, på alle enheter. Språk for lyd, undertekster og metadata er egne innstillinger.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Lukk</string>
     <string name="audiobook_about_title">Om</string>
     <string name="audiobook_bookmarks_add">Sett bokmerke her</string>
@@ -799,12 +799,12 @@
     <string name="diagnostics_availability_storageUnavailableDetail">Lokale rapporter blir værende på denne enheten.</string>
     <string name="diagnostics_capture_cancel">Avbryt opptak</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">Rapportene inneholder versjon og bygg av Silo-appen, Android-versjon, enhetsmodell, krasjdetaljer og diagnostikklogger du ser gjennom. En pseudonym installasjonslegitimasjon er ikke knyttet til en konto på din selvhostede server. Brukernavn, e-post, profil, serveradresse og ID-er for avspillingsøkter utelates. Rapporter sendes aldri automatisk og kan lagres i opptil %1$d dag.</item>
-        <item quantity="other">Rapportene inneholder versjon og bygg av Silo-appen, Android-versjon, enhetsmodell, krasjdetaljer og diagnostikklogger du ser gjennom. En pseudonym installasjonslegitimasjon er ikke knyttet til en konto på din selvhostede server. Brukernavn, e-post, profil, serveradresse og ID-er for avspillingsøkter utelates. Rapporter sendes aldri automatisk og kan lagres i opptil %1$d dager.</item>
+        <item quantity="one">Rapportene inneholder versjon og bygg av Grainwave-appen, Android-versjon, enhetsmodell, krasjdetaljer og diagnostikklogger du ser gjennom. En pseudonym installasjonslegitimasjon er ikke knyttet til en konto på din selvhostede server. Brukernavn, e-post, profil, serveradresse og ID-er for avspillingsøkter utelates. Rapporter sendes aldri automatisk og kan lagres i opptil %1$d dag.</item>
+        <item quantity="other">Rapportene inneholder versjon og bygg av Grainwave-appen, Android-versjon, enhetsmodell, krasjdetaljer og diagnostikklogger du ser gjennom. En pseudonym installasjonslegitimasjon er ikke knyttet til en konto på din selvhostede server. Brukernavn, e-post, profil, serveradresse og ID-er for avspillingsøkter utelates. Rapporter sendes aldri automatisk og kan lagres i opptil %1$d dager.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">Rapportene inneholder versjon og bygg av Silo-appen, Android-versjon, enhetsmodell, krasjdetaljer og diagnostikklogger du ser gjennom. En pseudonym installasjonslegitimasjon er ikke knyttet til en konto på din selvhostede server. Brukernavn, e-post, profil, serveradresse og ID-er for avspillingsøkter utelates. Rapporter sendes aldri automatisk og kan lagres i opptil %1$d dag. Hele erklæringen: %2$s</item>
-        <item quantity="other">Rapportene inneholder versjon og bygg av Silo-appen, Android-versjon, enhetsmodell, krasjdetaljer og diagnostikklogger du ser gjennom. En pseudonym installasjonslegitimasjon er ikke knyttet til en konto på din selvhostede server. Brukernavn, e-post, profil, serveradresse og ID-er for avspillingsøkter utelates. Rapporter sendes aldri automatisk og kan lagres i opptil %1$d dager. Hele erklæringen: %2$s</item>
+        <item quantity="one">Rapportene inneholder versjon og bygg av Grainwave-appen, Android-versjon, enhetsmodell, krasjdetaljer og diagnostikklogger du ser gjennom. En pseudonym installasjonslegitimasjon er ikke knyttet til en konto på din selvhostede server. Brukernavn, e-post, profil, serveradresse og ID-er for avspillingsøkter utelates. Rapporter sendes aldri automatisk og kan lagres i opptil %1$d dag. Hele erklæringen: %2$s</item>
+        <item quantity="other">Rapportene inneholder versjon og bygg av Grainwave-appen, Android-versjon, enhetsmodell, krasjdetaljer og diagnostikklogger du ser gjennom. En pseudonym installasjonslegitimasjon er ikke knyttet til en konto på din selvhostede server. Brukernavn, e-post, profil, serveradresse og ID-er for avspillingsøkter utelates. Rapporter sendes aldri automatisk og kan lagres i opptil %1$d dager. Hele erklæringen: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">Opptaket pågår. Gjenskap problemet, og stopp deretter for å se gjennom.</string>
     <string name="diagnostics_capture_selfHostedFooter">Samtykke til krasjrapporter er knyttet til denne serverkontoen. Feilsøkingslogging er en innstilling for denne enheten.</string>
@@ -825,7 +825,7 @@
     <string name="diagnostics_privacyPolicy_scan">Skann denne koden med telefonen, eller skriv inn adressen nedenfor, for å lese hele erklæringen.</string>
     <string name="diagnostics_privacyPolicy_title">Personvernerklæring</string>
     <string name="diagnostics_prompt_dontSend">Ikke send</string>
-    <string name="diagnostics_prompt_privacyNotice">Rapporten inneholder versjon og bygg av Silo-appen, Android-versjon, enhetsmodell, krasjdetaljer og diagnostikklogger. Den pseudonyme legitimasjonen er ikke knyttet til en konto på din selvhostede server. Brukernavn, e-post, profil, serveradresse og ID-er for avspillingsøkter utelates. Den sendes aldri automatisk og kan lagres i opptil 30 dager.</string>
+    <string name="diagnostics_prompt_privacyNotice">Rapporten inneholder versjon og bygg av Grainwave-appen, Android-versjon, enhetsmodell, krasjdetaljer og diagnostikklogger. Den pseudonyme legitimasjonen er ikke knyttet til en konto på din selvhostede server. Brukernavn, e-post, profil, serveradresse og ID-er for avspillingsøkter utelates. Den sendes aldri automatisk og kan lagres i opptil 30 dager.</string>
     <string name="diagnostics_prompt_ready_crash">En krasjrapport er klar. Se gjennom den før du bestemmer deg for om du vil sende den.</string>
     <string name="diagnostics_prompt_ready_manual">En manuell rapport er klar. Se gjennom den før du bestemmer deg for om du vil sende den.</string>
     <string name="diagnostics_prompt_ready_notResponding">En rapport om at appen sluttet å svare, er klar. Se gjennom den før du bestemmer deg for om du vil sende den.</string>
@@ -835,7 +835,7 @@
         <item quantity="other">%1$d diagnostikkrapporter er klare. Se gjennom dem før du bestemmer deg for om du vil sende dem.</item>
     </plurals>
     <string name="diagnostics_prompt_review">Se gjennom</string>
-    <string name="diagnostics_prompt_title">Silo støtte på et problem</string>
+    <string name="diagnostics_prompt_title">Grainwave støtte på et problem</string>
     <string name="diagnostics_report_accountScoped">Gjelder kontoen</string>
     <string name="diagnostics_report_archiveEntries">Arkivoppføringer</string>
     <string name="diagnostics_report_archiveEntriesHeader">ARKIVOPPFØRINGER</string>
@@ -1531,7 +1531,7 @@
     <string name="notifications_age_hours">%1$d t</string>
     <string name="notifications_age_minutes">%1$d min</string>
     <string name="notifications_age_now">nå</string>
-    <string name="notifications_channel_description">Private varsler fra Silo</string>
+    <string name="notifications_channel_description">Private varsler fra Grainwave</string>
     <string name="notifications_channel_name">Varsler</string>
     <string name="notifications_error_catchUpIncomplete">Innhentingen av varsler ble ikke fullført. Prøv igjen for å fortsette.</string>
     <string name="notifications_error_checkpoint">Innhentingen av varsler kunne ikke lagre kontrollpunktet sitt. Prøv igjen for å fortsette.</string>
@@ -1547,10 +1547,10 @@
     <string name="notifications_inbox_markAllRead">Merk alle som lest</string>
     <string name="notifications_inbox_title">Varsler</string>
     <string name="notifications_inbox_tvTitle">Innboksen din</string>
-    <string name="notifications_push_episodeBody">Åpne Silo for å se.</string>
-    <string name="notifications_push_genericBody">Åpne Silo for å se varslene.</string>
-    <string name="notifications_push_genericTitle">Varsel fra Silo</string>
-    <string name="notifications_push_otherBody">Åpne Silo for å se det.</string>
+    <string name="notifications_push_episodeBody">Åpne Grainwave for å se.</string>
+    <string name="notifications_push_genericBody">Åpne Grainwave for å se varslene.</string>
+    <string name="notifications_push_genericTitle">Varsel fra Grainwave</string>
+    <string name="notifications_push_otherBody">Åpne Grainwave for å se det.</string>
     <string name="notifications_push_requestBody">Tittelen du har forespurt, er klar.</string>
     <string name="notifications_push_watchlistBody">Fra huskelisten din.</string>
     <string name="notifications_type_generic">Varsel</string>
@@ -2049,7 +2049,7 @@
     <string name="player_subtitleSync_actionNote">Tilpasser timingen til lyden for alle som ser på.</string>
     <string name="player_subtitleSync_actionNoteExternal">Tilpasser timingen til lyden for alle. Selve filen endres ikke.</string>
     <string name="player_subtitleSync_failureGeneric">Synkroniseringen mislyktes. Prøv igjen.</string>
-    <string name="player_subtitleSync_failureNoAudio">Denne videoen har ingen lyd som Silo kan lese.</string>
+    <string name="player_subtitleSync_failureNoAudio">Denne videoen har ingen lyd som Grainwave kan lese.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">Underteksten ble endret under synkroniseringen. Prøv igjen.</string>
     <string name="player_subtitleSync_failureUnavailable">Serveren er opptatt. Prøv igjen om noen minutter.</string>
     <string name="player_subtitleSync_forbiddenServer">Denne serveren tillater ikke at timingen for undertekster endres.</string>
@@ -2308,7 +2308,7 @@
     <string name="profiles_manage">Administrer</string>
     <string name="profiles_pinProtected">PIN-beskyttet</string>
     <string name="profiles_quality_auto">Automatisk</string>
-    <string name="profiles_rememberOffer_body">Silo kan hoppe over «Hvem ser på?» og åpne denne profilen når appen starter på denne TV-en. Du kan endre dette senere under Innstillinger &gt; Generelt &gt; Profilvalg.</string>
+    <string name="profiles_rememberOffer_body">Grainwave kan hoppe over «Hvem ser på?» og åpne denne profilen når appen starter på denne TV-en. Du kan endre dette senere under Innstillinger &gt; Generelt &gt; Profilvalg.</string>
     <string name="profiles_signedInAs">Logget på som %1$s</string>
     <string name="profiles_subtitleMode_always">Alltid</string>
     <string name="profiles_subtitleMode_default">Standard</string>
@@ -2399,7 +2399,7 @@
     <string name="reader_sync_settingsLoadFailed">Leserinnstillingene er lokale. Kunne ikke laste inn innstillingene fra serveren.</string>
     <string name="reader_sync_settingsNotLoaded">Leserinnstillingene er lokale. Åpne leseren på nytt for å laste inn innstillingene fra serveren.</string>
     <string name="reader_sync_settingsSavedLocally">Leserinnstillingene er lagret lokalt. Åpne leseren på nytt før du prøver å synkronisere med serveren igjen.</string>
-    <string name="remote_battery_message">La Silo kjøre uten batteribegrensninger, slik at Fjernkontroll kan holde forbindelsen etter at du forlater appen. Under Batterioptimalisering velger du Silo og setter den til Ikke optimalisert.</string>
+    <string name="remote_battery_message">La Grainwave kjøre uten batteribegrensninger, slik at Fjernkontroll kan holde forbindelsen etter at du forlater appen. Under Batterioptimalisering velger du Grainwave og setter den til Ikke optimalisert.</string>
     <string name="remote_battery_notNow">Ikke nå</string>
     <string name="remote_battery_settings">Batteriinnstillinger</string>
     <string name="remote_battery_title">Hold Fjernkontroll tilkoblet</string>
@@ -2579,7 +2579,7 @@
     <string name="search_filter_series">Serier</string>
     <string name="search_filter_video">Video</string>
     <string name="search_filterSelected">%1$s, valgt</string>
-    <string name="search_initial">Søk i Silo</string>
+    <string name="search_initial">Søk i Grainwave</string>
     <string name="search_initialBodyPhone">Finn filmer, serier, bøker, lyd og personer.</string>
     <string name="search_initialBodyVoice">Finn filmer, serier, bøker, lyd og personer. Trykk på mikrofonen for å søke med stemmen.</string>
     <string name="search_library">Søk i biblioteket ditt</string>
@@ -2615,10 +2615,10 @@
     <string name="search_updateFailed">Kunne ikke oppdatere resultatene</string>
     <string name="search_voice">Søk med stemmen</string>
     <string name="search_voiceDialogTitleTv">Talesøk</string>
-    <string name="search_voiceMicPermissionTv">Gi Silo tilgang til mikrofonen i Innstillinger for å bruke talesøk.</string>
+    <string name="search_voiceMicPermissionTv">Gi Grainwave tilgang til mikrofonen i Innstillinger for å bruke talesøk.</string>
     <string name="search_voiceNetworkErrorTv">Kunne ikke koble til talesøk. Sjekk tilkoblingen, og prøv igjen.</string>
     <string name="search_voiceNoMatchTv">Hørte ingen tittel. Lukk og prøv igjen.</string>
-    <string name="search_voicePrompt">Søk i Silo</string>
+    <string name="search_voicePrompt">Søk i Grainwave</string>
     <string name="search_voicePromptTv">Si en tittel</string>
     <string name="search_voiceServiceMicDeniedTv">Taletjenesten fikk ikke tilgang til mikrofonen. Sjekk mikrofontilgangen i enhetsinnstillingene, og prøv igjen.</string>
     <string name="search_voiceStartFailedTv">Talesøk kunne ikke starte. Lukk og prøv igjen.</string>
@@ -2631,7 +2631,7 @@
     </plurals>
     <string name="servers_accounts_blurb">Servere og kontoene som er logget på dem på denne TV-en.</string>
     <string name="servers_accounts_footer">Når du logger ut av en konto, fjernes den og innstillingene dens fra denne TV-en. Serveren forblir lagret.</string>
-    <string name="servers_remove_failedToast">Silo kunne ikke fjerne den lagrede serveren. Prøv igjen.</string>
+    <string name="servers_remove_failedToast">Grainwave kunne ikke fjerne den lagrede serveren. Prøv igjen.</string>
     <string name="servers_remove_optionDetail">Logger ut av alle kontoer på denne serveren og fjerner den fra denne TV-en.</string>
     <string name="servers_rename_message">Overstyr navnet fra serveren med et navn som bare gjelder denne enheten.</string>
     <string name="servers_rename_name">Navn</string>
@@ -2665,7 +2665,7 @@
     <string name="settings_blurb_subtitles">Språk, atferd og utseende på skjermen.</string>
     <string name="settings_bufferingQuality_always">Automatisk</string>
     <string name="settings_bufferingQuality_ask">Spør først</string>
-    <string name="settings_bufferingQuality_description">Hva Silo gjør med Auto når avspillingen stadig bufrer. Silo spør alltid før den senker en kvalitet du har valgt.</string>
+    <string name="settings_bufferingQuality_description">Hva Grainwave gjør med Auto når avspillingen stadig bufrer. Grainwave spør alltid før den senker en kvalitet du har valgt.</string>
     <string name="settings_bufferingQuality_never">Aldri</string>
     <string name="settings_bufferingQuality_title">Senk kvaliteten ved bufring</string>
     <string name="settings_cards_footer">Plakatstørrelsen synkroniseres med andre TV-er på denne profilen med mindre Bare denne enheten er på.</string>
@@ -2751,7 +2751,7 @@
     <string name="settings_downloads_title">Nedlastinger</string>
     <string name="settings_downloads_used">Brukt</string>
     <string name="settings_downloads_wifiOnly">Last ned kun via Wi-Fi</string>
-    <string name="settings_episodes_footer">«Spol tilbake ved fortsettelse» spoler litt tilbake når du går tilbake til en tittel du har sett delvis. «Spør om du fortsatt ser på» angir hvor mange episoder som spilles av på rad før Silo spør om du fortsatt ser på.</string>
+    <string name="settings_episodes_footer">«Spol tilbake ved fortsettelse» spoler litt tilbake når du går tilbake til en tittel du har sett delvis. «Spør om du fortsatt ser på» angir hvor mange episoder som spilles av på rad før Grainwave spør om du fortsatt ser på.</string>
     <string name="settings_experimental_showAudiobooks">Vis lydbøker</string>
     <string name="settings_experimental_title">Eksperimentelt</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2764,7 +2764,7 @@
     <string name="settings_homeSections_empty">Hjem har ingen rader med innhold å ordne ennå.</string>
     <string name="settings_homeSections_hide">Skjul %1$s</string>
     <string name="settings_homeSections_hint">Velg hvilke rader som vises på Hjem.</string>
-    <string name="settings_homeSections_loadFailed">Silo kunne ikke oppdatere radene på Hjem. Prøv igjen når serveren er tilgjengelig.</string>
+    <string name="settings_homeSections_loadFailed">Grainwave kunne ikke oppdatere radene på Hjem. Prøv igjen når serveren er tilgjengelig.</string>
     <string name="settings_homeSections_loading">Laster inn seksjoner på Hjem …</string>
     <string name="settings_homeSections_moveEarlier">Flytt %1$s opp</string>
     <string name="settings_homeSections_moveFooter">Bruk pilknappene for å flytte rader. Den nye rekkefølgen lagres umiddelbart.</string>
@@ -2797,7 +2797,7 @@
     <string name="settings_nextUp_title">Vis Neste episoder</string>
     <string name="settings_noLimit">Ingen grense</string>
     <string name="settings_notifications_inApp">Varsler i appen</string>
-    <string name="settings_notifications_inAppFooter">Vis varsler i Silo når nye utgivelser kommer.</string>
+    <string name="settings_notifications_inAppFooter">Vis varsler i Grainwave når nye utgivelser kommer.</string>
     <string name="settings_notifications_nextUpFooter">Neste episoder varsler deg når en ny episode blir den neste du skal se i en serie du følger. Titler du har forespurt eller lagt til i huskelisten din, varsler deg når de kommer.</string>
     <string name="settings_notifications_title">Varsler</string>
     <string name="settings_notifications_topics">Varsle meg om</string>
@@ -2818,15 +2818,15 @@
     <string name="settings_playback_pictureInPicture">Bilde-i-bilde</string>
     <string name="settings_profile">Bytt profil</string>
     <string name="settings_profileLaunch_afterOneHour">Etter 1 time</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Vis «Hvem ser på» når du har vært borte fra Silo i 1 time.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Vis «Hvem ser på» når du har vært borte fra Grainwave i 1 time.</string>
     <string name="settings_profileLaunch_afterTwelveHours">Etter 12 timer</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Vis «Hvem ser på» når du har vært borte fra Silo i 12 timer.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Vis «Hvem ser på» når du har vært borte fra Grainwave i 12 timer.</string>
     <string name="settings_profileLaunch_askEveryLaunch">Hver gang</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Vis «Hvem ser på» hver gang du går tilbake til Silo.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Vis «Hvem ser på» hver gang du går tilbake til Grainwave.</string>
     <string name="settings_profileLaunch_automatic">Automatisk</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">Bruk den siste profilen som ble valgt på denne Android TV-enheten. En beskyttet profil kan åpnes igjen uten å be om PIN-koden.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">Bruk den siste profilen som ble valgt på denne enheten. En beskyttet profil kan åpnes igjen uten å be om PIN-koden.</string>
-    <string name="settings_profileSelection_footer">Velg når Silo spør hvem som ser på. Dette gjelder bare denne enheten.</string>
+    <string name="settings_profileSelection_footer">Velg når Grainwave spør hvem som ser på. Dette gjelder bare denne enheten.</string>
     <string name="settings_profileSettings_confirmMessage">Dette fjerner innstillingene som er endret på denne enheten. Innstillinger som bare gjelder denne enheten, tilbakestilles til standard.</string>
     <string name="settings_profileSettings_confirmTitle">Vil du bruke profilinnstillingene dine på denne enheten?</string>
     <string name="settings_profileSettings_footer">Går tilbake til avspillingsinnstillingene for profilen din på denne enheten. Innstillinger som bare gjelder denne enheten, tilbakestilles til standard.</string>
@@ -2974,7 +2974,7 @@
     <string name="settings_spoilers_saveFailed">Kunne ikke lagre spoilerinnstillingene: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">Kunne ikke lagre innstillingen.</string>
     <string name="settings_stillWatching_title">Spør om du fortsatt ser</string>
-    <string name="settings_streaming_footer">%1$s Tving HDR-gjennomgang tillater HDR-avspilling når denne TV-en ikke rapporterer støtte. Det tvinger ikke HDMI-utgangen over i HDR; Android kan fortsatt konvertere bildet til SDR. Slå det bare på hvis du har bekreftet at TV-en støtter kildeformatet. Formater som ikke støttes, kan gi svart skjerm eller feil farger. Ekte svarte felt hindrer Silo i å tegne feltene rundt bildet under avspilling. Prøv det hvis de ser grå ut i HDR eller Dolby Vision, og slå det av igjen hvis de blir lysere eller viser en tynn linje.</string>
+    <string name="settings_streaming_footer">%1$s Tving HDR-gjennomgang tillater HDR-avspilling når denne TV-en ikke rapporterer støtte. Det tvinger ikke HDMI-utgangen over i HDR; Android kan fortsatt konvertere bildet til SDR. Slå det bare på hvis du har bekreftet at TV-en støtter kildeformatet. Formater som ikke støttes, kan gi svart skjerm eller feil farger. Ekte svarte felt hindrer Grainwave i å tegne feltene rundt bildet under avspilling. Prøv det hvis de ser grå ut i HDR eller Dolby Vision, og slå det av igjen hvis de blir lysere eller viser en tynn linje.</string>
     <string name="settings_subtitles">Undertekster</string>
     <string name="settings_subtitles_appearance">Utseende</string>
     <string name="settings_subtitles_appearance_followsDevice">Undertekstene følger tekstingsstilen til denne enheten fra Androids tilgjengelighetsinnstillinger.</string>
@@ -3064,7 +3064,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">Gjør bilder av usette episoder uskarpe</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">Skjul beskrivelsen av en episode til du begynner å se den.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Skjul beskrivelser av usette episoder</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Reservespråket Silo foretrekker for titler, beskrivelser og bilder.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Reservespråket Grainwave foretrekker for titler, beskrivelser og bilder.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Metadataspråk</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">Bibliotekets standard</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Foretrukket metadataspråk for titler med bestemte originalspråk.</string>
@@ -3091,7 +3091,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Navigasjonssnarveier</string>
     <string name="settingsManifest_nav_show_audiobooks_description">Vis seksjonen Lydbøker i navigasjonen.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Vis lydbøker</string>
-    <string name="settingsManifest_playback_audio_language_description">Velg hvilket talespråk Silo skal foretrekke først.</string>
+    <string name="settingsManifest_playback_audio_language_description">Velg hvilket talespråk Grainwave skal foretrekke først.</string>
     <string name="settingsManifest_playback_audio_language_label">Foretrukket lydspråk</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Ingen preferanse</string>
     <string name="settingsManifest_playback_auto_play_next_description">Gå automatisk videre til neste episode.</string>
@@ -3100,11 +3100,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Forhåndsvis neste episode</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">Hopp automatisk forbi rulleteksten når det er mulig å hoppe over den.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Hopp over rulletekst automatisk</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Hopp automatisk forbi introer når Silo kan oppdage dem.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Hopp automatisk forbi introer når Grainwave kan oppdage dem.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Hopp over introer automatisk</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Hopp automatisk over sammendrag av tidligere episoder når Silo kan oppdage dem.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Hopp automatisk over sammendrag av tidligere episoder når Grainwave kan oppdage dem.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Hopp over sammendrag automatisk</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Hva Silo gjør med kvaliteten Auto når avspillingen stadig bufrer. Silo spør alltid før den senker en kvalitet du har valgt.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Hva Grainwave gjør med kvaliteten Auto når avspillingen stadig bufrer. Grainwave spør alltid før den senker en kvalitet du har valgt.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Senk kvaliteten ved bufring</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Automatisk</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Spør først</string>
@@ -3118,16 +3118,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Automatisk</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Hva Silo gjør når en intro starter: lar den være, viser knappen «Hopp over intro» eller hopper over den og tilbyr å angre.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Hva Grainwave gjør når en intro starter: lar den være, viser knappen «Hopp over intro» eller hopper over den og tilbyr å angre.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Hopp over introer</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Hopp over automatisk</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Spør om å hoppe over</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Aldri</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Begrens hvor mye båndbredde avspillingen kan bruke. Uten begrensning velger Silo ut fra den valgte oppløsningen.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Begrens hvor mye båndbredde avspillingen kan bruke. Uten begrensning velger Grainwave ut fra den valgte oppløsningen.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Maks bithastighet</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">Hvor lenge før slutten av en episode varselet om neste episode vises.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Varsel om neste episode</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Velg kvaliteten Silo skal foretrekke.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Velg kvaliteten Grainwave skal foretrekke.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Foretrukket kvalitet</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3143,10 +3143,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">Vis markørkilde</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">Hvordan undertekster vises under avspilling.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Undertekstutseende</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Velg hvilket undertekstspråk Silo skal foretrekke først.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Velg hvilket undertekstspråk Grainwave skal foretrekke først.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Foretrukket undertekstspråk</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Ingen</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Når Silo skal slå på undertekster.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Når Grainwave skal slå på undertekster.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Undertekster</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Alltid på</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Automatisk</string>
@@ -3183,7 +3183,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Skjermretning</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Liggende</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Roter fritt</string>
-    <string name="settingsManifest_player_passout_threshold_description">Hvor mange episoder som spilles av automatisk før Silo spør om du fortsatt ser på. 0 spør aldri.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Hvor mange episoder som spilles av automatisk før Grainwave spør om du fortsatt ser på. 0 spør aldri.</string>
     <string name="settingsManifest_player_passout_threshold_label">Spørsmål om du fortsatt ser på</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">Fortsett avspillingen i et flytende vindu når du forlater avspilleren.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Bilde-i-bilde</string>
@@ -3227,7 +3227,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Alt</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Lydbøker</string>
     <string name="settingsManifest_search_media_scope_option_video">Filmer og serier</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Bruk operativsystemets undertekststil i stedet for Silos.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Bruk operativsystemets undertekststil i stedet for Grainwaves.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Bruk enhetens undertekstinnstillinger</string>
     <string name="settingsManifest_ui_app_language_description">Språket i appens menyer, knapper og meldinger. Uavhengig av språkene for lyd, undertekster og metadata.</string>
     <string name="settingsManifest_ui_app_language_label">Appspråk</string>
@@ -3279,7 +3279,7 @@
     <string name="settingsManifest_ui_text_weight_label">Teksttykkelse</string>
     <string name="settingsManifest_ui_text_weight_option_default">Standard</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Fetere</string>
-    <string name="settingsManifest_ui_theme_description">Fargetema for Silos grensesnitt.</string>
+    <string name="settingsManifest_ui_theme_description">Fargetema for Grainwaves grensesnitt.</string>
     <string name="settingsManifest_ui_theme_label">Tema</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3338,7 +3338,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">Trinn %1$s: %2$s</string>
     <string name="setup_step_finish">Fullfør på telefonen</string>
-    <string name="setup_step_open">Åpne Silo på telefonen</string>
+    <string name="setup_step_open">Åpne Grainwave på telefonen</string>
     <string name="shell_card_boxSet">Filmserie</string>
     <string name="shell_card_markFailedRetry">Prøv igjen.</string>
     <string name="shell_card_markUnwatchedFailed">Kunne ikke merke som usett. %1$s</string>
@@ -3367,12 +3367,12 @@
     <string name="shell_membership_checkStatus">Sjekk status</string>
     <string name="shell_membership_legacy_dismiss">Lukk varselet</string>
     <string name="shell_membership_legacy_message">Tidligere favorittendringer som ikke ble sendt, er beholdt. Se gjennom de nåværende favorittene dine før du gjør et nytt valg.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Silo kunne ikke bekrefte med serveren at denne tittelen ble lagt til i favorittene dine, så den vises ikke som lagret.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo kunne ikke bekrefte med serveren at denne tittelen ble lagt til i huskelisten din, så den vises ikke som lagret.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave kunne ikke bekrefte med serveren at denne tittelen ble lagt til i favorittene dine, så den vises ikke som lagret.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave kunne ikke bekrefte med serveren at denne tittelen ble lagt til i huskelisten din, så den vises ikke som lagret.</string>
     <string name="shell_membership_notConfirmed_checkLater">Sjekk statusen når du er tilkoblet.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo kunne ikke bekrefte med serveren at denne tittelen ble fjernet fra favorittene dine, så den vises ikke som lagret.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo kunne ikke bekrefte med serveren at denne tittelen ble fjernet fra huskelisten din, så den vises ikke som lagret.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave kunne ikke bekrefte med serveren at denne tittelen ble fjernet fra favorittene dine, så den vises ikke som lagret.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave kunne ikke bekrefte med serveren at denne tittelen ble fjernet fra huskelisten din, så den vises ikke som lagret.</string>
     <string name="shell_membership_notConfirmed_retryLater">Prøv igjen om litt.</string>
     <string name="shell_membership_notConfirmed_title">Endringen ble ikke bekreftet</string>
     <string name="shell_membership_notSaved_addFavorite">Serveren stemmer ikke overens med endringen din, så det ble ikke lagret at denne tittelen ble lagt til i favorittene dine. Velg på nytt hvis du fortsatt ønsker det.</string>
@@ -3453,7 +3453,7 @@
     <string name="signIn_passwordChange_temporary">Midlertidig passord</string>
     <string name="signIn_passwordChange_title">Velg et nytt passord</string>
     <string name="signIn_passwordChange_tryingAgain">Prøver igjen …</string>
-    <string name="signIn_passwordChange_unconfirmedLead">Silo kunne ikke kontrollere om det nye passordet ditt ble lagret. Prøv igjen om litt.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Grainwave kunne ikke kontrollere om det nye passordet ditt ble lagret. Prøv igjen om litt.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">Passordet er ikke bekreftet</string>
     <string name="signIn_provider_accountChanged">Kontoen eller serveren ble endret mens du logget på. Prøv igjen.</string>
     <string name="signIn_provider_accountDisabled">Denne kontoen er deaktivert.</string>
@@ -3642,7 +3642,7 @@
     <string name="tvPairing_workingDetail">Henter påloggingskoden for denne TV-en.</string>
     <string name="tvPairing_workingTitle">Logger på\n%1$s</string>
     <string name="tvPairing_workingTitleAccount">Logger %1$s\npå %2$s</string>
-    <string name="tvSetup_phoneDetail">Åpne Silo på en telefon eller et nettbrett på samme Wi‑Fi. Godta oppsettkortet, så overfører Silo serveren og kontoen på en sikker måte.</string>
+    <string name="tvSetup_phoneDetail">Åpne Grainwave på en telefon eller et nettbrett på samme Wi‑Fi. Godta oppsettkortet, så overfører Grainwave serveren og kontoen på en sikker måte.</string>
     <string name="tvSetup_phoneLooking">Ser etter en telefon eller et nettbrett …</string>
     <string name="tvSetup_phonePill">ANBEFALT · BRUK TELEFONEN</string>
     <string name="tvSetup_subtitle">Bruk telefonen eller nettbrettet, eller skriv inn serveradressen med fjernkontrollen.</string>
@@ -3678,7 +3678,7 @@
     <string name="tvSignIn_form_hidePassword">Skjul passord</string>
     <string name="tvSignIn_form_passwordPlaceholder">Passord</string>
     <string name="tvSignIn_form_phoneCard">Velg «Bruk telefonen i stedet» for å skanne en kode og godkjenne på telefonen. Du trenger ikke skrive noe med fjernkontrollen.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Logget på Silo på telefonen? Åpne appen på samme Wi‑Fi, så kan den logge på denne TV-en for deg.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Logget på Grainwave på telefonen? Åpne appen på samme Wi‑Fi, så kan den logge på denne TV-en for deg.</string>
     <string name="tvSignIn_form_providerHint">Hvis du logger på med %1$s, bruk telefonen i stedet.</string>
     <string name="tvSignIn_form_showPassword">Vis passord</string>
     <string name="tvSignIn_form_submit">Logg på</string>
@@ -3688,7 +3688,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Brukernavn</string>
     <string name="tvSignIn_lead">Skann koden med telefonkameraet, eller gå til %1$s og skriv den inn. Godkjenn på telefonen, så logger denne TV-en på av seg selv.</string>
     <string name="tvSignIn_leadNoPage">Skann koden med telefonkameraet, eller gå til /activate-siden på serveren din og skriv den inn. Godkjenn på telefonen, så logger denne TV-en på av seg selv.</string>
-    <string name="tvSignIn_nearbyHint">Har du Silo på telefonen? Åpne appen på samme Wi‑Fi for å logge på denne TV-en.</string>
+    <string name="tvSignIn_nearbyHint">Har du Grainwave på telefonen? Åpne appen på samme Wi‑Fi for å logge på denne TV-en.</string>
     <string name="tvSignIn_network_continueAs">Fortsett som %1$s</string>
     <string name="tvSignIn_network_continueWith">Fortsett med %1$s</string>
     <string name="tvSignIn_network_noCodeBody">Denne TV-en nådde %1$s via %2$s, som vet hvem den tilhører.</string>
@@ -3700,16 +3700,16 @@
     <string name="tvSignIn_providerFallback">påloggingsleverandøren</string>
     <string name="tvSignIn_qrDescription">QR-kode for pålogging. Eller gå til %1$s skråstrek activate og skriv inn %2$s.</string>
     <string name="tvSignIn_server_httpsNote">Sikker HTTPS prøves automatisk.</string>
-    <string name="tvSignIn_server_phoneCard">Åpne Silo på en telefon eller et nettbrett på samme Wi‑Fi, og trykk på Konfigurer. Appen fullfører dette for deg.</string>
+    <string name="tvSignIn_server_phoneCard">Åpne Grainwave på en telefon eller et nettbrett på samme Wi‑Fi, og trykk på Konfigurer. Appen fullfører dette for deg.</string>
     <string name="tvSignIn_server_unreachableWithReason">Kunne ikke nå serveren: %1$s</string>
     <string name="tvSignIn_sessionExpired">Du ble logget ut av %1$s. Logg på igjen.</string>
     <string name="tvSignIn_setup_cardBody">Den administrerer serveren. Legg til flere kontoer senere fra nettadministrasjonen.</string>
     <string name="tvSignIn_setup_cardTitle">Den første kontoen</string>
-    <string name="tvSignIn_signOut_localFailed">Silo kunne ikke fjerne den lagrede påloggingen på denne enheten. Prøv å logge ut igjen.</string>
+    <string name="tvSignIn_signOut_localFailed">Grainwave kunne ikke fjerne den lagrede påloggingen på denne enheten. Prøv å logge ut igjen.</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Kunne ikke avslutte ekstern avspilling. Prøv å logge ut igjen.</string>
     <string name="tvSignIn_signOut_sessionChanged">Den aktive økten ble endret. Prøv å logge ut igjen.</string>
     <string name="tvSignIn_signup_body">Bli med på denne Silo-serveren med invitasjonen din.</string>
-    <string name="tvSignIn_signup_phoneCard">Har du allerede en konto? Åpne Silo på en telefon eller et nettbrett på samme Wi‑Fi, så kan appen logge på denne TV-en for deg.</string>
+    <string name="tvSignIn_signup_phoneCard">Har du allerede en konto? Åpne Grainwave på en telefon eller et nettbrett på samme Wi‑Fi, så kan appen logge på denne TV-en for deg.</string>
     <string name="tvSignIn_signup_signInInstead">Logg på i stedet</string>
     <string name="tvSignIn_status_couldntFinish">Kunne ikke fullføre påloggingen på denne TV-en.</string>
     <string name="tvSignIn_status_denied">Påloggingen ble avvist.</string>

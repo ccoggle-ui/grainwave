@@ -89,7 +89,8 @@ val diagnosticsModule = module {
     single<HostedDiagnosticsCredentialStore> {
         EncryptedPreferencesHostedDiagnosticsCredentialStore(get())
     }
-    single { HostedDiagnosticsInstallationManager(get(), get(), get()) }
+    // GRAINWAVE-SEAM: the diagnostics installation id follows the installed application id.
+    single { HostedDiagnosticsInstallationManager(get(), get(), get(), appId = androidContext().packageName) }
     single<HostedDiagnosticsReportDeleter> { DefaultHostedDiagnosticsReportDeleter(get(), get()) }
     single<DiagnosticsIdentityResolver> {
         DestinationDiagnosticsIdentityResolver(

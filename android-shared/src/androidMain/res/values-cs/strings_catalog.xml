@@ -77,8 +77,8 @@
     <string name="accounts_remove_title">Odebrat server %1$s?</string>
     <string name="accounts_rename">Přejmenovat</string>
     <string name="accounts_title">Účty</string>
-    <string name="android_settings_appLanguageFooter">Jazyk nabídek a tlačítek aplikace Silo pro tento profil na všech zařízeních. Jazyky zvuku, titulků a metadat se nastavují zvlášť.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">Jazyk nabídek a tlačítek aplikace Grainwave pro tento profil na všech zařízeních. Jazyky zvuku, titulků a metadat se nastavují zvlášť.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Zavřít</string>
     <string name="audiobook_about_title">O knize</string>
     <string name="audiobook_bookmarks_add">Přidat záložku</string>
@@ -847,16 +847,16 @@
     <string name="diagnostics_availability_storageUnavailableDetail">Místní zprávy zůstávají v tomto zařízení.</string>
     <string name="diagnostics_capture_cancel">Zrušit záznam</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">Zprávy obsahují verzi a sestavení aplikace Silo, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d den.</item>
-        <item quantity="few">Zprávy obsahují verzi a sestavení aplikace Silo, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d dny.</item>
-        <item quantity="many">Zprávy obsahují verzi a sestavení aplikace Silo, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d dne.</item>
-        <item quantity="other">Zprávy obsahují verzi a sestavení aplikace Silo, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d dní.</item>
+        <item quantity="one">Zprávy obsahují verzi a sestavení aplikace Grainwave, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d den.</item>
+        <item quantity="few">Zprávy obsahují verzi a sestavení aplikace Grainwave, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d dny.</item>
+        <item quantity="many">Zprávy obsahují verzi a sestavení aplikace Grainwave, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d dne.</item>
+        <item quantity="other">Zprávy obsahují verzi a sestavení aplikace Grainwave, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d dní.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">Zprávy obsahují verzi a sestavení aplikace Silo, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d den. Úplné zásady: %2$s</item>
-        <item quantity="few">Zprávy obsahují verzi a sestavení aplikace Silo, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d dny. Úplné zásady: %2$s</item>
-        <item quantity="many">Zprávy obsahují verzi a sestavení aplikace Silo, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d dne. Úplné zásady: %2$s</item>
-        <item quantity="other">Zprávy obsahují verzi a sestavení aplikace Silo, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d dní. Úplné zásady: %2$s</item>
+        <item quantity="one">Zprávy obsahují verzi a sestavení aplikace Grainwave, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d den. Úplné zásady: %2$s</item>
+        <item quantity="few">Zprávy obsahují verzi a sestavení aplikace Grainwave, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d dny. Úplné zásady: %2$s</item>
+        <item quantity="many">Zprávy obsahují verzi a sestavení aplikace Grainwave, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d dne. Úplné zásady: %2$s</item>
+        <item quantity="other">Zprávy obsahují verzi a sestavení aplikace Grainwave, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly, které zkontrolujete. Pseudonymní instalační přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Zprávy se nikdy neodesílají automaticky a mohou být uchovány až %1$d dní. Úplné zásady: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">Záznam probíhá. Zopakujte problém, poté záznam zastavte a zkontrolujte.</string>
     <string name="diagnostics_capture_selfHostedFooter">Souhlas se zprávami o pádech je vázán na tento účet na serveru. Protokolování ladění je nastavení tohoto zařízení.</string>
@@ -877,7 +877,7 @@
     <string name="diagnostics_privacyPolicy_scan">Naskenujte tento kód telefonem nebo zadejte adresu níže a přečtěte si úplné zásady.</string>
     <string name="diagnostics_privacyPolicy_title">Zásady ochrany osobních údajů</string>
     <string name="diagnostics_prompt_dontSend">Neodesílat</string>
-    <string name="diagnostics_prompt_privacyNotice">Zpráva obsahuje verzi a sestavení aplikace Silo, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly. Její pseudonymní přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Nikdy se neodesílá automaticky a může být uchována až 30 dní.</string>
+    <string name="diagnostics_prompt_privacyNotice">Zpráva obsahuje verzi a sestavení aplikace Grainwave, verzi Androidu, model zařízení, podrobnosti o pádu a diagnostické protokoly. Její pseudonymní přihlašovací údaj není propojen s účtem na vašem vlastním serveru. Uživatelské jméno, e-mail, profil, adresa serveru a ID relací přehrávání jsou vynechány. Nikdy se neodesílá automaticky a může být uchována až 30 dní.</string>
     <string name="diagnostics_prompt_ready_crash">Zpráva o pádu je připravena. Než se rozhodnete, zda ji odeslat, prohlédněte si ji.</string>
     <string name="diagnostics_prompt_ready_manual">Ruční zpráva je připravena. Než se rozhodnete, zda ji odeslat, prohlédněte si ji.</string>
     <string name="diagnostics_prompt_ready_notResponding">Zpráva o zamrznutí aplikace je připravena. Než se rozhodnete, zda ji odeslat, prohlédněte si ji.</string>
@@ -889,7 +889,7 @@
         <item quantity="other">%1$d diagnostických zpráv je připraveno. Než se rozhodnete, zda je odeslat, prohlédněte si je.</item>
     </plurals>
     <string name="diagnostics_prompt_review">Zkontrolovat</string>
-    <string name="diagnostics_prompt_title">Aplikace Silo narazila na problém</string>
+    <string name="diagnostics_prompt_title">Aplikace Grainwave narazila na problém</string>
     <string name="diagnostics_report_accountScoped">Vázáno na účet</string>
     <string name="diagnostics_report_archiveEntries">Položky archivu</string>
     <string name="diagnostics_report_archiveEntriesHeader">POLOŽKY ARCHIVU</string>
@@ -1625,7 +1625,7 @@
     <string name="notifications_age_hours">%1$d h</string>
     <string name="notifications_age_minutes">%1$d min</string>
     <string name="notifications_age_now">teď</string>
-    <string name="notifications_channel_description">Soukromá oznámení ze Silo</string>
+    <string name="notifications_channel_description">Soukromá oznámení ze Grainwave</string>
     <string name="notifications_channel_name">Oznámení</string>
     <string name="notifications_error_catchUpIncomplete">Načítání zmeškaných oznámení není dokončeno. Pro pokračování to zkuste znovu.</string>
     <string name="notifications_error_checkpoint">Při načítání zmeškaných oznámení se nepodařilo uložit průběh. Pro pokračování to zkuste znovu.</string>
@@ -1641,10 +1641,10 @@
     <string name="notifications_inbox_markAllRead">Označit vše jako přečtené</string>
     <string name="notifications_inbox_title">Oznámení</string>
     <string name="notifications_inbox_tvTitle">Vaše schránka</string>
-    <string name="notifications_push_episodeBody">Otevřete Silo a začněte sledovat.</string>
-    <string name="notifications_push_genericBody">Otevřete Silo a zkontrolujte oznámení.</string>
-    <string name="notifications_push_genericTitle">Oznámení Silo</string>
-    <string name="notifications_push_otherBody">Otevřete Silo a podívejte se.</string>
+    <string name="notifications_push_episodeBody">Otevřete Grainwave a začněte sledovat.</string>
+    <string name="notifications_push_genericBody">Otevřete Grainwave a zkontrolujte oznámení.</string>
+    <string name="notifications_push_genericTitle">Oznámení Grainwave</string>
+    <string name="notifications_push_otherBody">Otevřete Grainwave a podívejte se.</string>
     <string name="notifications_push_requestBody">Vyžádaný titul je připraven.</string>
     <string name="notifications_push_watchlistBody">Z vašeho seznamu ke zhlédnutí.</string>
     <string name="notifications_type_generic">Oznámení</string>
@@ -2201,7 +2201,7 @@
     <string name="player_subtitleSync_actionNote">Sladí časování se zvukem pro všechny diváky.</string>
     <string name="player_subtitleSync_actionNoteExternal">Sladí časování se zvukem pro všechny. Samotný soubor se nezmění.</string>
     <string name="player_subtitleSync_failureGeneric">Synchronizace selhala. Zkuste to znovu.</string>
-    <string name="player_subtitleSync_failureNoAudio">Toto video nemá zvuk, který by Silo dokázalo přečíst.</string>
+    <string name="player_subtitleSync_failureNoAudio">Toto video nemá zvuk, který by Grainwave dokázalo přečíst.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">Titulky se během synchronizace změnily. Zkuste to znovu.</string>
     <string name="player_subtitleSync_failureUnavailable">Server je zaneprázdněn. Zkuste to znovu za několik minut.</string>
     <string name="player_subtitleSync_forbiddenServer">Tento server nepovoluje měnit časování titulků.</string>
@@ -2464,7 +2464,7 @@
     <string name="profiles_manage">Spravovat</string>
     <string name="profiles_pinProtected">Chráněno kódem PIN</string>
     <string name="profiles_quality_auto">Automaticky</string>
-    <string name="profiles_rememberOffer_body">Silo může přeskočit obrazovku „Kdo se dívá?“ a při spuštění na této televizi rovnou otevřít tento profil. Později to můžete změnit v Nastavení &gt; Obecné &gt; Výběr profilu.</string>
+    <string name="profiles_rememberOffer_body">Grainwave může přeskočit obrazovku „Kdo se dívá?“ a při spuštění na této televizi rovnou otevřít tento profil. Později to můžete změnit v Nastavení &gt; Obecné &gt; Výběr profilu.</string>
     <string name="profiles_signedInAs">Přihlášeno jako %1$s</string>
     <string name="profiles_subtitleMode_always">Vždy</string>
     <string name="profiles_subtitleMode_default">Výchozí</string>
@@ -2557,7 +2557,7 @@
     <string name="reader_sync_settingsLoadFailed">Nastavení čtečky je jen místní. Nastavení ze serveru se nepodařilo načíst.</string>
     <string name="reader_sync_settingsNotLoaded">Nastavení čtečky je jen místní. Znovu otevřete čtečku a načte se nastavení ze serveru.</string>
     <string name="reader_sync_settingsSavedLocally">Nastavení čtečky je uloženo místně. Před dalším pokusem o synchronizaci se serverem znovu otevřete čtečku.</string>
-    <string name="remote_battery_message">Povolte aplikaci Silo běžet bez omezení baterie, aby dálkové ovládání zůstalo připojené i po opuštění aplikace. V části „Optimalizace baterie“ vyberte Silo a nastavte „Neoptimalizovat“.</string>
+    <string name="remote_battery_message">Povolte aplikaci Grainwave běžet bez omezení baterie, aby dálkové ovládání zůstalo připojené i po opuštění aplikace. V části „Optimalizace baterie“ vyberte Grainwave a nastavte „Neoptimalizovat“.</string>
     <string name="remote_battery_notNow">Teď ne</string>
     <string name="remote_battery_settings">Nastavení baterie</string>
     <string name="remote_battery_title">Udržení připojení dálkového ovládání</string>
@@ -2751,7 +2751,7 @@
     <string name="search_filter_series">Seriály</string>
     <string name="search_filter_video">Video</string>
     <string name="search_filterSelected">%1$s, vybráno</string>
-    <string name="search_initial">Prohledat Silo</string>
+    <string name="search_initial">Prohledat Grainwave</string>
     <string name="search_initialBodyPhone">Najděte filmy, seriály, knihy, audio a lidi.</string>
     <string name="search_initialBodyVoice">Najděte filmy, seriály, knihy, audio a lidi. Klepnutím na mikrofon můžete hledat hlasem.</string>
     <string name="search_library">Prohledat knihovnu</string>
@@ -2793,10 +2793,10 @@
     <string name="search_updateFailed">Výsledky se nepodařilo aktualizovat</string>
     <string name="search_voice">Hledat hlasem</string>
     <string name="search_voiceDialogTitleTv">Hlasové vyhledávání</string>
-    <string name="search_voiceMicPermissionTv">Chcete-li použít hlasové vyhledávání, povolte aplikaci Silo přístup k mikrofonu v Nastavení.</string>
+    <string name="search_voiceMicPermissionTv">Chcete-li použít hlasové vyhledávání, povolte aplikaci Grainwave přístup k mikrofonu v Nastavení.</string>
     <string name="search_voiceNetworkErrorTv">Nepodařilo se připojit k hlasovému vyhledávání. Zkontrolujte připojení a zkuste to znovu.</string>
     <string name="search_voiceNoMatchTv">Nebyl rozpoznán žádný název. Zavřete dialog a zkuste to znovu.</string>
-    <string name="search_voicePrompt">Prohledat Silo</string>
+    <string name="search_voicePrompt">Prohledat Grainwave</string>
     <string name="search_voicePromptTv">Řekněte název</string>
     <string name="search_voiceServiceMicDeniedTv">Hlasová služba nemá přístup k mikrofonu. Zkontrolujte přístup k mikrofonu v nastavení zařízení a zkuste to znovu.</string>
     <string name="search_voiceStartFailedTv">Hlasové vyhledávání se nepodařilo spustit. Zavřete dialog a zkuste to znovu.</string>
@@ -2845,7 +2845,7 @@
     <string name="settings_blurb_subtitles">Jazyk, chování a vzhled na obrazovce.</string>
     <string name="settings_bufferingQuality_always">Automaticky</string>
     <string name="settings_bufferingQuality_ask">Nejdřív se zeptat</string>
-    <string name="settings_bufferingQuality_description">Co Silo udělá v režimu Auto, když se přehrávání opakovaně načítá. Před snížením vámi zvolené kvality se Silo vždy zeptá.</string>
+    <string name="settings_bufferingQuality_description">Co Grainwave udělá v režimu Auto, když se přehrávání opakovaně načítá. Před snížením vámi zvolené kvality se Grainwave vždy zeptá.</string>
     <string name="settings_bufferingQuality_never">Nikdy</string>
     <string name="settings_bufferingQuality_title">Snížit kvalitu při načítání</string>
     <string name="settings_cards_footer">Velikost plakátů se synchronizuje s ostatními televizemi v tomto profilu, pokud není zapnuto „Jen toto zařízení“.</string>
@@ -2939,7 +2939,7 @@
     <string name="settings_downloads_title">Stažené</string>
     <string name="settings_downloads_used">Využito</string>
     <string name="settings_downloads_wifiOnly">Stahovat pouze přes Wi-Fi</string>
-    <string name="settings_episodes_footer">Přetočení při obnovení se vrátí o kus zpět, když se vrátíte k rozkoukanému titulu. Dotaz „Stále se díváte?“ určuje, kolik dílů se přehraje za sebou, než se Silo zeptá, zda se stále díváte.</string>
+    <string name="settings_episodes_footer">Přetočení při obnovení se vrátí o kus zpět, když se vrátíte k rozkoukanému titulu. Dotaz „Stále se díváte?“ určuje, kolik dílů se přehraje za sebou, než se Grainwave zeptá, zda se stále díváte.</string>
     <string name="settings_experimental_showAudiobooks">Zobrazit audioknihy</string>
     <string name="settings_experimental_title">Experimentální</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2989,7 +2989,7 @@
     <string name="settings_nextUp_title">Zobrazit další díl</string>
     <string name="settings_noLimit">Bez omezení</string>
     <string name="settings_notifications_inApp">Oznámení v aplikaci</string>
-    <string name="settings_notifications_inAppFooter">Zobrazovat upozornění v aplikaci Silo, když přibudou nové tituly.</string>
+    <string name="settings_notifications_inAppFooter">Zobrazovat upozornění v aplikaci Grainwave, když přibudou nové tituly.</string>
     <string name="settings_notifications_nextUpFooter">Funkce Další díly vás upozorní, když bude nový díl dalším k přehrání v seriálu, který sledujete. Na vyžádané tituly a tituly ze seznamu ke zhlédnutí vás upozorníme, jakmile budou k dispozici.</string>
     <string name="settings_notifications_title">Oznámení</string>
     <string name="settings_notifications_topics">Upozorňovat na</string>
@@ -3010,15 +3010,15 @@
     <string name="settings_playback_pictureInPicture">Obraz v obraze</string>
     <string name="settings_profile">Přepnout profil</string>
     <string name="settings_profileLaunch_afterOneHour">Po 1 hodině</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Zobrazit obrazovku „Kdo se dívá“ po 1 hodině mimo Silo.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Zobrazit obrazovku „Kdo se dívá“ po 1 hodině mimo Grainwave.</string>
     <string name="settings_profileLaunch_afterTwelveHours">Po 12 hodinách</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Zobrazit obrazovku „Kdo se dívá“ po 12 hodinách mimo Silo.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Zobrazit obrazovku „Kdo se dívá“ po 12 hodinách mimo Grainwave.</string>
     <string name="settings_profileLaunch_askEveryLaunch">Pokaždé</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Zobrazit obrazovku „Kdo se dívá“ při každém návratu do aplikace Silo.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Zobrazit obrazovku „Kdo se dívá“ při každém návratu do aplikace Grainwave.</string>
     <string name="settings_profileLaunch_automatic">Automaticky</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">Použít profil naposledy vybraný na tomto zařízení Android TV. Chráněný profil se může znovu otevřít bez zadání PINu.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">Použít profil naposledy vybraný v tomto zařízení. Chráněný profil se může znovu otevřít bez zadání PINu.</string>
-    <string name="settings_profileSelection_footer">Zvolte, kdy se Silo zeptá, kdo se dívá. Platí jen pro toto zařízení.</string>
+    <string name="settings_profileSelection_footer">Zvolte, kdy se Grainwave zeptá, kdo se dívá. Platí jen pro toto zařízení.</string>
     <string name="settings_profileSettings_confirmMessage">Tímto odeberete nastavení změněná v tomto zařízení. Nastavení, která platí jen pro toto zařízení, se vrátí na výchozí hodnoty.</string>
     <string name="settings_profileSettings_confirmTitle">Použít v tomto zařízení nastavení vašeho profilu?</string>
     <string name="settings_profileSettings_footer">Obnoví v tomto zařízení nastavení přehrávání vašeho profilu. Nastavení, která platí jen pro toto zařízení, se vrátí na výchozí hodnoty.</string>
@@ -3166,7 +3166,7 @@
     <string name="settings_spoilers_saveFailed">Nastavení spoilerů se nepodařilo uložit: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">Nastavení se nepodařilo uložit.</string>
     <string name="settings_stillWatching_title">Dotaz „Stále se díváte?“</string>
-    <string name="settings_streaming_footer">%1$s Možnost Vynutit průchod HDR umožňuje přehrávání HDR, i když tato televize jeho podporu nehlásí. Výstup HDMI tím do HDR nepřepne; Android může obraz přesto převést na SDR. Zapínejte ji, jen když máte ověřeno, že vaše televize zdrojový formát podporuje. Nepodporované formáty mohou způsobit černou obrazovku nebo nesprávné barvy. Možnost Skutečně černé pruhy zabrání Silo kreslit během přehrávání pruhy kolem obrazu. Vyzkoušejte ji, pokud pruhy v HDR nebo Dolby Vision vypadají šedě, a znovu ji vypněte, pokud zesvětlí nebo se na nich objeví tenká čára.</string>
+    <string name="settings_streaming_footer">%1$s Možnost Vynutit průchod HDR umožňuje přehrávání HDR, i když tato televize jeho podporu nehlásí. Výstup HDMI tím do HDR nepřepne; Android může obraz přesto převést na SDR. Zapínejte ji, jen když máte ověřeno, že vaše televize zdrojový formát podporuje. Nepodporované formáty mohou způsobit černou obrazovku nebo nesprávné barvy. Možnost Skutečně černé pruhy zabrání Grainwave kreslit během přehrávání pruhy kolem obrazu. Vyzkoušejte ji, pokud pruhy v HDR nebo Dolby Vision vypadají šedě, a znovu ji vypněte, pokud zesvětlí nebo se na nich objeví tenká čára.</string>
     <string name="settings_subtitles">Titulky</string>
     <string name="settings_subtitles_appearance">Vzhled</string>
     <string name="settings_subtitles_appearance_followsDevice">Titulky se řídí stylem titulků tohoto zařízení z nastavení usnadnění přístupu v Androidu.</string>
@@ -3256,7 +3256,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">Rozmazat obrázky nezhlédnutých dílů</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">Skryje popis dílu, dokud ho nezačnete sledovat.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Skrýt popisy nezhlédnutých dílů</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Záložní jazyk, kterému Silo dává přednost u názvů, popisů a obrázků.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Záložní jazyk, kterému Grainwave dává přednost u názvů, popisů a obrázků.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Jazyk metadat</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">Výchozí podle knihovny</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Preferovaný jazyk metadat pro položky v určitých původních jazycích.</string>
@@ -3283,7 +3283,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Navigační zkratky</string>
     <string name="settingsManifest_nav_show_audiobooks_description">Zobrazí sekci Audioknihy v navigaci.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Zobrazit audioknihy</string>
-    <string name="settingsManifest_playback_audio_language_description">Vyberte, kterému mluvenému jazyku má Silo dávat přednost.</string>
+    <string name="settingsManifest_playback_audio_language_description">Vyberte, kterému mluvenému jazyku má Grainwave dávat přednost.</string>
     <string name="settingsManifest_playback_audio_language_label">Preferovaný jazyk zvuku</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Bez preference</string>
     <string name="settingsManifest_playback_auto_play_next_description">Automaticky pokračovat dalším dílem.</string>
@@ -3292,11 +3292,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Náhled dalšího dílu</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">Automaticky přeskočit závěrečné titulky, pokud je přeskočení k dispozici.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Automaticky přeskakovat závěrečné titulky</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Automaticky přeskočit úvody, pokud je Silo dokáže rozpoznat.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Automaticky přeskočit úvody, pokud je Grainwave dokáže rozpoznat.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Automaticky přeskakovat úvody</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Automaticky přeskočit shrnutí „v minulém díle“, pokud je Silo dokáže rozpoznat.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Automaticky přeskočit shrnutí „v minulém díle“, pokud je Grainwave dokáže rozpoznat.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Automaticky přeskakovat shrnutí</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Co Silo udělá v režimu Auto, když se přehrávání opakovaně načítá. Před snížením ručně zvolené kvality se Silo vždy zeptá.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Co Grainwave udělá v režimu Auto, když se přehrávání opakovaně načítá. Před snížením ručně zvolené kvality se Grainwave vždy zeptá.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Snížit kvalitu při načítání</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Automaticky</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Nejdřív se zeptat</string>
@@ -3310,16 +3310,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Automaticky</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Co Silo udělá, když začne úvod: nechá ho běžet, nabídne tlačítko Přeskočit úvod, nebo ho přeskočí a nabídne vrácení.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Co Grainwave udělá, když začne úvod: nechá ho běžet, nabídne tlačítko Přeskočit úvod, nebo ho přeskočí a nabídne vrácení.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Přeskakovat úvody</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Přeskočit automaticky</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Zeptat se na přeskočení</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Nikdy</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Omezí, kolik šířky pásma smí přehrávání využít. Bez omezení vybere Silo hodnotu podle zvoleného rozlišení.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Omezí, kolik šířky pásma smí přehrávání využít. Bez omezení vybere Grainwave hodnotu podle zvoleného rozlišení.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Maximální datový tok</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">Jak dlouho před koncem dílu se zobrazí výzva „Další díl“.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Výzva „Další díl“</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Vyberte kvalitu, které má Silo dávat přednost.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Vyberte kvalitu, které má Grainwave dávat přednost.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Preferovaná kvalita</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3335,10 +3335,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">Zobrazit zdroj značky</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">Jak se titulky vykreslují během přehrávání.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Vzhled titulků</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Vyberte, kterému jazyku titulků má Silo dávat přednost.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Vyberte, kterému jazyku titulků má Grainwave dávat přednost.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Preferovaný jazyk titulků</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Žádný</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Kdy má Silo zapnout titulky.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Kdy má Grainwave zapnout titulky.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Titulky</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Vždy zapnuto</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Automaticky</string>
@@ -3375,7 +3375,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Orientace obrazovky</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Na šířku</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Volně otáčet</string>
-    <string name="settingsManifest_player_passout_threshold_description">Kolik dílů se automaticky přehraje, než se Silo zeptá, zda se stále díváte. Při hodnotě 0 se nikdy nezeptá.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Kolik dílů se automaticky přehraje, než se Grainwave zeptá, zda se stále díváte. Při hodnotě 0 se nikdy nezeptá.</string>
     <string name="settingsManifest_player_passout_threshold_label">Dotaz „Stále se díváte?“</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">Pokračovat v přehrávání v plovoucím okně, když opustíte přehrávač.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Obraz v obraze</string>
@@ -3419,7 +3419,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Vše</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Audioknihy</string>
     <string name="settingsManifest_search_media_scope_option_video">Filmy a seriály</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Použít styl titulků operačního systému místo stylu Silo.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Použít styl titulků operačního systému místo stylu Grainwave.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Použít nastavení titulků zařízení</string>
     <string name="settingsManifest_ui_app_language_description">Jazyk nabídek, tlačítek a zpráv aplikace. Nezávisí na jazyce zvuku, titulků a metadat.</string>
     <string name="settingsManifest_ui_app_language_label">Jazyk aplikace</string>
@@ -3471,7 +3471,7 @@
     <string name="settingsManifest_ui_text_weight_label">Tloušťka písma</string>
     <string name="settingsManifest_ui_text_weight_option_default">Výchozí</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Tučnější</string>
-    <string name="settingsManifest_ui_theme_description">Barevný motiv rozhraní Silo.</string>
+    <string name="settingsManifest_ui_theme_description">Barevný motiv rozhraní Grainwave.</string>
     <string name="settingsManifest_ui_theme_label">Motiv</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3530,7 +3530,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">Krok %1$s: %2$s</string>
     <string name="setup_step_finish">Dokončete nastavení v telefonu</string>
-    <string name="setup_step_open">Otevřete Silo v telefonu</string>
+    <string name="setup_step_open">Otevřete Grainwave v telefonu</string>
     <string name="shell_card_boxSet">Filmová série</string>
     <string name="shell_card_markFailedRetry">Zkuste to znovu.</string>
     <string name="shell_card_markUnwatchedFailed">Nepodařilo se označit jako nezhlédnuté. %1$s</string>
@@ -3559,12 +3559,12 @@
     <string name="shell_membership_checkStatus">Zkontrolovat stav</string>
     <string name="shell_membership_legacy_dismiss">Zavřít oznámení</string>
     <string name="shell_membership_legacy_message">Dříve neodeslané změny oblíbených byly zachovány. Než provedete novou volbu, zkontrolujte aktuální oblíbené.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Silo nemohlo se serverem ověřit přidání tohoto titulu do oblíbených, proto není zobrazen jako uložený.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo nemohlo se serverem ověřit přidání tohoto titulu do seznamu ke zhlédnutí, proto není zobrazen jako uložený.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave nemohlo se serverem ověřit přidání tohoto titulu do oblíbených, proto není zobrazen jako uložený.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave nemohlo se serverem ověřit přidání tohoto titulu do seznamu ke zhlédnutí, proto není zobrazen jako uložený.</string>
     <string name="shell_membership_notConfirmed_checkLater">Po připojení zkontrolujte stav změny.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo nemohlo se serverem ověřit odebrání tohoto titulu z oblíbených, proto není zobrazeno jako uložené.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo nemohlo se serverem ověřit odebrání tohoto titulu ze seznamu ke zhlédnutí, proto není zobrazeno jako uložené.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave nemohlo se serverem ověřit odebrání tohoto titulu z oblíbených, proto není zobrazeno jako uložené.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave nemohlo se serverem ověřit odebrání tohoto titulu ze seznamu ke zhlédnutí, proto není zobrazeno jako uložené.</string>
     <string name="shell_membership_notConfirmed_retryLater">Zkuste to za chvíli znovu.</string>
     <string name="shell_membership_notConfirmed_title">Změna nebyla potvrzena</string>
     <string name="shell_membership_notSaved_addFavorite">Stav na serveru neodpovídá vaší změně, proto přidání tohoto titulu do oblíbených nebylo uloženo. Pokud o ně stále stojíte, vyberte znovu.</string>
@@ -3840,7 +3840,7 @@
     <string name="tvPairing_workingDetail">Získávání přihlašovacího kódu pro tuto televizi.</string>
     <string name="tvPairing_workingTitle">Přihlašování\nk serveru %1$s</string>
     <string name="tvPairing_workingTitleAccount">Přihlašování účtu %1$s\nna serveru %2$s</string>
-    <string name="tvSetup_phoneDetail">Otevřete Silo v telefonu nebo tabletu ve stejné síti Wi‑Fi. Přijměte kartu nastavení a Silo bezpečně přenese server i účet.</string>
+    <string name="tvSetup_phoneDetail">Otevřete Grainwave v telefonu nebo tabletu ve stejné síti Wi‑Fi. Přijměte kartu nastavení a Grainwave bezpečně přenese server i účet.</string>
     <string name="tvSetup_phoneLooking">Hledání telefonu nebo tabletu…</string>
     <string name="tvSetup_phonePill">DOPORUČENO · POUŽIJTE TELEFON</string>
     <string name="tvSetup_subtitle">Použijte telefon nebo tablet, nebo zadejte adresu serveru dálkovým ovladačem.</string>
@@ -3876,7 +3876,7 @@
     <string name="tvSignIn_form_hidePassword">Skrýt heslo</string>
     <string name="tvSignIn_form_passwordPlaceholder">Heslo</string>
     <string name="tvSignIn_form_phoneCard">Vyberte „Použít raději telefon“, naskenujte kód a schvalte přihlášení v telefonu. Ovladačem nemusíte nic psát.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Jste v telefonu přihlášeni do Silo? Otevřete aplikaci ve stejné síti Wi‑Fi a přihlásí tuto televizi za vás.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Jste v telefonu přihlášeni do Grainwave? Otevřete aplikaci ve stejné síti Wi‑Fi a přihlásí tuto televizi za vás.</string>
     <string name="tvSignIn_form_providerHint">Pokud se přihlašujete přes %1$s, použijte raději telefon.</string>
     <string name="tvSignIn_form_showPassword">Zobrazit heslo</string>
     <string name="tvSignIn_form_submit">Přihlásit se</string>
@@ -3886,7 +3886,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Uživatelské jméno</string>
     <string name="tvSignIn_lead">Naskenujte kód fotoaparátem telefonu nebo přejděte na %1$s a zadejte ho. Schvalte přihlášení v telefonu a tato televize se přihlásí sama.</string>
     <string name="tvSignIn_leadNoPage">Naskenujte kód fotoaparátem telefonu nebo přejděte na stránku /activate vašeho serveru a zadejte ho. Schvalte přihlášení v telefonu a tato televize se přihlásí sama.</string>
-    <string name="tvSignIn_nearbyHint">Máte Silo v telefonu? Otevřete ho ve stejné síti Wi‑Fi a přihlaste tuto televizi.</string>
+    <string name="tvSignIn_nearbyHint">Máte Grainwave v telefonu? Otevřete ho ve stejné síti Wi‑Fi a přihlaste tuto televizi.</string>
     <string name="tvSignIn_network_continueAs">Pokračovat jako %1$s</string>
     <string name="tvSignIn_network_continueWith">Pokračovat přes %1$s</string>
     <string name="tvSignIn_network_noCodeBody">Tato televize se k serveru %1$s připojuje přes poskytovatele %2$s, který ví, komu patří.</string>
@@ -3898,7 +3898,7 @@
     <string name="tvSignIn_providerFallback">poskytovatele přihlášení</string>
     <string name="tvSignIn_qrDescription">Přihlašovací QR kód. Nebo přejděte na %1$s lomítko activate a zadejte %2$s.</string>
     <string name="tvSignIn_server_httpsNote">Zabezpečené HTTPS se vyzkouší automaticky.</string>
-    <string name="tvSignIn_server_phoneCard">Otevřete Silo na telefonu nebo tabletu ve stejné síti Wi‑Fi a klepněte na Nastavit. Dokončí to za vás.</string>
+    <string name="tvSignIn_server_phoneCard">Otevřete Grainwave na telefonu nebo tabletu ve stejné síti Wi‑Fi a klepněte na Nastavit. Dokončí to za vás.</string>
     <string name="tvSignIn_server_unreachableWithReason">Server se nepodařilo kontaktovat: %1$s</string>
     <string name="tvSignIn_sessionExpired">Došlo k odhlášení ze serveru %1$s. Přihlaste se znovu.</string>
     <string name="tvSignIn_setup_cardBody">Spravuje server. Další účty přidáte později ve webové administraci.</string>
@@ -3907,7 +3907,7 @@
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Vzdálené přehrávání se nepodařilo ukončit. Zkuste se odhlásit znovu.</string>
     <string name="tvSignIn_signOut_sessionChanged">Aktivní relace se změnila. Zkuste se odhlásit znovu.</string>
     <string name="tvSignIn_signup_body">Připojte se k tomuto serveru Silo pomocí pozvánky.</string>
-    <string name="tvSignIn_signup_phoneCard">Už máte účet? Otevřete Silo na telefonu nebo tabletu ve stejné síti Wi‑Fi a přihlásí tuto televizi za vás.</string>
+    <string name="tvSignIn_signup_phoneCard">Už máte účet? Otevřete Grainwave na telefonu nebo tabletu ve stejné síti Wi‑Fi a přihlásí tuto televizi za vás.</string>
     <string name="tvSignIn_signup_signInInstead">Raději se přihlásit</string>
     <string name="tvSignIn_status_couldntFinish">Přihlášení na této televizi se nepodařilo dokončit.</string>
     <string name="tvSignIn_status_denied">Přihlášení bylo zamítnuto.</string>

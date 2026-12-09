@@ -16,8 +16,10 @@ fun visibleTvRoots(
     /** tvOS navPrefs.showAudiobooks parity: the Audiobooks tab is opt-in
      *  (hidden by default) even when an audiobook library exists. */
     showAudiobooks: Boolean = false,
+    liveTvEnabled: Boolean = false, // GRAINWAVE-SEAM: live tv
 ): List<TvRootDestination> = buildList {
     add(TvRootDestination.Home)
+    if (liveTvEnabled) add(TvRootDestination.LiveTv) // GRAINWAVE-SEAM: live tv
     TvLibraryTabType.entries
         .filter { type -> libraries.any { type.matches(it) } }
         .filter { type -> type != TvLibraryTabType.Audiobooks || showAudiobooks }

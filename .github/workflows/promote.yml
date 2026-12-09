@@ -4,7 +4,7 @@ name: Promote
 # build from the Google Play beta track to production as a draft, and drafts
 # the GitHub release vX.Y.Z on the same commit with the same APKs. A
 # maintainer then sends the Play draft for review, and publishes the GitHub
-# release once Play approves it (published.yml takes it from there).
+# release once Play approves it.
 # See docs/releasing.md.
 
 on:
@@ -31,12 +31,18 @@ jobs:
   promote:
     name: Promote ${{ inputs.tag }}
     runs-on: ubuntu-latest
+    environment: play-release
     permissions:
       contents: write # draft the release
     env:
       GH_TOKEN: ${{ github.token }}
       BETA_TAG: ${{ inputs.tag }}
     steps:
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Promotions must be run from main."
+          exit 1
       - name: Check out sources
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -109,15 +115,15 @@ jobs:
         run: |
           gh release download "${BETA_TAG}" --dir apks --pattern '*.apk'
           {
-            echo "Silo Android ${VERSION}, build ${BUILD}: the tester build ${BETA_TAG}, on Google Play."
+            echo "Grainwave ${VERSION}, build ${BUILD}: the tester build ${BETA_TAG}, on Google Play."
             echo
             cat notes.md
             echo
             echo "### Install"
             echo
-            echo "Get the app on Google Play, or install the APK with Downloader by AFTVnews: code 1141108 for phones and tablets, 2249835 for Android TV."
-            echo "To download an APK yourself: \`silo-android-${VERSION}-${BUILD}.apk\` for phones and tablets, \`silo-android-tv-${VERSION}-${BUILD}.apk\` for Android TV."
+            echo "Get the app on Google Play, or install an APK from the release assets below:"
+            echo "\`grainwave-${VERSION}-${BUILD}.apk\` for phones and tablets, \`grainwave-tv-${VERSION}-${BUILD}.apk\` for Android TV."
           } > body.md
           gh release create "${RELEASE_TAG}" --draft --target "${COMMIT}" \
-            --title "Silo Android ${VERSION}" --notes-file body.md apks/*.apk
+            --title "Grainwave ${VERSION}" --notes-file body.md apks/*.apk
           echo "Drafted ${RELEASE_TAG}. Next: send the Play production draft for review, then publish this release once Play approves it." >> "${GITHUB_STEP_SUMMARY}"

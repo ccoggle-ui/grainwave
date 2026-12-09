@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- TV guide header and preview pane. Names are `livetv_guide_`-prefixed like the rest of this module. -->
+    <string name="livetv_guide_no_programme">No programme information</string>
+    <string name="livetv_guide_no_description">No description</string>
+    <string name="livetv_guide_time_range">%1$s – %2$s</string>
+    <string name="livetv_guide_preview_low_memory">Preview is off on this device</string>
+</resources>

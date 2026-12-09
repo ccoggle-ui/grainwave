@@ -1,0 +1,919 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+@file:OptIn(UnstableApi::class)
+
+package app.grainwave.livetv.player
+
+import android.content.Context
+import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException
+import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.source.BehindLiveWindowException
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import app.grainwave.livetv.api.GatewayResult
+import app.grainwave.livetv.api.LiveTvApi
+import app.grainwave.livetv.api.LiveTvJson
+import app.grainwave.livetv.api.StreamRelayErrorDto
+import java.io.EOFException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import okhttp3.Call
+
+/** Elapsed time in milliseconds; the only clock the retry window reads. */
+interface LiveClock {
+    fun elapsedMs(): Long
+
+    /** Wall-clock UTC epoch millis for token expiry checks; defaults to [elapsedMs] in fakes. */
+    fun wallMs(): Long = elapsedMs()
+}
+
+/** The monotonic device clock, which is what logcat's perf markers print. */
+object SystemLiveClock : LiveClock {
+    override fun elapsedMs(): Long = SystemClock.elapsedRealtime()
+
+    override fun wallMs(): Long = System.currentTimeMillis()
+}
+
+/**
+ * The wait between retries.
+ *
+ * Injected so the controller's state machine runs in a test without a single real
+ * sleep, and so a screen can shorten the backoff if it ever wants to.
+ */
+interface LiveDelay {
+    suspend fun await(ms: Long)
+}
+
+/** Real time: a coroutine suspension of [ms]. */
+object SystemLiveDelay : LiveDelay {
+    override suspend fun await(ms: Long) {
+        if (ms > 0L) delay(ms)
+    }
+}
+
+/** One signed stream URL request, reduced to what the controller needs. */
+sealed interface LiveStreamIssue {
+    /** The gateway signed a URL. It is a credential: never log it. */
+    data class Issued(
+        val url: String,
+    ) : LiveStreamIssue
+
+    /** The gateway refused to issue a URL; [code] is its problem code. */
+    data class Rejected(
+        val status: Int,
+        val code: String,
+    ) : LiveStreamIssue
+
+    /** The request never produced an answer (offline, timeout, gateway gone). */
+    data object TransportFailed : LiveStreamIssue
+}
+
+/** The one gateway call the controller makes, abstracted so tests need no HTTP. */
+interface LiveStreamSource {
+    suspend fun issue(channelId: Int): LiveStreamIssue
+}
+
+/** Issues signed stream URLs through [LiveTvApi.stream] with the caller's Silo session. */
+class LiveTvStreamSource(
+    private val api: LiveTvApi,
+) : LiveStreamSource {
+    override suspend fun issue(channelId: Int): LiveStreamIssue =
+        when (val result = api.stream(channelId)) {
+            is GatewayResult.Success -> LiveStreamIssue.Issued(result.data.url)
+            is GatewayResult.Problem -> LiveStreamIssue.Rejected(result.status, result.code)
+            is GatewayResult.NetworkError -> LiveStreamIssue.TransportFailed
+            GatewayResult.NotModified -> LiveStreamIssue.TransportFailed
+        }
+}
+
+/**
+ * The track constraints one engine applies without re-preparing its stream.
+ *
+ * A null dimension means "no cap". Multi-view uses both members of [Companion]: the
+ * focused tile is [FULLSCREEN] and every other tile is [MULTI_VIEW_TILE], which keeps
+ * the extra video decoders on the cheaper 720p renditions and leaves audio to the one
+ * tile the viewer is watching.
+ */
+data class LiveTrackProfile(
+    val maxVideoWidth: Int?,
+    val maxVideoHeight: Int?,
+    val audioEnabled: Boolean,
+) {
+    companion object {
+        /** No resolution cap and audio on: the fullscreen player and the focused tile. */
+        val FULLSCREEN: LiveTrackProfile =
+            LiveTrackProfile(maxVideoWidth = null, maxVideoHeight = null, audioEnabled = true)
+
+        /** 1280x720 at most and audio off: every unfocused multi-view tile. */
+        val MULTI_VIEW_TILE: LiveTrackProfile =
+            LiveTrackProfile(maxVideoWidth = 1280, maxVideoHeight = 720, audioEnabled = false)
+    }
+}
+
+/**
+ * The player the controller drives, reduced to the calls a live channel needs.
+ *
+ * A separate abstraction from Silo's VOD player on purpose: [player] is a
+ * `PlayerView`/`PlayerSurface` target and nothing else, so no live code path can
+ * reach `SiloPlayerFactory`, `PlaybackSessionManager` or `SiloPlaybackService`.
+ *
+ * [setTrackProfile] and [setDecoderFailureListener] are the multi-view seams. Both
+ * default to a no-op, so the fullscreen controller (which never sets either) and every
+ * existing fake keep their behaviour.
+ */
+interface LivePlayerEngine {
+    /** The Media3 player for `PlayerView`, or null in a fake. */
+    val player: Player?
+
+    /** Discards the failed item, attaches [url] as MPEG-TS and prepares. */
+    fun prepare(url: String)
+
+    /**
+     * Discards the current item and prepares a seekable recording at [url]: HLS when [hls], otherwise a
+     * progressive file the player probes. Engines without a recording path prepare it like a live URL.
+     */
+    fun prepareRecording(url: String, hls: Boolean) = prepare(url)
+
+    /**
+     * Swaps the recording's media item to a refreshed [url] at [positionMs] while preserving [playWhenReady].
+     * Engines without a recording path fall back to [prepareRecording].
+     */
+    fun replaceRecording(
+        url: String,
+        hls: Boolean,
+        positionMs: Long,
+        playWhenReady: Boolean,
+    ) = prepareRecording(url, hls)
+
+    fun play()
+
+    fun stop()
+
+    fun clearMediaItems()
+
+    fun release()
+
+    fun addListener(listener: Listener)
+
+    fun removeListener(listener: Listener)
+
+    /**
+     * Re-selects tracks from [profile] without touching the media item or the network,
+     * so a multi-view focus change costs no re-tune. Engines that cannot honour a
+     * profile ignore it.
+     */
+    fun setTrackProfile(profile: LiveTrackProfile) = Unit
+
+    /**
+     * Routes a missing video decoder to [listener] instead of [Listener.onError].
+     *
+     * A multi-view tile retires itself on that signal (its neighbours keep playing);
+     * while no listener is set, the failure takes the ordinary error path and lands in
+     * `LiveRetryPolicy` like any other failure.
+     */
+    fun setDecoderFailureListener(listener: (() -> Unit)?) = Unit
+
+    /** Player events, already classified into the policy's vocabulary. */
+    interface Listener {
+        fun onPlaying()
+
+        fun onRebuffering()
+
+        fun onEnded()
+
+        fun onError(failure: LiveFailure)
+    }
+}
+
+/**
+ * One ExoPlayer configured for live MPEG-TS over the gateway's HTTP relay.
+ *
+ * The tuning decisions, in the order they matter:
+ * - A 15 s minimum buffer keeps a tunnel hiccup from emptying the buffer, 30 s caps
+ *   memory on a 1 GB TV stick, and [startBufferMs] (the `start_buffer_preset`
+ *   preference, 1.5 s by default) plus a 2.5 s rebuffer threshold decide how soon
+ *   playback starts after a zap.
+ * - `FLAG_ALLOW_NON_IDR_KEYFRAMES` plus `FLAG_DETECT_ACCESS_UNITS` let the TS
+ *   extractor start on Dispatcharr's non-IDR cut points instead of waiting for a
+ *   well-formed keyframe that a hard-cut stream never delivers.
+ * - The 10 s read timeout is the source's own: a live stream that stops delivering
+ *   bytes must fail into [LiveRetryPolicy], not hang until the socket gives up.
+ * - `setHandleAudioBecomingNoisy` and network wake mode match a phone in a pocket and
+ *   a TV that must not sleep mid-match.
+ */
+@UnstableApi
+class ExoLivePlayerEngine(
+    context: Context,
+    callFactory: Call.Factory,
+    startBufferMs: Int = LiveStartBufferPreset.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+) : LivePlayerEngine {
+    private val appContext: Context = context.applicationContext
+
+    private val dataSourceFactory: HttpDataSource.Factory = OkHttpDataSource.Factory(callFactory)
+
+    private val extractorsFactory: DefaultExtractorsFactory =
+        DefaultExtractorsFactory()
+            .setTsExtractorFlags(
+                DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                    DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
+            )
+
+    private val renderersFactory: DefaultRenderersFactory =
+        DefaultRenderersFactory(appContext)
+            .setEnableDecoderFallback(true)
+            .setMediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+                val infos =
+                    MediaCodecSelector.DEFAULT.getDecoderInfos(
+                        mimeType,
+                        requiresSecureDecoder,
+                        requiresTunnelingDecoder,
+                    )
+                deprioritizeGoldfishDecoders(infos) { it.name }
+            }
+
+    private val exoPlayer: ExoPlayer =
+        ExoPlayer.Builder(appContext, renderersFactory)
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(
+                        /* minBufferMs = */ 15_000,
+                        /* maxBufferMs = */ 30_000,
+                        /* bufferForPlaybackMs = */ startBufferMs,
+                        /* bufferForPlaybackAfterRebufferMs = */ 2_500,
+                    )
+                    .build(),
+            )
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(appContext, extractorsFactory)
+                    .setDataSourceFactory(dataSourceFactory),
+            )
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+
+    private var listener: LivePlayerEngine.Listener? = null
+    private var lastPlaybackState: Int = Player.STATE_IDLE
+    private var playerListener: Player.Listener? = null
+    private var decoderFailureListener: (() -> Unit)? = null
+
+    override val player: Player
+        get() = exoPlayer
+
+    override fun prepare(url: String) {
+        // A live channel never resumes: the old item is a dead URL, so it goes before
+        // the new one is attached (the LiveStreamCloser lesson, without the Jellyfin
+        // close API: stopping the read is what releases the upstream slot).
+        exoPlayer.stop()
+        exoPlayer.clearMediaItems()
+        exoPlayer.setMediaItem(
+            MediaItem.Builder()
+                .setUri(Uri.parse(url))
+                .setMimeType(MimeTypes.VIDEO_MP2T)
+                .build(),
+        )
+        exoPlayer.prepare()
+    }
+
+    override fun prepareRecording(url: String, hls: Boolean) {
+        exoPlayer.stop()
+        exoPlayer.clearMediaItems()
+        val item = MediaItem.Builder()
+            .setUri(Uri.parse(url))
+            .apply { if (hls) setMimeType(MimeTypes.APPLICATION_M3U8) }
+            .build()
+        exoPlayer.setMediaItem(item)
+        exoPlayer.prepare()
+    }
+
+    override fun replaceRecording(
+        url: String,
+        hls: Boolean,
+        positionMs: Long,
+        playWhenReady: Boolean,
+    ) {
+        val item = MediaItem.Builder()
+            .setUri(Uri.parse(url))
+            .apply { if (hls) setMimeType(MimeTypes.APPLICATION_M3U8) }
+            .build()
+        exoPlayer.playWhenReady = playWhenReady
+        exoPlayer.setMediaItem(item, positionMs.coerceAtLeast(0L))
+        exoPlayer.prepare()
+    }
+
+    override fun play() {
+        exoPlayer.play()
+    }
+
+    override fun stop() {
+        exoPlayer.stop()
+    }
+
+    override fun clearMediaItems() {
+        exoPlayer.clearMediaItems()
+    }
+
+    override fun release() {
+        playerListener?.let { exoPlayer.removeListener(it) }
+        playerListener = null
+        listener = null
+        decoderFailureListener = null
+        exoPlayer.release()
+    }
+
+    override fun addListener(listener: LivePlayerEngine.Listener) {
+        this.listener = listener
+        val playerListener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) listener.onPlaying()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                Log.i(TAG, "live player state=${playbackStateName(playbackState)} playWhenReady=${exoPlayer.playWhenReady}")
+                val wasReady = lastPlaybackState == Player.STATE_READY
+                lastPlaybackState = playbackState
+                when {
+                    playbackState == Player.STATE_BUFFERING && wasReady -> listener.onRebuffering()
+                    playbackState == Player.STATE_ENDED -> listener.onEnded()
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                Log.w(TAG, "live player error=${error.errorCodeName}")
+                val onDecoderFailure = decoderFailureListener
+                if (onDecoderFailure != null && isDecoderUnavailable(error.errorCode, error.cause)) {
+                    // A multi-view tile has no decoder to spare: report it and leave the
+                    // retiring (release, UI state) to whoever asked for the signal.
+                    Log.w(TAG, "live player has no decoder; reporting the decoder failure")
+                    onDecoderFailure.invoke()
+                    return
+                }
+                listener.onError(classify(error))
+            }
+        }
+        this.playerListener = playerListener
+        exoPlayer.addListener(playerListener)
+    }
+
+    override fun removeListener(listener: LivePlayerEngine.Listener) {
+        if (this.listener === listener) this.listener = null
+        playerListener?.let { exoPlayer.removeListener(it) }
+        playerListener = null
+    }
+
+    /**
+     * Applies [profile] to the player's track selection. Re-selection is immediate, but
+     * the media item and the upstream connection are untouched: a tile that loses focus
+     * keeps its buffer and only drops audio and the larger renditions.
+     *
+     * `DefaultTrackSelector` keeps its own parameters in this object, including
+     * `exceedVideoConstraintsIfNecessary`, which defaults to true: a live MPEG-TS stream
+     * with a single 1080p rendition is still selected rather than left blank, and the cap
+     * only bites where the stream offers a cheaper rendition.
+     */
+    override fun setTrackProfile(profile: LiveTrackProfile) {
+        val builder = exoPlayer.trackSelectionParameters.buildUpon()
+        if (profile.maxVideoWidth != null && profile.maxVideoHeight != null) {
+            builder.setMaxVideoSize(profile.maxVideoWidth, profile.maxVideoHeight)
+        } else {
+            builder.clearVideoSizeConstraints()
+        }
+        builder.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !profile.audioEnabled)
+        exoPlayer.trackSelectionParameters = builder.build()
+    }
+
+    override fun setDecoderFailureListener(listener: (() -> Unit)?) {
+        decoderFailureListener = listener
+    }
+
+    /**
+     * Maps a Media3 failure to the policy's vocabulary, pulling `Retry-After` and the
+     * relay's reason code out of an `InvalidResponseCodeException` when present.
+     */
+    private fun classify(error: PlaybackException): LiveFailure {
+        var cause: Throwable? = error.cause
+        var depth = 0
+        while (cause != null && depth < MAX_CAUSE_DEPTH) {
+            when (cause) {
+                is BehindLiveWindowException -> return LiveFailure(LiveFailureKind.BEHIND_LIVE_WINDOW)
+                is HttpDataSource.InvalidResponseCodeException -> {
+                    return LiveRetryPolicy.failureForStreamStatus(
+                        status = cause.responseCode,
+                        retryAfterMs = LiveRetryPolicy.retryAfterMs(headerValue(cause.headerFields, RETRY_AFTER)),
+                        reason = relayReason(cause),
+                    )
+                }
+            }
+            cause = cause.cause
+            depth++
+        }
+        if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+            return LiveFailure(LiveFailureKind.BEHIND_LIVE_WINDOW)
+        }
+        // Media3 has no end-of-stream error code. An upstream hard cut reaches the player
+        // either as `ERROR_CODE_IO_UNSPECIFIED` (an IO error it could not identify) or as
+        // `ERROR_CODE_IO_NETWORK_CONNECTION_FAILED` ("the server unexpectedly closes the
+        // connection"), both of them wrapping the socket's `EOFException`. The retry table
+        // treats IO and EOF the same way, but the cause chain is what tells them apart.
+        return LiveFailure(if (isEndOfStream(error.cause)) LiveFailureKind.EOF else LiveFailureKind.IO)
+    }
+
+    /** True when [cause] or any cause it wraps is an [EOFException]. */
+    private fun isEndOfStream(cause: Throwable?): Boolean {
+        var current = cause
+        var depth = 0
+        while (current != null && depth < MAX_CAUSE_DEPTH) {
+            if (current is EOFException) return true
+            current = current.cause
+            depth++
+        }
+        return false
+    }
+
+    /** Reads a header case-insensitively; HTTP header names are not case-sensitive. */
+    private fun headerValue(
+        headers: Map<String, List<String>>?,
+        name: String,
+    ): String? {
+        val entries = headers ?: return null
+        for ((key, values) in entries) {
+            if (key.equals(name, ignoreCase = true)) return values.firstOrNull()
+        }
+        return null
+    }
+
+    /** The relay's stable reason code (`user_limit_reached`, ...) from a 429/503 body. */
+    private fun relayReason(exception: HttpDataSource.InvalidResponseCodeException): String {
+        val body = exception.responseBody ?: return ""
+        return runCatching {
+            LiveTvJson.decodeFromString(StreamRelayErrorDto.serializer(), String(body, Charsets.UTF_8)).reason
+        }.getOrDefault("")
+    }
+
+    private companion object {
+        const val TAG: String = "GrainwaveLive"
+        const val RETRY_AFTER: String = "Retry-After"
+        const val MAX_CAUSE_DEPTH: Int = 4
+
+        fun playbackStateName(state: Int): String =
+            when (state) {
+                Player.STATE_IDLE -> "IDLE"
+                Player.STATE_BUFFERING -> "BUFFERING"
+                Player.STATE_READY -> "READY"
+                Player.STATE_ENDED -> "ENDED"
+                else -> "UNKNOWN($state)"
+            }
+    }
+}
+
+/**
+ * True when [errorCode] or the [cause] chain says the device could not give this stream
+ * a video decoder.
+ *
+ * The code half covers the failures Media3 raises without a codec exception
+ * (`ERROR_CODE_DECODER_INIT_FAILED` for a codec that would not initialize,
+ * `ERROR_CODE_DECODER_QUERY_FAILED` for one it could not even query, and the two
+ * "the format exceeds what this device decodes" codes). The cause half covers a codec
+ * that started and then died: `MediaCodecVideoDecoderException` is a
+ * [MediaCodecDecoderException], and [MediaCodecRenderer.DecoderInitializationException] is what an
+ * initialization failure wraps. Both mean the device ran out of decoders rather than the
+ * stream failing, which is what lets one multi-view tile retire while its neighbours play.
+ */
+internal fun isDecoderUnavailable(
+    errorCode: Int,
+    cause: Throwable?,
+): Boolean {
+    if (errorCode in DECODER_ERROR_CODES) return true
+    var current = cause
+    var depth = 0
+    while (current != null && depth < DECODER_CAUSE_DEPTH) {
+        if (current is MediaCodecRenderer.DecoderInitializationException || current is MediaCodecDecoderException) return true
+        current = current.cause
+        depth++
+    }
+    return false
+}
+
+private val DECODER_ERROR_CODES: Set<Int> =
+    setOf(
+        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+        PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+    )
+
+private const val DECODER_CAUSE_DEPTH: Int = 4
+
+/**
+ * Moves Android emulator goldfish decoders (`c2.goldfish.*`) behind all other candidates
+ * so live MPEG-TS playback uses the platform software decoder (`c2.android.*`) on emulators
+ * instead of the goldfish host AVC decoder, which stalls without producing frames on live
+ * MPEG-TS H.264 streams. Real hardware devices have no `c2.goldfish.*` codecs, so their
+ * decoder order is unchanged.
+ */
+internal fun <T> deprioritizeGoldfishDecoders(
+    decoders: List<T>,
+    nameOf: (T) -> String,
+): List<T> {
+    val (goldfish, others) = decoders.partition { nameOf(it).startsWith("c2.goldfish.", ignoreCase = true) }
+    return if (goldfish.isEmpty() || others.isEmpty()) decoders else others + goldfish
+}
+
+/**
+ * Owns the one ExoPlayer that plays Live TV, and the retry state machine over it.
+ *
+ * The controller is deliberately separate from Silo's VOD player: it builds its own
+ * engine, never touches `SiloPlayerFactory`/`PlaybackSessionManager`, and hands the UI
+ * nothing but [player] for a `PlayerView` and [state] for the overlays.
+ *
+ * Lifecycle, for the screens that consume it:
+ * - [tune] stops the current item and clears the playlist *before* the new URL is
+ *   attached, so a zap never leaves two upstream connections open (each one counts
+ *   against the account's stream limit).
+ * - [stop] returns to [LiveState.Idle] and cancels any pending retry.
+ * - [release] stops, detaches the listener and releases the ExoPlayer. A released
+ *   controller is dead; the Koin definition is a `factory`, so a screen gets a new one.
+ * - [state] is the single source of truth for the overlays: `Tuning`, `Playing`,
+ *   `Retrying(n)` and `Error(kind)`.
+ *
+ * Every asynchronous step is generation-guarded: a retry scheduled for the previous
+ * channel can never re-prepare after a newer [tune] or a [stop], because its generation
+ * no longer matches.
+ *
+ * All methods are main-thread calls, as Media3 requires.
+ */
+class LivePlayerController(
+    private val streamSource: LiveStreamSource,
+    private val engine: LivePlayerEngine,
+    private val scope: CoroutineScope,
+    private val policy: LiveRetryPolicy = LiveRetryPolicy(),
+    private val clock: LiveClock = SystemLiveClock,
+    private val delay: LiveDelay = SystemLiveDelay,
+    private val perf: LivePerf = LivePerf,
+) {
+    private val _state = MutableStateFlow<LiveState>(LiveState.Idle)
+
+    /** The current state, for the guide/preview banner and the error overlays. */
+    val state: StateFlow<LiveState> = _state.asStateFlow()
+
+    /** The Media3 player to attach to a `PlayerView`/`PlayerSurface`, or null once released. */
+    val player: Player?
+        get() = if (released) null else engine.player
+
+    private var generation: Long = 0L
+    private var tuneJob: Job? = null
+    private var retryJob: Job? = null
+    private var history: LiveRetryHistory = LiveRetryHistory()
+    private var current: LiveChannel? = null
+    private var lastUrl: String? = null
+    private var released: Boolean = false
+
+    private val _recording = MutableStateFlow<RecordingPlayback?>(null)
+
+    /** The recording on the player, or null in live mode. See [RecordingPlayback]. */
+    val recording: StateFlow<RecordingPlayback?> = _recording.asStateFlow()
+
+    /** True from [playRecording] until the next [tune] or [stop]; live events are ignored while it holds. */
+    private var recordingMode: Boolean = false
+    private var recordingRefresh: (suspend () -> RecordingPlayTarget?)? = null
+    private var recordingRefreshJob: Job? = null
+    private var recordingRefreshFailures: Int = 0
+    private var recordingAuthAttempts: Int = 0
+
+    private val listener: LivePlayerEngine.Listener =
+        object : LivePlayerEngine.Listener {
+            override fun onPlaying() {
+                if (recordingMode) {
+                    recordingRefreshFailures = 0
+                    recordingAuthAttempts = 0
+                    return
+                }
+                val channel = current ?: return
+                // Playback resumed: the URL and the backend are healthy again, so the
+                // whole budget is available for the next outage.
+                history = LiveRetryHistory()
+                if (_state.value is LiveState.Playing) return
+                perf.mark(LivePerf.FIRST_FRAME, channel.id)
+                _state.value = LiveState.Playing(channel)
+            }
+
+            override fun onRebuffering() {
+                val channel = current ?: return
+                if (_state.value is LiveState.Playing) perf.mark(LivePerf.REBUFFER, channel.id)
+            }
+
+            override fun onEnded() {
+                if (recordingMode) {
+                    recordingRefreshJob?.cancel()
+                    recordingRefreshJob = null
+                    markRecording { it.copy(ended = true) }
+                    return
+                }
+                handleFailure(generation, LiveFailure(LiveFailureKind.EOF))
+            }
+
+            override fun onError(failure: LiveFailure) {
+                if (recordingMode) {
+                    val isAuthFailure =
+                        failure.kind == LiveFailureKind.UNAUTHORIZED || failure.kind == LiveFailureKind.FORBIDDEN
+                    if (isAuthFailure && recordingRefresh != null && recordingAuthAttempts < MAX_RECORDING_REFRESH_FAILURES) {
+                        recordingAuthAttempts++
+                        triggerRecordingRefresh(generation)
+                    } else {
+                        recordingRefreshJob?.cancel()
+                        recordingRefreshJob = null
+                        markRecording { it.copy(failed = true) }
+                    }
+                    return
+                }
+                handleFailure(generation, failure)
+            }
+        }
+
+    init {
+        engine.addListener(listener)
+    }
+
+    /** Tunes [channelId] without a display name; see the [LiveChannel] overload. */
+    fun tune(channelId: Int) {
+        tune(LiveChannel(channelId))
+    }
+
+    /** Tunes [channel], stopping the previous channel first. */
+    fun tune(channel: LiveChannel) {
+        if (released) return
+        val expected = beginSession(channel)
+        _state.value = LiveState.Tuning(channel)
+        perf.mark(LivePerf.TUNE_START, channel.id)
+        tuneJob =
+            scope.launch {
+                issueAndPrepare(channel, expected)
+            }
+    }
+
+    /** Stops playback, cancels any pending retry and returns to [LiveState.Idle]. */
+    fun stop() {
+        generation++
+        tuneJob?.cancel()
+        tuneJob = null
+        retryJob?.cancel()
+        retryJob = null
+        current = null
+        history = LiveRetryHistory()
+        lastUrl = null
+        engine.stop()
+        engine.clearMediaItems()
+        leaveRecordingMode()
+        _state.value = LiveState.Idle
+    }
+
+    /**
+     * Plays the recording at [url], the signed relay URL from the DVR play route, as a seekable item.
+     *
+     * The live state stays [LiveState.Idle] and [recording] carries the title. The old stream is closed
+     * first, as [tune] does. [tune] or [stop] leaves recording mode. When [refresh] is provided, the
+     * signed URL is refreshed proactively ~60 s before [expiresAtMs] (or 240 s if unknown) and
+     * reactively on HTTP 401/403, up to [MAX_RECORDING_REFRESH_FAILURES] consecutive failures.
+     */
+    fun playRecording(
+        title: String,
+        url: String,
+        hls: Boolean,
+        expiresAtMs: Long? = null,
+        refresh: (suspend () -> RecordingPlayTarget?)? = null,
+    ) {
+        if (released) return
+        generation++
+        tuneJob?.cancel()
+        tuneJob = null
+        retryJob?.cancel()
+        retryJob = null
+        recordingRefreshJob?.cancel()
+        recordingRefreshJob = null
+        recordingRefreshFailures = 0
+        recordingAuthAttempts = 0
+        current = null
+        history = LiveRetryHistory()
+        lastUrl = null
+        engine.stop()
+        engine.clearMediaItems()
+        recordingMode = true
+        recordingRefresh = refresh
+        _recording.value = RecordingPlayback(title = title)
+        _state.value = LiveState.Idle
+        engine.prepareRecording(url, hls)
+        engine.play()
+        if (refresh != null) {
+            scheduleProactiveRecordingRefresh(generation, expiresAtMs)
+        }
+    }
+
+    /** Moves the recording by [deltaMs], clamped to its start and, once the player knows it, its end. Ignored in live mode. */
+    fun seekBy(deltaMs: Long) {
+        if (released || !recordingMode) return
+        val player = engine.player ?: return
+        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L }
+        val target = (player.currentPosition + deltaMs).coerceAtLeast(0L)
+        player.seekTo(if (duration != null) minOf(target, duration) else target)
+    }
+
+    /** Toggles play and pause on the recording. Ignored in live mode. */
+    fun togglePlayback() {
+        if (released || !recordingMode) return
+        val player = engine.player ?: return
+        if (player.isPlaying) player.pause() else player.play()
+    }
+
+    private fun markRecording(transform: (RecordingPlayback) -> RecordingPlayback) {
+        _recording.update { it?.let(transform) }
+    }
+
+    private fun leaveRecordingMode() {
+        recordingMode = false
+        recordingRefresh = null
+        recordingRefreshJob?.cancel()
+        recordingRefreshJob = null
+        recordingRefreshFailures = 0
+        recordingAuthAttempts = 0
+        _recording.value = null
+    }
+
+    private fun scheduleProactiveRecordingRefresh(expected: Long, expiresAtMs: Long?) {
+        if (recordingRefresh == null || released || !recordingMode || expected != generation) return
+        val waitMs = recordingRefreshDelayMs(expiresAtMs, clock.wallMs())
+        recordingRefreshJob?.cancel()
+        recordingRefreshJob = scope.launch {
+            delay.await(waitMs)
+            performRecordingRefresh(expected, isReactive = false)
+        }
+    }
+
+    private fun triggerRecordingRefresh(expected: Long) {
+        if (recordingRefresh == null || released || !recordingMode || expected != generation) return
+        recordingRefreshJob?.cancel()
+        recordingRefreshJob = scope.launch {
+            performRecordingRefresh(expected, isReactive = true)
+        }
+    }
+
+    private suspend fun performRecordingRefresh(expected: Long, isReactive: Boolean) {
+        while (expected == generation && recordingMode && !released) {
+            val provider = recordingRefresh ?: return
+            val target = try {
+                provider()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                null
+            }
+            if (expected != generation || !recordingMode || released) return
+            if (target != null) {
+                recordingRefreshFailures = 0
+                if (!isReactive) recordingAuthAttempts = 0
+                val positionMs = engine.player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                val playWhenReady = engine.player?.playWhenReady ?: true
+                engine.replaceRecording(target.url, target.hls, positionMs, playWhenReady)
+                scheduleProactiveRecordingRefresh(expected, target.expiresAtMs)
+                return
+            }
+            recordingRefreshFailures++
+            if (recordingRefreshFailures >= MAX_RECORDING_REFRESH_FAILURES) {
+                recordingRefreshJob = null
+                markRecording { it.copy(failed = true) }
+                return
+            }
+            delay.await(RECORDING_REFRESH_RETRY_DELAY_MS)
+        }
+    }
+
+    /** Releases the ExoPlayer; the controller must not be reused afterwards. */
+    fun release() {
+        if (released) return
+        stop()
+        released = true
+        engine.removeListener(listener)
+        engine.release()
+    }
+
+    /**
+     * Starts a new generation for [channel]: bumps the counter (invalidating every
+     * in-flight job), drops the old retry, resets the budget and closes the old stream
+     * before any new URL exists.
+     */
+    private fun beginSession(channel: LiveChannel): Long {
+        generation++
+        tuneJob?.cancel()
+        tuneJob = null
+        retryJob?.cancel()
+        retryJob = null
+        current = channel
+        history = LiveRetryHistory()
+        lastUrl = null
+        engine.stop()
+        engine.clearMediaItems()
+        leaveRecordingMode()
+        return generation
+    }
+
+    private suspend fun issueAndPrepare(
+        channel: LiveChannel,
+        expected: Long,
+    ) {
+        if (expected != generation) return
+        when (val issue = streamSource.issue(channel.id)) {
+            is LiveStreamIssue.Issued -> {
+                if (expected != generation) return
+                lastUrl = issue.url
+                // Back to Tuning: a retry that now has a URL is preparing a stream again,
+                // not waiting out a backoff, so the overlay must stop counting.
+                _state.value = LiveState.Tuning(channel)
+                engine.prepare(issue.url)
+                engine.play()
+            }
+
+            is LiveStreamIssue.Rejected -> {
+                handleFailure(expected, LiveRetryPolicy.failureForIssuance(issue.status, issue.code))
+            }
+
+            LiveStreamIssue.TransportFailed -> {
+                handleFailure(expected, LiveFailure(LiveFailureKind.IO))
+            }
+        }
+    }
+
+    /**
+     * Applies [policy] to [failure] and either schedules the retry or surfaces the error.
+     *
+     * A stale call (its generation is gone) is dropped: that is the guarantee that a
+     * retry aimed at channel A cannot prepare after the viewer zapped to channel B.
+     */
+    private fun handleFailure(
+        expected: Long,
+        failure: LiveFailure,
+    ) {
+        if (expected != generation) return
+        val channel = current ?: return
+        when (val decision = policy.decide(failure, history, clock.elapsedMs())) {
+            is LiveRetryDecision.GiveUp -> {
+                history = LiveRetryHistory()
+                Log.w(TAG, "live playback stopped: channel=${channel.id} kind=${failure.kind}")
+                _state.value = LiveState.Error(channel, decision.error)
+            }
+
+            is LiveRetryDecision.Retry -> {
+                history = decision.history
+                engine.stop()
+                retryJob?.cancel()
+                _state.value =
+                    LiveState.Retrying(
+                        channel = channel,
+                        attempt = decision.attempt,
+                        maxAttempts = decision.maxAttempts,
+                        delayMs = decision.delayMs,
+                    )
+                retryJob =
+                    scope.launch {
+                        delay.await(decision.delayMs)
+                        if (expected != generation) return@launch
+                        if (decision.refreshUrl) {
+                            issueAndPrepare(channel, expected)
+                        } else {
+                            val url = lastUrl
+                            if (url == null) {
+                                issueAndPrepare(channel, expected)
+                            } else {
+                                _state.value = LiveState.Tuning(channel)
+                                engine.prepare(url)
+                                engine.play()
+                            }
+                        }
+                    }
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG: String = "GrainwaveLive"
+    }
+}

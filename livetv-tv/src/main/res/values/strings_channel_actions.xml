@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Long-press channel menu (todo 46). Names carry the `livetv_channel_actions_` prefix so this
+         file can never collide with another Live TV component's strings. -->
+    <string name="livetv_channel_actions_favorite_add">Add to favorites</string>
+    <string name="livetv_channel_actions_favorite_remove">Remove from favorites</string>
+    <string name="livetv_channel_actions_move">Move</string>
+    <string name="livetv_channel_actions_reminder">Set reminder</string>
+    <string name="livetv_channel_actions_record">Record</string>
+    <string name="livetv_channel_actions_multiview">Open in multi-view</string>
+    <string name="livetv_channel_actions_close">Close</string>
+    <string name="livetv_channel_actions_add_failed">Couldn\'t add that channel to your favorites. Check the connection and try again.</string>
+    <string name="livetv_channel_actions_remove_failed">Couldn\'t remove that channel from your favorites. Check the connection and try again.</string>
+</resources>

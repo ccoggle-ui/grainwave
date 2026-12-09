@@ -71,8 +71,8 @@
     <string name="accounts_remove_title">要移除 %1$s 嗎？</string>
     <string name="accounts_rename">重新命名</string>
     <string name="accounts_title">帳號</string>
-    <string name="android_settings_appLanguageFooter">這個個人檔案在所有裝置上的 Silo 選單和按鈕語言。音訊、字幕和中繼資料的語言是個別的設定項目。</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">這個個人檔案在所有裝置上的 Grainwave 選單和按鈕語言。音訊、字幕和中繼資料的語言是個別的設定項目。</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">關閉</string>
     <string name="audiobook_about_title">關於</string>
     <string name="audiobook_bookmarks_add">在此加入書籤</string>
@@ -775,10 +775,10 @@
     <string name="diagnostics_availability_storageUnavailableDetail">本機報告仍保留在此裝置上。</string>
     <string name="diagnostics_capture_cancel">取消擷取</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="other">報告包含 Silo App 版本與組建編號、Android 版本、裝置型號、當機詳細資料，以及你檢閱過的診斷記錄。假名化的安裝憑證不會連結至你自架伺服器上的帳號。報告不含使用者名稱、電子郵件、個人檔案、伺服器位址和播放工作階段 ID。報告絕不會自動傳送，最多可能保留 %1$d 天。</item>
+        <item quantity="other">報告包含 Grainwave App 版本與組建編號、Android 版本、裝置型號、當機詳細資料，以及你檢閱過的診斷記錄。假名化的安裝憑證不會連結至你自架伺服器上的帳號。報告不含使用者名稱、電子郵件、個人檔案、伺服器位址和播放工作階段 ID。報告絕不會自動傳送，最多可能保留 %1$d 天。</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="other">報告包含 Silo App 版本與組建編號、Android 版本、裝置型號、當機詳細資料，以及你檢閱過的診斷記錄。假名化的安裝憑證不會連結至你自架伺服器上的帳號。報告不含使用者名稱、電子郵件、個人檔案、伺服器位址和播放工作階段 ID。報告絕不會自動傳送，最多可能保留 %1$d 天。完整政策：%2$s</item>
+        <item quantity="other">報告包含 Grainwave App 版本與組建編號、Android 版本、裝置型號、當機詳細資料，以及你檢閱過的診斷記錄。假名化的安裝憑證不會連結至你自架伺服器上的帳號。報告不含使用者名稱、電子郵件、個人檔案、伺服器位址和播放工作階段 ID。報告絕不會自動傳送，最多可能保留 %1$d 天。完整政策：%2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">正在擷取。請重現問題，然後停止以進行檢閱。</string>
     <string name="diagnostics_capture_selfHostedFooter">當機報告的同意設定與此伺服器帳號綁定。偵錯記錄是此裝置的設定。</string>
@@ -799,7 +799,7 @@
     <string name="diagnostics_privacyPolicy_scan">用手機掃描此 QR 碼，或輸入下方網址，即可閱讀完整政策。</string>
     <string name="diagnostics_privacyPolicy_title">隱私權政策</string>
     <string name="diagnostics_prompt_dontSend">不要傳送</string>
-    <string name="diagnostics_prompt_privacyNotice">報告包含 Silo App 版本與組建編號、Android 版本、裝置型號、當機詳細資料和診斷記錄。其假名化憑證不會連結至你自架伺服器上的帳號。報告不含使用者名稱、電子郵件、個人檔案、伺服器位址和播放工作階段 ID。報告絕不會自動傳送，最多可能保留 30 天。</string>
+    <string name="diagnostics_prompt_privacyNotice">報告包含 Grainwave App 版本與組建編號、Android 版本、裝置型號、當機詳細資料和診斷記錄。其假名化憑證不會連結至你自架伺服器上的帳號。報告不含使用者名稱、電子郵件、個人檔案、伺服器位址和播放工作階段 ID。報告絕不會自動傳送，最多可能保留 30 天。</string>
     <string name="diagnostics_prompt_ready_crash">當機報告已準備就緒。請先檢閱，再決定是否傳送。</string>
     <string name="diagnostics_prompt_ready_manual">手動報告已準備就緒。請先檢閱，再決定是否傳送。</string>
     <string name="diagnostics_prompt_ready_notResponding">無回應報告已準備就緒。請先檢閱，再決定是否傳送。</string>
@@ -808,7 +808,7 @@
         <item quantity="other">%1$d 份診斷報告已準備就緒。請先檢閱，再決定是否傳送。</item>
     </plurals>
     <string name="diagnostics_prompt_review">檢閱</string>
-    <string name="diagnostics_prompt_title">Silo 發生問題</string>
+    <string name="diagnostics_prompt_title">Grainwave 發生問題</string>
     <string name="diagnostics_report_accountScoped">帳號範圍</string>
     <string name="diagnostics_report_archiveEntries">封存項目</string>
     <string name="diagnostics_report_archiveEntriesHeader">封存項目</string>
@@ -1484,7 +1484,7 @@
     <string name="notifications_age_hours">%1$d 小時</string>
     <string name="notifications_age_minutes">%1$d 分鐘</string>
     <string name="notifications_age_now">剛剛</string>
-    <string name="notifications_channel_description">Silo 私人通知提醒</string>
+    <string name="notifications_channel_description">Grainwave 私人通知提醒</string>
     <string name="notifications_channel_name">通知</string>
     <string name="notifications_error_catchUpIncomplete">未完整載入錯過的通知。請重試以繼續。</string>
     <string name="notifications_error_checkpoint">無法儲存通知載入進度。請重試以繼續。</string>
@@ -1500,10 +1500,10 @@
     <string name="notifications_inbox_markAllRead">全部標示為已讀</string>
     <string name="notifications_inbox_title">通知</string>
     <string name="notifications_inbox_tvTitle">你的收件匣</string>
-    <string name="notifications_push_episodeBody">開啟 Silo 觀看。</string>
-    <string name="notifications_push_genericBody">開啟 Silo 查看通知。</string>
-    <string name="notifications_push_genericTitle">Silo 通知</string>
-    <string name="notifications_push_otherBody">開啟 Silo 查看。</string>
+    <string name="notifications_push_episodeBody">開啟 Grainwave 觀看。</string>
+    <string name="notifications_push_genericBody">開啟 Grainwave 查看通知。</string>
+    <string name="notifications_push_genericTitle">Grainwave 通知</string>
+    <string name="notifications_push_otherBody">開啟 Grainwave 查看。</string>
     <string name="notifications_push_requestBody">你請求的作品已可觀看。</string>
     <string name="notifications_push_watchlistBody">來自你的待看清單。</string>
     <string name="notifications_type_generic">通知</string>
@@ -1973,7 +1973,7 @@
     <string name="player_subtitleSync_actionNote">為所有觀看者將字幕時間對齊音訊。</string>
     <string name="player_subtitleSync_actionNoteExternal">為所有人將字幕時間對齊音訊。檔案本身不會變更。</string>
     <string name="player_subtitleSync_failureGeneric">同步失敗。請再試一次。</string>
-    <string name="player_subtitleSync_failureNoAudio">此影片沒有 Silo 可讀取的音訊。</string>
+    <string name="player_subtitleSync_failureNoAudio">此影片沒有 Grainwave 可讀取的音訊。</string>
     <string name="player_subtitleSync_failureSubtitleChanged">字幕在同步期間已變更。請再試一次。</string>
     <string name="player_subtitleSync_failureUnavailable">伺服器忙碌中。請過幾分鐘再試一次。</string>
     <string name="player_subtitleSync_forbiddenServer">此伺服器不允許變更字幕時間。</string>
@@ -2230,7 +2230,7 @@
     <string name="profiles_manage">管理</string>
     <string name="profiles_pinProtected">受 PIN 保護</string>
     <string name="profiles_quality_auto">自動</string>
-    <string name="profiles_rememberOffer_body">Silo 在這台電視上啟動時，可以略過「誰在觀看」並直接開啟這個個人檔案。你之後可以在「設定 &gt; 一般 &gt; 個人檔案選擇」中變更。</string>
+    <string name="profiles_rememberOffer_body">Grainwave 在這台電視上啟動時，可以略過「誰在觀看」並直接開啟這個個人檔案。你之後可以在「設定 &gt; 一般 &gt; 個人檔案選擇」中變更。</string>
     <string name="profiles_signedInAs">以 %1$s 身分登入</string>
     <string name="profiles_subtitleMode_always">一律顯示</string>
     <string name="profiles_subtitleMode_default">預設</string>
@@ -2320,7 +2320,7 @@
     <string name="reader_sync_settingsLoadFailed">閱讀器設定僅存於本機。無法載入伺服器設定。</string>
     <string name="reader_sync_settingsNotLoaded">閱讀器設定僅存於本機。請重新開啟閱讀器載入伺服器設定。</string>
     <string name="reader_sync_settingsSavedLocally">閱讀器設定已儲存在本機。請先重新開啟閱讀器，再重試伺服器同步。</string>
-    <string name="remote_battery_message">允許 Silo 在不受電池限制的情況下執行，讓遙控功能在你離開 App 後仍能保持連線。在「電池最佳化」中選擇 Silo，並設為「未最佳化」。</string>
+    <string name="remote_battery_message">允許 Grainwave 在不受電池限制的情況下執行，讓遙控功能在你離開 App 後仍能保持連線。在「電池最佳化」中選擇 Grainwave，並設為「未最佳化」。</string>
     <string name="remote_battery_notNow">稍後再說</string>
     <string name="remote_battery_settings">電池設定</string>
     <string name="remote_battery_title">讓遙控功能保持連線</string>
@@ -2493,7 +2493,7 @@
     <string name="search_filter_series">影集</string>
     <string name="search_filter_video">影片</string>
     <string name="search_filterSelected">%1$s，已選取</string>
-    <string name="search_initial">搜尋 Silo</string>
+    <string name="search_initial">搜尋 Grainwave</string>
     <string name="search_initialBodyPhone">尋找電影、影集、書籍、音訊和人物。</string>
     <string name="search_initialBodyVoice">尋找電影、影集、書籍、音訊和人物。點一下麥克風即可語音搜尋。</string>
     <string name="search_library">搜尋你的媒體庫</string>
@@ -2526,10 +2526,10 @@
     <string name="search_updateFailed">無法更新結果</string>
     <string name="search_voice">語音搜尋</string>
     <string name="search_voiceDialogTitleTv">語音搜尋</string>
-    <string name="search_voiceMicPermissionTv">請在「設定」中允許 Silo 存取麥克風，即可使用語音搜尋。</string>
+    <string name="search_voiceMicPermissionTv">請在「設定」中允許 Grainwave 存取麥克風，即可使用語音搜尋。</string>
     <string name="search_voiceNetworkErrorTv">無法連線至語音搜尋。請檢查你的連線，然後再試一次。</string>
     <string name="search_voiceNoMatchTv">沒有聽到標題。請關閉後再試一次。</string>
-    <string name="search_voicePrompt">搜尋 Silo</string>
+    <string name="search_voicePrompt">搜尋 Grainwave</string>
     <string name="search_voicePromptTv">請說出標題</string>
     <string name="search_voiceServiceMicDeniedTv">語音服務無法存取麥克風。請在裝置設定中檢查麥克風存取權，然後再試一次。</string>
     <string name="search_voiceStartFailedTv">無法啟動語音搜尋。請關閉後再試一次。</string>
@@ -2541,7 +2541,7 @@
     </plurals>
     <string name="servers_accounts_blurb">這台電視上的伺服器，以及已登入這些伺服器的帳號。</string>
     <string name="servers_accounts_footer">登出帳號會將該帳號及其設定從這台電視移除。其伺服器仍會保留。</string>
-    <string name="servers_remove_failedToast">Silo 無法移除已儲存的伺服器。請再試一次。</string>
+    <string name="servers_remove_failedToast">Grainwave 無法移除已儲存的伺服器。請再試一次。</string>
     <string name="servers_remove_optionDetail">登出此伺服器上的所有帳號，並將其從這台電視移除。</string>
     <string name="servers_rename_message">以僅用於此裝置的名稱取代伺服器提供的名稱。</string>
     <string name="servers_rename_name">名稱</string>
@@ -2575,7 +2575,7 @@
     <string name="settings_blurb_subtitles">語言、行為與螢幕顯示樣式。</string>
     <string name="settings_bufferingQuality_always">自動</string>
     <string name="settings_bufferingQuality_ask">先詢問</string>
-    <string name="settings_bufferingQuality_description">使用「自動」時，若播放持續緩衝，Silo 會採取的動作。若是你自選的畫質，Silo 一律會先詢問再調降。</string>
+    <string name="settings_bufferingQuality_description">使用「自動」時，若播放持續緩衝，Grainwave 會採取的動作。若是你自選的畫質，Grainwave 一律會先詢問再調降。</string>
     <string name="settings_bufferingQuality_never">永不</string>
     <string name="settings_bufferingQuality_title">緩衝時降低畫質</string>
     <string name="settings_cards_footer">除非開啟「僅限此裝置」，否則海報大小會與此個人檔案的其他電視同步。</string>
@@ -2657,7 +2657,7 @@
     <string name="settings_downloads_title">下載</string>
     <string name="settings_downloads_used">已使用</string>
     <string name="settings_downloads_wifiOnly">僅透過 Wi-Fi 下載</string>
-    <string name="settings_episodes_footer">「繼續播放時倒轉」會在你回到看到一半的作品時往回跳轉。「仍在觀看提示」可設定連續播放幾集後，Silo 會詢問你是否仍在觀看。</string>
+    <string name="settings_episodes_footer">「繼續播放時倒轉」會在你回到看到一半的作品時往回跳轉。「仍在觀看提示」可設定連續播放幾集後，Grainwave 會詢問你是否仍在觀看。</string>
     <string name="settings_experimental_showAudiobooks">顯示有聲書</string>
     <string name="settings_experimental_title">實驗性功能</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2670,7 +2670,7 @@
     <string name="settings_homeSections_empty">首頁還沒有可排列的列。</string>
     <string name="settings_homeSections_hide">隱藏 %1$s</string>
     <string name="settings_homeSections_hint">選擇要在首頁顯示哪些列。</string>
-    <string name="settings_homeSections_loadFailed">Silo 無法重新整理首頁列。請在可連線至伺服器時再試一次。</string>
+    <string name="settings_homeSections_loadFailed">Grainwave 無法重新整理首頁列。請在可連線至伺服器時再試一次。</string>
     <string name="settings_homeSections_loading">正在載入首頁區塊……</string>
     <string name="settings_homeSections_moveEarlier">將 %1$s 上移</string>
     <string name="settings_homeSections_moveFooter">使用箭頭按鈕移動各列。新的順序會立即儲存。</string>
@@ -2701,7 +2701,7 @@
     <string name="settings_nextUp_title">顯示接下來</string>
     <string name="settings_noLimit">無限制</string>
     <string name="settings_notifications_inApp">App 內通知</string>
-    <string name="settings_notifications_inAppFooter">有新作品推出時，在 Silo 內顯示提醒。</string>
+    <string name="settings_notifications_inAppFooter">有新作品推出時，在 Grainwave 內顯示提醒。</string>
     <string name="settings_notifications_nextUpFooter">當你追蹤的影集中有新的一集成為下一集可看時，「接下來」會通知你。你請求或加入待看清單的作品上架時，也會通知你。</string>
     <string name="settings_notifications_title">通知</string>
     <string name="settings_notifications_topics">通知我以下項目</string>
@@ -2722,15 +2722,15 @@
     <string name="settings_playback_pictureInPicture">子母畫面</string>
     <string name="settings_profile">切換個人檔案</string>
     <string name="settings_profileLaunch_afterOneHour">1 小時後</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">離開 Silo 1 小時後，顯示「誰在觀看」。</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">離開 Grainwave 1 小時後，顯示「誰在觀看」。</string>
     <string name="settings_profileLaunch_afterTwelveHours">12 小時後</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">離開 Silo 12 小時後，顯示「誰在觀看」。</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">離開 Grainwave 12 小時後，顯示「誰在觀看」。</string>
     <string name="settings_profileLaunch_askEveryLaunch">每次</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">每次回到 Silo 時都顯示「誰在觀看」。</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">每次回到 Grainwave 時都顯示「誰在觀看」。</string>
     <string name="settings_profileLaunch_automatic">自動</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">使用此 Android TV 上最後選擇的個人檔案。受保護的個人檔案可能會在不要求輸入 PIN 的情況下重新開啟。</string>
     <string name="settings_profileLaunch_automatic_detailPhone">使用此裝置上最後選擇的個人檔案。受保護的個人檔案可能會在不要求輸入 PIN 的情況下重新開啟。</string>
-    <string name="settings_profileSelection_footer">選擇 Silo 何時詢問誰在觀看。此設定只會套用至此裝置。</string>
+    <string name="settings_profileSelection_footer">選擇 Grainwave 何時詢問誰在觀看。此設定只會套用至此裝置。</string>
     <string name="settings_profileSettings_confirmMessage">這會移除在此裝置上變更的設定。僅套用至此裝置的設定會還原為預設值。</string>
     <string name="settings_profileSettings_confirmTitle">要在此裝置上使用你的個人檔案設定嗎？</string>
     <string name="settings_profileSettings_footer">讓此裝置改回使用你的個人檔案播放設定。僅套用至此裝置的設定會還原為預設值。</string>
@@ -2878,7 +2878,7 @@
     <string name="settings_spoilers_saveFailed">無法儲存防雷設定：%1$s</string>
     <string name="settings_spoilers_saveFailedDetail">無法儲存設定。</string>
     <string name="settings_stillWatching_title">仍在觀看提示</string>
-    <string name="settings_streaming_footer">%1$s「強制 HDR 直通」可在這台電視未回報支援時允許 HDR 播放。這不會強制 HDMI 輸出切換為 HDR；Android 仍可能將畫面轉換為 SDR。請先確認你的電視支援來源格式再開啟。不支援的格式可能造成黑畫面或色彩錯誤。「真黑邊」會讓 Silo 在播放期間不繪製畫面周圍的黑邊。若黑邊在 HDR 或 Dolby Vision 下看起來偏灰，可以試試看；若黑邊變亮或出現細線，請再次關閉。</string>
+    <string name="settings_streaming_footer">%1$s「強制 HDR 直通」可在這台電視未回報支援時允許 HDR 播放。這不會強制 HDMI 輸出切換為 HDR；Android 仍可能將畫面轉換為 SDR。請先確認你的電視支援來源格式再開啟。不支援的格式可能造成黑畫面或色彩錯誤。「真黑邊」會讓 Grainwave 在播放期間不繪製畫面周圍的黑邊。若黑邊在 HDR 或 Dolby Vision 下看起來偏灰，可以試試看；若黑邊變亮或出現細線，請再次關閉。</string>
     <string name="settings_subtitles">字幕</string>
     <string name="settings_subtitles_appearance">外觀</string>
     <string name="settings_subtitles_appearance_followsDevice">字幕會依照此裝置在 Android「無障礙」設定中的字幕樣式。</string>
@@ -2968,7 +2968,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">模糊處理未觀看集數的圖片</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">在你開始觀看前隱藏該集的簡介。</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">隱藏未觀看集數的簡介</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Silo 在標題、簡介和圖片上優先使用的備用語言。</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Grainwave 在標題、簡介和圖片上優先使用的備用語言。</string>
     <string name="settingsManifest_catalog_metadata_language_label">中繼資料語言</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">媒體庫預設</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">針對特定原始語言的項目，優先使用的中繼資料語言。</string>
@@ -2995,7 +2995,7 @@
     <string name="settingsManifest_nav_shortcuts_label">導覽捷徑</string>
     <string name="settingsManifest_nav_show_audiobooks_description">在導覽中顯示有聲書區塊。</string>
     <string name="settingsManifest_nav_show_audiobooks_label">顯示有聲書</string>
-    <string name="settingsManifest_playback_audio_language_description">選擇 Silo 優先使用的語音語言。</string>
+    <string name="settingsManifest_playback_audio_language_description">選擇 Grainwave 優先使用的語音語言。</string>
     <string name="settingsManifest_playback_audio_language_label">偏好的音訊語言</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">無偏好</string>
     <string name="settingsManifest_playback_auto_play_next_description">自動繼續播放下一集。</string>
@@ -3004,11 +3004,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">預覽下一集</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">可略過時自動略過片尾名單。</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">自動略過片尾</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Silo 偵測到片頭時自動略過。</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Grainwave 偵測到片頭時自動略過。</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">自動略過片頭</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Silo 偵測到「前情提要」時自動略過。</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Grainwave 偵測到「前情提要」時自動略過。</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">自動略過前情提要</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">設為自動時，若播放持續緩衝，Silo 要怎麼處理。降低你手動選擇的畫質前，Silo 一律會先詢問。</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">設為自動時，若播放持續緩衝，Grainwave 要怎麼處理。降低你手動選擇的畫質前，Grainwave 一律會先詢問。</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">緩衝時降低畫質</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">自動降低</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">先詢問</string>
@@ -3022,16 +3022,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">自動</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">片頭開始時 Silo 要怎麼處理：不處理、顯示「略過片頭」按鈕，或自動略過並提供復原選項。</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">片頭開始時 Grainwave 要怎麼處理：不處理、顯示「略過片頭」按鈕，或自動略過並提供復原選項。</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">略過片頭</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">自動略過</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">詢問是否略過</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">永不</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">限制播放可使用的頻寬。不設上限時，Silo 會依所選解析度自動決定。</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">限制播放可使用的頻寬。不設上限時，Grainwave 會依所選解析度自動決定。</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">最高位元率</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">在一集結束前多久顯示「接下來」提示。</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">「接下來」提示</string>
-    <string name="settingsManifest_playback_preferred_quality_description">選擇 Silo 優先使用的畫質。</string>
+    <string name="settingsManifest_playback_preferred_quality_description">選擇 Grainwave 優先使用的畫質。</string>
     <string name="settingsManifest_playback_preferred_quality_label">偏好的畫質</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3047,10 +3047,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">顯示標記來源</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">播放時字幕的顯示方式。</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">字幕外觀</string>
-    <string name="settingsManifest_playback_subtitle_language_description">選擇 Silo 優先使用的字幕語言。</string>
+    <string name="settingsManifest_playback_subtitle_language_description">選擇 Grainwave 優先使用的字幕語言。</string>
     <string name="settingsManifest_playback_subtitle_language_label">偏好的字幕語言</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">無</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Silo 何時要開啟字幕。</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Grainwave 何時要開啟字幕。</string>
     <string name="settingsManifest_playback_subtitle_mode_label">字幕</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">一律開啟</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">自動</string>
@@ -3087,7 +3087,7 @@
     <string name="settingsManifest_player_orientation_mode_label">螢幕方向</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">橫向</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">自由旋轉</string>
-    <string name="settingsManifest_player_passout_threshold_description">自動播放幾集後，Silo 會詢問你是否還在觀看。設為 0 則永不詢問。</string>
+    <string name="settingsManifest_player_passout_threshold_description">自動播放幾集後，Grainwave 會詢問你是否還在觀看。設為 0 則永不詢問。</string>
     <string name="settingsManifest_player_passout_threshold_label">「還在觀看嗎？」提示</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">離開播放器時，在浮動視窗中繼續播放。</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">子母畫面</string>
@@ -3131,7 +3131,7 @@
     <string name="settingsManifest_search_media_scope_option_all">全部</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">有聲書</string>
     <string name="settingsManifest_search_media_scope_option_video">電影和影集</string>
-    <string name="settingsManifest_subtitle_matches_device_description">使用作業系統的字幕樣式，而非 Silo 的樣式。</string>
+    <string name="settingsManifest_subtitle_matches_device_description">使用作業系統的字幕樣式，而非 Grainwave 的樣式。</string>
     <string name="settingsManifest_subtitle_matches_device_label">配合裝置字幕設定</string>
     <string name="settingsManifest_ui_app_language_description">App 選單、按鈕和訊息使用的語言。與音訊、字幕和中繼資料語言分開設定。</string>
     <string name="settingsManifest_ui_app_language_label">App 語言</string>
@@ -3183,7 +3183,7 @@
     <string name="settingsManifest_ui_text_weight_label">文字粗細</string>
     <string name="settingsManifest_ui_text_weight_option_default">預設</string>
     <string name="settingsManifest_ui_text_weight_option_strong">較粗</string>
-    <string name="settingsManifest_ui_theme_description">Silo 介面的色彩主題。</string>
+    <string name="settingsManifest_ui_theme_description">Grainwave 介面的色彩主題。</string>
     <string name="settingsManifest_ui_theme_label">主題</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">劇院淺色</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">鈷藍工作室</string>
@@ -3242,7 +3242,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">步驟 %1$s：%2$s</string>
     <string name="setup_step_finish">在手機上完成設定</string>
-    <string name="setup_step_open">在手機上開啟 Silo</string>
+    <string name="setup_step_open">在手機上開啟 Grainwave</string>
     <string name="shell_card_boxSet">系列電影</string>
     <string name="shell_card_markFailedRetry">請再試一次。</string>
     <string name="shell_card_markUnwatchedFailed">無法標示為未觀看。%1$s</string>
@@ -3271,12 +3271,12 @@
     <string name="shell_membership_checkStatus">檢查狀態</string>
     <string name="shell_membership_legacy_dismiss">關閉通知</string>
     <string name="shell_membership_legacy_message">已保留先前未送出的最愛變更。做出新選擇前，請先檢視你目前的最愛。</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Silo 無法向伺服器確認已將此項目加入你的最愛，因此不會顯示為已儲存。</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo 無法向伺服器確認已將此項目加入你的待看清單，因此不會顯示為已儲存。</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave 無法向伺服器確認已將此項目加入你的最愛，因此不會顯示為已儲存。</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave 無法向伺服器確認已將此項目加入你的待看清單，因此不會顯示為已儲存。</string>
     <string name="shell_membership_notConfirmed_checkLater">連線後請檢查其狀態。</string>
     <string name="shell_membership_notConfirmed_message">%1$s%2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo 無法向伺服器確認已將此項目從你的最愛中移除，因此不會顯示為已儲存。</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo 無法向伺服器確認已將此項目從你的待看清單中移除，因此不會顯示為已儲存。</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave 無法向伺服器確認已將此項目從你的最愛中移除，因此不會顯示為已儲存。</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave 無法向伺服器確認已將此項目從你的待看清單中移除，因此不會顯示為已儲存。</string>
     <string name="shell_membership_notConfirmed_retryLater">請稍後再試一次。</string>
     <string name="shell_membership_notConfirmed_title">變更未確認</string>
     <string name="shell_membership_notSaved_addFavorite">伺服器上的狀態與你的變更不符，因此未儲存將此項目加入最愛的變更。如果仍想加入，請再選擇一次。</string>
@@ -3355,7 +3355,7 @@
     <string name="signIn_passwordChange_temporary">臨時密碼</string>
     <string name="signIn_passwordChange_title">選擇新密碼</string>
     <string name="signIn_passwordChange_tryingAgain">正在重試……</string>
-    <string name="signIn_passwordChange_unconfirmedLead">Silo 無法確認你的新密碼是否已儲存。請稍後再試一次。</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Grainwave 無法確認你的新密碼是否已儲存。請稍後再試一次。</string>
     <string name="signIn_passwordChange_unconfirmedTitle">無法確認密碼</string>
     <string name="signIn_provider_accountChanged">登入期間帳號或伺服器已變更。請再試一次。</string>
     <string name="signIn_provider_accountDisabled">此帳號已停用。</string>
@@ -3543,7 +3543,7 @@
     <string name="tvPairing_workingDetail">正在取得這台電視的登入代碼。</string>
     <string name="tvPairing_workingTitle">正在登入\n%1$s</string>
     <string name="tvPairing_workingTitleAccount">正在登入 %1$s\n伺服器：%2$s</string>
-    <string name="tvSetup_phoneDetail">在連上同一個 Wi‑Fi 的手機或平板電腦上開啟 Silo。接受設定卡片後，Silo 會安全地帶入伺服器和帳號。</string>
+    <string name="tvSetup_phoneDetail">在連上同一個 Wi‑Fi 的手機或平板電腦上開啟 Grainwave。接受設定卡片後，Grainwave 會安全地帶入伺服器和帳號。</string>
     <string name="tvSetup_phoneLooking">正在尋找手機或平板電腦……</string>
     <string name="tvSetup_phonePill">建議 · 使用你的手機</string>
     <string name="tvSetup_subtitle">使用你的手機或平板電腦，或用遙控器輸入伺服器位址。</string>
@@ -3579,7 +3579,7 @@
     <string name="tvSignIn_form_hidePassword">隱藏密碼</string>
     <string name="tvSignIn_form_passwordPlaceholder">密碼</string>
     <string name="tvSignIn_form_phoneCard">選擇「改用手機」即可掃描代碼並在手機上核准，不必用遙控器輸入任何內容。</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">已在手機上登入 Silo？在同一個 Wi‑Fi 下開啟 App，就能幫這台電視登入。</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">已在手機上登入 Grainwave？在同一個 Wi‑Fi 下開啟 App，就能幫這台電視登入。</string>
     <string name="tvSignIn_form_providerHint">如果你是使用 %1$s 登入，請改用手機。</string>
     <string name="tvSignIn_form_showPassword">顯示密碼</string>
     <string name="tvSignIn_form_submit">登入</string>
@@ -3589,7 +3589,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">使用者名稱</string>
     <string name="tvSignIn_lead">用手機相機掃描代碼，或前往 %1$s 輸入代碼。在手機上核准後，這台電視就會自動登入。</string>
     <string name="tvSignIn_leadNoPage">用手機相機掃描代碼，或前往你伺服器的 /activate 頁面輸入代碼。在手機上核准後，這台電視就會自動登入。</string>
-    <string name="tvSignIn_nearbyHint">手機上有 Silo 嗎？在同一個 Wi‑Fi 下開啟 App，即可登入這台電視。</string>
+    <string name="tvSignIn_nearbyHint">手機上有 Grainwave 嗎？在同一個 Wi‑Fi 下開啟 App，即可登入這台電視。</string>
     <string name="tvSignIn_network_continueAs">以 %1$s 身分繼續</string>
     <string name="tvSignIn_network_continueWith">使用 %1$s 繼續</string>
     <string name="tvSignIn_network_noCodeBody">這台電視是透過 %2$s 連上 %1$s，而 %2$s 知道這台裝置屬於誰。</string>
@@ -3601,16 +3601,16 @@
     <string name="tvSignIn_providerFallback">登入提供者</string>
     <string name="tvSignIn_qrDescription">登入 QR 碼。或前往 %1$s 斜線 activate 並輸入 %2$s。</string>
     <string name="tvSignIn_server_httpsNote">會自動嘗試使用安全的 HTTPS。</string>
-    <string name="tvSignIn_server_phoneCard">在同一個 Wi‑Fi 下的手機或平板電腦上開啟 Silo，然後點一下「設定」。App 會幫你完成這項設定。</string>
+    <string name="tvSignIn_server_phoneCard">在同一個 Wi‑Fi 下的手機或平板電腦上開啟 Grainwave，然後點一下「設定」。App 會幫你完成這項設定。</string>
     <string name="tvSignIn_server_unreachableWithReason">無法連線至伺服器：%1$s</string>
     <string name="tvSignIn_sessionExpired">你已從 %1$s 登出。請再登入一次。</string>
     <string name="tvSignIn_setup_cardBody">這個帳號負責管理伺服器。之後可以從網頁管理介面新增更多帳號。</string>
     <string name="tvSignIn_setup_cardTitle">第一個帳號</string>
-    <string name="tvSignIn_signOut_localFailed">Silo 無法清除這台裝置上儲存的登入資訊。請再試一次登出。</string>
+    <string name="tvSignIn_signOut_localFailed">Grainwave 無法清除這台裝置上儲存的登入資訊。請再試一次登出。</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">無法結束遠端播放。請再試一次登出。</string>
     <string name="tvSignIn_signOut_sessionChanged">使用中的工作階段已變更。請再試一次登出。</string>
     <string name="tvSignIn_signup_body">使用你的邀請加入這台 Silo 伺服器。</string>
-    <string name="tvSignIn_signup_phoneCard">已經有帳號了嗎？在同一個 Wi‑Fi 下的手機或平板電腦上開啟 Silo，就能幫這台電視登入。</string>
+    <string name="tvSignIn_signup_phoneCard">已經有帳號了嗎？在同一個 Wi‑Fi 下的手機或平板電腦上開啟 Grainwave，就能幫這台電視登入。</string>
     <string name="tvSignIn_signup_signInInstead">改為登入</string>
     <string name="tvSignIn_status_couldntFinish">無法在這台電視上完成登入。</string>
     <string name="tvSignIn_status_denied">登入已遭拒絕。</string>

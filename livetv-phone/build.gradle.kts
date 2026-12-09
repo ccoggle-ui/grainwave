@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.compose.compiler)
+}
+
+/**
+ * Live TV UI for phones and tablets: Material 3 guide, player surface with
+ * picture-in-picture, sports hub, search, favorites and DVR. Shares the
+ * :livetv-core data layer with :livetv-tv and owns no TV-only component.
+ *
+ * material3 brings the AndroidX Compose artifacts (ui, foundation, runtime) it
+ * is built on as `api`, so this module compiles Compose code without declaring
+ * them again. It is a plain Android library — the Compose Multiplatform plugin
+ * and its `compose.*` dependency DSL require the Kotlin Multiplatform plugin.
+ */
+android {
+    namespace = "app.grainwave.livetv.phone"
+    compileSdk = 36
+
+    defaultConfig {
+        minSdk = 24
+        // The Compose suite under src/androidTest runs on a device/emulator through AndroidJUnitRunner.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildFeatures {
+        compose = true
+        // BuildConfig.DEBUG gates the debug-only tuning surface.
+        buildConfig = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+        // :livetv-core depends on :shared, and the androidTest variant checks AAR metadata
+        // against it, so this module must enable desugaring the same way shared/ and androidTvApp/ do.
+        isCoreLibraryDesugaringEnabled = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_21
+        freeCompilerArgs.addAll("-Xlambdas=class", "-Xsam-conversions=class")
+    }
+}
+
+dependencies {
+    implementation(project(":livetv-core"))
+
+    implementation(libs.androidx.compose.material3)
+
+    // Koin Compose: every collaborator is resolved with koinInject(), the same
+    // way the app's own screens resolve theirs.
+    implementation(libs.koin.compose)
+
+    // The debug tuning surface renders LivePlayerController's player in a PlayerView.
+    implementation(libs.media3.ui)
+    implementation(libs.media3.common)
+
+    // Channel logos and programme artwork. The app installs the singleton
+    // ImageLoader, so only the composables are needed here.
+    implementation(libs.coil.compose)
+
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
+
+    // Compose UI tests (src/androidTest), mirroring :livetv-tv. ui-test-junit4 brings the
+    // activity the rule hosts; the manifest artifact registers it in the debug test APK only.
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    debugImplementation(libs.compose.ui.test.manifest)
+}

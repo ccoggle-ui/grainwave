@@ -1,0 +1,395 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.grainwave.livetv.tv
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
+import androidx.tv.material3.Button
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import app.grainwave.livetv.api.GuideProgrammeDto
+import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.player.LiveChannel
+import app.grainwave.livetv.player.LivePerf
+import app.grainwave.livetv.repository.ChannelGroupIds
+import app.grainwave.livetv.repository.ChannelGroupView
+import app.grainwave.livetv.repository.ChannelRepository
+import app.grainwave.livetv.tv.actions.ChannelActionsDialog
+import app.grainwave.livetv.tv.guide.GuideHeader
+import app.grainwave.livetv.tv.guide.GuidePreviewPane
+import app.grainwave.livetv.tv.guide.LiveTvGuideGrid
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
+import app.grainwave.livetv.tv.rail.ChannelOrderEditor
+import app.grainwave.livetv.tv.rail.ChannelOrderEditorState
+import app.grainwave.livetv.tv.rail.LiveGroupRail
+import app.grainwave.livetv.tv.search.isLiveSearchKey
+import org.koin.compose.koinInject
+
+/** Reserved height for the compact preview strip below the guide grid at default font scale. */
+private val GUIDE_PREVIEW_RESERVED_HEIGHT: Dp = 76.dp
+
+/** Maximum width for the single-line toolbar notice so it never squeezes tabs or action buttons. */
+private val GUIDE_TOOLBAR_NOTICE_MAX_WIDTH: Dp = 240.dp
+
+/** D-pad keys: pressing one means the user is moving focus, so the guide stops placing focus for them. */
+private val GUIDE_DPAD_KEYS = setOf(
+    Key.DirectionUp,
+    Key.DirectionDown,
+    Key.DirectionLeft,
+    Key.DirectionRight,
+    Key.DirectionCenter,
+)
+
+/** A channel whose actions menu is open, and the programme cell it was opened on. */
+private data class ChannelActionsTarget(
+    val channel: LiveChannelEntity,
+    val programme: GuideProgrammeDto?,
+)
+
+/** The cached channel with [channelId], from the all-channels group, or null when it is not cached. */
+internal fun GuideUiState.findChannel(channelId: String): LiveChannelEntity? =
+    groups.firstOrNull { it.id == ChannelGroupIds.ALL }?.channels?.firstOrNull { it.channelId == channelId }
+        ?: channels.firstOrNull { it.channelId == channelId }
+
+/**
+ * The Live TV guide: a toolbar, then the group rail on the left and, on the right, the timeline
+ * header, the programme grid and the preview pane.
+ *
+ * The header and the grid share one horizontal scroll state, so the ruler and the programmes stay
+ * aligned. The rail's expanded state lives here. Effects from the ViewModel are handled here too:
+ * a tune becomes [onPlay], a reminder becomes [onRequestReminder], and a long press opens the
+ * channel actions menu, whose Move row opens the channel-order editor for the channel's group.
+ *
+ * Preview: [onPreviewTune] / [onPreviewRelease] map the pane's policy to the shared controller.
+ */
+@Composable
+internal fun LiveTvGuideScreen(
+    viewModel: LiveTvTvViewModel,
+    guide: GuideUiState,
+    nowUtcMs: Long,
+    previewPlayer: Player?,
+    noticeRes: Int?,
+    onPlay: (LiveChannel) -> Unit,
+    onPreviewTune: (LiveChannel) -> Unit,
+    onPreviewRelease: () -> Unit,
+    onRequestReminder: (channelId: String, programme: GuideProgrammeDto) -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onDebugTuneFirst: () -> Unit,
+    onSelectSection: (LiveTvSection) -> Unit,
+    modifier: Modifier = Modifier,
+    onOverlayOpenChange: (Boolean) -> Unit = {},
+    contentTopInset: Dp = 0.dp,
+    restoreFocusOnEntry: Boolean = false,
+    onOpenMultiView: ((LiveChannelEntity) -> Unit)? = null,
+    onRecord: ((LiveChannelEntity, GuideProgrammeDto?) -> Unit)? = null,
+) {
+    DisposableEffect(Unit) {
+        LivePerf.mark("guide_open")
+        onDispose { }
+    }
+    val channelRepository: ChannelRepository = koinInject()
+    val currentGuide by rememberUpdatedState(guide)
+    val currentPlay by rememberUpdatedState(onPlay)
+    val currentReminder by rememberUpdatedState(onRequestReminder)
+
+    var railExpanded by remember { mutableStateOf(false) }
+    var actionsTarget by remember { mutableStateOf<ChannelActionsTarget?>(null) }
+    var editingGroupId by remember { mutableStateOf<String?>(null) }
+    val railFocus = remember { FocusRequester() }
+    val guideFocus = remember { FocusRequester() }
+    // Focus entering the guide from outside lands on the cell this requester is attached to (see LiveTvGuideGrid).
+    val guideEntryFocus = remember { FocusRequester() }
+    val lanesScroll = rememberScrollState()
+    // Both reset when the screen leaves composition (LiveTvTvRoot shows it in a when branch), so each
+    // entry starts with no user key press and no focus inside the guide.
+    var userNavigated by remember { mutableStateOf(false) }
+    var guideHasFocus by remember { mutableStateOf(false) }
+
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                is GuideEffect.TuneChannel ->
+                    currentPlay(LiveChannel(id = effect.channelId, name = effect.channelName))
+                is GuideEffect.RequestReminder -> currentReminder(effect.channelId, effect.programme)
+                is GuideEffect.ShowChannelActions -> currentGuide.findChannel(effect.channelId)?.let { channel ->
+                    actionsTarget = ChannelActionsTarget(channel = channel, programme = effect.programme)
+                }
+            }
+        }
+    }
+
+    val editing = editingGroupId?.let { id -> guide.groups.firstOrNull { it.id == id } }
+    val focusActive = !railExpanded && actionsTarget == null && editing == null
+    LaunchedEffect(focusActive) { liveRailTrace { "guide focusActive=$focusActive railExpanded=$railExpanded" } }
+    // The order editor owns Back, so the root must tell the shell to step aside while it is open.
+    val currentOverlayOpenChange by rememberUpdatedState(onOverlayOpenChange)
+    LaunchedEffect(editing != null) { currentOverlayOpenChange(editing != null) }
+    DisposableEffect(Unit) { onDispose { currentOverlayOpenChange(false) } }
+
+    // Back from the player, search or settings: the shell moves focus to its top bar, outside this
+    // screen. Take it back to the entry cell (the playing channel's now cell after showGuide) until
+    // the user presses a D-pad key here. The shell's top bar is never a target for this.
+    val currentFocusActive by rememberUpdatedState(focusActive)
+    LaunchedEffect(guideHasFocus, restoreFocusOnEntry, userNavigated) {
+        if (!restoreFocusOnEntry || guideHasFocus || userNavigated) return@LaunchedEffect
+        requestFocusWhenAttached(
+            stopWhen = { guideHasFocus || userNavigated || !currentFocusActive },
+        ) { guideEntryFocus }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .onFocusChanged { focus ->
+                liveRailTrace { "guide hasFocus=${focus.hasFocus}" }
+                guideHasFocus = focus.hasFocus
+            }
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key in GUIDE_DPAD_KEYS) {
+                    if (!userNavigated) liveRailTrace { "guide userNavigated=true" }
+                    userNavigated = true
+                }
+                if (event.type == KeyEventType.KeyDown && isLiveSearchKey(event.nativeKeyEvent.keyCode)) {
+                    onOpenSearch()
+                    true
+                } else {
+                    false
+                }
+            },
+    ) {
+        // Entering this group from outside (the shell's top bar, or its default hand-off) lands on the
+        // entry cell. Without that cell composed yet, the entry falls back to the default focus search.
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                // Content starts under the shell's top bar (contentTopInset) and keeps 10-foot side margins.
+                .padding(start = 48.dp, end = 48.dp, top = contentTopInset, bottom = 16.dp)
+                .focusGroup()
+                .focusProperties {
+                    // Only focus entering the guide from outside (the top bar) lands on the entry cell. Focus
+                    // moving inside it (grid to rail, toolbar to grid) must not be pulled back to the entry cell.
+                    onEnter = {
+                        liveRailTrace { "guide onEnter guideHasFocus=$guideHasFocus userNavigated=$userNavigated" }
+                        // After a D-pad press, focus re-entering the guide (the rail's handle is replaced and
+                        // focus is dropped, then the rail's rows take it) must stay where the user put it.
+                        if (!guideHasFocus && !userNavigated && currentGuide.channels.isNotEmpty()) {
+                            val granted = guideEntryFocus.tryRequestFocus()
+                            liveRailTrace { "guide onEnter entryRequest granted=$granted" }
+                        }
+                    }
+                },
+        ) {
+            // One row: the section tabs on the left, the guide's actions on the right. Down from a tab or an
+            // action goes into the grid. Its target is guideFocus, attached whenever the grid is composed:
+            // guideEntryFocus is attached to a single cell and is unattached while that cell is not composed,
+            // and a focusProperties target that is unattached makes the focus search fail.
+            LiveTvSectionTabs(
+                selected = LiveTvSection.Guide,
+                onSelect = onSelectSection,
+                downFocus = guideFocus,
+            ) {
+                val toolbarDown = Modifier.focusProperties { down = guideFocus }
+                Button(onClick = onOpenSearch, modifier = toolbarDown) {
+                    Text(text = stringResource(R.string.livetv_root_search))
+                }
+                Button(onClick = onOpenSettings, modifier = toolbarDown) {
+                    Text(text = stringResource(R.string.livetv_root_settings))
+                }
+                if (BuildConfig.DEBUG) {
+                    Button(onClick = onDebugTuneFirst, modifier = toolbarDown) {
+                        Text(text = stringResource(R.string.livetv_debug_tune_first))
+                    }
+                }
+                noticeRes?.let { res ->
+                    val noticeText = stringResource(res)
+                    Text(
+                        text = noticeText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .widthIn(max = GUIDE_TOOLBAR_NOTICE_MAX_WIDTH)
+                            .semantics { contentDescription = noticeText },
+                    )
+                }
+            }
+            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                LiveGroupRail(
+                    groups = guide.groups,
+                    selectedGroupId = guide.selectedGroupId,
+                    expanded = railExpanded,
+                    onExpandedChange = { railExpanded = it },
+                    onSelectGroup = { groupId -> viewModel.onAction(GuideAction.SelectGroup(groupId)) },
+                    railFocusRequester = railFocus,
+                    guideFocusRequester = guideFocus,
+                )
+                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    GuideHeader(
+                        windowStartUtcMs = guide.windowStartUtcMs,
+                        windowDurationMs = guide.windowDurationMs,
+                        scrollState = lanesScroll,
+                        nowUtcMs = nowUtcMs,
+                    )
+                    LiveTvGuideGrid(
+                        state = guide,
+                        nowUtcMs = nowUtcMs,
+                        onMoveFocus = { row, column -> viewModel.moveFocus(row, column) },
+                        onWindowFollow = { startUtcMs -> viewModel.setWindowStart(startUtcMs) },
+                        onFocusAiringProgramme = { row, nowMs -> viewModel.focusAiringProgramme(row, nowMs) },
+                        onTune = { channel -> viewModel.tuneChannel(channel) },
+                        onRequestReminder = { channel, programme -> viewModel.requestReminder(channel, programme) },
+                        onLongPress = { channel, programme -> viewModel.onLongPress(channel, programme) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .focusRequester(guideFocus)
+                            .focusGroup(),
+                        focusActive = focusActive,
+                        lanesScroll = lanesScroll,
+                        railFocusRequester = railFocus,
+                        entryFocusRequester = guideEntryFocus,
+                        // Focus is inside the guide but not the grid (the toolbar), and the user has not moved it.
+                        entryFocusAllowed = guideHasFocus && !userNavigated,
+                    )
+                    GuidePreviewPane(
+                        channel = guide.previewChannel,
+                        programme = guide.previewProgramme,
+                        player = previewPlayer,
+                        nowUtcMs = nowUtcMs,
+                        onPreviewRequested = { channel, programme ->
+                            viewModel.onAction(GuideAction.RequestPreview(channel, programme))
+                            channel.channelId.toIntOrNull()?.let { id ->
+                                onPreviewTune(LiveChannel(id = id, name = channel.name))
+                            }
+                        },
+                        onPreviewReleased = onPreviewRelease,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = GUIDE_PREVIEW_RESERVED_HEIGHT),
+                    )
+                }
+            }
+        }
+
+        actionsTarget?.let { target ->
+            // The optional actions are built by local functions, so their lambdas are not created inside a
+            // conditional expression: a lambda built there sits behind that condition in the compiler's
+            // memoization slots, and these callbacks turn on and off while the screen stays composed.
+            fun multiViewAction(open: (LiveChannelEntity) -> Unit): () -> Unit = {
+                actionsTarget = null
+                open(target.channel)
+            }
+            fun recordAction(record: (LiveChannelEntity, GuideProgrammeDto?) -> Unit): () -> Unit = {
+                actionsTarget = null
+                record(target.channel, target.programme)
+            }
+            ChannelActionsDialog(
+                channel = target.channel,
+                onDismiss = { actionsTarget = null },
+                onMove = {
+                    editingGroupId = guide.groups
+                        .firstOrNull { !it.isVirtual && it.gatewayGroupId == target.channel.groupId }
+                        ?.id
+                    actionsTarget = null
+                },
+                upcomingProgramme = target.programme,
+                onSetReminder = { programme ->
+                    actionsTarget = null
+                    viewModel.requestReminder(target.channel, programme)
+                },
+                onOpenInMultiView = onOpenMultiView?.let { open -> multiViewAction(open) },
+                onRecord = onRecord?.let { record -> recordAction(record) },
+            )
+        }
+
+        editing?.let { group ->
+            ChannelOrderOverlay(
+                viewModel = viewModel,
+                group = group,
+                onClose = { editingGroupId = null },
+            )
+        }
+    }
+}
+
+/**
+ * Full-screen channel-order editor for one gateway group, opened from the channel actions menu.
+ * Back closes it; a drop saves the whole custom order through [LiveTvTvViewModel.fullCustomOrder].
+ */
+@Composable
+private fun ChannelOrderOverlay(
+    viewModel: LiveTvTvViewModel,
+    group: ChannelGroupView,
+    onClose: () -> Unit,
+) {
+    val channelRepository: ChannelRepository = koinInject()
+    val focus = remember { FocusRequester() }
+    val editor = remember(group.id) {
+        ChannelOrderEditorState(committedIds = group.channels.map { it.channelId }) { ids ->
+            channelRepository.setChannelOrder(viewModel.fullCustomOrder(group.id, ids))
+        }
+    }
+
+    LaunchedEffect(group.id) { focus.requestFocus() }
+    // Back closes the editor through the Live TV Back mechanism; the shell steps aside while it is open.
+    LiveTvBackHandler(enabled = true, reattachKey = group.id, onBack = onClose)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(48.dp)
+            .focusRequester(focus)
+            .focusGroup(),
+    ) {
+        ChannelOrderEditor(channels = group.channels, state = editor, modifier = Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * Requests focus on this requester and reports whether it was granted. A requester that is not
+ * attached to a composed node throws [IllegalStateException]; that means "no target yet", so it
+ * returns false and the caller's default focus search takes over.
+ */
+private fun FocusRequester.tryRequestFocus(): Boolean =
+    try {
+        requestFocus()
+    } catch (_: IllegalStateException) {
+        false
+    }

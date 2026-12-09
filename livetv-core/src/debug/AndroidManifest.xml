@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only receiver: merges into debug builds of both apps and never ships in release.
+     android:exported="true" is required so `adb shell am broadcast` from the shell UID can
+     reach it; acceptable solely because this manifest lives in the debug source set. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <receiver
+            android:name="app.grainwave.livetv.debug.DebugGatewayOverrideReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="app.grainwave.livetv.debug.SET_GATEWAY" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

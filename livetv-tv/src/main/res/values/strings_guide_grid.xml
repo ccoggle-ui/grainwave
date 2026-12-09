@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Guide grid cell labels. The livetv_ prefix keeps them clear of the app and other modules. -->
+    <string name="livetv_guide_grid_live">LIVE</string>
+    <string name="livetv_guide_grid_no_data">No data</string>
+</resources>

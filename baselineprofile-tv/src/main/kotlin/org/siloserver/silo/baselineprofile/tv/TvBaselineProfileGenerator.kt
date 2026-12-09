@@ -39,7 +39,8 @@ class TvBaselineProfileGenerator {
     }
 
     private companion object {
-        const val PACKAGE_NAME = "org.siloserver.silo"
+        // GRAINWAVE-SEAM: the generator records the fork's application id, not upstream's.
+        const val PACKAGE_NAME = "us.beaconops.grainwave"
         const val ROWS = 5
         const val CARDS = 4
         const val SETTLE_MS = 1_500L

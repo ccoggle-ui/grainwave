@@ -71,8 +71,8 @@
     <string name="accounts_remove_title">%1$sを削除しますか？</string>
     <string name="accounts_rename">名前を変更</string>
     <string name="accounts_title">アカウント</string>
-    <string name="android_settings_appLanguageFooter">このプロフィールのSiloのメニューとボタンの言語で、すべてのデバイスに適用されます。音声、字幕、メタデータの言語は別の設定です。</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">このプロフィールのGrainwaveのメニューとボタンの言語で、すべてのデバイスに適用されます。音声、字幕、メタデータの言語は別の設定です。</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">閉じる</string>
     <string name="audiobook_about_title">概要</string>
     <string name="audiobook_bookmarks_add">ここにブックマーク</string>
@@ -775,10 +775,10 @@
     <string name="diagnostics_availability_storageUnavailableDetail">ローカルのレポートはこのデバイスに残ります。</string>
     <string name="diagnostics_capture_cancel">キャプチャをキャンセル</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="other">レポートには、Siloアプリのバージョンとビルド、Androidのバージョン、デバイスのモデル、クラッシュの詳細、確認済みの診断ログが含まれます。仮名のインストール認証情報は、セルフホストサーバーのアカウントとは紐付けられません。ユーザー名、メールアドレス、プロフィール、サーバーアドレス、再生セッションIDは含まれません。レポートが自動的に送信されることはなく、最大%1$d日間保持される場合があります。</item>
+        <item quantity="other">レポートには、Grainwaveアプリのバージョンとビルド、Androidのバージョン、デバイスのモデル、クラッシュの詳細、確認済みの診断ログが含まれます。仮名のインストール認証情報は、セルフホストサーバーのアカウントとは紐付けられません。ユーザー名、メールアドレス、プロフィール、サーバーアドレス、再生セッションIDは含まれません。レポートが自動的に送信されることはなく、最大%1$d日間保持される場合があります。</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="other">レポートには、Siloアプリのバージョンとビルド、Androidのバージョン、デバイスのモデル、クラッシュの詳細、確認済みの診断ログが含まれます。仮名のインストール認証情報は、セルフホストサーバーのアカウントとは紐付けられません。ユーザー名、メールアドレス、プロフィール、サーバーアドレス、再生セッションIDは含まれません。レポートが自動的に送信されることはなく、最大%1$d日間保持される場合があります。ポリシーの全文：%2$s</item>
+        <item quantity="other">レポートには、Grainwaveアプリのバージョンとビルド、Androidのバージョン、デバイスのモデル、クラッシュの詳細、確認済みの診断ログが含まれます。仮名のインストール認証情報は、セルフホストサーバーのアカウントとは紐付けられません。ユーザー名、メールアドレス、プロフィール、サーバーアドレス、再生セッションIDは含まれません。レポートが自動的に送信されることはなく、最大%1$d日間保持される場合があります。ポリシーの全文：%2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">キャプチャ中です。問題を再現してから停止し、確認してください。</string>
     <string name="diagnostics_capture_selfHostedFooter">クラッシュレポートの同意はこのサーバーアカウントに紐付けられます。デバッグログはこのデバイスの設定です。</string>
@@ -799,7 +799,7 @@
     <string name="diagnostics_privacyPolicy_scan">スマートフォンでこのコードをスキャンするか、下のアドレスを入力して、ポリシーの全文をお読みください。</string>
     <string name="diagnostics_privacyPolicy_title">プライバシーポリシー</string>
     <string name="diagnostics_prompt_dontSend">送信しない</string>
-    <string name="diagnostics_prompt_privacyNotice">レポートには、Siloアプリのバージョンとビルド、Androidのバージョン、デバイスのモデル、クラッシュの詳細、診断ログが含まれます。仮名の認証情報は、セルフホストサーバーのアカウントとは紐付けられません。ユーザー名、メールアドレス、プロフィール、サーバーアドレス、再生セッションIDは含まれません。自動的に送信されることはなく、最大30日間保持される場合があります。</string>
+    <string name="diagnostics_prompt_privacyNotice">レポートには、Grainwaveアプリのバージョンとビルド、Androidのバージョン、デバイスのモデル、クラッシュの詳細、診断ログが含まれます。仮名の認証情報は、セルフホストサーバーのアカウントとは紐付けられません。ユーザー名、メールアドレス、プロフィール、サーバーアドレス、再生セッションIDは含まれません。自動的に送信されることはなく、最大30日間保持される場合があります。</string>
     <string name="diagnostics_prompt_ready_crash">クラッシュレポートの準備ができました。送信するかどうかを決める前に確認してください。</string>
     <string name="diagnostics_prompt_ready_manual">手動レポートの準備ができました。送信するかどうかを決める前に確認してください。</string>
     <string name="diagnostics_prompt_ready_notResponding">応答なしのレポートの準備ができました。送信するかどうかを決める前に確認してください。</string>
@@ -808,7 +808,7 @@
         <item quantity="other">%1$d件の診断レポートの準備ができました。送信するかどうかを決める前に確認してください。</item>
     </plurals>
     <string name="diagnostics_prompt_review">確認</string>
-    <string name="diagnostics_prompt_title">Siloで問題が発生しました</string>
+    <string name="diagnostics_prompt_title">Grainwaveで問題が発生しました</string>
     <string name="diagnostics_report_accountScoped">アカウント単位</string>
     <string name="diagnostics_report_archiveEntries">アーカイブの内容</string>
     <string name="diagnostics_report_archiveEntriesHeader">アーカイブの内容</string>
@@ -1484,7 +1484,7 @@
     <string name="notifications_age_hours">%1$d時間</string>
     <string name="notifications_age_minutes">%1$d分</string>
     <string name="notifications_age_now">たった今</string>
-    <string name="notifications_channel_description">Siloのプライベート通知</string>
+    <string name="notifications_channel_description">Grainwaveのプライベート通知</string>
     <string name="notifications_channel_name">通知</string>
     <string name="notifications_error_catchUpIncomplete">未取得の通知の読み込みが完了していません。再試行して続行してください。</string>
     <string name="notifications_error_checkpoint">通知の取得状況を保存できませんでした。再試行して続行してください。</string>
@@ -1500,10 +1500,10 @@
     <string name="notifications_inbox_markAllRead">すべて既読にする</string>
     <string name="notifications_inbox_title">通知</string>
     <string name="notifications_inbox_tvTitle">受信トレイ</string>
-    <string name="notifications_push_episodeBody">Siloを開くと視聴できます。</string>
-    <string name="notifications_push_genericBody">Siloを開いて通知を確認してください。</string>
-    <string name="notifications_push_genericTitle">Siloの通知</string>
-    <string name="notifications_push_otherBody">Siloを開いて確認してください。</string>
+    <string name="notifications_push_episodeBody">Grainwaveを開くと視聴できます。</string>
+    <string name="notifications_push_genericBody">Grainwaveを開いて通知を確認してください。</string>
+    <string name="notifications_push_genericTitle">Grainwaveの通知</string>
+    <string name="notifications_push_otherBody">Grainwaveを開いて確認してください。</string>
     <string name="notifications_push_requestBody">リクエストしたタイトルが視聴可能になりました。</string>
     <string name="notifications_push_watchlistBody">ウォッチリストから。</string>
     <string name="notifications_type_generic">通知</string>
@@ -1973,7 +1973,7 @@
     <string name="player_subtitleSync_actionNote">視聴中の全員に対して、タイミングを音声に合わせます。</string>
     <string name="player_subtitleSync_actionNoteExternal">全員に対してタイミングを音声に合わせます。ファイル自体は変更されません。</string>
     <string name="player_subtitleSync_failureGeneric">同期できませんでした。もう一度お試しください。</string>
-    <string name="player_subtitleSync_failureNoAudio">この動画にはSiloが読み取れる音声がありません。</string>
+    <string name="player_subtitleSync_failureNoAudio">この動画にはGrainwaveが読み取れる音声がありません。</string>
     <string name="player_subtitleSync_failureSubtitleChanged">同期中に字幕が変更されました。もう一度お試しください。</string>
     <string name="player_subtitleSync_failureUnavailable">サーバーが混み合っています。数分後にもう一度お試しください。</string>
     <string name="player_subtitleSync_forbiddenServer">このサーバーでは字幕のタイミングを変更できません。</string>
@@ -2230,7 +2230,7 @@
     <string name="profiles_manage">管理</string>
     <string name="profiles_pinProtected">PINで保護</string>
     <string name="profiles_quality_auto">自動</string>
-    <string name="profiles_rememberOffer_body">このテレビでSiloを起動したときに、「誰が視聴しますか？」を省略してこのプロフィールを開くことができます。この設定は後から「設定 &gt; 一般 &gt; プロフィールの選択」で変更できます。</string>
+    <string name="profiles_rememberOffer_body">このテレビでGrainwaveを起動したときに、「誰が視聴しますか？」を省略してこのプロフィールを開くことができます。この設定は後から「設定 &gt; 一般 &gt; プロフィールの選択」で変更できます。</string>
     <string name="profiles_signedInAs">%1$sとしてサインイン中</string>
     <string name="profiles_subtitleMode_always">常に表示</string>
     <string name="profiles_subtitleMode_default">デフォルト</string>
@@ -2320,7 +2320,7 @@
     <string name="reader_sync_settingsLoadFailed">リーダーの設定はローカルのものです。サーバーの設定を読み込めませんでした。</string>
     <string name="reader_sync_settingsNotLoaded">リーダーの設定はローカルのものです。リーダーを開き直してサーバーの設定を読み込んでください。</string>
     <string name="reader_sync_settingsSavedLocally">リーダーの設定はローカルに保存されています。リーダーを開き直してから、サーバーとの同期をもう一度お試しください。</string>
-    <string name="remote_battery_message">アプリを離れた後もリモートコントロールの接続を維持できるよう、Siloをバッテリー制限なしで実行できるようにしてください。「電池の最適化」でSiloを選び、「最適化しない」に設定してください。</string>
+    <string name="remote_battery_message">アプリを離れた後もリモートコントロールの接続を維持できるよう、Grainwaveをバッテリー制限なしで実行できるようにしてください。「電池の最適化」でGrainwaveを選び、「最適化しない」に設定してください。</string>
     <string name="remote_battery_notNow">後で</string>
     <string name="remote_battery_settings">バッテリー設定</string>
     <string name="remote_battery_title">リモートコントロールの接続を維持</string>
@@ -2493,7 +2493,7 @@
     <string name="search_filter_series">シリーズ</string>
     <string name="search_filter_video">ビデオ</string>
     <string name="search_filterSelected">%1$s、選択済み</string>
-    <string name="search_initial">Siloを検索</string>
+    <string name="search_initial">Grainwaveを検索</string>
     <string name="search_initialBodyPhone">映画、番組、書籍、オーディオ、人物を探せます。</string>
     <string name="search_initialBodyVoice">映画、番組、書籍、オーディオ、人物を探せます。マイクをタップすると音声で検索できます。</string>
     <string name="search_library">ライブラリを検索</string>
@@ -2526,10 +2526,10 @@
     <string name="search_updateFailed">結果を更新できませんでした</string>
     <string name="search_voice">音声で検索</string>
     <string name="search_voiceDialogTitleTv">音声検索</string>
-    <string name="search_voiceMicPermissionTv">音声検索を使用するには、設定でSiloのマイクへのアクセスを許可してください。</string>
+    <string name="search_voiceMicPermissionTv">音声検索を使用するには、設定でGrainwaveのマイクへのアクセスを許可してください。</string>
     <string name="search_voiceNetworkErrorTv">音声検索に接続できませんでした。接続を確認して、もう一度お試しください。</string>
     <string name="search_voiceNoMatchTv">タイトルを聞き取れませんでした。閉じてもう一度お試しください。</string>
-    <string name="search_voicePrompt">Siloを検索</string>
+    <string name="search_voicePrompt">Grainwaveを検索</string>
     <string name="search_voicePromptTv">タイトルを話してください</string>
     <string name="search_voiceServiceMicDeniedTv">音声サービスがマイクにアクセスできませんでした。デバイスの設定でマイクへのアクセスを確認して、もう一度お試しください。</string>
     <string name="search_voiceStartFailedTv">音声検索を開始できませんでした。閉じてもう一度お試しください。</string>
@@ -2541,7 +2541,7 @@
     </plurals>
     <string name="servers_accounts_blurb">このテレビのサーバーと、サインイン中のアカウントです。</string>
     <string name="servers_accounts_footer">アカウントからサインアウトすると、そのアカウントと設定がこのテレビから削除されます。サーバーは保存されたままです。</string>
-    <string name="servers_remove_failedToast">Siloは保存済みのサーバーを削除できませんでした。もう一度お試しください。</string>
+    <string name="servers_remove_failedToast">Grainwaveは保存済みのサーバーを削除できませんでした。もう一度お試しください。</string>
     <string name="servers_remove_optionDetail">このサーバーのすべてのアカウントからサインアウトし、このテレビから削除します。</string>
     <string name="servers_rename_message">サーバーが提供する名前の代わりに、このデバイス専用の名前を設定します。</string>
     <string name="servers_rename_name">名前</string>
@@ -2575,7 +2575,7 @@
     <string name="settings_blurb_subtitles">言語、動作、画面上の表示。</string>
     <string name="settings_bufferingQuality_always">自動的に</string>
     <string name="settings_bufferingQuality_ask">先に確認</string>
-    <string name="settings_bufferingQuality_description">自動画質で再生中にバッファリングが続く場合のSiloの動作です。選択した画質を下げる前には、必ず確認します。</string>
+    <string name="settings_bufferingQuality_description">自動画質で再生中にバッファリングが続く場合のGrainwaveの動作です。選択した画質を下げる前には、必ず確認します。</string>
     <string name="settings_bufferingQuality_never">しない</string>
     <string name="settings_bufferingQuality_title">バッファリング時に画質を下げる</string>
     <string name="settings_cards_footer">「このデバイスのみ」がオンでない限り、ポスターのサイズはこのプロフィールの他のテレビと同期されます。</string>
@@ -2657,7 +2657,7 @@
     <string name="settings_downloads_title">ダウンロード</string>
     <string name="settings_downloads_used">使用済み</string>
     <string name="settings_downloads_wifiOnly">Wi-Fi接続時のみダウンロード</string>
-    <string name="settings_episodes_footer">「再開時に巻き戻す」は、途中まで視聴したタイトルに戻ったときに少し巻き戻します。「視聴継続の確認」では、Siloが視聴を続けているか確認するまでに連続再生するエピソード数を設定します。</string>
+    <string name="settings_episodes_footer">「再開時に巻き戻す」は、途中まで視聴したタイトルに戻ったときに少し巻き戻します。「視聴継続の確認」では、Grainwaveが視聴を続けているか確認するまでに連続再生するエピソード数を設定します。</string>
     <string name="settings_experimental_showAudiobooks">オーディオブックを表示</string>
     <string name="settings_experimental_title">試験運用</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2670,7 +2670,7 @@
     <string name="settings_homeSections_empty">ホームに並べ替えられる行はまだありません。</string>
     <string name="settings_homeSections_hide">%1$sを非表示</string>
     <string name="settings_homeSections_hint">ホームに表示する行を選んでください。</string>
-    <string name="settings_homeSections_loadFailed">Siloはホームの行を更新できませんでした。サーバーに接続できるときにもう一度お試しください。</string>
+    <string name="settings_homeSections_loadFailed">Grainwaveはホームの行を更新できませんでした。サーバーに接続できるときにもう一度お試しください。</string>
     <string name="settings_homeSections_loading">ホームのセクションを読み込み中…</string>
     <string name="settings_homeSections_moveEarlier">%1$sを上に移動</string>
     <string name="settings_homeSections_moveFooter">矢印ボタンで行を移動します。新しい順序はすぐに保存されます。</string>
@@ -2701,7 +2701,7 @@
     <string name="settings_nextUp_title">次のエピソードを表示</string>
     <string name="settings_noLimit">制限なし</string>
     <string name="settings_notifications_inApp">アプリ内通知</string>
-    <string name="settings_notifications_inAppFooter">新作が追加されたときにSilo内で通知を表示します。</string>
+    <string name="settings_notifications_inAppFooter">新作が追加されたときにGrainwave内で通知を表示します。</string>
     <string name="settings_notifications_nextUpFooter">次のエピソードをオンにすると、フォロー中のシリーズで新しいエピソードが次に視聴するエピソードになったときに通知されます。リクエストしたタイトルやウォッチリストに追加したタイトルは、追加されたときに通知されます。</string>
     <string name="settings_notifications_title">通知</string>
     <string name="settings_notifications_topics">通知する内容</string>
@@ -2722,15 +2722,15 @@
     <string name="settings_playback_pictureInPicture">ピクチャーインピクチャー</string>
     <string name="settings_profile">プロフィールを切り替え</string>
     <string name="settings_profileLaunch_afterOneHour">1時間後</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Siloから1時間離れると、プロフィール選択画面を表示します。</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Grainwaveから1時間離れると、プロフィール選択画面を表示します。</string>
     <string name="settings_profileLaunch_afterTwelveHours">12時間後</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Siloから12時間離れると、プロフィール選択画面を表示します。</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Grainwaveから12時間離れると、プロフィール選択画面を表示します。</string>
     <string name="settings_profileLaunch_askEveryLaunch">毎回</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Siloに戻るたびに、プロフィール選択画面を表示します。</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Grainwaveに戻るたびに、プロフィール選択画面を表示します。</string>
     <string name="settings_profileLaunch_automatic">自動</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">このAndroid TVで最後に選択したプロフィールを使用します。保護されたプロフィールも、PINを求めずに再び開くことがあります。</string>
     <string name="settings_profileLaunch_automatic_detailPhone">このデバイスで最後に選択したプロフィールを使用します。保護されたプロフィールも、PINを求めずに再び開くことがあります。</string>
-    <string name="settings_profileSelection_footer">Siloがプロフィールの選択を求めるタイミングを選びます。この設定はこのデバイスにのみ適用されます。</string>
+    <string name="settings_profileSelection_footer">Grainwaveがプロフィールの選択を求めるタイミングを選びます。この設定はこのデバイスにのみ適用されます。</string>
     <string name="settings_profileSettings_confirmMessage">このデバイスで変更した設定を削除します。このデバイスにのみ適用される設定はデフォルトに戻ります。</string>
     <string name="settings_profileSettings_confirmTitle">このデバイスでプロフィールの設定を使用しますか？</string>
     <string name="settings_profileSettings_footer">このデバイスの再生設定をプロフィールの設定に戻します。このデバイスにのみ適用される設定はデフォルトに戻ります。</string>
@@ -2878,7 +2878,7 @@
     <string name="settings_spoilers_saveFailed">ネタバレ防止の設定を保存できませんでした：%1$s</string>
     <string name="settings_spoilers_saveFailedDetail">設定を保存できませんでした。</string>
     <string name="settings_stillWatching_title">視聴継続の確認</string>
-    <string name="settings_streaming_footer">%1$s「HDRパススルーを強制」は、このテレビがHDR対応を報告しない場合でもHDR再生を許可します。HDMI出力をHDRに強制するものではなく、Androidが映像をSDRに変換することがあります。テレビがソースの形式に対応していることを確認した場合にのみオンにしてください。対応していない形式では、画面が真っ暗になったり色が正しく表示されなかったりすることがあります。「完全な黒帯」をオンにすると、再生中に映像の周りの帯をSiloが描画しなくなります。HDRやDolby Visionで帯がグレーに見える場合にお試しください。帯が明るくなったり細い線が表示されたりする場合は、再びオフにしてください。</string>
+    <string name="settings_streaming_footer">%1$s「HDRパススルーを強制」は、このテレビがHDR対応を報告しない場合でもHDR再生を許可します。HDMI出力をHDRに強制するものではなく、Androidが映像をSDRに変換することがあります。テレビがソースの形式に対応していることを確認した場合にのみオンにしてください。対応していない形式では、画面が真っ暗になったり色が正しく表示されなかったりすることがあります。「完全な黒帯」をオンにすると、再生中に映像の周りの帯をGrainwaveが描画しなくなります。HDRやDolby Visionで帯がグレーに見える場合にお試しください。帯が明るくなったり細い線が表示されたりする場合は、再びオフにしてください。</string>
     <string name="settings_subtitles">字幕</string>
     <string name="settings_subtitles_appearance">外観</string>
     <string name="settings_subtitles_appearance_followsDevice">字幕は、Androidのユーザー補助設定にあるこのデバイスの字幕スタイルに従います。</string>
@@ -2968,7 +2968,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">未視聴エピソードの画像をぼかす</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">エピソードの説明を視聴を始めるまで非表示にします。</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">未視聴エピソードの説明を非表示</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Siloがタイトル、説明、アートワークに優先して使う代替の言語です。</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Grainwaveがタイトル、説明、アートワークに優先して使う代替の言語です。</string>
     <string name="settingsManifest_catalog_metadata_language_label">メタデータの言語</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">ライブラリのデフォルト</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">特定の元の言語のアイテムに優先して使うメタデータの言語です。</string>
@@ -2995,7 +2995,7 @@
     <string name="settingsManifest_nav_shortcuts_label">ナビゲーションのショートカット</string>
     <string name="settingsManifest_nav_show_audiobooks_description">ナビゲーションにオーディオブックのセクションを表示します。</string>
     <string name="settingsManifest_nav_show_audiobooks_label">オーディオブックを表示</string>
-    <string name="settingsManifest_playback_audio_language_description">Siloが最初に優先する音声の言語を選択します。</string>
+    <string name="settingsManifest_playback_audio_language_description">Grainwaveが最初に優先する音声の言語を選択します。</string>
     <string name="settingsManifest_playback_audio_language_label">優先する音声の言語</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">指定なし</string>
     <string name="settingsManifest_playback_auto_play_next_description">次のエピソードを自動的に続けて再生します。</string>
@@ -3004,11 +3004,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">次のエピソードをプレビュー</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">スキップできる場合、エンドクレジットを自動的にスキップします。</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">クレジットを自動スキップ</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Siloがイントロを検出できた場合、自動的にスキップします。</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Grainwaveがイントロを検出できた場合、自動的にスキップします。</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">イントロを自動スキップ</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Siloが「前回までのあらすじ」を検出できた場合、自動的にスキップします。</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Grainwaveが「前回までのあらすじ」を検出できた場合、自動的にスキップします。</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">あらすじを自動スキップ</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">自動のときにバッファリングが続く場合のSiloの動作です。選択した画質を下げる前には必ず確認します。</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">自動のときにバッファリングが続く場合のGrainwaveの動作です。選択した画質を下げる前には必ず確認します。</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">バッファリング時に画質を下げる</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">自動的に</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">先に確認</string>
@@ -3022,16 +3022,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">自動</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">イントロが始まったときのSiloの動作です。何もしない、「イントロをスキップ」ボタンを表示する、またはスキップして元に戻す操作を表示する、から選びます。</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">イントロが始まったときのGrainwaveの動作です。何もしない、「イントロをスキップ」ボタンを表示する、またはスキップして元に戻す操作を表示する、から選びます。</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">イントロをスキップ</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">自動的にスキップ</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">スキップを確認</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">しない</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">再生に使う帯域幅を制限します。制限なしの場合、Siloが選択した解像度に合わせて決めます。</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">再生に使う帯域幅を制限します。制限なしの場合、Grainwaveが選択した解像度に合わせて決めます。</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">最大ビットレート</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">エピソードの終了の何秒前に次のエピソードの案内を表示するかを設定します。</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">次のエピソードの案内</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Siloが優先する画質を選択します。</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Grainwaveが優先する画質を選択します。</string>
     <string name="settingsManifest_playback_preferred_quality_label">優先する画質</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3047,10 +3047,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">マーカーのソースを表示</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">再生中の字幕の表示方法です。</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">字幕の外観</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Siloが最初に優先する字幕の言語を選択します。</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Grainwaveが最初に優先する字幕の言語を選択します。</string>
     <string name="settingsManifest_playback_subtitle_language_label">優先する字幕の言語</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">なし</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Siloが字幕をオンにするタイミングです。</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Grainwaveが字幕をオンにするタイミングです。</string>
     <string name="settingsManifest_playback_subtitle_mode_label">字幕</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">常にオン</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">自動</string>
@@ -3087,7 +3087,7 @@
     <string name="settingsManifest_player_orientation_mode_label">画面の向き</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">横向き</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">自由に回転</string>
-    <string name="settingsManifest_player_passout_threshold_description">Siloが視聴を続けているか確認するまでに自動再生するエピソード数です。0にすると確認しません。</string>
+    <string name="settingsManifest_player_passout_threshold_description">Grainwaveが視聴を続けているか確認するまでに自動再生するエピソード数です。0にすると確認しません。</string>
     <string name="settingsManifest_player_passout_threshold_label">視聴継続の確認</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">プレーヤーを離れてもフローティングウィンドウで再生を続けます。</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">ピクチャ・イン・ピクチャ</string>
@@ -3131,7 +3131,7 @@
     <string name="settingsManifest_search_media_scope_option_all">すべて</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">オーディオブック</string>
     <string name="settingsManifest_search_media_scope_option_video">映画とシリーズ</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Siloの字幕スタイルの代わりにOSの字幕スタイルを使用します。</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Grainwaveの字幕スタイルの代わりにOSの字幕スタイルを使用します。</string>
     <string name="settingsManifest_subtitle_matches_device_label">デバイスの字幕設定に合わせる</string>
     <string name="settingsManifest_ui_app_language_description">アプリのメニュー、ボタン、メッセージの言語です。音声、字幕、メタデータの言語とは別に設定します。</string>
     <string name="settingsManifest_ui_app_language_label">アプリの言語</string>
@@ -3183,7 +3183,7 @@
     <string name="settingsManifest_ui_text_weight_label">文字の太さ</string>
     <string name="settingsManifest_ui_text_weight_option_default">デフォルト</string>
     <string name="settingsManifest_ui_text_weight_option_strong">太字</string>
-    <string name="settingsManifest_ui_theme_description">Siloのインターフェースのカラーテーマです。</string>
+    <string name="settingsManifest_ui_theme_description">Grainwaveのインターフェースのカラーテーマです。</string>
     <string name="settingsManifest_ui_theme_label">テーマ</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3242,7 +3242,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">ステップ%1$s：%2$s</string>
     <string name="setup_step_finish">スマートフォンで完了</string>
-    <string name="setup_step_open">スマートフォンでSiloを開く</string>
+    <string name="setup_step_open">スマートフォンでGrainwaveを開く</string>
     <string name="shell_card_boxSet">ボックスセット</string>
     <string name="shell_card_markFailedRetry">もう一度お試しください。</string>
     <string name="shell_card_markUnwatchedFailed">未視聴にできませんでした。%1$s</string>
@@ -3271,12 +3271,12 @@
     <string name="shell_membership_checkStatus">状態を確認</string>
     <string name="shell_membership_legacy_dismiss">お知らせを閉じる</string>
     <string name="shell_membership_legacy_message">以前に送信されなかったお気に入りの変更が保持されています。新しく選択する前に、現在のお気に入りをご確認ください。</string>
-    <string name="shell_membership_notConfirmed_addFavorite">このタイトルのお気に入りへの追加をSiloがサーバーで確認できなかったため、保存済みとして表示されていません。</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">このタイトルのウォッチリストへの追加をSiloがサーバーで確認できなかったため、保存済みとして表示されていません。</string>
+    <string name="shell_membership_notConfirmed_addFavorite">このタイトルのお気に入りへの追加をGrainwaveがサーバーで確認できなかったため、保存済みとして表示されていません。</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">このタイトルのウォッチリストへの追加をGrainwaveがサーバーで確認できなかったため、保存済みとして表示されていません。</string>
     <string name="shell_membership_notConfirmed_checkLater">接続されたら状態を確認してください。</string>
     <string name="shell_membership_notConfirmed_message">%1$s%2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">このタイトルのお気に入りからの削除をSiloがサーバーで確認できなかったため、保存済みとして表示されていません。</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">このタイトルのウォッチリストからの削除をSiloがサーバーで確認できなかったため、保存済みとして表示されていません。</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">このタイトルのお気に入りからの削除をGrainwaveがサーバーで確認できなかったため、保存済みとして表示されていません。</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">このタイトルのウォッチリストからの削除をGrainwaveがサーバーで確認できなかったため、保存済みとして表示されていません。</string>
     <string name="shell_membership_notConfirmed_retryLater">しばらくしてからもう一度お試しください。</string>
     <string name="shell_membership_notConfirmed_title">変更を確認できません</string>
     <string name="shell_membership_notSaved_addFavorite">サーバーの状態が変更内容と一致しないため、このタイトルのお気に入りへの追加は保存されませんでした。必要な場合はもう一度選択してください。</string>
@@ -3355,7 +3355,7 @@
     <string name="signIn_passwordChange_temporary">一時パスワード</string>
     <string name="signIn_passwordChange_title">新しいパスワードを設定</string>
     <string name="signIn_passwordChange_tryingAgain">再試行中…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">Siloは新しいパスワードが保存されたかどうかを確認できませんでした。しばらくしてから、もう一度お試しください。</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Grainwaveは新しいパスワードが保存されたかどうかを確認できませんでした。しばらくしてから、もう一度お試しください。</string>
     <string name="signIn_passwordChange_unconfirmedTitle">パスワードを確認できません</string>
     <string name="signIn_provider_accountChanged">サインイン中にアカウントまたはサーバーが変更されました。もう一度お試しください。</string>
     <string name="signIn_provider_accountDisabled">このアカウントは無効になっています。</string>
@@ -3543,7 +3543,7 @@
     <string name="tvPairing_workingDetail">このテレビのサインインコードを取得しています。</string>
     <string name="tvPairing_workingTitle">%1$sに\nサインイン中</string>
     <string name="tvPairing_workingTitleAccount">%2$sに%1$sで\nサインイン中</string>
-    <string name="tvSetup_phoneDetail">同じWi‑Fiに接続したスマートフォンまたはタブレットでSiloを開いてください。設定カードを承認すると、Siloがサーバーとアカウントを安全に移行します。</string>
+    <string name="tvSetup_phoneDetail">同じWi‑Fiに接続したスマートフォンまたはタブレットでGrainwaveを開いてください。設定カードを承認すると、Grainwaveがサーバーとアカウントを安全に移行します。</string>
     <string name="tvSetup_phoneLooking">スマートフォンまたはタブレットを探しています…</string>
     <string name="tvSetup_phonePill">推奨・スマートフォンを使用</string>
     <string name="tvSetup_subtitle">スマートフォンまたはタブレットを使うか、リモコンでサーバーのアドレスを入力してください。</string>
@@ -3579,7 +3579,7 @@
     <string name="tvSignIn_form_hidePassword">パスワードを非表示</string>
     <string name="tvSignIn_form_passwordPlaceholder">パスワード</string>
     <string name="tvSignIn_form_phoneCard">「代わりにスマートフォンを使用」を選択すると、コードをスキャンしてスマートフォンで承認できます。リモコンで入力する必要はありません。</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">スマートフォンでSiloにサインインしていますか？同じWi‑FiでSiloを開くと、このテレビのサインインを代わりに行えます。</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">スマートフォンでGrainwaveにサインインしていますか？同じWi‑FiでGrainwaveを開くと、このテレビのサインインを代わりに行えます。</string>
     <string name="tvSignIn_form_providerHint">%1$sでサインインしている場合は、代わりにスマートフォンを使用してください。</string>
     <string name="tvSignIn_form_showPassword">パスワードを表示</string>
     <string name="tvSignIn_form_submit">サインイン</string>
@@ -3589,7 +3589,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">ユーザー名</string>
     <string name="tvSignIn_lead">スマートフォンのカメラでコードをスキャンするか、%1$sにアクセスしてコードを入力してください。スマートフォンで承認すると、このテレビが自動的にサインインします。</string>
     <string name="tvSignIn_leadNoPage">スマートフォンのカメラでコードをスキャンするか、サーバーの/activateページにアクセスしてコードを入力してください。スマートフォンで承認すると、このテレビが自動的にサインインします。</string>
-    <string name="tvSignIn_nearbyHint">スマートフォンにSiloがありますか？同じWi‑Fiで開くと、このテレビにサインインできます。</string>
+    <string name="tvSignIn_nearbyHint">スマートフォンにGrainwaveがありますか？同じWi‑Fiで開くと、このテレビにサインインできます。</string>
     <string name="tvSignIn_network_continueAs">%1$sとして続行</string>
     <string name="tvSignIn_network_continueWith">%1$sで続行</string>
     <string name="tvSignIn_network_noCodeBody">このテレビは、所有者を識別できる%2$sを経由して%1$sに接続しました。</string>
@@ -3601,16 +3601,16 @@
     <string name="tvSignIn_providerFallback">サインインプロバイダー</string>
     <string name="tvSignIn_qrDescription">サインイン用QRコード。または%1$sスラッシュactivateにアクセスして%2$sを入力してください。</string>
     <string name="tvSignIn_server_httpsNote">安全なHTTPSが自動的に試行されます。</string>
-    <string name="tvSignIn_server_phoneCard">同じWi‑FiのスマートフォンまたはタブレットでSiloを開き、「セットアップ」をタップしてください。設定が自動的に完了します。</string>
+    <string name="tvSignIn_server_phoneCard">同じWi‑FiのスマートフォンまたはタブレットでGrainwaveを開き、「セットアップ」をタップしてください。設定が自動的に完了します。</string>
     <string name="tvSignIn_server_unreachableWithReason">サーバーに接続できませんでした：%1$s</string>
     <string name="tvSignIn_sessionExpired">%1$sからサインアウトされました。もう一度サインインしてください。</string>
     <string name="tvSignIn_setup_cardBody">このアカウントでサーバーを管理します。他のアカウントは後でWeb管理画面から追加できます。</string>
     <string name="tvSignIn_setup_cardTitle">最初のアカウント</string>
-    <string name="tvSignIn_signOut_localFailed">Siloはこのデバイスに保存されたサインイン情報をクリアできませんでした。もう一度サインアウトをお試しください。</string>
+    <string name="tvSignIn_signOut_localFailed">Grainwaveはこのデバイスに保存されたサインイン情報をクリアできませんでした。もう一度サインアウトをお試しください。</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">リモート再生を終了できませんでした。もう一度サインアウトをお試しください。</string>
     <string name="tvSignIn_signOut_sessionChanged">アクティブなセッションが変更されました。もう一度サインアウトをお試しください。</string>
     <string name="tvSignIn_signup_body">招待を使ってこのSiloサーバーに参加します。</string>
-    <string name="tvSignIn_signup_phoneCard">すでにアカウントをお持ちですか？同じWi‑FiのスマートフォンまたはタブレットでSiloを開くと、このテレビのサインインを代わりに行えます。</string>
+    <string name="tvSignIn_signup_phoneCard">すでにアカウントをお持ちですか？同じWi‑FiのスマートフォンまたはタブレットでGrainwaveを開くと、このテレビのサインインを代わりに行えます。</string>
     <string name="tvSignIn_signup_signInInstead">代わりにサインイン</string>
     <string name="tvSignIn_status_couldntFinish">このテレビでサインインを完了できませんでした。</string>
     <string name="tvSignIn_status_denied">サインインが拒否されました。</string>

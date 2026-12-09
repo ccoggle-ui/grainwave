@@ -372,6 +372,7 @@ class MainTvActivity : ComponentActivity() {
      * Activity's intent may be null.
      */
     private fun handleIntent(intent: Intent?) {
+        app.grainwave.livetv.tv.LiveTvLaunch.offer(intent?.dataString) // GRAINWAVE-SEAM: live tv
         val data = intent?.data ?: return
         // `silo` is the only scheme the manifest registers; anything else is
         // an unrelated launch intent and must not clobber a queued URI.

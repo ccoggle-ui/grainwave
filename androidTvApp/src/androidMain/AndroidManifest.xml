@@ -86,6 +86,14 @@
                      device can hand off to this TV for approval. -->
                 <data android:scheme="silo" />
             </intent-filter>
+            <!-- GRAINWAVE-SEAM: live tv -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <!-- grainwave://livetv/tune/{channelId}: a reminder's Watch action opens Live TV tuned to it. -->
+                <data android:scheme="grainwave" android:host="livetv" android:pathPrefix="/tune/" />
+            </intent-filter>
         </activity>
 
         <!-- Debug-only adb test hook (scripts/android-playback-test.sh): status as

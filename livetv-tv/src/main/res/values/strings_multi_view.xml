@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="multi_view_tile_tuning">Tuning...</string>
+    <string name="multi_view_tile_failed">Channel unavailable</string>
+    <string name="multi_view_tile_no_decoder">Not enough decoders</string>
+    <string name="multi_view_audio_on">Audio on</string>
+    <string name="multi_view_audio_muted">Audio muted</string>
+</resources>

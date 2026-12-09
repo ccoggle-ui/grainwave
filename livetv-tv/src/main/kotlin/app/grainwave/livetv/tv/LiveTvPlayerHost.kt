@@ -1,0 +1,519 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.grainwave.livetv.tv
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.media3.common.Player
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import app.grainwave.livetv.player.LiveChannel
+import app.grainwave.livetv.player.LivePlayerController
+import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.player.RecordingPlayTarget
+import app.grainwave.livetv.player.RecordingPlayback
+import app.grainwave.livetv.tv.osd.MiniGuideOverlay
+import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_BACK
+import app.grainwave.livetv.tv.player.LiveBannerContent
+import app.grainwave.livetv.tv.player.LivePlayerKeyOutcome
+import app.grainwave.livetv.tv.player.LivePlayerScreen
+import app.grainwave.livetv.tv.player.LivePlayerSession
+import app.grainwave.livetv.tv.player.LiveZapPreview
+import app.grainwave.livetv.tv.player.NumberEntryDisplay
+import app.grainwave.livetv.tv.player.RecordingPlaybackOverlay
+import app.grainwave.livetv.tv.player.RecordingPlayerAction
+import app.grainwave.livetv.tv.player.liveBannerContent
+import app.grainwave.livetv.tv.player.livePlayerKeyOutcome
+import app.grainwave.livetv.tv.player.recordingPlayerAction
+import app.grainwave.livetv.tv.search.isLiveSearchKey
+import app.grainwave.livetv.zap.ChannelNavigator
+import app.grainwave.livetv.zap.ChannelZapDebouncer
+import app.grainwave.livetv.zap.LastChannelTracker
+import app.grainwave.livetv.zap.NumberEntryBuffer
+import app.grainwave.livetv.zap.ZapChannelSource
+import app.grainwave.livetv.zap.ZapDirection
+import app.grainwave.livetv.zap.ZapTarget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+/** Wall-clock source for the mini-guide's now-and-next. A stable reference, so its idle timer is not restarted. */
+private val epochClockMs: () -> Long = System::currentTimeMillis
+
+/**
+ * Owns the Live TV root's single [LivePlayerController]. The guide preview and the fullscreen
+ * player both play through it, so one account stream slot serves both and a second stream is
+ * never opened for the channel already on screen.
+ *
+ * - [session] is what [LivePlayerScreen] binds to. Its release stops the stream and keeps the
+ *   controller, because the guide preview reuses it; the controller is released once, in [close].
+ * - Tuning from the guide, search, the mini-guide, number entry and the zap keys all go through
+ *   [enter] or [zap], so the banner and the last-channel pair stay in step with what plays.
+ */
+internal class LiveTvPlayback(
+    private val scope: CoroutineScope,
+    initialController: LivePlayerController,
+    private val source: ZapChannelSource,
+    private val lastChannels: LastChannelTracker,
+) {
+    /**
+     * The controller behind the fullscreen player and the guide preview. A multi-view pool hands its
+     * surviving tile over through [adopt], which is why this is not fixed at construction.
+     */
+    var controller: LivePlayerController = initialController
+        private set
+
+    /** True once the Live TV root has left composition; the controller is released and must not be used. */
+    var closed: Boolean = false
+        private set
+
+    /** The channel the viewer last pointed at: the zap target while a debounced tune waits. */
+    private var focusId: String? = null
+
+    /** Tracks the last two guide-previewed/active channels for guide -> multi-view handoff. */
+    private val guideHistory = GuideChannelHistory()
+
+    private var sequence: Long = 0L
+
+    /** Banner trigger. A new value each time the banner should show, so a repeated channel still re-shows it. */
+    var zapPreview: LiveZapPreview? by mutableStateOf<LiveZapPreview?>(null)
+        private set
+
+    private val debouncer = ChannelZapDebouncer(scope = scope) { target ->
+        target.toLiveChannel()?.let { channel -> play(channel) }
+    }
+
+    private val navigator = ChannelNavigator(source = source, debouncer = debouncer)
+
+    private val numbers = NumberEntryBuffer(scope = scope, onCommit = { number -> jumpTo(number) })
+
+    /** Digits typed so far, for the number-entry overlay. */
+    val digits: StateFlow<String> = numbers.digits
+
+    /** The fullscreen screen's view of the current controller; releasing it leaves the controller for the guide. */
+    val session: LivePlayerSession = object : LivePlayerSession {
+        override val state: StateFlow<LiveState>
+            get() = controller.state
+
+        override val player: Player?
+            get() = controller.player
+
+        override fun tune(channel: LiveChannel) {
+            recordActiveChannel(channel)
+            controller.tune(channel)
+        }
+
+        override fun release() {
+            if (!closed) controller.stop()
+        }
+    }
+
+    /** Tunes [channel] for the fullscreen player, without opening a second stream if it already plays. */
+    fun enter(channel: LiveChannel) {
+        focusId = channel.id.toString()
+        if (!isLive(channel.id)) play(channel)
+        showPreview(channel)
+    }
+
+    /** Channel up/down: the debounced tune follows, and the banner shows the target at once. */
+    fun zap(direction: ZapDirection) {
+        val target = navigator.zap(direction, focusId ?: playingChannelId()) ?: return
+        focusId = target.channelId
+        target.toLiveChannel()?.let { channel -> showPreview(channel) }
+    }
+
+    /** A digit from the remote. Commits itself after a pause, or at once on OK. */
+    fun digit(digit: Int) {
+        numbers.onDigit(digit)
+    }
+
+    fun commitNumber() {
+        scope.launch { numbers.commit() }
+    }
+
+    fun cancelNumber() {
+        numbers.clear()
+    }
+
+    /** Number entry commit: tunes the first channel numbered at or above [number], at once. */
+    fun jumpTo(number: Int) {
+        val target = navigator.jumpTo(number.toDouble()) ?: return
+        navigator.cancel()
+        focusId = target.channelId
+        target.toLiveChannel()?.let { channel -> enter(channel) }
+    }
+
+    /** The channel named by the digits typed so far, for the entry overlay. */
+    fun targetName(digits: String): String? = digits.toDoubleOrNull()?.let { navigator.jumpTo(it)?.name }
+
+    /** Flips to the channel that was playing before this one. */
+    fun flipToLastChannel() {
+        val previousId = lastChannels.previous.value ?: return
+        val name = source.channels().firstOrNull { it.channelId == previousId }?.name.orEmpty()
+        val channel = previousId.toIntOrNull()?.let { LiveChannel(id = it, name = name) } ?: return
+        navigator.cancel()
+        enter(channel)
+    }
+
+    /** OK in the player: shows the banner for whatever is on screen. */
+    fun showBanner() {
+        liveStateChannel(controller.state.value)?.let { channel -> showPreview(channel) }
+    }
+
+    /**
+     * Guide preview: tunes [channel] unless it already plays. The guide shows no banner, and the
+     * controller is shared, so the preview holds the same single slot fullscreen would use.
+     */
+    fun previewTune(channel: LiveChannel) {
+        if (!closed && !isLive(channel.id)) {
+            recordActiveChannel(channel)
+            controller.tune(channel)
+        }
+    }
+
+    /** Guide preview released: frees the stream. Never called while the fullscreen player owns it. */
+    fun stopPreview() {
+        if (!closed) controller.stop()
+    }
+
+    /** Plays the recording at [url] on the shared player. The live channel stops first, as a tune does. */
+    fun playRecording(
+        title: String,
+        url: String,
+        hls: Boolean,
+        expiresAtMs: Long? = null,
+        refresh: (suspend () -> RecordingPlayTarget?)? = null,
+    ) {
+        if (closed) return
+        clearGuideHistory()
+        controller.playRecording(title, url, hls, expiresAtMs, refresh)
+    }
+
+    /** Leaves a recording: the stream closes, so no preview or live tune keeps its slot. */
+    fun closeRecording() {
+        if (!closed) controller.stop()
+    }
+
+    /** Seeks the recording by [deltaMs]. Ignored while live. */
+    fun seekRecording(deltaMs: Long) {
+        if (!closed) controller.seekBy(deltaMs)
+    }
+
+    /** Play or pause on the recording. Ignored while live. */
+    fun toggleRecording() {
+        if (!closed) controller.togglePlayback()
+    }
+
+    /** The channel on screen now, or null when nothing is tuned. A new multi-view opens with it. */
+    fun currentChannel(): LiveChannel? = liveStateChannel(controller.state.value)
+
+    /**
+     * The channel that was playing or previewing in the guide before [targetId] was focused, or
+     * null when no other channel was active. Survives [stopPreview] on focus move and a subsequent
+     * dwell preview of [targetId].
+     */
+    fun guideChannelBefore(targetId: Int): LiveChannel? =
+        guideHistory.channelBefore(targetId = targetId, current = currentChannel())
+
+    /** Clears remembered guide-preview history once multi-view, a recording, or a non-player destination takes over. */
+    fun clearGuideHistory() {
+        guideHistory.clear()
+    }
+
+    /**
+     * Takes over [next], the controller a multi-view pool hands back, and releases the one it
+     * replaces. The fullscreen player plays [next] from then on.
+     */
+    fun adopt(next: LivePlayerController) {
+        if (closed) {
+            next.release()
+            return
+        }
+        val previous = controller
+        controller = next
+        liveStateChannel(next.state.value)?.let(::recordActiveChannel)
+        previous.release()
+    }
+
+    /** Drops a pending debounced tune and typed digits, e.g. when the viewer leaves the player. */
+    fun cancelPending() {
+        navigator.cancel()
+        numbers.clear()
+        focusId = playingChannelId()
+    }
+
+    /** The channel the guide should put focus on: the one playing, else the one last pointed at. */
+    fun lastShownChannelId(): String? = playingChannelId() ?: focusId
+
+    /**
+     * Every channel the viewer is on becomes the last channel's "previous" the next time the viewer moves
+     * on. A channel that never starts (Tuning, Retrying, Error) still counts, so Last Channel returns to
+     * the channel the viewer left even when the zapped-to stream fails.
+     */
+    suspend fun recordOnScreen(state: LiveState) {
+        liveStateChannel(state)?.let { channel -> lastChannels.record(channel.id.toString()) }
+    }
+
+    /** Releases the controller when the Live TV root leaves composition. Safe to call twice. */
+    fun close() {
+        if (closed) return
+        closed = true
+        navigator.cancel()
+        numbers.clear()
+        clearGuideHistory()
+        controller.release()
+    }
+
+    private fun play(channel: LiveChannel) {
+        if (closed) return
+        recordActiveChannel(channel)
+        controller.tune(channel)
+    }
+
+    private fun recordActiveChannel(channel: LiveChannel) {
+        guideHistory.record(channel)
+    }
+
+    private fun showPreview(channel: LiveChannel) {
+        sequence += 1
+        zapPreview = LiveZapPreview(channel = channel, sequence = sequence)
+    }
+
+    private fun isLive(channelId: Int): Boolean =
+        when (val state = controller.state.value) {
+            is LiveState.Tuning -> state.channel.id == channelId
+            is LiveState.Playing -> state.channel.id == channelId
+            is LiveState.Retrying -> state.channel.id == channelId
+            LiveState.Idle, is LiveState.Error -> false
+        }
+
+    private fun playingChannelId(): String? = liveStateChannel(controller.state.value)?.id?.toString()
+}
+
+/**
+ * Remembers the last two live channels tuned or previewed in the guide so a guide-focus ->
+ * multi-view handoff can pair the focused channel with the previously playing/previewed one.
+ */
+internal class GuideChannelHistory {
+    private var lastActiveChannel: LiveChannel? = null
+    private var previousActiveChannel: LiveChannel? = null
+
+    fun record(channel: LiveChannel) {
+        val current = lastActiveChannel
+        if (current != null && current.id != channel.id) {
+            previousActiveChannel = current
+        }
+        lastActiveChannel = channel
+    }
+
+    fun channelBefore(targetId: Int, current: LiveChannel?): LiveChannel? =
+        current?.takeIf { it.id != targetId }
+            ?: lastActiveChannel?.takeIf { it.id != targetId }
+            ?: previousActiveChannel?.takeIf { it.id != targetId }
+
+    fun clear() {
+        lastActiveChannel = null
+        previousActiveChannel = null
+    }
+}
+
+/** The channel a controller state is about, when it has one. */
+private fun liveStateChannel(state: LiveState): LiveChannel? =
+    when (state) {
+        LiveState.Idle -> null
+        is LiveState.Tuning -> state.channel
+        is LiveState.Playing -> state.channel
+        is LiveState.Retrying -> state.channel
+        is LiveState.Error -> state.channel
+    }
+
+private fun ZapTarget.toLiveChannel(): LiveChannel? =
+    channelId.toIntOrNull()?.let { id -> LiveChannel(id = id, name = name) }
+
+/** The banner content for [channel] from the guide's cached catalog and programmes at [nowMs]. */
+internal fun bannerContentFor(channel: LiveChannel, guide: GuideUiState, nowMs: Long): LiveBannerContent {
+    val entity = guide.findChannel(channel.id.toString())
+        ?: return LiveBannerContent(
+            number = "",
+            name = channel.name,
+            logoUrl = null,
+            nowTitle = null,
+            nowProgress = null,
+            nextTitle = null,
+        )
+    return liveBannerContent(entity, guide.programmesByChannel[channel.id].orEmpty(), nowMs)
+}
+
+/**
+ * The fullscreen player with its overlays: the number entry and banner (drawn by
+ * [LivePlayerScreen]) and the mini-guide on OK.
+ *
+ * Keys are routed here, above the screen, and every key the player owns is consumed before the
+ * screen sees it. That keeps the mini-guide's keys separate while it is open, and the keys
+ * still reach the player after it closes: the screen requests focus only once, on entry.
+ */
+@Composable
+internal fun LiveTvPlayerHost(
+    playback: LiveTvPlayback,
+    guide: GuideUiState,
+    nowUtcMs: Long,
+    onOpenSearch: () -> Unit,
+    onSelectGroup: (String) -> Unit,
+    onBack: () -> Unit,
+    onAddToMultiView: ((LiveChannel) -> Unit)? = null,
+    /** The recording on the player, or null for live. A recording takes every key, so the channel keys stay off it. */
+    recording: RecordingPlayback? = null,
+    modifier: Modifier = Modifier,
+) {
+    val session = playback.session
+    val state by session.state.collectAsState()
+    val digits by playback.digits.collectAsState()
+    var miniGuideOpen by remember { mutableStateOf(false) }
+    val hostFocus = remember { FocusRequester() }
+    // The mini-guide's "Add to multi-view" row exists only when the device can show two tiles (the caller decides).
+    // The action is built by a local function so its lambda is not created inside a conditional expression: a
+    // lambda built there sits behind that condition in the compiler's memoization slots, and the callback turns
+    // on and off as the capability changes while the player stays composed.
+    fun addToMultiViewAction(add: (LiveChannel) -> Unit): (String) -> Unit = { channelId ->
+        val id = channelId.toIntOrNull()
+        if (id != null) add(LiveChannel(id = id, name = guide.findChannel(channelId)?.name.orEmpty()))
+    }
+    val addToMultiView: ((String) -> Unit)? = onAddToMultiView?.let { add -> addToMultiViewAction(add) }
+
+    LaunchedEffect(state) { playback.recordOnScreen(state) }
+    LaunchedEffect(miniGuideOpen) {
+        if (!miniGuideOpen) hostFocus.requestFocus()
+    }
+
+    // The one Back path for the player. It runs from the dispatcher (targetSdk 36 routes Back there
+    // before key events), so the key handler below only consumes the Back key.
+    LiveTvBackHandler(enabled = true, reattachKey = miniGuideOpen) {
+        when {
+            miniGuideOpen -> { miniGuideOpen = false }
+            digits.isNotEmpty() -> { playback.cancelNumber() }
+            else -> { onBack() }
+        }
+    }
+
+    fun onKey(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown) return false
+        val keyCode = event.nativeKeyEvent.keyCode
+        // Back is LiveTvBackHandler's: consuming the key here stops the mini-guide's and the
+        // screen's own Back handling from running a second time for the same press.
+        if (keyCode == LIVE_PLAYER_KEYCODE_BACK) return true
+        if (recording != null) {
+            when (val action = recordingPlayerAction(keyCode)) {
+                is RecordingPlayerAction.Seek -> playback.seekRecording(action.deltaMs)
+                RecordingPlayerAction.TogglePlayback -> playback.toggleRecording()
+                null -> Unit
+            }
+            return true
+        }
+        if (miniGuideOpen) return false
+        if (isLiveSearchKey(keyCode)) {
+            onOpenSearch()
+            return true
+        }
+        return when (val outcome = livePlayerKeyOutcome(keyCode, digits.isNotEmpty())) {
+            LivePlayerKeyOutcome.Unhandled -> false
+            is LivePlayerKeyOutcome.Zap -> {
+                playback.zap(outcome.direction)
+                true
+            }
+            is LivePlayerKeyOutcome.Digit -> {
+                playback.digit(outcome.digit)
+                true
+            }
+            LivePlayerKeyOutcome.CommitNumber -> {
+                playback.commitNumber()
+                true
+            }
+            LivePlayerKeyOutcome.CancelNumber -> {
+                playback.cancelNumber()
+                true
+            }
+            LivePlayerKeyOutcome.LastChannel -> {
+                playback.flipToLastChannel()
+                true
+            }
+            LivePlayerKeyOutcome.OpenMiniGuide -> {
+                miniGuideOpen = true
+                true
+            }
+            LivePlayerKeyOutcome.ShowBanner -> {
+                playback.showBanner()
+                true
+            }
+            LivePlayerKeyOutcome.ReturnToGuide -> {
+                onBack()
+                true
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .focusRequester(hostFocus)
+            .focusable()
+            .onPreviewKeyEvent(::onKey),
+    ) {
+        LivePlayerScreen(
+            session = session,
+            zapPreview = playback.zapPreview,
+            bannerContentFor = { channel -> bannerContentFor(channel, guide, nowUtcMs) },
+            numberEntry = NumberEntryDisplay(digits = digits, targetName = playback.targetName(digits)),
+            onZap = playback::zap,
+            onDigit = playback::digit,
+            onCommitNumber = playback::commitNumber,
+            onCancelNumber = playback::cancelNumber,
+            onLastChannel = playback::flipToLastChannel,
+            onOpenMiniGuide = { miniGuideOpen = true },
+            onBack = onBack,
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (recording != null) {
+            RecordingPlaybackOverlay(
+                recording = recording,
+                player = session.player,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(48.dp),
+            )
+        }
+        if (miniGuideOpen) {
+            MiniGuideOverlay(
+                groups = guide.groups,
+                selectedGroupId = guide.selectedGroupId,
+                channels = guide.channels,
+                programmesByChannel = guide.programmesByChannel,
+                currentChannelId = liveStateChannel(state)?.id?.toString(),
+                onTune = { channel ->
+                    channel.channelId.toIntOrNull()?.let { id -> playback.enter(LiveChannel(id = id, name = channel.name)) }
+                },
+                onSelectGroup = onSelectGroup,
+                onClose = { miniGuideOpen = false },
+                onAddToMultiView = addToMultiView,
+                clockMs = epochClockMs,
+            )
+        }
+    }
+}

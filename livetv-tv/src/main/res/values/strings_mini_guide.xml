@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="mini_guide_now">Now</string>
+    <string name="mini_guide_next">Next</string>
+    <string name="mini_guide_playing">Playing</string>
+    <string name="mini_guide_no_programme">No programme information</string>
+    <string name="mini_guide_empty_group">No channels in this group</string>
+    <string name="mini_guide_add_to_multi_view">Add to multi-view</string>
+</resources>

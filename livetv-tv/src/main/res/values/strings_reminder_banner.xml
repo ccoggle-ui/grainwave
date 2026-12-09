@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The "starting now" reminder banner shown over every screen. -->
+    <string name="livetv_reminder_banner_text">Starting now: %1$s on %2$s</string>
+    <string name="livetv_reminder_banner_text_no_channel">Starting now: %1$s</string>
+    <string name="livetv_reminder_banner_watch">Watch</string>
+    <string name="livetv_reminder_banner_dismiss">Dismiss</string>
+</resources>

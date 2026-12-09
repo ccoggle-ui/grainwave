@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- TV Live TV search screen. The `livetv_search_` prefix keeps these clear of other modules' strings. -->
+    <string name="livetv_search_hint">Search channels and programmes</string>
+    <string name="livetv_search_back">Back</string>
+    <string name="livetv_search_channels">Channels</string>
+    <string name="livetv_search_programmes">Programmes</string>
+    <string name="livetv_search_idle">Type a channel or programme name.</string>
+    <string name="livetv_search_searching">Searching...</string>
+    <string name="livetv_search_empty">No channels or programmes match that search.</string>
+    <string name="livetv_search_error">Search is unavailable right now. Try again.</string>
+    <string name="livetv_search_time_range">%1$s - %2$s</string>
+    <string name="livetv_search_action_watch">Watch now</string>
+    <string name="livetv_search_action_reminder">Set reminder</string>
+    <string name="livetv_search_action_ended">Ended</string>
+</resources>

@@ -11,8 +11,10 @@ val Tab.isUtilityTab: Boolean
 fun visibleMobileTabs(
     @Suppress("UNUSED_PARAMETER") capabilities: MediaModeCapabilities,
     @Suppress("UNUSED_PARAMETER") showDownloads: Boolean,
+    liveTvEnabled: Boolean = false, // GRAINWAVE-SEAM: live tv
 ): List<Tab> = buildList {
     add(Tab.Home)
+    if (liveTvEnabled) add(Tab.LiveTv) // GRAINWAVE-SEAM: live tv
     add(Tab.Libraries)
     add(Tab.ForYou)
     add(Tab.Calendar)

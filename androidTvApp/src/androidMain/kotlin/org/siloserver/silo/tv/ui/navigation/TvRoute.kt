@@ -392,6 +392,7 @@ sealed class TvRoute(val route: String) {
  */
 sealed class TvMainRoute(val route: String) {
     data object Home : TvMainRoute("main/home")
+    data object LiveTv : TvMainRoute("main/livetv") // GRAINWAVE-SEAM: live tv
     data object Video : TvMainRoute("main/video")
     data object Search : TvMainRoute("main/search")
     data object Libraries : TvMainRoute("main/libraries")

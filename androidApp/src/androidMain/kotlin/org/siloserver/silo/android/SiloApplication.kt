@@ -46,7 +46,8 @@ class SiloApplication : Application(), Configuration.Provider, SingletonImageLoa
         org.siloserver.silo.common.i18n.EnglishText.install(this)
         val koinApp = startKoin {
             androidContext(this@SiloApplication)
-            modules(sharedModules() + playerModule + playerInfraModule + marqueeModule + watchPartyModule + androidModule + diagnosticsModule)
+            // GRAINWAVE-SEAM: register the Live TV module; the rest of this list stays upstream.
+            modules(sharedModules() + playerModule + playerInfraModule + marqueeModule + watchPartyModule + androidModule + diagnosticsModule + app.grainwave.livetv.di.liveTvCoreModule)
         }
         DiagnosticsStartup.startCoordinator { koinApp.koin.get<DiagnosticsCoordinator>() }
         // Account-scoped preferences and local state: adopt pre-account values
@@ -120,6 +121,11 @@ class SiloApplication : Application(), Configuration.Provider, SingletonImageLoa
         }.onFailure {
             android.util.Log.w("SiloApplication", "WorkManager.initialize failed (already initialised?)", it)
         }
+        // GRAINWAVE-SEAM: live tv — resolve the reminder service so it installs its worker deps,
+        // then start its sync loop. After WorkManager, because the service resolves it.
+        runCatching { koinApp.koin.get<app.grainwave.livetv.reminders.ReminderService>().start() }
+        // GRAINWAVE-SEAM: live tv — resolve the gateway locator so its init collectors start discovery.
+        runCatching { koinApp.koin.get<app.grainwave.livetv.discovery.GatewayLocator>() }
         // Live-home socket (Apple realtime-updates spec). Guarded — a dead
         // socket degrades to pull-to-refresh behavior.
         runCatching {

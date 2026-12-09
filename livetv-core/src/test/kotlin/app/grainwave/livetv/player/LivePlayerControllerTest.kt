@@ -1,0 +1,617 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.grainwave.livetv.player
+
+import androidx.media3.common.Player
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The controller's state machine, driven through a fake engine and a fake stream
+ * source so it runs on the JVM with no Android, no Media3 player and no real wait.
+ *
+ * The plan allows Media3's `TestExoPlayerBuilder` when the test-utils artifact is
+ * available; it is in the version catalog but not declared by
+ * `livetv-core/build.gradle.kts`, and `TestExoPlayerBuilder` also needs Robolectric,
+ * which this module does not use. The fake engine therefore stands in for the player
+ * and the assertions are on the controller's decisions (state, issued URLs, engine
+ * calls, waits), which is where every branch of the policy actually lives.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class LivePlayerControllerTest {
+    private val engine = FakeLivePlayerEngine()
+    private val streamSource = FakeLiveStreamSource()
+    private val clock = FakeLiveClock()
+    private val waits = FakeLiveDelay()
+    private val perfMarks = mutableListOf<Pair<String, Int?>>()
+
+    @After
+    fun tearDown() {
+        LivePerf.resetForTest()
+    }
+
+    @Test
+    fun `tune issues a url, prepares it and reports tuning then playing`() =
+        withController { controller ->
+            collectPerfMarks()
+
+            controller.tune(CHANNEL_ONE)
+
+            assertEquals(LiveState.Tuning(CHANNEL), controller.state.value)
+            assertEquals(listOf(CHANNEL_ONE), streamSource.requested)
+            assertEquals(listOf("$URL_PREFIX$CHANNEL_ONE-1.ts"), engine.prepared)
+
+            engine.playing()
+
+            assertEquals(LiveState.Playing(CHANNEL), controller.state.value)
+            assertEquals(listOf(LivePerf.TUNE_START, LivePerf.FIRST_FRAME), perfMarks.map { it.first })
+            assertEquals(listOf(CHANNEL_ONE, CHANNEL_ONE), perfMarks.map { it.second })
+        }
+
+    @Test
+    fun `io failure re-requests the url with the first backoff`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+            val firstUrl = engine.prepared.single()
+
+            engine.error(LiveFailure(LiveFailureKind.IO))
+
+            assertEquals(LiveState.Retrying(CHANNEL, attempt = 1, maxAttempts = 5, delayMs = 0L), controller.state.value)
+            assertEquals(listOf(0L), waits.recorded)
+            assertTrue(engine.calls.contains("stop"))
+
+            waits.releaseAll()
+
+            assertEquals(2, streamSource.requested.size)
+            assertNotEquals(firstUrl, engine.prepared.last())
+            // A re-issued URL puts the controller back in Tuning until a frame arrives.
+            assertEquals(LiveState.Tuning(CHANNEL), controller.state.value)
+        }
+
+    @Test
+    fun `five io failures use the whole budget and the sixth fails the channel`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+
+            repeat(5) {
+                engine.error(LiveFailure(LiveFailureKind.IO))
+                waits.releaseAll()
+            }
+
+            assertEquals(listOf(0L, 1_000L, 2_000L, 4_000L, 8_000L), waits.recorded)
+            assertEquals(6, streamSource.requested.size)
+
+            engine.error(LiveFailure(LiveFailureKind.IO))
+
+            assertEquals(LiveState.Error(CHANNEL, LiveErrorKind.UpstreamUnavailable), controller.state.value)
+            assertEquals(6, streamSource.requested.size)
+        }
+
+    @Test
+    fun `end of stream and behind live window retry like io failures`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+
+            engine.ended()
+
+            assertEquals(LiveState.Retrying(CHANNEL, 1, 5, 0L), controller.state.value)
+
+            waits.releaseAll()
+            clock.now = 500L
+
+            engine.error(LiveFailure(LiveFailureKind.BEHIND_LIVE_WINDOW))
+
+            assertEquals(LiveState.Retrying(CHANNEL, 2, 5, 1_000L), controller.state.value)
+        }
+
+    @Test
+    fun `resuming playback restores the whole budget`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+
+            repeat(3) {
+                engine.error(LiveFailure(LiveFailureKind.IO))
+                waits.releaseAll()
+            }
+            val waitsBeforePlayback = waits.recorded.size
+
+            engine.playing()
+            engine.error(LiveFailure(LiveFailureKind.IO))
+
+            // Attempt 1 again, not attempt 4.
+            assertEquals(LiveState.Retrying(CHANNEL, 1, 5, 0L), controller.state.value)
+            assertEquals(waitsBeforePlayback + 1, waits.recorded.size)
+        }
+
+    @Test
+    fun `401 re-requests the url once and then stops`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+
+            engine.error(LiveFailure(LiveFailureKind.UNAUTHORIZED))
+            waits.releaseAll()
+
+            assertEquals(2, streamSource.requested.size)
+
+            engine.error(LiveFailure(LiveFailureKind.UNAUTHORIZED))
+
+            assertEquals(LiveState.Error(CHANNEL, LiveErrorKind.StreamUnauthorized), controller.state.value)
+            assertEquals(2, streamSource.requested.size)
+        }
+
+    @Test
+    fun `503 waits the retry after and reuses the same url`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+            val url = engine.prepared.single()
+
+            engine.error(LiveFailure(LiveFailureKind.UNAVAILABLE, retryAfterMs = 5_000L, status = 503))
+
+            assertEquals(LiveState.Retrying(CHANNEL, 1, 3, 5_000L), controller.state.value)
+
+            waits.releaseAll()
+
+            assertEquals(1, streamSource.requested.size)
+            assertEquals(url, engine.prepared.last())
+            assertEquals(LiveState.Tuning(CHANNEL), controller.state.value)
+        }
+
+    @Test
+    fun `503 without a hint waits three seconds and gives up after three`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+
+            repeat(3) {
+                engine.error(LiveFailure(LiveFailureKind.UNAVAILABLE, status = 503))
+                waits.releaseAll()
+            }
+
+            assertEquals(listOf(3_000L, 3_000L, 3_000L), waits.recorded)
+
+            engine.error(LiveFailure(LiveFailureKind.UNAVAILABLE, status = 503))
+
+            assertEquals(LiveState.Error(CHANNEL, LiveErrorKind.UpstreamUnavailable), controller.state.value)
+        }
+
+    @Test
+    fun `429 stops on the stream limit with the relay reason and no retry`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+            val preparedBefore = engine.prepared.size
+
+            engine.error(LiveFailure(LiveFailureKind.STREAM_LIMIT, reason = "user_limit_reached", status = 429))
+
+            assertEquals(
+                LiveState.Error(CHANNEL, LiveErrorKind.StreamLimit("user_limit_reached")),
+                controller.state.value,
+            )
+            assertTrue(waits.recorded.isEmpty())
+            assertEquals(preparedBefore, engine.prepared.size)
+            assertEquals(1, streamSource.requested.size)
+        }
+
+    @Test
+    fun `issuance rejected as not enabled surfaces the not-enabled error`() =
+        withController(issueSequence = listOf(LiveStreamIssue.Rejected(403, "livetv_not_enabled"))) { controller ->
+            controller.tune(CHANNEL_ONE)
+
+            assertEquals(LiveState.Error(CHANNEL, LiveErrorKind.NotEnabled), controller.state.value)
+            assertTrue(engine.prepared.isEmpty())
+            assertTrue(waits.recorded.isEmpty())
+        }
+
+    @Test
+    fun `issuance transport failure retries the url refresh`() =
+        withController(issueSequence = listOf(LiveStreamIssue.TransportFailed)) { controller ->
+            controller.tune(CHANNEL_ONE)
+
+            assertEquals(LiveState.Retrying(CHANNEL, 1, 5, 0L), controller.state.value)
+
+            waits.releaseAll()
+
+            assertEquals(2, streamSource.requested.size)
+            assertEquals(1, engine.prepared.size)
+        }
+
+    @Test
+    fun `issuance 503 retries after three seconds`() =
+        withController(issueSequence = listOf(LiveStreamIssue.Rejected(503, "catalog_unavailable"))) { controller ->
+            controller.tune(CHANNEL_ONE)
+
+            assertEquals(LiveState.Retrying(CHANNEL, 1, 3, 3_000L), controller.state.value)
+        }
+
+    @Test
+    fun `switching channel stops and clears before the new url`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+            val firstUrl = engine.prepared.single()
+            engine.calls.clear()
+
+            controller.tune(CHANNEL_B)
+
+            assertEquals(listOf("stop", "clearMediaItems", "prepare", "play"), engine.calls)
+            assertEquals(2, engine.prepared.size)
+            assertNotEquals(firstUrl, engine.prepared.last())
+            assertEquals(listOf(CHANNEL_ONE, CHANNEL_TWO), streamSource.requested)
+        }
+
+    @Test
+    fun `a stale retry never prepares after a newer tune`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+            engine.error(LiveFailure(LiveFailureKind.IO))
+            val preparedBeforeSwitch = engine.prepared.size
+
+            controller.tune(CHANNEL_B)
+
+            // The retry for channel one is still parked in the delay; releasing it must
+            // not issue or prepare anything for the channel that is no longer tuned.
+            waits.releaseAll()
+
+            assertEquals(listOf(CHANNEL_ONE, CHANNEL_TWO), streamSource.requested)
+            assertEquals(preparedBeforeSwitch + 1, engine.prepared.size)
+            assertEquals(LiveState.Tuning(CHANNEL_B), controller.state.value)
+        }
+
+    @Test
+    fun `stop cancels the pending retry and clears the player`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+            engine.error(LiveFailure(LiveFailureKind.IO))
+            engine.calls.clear()
+
+            controller.stop()
+
+            assertEquals(LiveState.Idle, controller.state.value)
+            assertEquals(listOf("stop", "clearMediaItems"), engine.calls)
+
+            waits.releaseAll()
+
+            assertEquals(1, streamSource.requested.size)
+            assertEquals(1, engine.prepared.size)
+        }
+
+    @Test
+    fun `release releases the engine and drops the player`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+
+            controller.release()
+
+            assertEquals(LiveState.Idle, controller.state.value)
+            assertTrue(engine.calls.contains("release"))
+            assertTrue(engine.released)
+            assertNull(controller.player)
+
+            // A released controller ignores further tunes.
+            controller.tune(CHANNEL_TWO)
+
+            assertEquals(LiveState.Idle, controller.state.value)
+            assertEquals(listOf(CHANNEL_ONE), streamSource.requested)
+        }
+
+    @Test
+    fun `rebuffering marks perf only while playing`() =
+        withController { controller ->
+            collectPerfMarks()
+            controller.tune(CHANNEL_ONE)
+
+            engine.rebuffering()
+            engine.playing()
+            engine.rebuffering()
+
+            assertEquals(1, perfMarks.count { it.first == LivePerf.REBUFFER })
+            assertEquals(LivePerf.REBUFFER, perfMarks.last().first)
+        }
+
+    @Test
+    fun `recordingRefreshDelayMs schedules 60s before expiry or falls back to 240s`() {
+        assertEquals(240_000L, recordingRefreshDelayMs(expiresAtMs = null, nowWallMs = 1_000L))
+        assertEquals(240_000L, recordingRefreshDelayMs(expiresAtMs = 301_000L, nowWallMs = 1_000L))
+        // remaining 61 s: one second of lead left, so the refresh waits exactly that.
+        assertEquals(1_000L, recordingRefreshDelayMs(expiresAtMs = 62_000L, nowWallMs = 1_000L))
+        // remaining 30 s is inside the 60 s lead: fall back to the 240 s floor, never 0 ms.
+        assertEquals(240_000L, recordingRefreshDelayMs(expiresAtMs = 31_000L, nowWallMs = 1_000L))
+        assertEquals(240_000L, recordingRefreshDelayMs(expiresAtMs = 46_000L, nowWallMs = 1_000L))
+        assertEquals(240_000L, recordingRefreshDelayMs(expiresAtMs = 500L, nowWallMs = 1_000L))
+    }
+
+    @Test
+    fun `playRecording proactively refreshes signed url 60s before expiry`() =
+        withController { controller ->
+            clock.now = 1_000L
+            var refreshes = 0
+            controller.playRecording(
+                title = "Game",
+                url = "https://gateway.test/rec/1",
+                hls = true,
+                expiresAtMs = 301_000L,
+                refresh = {
+                    refreshes++
+                    RecordingPlayTarget(
+                        url = "https://gateway.test/rec/refreshed-$refreshes",
+                        hls = true,
+                        expiresAtMs = 601_000L,
+                    )
+                },
+            )
+
+            assertEquals(listOf(240_000L), waits.recorded)
+            assertEquals(0, refreshes)
+
+            waits.releaseAll()
+
+            assertEquals(1, refreshes)
+            assertEquals(listOf("https://gateway.test/rec/refreshed-1"), engine.replaced)
+            assertFalse(controller.recording.value?.failed == true)
+            assertEquals(listOf(240_000L, 600_000L - 60_000L), waits.recorded)
+        }
+
+    @Test
+    fun `playRecording refreshes reactively on 401 and 403 without failing`() =
+        withController { controller ->
+            var refreshes = 0
+            controller.playRecording(
+                title = "Game",
+                url = "https://gateway.test/rec/1",
+                hls = false,
+                expiresAtMs = 300_000L,
+                refresh = {
+                    refreshes++
+                    RecordingPlayTarget(
+                        url = "https://gateway.test/rec/auth-$refreshes",
+                        hls = false,
+                        expiresAtMs = 600_000L,
+                    )
+                },
+            )
+
+            engine.error(LiveFailure(LiveFailureKind.UNAUTHORIZED, status = 401))
+            assertEquals(listOf("https://gateway.test/rec/auth-1"), engine.replaced)
+            assertFalse(controller.recording.value?.failed == true)
+
+            engine.error(LiveFailure(LiveFailureKind.FORBIDDEN, status = 403))
+            assertEquals(
+                listOf("https://gateway.test/rec/auth-1", "https://gateway.test/rec/auth-2"),
+                engine.replaced,
+            )
+            assertFalse(controller.recording.value?.failed == true)
+        }
+
+    @Test
+    fun `playRecording surfaces error after 3 consecutive refresh failures`() =
+        withController { controller ->
+            var attempts = 0
+            controller.playRecording(
+                title = "Game",
+                url = "https://gateway.test/rec/1",
+                hls = true,
+                expiresAtMs = 300_000L,
+                refresh = {
+                    attempts++
+                    null
+                },
+            )
+
+            engine.error(LiveFailure(LiveFailureKind.UNAUTHORIZED, status = 401))
+            assertEquals(1, attempts)
+            assertFalse(controller.recording.value?.failed == true)
+
+            waits.releaseAll()
+            assertEquals(2, attempts)
+            assertFalse(controller.recording.value?.failed == true)
+
+            waits.releaseAll()
+            assertEquals(3, attempts)
+            assertTrue(controller.recording.value?.failed == true)
+        }
+
+    @Test
+    fun `stop cancels pending recording refresh`() =
+        withController { controller ->
+            var refreshes = 0
+            controller.playRecording(
+                title = "Game",
+                url = "https://gateway.test/rec/1",
+                hls = true,
+                expiresAtMs = 300_000L,
+                refresh = {
+                    refreshes++
+                    RecordingPlayTarget("https://gateway.test/rec/2", hls = true, expiresAtMs = 600_000L)
+                },
+            )
+
+            controller.stop()
+            waits.releaseAll()
+
+            assertEquals(0, refreshes)
+            assertTrue(engine.replaced.isEmpty())
+            assertNull(controller.recording.value)
+        }
+
+    private fun collectPerfMarks() {
+        LivePerf.markMatcher = { name, channelId ->
+            perfMarks += name to channelId
+            true
+        }
+    }
+
+    private fun withController(
+        issueSequence: List<LiveStreamIssue> = emptyList(),
+        block: suspend (LivePlayerController) -> Unit,
+    ) = runTest {
+        streamSource.issues.addAll(issueSequence)
+        val job = Job()
+        val scope = CoroutineScope(job + UnconfinedTestDispatcher(testScheduler))
+        val controller =
+            LivePlayerController(
+                streamSource = streamSource,
+                engine = engine,
+                scope = scope,
+                clock = clock,
+                delay = waits,
+            )
+        try {
+            block(controller)
+        } finally {
+            job.cancel()
+        }
+    }
+
+    @Test
+    fun `deprioritizeGoldfishDecoders moves emulator goldfish codecs behind software decoders`() {
+        val ordered =
+            deprioritizeGoldfishDecoders(
+                listOf("c2.goldfish.h264.decoder", "c2.android.avc.decoder"),
+            ) { it }
+
+        assertEquals(listOf("c2.android.avc.decoder", "c2.goldfish.h264.decoder"), ordered)
+    }
+
+    @Test
+    fun `deprioritizeGoldfishDecoders preserves order on hardware devices without goldfish codecs`() {
+        val hardware = listOf("OMX.Nvidia.h264.decode", "c2.android.avc.decoder")
+
+        assertEquals(hardware, deprioritizeGoldfishDecoders(hardware) { it })
+    }
+
+    @Test
+    fun `deprioritizeGoldfishDecoders keeps goldfish when it is the only decoder`() {
+        val onlyGoldfish = listOf("c2.goldfish.h264.decoder")
+
+        assertEquals(onlyGoldfish, deprioritizeGoldfishDecoders(onlyGoldfish) { it })
+    }
+
+    private companion object {
+        const val CHANNEL_ONE: Int = 7001
+        const val CHANNEL_TWO: Int = 7002
+        val CHANNEL: LiveChannel = LiveChannel(CHANNEL_ONE)
+        val CHANNEL_B: LiveChannel = LiveChannel(CHANNEL_TWO)
+        const val URL_PREFIX: String = "https://gateway.test/stream/"
+    }
+}
+
+/** Records the engine calls the controller makes and lets a test fire player events. */
+private class FakeLivePlayerEngine : LivePlayerEngine {
+    override val player: Player? = null
+
+    val calls = mutableListOf<String>()
+    val prepared = mutableListOf<String>()
+    val replaced = mutableListOf<String>()
+    var released: Boolean = false
+        private set
+
+    private var listener: LivePlayerEngine.Listener? = null
+
+    override fun prepare(url: String) {
+        calls += "prepare"
+        prepared += url
+    }
+
+    override fun prepareRecording(url: String, hls: Boolean) {
+        calls += "prepareRecording"
+        prepared += url
+    }
+
+    override fun replaceRecording(
+        url: String,
+        hls: Boolean,
+        positionMs: Long,
+        playWhenReady: Boolean,
+    ) {
+        calls += "replaceRecording"
+        replaced += url
+    }
+
+    override fun play() {
+        calls += "play"
+    }
+
+    override fun stop() {
+        calls += "stop"
+    }
+
+    override fun clearMediaItems() {
+        calls += "clearMediaItems"
+    }
+
+    override fun release() {
+        calls += "release"
+        released = true
+    }
+
+    override fun addListener(listener: LivePlayerEngine.Listener) {
+        this.listener = listener
+    }
+
+    override fun removeListener(listener: LivePlayerEngine.Listener) {
+        if (this.listener === listener) this.listener = null
+    }
+
+    fun playing() {
+        listener?.onPlaying()
+    }
+
+    fun rebuffering() {
+        listener?.onRebuffering()
+    }
+
+    fun ended() {
+        listener?.onEnded()
+    }
+
+    fun error(failure: LiveFailure) {
+        listener?.onError(failure)
+    }
+}
+
+/**
+ * Serves [issues] in order and then signs a fresh, unique URL per request, so a test
+ * can prove the URL changed without ever looking at a real credential.
+ */
+private class FakeLiveStreamSource : LiveStreamSource {
+    val requested = mutableListOf<Int>()
+    val issues = mutableListOf<LiveStreamIssue>()
+
+    override suspend fun issue(channelId: Int): LiveStreamIssue {
+        requested += channelId
+        if (issues.isNotEmpty()) return issues.removeAt(0)
+        return LiveStreamIssue.Issued("https://gateway.test/stream/$channelId-${requested.size}.ts")
+    }
+}
+
+private class FakeLiveClock : LiveClock {
+    var now: Long = 0L
+
+    override fun elapsedMs(): Long = now
+}
+
+/** A wait that only ends when the test says so: no test ever sleeps. */
+private class FakeLiveDelay : LiveDelay {
+    val recorded = mutableListOf<Long>()
+    private val pending = mutableListOf<Continuation<Unit>>()
+
+    override suspend fun await(ms: Long) {
+        recorded += ms
+        suspendCancellableCoroutine { continuation -> pending += continuation }
+    }
+
+    fun releaseAll() {
+        val waiting = pending.toList()
+        pending.clear()
+        waiting.forEach { it.resume(Unit) }
+    }
+}

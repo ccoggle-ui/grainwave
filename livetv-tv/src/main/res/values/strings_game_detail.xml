@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sports game detail (todo 50). Names carry the `livetv_game_` prefix so this file can never
+         collide with the sports hub's strings. -->
+    <string name="livetv_game_loading">Loading game...</string>
+    <string name="livetv_game_back">Back</string>
+    <string name="livetv_game_retry">Retry</string>
+    <string name="livetv_game_detail_load_error">Couldn\'t load this game. Check the connection and try again.</string>
+    <string name="livetv_game_detail_not_ready">Sports data is still being prepared on the server. Try again shortly.</string>
+    <string name="livetv_game_status_live">LIVE</string>
+    <string name="livetv_game_status_live_hidden">Live</string>
+    <string name="livetv_game_status_final">Final</string>
+    <string name="livetv_game_status_postponed">Postponed</string>
+    <string name="livetv_game_status_canceled">Canceled</string>
+    <string name="livetv_game_status_delayed">Delayed</string>
+    <string name="livetv_game_status_tbd">TBD</string>
+    <string name="livetv_game_watch_on">Watch on</string>
+    <string name="livetv_game_no_channels">No channels carry this game.</string>
+    <string name="livetv_game_channels_pending">Channels for this game are still being set up.</string>
+    <string name="livetv_game_channel_game">Game channel</string>
+    <string name="livetv_game_channel_linear">Channel</string>
+    <string name="livetv_game_on_now">On now</string>
+    <string name="livetv_game_starts_at">Starts %1$s</string>
+    <string name="livetv_game_venue">Venue</string>
+    <string name="livetv_game_odds_title">Odds</string>
+    <string name="livetv_game_odds_loading">Loading odds...</string>
+    <string name="livetv_game_odds_unavailable">No odds published for this game.</string>
+    <string name="livetv_game_odds_over_under_format">O/U %1$s</string>
+    <string name="livetv_game_odds_spread">Spread %1$s</string>
+    <string name="livetv_game_odds_moneylines">Moneyline %1$s</string>
+    <string name="livetv_game_action_follow">Follow %1$s</string>
+    <string name="livetv_game_action_unfollow">Unfollow %1$s</string>
+    <string name="livetv_game_action_remind">Remind me</string>
+    <string name="livetv_game_action_remove_reminder">Remove reminder</string>
+    <string name="livetv_game_action_reveal">Reveal scores</string>
+</resources>

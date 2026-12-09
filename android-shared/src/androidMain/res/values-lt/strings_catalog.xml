@@ -77,8 +77,8 @@
     <string name="accounts_remove_title">Pašalinti serverį %1$s?</string>
     <string name="accounts_rename">Pervardyti</string>
     <string name="accounts_title">Paskyros</string>
-    <string name="android_settings_appLanguageFooter">„Silo“ meniu ir mygtukų kalba šiam profiliui visuose įrenginiuose. Garso, subtitrų ir metaduomenų kalbos nustatomos atskirai.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">„Grainwave“ meniu ir mygtukų kalba šiam profiliui visuose įrenginiuose. Garso, subtitrų ir metaduomenų kalbos nustatomos atskirai.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Uždaryti</string>
     <string name="audiobook_about_title">Apie</string>
     <string name="audiobook_bookmarks_add">Pridėti žymę čia</string>
@@ -847,16 +847,16 @@
     <string name="diagnostics_availability_storageUnavailableDetail">Vietiniai pranešimai lieka šiame įrenginyje.</string>
     <string name="diagnostics_capture_cancel">Atšaukti įrašymą</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">Pranešimuose pateikiama „Silo“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienos.</item>
-        <item quantity="few">Pranešimuose pateikiama „Silo“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienų.</item>
-        <item quantity="many">Pranešimuose pateikiama „Silo“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienos.</item>
-        <item quantity="other">Pranešimuose pateikiama „Silo“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienų.</item>
+        <item quantity="one">Pranešimuose pateikiama „Grainwave“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienos.</item>
+        <item quantity="few">Pranešimuose pateikiama „Grainwave“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienų.</item>
+        <item quantity="many">Pranešimuose pateikiama „Grainwave“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienos.</item>
+        <item quantity="other">Pranešimuose pateikiama „Grainwave“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienų.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">Pranešimuose pateikiama „Silo“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienos. Visa politika: %2$s</item>
-        <item quantity="few">Pranešimuose pateikiama „Silo“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienų. Visa politika: %2$s</item>
-        <item quantity="many">Pranešimuose pateikiama „Silo“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienos. Visa politika: %2$s</item>
-        <item quantity="other">Pranešimuose pateikiama „Silo“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienų. Visa politika: %2$s</item>
+        <item quantity="one">Pranešimuose pateikiama „Grainwave“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienos. Visa politika: %2$s</item>
+        <item quantity="few">Pranešimuose pateikiama „Grainwave“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienų. Visa politika: %2$s</item>
+        <item quantity="many">Pranešimuose pateikiama „Grainwave“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienos. Visa politika: %2$s</item>
+        <item quantity="other">Pranešimuose pateikiama „Grainwave“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir jūsų peržiūrėti diagnostikos žurnalai. Pseudoniminis diegimo kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Pranešimai niekada nesiunčiami automatiškai ir gali būti saugomi iki %1$d dienų. Visa politika: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">Vyksta įrašymas. Atkartokite problemą, tada sustabdykite ir peržiūrėkite.</string>
     <string name="diagnostics_capture_selfHostedFooter">Sutikimas dėl pranešimų apie strigtis susietas su šia serverio paskyra. Derinimo žurnalas – šio įrenginio nustatymas.</string>
@@ -877,7 +877,7 @@
     <string name="diagnostics_privacyPolicy_scan">Nuskaitykite šį kodą telefonu arba įveskite toliau nurodytą adresą, kad perskaitytumėte visą politiką.</string>
     <string name="diagnostics_privacyPolicy_title">Privatumo politika</string>
     <string name="diagnostics_prompt_dontSend">Nesiųsti</string>
-    <string name="diagnostics_prompt_privacyNotice">Pranešime pateikiama „Silo“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir diagnostikos žurnalai. Jo pseudoniminis kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Jis niekada nesiunčiamas automatiškai ir gali būti saugomas iki 30 dienų.</string>
+    <string name="diagnostics_prompt_privacyNotice">Pranešime pateikiama „Grainwave“ programos versija ir komponavimo numeris, „Android“ versija, įrenginio modelis, strigties informacija ir diagnostikos žurnalai. Jo pseudoniminis kredencialas nesusietas su paskyra jūsų savarankiškai talpinamame serveryje. Naudotojo vardas, el. paštas, profilis, serverio adresas ir atkūrimo seansų ID nepateikiami. Jis niekada nesiunčiamas automatiškai ir gali būti saugomas iki 30 dienų.</string>
     <string name="diagnostics_prompt_ready_crash">Pranešimas apie strigtį paruoštas. Peržiūrėkite jį prieš nuspręsdami, ar jį siųsti.</string>
     <string name="diagnostics_prompt_ready_manual">Rankiniu būdu sukurtas pranešimas paruoštas. Peržiūrėkite jį prieš nuspręsdami, ar jį siųsti.</string>
     <string name="diagnostics_prompt_ready_notResponding">Pranešimas apie nereagavimą paruoštas. Peržiūrėkite jį prieš nuspręsdami, ar jį siųsti.</string>
@@ -889,7 +889,7 @@
         <item quantity="other">%1$d diagnostikos pranešimų paruošta. Peržiūrėkite juos prieš nuspręsdami, ar juos siųsti.</item>
     </plurals>
     <string name="diagnostics_prompt_review">Peržiūrėti</string>
-    <string name="diagnostics_prompt_title">Programoje „Silo“ įvyko problema</string>
+    <string name="diagnostics_prompt_title">Programoje „Grainwave“ įvyko problema</string>
     <string name="diagnostics_report_accountScoped">Visai paskyrai</string>
     <string name="diagnostics_report_archiveEntries">Archyvo įrašai</string>
     <string name="diagnostics_report_archiveEntriesHeader">ARCHYVO ĮRAŠAI</string>
@@ -1625,7 +1625,7 @@
     <string name="notifications_age_hours">%1$d val.</string>
     <string name="notifications_age_minutes">%1$d min.</string>
     <string name="notifications_age_now">dabar</string>
-    <string name="notifications_channel_description">Privatūs „Silo“ pranešimų įspėjimai</string>
+    <string name="notifications_channel_description">Privatūs „Grainwave“ pranešimų įspėjimai</string>
     <string name="notifications_channel_name">Pranešimai</string>
     <string name="notifications_error_catchUpIncomplete">Praleistų pranešimų įkėlimas nebaigtas. Bandykite dar kartą, kad tęstumėte.</string>
     <string name="notifications_error_checkpoint">Nepavyko išsaugoti praleistų pranešimų įkėlimo kontrolinio taško. Bandykite dar kartą, kad tęstumėte.</string>
@@ -1641,10 +1641,10 @@
     <string name="notifications_inbox_markAllRead">Pažymėti visus kaip skaitytus</string>
     <string name="notifications_inbox_title">Pranešimai</string>
     <string name="notifications_inbox_tvTitle">Jūsų pranešimai</string>
-    <string name="notifications_push_episodeBody">Atidarykite „Silo“, kad žiūrėtumėte.</string>
-    <string name="notifications_push_genericBody">Atidarykite „Silo“, kad peržiūrėtumėte pranešimus.</string>
-    <string name="notifications_push_genericTitle">„Silo“ pranešimas</string>
-    <string name="notifications_push_otherBody">Atidarykite „Silo“, kad jį peržiūrėtumėte.</string>
+    <string name="notifications_push_episodeBody">Atidarykite „Grainwave“, kad žiūrėtumėte.</string>
+    <string name="notifications_push_genericBody">Atidarykite „Grainwave“, kad peržiūrėtumėte pranešimus.</string>
+    <string name="notifications_push_genericTitle">„Grainwave“ pranešimas</string>
+    <string name="notifications_push_otherBody">Atidarykite „Grainwave“, kad jį peržiūrėtumėte.</string>
     <string name="notifications_push_requestBody">Jūsų užklaustas kūrinys jau paruoštas.</string>
     <string name="notifications_push_watchlistBody">Iš jūsų žiūrėjimo sąrašo.</string>
     <string name="notifications_type_generic">Pranešimas</string>
@@ -2201,7 +2201,7 @@
     <string name="player_subtitleSync_actionNote">Suderina laiką su garsu visiems žiūrovams.</string>
     <string name="player_subtitleSync_actionNoteExternal">Suderina laiką su garsu visiems. Pats failas nekeičiamas.</string>
     <string name="player_subtitleSync_failureGeneric">Nepavyko sinchronizuoti. Bandykite dar kartą.</string>
-    <string name="player_subtitleSync_failureNoAudio">Šiame vaizdo įraše nėra garso, kurį „Silo“ galėtų nuskaityti.</string>
+    <string name="player_subtitleSync_failureNoAudio">Šiame vaizdo įraše nėra garso, kurį „Grainwave“ galėtų nuskaityti.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">Sinchronizuojant subtitrai pasikeitė. Bandykite dar kartą.</string>
     <string name="player_subtitleSync_failureUnavailable">Serveris užimtas. Bandykite dar kartą po kelių minučių.</string>
     <string name="player_subtitleSync_forbiddenServer">Šis serveris neleidžia keisti subtitrų laiko.</string>
@@ -2464,7 +2464,7 @@
     <string name="profiles_manage">Tvarkyti</string>
     <string name="profiles_pinProtected">Apsaugota PIN kodu</string>
     <string name="profiles_quality_auto">Automatiškai</string>
-    <string name="profiles_rememberOffer_body">„Silo“ gali praleisti ekraną „Kas žiūri?“ ir atidaryti šį profilį, kai programa paleidžiama šiame televizoriuje. Tai vėliau galėsite pakeisti skiltyje „Nustatymai &gt; Bendra &gt; Profilio pasirinkimas“.</string>
+    <string name="profiles_rememberOffer_body">„Grainwave“ gali praleisti ekraną „Kas žiūri?“ ir atidaryti šį profilį, kai programa paleidžiama šiame televizoriuje. Tai vėliau galėsite pakeisti skiltyje „Nustatymai &gt; Bendra &gt; Profilio pasirinkimas“.</string>
     <string name="profiles_signedInAs">Prisijungta kaip %1$s</string>
     <string name="profiles_subtitleMode_always">Visada</string>
     <string name="profiles_subtitleMode_default">Numatytasis</string>
@@ -2557,7 +2557,7 @@
     <string name="reader_sync_settingsLoadFailed">Skaityklės nustatymai yra vietiniai. Nepavyko įkelti serverio nustatymų.</string>
     <string name="reader_sync_settingsNotLoaded">Skaityklės nustatymai yra vietiniai. Atidarykite skaityklę iš naujo, kad įkeltumėte serverio nustatymus.</string>
     <string name="reader_sync_settingsSavedLocally">Skaityklės nustatymai išsaugoti vietoje. Prieš vėl bandydami sinchronizuoti su serveriu, atidarykite skaityklę iš naujo.</string>
-    <string name="remote_battery_message">Leiskite „Silo“ veikti be akumuliatoriaus apribojimų, kad nuotolinis valdymas liktų prijungtas, kai išeinate iš programos. Skiltyje „Akumuliatoriaus optimizavimas“ pasirinkite „Silo“ ir nustatykite „Neoptimizuota“.</string>
+    <string name="remote_battery_message">Leiskite „Grainwave“ veikti be akumuliatoriaus apribojimų, kad nuotolinis valdymas liktų prijungtas, kai išeinate iš programos. Skiltyje „Akumuliatoriaus optimizavimas“ pasirinkite „Grainwave“ ir nustatykite „Neoptimizuota“.</string>
     <string name="remote_battery_notNow">Ne dabar</string>
     <string name="remote_battery_settings">Akumuliatoriaus nustatymai</string>
     <string name="remote_battery_title">Išlaikyti nuotolinio valdymo ryšį</string>
@@ -2751,7 +2751,7 @@
     <string name="search_filter_series">Serialai</string>
     <string name="search_filter_video">Video</string>
     <string name="search_filterSelected">%1$s, pasirinkta</string>
-    <string name="search_initial">Paieška „Silo“</string>
+    <string name="search_initial">Paieška „Grainwave“</string>
     <string name="search_initialBodyPhone">Raskite filmų, serialų, knygų, garso įrašų ir žmonių.</string>
     <string name="search_initialBodyVoice">Raskite filmų, serialų, knygų, garso įrašų ir žmonių. Palieskite mikrofoną, kad ieškotumėte balsu.</string>
     <string name="search_library">Ieškoti savo bibliotekoje</string>
@@ -2793,10 +2793,10 @@
     <string name="search_updateFailed">Nepavyko atnaujinti rezultatų</string>
     <string name="search_voice">Ieškoti balsu</string>
     <string name="search_voiceDialogTitleTv">Paieška balsu</string>
-    <string name="search_voiceMicPermissionTv">Nustatymuose leiskite „Silo“ pasiekti mikrofoną, kad galėtumėte naudoti paiešką balsu.</string>
+    <string name="search_voiceMicPermissionTv">Nustatymuose leiskite „Grainwave“ pasiekti mikrofoną, kad galėtumėte naudoti paiešką balsu.</string>
     <string name="search_voiceNetworkErrorTv">Nepavyko prisijungti prie paieškos balsu paslaugos. Patikrinkite ryšį ir bandykite dar kartą.</string>
     <string name="search_voiceNoMatchTv">Pavadinimo neišgirdome. Uždarykite ir bandykite dar kartą.</string>
-    <string name="search_voicePrompt">Paieška „Silo“</string>
+    <string name="search_voicePrompt">Paieška „Grainwave“</string>
     <string name="search_voicePromptTv">Pasakykite pavadinimą</string>
     <string name="search_voiceServiceMicDeniedTv">Balso paslaugai nepavyko pasiekti mikrofono. Patikrinkite prieigą prie mikrofono įrenginio nustatymuose ir bandykite dar kartą.</string>
     <string name="search_voiceStartFailedTv">Nepavyko paleisti paieškos balsu. Uždarykite ir bandykite dar kartą.</string>
@@ -2811,7 +2811,7 @@
     </plurals>
     <string name="servers_accounts_blurb">Serveriai ir paskyros, kuriomis prie jų prisijungta šiame televizoriuje.</string>
     <string name="servers_accounts_footer">Atsijungus nuo paskyros, ji ir jos nustatymai pašalinami iš šio televizoriaus. Jos serveris lieka išsaugotas.</string>
-    <string name="servers_remove_failedToast">„Silo“ nepavyko pašalinti išsaugoto serverio. Bandykite dar kartą.</string>
+    <string name="servers_remove_failedToast">„Grainwave“ nepavyko pašalinti išsaugoto serverio. Bandykite dar kartą.</string>
     <string name="servers_remove_optionDetail">Atsijungiama nuo visų šio serverio paskyrų ir serveris pašalinamas iš šio televizoriaus.</string>
     <string name="servers_rename_message">Pakeiskite serverio pateiktą pavadinimą savo pavadinimu, kuris bus naudojamas tik šiame įrenginyje.</string>
     <string name="servers_rename_name">Pavadinimas</string>
@@ -2845,7 +2845,7 @@
     <string name="settings_blurb_subtitles">Kalba, elgsena ir išvaizda ekrane.</string>
     <string name="settings_bufferingQuality_always">Automatiškai</string>
     <string name="settings_bufferingQuality_ask">Pirmiausia klausti</string>
-    <string name="settings_bufferingQuality_description">Ką „Silo“ daro, kai pasirinkta kokybė „Auto“, o atkūrimas vis buferizuojamas. Prieš sumažinant jūsų pasirinktą kokybę, „Silo“ visada paklausia.</string>
+    <string name="settings_bufferingQuality_description">Ką „Grainwave“ daro, kai pasirinkta kokybė „Auto“, o atkūrimas vis buferizuojamas. Prieš sumažinant jūsų pasirinktą kokybę, „Grainwave“ visada paklausia.</string>
     <string name="settings_bufferingQuality_never">Niekada</string>
     <string name="settings_bufferingQuality_title">Mažinti kokybę buferizuojant</string>
     <string name="settings_cards_footer">Plakato dydis sinchronizuojamas su kitais šio profilio televizoriais, nebent įjungta parinktis „Tik šis įrenginys“.</string>
@@ -2939,7 +2939,7 @@
     <string name="settings_downloads_title">Atsisiuntimai</string>
     <string name="settings_downloads_used">Naudojama</string>
     <string name="settings_downloads_wifiOnly">Atsisiųsti tik per Wi-Fi</string>
-    <string name="settings_episodes_footer">Nustatymas „Atsukti tęsiant“ šiek tiek atsuka atgal, kai grįžtate prie iš dalies peržiūrėto elemento. Nustatymas „Klausti, ar vis dar žiūrite“ nurodo, kiek epizodų paeiliui paleidžiama, kol „Silo“ paklausia, ar vis dar žiūrite.</string>
+    <string name="settings_episodes_footer">Nustatymas „Atsukti tęsiant“ šiek tiek atsuka atgal, kai grįžtate prie iš dalies peržiūrėto elemento. Nustatymas „Klausti, ar vis dar žiūrite“ nurodo, kiek epizodų paeiliui paleidžiama, kol „Grainwave“ paklausia, ar vis dar žiūrite.</string>
     <string name="settings_experimental_showAudiobooks">Rodyti audioknygas</string>
     <string name="settings_experimental_title">Eksperimentinės funkcijos</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2952,7 +2952,7 @@
     <string name="settings_homeSections_empty">Ekrane „Pagrindinis“ dar nėra eilučių su turiniu, kurias būtų galima išdėstyti.</string>
     <string name="settings_homeSections_hide">Slėpti eilutę „%1$s“</string>
     <string name="settings_homeSections_hint">Pasirinkite, kurios eilutės rodomos ekrane „Pagrindinis“.</string>
-    <string name="settings_homeSections_loadFailed">„Silo“ nepavyko atnaujinti ekrano „Pagrindinis“ eilučių. Bandykite dar kartą, kai serveris bus pasiekiamas.</string>
+    <string name="settings_homeSections_loadFailed">„Grainwave“ nepavyko atnaujinti ekrano „Pagrindinis“ eilučių. Bandykite dar kartą, kai serveris bus pasiekiamas.</string>
     <string name="settings_homeSections_loading">Įkeliamos ekrano „Pagrindinis“ skiltys…</string>
     <string name="settings_homeSections_moveEarlier">Perkelti eilutę „%1$s“ aukščiau</string>
     <string name="settings_homeSections_moveFooter">Eilutes perkelkite rodyklių mygtukais. Nauja tvarka išsaugoma iš karto.</string>
@@ -2989,7 +2989,7 @@
     <string name="settings_nextUp_title">Rodyti kitą epizodą</string>
     <string name="settings_noLimit">Be apribojimo</string>
     <string name="settings_notifications_inApp">Pranešimai programoje</string>
-    <string name="settings_notifications_inAppFooter">Rodyti įspėjimus „Silo“ programoje, kai pasirodo naujų leidimų.</string>
+    <string name="settings_notifications_inAppFooter">Rodyti įspėjimus „Grainwave“ programoje, kai pasirodo naujų leidimų.</string>
     <string name="settings_notifications_nextUpFooter">Funkcija „Kiti epizodai“ praneša, kai naujas epizodas tampa kitu žiūrėtinu jūsų sekamo serialo epizodu. Apie jūsų užklaustus arba į žiūrėjimo sąrašą pridėtus kūrinius pranešama, kai jie pasirodo.</string>
     <string name="settings_notifications_title">Pranešimai</string>
     <string name="settings_notifications_topics">Pranešti apie</string>
@@ -3010,15 +3010,15 @@
     <string name="settings_playback_pictureInPicture">Vaizdas vaizde</string>
     <string name="settings_profile">Keisti profilį</string>
     <string name="settings_profileLaunch_afterOneHour">Po 1 valandos</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Rodyti ekraną „Kas žiūri?“, jei „Silo“ nenaudojote 1 valandą.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Rodyti ekraną „Kas žiūri?“, jei „Grainwave“ nenaudojote 1 valandą.</string>
     <string name="settings_profileLaunch_afterTwelveHours">Po 12 valandų</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Rodyti ekraną „Kas žiūri?“, jei „Silo“ nenaudojote 12 valandų.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Rodyti ekraną „Kas žiūri?“, jei „Grainwave“ nenaudojote 12 valandų.</string>
     <string name="settings_profileLaunch_askEveryLaunch">Kiekvieną kartą</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Rodyti ekraną „Kas žiūri?“ kaskart, kai grįžtate į „Silo“.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Rodyti ekraną „Kas žiūri?“ kaskart, kai grįžtate į „Grainwave“.</string>
     <string name="settings_profileLaunch_automatic">Automatiškai</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">Naudoti paskutinį šiame „Android TV“ įrenginyje pasirinktą profilį. Apsaugotas profilis gali būti atidarytas neprašant PIN.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">Naudoti paskutinį šiame įrenginyje pasirinktą profilį. Apsaugotas profilis gali būti atidarytas neprašant PIN.</string>
-    <string name="settings_profileSelection_footer">Pasirinkite, kada „Silo“ klausia, kas žiūri. Tai taikoma tik šiam įrenginiui.</string>
+    <string name="settings_profileSelection_footer">Pasirinkite, kada „Grainwave“ klausia, kas žiūri. Tai taikoma tik šiam įrenginiui.</string>
     <string name="settings_profileSettings_confirmMessage">Bus pašalinti šiame įrenginyje pakeisti nustatymai. Nustatymams, kurie taikomi tik šiam įrenginiui, bus grąžintos numatytosios reikšmės.</string>
     <string name="settings_profileSettings_confirmTitle">Naudoti jūsų profilio nustatymus šiame įrenginyje?</string>
     <string name="settings_profileSettings_footer">Šiame įrenginyje vėl naudojami jūsų profilio atkūrimo nustatymai. Nustatymams, kurie taikomi tik šiam įrenginiui, grąžinamos numatytosios reikšmės.</string>
@@ -3166,7 +3166,7 @@
     <string name="settings_spoilers_saveFailed">Nepavyko išsaugoti siužeto atskleidimo nustatymų: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">Nepavyko išsaugoti nustatymo.</string>
     <string name="settings_stillWatching_title">Klausimas „Ar dar žiūrite?“</string>
-    <string name="settings_streaming_footer">%1$s Parinktis „Priverstinis HDR perdavimas“ leidžia atkurti HDR turinį, kai šis televizorius nepraneša apie jo palaikymą. Ji neperjungia HDMI išvesties į HDR režimą; „Android“ vis tiek gali konvertuoti vaizdą į SDR. Įjunkite ją tik tada, kai esate įsitikinę, kad jūsų televizorius palaiko šaltinio formatą. Nepalaikomi formatai gali sukelti juodą ekraną arba netikslias spalvas. Parinktis „Tikros juodos juostos“ neleidžia „Silo“ piešti juostų aplink vaizdą atkūrimo metu. Išbandykite ją, jei HDR arba Dolby Vision turinyje juostos atrodo pilkos, ir vėl išjunkite, jei jos tampa šviesesnės arba matoma plona linija.</string>
+    <string name="settings_streaming_footer">%1$s Parinktis „Priverstinis HDR perdavimas“ leidžia atkurti HDR turinį, kai šis televizorius nepraneša apie jo palaikymą. Ji neperjungia HDMI išvesties į HDR režimą; „Android“ vis tiek gali konvertuoti vaizdą į SDR. Įjunkite ją tik tada, kai esate įsitikinę, kad jūsų televizorius palaiko šaltinio formatą. Nepalaikomi formatai gali sukelti juodą ekraną arba netikslias spalvas. Parinktis „Tikros juodos juostos“ neleidžia „Grainwave“ piešti juostų aplink vaizdą atkūrimo metu. Išbandykite ją, jei HDR arba Dolby Vision turinyje juostos atrodo pilkos, ir vėl išjunkite, jei jos tampa šviesesnės arba matoma plona linija.</string>
     <string name="settings_subtitles">Subtitrai</string>
     <string name="settings_subtitles_appearance">Išvaizda</string>
     <string name="settings_subtitles_appearance_followsDevice">Subtitrams taikomas šio įrenginio subtitrų stilius iš „Android“ pritaikymo neįgaliesiems nustatymų.</string>
@@ -3256,7 +3256,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">Sulieti neperžiūrėtų epizodų vaizdus</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">Slėpti epizodo aprašymą, kol pradėsite jį žiūrėti.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Slėpti neperžiūrėtų epizodų aprašymus</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Atsarginė kalba, kuriai „Silo“ teikia pirmenybę pavadinimams, aprašymams ir iliustracijoms.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Atsarginė kalba, kuriai „Grainwave“ teikia pirmenybę pavadinimams, aprašymams ir iliustracijoms.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Metaduomenų kalba</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">Bibliotekos numatytoji</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Pageidaujama metaduomenų kalba elementams, kurių originalo kalba yra tam tikra.</string>
@@ -3283,7 +3283,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Naršymo nuorodos</string>
     <string name="settingsManifest_nav_show_audiobooks_description">Rodyti skiltį „Audioknygos“ naršymo meniu.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Rodyti audioknygas</string>
-    <string name="settingsManifest_playback_audio_language_description">Pasirinkite, kuriai sakytinei kalbai „Silo“ turėtų teikti pirmenybę.</string>
+    <string name="settingsManifest_playback_audio_language_description">Pasirinkite, kuriai sakytinei kalbai „Grainwave“ turėtų teikti pirmenybę.</string>
     <string name="settingsManifest_playback_audio_language_label">Pageidaujama garso kalba</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Nėra pirmenybės</string>
     <string name="settingsManifest_playback_auto_play_next_description">Automatiškai pereiti prie kito epizodo.</string>
@@ -3292,11 +3292,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Kito epizodo peržiūra</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">Automatiškai praleisti pabaigos titrus, kai galima juos praleisti.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Automatiškai praleisti titrus</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Automatiškai praleisti įžangas, kai „Silo“ gali jas aptikti.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Automatiškai praleisti įžangas, kai „Grainwave“ gali jas aptikti.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Automatiškai praleisti įžangas</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Automatiškai praleisti ankstesnių epizodų santraukas, kai „Silo“ gali jas aptikti.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Automatiškai praleisti ankstesnių epizodų santraukas, kai „Grainwave“ gali jas aptikti.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Automatiškai praleisti santraukas</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Ką „Silo“ daro, kai pasirinkta kokybė „Auto“, o atkūrimas vis buferizuojamas. Prieš sumažindama jūsų pasirinktą kokybę, „Silo“ visada paklausia.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Ką „Grainwave“ daro, kai pasirinkta kokybė „Auto“, o atkūrimas vis buferizuojamas. Prieš sumažindama jūsų pasirinktą kokybę, „Grainwave“ visada paklausia.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Mažinti kokybę buferizuojant</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Automatiškai</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Pirmiau paklausti</string>
@@ -3310,16 +3310,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Automatiškai</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Ką „Silo“ daro, kai prasideda įžanga: nieko nedaro, pasiūlo mygtuką „Praleisti įžangą“ arba ją praleidžia ir pasiūlo atšaukti.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Ką „Grainwave“ daro, kai prasideda įžanga: nieko nedaro, pasiūlo mygtuką „Praleisti įžangą“ arba ją praleidžia ir pasiūlo atšaukti.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Įžangų praleidimas</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Praleisti automatiškai</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Siūlyti praleisti</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Niekada</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Riboti, kiek pralaidumo atkūrimas gali naudoti. Jei ribos nėra, „Silo“ parenka spartą pagal pasirinktą raišką.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Riboti, kiek pralaidumo atkūrimas gali naudoti. Jei ribos nėra, „Grainwave“ parenka spartą pagal pasirinktą raišką.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Didžiausia sparta</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">Kiek laiko iki epizodo pabaigos parodomas kito epizodo pasiūlymas.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Kito epizodo pasiūlymas</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Pasirinkite kokybę, kuriai „Silo“ turėtų teikti pirmenybę.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Pasirinkite kokybę, kuriai „Grainwave“ turėtų teikti pirmenybę.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Pageidaujama kokybė</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3335,10 +3335,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">Rodyti žymos šaltinį</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">Kaip subtitrai rodomi atkūrimo metu.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Subtitrų išvaizda</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Pasirinkite, kuriai subtitrų kalbai „Silo“ turėtų teikti pirmenybę.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Pasirinkite, kuriai subtitrų kalbai „Grainwave“ turėtų teikti pirmenybę.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Pageidaujama subtitrų kalba</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Nėra</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Kada „Silo“ turėtų įjungti subtitrus.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Kada „Grainwave“ turėtų įjungti subtitrus.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Subtitrai</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Visada įjungti</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Automatiškai</string>
@@ -3375,7 +3375,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Ekrano orientacija</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Horizontali</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Laisvai sukti</string>
-    <string name="settingsManifest_player_passout_threshold_description">Kiek epizodų paleidžiama automatiškai, kol „Silo“ paklausia, ar vis dar žiūrite. Nustačius 0, niekada neklausiama.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Kiek epizodų paleidžiama automatiškai, kol „Grainwave“ paklausia, ar vis dar žiūrite. Nustačius 0, niekada neklausiama.</string>
     <string name="settingsManifest_player_passout_threshold_label">Klausimas „Ar vis dar žiūrite?“</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">Toliau leisti slankiajame lange, kai išeinate iš leistuvo.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Vaizdas vaizde</string>
@@ -3419,7 +3419,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Viskas</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Audioknygos</string>
     <string name="settingsManifest_search_media_scope_option_video">Filmai ir serialai</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Naudoti operacinės sistemos subtitrų stilių vietoj „Silo“ stiliaus.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Naudoti operacinės sistemos subtitrų stilių vietoj „Grainwave“ stiliaus.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Derinti prie įrenginio subtitrų nustatymų</string>
     <string name="settingsManifest_ui_app_language_description">Programėlės meniu, mygtukų ir pranešimų kalba. Atskira nuo garso, subtitrų ir metaduomenų kalbų.</string>
     <string name="settingsManifest_ui_app_language_label">Programėlės kalba</string>
@@ -3471,7 +3471,7 @@
     <string name="settingsManifest_ui_text_weight_label">Teksto storis</string>
     <string name="settingsManifest_ui_text_weight_option_default">Numatytasis</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Storesnis</string>
-    <string name="settingsManifest_ui_theme_description">„Silo“ sąsajos spalvų tema.</string>
+    <string name="settingsManifest_ui_theme_description">„Grainwave“ sąsajos spalvų tema.</string>
     <string name="settingsManifest_ui_theme_label">Tema</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3530,7 +3530,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">Veiksmas %1$s: %2$s</string>
     <string name="setup_step_finish">Užbaikite telefone</string>
-    <string name="setup_step_open">Atidarykite „Silo“ telefone</string>
+    <string name="setup_step_open">Atidarykite „Grainwave“ telefone</string>
     <string name="shell_card_boxSet">Filmų serija</string>
     <string name="shell_card_markFailedRetry">Bandykite dar kartą.</string>
     <string name="shell_card_markUnwatchedFailed">Nepavyko pažymėti, kad neperžiūrėta. %1$s</string>
@@ -3559,12 +3559,12 @@
     <string name="shell_membership_checkStatus">Tikrinti būseną</string>
     <string name="shell_membership_legacy_dismiss">Uždaryti pranešimą</string>
     <string name="shell_membership_legacy_message">Ankstesni neišsiųsti mėgstamiausių pakeitimai išsaugoti. Peržiūrėkite dabartinį sąrašą „Mėgstamiausi“ ir tik tada rinkitės iš naujo.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">„Silo“ nepavyko su serveriu patvirtinti, kad šis pavadinimas pridėtas į sąrašą „Mėgstamiausi“, todėl pakeitimas nerodomas kaip išsaugotas.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">„Silo“ nepavyko su serveriu patvirtinti, kad šis pavadinimas pridėtas į jūsų žiūrėjimo sąrašą, todėl pakeitimas nerodomas kaip išsaugotas.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">„Grainwave“ nepavyko su serveriu patvirtinti, kad šis pavadinimas pridėtas į sąrašą „Mėgstamiausi“, todėl pakeitimas nerodomas kaip išsaugotas.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">„Grainwave“ nepavyko su serveriu patvirtinti, kad šis pavadinimas pridėtas į jūsų žiūrėjimo sąrašą, todėl pakeitimas nerodomas kaip išsaugotas.</string>
     <string name="shell_membership_notConfirmed_checkLater">Kai atsiras ryšys, patikrinkite pakeitimo būseną.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">„Silo“ nepavyko su serveriu patvirtinti, kad šis pavadinimas pašalintas iš sąrašo „Mėgstamiausi“, todėl pakeitimas nerodomas kaip išsaugotas.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">„Silo“ nepavyko su serveriu patvirtinti, kad šis pavadinimas pašalintas iš jūsų žiūrėjimo sąrašo, todėl pakeitimas nerodomas kaip išsaugotas.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">„Grainwave“ nepavyko su serveriu patvirtinti, kad šis pavadinimas pašalintas iš sąrašo „Mėgstamiausi“, todėl pakeitimas nerodomas kaip išsaugotas.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">„Grainwave“ nepavyko su serveriu patvirtinti, kad šis pavadinimas pašalintas iš jūsų žiūrėjimo sąrašo, todėl pakeitimas nerodomas kaip išsaugotas.</string>
     <string name="shell_membership_notConfirmed_retryLater">Netrukus bandykite dar kartą.</string>
     <string name="shell_membership_notConfirmed_title">Pakeitimas nepatvirtintas</string>
     <string name="shell_membership_notSaved_addFavorite">Serverio duomenys nesutampa su jūsų pakeitimu, todėl šio pavadinimo pridėjimas į sąrašą „Mėgstamiausi“ neišsaugotas. Jei vis dar to norite, pasirinkite dar kartą.</string>
@@ -3649,7 +3649,7 @@
     <string name="signIn_passwordChange_temporary">Laikinasis slaptažodis</string>
     <string name="signIn_passwordChange_title">Pasirinkite naują slaptažodį</string>
     <string name="signIn_passwordChange_tryingAgain">Bandoma dar kartą…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">„Silo“ nepavyko patikrinti, ar naujas slaptažodis išsaugotas. Netrukus bandykite dar kartą.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">„Grainwave“ nepavyko patikrinti, ar naujas slaptažodis išsaugotas. Netrukus bandykite dar kartą.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">Slaptažodis nepatvirtintas</string>
     <string name="signIn_provider_accountChanged">Kol vyko prisijungimas, pasikeitė paskyra arba serveris. Bandykite dar kartą.</string>
     <string name="signIn_provider_accountDisabled">Ši paskyra išjungta.</string>
@@ -3840,7 +3840,7 @@
     <string name="tvPairing_workingDetail">Gaunamas šio televizoriaus prisijungimo kodas.</string>
     <string name="tvPairing_workingTitle">Prisijungiama prie\nserverio %1$s</string>
     <string name="tvPairing_workingTitleAccount">Prisijungiama kaip %1$s\nserveryje %2$s</string>
-    <string name="tvSetup_phoneDetail">Atidarykite „Silo“ telefone arba planšetėje, esančiuose tame pačiame Wi‑Fi tinkle. Priimkite sąrankos kortelę ir „Silo“ saugiai perkels serverį bei paskyrą.</string>
+    <string name="tvSetup_phoneDetail">Atidarykite „Grainwave“ telefone arba planšetėje, esančiuose tame pačiame Wi‑Fi tinkle. Priimkite sąrankos kortelę ir „Grainwave“ saugiai perkels serverį bei paskyrą.</string>
     <string name="tvSetup_phoneLooking">Ieškoma telefono arba planšetės…</string>
     <string name="tvSetup_phonePill">REKOMENDUOJAMA · NAUDOKITE TELEFONĄ</string>
     <string name="tvSetup_subtitle">Naudokite telefoną arba planšetę arba įveskite serverio adresą pultu.</string>
@@ -3876,7 +3876,7 @@
     <string name="tvSignIn_form_hidePassword">Slėpti slaptažodį</string>
     <string name="tvSignIn_form_passwordPlaceholder">Slaptažodis</string>
     <string name="tvSignIn_form_phoneCard">Pasirinkite „Naudoti telefoną“, kad nuskaitytumėte kodą ir patvirtintumėte telefone. Pultu nieko rinkti nereikia.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">Telefone prisijungėte prie „Silo“? Atidarykite programą tame pačiame Wi‑Fi tinkle, ir ji gali prijungti šį televizorių už jus.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">Telefone prisijungėte prie „Grainwave“? Atidarykite programą tame pačiame Wi‑Fi tinkle, ir ji gali prijungti šį televizorių už jus.</string>
     <string name="tvSignIn_form_providerHint">Jei jungiatės per „%1$s“, naudokite telefoną.</string>
     <string name="tvSignIn_form_showPassword">Rodyti slaptažodį</string>
     <string name="tvSignIn_form_submit">Prisijungti</string>
@@ -3886,7 +3886,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Naudotojo vardas</string>
     <string name="tvSignIn_lead">Nuskaitykite kodą telefono kamera arba eikite į %1$s ir įveskite jį. Patvirtinkite telefone, ir šis televizorius prisijungs automatiškai.</string>
     <string name="tvSignIn_leadNoPage">Nuskaitykite kodą telefono kamera arba atidarykite savo serverio puslapį /activate ir įveskite jį. Patvirtinkite telefone, ir šis televizorius prisijungs automatiškai.</string>
-    <string name="tvSignIn_nearbyHint">Telefone turite „Silo“? Atidarykite programą tame pačiame Wi‑Fi tinkle, kad prijungtumėte šį televizorių.</string>
+    <string name="tvSignIn_nearbyHint">Telefone turite „Grainwave“? Atidarykite programą tame pačiame Wi‑Fi tinkle, kad prijungtumėte šį televizorių.</string>
     <string name="tvSignIn_network_continueAs">Tęsti kaip %1$s</string>
     <string name="tvSignIn_network_continueWith">Tęsti per „%1$s“</string>
     <string name="tvSignIn_network_noCodeBody">Šis televizorius pasiekė serverį %1$s per „%2$s“, kuris žino, kam televizorius priklauso.</string>
@@ -3898,16 +3898,16 @@
     <string name="tvSignIn_providerFallback">prisijungimo paslaugos teikėjas</string>
     <string name="tvSignIn_qrDescription">Prisijungimo QR kodas. Arba eikite į %1$s pasvirasis brūkšnys activate ir įveskite %2$s.</string>
     <string name="tvSignIn_server_httpsNote">Saugus HTTPS ryšys bandomas automatiškai.</string>
-    <string name="tvSignIn_server_phoneCard">Atidarykite „Silo“ telefone arba planšetėje tame pačiame Wi‑Fi tinkle ir palieskite „Nustatyti“. Programa užbaigs sąranką už jus.</string>
+    <string name="tvSignIn_server_phoneCard">Atidarykite „Grainwave“ telefone arba planšetėje tame pačiame Wi‑Fi tinkle ir palieskite „Nustatyti“. Programa užbaigs sąranką už jus.</string>
     <string name="tvSignIn_server_unreachableWithReason">Nepavyko pasiekti serverio: %1$s</string>
     <string name="tvSignIn_sessionExpired">Jūsų seansas serveryje %1$s baigėsi. Prisijunkite iš naujo.</string>
     <string name="tvSignIn_setup_cardBody">Ji valdo serverį. Daugiau paskyrų vėliau galėsite pridėti žiniatinklio administravimo skydelyje.</string>
     <string name="tvSignIn_setup_cardTitle">Pirmoji paskyra</string>
-    <string name="tvSignIn_signOut_localFailed">„Silo“ nepavyko išvalyti šiame įrenginyje išsaugotų prisijungimo duomenų. Pabandykite atsijungti dar kartą.</string>
+    <string name="tvSignIn_signOut_localFailed">„Grainwave“ nepavyko išvalyti šiame įrenginyje išsaugotų prisijungimo duomenų. Pabandykite atsijungti dar kartą.</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Nepavyko užbaigti nuotolinio atkūrimo. Pabandykite atsijungti dar kartą.</string>
     <string name="tvSignIn_signOut_sessionChanged">Pasikeitė aktyvusis seansas. Pabandykite atsijungti dar kartą.</string>
     <string name="tvSignIn_signup_body">Prisijunkite prie šio „Silo“ serverio naudodami kvietimą.</string>
-    <string name="tvSignIn_signup_phoneCard">Jau turite paskyrą? Atidarykite „Silo“ telefone arba planšetėje tame pačiame Wi‑Fi tinkle, ir programa gali prijungti šį televizorių už jus.</string>
+    <string name="tvSignIn_signup_phoneCard">Jau turite paskyrą? Atidarykite „Grainwave“ telefone arba planšetėje tame pačiame Wi‑Fi tinkle, ir programa gali prijungti šį televizorių už jus.</string>
     <string name="tvSignIn_signup_signInInstead">Grįžti į prisijungimą</string>
     <string name="tvSignIn_status_couldntFinish">Nepavyko užbaigti prisijungimo šiame televizoriuje.</string>
     <string name="tvSignIn_status_denied">Prisijungimas atmestas.</string>

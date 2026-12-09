@@ -75,8 +75,8 @@
     <string name="accounts_remove_title">Eliminați serverul %1$s?</string>
     <string name="accounts_rename">Redenumiți</string>
     <string name="accounts_title">Conturi</string>
-    <string name="android_settings_appLanguageFooter">Limba meniurilor și a butoanelor aplicației Silo pentru acest profil, pe toate dispozitivele. Limbile pentru audio, subtitrări și metadate sunt setări separate.</string>
-    <string name="app_name">Silo</string>
+    <string name="android_settings_appLanguageFooter">Limba meniurilor și a butoanelor aplicației Grainwave pentru acest profil, pe toate dispozitivele. Limbile pentru audio, subtitrări și metadate sunt setări separate.</string>
+    <string name="app_name">Grainwave</string>
     <string name="audiobook_about_close">Închideți</string>
     <string name="audiobook_about_title">Despre</string>
     <string name="audiobook_bookmarks_add">Marcați aici</string>
@@ -823,14 +823,14 @@
     <string name="diagnostics_availability_storageUnavailableDetail">Rapoartele locale rămân pe acest dispozitiv.</string>
     <string name="diagnostics_capture_cancel">Anulați captura</string>
     <plurals name="diagnostics_capture_hostedFooter">
-        <item quantity="one">Rapoartele includ versiunea și buildul aplicației Silo, versiunea Android, modelul dispozitivului, detaliile blocării și jurnalele de diagnosticare pe care le examinați. O credențială pseudonimă de instalare nu este asociată cu un cont de pe serverul dvs. auto-găzduit. Numele de utilizator, adresa de e-mail, profilul, adresa serverului și ID-urile sesiunilor de redare sunt omise. Rapoartele nu sunt trimise niciodată automat și pot fi păstrate până la %1$d zi.</item>
-        <item quantity="few">Rapoartele includ versiunea și buildul aplicației Silo, versiunea Android, modelul dispozitivului, detaliile blocării și jurnalele de diagnosticare pe care le examinați. O credențială pseudonimă de instalare nu este asociată cu un cont de pe serverul dvs. auto-găzduit. Numele de utilizator, adresa de e-mail, profilul, adresa serverului și ID-urile sesiunilor de redare sunt omise. Rapoartele nu sunt trimise niciodată automat și pot fi păstrate până la %1$d zile.</item>
-        <item quantity="other">Rapoartele includ versiunea și buildul aplicației Silo, versiunea Android, modelul dispozitivului, detaliile blocării și jurnalele de diagnosticare pe care le examinați. O credențială pseudonimă de instalare nu este asociată cu un cont de pe serverul dvs. auto-găzduit. Numele de utilizator, adresa de e-mail, profilul, adresa serverului și ID-urile sesiunilor de redare sunt omise. Rapoartele nu sunt trimise niciodată automat și pot fi păstrate până la %1$d de zile.</item>
+        <item quantity="one">Rapoartele includ versiunea și buildul aplicației Grainwave, versiunea Android, modelul dispozitivului, detaliile blocării și jurnalele de diagnosticare pe care le examinați. O credențială pseudonimă de instalare nu este asociată cu un cont de pe serverul dvs. auto-găzduit. Numele de utilizator, adresa de e-mail, profilul, adresa serverului și ID-urile sesiunilor de redare sunt omise. Rapoartele nu sunt trimise niciodată automat și pot fi păstrate până la %1$d zi.</item>
+        <item quantity="few">Rapoartele includ versiunea și buildul aplicației Grainwave, versiunea Android, modelul dispozitivului, detaliile blocării și jurnalele de diagnosticare pe care le examinați. O credențială pseudonimă de instalare nu este asociată cu un cont de pe serverul dvs. auto-găzduit. Numele de utilizator, adresa de e-mail, profilul, adresa serverului și ID-urile sesiunilor de redare sunt omise. Rapoartele nu sunt trimise niciodată automat și pot fi păstrate până la %1$d zile.</item>
+        <item quantity="other">Rapoartele includ versiunea și buildul aplicației Grainwave, versiunea Android, modelul dispozitivului, detaliile blocării și jurnalele de diagnosticare pe care le examinați. O credențială pseudonimă de instalare nu este asociată cu un cont de pe serverul dvs. auto-găzduit. Numele de utilizator, adresa de e-mail, profilul, adresa serverului și ID-urile sesiunilor de redare sunt omise. Rapoartele nu sunt trimise niciodată automat și pot fi păstrate până la %1$d de zile.</item>
     </plurals>
     <plurals name="diagnostics_capture_hostedFooterTv">
-        <item quantity="one">Rapoartele includ versiunea și buildul aplicației Silo, versiunea Android, modelul dispozitivului, detaliile blocării și jurnalele de diagnosticare pe care le examinați. O credențială pseudonimă de instalare nu este asociată cu un cont de pe serverul dvs. auto-găzduit. Numele de utilizator, adresa de e-mail, profilul, adresa serverului și ID-urile sesiunilor de redare sunt omise. Rapoartele nu sunt trimise niciodată automat și pot fi păstrate până la %1$d zi. Politica completă: %2$s</item>
-        <item quantity="few">Rapoartele includ versiunea și buildul aplicației Silo, versiunea Android, modelul dispozitivului, detaliile blocării și jurnalele de diagnosticare pe care le examinați. O credențială pseudonimă de instalare nu este asociată cu un cont de pe serverul dvs. auto-găzduit. Numele de utilizator, adresa de e-mail, profilul, adresa serverului și ID-urile sesiunilor de redare sunt omise. Rapoartele nu sunt trimise niciodată automat și pot fi păstrate până la %1$d zile. Politica completă: %2$s</item>
-        <item quantity="other">Rapoartele includ versiunea și buildul aplicației Silo, versiunea Android, modelul dispozitivului, detaliile blocării și jurnalele de diagnosticare pe care le examinați. O credențială pseudonimă de instalare nu este asociată cu un cont de pe serverul dvs. auto-găzduit. Numele de utilizator, adresa de e-mail, profilul, adresa serverului și ID-urile sesiunilor de redare sunt omise. Rapoartele nu sunt trimise niciodată automat și pot fi păstrate până la %1$d de zile. Politica completă: %2$s</item>
+        <item quantity="one">Rapoartele includ versiunea și buildul aplicației Grainwave, versiunea Android, modelul dispozitivului, detaliile blocării și jurnalele de diagnosticare pe care le examinați. O credențială pseudonimă de instalare nu este asociată cu un cont de pe serverul dvs. auto-găzduit. Numele de utilizator, adresa de e-mail, profilul, adresa serverului și ID-urile sesiunilor de redare sunt omise. Rapoartele nu sunt trimise niciodată automat și pot fi păstrate până la %1$d zi. Politica completă: %2$s</item>
+        <item quantity="few">Rapoartele includ versiunea și buildul aplicației Grainwave, versiunea Android, modelul dispozitivului, detaliile blocării și jurnalele de diagnosticare pe care le examinați. O credențială pseudonimă de instalare nu este asociată cu un cont de pe serverul dvs. auto-găzduit. Numele de utilizator, adresa de e-mail, profilul, adresa serverului și ID-urile sesiunilor de redare sunt omise. Rapoartele nu sunt trimise niciodată automat și pot fi păstrate până la %1$d zile. Politica completă: %2$s</item>
+        <item quantity="other">Rapoartele includ versiunea și buildul aplicației Grainwave, versiunea Android, modelul dispozitivului, detaliile blocării și jurnalele de diagnosticare pe care le examinați. O credențială pseudonimă de instalare nu este asociată cu un cont de pe serverul dvs. auto-găzduit. Numele de utilizator, adresa de e-mail, profilul, adresa serverului și ID-urile sesiunilor de redare sunt omise. Rapoartele nu sunt trimise niciodată automat și pot fi păstrate până la %1$d de zile. Politica completă: %2$s</item>
     </plurals>
     <string name="diagnostics_capture_runningFooterTv">Captura este în desfășurare. Reproduceți problema, apoi opriți captura pentru examinare.</string>
     <string name="diagnostics_capture_selfHostedFooter">Consimțământul pentru rapoartele de blocare este legat de acest cont de server. Jurnalizarea de depanare este o setare pentru acest dispozitiv.</string>
@@ -851,7 +851,7 @@
     <string name="diagnostics_privacyPolicy_scan">Scanați acest cod cu telefonul sau introduceți adresa de mai jos pentru a citi politica completă.</string>
     <string name="diagnostics_privacyPolicy_title">Politica de confidențialitate</string>
     <string name="diagnostics_prompt_dontSend">Nu trimiteți</string>
-    <string name="diagnostics_prompt_privacyNotice">Raportul include versiunea și buildul aplicației Silo, versiunea Android, modelul dispozitivului, detaliile blocării și jurnalele de diagnosticare. Credențiala sa pseudonimă nu este asociată cu un cont de pe serverul dvs. auto-găzduit. Numele de utilizator, adresa de e-mail, profilul, adresa serverului și ID-urile sesiunilor de redare sunt omise. Raportul nu este trimis niciodată automat și poate fi păstrat până la 30 de zile.</string>
+    <string name="diagnostics_prompt_privacyNotice">Raportul include versiunea și buildul aplicației Grainwave, versiunea Android, modelul dispozitivului, detaliile blocării și jurnalele de diagnosticare. Credențiala sa pseudonimă nu este asociată cu un cont de pe serverul dvs. auto-găzduit. Numele de utilizator, adresa de e-mail, profilul, adresa serverului și ID-urile sesiunilor de redare sunt omise. Raportul nu este trimis niciodată automat și poate fi păstrat până la 30 de zile.</string>
     <string name="diagnostics_prompt_ready_crash">Un raport de blocare este pregătit. Examinați-l înainte de a decide dacă îl trimiteți.</string>
     <string name="diagnostics_prompt_ready_manual">Un raport manual este pregătit. Examinați-l înainte de a decide dacă îl trimiteți.</string>
     <string name="diagnostics_prompt_ready_notResponding">Un raport de lipsă de răspuns este pregătit. Examinați-l înainte de a decide dacă îl trimiteți.</string>
@@ -862,7 +862,7 @@
         <item quantity="other">%1$d de rapoarte de diagnosticare sunt pregătite. Examinați-le înainte de a decide dacă le trimiteți.</item>
     </plurals>
     <string name="diagnostics_prompt_review">Examinați</string>
-    <string name="diagnostics_prompt_title">Silo a întâmpinat o problemă</string>
+    <string name="diagnostics_prompt_title">Grainwave a întâmpinat o problemă</string>
     <string name="diagnostics_report_accountScoped">La nivel de cont</string>
     <string name="diagnostics_report_archiveEntries">Fișiere din arhivă</string>
     <string name="diagnostics_report_archiveEntriesHeader">FIȘIERE DIN ARHIVĂ</string>
@@ -1578,7 +1578,7 @@
     <string name="notifications_age_hours">%1$d h</string>
     <string name="notifications_age_minutes">%1$d min</string>
     <string name="notifications_age_now">acum</string>
-    <string name="notifications_channel_description">Alerte private de notificare Silo</string>
+    <string name="notifications_channel_description">Alerte private de notificare Grainwave</string>
     <string name="notifications_channel_name">Notificări</string>
     <string name="notifications_error_catchUpIncomplete">Recuperarea notificărilor este incompletă. Reîncercați pentru a continua.</string>
     <string name="notifications_error_checkpoint">Recuperarea notificărilor nu a putut salva punctul de control. Reîncercați pentru a continua.</string>
@@ -1594,10 +1594,10 @@
     <string name="notifications_inbox_markAllRead">Marcați toate ca citite</string>
     <string name="notifications_inbox_title">Notificări</string>
     <string name="notifications_inbox_tvTitle">Notificările dvs.</string>
-    <string name="notifications_push_episodeBody">Deschideți Silo pentru a viziona.</string>
-    <string name="notifications_push_genericBody">Deschideți Silo pentru a verifica notificările.</string>
-    <string name="notifications_push_genericTitle">Notificare Silo</string>
-    <string name="notifications_push_otherBody">Deschideți Silo pentru a o vedea.</string>
+    <string name="notifications_push_episodeBody">Deschideți Grainwave pentru a viziona.</string>
+    <string name="notifications_push_genericBody">Deschideți Grainwave pentru a verifica notificările.</string>
+    <string name="notifications_push_genericTitle">Notificare Grainwave</string>
+    <string name="notifications_push_otherBody">Deschideți Grainwave pentru a o vedea.</string>
     <string name="notifications_push_requestBody">Titlul solicitat de dvs. este gata.</string>
     <string name="notifications_push_watchlistBody">Din lista dvs. de vizionare.</string>
     <string name="notifications_type_generic">Notificare</string>
@@ -2125,7 +2125,7 @@
     <string name="player_subtitleSync_actionNote">Potrivește temporizarea cu pista audio pentru toți cei care vizionează.</string>
     <string name="player_subtitleSync_actionNoteExternal">Potrivește temporizarea cu pista audio pentru toți. Fișierul în sine nu este modificat.</string>
     <string name="player_subtitleSync_failureGeneric">Sincronizarea nu a reușit. Încercați din nou.</string>
-    <string name="player_subtitleSync_failureNoAudio">Acest videoclip nu are o pistă audio pe care Silo o poate citi.</string>
+    <string name="player_subtitleSync_failureNoAudio">Acest videoclip nu are o pistă audio pe care Grainwave o poate citi.</string>
     <string name="player_subtitleSync_failureSubtitleChanged">Subtitrarea s-a schimbat în timpul sincronizării. Încercați din nou.</string>
     <string name="player_subtitleSync_failureUnavailable">Serverul este ocupat. Încercați din nou în câteva minute.</string>
     <string name="player_subtitleSync_forbiddenServer">Acest server nu permite modificarea temporizării subtitrărilor.</string>
@@ -2386,7 +2386,7 @@
     <string name="profiles_manage">Gestionați</string>
     <string name="profiles_pinProtected">Protejat cu cod PIN</string>
     <string name="profiles_quality_auto">Automată</string>
-    <string name="profiles_rememberOffer_body">Silo poate omite ecranul „Cine vizionează?” și poate deschide acest profil la pornirea pe acest televizor. Puteți modifica opțiunea mai târziu în Setări &gt; General &gt; Selectare profil.</string>
+    <string name="profiles_rememberOffer_body">Grainwave poate omite ecranul „Cine vizionează?” și poate deschide acest profil la pornirea pe acest televizor. Puteți modifica opțiunea mai târziu în Setări &gt; General &gt; Selectare profil.</string>
     <string name="profiles_signedInAs">Cont conectat: %1$s</string>
     <string name="profiles_subtitleMode_always">Întotdeauna</string>
     <string name="profiles_subtitleMode_default">Implicit</string>
@@ -2478,7 +2478,7 @@
     <string name="reader_sync_settingsLoadFailed">Setările cititorului sunt locale. Nu s-au putut încărca setările serverului.</string>
     <string name="reader_sync_settingsNotLoaded">Setările cititorului sunt locale. Redeschideți cititorul pentru a încărca setările serverului.</string>
     <string name="reader_sync_settingsSavedLocally">Setările cititorului sunt salvate local. Redeschideți cititorul înainte de a reîncerca sincronizarea cu serverul.</string>
-    <string name="remote_battery_message">Permiteți aplicației Silo să ruleze fără restricții de baterie, ca controlul de la distanță să rămână conectat după ce ieșiți din aplicație. În Optimizarea bateriei, alegeți Silo și setați opțiunea Neoptimizată.</string>
+    <string name="remote_battery_message">Permiteți aplicației Grainwave să ruleze fără restricții de baterie, ca controlul de la distanță să rămână conectat după ce ieșiți din aplicație. În Optimizarea bateriei, alegeți Grainwave și setați opțiunea Neoptimizată.</string>
     <string name="remote_battery_notNow">Nu acum</string>
     <string name="remote_battery_settings">Setări baterie</string>
     <string name="remote_battery_title">Mențineți conectat controlul de la distanță</string>
@@ -2665,7 +2665,7 @@
     <string name="search_filter_series">Seriale</string>
     <string name="search_filter_video">Video</string>
     <string name="search_filterSelected">%1$s, opțiune selectată</string>
-    <string name="search_initial">Căutați în Silo</string>
+    <string name="search_initial">Căutați în Grainwave</string>
     <string name="search_initialBodyPhone">Găsiți filme, seriale, cărți, conținut audio și persoane.</string>
     <string name="search_initialBodyVoice">Găsiți filme, seriale, cărți, conținut audio și persoane. Atingeți microfonul pentru a căuta vocal.</string>
     <string name="search_library">Căutați în biblioteca dvs.</string>
@@ -2704,10 +2704,10 @@
     <string name="search_updateFailed">Nu s-au putut actualiza rezultatele</string>
     <string name="search_voice">Căutare vocală</string>
     <string name="search_voiceDialogTitleTv">Căutare vocală</string>
-    <string name="search_voiceMicPermissionTv">Permiteți accesul la microfon pentru Silo în Setări pentru a folosi căutarea vocală.</string>
+    <string name="search_voiceMicPermissionTv">Permiteți accesul la microfon pentru Grainwave în Setări pentru a folosi căutarea vocală.</string>
     <string name="search_voiceNetworkErrorTv">Nu s-a putut conecta la căutarea vocală. Verificați conexiunea și încercați din nou.</string>
     <string name="search_voiceNoMatchTv">Nu s-a auzit niciun titlu. Închideți și încercați din nou.</string>
-    <string name="search_voicePrompt">Căutați în Silo</string>
+    <string name="search_voicePrompt">Căutați în Grainwave</string>
     <string name="search_voicePromptTv">Spuneți un titlu</string>
     <string name="search_voiceServiceMicDeniedTv">Serviciul vocal nu a putut accesa microfonul. Verificați accesul la microfon în setările dispozitivului și încercați din nou.</string>
     <string name="search_voiceStartFailedTv">Căutarea vocală nu a putut porni. Închideți și încercați din nou.</string>
@@ -2721,7 +2721,7 @@
     </plurals>
     <string name="servers_accounts_blurb">Serverele și conturile conectate la ele pe acest televizor.</string>
     <string name="servers_accounts_footer">Deconectarea de la un cont îl elimină, împreună cu setările sale, de pe acest televizor. Serverul său rămâne salvat.</string>
-    <string name="servers_remove_failedToast">Silo nu a putut elimina serverul salvat. Încercați din nou.</string>
+    <string name="servers_remove_failedToast">Grainwave nu a putut elimina serverul salvat. Încercați din nou.</string>
     <string name="servers_remove_optionDetail">Deconectează toate conturile de pe acest server și îl elimină de pe acest televizor.</string>
     <string name="servers_rename_message">Înlocuiți numele furnizat de server cu o etichetă doar pentru acest dispozitiv.</string>
     <string name="servers_rename_name">Nume</string>
@@ -2755,7 +2755,7 @@
     <string name="settings_blurb_subtitles">Limbă, comportament și aspect pe ecran.</string>
     <string name="settings_bufferingQuality_always">Automat</string>
     <string name="settings_bufferingQuality_ask">Cu confirmare</string>
-    <string name="settings_bufferingQuality_description">Ce face Silo în modul Auto când redarea se încarcă în buffer în mod repetat. Silo întreabă întotdeauna înainte de a reduce o calitate aleasă de dvs.</string>
+    <string name="settings_bufferingQuality_description">Ce face Grainwave în modul Auto când redarea se încarcă în buffer în mod repetat. Grainwave întreabă întotdeauna înainte de a reduce o calitate aleasă de dvs.</string>
     <string name="settings_bufferingQuality_never">Niciodată</string>
     <string name="settings_bufferingQuality_title">Reducerea calității la încărcarea în buffer</string>
     <string name="settings_cards_footer">Dimensiunea posterelor se sincronizează cu celelalte televizoare de pe acest profil, cu excepția cazului în care opțiunea Doar acest dispozitiv este activată.</string>
@@ -2845,7 +2845,7 @@
     <string name="settings_downloads_title">Descărcări</string>
     <string name="settings_downloads_used">Utilizat</string>
     <string name="settings_downloads_wifiOnly">Descărcare doar prin Wi-Fi</string>
-    <string name="settings_episodes_footer">Derulare înapoi la reluare sare înapoi când reveniți la un titlu vizionat parțial. Întrebare „Încă vizionați?” stabilește câte episoade se redau la rând înainte ca Silo să întrebe dacă încă vizionați.</string>
+    <string name="settings_episodes_footer">Derulare înapoi la reluare sare înapoi când reveniți la un titlu vizionat parțial. Întrebare „Încă vizionați?” stabilește câte episoade se redau la rând înainte ca Grainwave să întrebe dacă încă vizionați.</string>
     <string name="settings_experimental_showAudiobooks">Afișare cărți audio</string>
     <string name="settings_experimental_title">Experimental</string>
     <string name="settings_experimental_watchParty">Watch Party</string>
@@ -2858,7 +2858,7 @@
     <string name="settings_homeSections_empty">Ecranul Acasă nu are încă rânduri cu conținut de aranjat.</string>
     <string name="settings_homeSections_hide">Ascundeți rândul %1$s</string>
     <string name="settings_homeSections_hint">Alegeți ce rânduri apar pe ecranul Acasă.</string>
-    <string name="settings_homeSections_loadFailed">Silo nu a putut reîmprospăta rândurile de pe ecranul Acasă. Încercați din nou când serverul este accesibil.</string>
+    <string name="settings_homeSections_loadFailed">Grainwave nu a putut reîmprospăta rândurile de pe ecranul Acasă. Încercați din nou când serverul este accesibil.</string>
     <string name="settings_homeSections_loading">Se încarcă secțiunile ecranului Acasă…</string>
     <string name="settings_homeSections_moveEarlier">Mutați rândul %1$s mai sus</string>
     <string name="settings_homeSections_moveFooter">Folosiți butoanele cu săgeți pentru a muta rândurile. Noua ordine se salvează imediat.</string>
@@ -2893,7 +2893,7 @@
     <string name="settings_nextUp_title">Afișare Episoade următoare</string>
     <string name="settings_noLimit">Fără limită</string>
     <string name="settings_notifications_inApp">Notificări în aplicație</string>
-    <string name="settings_notifications_inAppFooter">Afișați alerte în Silo când apar lansări noi.</string>
+    <string name="settings_notifications_inAppFooter">Afișați alerte în Grainwave când apar lansări noi.</string>
     <string name="settings_notifications_nextUpFooter">Opțiunea Episoade următoare vă anunță când un episod nou devine următorul de vizionat într-un serial pe care îl urmăriți. Pentru titlurile solicitate sau adăugate în lista dvs. de vizionare primiți notificări când sosesc.</string>
     <string name="settings_notifications_title">Notificări</string>
     <string name="settings_notifications_topics">Notificări despre</string>
@@ -2914,15 +2914,15 @@
     <string name="settings_playback_pictureInPicture">Picture-in-Picture</string>
     <string name="settings_profile">Schimbați profilul</string>
     <string name="settings_profileLaunch_afterOneHour">După 1 oră</string>
-    <string name="settings_profileLaunch_afterOneHour_detail">Se afișează ecranul „Cine vizionează?” când nu ați mai folosit Silo timp de 1 oră.</string>
+    <string name="settings_profileLaunch_afterOneHour_detail">Se afișează ecranul „Cine vizionează?” când nu ați mai folosit Grainwave timp de 1 oră.</string>
     <string name="settings_profileLaunch_afterTwelveHours">După 12 ore</string>
-    <string name="settings_profileLaunch_afterTwelveHours_detail">Se afișează ecranul „Cine vizionează?” când nu ați mai folosit Silo timp de 12 ore.</string>
+    <string name="settings_profileLaunch_afterTwelveHours_detail">Se afișează ecranul „Cine vizionează?” când nu ați mai folosit Grainwave timp de 12 ore.</string>
     <string name="settings_profileLaunch_askEveryLaunch">De fiecare dată</string>
-    <string name="settings_profileLaunch_askEveryLaunch_detail">Se afișează ecranul „Cine vizionează?” de fiecare dată când reveniți în Silo.</string>
+    <string name="settings_profileLaunch_askEveryLaunch_detail">Se afișează ecranul „Cine vizionează?” de fiecare dată când reveniți în Grainwave.</string>
     <string name="settings_profileLaunch_automatic">Automat</string>
     <string name="settings_profileLaunch_automatic_detailAndroidTv">Se folosește ultimul profil selectat pe acest Android TV. Un profil protejat se poate redeschide fără să ceară codul PIN.</string>
     <string name="settings_profileLaunch_automatic_detailPhone">Se folosește ultimul profil selectat pe acest dispozitiv. Un profil protejat se poate redeschide fără să ceară codul PIN.</string>
-    <string name="settings_profileSelection_footer">Alegeți când întreabă Silo cine vizionează. Opțiunea se aplică doar pe acest dispozitiv.</string>
+    <string name="settings_profileSelection_footer">Alegeți când întreabă Grainwave cine vizionează. Opțiunea se aplică doar pe acest dispozitiv.</string>
     <string name="settings_profileSettings_confirmMessage">Astfel se elimină setările modificate pe acest dispozitiv. Setările care se aplică doar pe acest dispozitiv revin la valorile implicite.</string>
     <string name="settings_profileSettings_confirmTitle">Folosiți setările profilului dvs. pe acest dispozitiv?</string>
     <string name="settings_profileSettings_footer">Revine la setările de redare ale profilului dvs. pe acest dispozitiv. Setările care se aplică doar pe acest dispozitiv revin la valorile implicite.</string>
@@ -3070,7 +3070,7 @@
     <string name="settings_spoilers_saveFailed">Nu s-au putut salva setările pentru spoilere: %1$s</string>
     <string name="settings_spoilers_saveFailedDetail">Nu s-a putut salva setarea.</string>
     <string name="settings_stillWatching_title">Întrebare „Încă vizionați?”</string>
-    <string name="settings_streaming_footer">%1$s Opțiunea „Forțare transmitere directă HDR” permite redarea HDR atunci când acest televizor nu raportează compatibilitatea. Nu forțează ieșirea HDMI în HDR; Android poate converti în continuare imaginea în SDR. Activați-o doar dacă ați confirmat că televizorul acceptă formatul sursei. Formatele neacceptate pot produce un ecran negru sau culori incorecte. Opțiunea „Bare negre reale” împiedică Silo să deseneze barele din jurul imaginii în timpul redării. Încercați-o dacă barele par gri în HDR sau Dolby Vision și dezactivați-o din nou dacă devin mai deschise sau afișează o linie subțire.</string>
+    <string name="settings_streaming_footer">%1$s Opțiunea „Forțare transmitere directă HDR” permite redarea HDR atunci când acest televizor nu raportează compatibilitatea. Nu forțează ieșirea HDMI în HDR; Android poate converti în continuare imaginea în SDR. Activați-o doar dacă ați confirmat că televizorul acceptă formatul sursei. Formatele neacceptate pot produce un ecran negru sau culori incorecte. Opțiunea „Bare negre reale” împiedică Grainwave să deseneze barele din jurul imaginii în timpul redării. Încercați-o dacă barele par gri în HDR sau Dolby Vision și dezactivați-o din nou dacă devin mai deschise sau afișează o linie subțire.</string>
     <string name="settings_subtitles">Subtitrări</string>
     <string name="settings_subtitles_appearance">Aspect</string>
     <string name="settings_subtitles_appearance_followsDevice">Subtitrările urmează stilul de subtitrare al acestui dispozitiv din setările de accesibilitate Android.</string>
@@ -3160,7 +3160,7 @@
     <string name="settingsManifest_catalog_hide_unwatched_episode_images_label">Estomparea imaginilor episoadelor nevizionate</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_description">Descrierea unui episod este ascunsă până când începeți să-l vizionați.</string>
     <string name="settingsManifest_catalog_hide_unwatched_episode_overviews_label">Ascunderea descrierilor episoadelor nevizionate</string>
-    <string name="settingsManifest_catalog_metadata_language_description">Limba de rezervă preferată de Silo pentru titluri, descrieri și imagini.</string>
+    <string name="settingsManifest_catalog_metadata_language_description">Limba de rezervă preferată de Grainwave pentru titluri, descrieri și imagini.</string>
     <string name="settingsManifest_catalog_metadata_language_label">Limba metadatelor</string>
     <string name="settingsManifest_catalog_metadata_language_unsetLabel">Valoarea implicită a bibliotecii</string>
     <string name="settingsManifest_catalog_metadata_language_overrides_description">Limba preferată a metadatelor pentru elementele cu anumite limbi originale.</string>
@@ -3187,7 +3187,7 @@
     <string name="settingsManifest_nav_shortcuts_label">Comenzi rapide de navigare</string>
     <string name="settingsManifest_nav_show_audiobooks_description">Afișează secțiunea Cărți audio în navigare.</string>
     <string name="settingsManifest_nav_show_audiobooks_label">Afișarea cărților audio</string>
-    <string name="settingsManifest_playback_audio_language_description">Alegeți limba vorbită pe care Silo o preferă în primul rând.</string>
+    <string name="settingsManifest_playback_audio_language_description">Alegeți limba vorbită pe care Grainwave o preferă în primul rând.</string>
     <string name="settingsManifest_playback_audio_language_label">Limba audio preferată</string>
     <string name="settingsManifest_playback_audio_language_unsetLabel">Nicio preferință</string>
     <string name="settingsManifest_playback_auto_play_next_description">Continuă automat cu episodul următor.</string>
@@ -3196,11 +3196,11 @@
     <string name="settingsManifest_playback_auto_play_next_preview_label">Previzualizarea episodului următor</string>
     <string name="settingsManifest_playback_auto_skip_credits_description">Trece automat peste genericul de final când omiterea este disponibilă.</string>
     <string name="settingsManifest_playback_auto_skip_credits_label">Omiterea automată a genericului</string>
-    <string name="settingsManifest_playback_auto_skip_intro_description">Sare automat peste introduceri când Silo le poate detecta.</string>
+    <string name="settingsManifest_playback_auto_skip_intro_description">Sare automat peste introduceri când Grainwave le poate detecta.</string>
     <string name="settingsManifest_playback_auto_skip_intro_label">Omiterea automată a introducerilor</string>
-    <string name="settingsManifest_playback_auto_skip_recap_description">Omite automat rezumatele „Anterior în…” când Silo le poate detecta.</string>
+    <string name="settingsManifest_playback_auto_skip_recap_description">Omite automat rezumatele „Anterior în…” când Grainwave le poate detecta.</string>
     <string name="settingsManifest_playback_auto_skip_recap_label">Omiterea automată a rezumatelor</string>
-    <string name="settingsManifest_playback_buffering_quality_mode_description">Ce face Silo în modul Auto când redarea se încarcă în buffer în mod repetat. Silo întreabă întotdeauna înainte de a reduce o calitate aleasă de dvs.</string>
+    <string name="settingsManifest_playback_buffering_quality_mode_description">Ce face Grainwave în modul Auto când redarea se încarcă în buffer în mod repetat. Grainwave întreabă întotdeauna înainte de a reduce o calitate aleasă de dvs.</string>
     <string name="settingsManifest_playback_buffering_quality_mode_label">Reducerea calității la încărcarea în buffer</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_always">Automat</string>
     <string name="settingsManifest_playback_buffering_quality_mode_option_ask">Cu întrebare înainte</string>
@@ -3214,16 +3214,16 @@
     <string name="settingsManifest_playback_cellular_preferred_quality_option_480p">480p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_720p">720p</string>
     <string name="settingsManifest_playback_cellular_preferred_quality_option_auto">Automată</string>
-    <string name="settingsManifest_playback_intro_skip_mode_description">Ce face Silo când începe o introducere: o lasă să ruleze, afișează butonul Omiteți introducerea sau o omite și oferă posibilitatea de anulare.</string>
+    <string name="settingsManifest_playback_intro_skip_mode_description">Ce face Grainwave când începe o introducere: o lasă să ruleze, afișează butonul Omiteți introducerea sau o omite și oferă posibilitatea de anulare.</string>
     <string name="settingsManifest_playback_intro_skip_mode_label">Omiterea introducerilor</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_always">Omitere automată</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_ask">Cu întrebare înainte de omitere</string>
     <string name="settingsManifest_playback_intro_skip_mode_option_never">Niciodată</string>
-    <string name="settingsManifest_playback_max_bitrate_kbps_description">Limitează lățimea de bandă pe care o poate folosi redarea. Fără limită, Silo alege în funcție de rezoluția selectată.</string>
+    <string name="settingsManifest_playback_max_bitrate_kbps_description">Limitează lățimea de bandă pe care o poate folosi redarea. Fără limită, Grainwave alege în funcție de rezoluția selectată.</string>
     <string name="settingsManifest_playback_max_bitrate_kbps_label">Rată de biți maximă</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_description">Cu cât timp înainte de finalul unui episod apare mesajul pentru episodul următor.</string>
     <string name="settingsManifest_playback_next_up_prompt_seconds_label">Mesaj pentru episodul următor</string>
-    <string name="settingsManifest_playback_preferred_quality_description">Alegeți calitatea pe care Silo o preferă.</string>
+    <string name="settingsManifest_playback_preferred_quality_description">Alegeți calitatea pe care Grainwave o preferă.</string>
     <string name="settingsManifest_playback_preferred_quality_label">Calitate preferată</string>
     <string name="settingsManifest_playback_preferred_quality_option_1080p">1080p</string>
     <string name="settingsManifest_playback_preferred_quality_option_2160p">2160p / 4K</string>
@@ -3239,10 +3239,10 @@
     <string name="settingsManifest_playback_show_marker_source_label">Afișarea sursei marcajului</string>
     <string name="settingsManifest_playback_subtitle_appearance_description">Modul în care sunt afișate subtitrările în timpul redării.</string>
     <string name="settingsManifest_playback_subtitle_appearance_label">Aspectul subtitrărilor</string>
-    <string name="settingsManifest_playback_subtitle_language_description">Alegeți limba subtitrărilor pe care Silo o preferă în primul rând.</string>
+    <string name="settingsManifest_playback_subtitle_language_description">Alegeți limba subtitrărilor pe care Grainwave o preferă în primul rând.</string>
     <string name="settingsManifest_playback_subtitle_language_label">Limba preferată a subtitrărilor</string>
     <string name="settingsManifest_playback_subtitle_language_unsetLabel">Niciuna</string>
-    <string name="settingsManifest_playback_subtitle_mode_description">Când activează Silo subtitrările.</string>
+    <string name="settingsManifest_playback_subtitle_mode_description">Când activează Grainwave subtitrările.</string>
     <string name="settingsManifest_playback_subtitle_mode_label">Subtitrări</string>
     <string name="settingsManifest_playback_subtitle_mode_option_always">Activat mereu</string>
     <string name="settingsManifest_playback_subtitle_mode_option_auto">Automat</string>
@@ -3279,7 +3279,7 @@
     <string name="settingsManifest_player_orientation_mode_label">Orientarea ecranului</string>
     <string name="settingsManifest_player_orientation_mode_option_landscapeLocked">Peisaj</string>
     <string name="settingsManifest_player_orientation_mode_option_rotateFreely">Rotiți liber</string>
-    <string name="settingsManifest_player_passout_threshold_description">Câte episoade se redau automat înainte ca Silo să întrebe dacă încă vizionați. La 0 nu se întreabă niciodată.</string>
+    <string name="settingsManifest_player_passout_threshold_description">Câte episoade se redau automat înainte ca Grainwave să întrebe dacă încă vizionați. La 0 nu se întreabă niciodată.</string>
     <string name="settingsManifest_player_passout_threshold_label">Întrebarea „Încă vizionați?”</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_description">Continuați redarea într-o fereastră flotantă când părăsiți playerul.</string>
     <string name="settingsManifest_player_picture_in_picture_enabled_label">Picture-in-picture</string>
@@ -3323,7 +3323,7 @@
     <string name="settingsManifest_search_media_scope_option_all">Tot</string>
     <string name="settingsManifest_search_media_scope_option_audiobook">Cărți audio</string>
     <string name="settingsManifest_search_media_scope_option_video">Filme și seriale</string>
-    <string name="settingsManifest_subtitle_matches_device_description">Folosiți stilul subtitrărilor din sistemul de operare în locul celui din Silo.</string>
+    <string name="settingsManifest_subtitle_matches_device_description">Folosiți stilul subtitrărilor din sistemul de operare în locul celui din Grainwave.</string>
     <string name="settingsManifest_subtitle_matches_device_label">Setările de subtitrări ale dispozitivului</string>
     <string name="settingsManifest_ui_app_language_description">Limba meniurilor, butoanelor și mesajelor aplicației. Este separată de limbile pentru audio, subtitrări și metadate.</string>
     <string name="settingsManifest_ui_app_language_label">Limba aplicației</string>
@@ -3375,7 +3375,7 @@
     <string name="settingsManifest_ui_text_weight_label">Grosimea textului</string>
     <string name="settingsManifest_ui_text_weight_option_default">Implicită</string>
     <string name="settingsManifest_ui_text_weight_option_strong">Mai groasă</string>
-    <string name="settingsManifest_ui_theme_description">Tema de culori pentru interfața Silo.</string>
+    <string name="settingsManifest_ui_theme_description">Tema de culori pentru interfața Grainwave.</string>
     <string name="settingsManifest_ui_theme_label">Temă</string>
     <string name="settingsManifest_ui_theme_option_cinema_light">Cinema Light</string>
     <string name="settingsManifest_ui_theme_option_cobalt_studio">Cobalt Studio</string>
@@ -3434,7 +3434,7 @@
     <string name="setup_scheme_https">HTTPS</string>
     <string name="setup_step_audio">Pasul %1$s: %2$s</string>
     <string name="setup_step_finish">Finalizați pe telefon</string>
-    <string name="setup_step_open">Deschideți Silo pe telefon</string>
+    <string name="setup_step_open">Deschideți Grainwave pe telefon</string>
     <string name="shell_card_boxSet">Serie de filme</string>
     <string name="shell_card_markFailedRetry">Încercați din nou.</string>
     <string name="shell_card_markUnwatchedFailed">Nu s-a putut marca drept nevizionat. %1$s</string>
@@ -3463,12 +3463,12 @@
     <string name="shell_membership_checkStatus">Verificați starea</string>
     <string name="shell_membership_legacy_dismiss">Închideți notificarea</string>
     <string name="shell_membership_legacy_message">Modificările anterioare netrimise la favorite au fost păstrate. Verificați lista actuală de favorite înainte de a face o nouă alegere.</string>
-    <string name="shell_membership_notConfirmed_addFavorite">Silo nu a putut confirma cu serverul adăugarea acestui titlu la favorite, așa că modificarea nu apare ca salvată.</string>
-    <string name="shell_membership_notConfirmed_addWatchlist">Silo nu a putut confirma cu serverul adăugarea acestui titlu în lista de vizionare, așa că modificarea nu apare ca salvată.</string>
+    <string name="shell_membership_notConfirmed_addFavorite">Grainwave nu a putut confirma cu serverul adăugarea acestui titlu la favorite, așa că modificarea nu apare ca salvată.</string>
+    <string name="shell_membership_notConfirmed_addWatchlist">Grainwave nu a putut confirma cu serverul adăugarea acestui titlu în lista de vizionare, așa că modificarea nu apare ca salvată.</string>
     <string name="shell_membership_notConfirmed_checkLater">Verificați starea când aveți conexiune.</string>
     <string name="shell_membership_notConfirmed_message">%1$s %2$s</string>
-    <string name="shell_membership_notConfirmed_removeFavorite">Silo nu a putut confirma cu serverul eliminarea acestui titlu din favorite, așa că modificarea nu apare ca salvată.</string>
-    <string name="shell_membership_notConfirmed_removeWatchlist">Silo nu a putut confirma cu serverul eliminarea acestui titlu din lista de vizionare, așa că modificarea nu apare ca salvată.</string>
+    <string name="shell_membership_notConfirmed_removeFavorite">Grainwave nu a putut confirma cu serverul eliminarea acestui titlu din favorite, așa că modificarea nu apare ca salvată.</string>
+    <string name="shell_membership_notConfirmed_removeWatchlist">Grainwave nu a putut confirma cu serverul eliminarea acestui titlu din lista de vizionare, așa că modificarea nu apare ca salvată.</string>
     <string name="shell_membership_notConfirmed_retryLater">Încercați din nou în câteva momente.</string>
     <string name="shell_membership_notConfirmed_title">Modificare neconfirmată</string>
     <string name="shell_membership_notSaved_addFavorite">Starea de pe server nu corespunde modificării dvs., așa că adăugarea acestui titlu la favorite nu a fost salvată. Alegeți din nou dacă încă doriți acest lucru.</string>
@@ -3551,7 +3551,7 @@
     <string name="signIn_passwordChange_temporary">Parolă temporară</string>
     <string name="signIn_passwordChange_title">Alegeți o parolă nouă</string>
     <string name="signIn_passwordChange_tryingAgain">Se reîncearcă…</string>
-    <string name="signIn_passwordChange_unconfirmedLead">Silo nu a putut verifica dacă parola nouă a fost salvată. Încercați din nou peste puțin timp.</string>
+    <string name="signIn_passwordChange_unconfirmedLead">Grainwave nu a putut verifica dacă parola nouă a fost salvată. Încercați din nou peste puțin timp.</string>
     <string name="signIn_passwordChange_unconfirmedTitle">Parola nu a fost confirmată</string>
     <string name="signIn_provider_accountChanged">Contul sau serverul s-a schimbat în timpul conectării. Încercați din nou.</string>
     <string name="signIn_provider_accountDisabled">Acest cont este dezactivat.</string>
@@ -3741,7 +3741,7 @@
     <string name="tvPairing_workingDetail">Se obține codul de conectare al acestui televizor.</string>
     <string name="tvPairing_workingTitle">Se conectează la\nserverul %1$s</string>
     <string name="tvPairing_workingTitleAccount">Se conectează contul %1$s\npe serverul %2$s</string>
-    <string name="tvSetup_phoneDetail">Deschideți Silo pe un telefon sau o tabletă din aceeași rețea Wi‑Fi. Acceptați cardul de configurare, iar Silo va transfera în siguranță serverul și contul.</string>
+    <string name="tvSetup_phoneDetail">Deschideți Grainwave pe un telefon sau o tabletă din aceeași rețea Wi‑Fi. Acceptați cardul de configurare, iar Grainwave va transfera în siguranță serverul și contul.</string>
     <string name="tvSetup_phoneLooking">Se caută un telefon sau o tabletă…</string>
     <string name="tvSetup_phonePill">RECOMANDAT · FOLOSIȚI TELEFONUL</string>
     <string name="tvSetup_subtitle">Folosiți telefonul sau tableta ori introduceți adresa serverului cu telecomanda.</string>
@@ -3777,7 +3777,7 @@
     <string name="tvSignIn_form_hidePassword">Ascundeți parola</string>
     <string name="tvSignIn_form_passwordPlaceholder">Parolă</string>
     <string name="tvSignIn_form_phoneCard">Alegeți „Folosiți telefonul în schimb” pentru a scana un cod și a aproba pe telefon. Nu trebuie să tastați nimic cu telecomanda.</string>
-    <string name="tvSignIn_form_phoneCardPasswordOnly">V-ați conectat la Silo pe telefon? Deschideți aplicația în aceeași rețea Wi‑Fi și aceasta poate conecta acest televizor în locul dvs.</string>
+    <string name="tvSignIn_form_phoneCardPasswordOnly">V-ați conectat la Grainwave pe telefon? Deschideți aplicația în aceeași rețea Wi‑Fi și aceasta poate conecta acest televizor în locul dvs.</string>
     <string name="tvSignIn_form_providerHint">Dacă vă conectați cu %1$s, folosiți telefonul în schimb.</string>
     <string name="tvSignIn_form_showPassword">Afișați parola</string>
     <string name="tvSignIn_form_submit">Conectați-vă</string>
@@ -3787,7 +3787,7 @@
     <string name="tvSignIn_form_usernamePlaceholder">Nume de utilizator</string>
     <string name="tvSignIn_lead">Scanați codul cu camera telefonului sau accesați %1$s și introduceți-l. Aprobați pe telefon, iar acest televizor se conectează automat.</string>
     <string name="tvSignIn_leadNoPage">Scanați codul cu camera telefonului sau accesați pagina /activate a serverului dvs. și introduceți-l. Aprobați pe telefon, iar acest televizor se conectează automat.</string>
-    <string name="tvSignIn_nearbyHint">Aveți Silo pe telefon? Deschideți aplicația în aceeași rețea Wi‑Fi pentru a conecta acest televizor.</string>
+    <string name="tvSignIn_nearbyHint">Aveți Grainwave pe telefon? Deschideți aplicația în aceeași rețea Wi‑Fi pentru a conecta acest televizor.</string>
     <string name="tvSignIn_network_continueAs">Continuați ca %1$s</string>
     <string name="tvSignIn_network_continueWith">Continuați cu %1$s</string>
     <string name="tvSignIn_network_noCodeBody">Acest televizor a accesat serverul %1$s prin %2$s, care știe cui îi aparține.</string>
@@ -3799,16 +3799,16 @@
     <string name="tvSignIn_providerFallback">furnizorul de conectare</string>
     <string name="tvSignIn_qrDescription">Cod QR de conectare. Sau accesați %1$s bară oblică activate și introduceți %2$s.</string>
     <string name="tvSignIn_server_httpsNote">Se încearcă automat conexiunea securizată HTTPS.</string>
-    <string name="tvSignIn_server_phoneCard">Deschideți Silo pe un telefon sau pe o tabletă în aceeași rețea Wi‑Fi și atingeți Configurați. Aplicația finalizează configurarea în locul dvs.</string>
+    <string name="tvSignIn_server_phoneCard">Deschideți Grainwave pe un telefon sau pe o tabletă în aceeași rețea Wi‑Fi și atingeți Configurați. Aplicația finalizează configurarea în locul dvs.</string>
     <string name="tvSignIn_server_unreachableWithReason">Nu s-a putut accesa serverul: %1$s</string>
     <string name="tvSignIn_sessionExpired">Sesiunea de pe serverul %1$s s-a încheiat. Conectați-vă din nou.</string>
     <string name="tvSignIn_setup_cardBody">Acesta administrează serverul. Adăugați mai multe conturi ulterior din administrarea web.</string>
     <string name="tvSignIn_setup_cardTitle">Primul cont</string>
-    <string name="tvSignIn_signOut_localFailed">Silo nu a putut șterge datele de conectare salvate pe acest dispozitiv. Încercați din nou să vă deconectați.</string>
+    <string name="tvSignIn_signOut_localFailed">Grainwave nu a putut șterge datele de conectare salvate pe acest dispozitiv. Încercați din nou să vă deconectați.</string>
     <string name="tvSignIn_signOut_remotePlaybackNotEnded">Nu s-a putut opri redarea la distanță. Încercați din nou să vă deconectați.</string>
     <string name="tvSignIn_signOut_sessionChanged">Sesiunea activă s-a schimbat. Încercați din nou să vă deconectați.</string>
     <string name="tvSignIn_signup_body">Alăturați-vă acestui server Silo cu invitația dvs.</string>
-    <string name="tvSignIn_signup_phoneCard">Aveți deja un cont? Deschideți Silo pe un telefon sau pe o tabletă în aceeași rețea Wi‑Fi și aplicația poate conecta acest televizor în locul dvs.</string>
+    <string name="tvSignIn_signup_phoneCard">Aveți deja un cont? Deschideți Grainwave pe un telefon sau pe o tabletă în aceeași rețea Wi‑Fi și aplicația poate conecta acest televizor în locul dvs.</string>
     <string name="tvSignIn_signup_signInInstead">Conectați-vă în schimb</string>
     <string name="tvSignIn_status_couldntFinish">Nu s-a putut finaliza conectarea pe acest televizor.</string>
     <string name="tvSignIn_status_denied">Conectarea a fost refuzată.</string>

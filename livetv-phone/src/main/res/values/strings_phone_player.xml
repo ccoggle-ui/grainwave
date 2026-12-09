@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phone live player and PiP strings. -->
+    <string name="livetv_phone_pip_channel_up">Channel up</string>
+    <string name="livetv_phone_pip_channel_down">Channel down</string>
+    <string name="livetv_phone_pip_close">Close</string>
+    <string name="livetv_phone_player_back">Back</string>
+    <string name="livetv_phone_player_pip">Picture-in-picture</string>
+    <string name="livetv_phone_player_channels">Channels</string>
+    <string name="livetv_phone_player_ch_up">Ch +</string>
+    <string name="livetv_phone_player_ch_down">Ch -</string>
+    <string name="livetv_phone_player_retry">Try again</string>
+    <string name="livetv_phone_player_tuning">Tuning…</string>
+    <string name="livetv_phone_player_retrying">Reconnecting (%1$d/%2$d)…</string>
+    <string name="livetv_phone_player_error_stream_limit">All available streams are currently in use.</string>
+    <string name="livetv_phone_player_error_unauthorized">Stream authorization failed.</string>
+    <string name="livetv_phone_player_error_not_enabled">Live TV is not enabled for this account.</string>
+    <string name="livetv_phone_player_error_unavailable">Stream is currently unavailable.</string>
+    <string name="livetv_phone_player_error_unexpected">Playback error (%1$s).</string>
+</resources>

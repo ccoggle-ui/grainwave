@@ -10,6 +10,9 @@ sealed class TvRootDestination {
     /** Curated landing surface. Always the first tab. */
     data object Home : TvRootDestination()
 
+    /** Grainwave Live TV: the guide, player and sports, right after Home while enabled. */
+    data object LiveTv : TvRootDestination() // GRAINWAVE-SEAM: live tv
+
     /** A library content-type tab (Movies / Series / Music / Audiobooks). */
     data class LibraryType(val type: TvLibraryTabType) : TvRootDestination()
 

@@ -643,7 +643,7 @@ private fun SettingsRail(
             modifier = Modifier.padding(start = 12.dp, bottom = 10.dp),
         )
         SettingsAccountRow(
-            name = state.profileName ?: state.user?.username ?: "Silo",
+            name = state.profileName ?: state.user?.username ?: stringResource(CommonR.string.app_name), // GRAINWAVE-SEAM: Grainwave fallback label
             subtitle = accountSubtitle(state),
             avatar = state.profileAvatar,
             onClick = onSwitchProfile,
@@ -674,7 +674,7 @@ private fun SettingsRail(
             onFocused = { railActionHasFocus = true },
         )
         Text(
-            text = "Silo ${clientVersionLabel(BuildConfig.VERSION_NAME, BuildConfig.BUILD_NUMBER)}", // i18n-ignore
+            text = "${stringResource(CommonR.string.app_name)} ${clientVersionLabel(BuildConfig.VERSION_NAME, BuildConfig.BUILD_NUMBER)}", // GRAINWAVE-SEAM: Grainwave version label
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, lineHeight = 18.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             modifier = Modifier.padding(start = 12.dp, top = 6.dp),
@@ -1040,6 +1040,7 @@ private fun TvGeneralSettingsPane(
     var showPosterSizePicker by remember { mutableStateOf(false) }
     var showProfileLaunchPicker by remember { mutableStateOf(false) }
     var showHomeSectionsEditor by remember { mutableStateOf(false) }
+    var showLiveTvSettings by remember { mutableStateOf(false) } // GRAINWAVE-SEAM: live tv
     val titleArtStore: TitleArtStore = koinInject()
     // Opening General is a refresh edge for a title art choice made on another
     // device. Kept out of the LazyColumn item, which re-enters composition on
@@ -1143,6 +1144,16 @@ private fun TvGeneralSettingsPane(
             // Watch Party off hides every entry point and leaves any party.
             TvExperimentalSettingsGroup()
         }
+        item {
+            // GRAINWAVE-SEAM: live tv
+            SettingsGroup(title = stringResource(app.grainwave.livetv.tv.R.string.livetv_settings_title)) {
+                SettingsValueRow(
+                    label = stringResource(app.grainwave.livetv.tv.R.string.livetv_settings_title),
+                    value = app.grainwave.livetv.tv.rememberLiveTvStatusLabel(),
+                    onClick = { showLiveTvSettings = true },
+                )
+            }
+        }
         // No Library group — tvOS parity: Apple's TVSettingsView has no such
         // section (it is iOS-only). On TV these destinations live in the
         // For You dropdown (Watchlist/Favorites), the profile menu
@@ -1190,6 +1201,9 @@ private fun TvGeneralSettingsPane(
             viewModel = homeSectionsViewModel,
         )
     }
+
+    // GRAINWAVE-SEAM: live tv
+    if (showLiveTvSettings) app.grainwave.livetv.tv.LiveTvSettingsScreen(onDismiss = { showLiveTvSettings = false })
 }
 
 /** The subtitle behavior's name, the same words as the phone's. */
@@ -2309,7 +2323,12 @@ private fun TvServerSettingsPane(
                     label = stringResource(CommonR.string.settings_about_privacyPolicy),
                     onClick = { showPrivacyPolicy = true },
                 )
+                // GRAINWAVE-SEAM: Grainwave source and upstream links
+                SettingsInfoRow(label = stringResource(CommonR.string.grainwave_about_sourceRepo), value = "https://github.com/ccoggle-ui/grainwave", singleLine = false)
+                SettingsInfoRow(label = stringResource(CommonR.string.grainwave_about_upstreamRepo), value = "https://github.com/Silo-Server/silo-android", singleLine = false)
             }
+            // GRAINWAVE-SEAM: Grainwave attribution footer
+            SettingsFooterText(text = stringResource(CommonR.string.grainwave_about_footer))
         }
     }
 

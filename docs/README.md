@@ -43,6 +43,14 @@ Start with the root [README](../README.md) for architecture/build instructions a
   [shuffle](shuffle-api-v2.md), [subtitle AI](subtitle-ai-api-v2.md),
   [push registration](api-v2/android-push-registration.md)
 
+## Public Docs (Published With the App)
+
+- Privacy policy: [`../PRIVACY.md`](../PRIVACY.md) (published at
+  `https://github.com/ccoggle-ui/grainwave/blob/main/PRIVACY.md`).
+- Play Store listing draft and data-safety answers:
+  [`play-store-listing.md`](play-store-listing.md).
+- Pending in-app legal-notice work: [`LEGAL-NOTES.md`](LEGAL-NOTES.md).
+
 ## Folders
 
 - `media3/` - Android playback research and implementation notes.

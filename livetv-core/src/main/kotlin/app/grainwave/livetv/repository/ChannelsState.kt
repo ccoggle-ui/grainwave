@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Ported from JellyLive (owner-authored, relicensed by the author).
+package app.grainwave.livetv.repository
+
+import app.grainwave.livetv.data.LiveChannelEntity
+
+/** IDs of the two virtual groups that exist on top of the gateway's own groups. */
+object ChannelGroupIds {
+    /** The caller's favorites, ordered by the order stored on the gateway. */
+    const val FAVORITES: String = "favorites"
+
+    /** Every channel of the backend, ordered by channel number. */
+    const val ALL: String = "all"
+}
+
+/**
+ * One selectable group in the channel rail.
+ *
+ * [channels] is already ordered for display, so a UI only has to render it. [order] is the
+ * position of the group in [ChannelsState.groups]: favorites first, then all channels, then the
+ * gateway's groups by their own order. [gatewayGroupId] is the raw `/channels` group id for
+ * callers that need to match it against programme data.
+ */
+data class ChannelGroupView(
+    val id: String,
+    val name: String,
+    val order: Int,
+    val channels: List<LiveChannelEntity> = emptyList(),
+    val gatewayGroupId: Int? = null,
+    val isVirtual: Boolean = false,
+) {
+    val count: Int get() = channels.size
+}
+
+/** Why the last catalog refresh produced no usable data. */
+sealed interface ChannelsError {
+    /** The gateway or the network failed; any cached channels are still served. */
+    data class Unavailable(
+        val status: Int? = null,
+        val code: String? = null,
+    ) : ChannelsError
+
+    /** `403 livetv_not_enabled`: Live TV is switched off for this account. */
+    data object NotEnabled : ChannelsError
+
+    /** No Silo access token is available, so the gateway cannot be asked. */
+    data object AuthenticationRequired : ChannelsError
+
+    /** No gateway base URL is known yet. */
+    data object NoGateway : ChannelsError
+}
+
+/** Outcome of [ChannelRepository.refresh]. */
+sealed interface ChannelsRefreshResult {
+    /** A new catalog was stored. */
+    data object Updated : ChannelsRefreshResult
+
+    /** `304`: the stored catalog is still current. */
+    data object NotModified : ChannelsRefreshResult
+
+    /** The refresh failed; [error] says why and the cached catalog is unchanged. */
+    data class Failed(
+        val error: ChannelsError,
+    ) : ChannelsRefreshResult
+}
+
+/**
+ * Snapshot of the channel cache emitted by [ChannelRepository.state].
+ *
+ * [channels] holds every channel by number, [favoriteIds] the caller's favorites in the order the
+ * gateway stores them. [isFromCache] is true while the shown rows come from `livetv.db` instead of
+ * a refresh in this session, and [stale] is set when the last refresh failed (or the gateway
+ * reported its own upstream data as stale).
+ */
+data class ChannelsState(
+    val groups: List<ChannelGroupView> = emptyList(),
+    val channels: List<LiveChannelEntity> = emptyList(),
+    val favoriteIds: Set<String> = emptySet(),
+    val isLoading: Boolean = false,
+    val isFromCache: Boolean = false,
+    val stale: Boolean = false,
+    val error: ChannelsError? = null,
+) {
+    /** True once there are channels to draw, cached or fresh. */
+    val readyForFirstPaint: Boolean get() = channels.isNotEmpty()
+
+    /** The channels of [groupId], or an empty list when the group does not exist. */
+    fun channelsForGroup(groupId: String): List<LiveChannelEntity> =
+        groups.firstOrNull { it.id == groupId }?.channels.orEmpty()
+
+    /** The group with [groupId], or `null` when a refreshed catalog dropped it. */
+    fun group(groupId: String): ChannelGroupView? = groups.firstOrNull { it.id == groupId }
+
+    /** True when [channelId] is one of the caller's favorites. */
+    fun isFavorite(channelId: String): Boolean = channelId in favoriteIds
+}

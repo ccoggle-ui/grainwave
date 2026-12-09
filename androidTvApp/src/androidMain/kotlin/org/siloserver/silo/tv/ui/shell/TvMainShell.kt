@@ -341,8 +341,9 @@ fun TvMainShell(
         showAudiobooksTab = runCatching { tvLibraryScopeStore.getShowAudiobooksTab() }.getOrDefault(false)
         showAudiobooksTabResolved = true
     }
-    val visibleRoots = remember(libraries, showAudiobooksTab) {
-        visibleTvRoots(libraries, showAudiobooks = showAudiobooksTab)
+    val liveTvEnabled = app.grainwave.livetv.tv.rememberLiveTvEnabled() // GRAINWAVE-SEAM: live tv
+    val visibleRoots = remember(libraries, showAudiobooksTab, liveTvEnabled) {
+        visibleTvRoots(libraries, showAudiobooks = showAudiobooksTab, liveTvEnabled = liveTvEnabled)
     }
 
     // In-session scope/pill selections per library type. Scope selections are
@@ -1089,6 +1090,8 @@ fun TvMainShell(
         }
     }
 
+    // GRAINWAVE-SEAM: live tv — a `grainwave://livetv/tune/{channelId}` link opens the Live TV root.
+    app.grainwave.livetv.tv.LiveTvLaunchEffect { navigateToRoute(TvMainRoute.LiveTv.route); moveFocusToContent(TvMainRoute.LiveTv.route) }
     LaunchedEffect(currentRoute, visibleRoots, librariesLoaded, showAudiobooksTabResolved, requestsKnownUnavailable) {
         // The Requests page and request details close once the server answers
         // that requests are off, back to whatever opened them, as Back would:
@@ -1219,11 +1222,14 @@ fun TvMainShell(
                 ) ||
                 nestedNav.previousBackStackEntry != null
     }
+    // GRAINWAVE-SEAM: live tv — a Live TV screen other than the guide owns Back; the shell steps aside on both paths.
+    val liveTvOwnsBack = app.grainwave.livetv.tv.LiveTvBackOwnership.screenOwnsBack
+    val liveTvBackDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     // NavHost installs its own predictive-back callback before composing the
     // active destination. Put the shell callback inside each destination so
     // it registers after Navigation, but before screen-level dialogs and
     // overlays. That preserves the intended priority: screen > shell > nav.
-    val latestShellHandlesBack = rememberUpdatedState(shellHandlesBack)
+    val latestShellHandlesBack = rememberUpdatedState(shellHandlesBack && !liveTvOwnsBack) // GRAINWAVE-SEAM: live tv
     val latestHandleShellBack = rememberUpdatedState<() -> Unit>({ handleShellBack() })
     fun NavGraphBuilder.shellComposable(
         route: String,
@@ -1255,7 +1261,10 @@ fun TvMainShell(
                     // (a request detail, My Requests) skipped its parent.
                     // A canceled up must not perform the key's action, so
                     // swallow it rather than let it reach anything below.
-                    if (ev.nativeKeyEvent.isCanceled) true else handleShellBack()
+                    if (ev.nativeKeyEvent.isCanceled) true
+                    // GRAINWAVE-SEAM: live tv — a key Back defers to the Live TV screen's own callback, once.
+                    else if (liveTvOwnsBack) { liveTvBackDispatcher?.onBackPressed(); true }
+                    else handleShellBack()
                 } else {
                     false
                 }
@@ -1382,6 +1391,8 @@ fun TvMainShell(
                         onContentUpFallbackChanged = onContentUpFallback,
                     )
                 }
+                // GRAINWAVE-SEAM: live tv
+                shellComposable(TvMainRoute.LiveTv.route) { app.grainwave.livetv.tv.LiveTvTvRoot(contentTopInset = TvTopMenuLayout.contentTopInset) } // GRAINWAVE-SEAM: live tv content starts under the top bar
                 shellComposable(TvMainRoute.Home.route) {
                     TvHomeScreen(
                         viewModel = homeViewModel,
@@ -1911,6 +1922,7 @@ fun TvMainShell(
                     .zIndex(2f),
             )
         }
+        app.grainwave.livetv.tv.reminders.LiveReminderBannerHost() // GRAINWAVE-SEAM: reminder banner
     }
 }
 
@@ -2036,6 +2048,7 @@ private fun mapRouteToRoot(route: String): TvRootDestination? = when (route) {
     // content is reached via the per-type tabs.
     TvMainRoute.Video.route,
     TvMainRoute.Home.route -> TvRootDestination.Home
+    TvMainRoute.LiveTv.route -> TvRootDestination.LiveTv // GRAINWAVE-SEAM: live tv
     TvMainRoute.Movies.route -> TvRootDestination.LibraryType(TvLibraryTabType.Movies)
     TvMainRoute.Series.route -> TvRootDestination.LibraryType(TvLibraryTabType.Series)
     TvMainRoute.Music.route -> TvRootDestination.LibraryType(TvLibraryTabType.Music)
@@ -2061,6 +2074,7 @@ internal fun menuFocusTargetForRoute(route: String): TvTopMenuPanel? = when (rou
 
 private fun TvRootDestination.toRoute(): String = when (this) {
     TvRootDestination.Home -> TvMainRoute.Home.route
+    TvRootDestination.LiveTv -> TvMainRoute.LiveTv.route // GRAINWAVE-SEAM: live tv
     TvRootDestination.ForYou -> TvMainRoute.ForYou.route
     TvRootDestination.Calendar -> TvMainRoute.Calendar.route
     is TvRootDestination.LibraryType -> when (type) {

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phone DVR (todo 60). The livetv_phone_recordings_ and livetv_phone_recording_ prefixes keep them clear of the other phone Live TV resources. -->
+    <string name="livetv_phone_action_record">Record</string>
+    <string name="livetv_phone_menu_recordings">Recordings</string>
+    <string name="livetv_phone_recordings_title">Recordings</string>
+    <string name="livetv_phone_recordings_section_scheduled">Scheduled</string>
+    <string name="livetv_phone_recordings_section_in_progress">In progress</string>
+    <string name="livetv_phone_recordings_section_completed">Completed</string>
+    <string name="livetv_phone_recordings_play">Play</string>
+    <string name="livetv_phone_recordings_delete">Delete</string>
+    <string name="livetv_phone_recordings_retry">Try again</string>
+    <string name="livetv_phone_recordings_empty">No recordings yet. Choose Record on a channel or programme to add one.</string>
+    <string name="livetv_phone_recordings_load_failed">Couldn\'t load your recordings. Check the connection and try again.</string>
+    <string name="livetv_phone_recording_scheduled">Recording scheduled</string>
+    <string name="livetv_phone_recording_nothing_to_record">Nothing is on air on that channel to record</string>
+    <string name="livetv_phone_recording_limit_reached">Recording limit reached. Delete a recording to make room.</string>
+    <string name="livetv_phone_recording_conflict">That overlaps a recording you already have</string>
+    <string name="livetv_phone_recording_schedule_failed">Couldn\'t schedule that recording</string>
+    <string name="livetv_phone_recording_delete_failed">Couldn\'t delete that recording</string>
+    <string name="livetv_phone_recording_play_failed">Couldn\'t play that recording</string>
+    <string name="livetv_phone_recording_back_30">-30 s</string>
+    <string name="livetv_phone_recording_back_10">-10 s</string>
+    <string name="livetv_phone_recording_forward_10">+10 s</string>
+    <string name="livetv_phone_recording_forward_30">+30 s</string>
+    <string name="livetv_phone_recording_play_pause">Play / pause</string>
+    <string name="livetv_phone_recording_close">Close</string>
+    <string name="livetv_phone_recording_ended">Recording finished</string>
+</resources>

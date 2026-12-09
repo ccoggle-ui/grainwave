@@ -88,7 +88,7 @@ class SubtitleSyncStateTest {
         assertNull(syncPhaseLabel(SubtitleSyncJob(status = SubtitleSyncJob.FAILED))?.english())
 
         assertEquals("The subtitle changed while it was syncing. Try again.", syncFailureMessage("subtitle_changed").english())
-        assertEquals("This video has no audio Silo can read.", syncFailureMessage("no_audio").english())
+        assertEquals("This video has no audio Grainwave can read.", syncFailureMessage("no_audio").english()) // GRAINWAVE-SEAM: Rebranded product label
         assertEquals("The server is busy. Try again in a few minutes.", syncFailureMessage("unavailable").english())
         assertEquals("Sync failed. Try again.", syncFailureMessage("error").english())
         assertEquals("Sync failed. Try again.", syncFailureMessage(null).english())
@@ -102,7 +102,7 @@ class SubtitleSyncStateTest {
             subtitleSyncResultLine(identity, SubtitleSyncJob(status = SubtitleSyncJob.NO_MATCH))?.english(),
         )
         assertEquals(
-            ("This video has no audio Silo can read." to true),
+            ("This video has no audio Grainwave can read." to true), // GRAINWAVE-SEAM: Rebranded product label
             subtitleSyncResultLine(identity, SubtitleSyncJob(status = SubtitleSyncJob.FAILED, failure = "no_audio"))?.english(),
         )
         assertEquals(
