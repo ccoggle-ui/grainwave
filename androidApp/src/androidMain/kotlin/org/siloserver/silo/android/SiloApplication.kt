@@ -126,6 +126,7 @@ class SiloApplication : Application(), Configuration.Provider, SingletonImageLoa
         runCatching { koinApp.koin.get<app.grainwave.livetv.reminders.ReminderService>().start() }
         // GRAINWAVE-SEAM: live tv — resolve the gateway locator so its init collectors start discovery.
         runCatching { koinApp.koin.get<app.grainwave.livetv.discovery.GatewayLocator>() }
+        runCatching { koinApp.koin.get<app.grainwave.livetv.source.SourceRefreshScheduler>().enqueuePeriodic() }
         // Live-home socket (Apple realtime-updates spec). Guarded — a dead
         // socket degrades to pull-to-refresh behavior.
         runCatching {

@@ -96,6 +96,7 @@ class SiloTvApplication : Application(), Configuration.Provider, SingletonImageL
         runCatching { koinApp.koin.get<app.grainwave.livetv.reminders.ReminderService>().start() }
         // GRAINWAVE-SEAM: live tv — resolve the gateway locator so its init collectors start discovery.
         runCatching { koinApp.koin.get<app.grainwave.livetv.discovery.GatewayLocator>() }
+        runCatching { koinApp.koin.get<app.grainwave.livetv.source.SourceRefreshScheduler>().enqueuePeriodic() }
         // Use the active server's local address at home (LocalRouteController).
         // Guarded — without it every request stays on the saved address.
         runCatching {
