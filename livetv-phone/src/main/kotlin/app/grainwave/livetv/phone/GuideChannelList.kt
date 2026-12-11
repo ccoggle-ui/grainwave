@@ -4,21 +4,25 @@
 package app.grainwave.livetv.phone
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,14 +31,22 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.guide.GuideUiState
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneText
+import app.grainwave.livetv.phone.ui.liveTvRowDivider
+import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
 import coil3.compose.AsyncImage
 
 /** The current and the following programme of one channel at a given instant. */
@@ -69,10 +81,8 @@ internal fun progressOf(programme: GuideProgrammeDto, nowUtcMs: Long): Float {
 }
 
 /**
- * The phone channel list: one row per visible channel with its logo, number, name, now title with
- * progress, and next title. Tap plays the channel; long press opens the actions sheet.
- *
- * [onVisibleRow] reports the first visible row so the state machine can prefetch the rows on screen.
+ * The phone channel list: one row per visible channel with its logo tile, number, name, now title
+ * with slim progress bar, and next title, separated by inset hairlines.
  */
 @Composable
 internal fun GuideChannelList(
@@ -87,15 +97,18 @@ internal fun GuideChannelList(
 ) {
     val listState = rememberLazyListState()
     ReportFirstVisibleRow(listState = listState, onVisibleRow = onVisibleRow)
+    val bottomPadding = rememberLiveTvBottomContentPadding(8.dp)
     LazyColumn(
         modifier = modifier,
         state = listState,
+        contentPadding = PaddingValues(bottom = bottomPadding),
     ) {
-        items(channels, key = { it.channelId }) { channel ->
+        itemsIndexed(channels, key = { _, ch -> ch.channelId }) { index, channel ->
             ChannelRow(
                 channel = channel,
                 programmes = state.programmesFor(channel),
                 nowUtcMs = nowUtcMs,
+                showDivider = index > 0,
                 onPlay = { onPlay(channel) },
                 onLongPress = { onLongPress(channel) },
                 onRowPlaced = onRowPlaced,
@@ -123,6 +136,7 @@ private fun ChannelRow(
     channel: LiveChannelEntity,
     programmes: List<GuideProgrammeDto>,
     nowUtcMs: Long,
+    showDivider: Boolean,
     onPlay: () -> Unit,
     onLongPress: () -> Unit,
     onRowPlaced: () -> Unit,
@@ -138,21 +152,36 @@ private fun ChannelRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 72.dp)
+            .liveTvRowDivider(show = showDivider, startInset = 76.dp)
             .onGloballyPositioned { onRowPlaced() }
             .combinedClickable(onClick = onPlay, onLongClick = onLongPress)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = channel.logoUrl,
-            contentDescription = null,
-            modifier = Modifier.size(48.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(LiveTvPhoneColors.GroupedCell)
+                .padding(4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = channel.logoUrl,
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+            )
+        }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = numberAndName,
-                style = MaterialTheme.typography.titleMedium,
+                style = LiveTvPhoneText.Headline.copy(
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = LiveTvPhoneColors.OnSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -162,27 +191,52 @@ private fun ChannelRow(
                 } else {
                     stringResource(R.string.livetv_phone_no_data)
                 },
-                style = MaterialTheme.typography.bodyMedium,
+                style = LiveTvPhoneText.Body,
+                color = LiveTvPhoneColors.SecondaryText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (now != null) {
-                LinearProgressIndicator(
-                    progress = { progressOf(now, nowUtcMs) },
+                ChannelProgressBar(
+                    fraction = progressOf(now, nowUtcMs),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 5.dp),
                 )
             }
             if (next != null) {
                 Text(
                     text = stringResource(R.string.livetv_phone_next, next.title),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = LiveTvPhoneText.Caption,
+                    color = LiveTvPhoneColors.SecondaryText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ChannelProgressBar(
+    fraction: Float,
+    modifier: Modifier = Modifier,
+) {
+    val clamped = fraction.coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .height(2.5.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(Color.White.copy(alpha = 0.15f)),
+    ) {
+        if (clamped > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(clamped)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(LiveTvPhoneColors.Paper),
+            )
         }
     }
 }

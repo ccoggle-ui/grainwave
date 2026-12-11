@@ -1,43 +1,44 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package app.grainwave.livetv.phone
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.grainwave.livetv.api.RecordingDto
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.phone.ui.LiveTvActionButton
+import app.grainwave.livetv.phone.ui.LiveTvButtonKind
+import app.grainwave.livetv.phone.ui.LiveTvControlPill
+import app.grainwave.livetv.phone.ui.LiveTvEmptyState
+import app.grainwave.livetv.phone.ui.LiveTvErrorState
+import app.grainwave.livetv.phone.ui.LiveTvLoadingState
+import app.grainwave.livetv.phone.ui.LiveTvPageScaffold
+import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneDimens
+import app.grainwave.livetv.phone.ui.LiveTvPhoneText
+import app.grainwave.livetv.phone.ui.LiveTvSection
+import app.grainwave.livetv.phone.ui.liveTvRowDivider
+import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
 import app.grainwave.livetv.recordings.RecordingsUiState
 
 /**
  * The phone Recordings list: Scheduled, In progress and Completed sections, with Play on the playable
- * recordings and Delete on each. The same section rules as the TV screen.
- *
- * Stateless. The caller passes the ViewModel's state and the actions; the root shows the outcomes as
- * snackbars.
+ * recordings and Delete on each.
  */
 @Composable
 internal fun RecordingsPhoneScreen(
@@ -48,77 +49,64 @@ internal fun RecordingsPhoneScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val backLabel = stringResource(R.string.livetv_phone_back)
-    Scaffold(
+    val bottomExtra = rememberLiveTvBottomContentPadding()
+    LiveTvPageScaffold(
+        title = stringResource(R.string.livetv_phone_recordings_title),
+        onBackClick = onBack,
+        backDescription = stringResource(R.string.livetv_phone_back),
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(text = stringResource(R.string.livetv_phone_recordings_title)) },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.semantics { contentDescription = backLabel },
-                    ) {
-                        BackGlyph(color = MaterialTheme.colorScheme.onSurface)
-                    }
-                },
-            )
-        },
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .padding(innerPadding)
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-        ) {
-            if (state.listFailed) {
-                item(key = "load-failed") {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = stringResource(R.string.livetv_phone_recordings_load_failed),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(text = stringResource(R.string.livetv_phone_recordings_retry))
-                        }
-                    }
+        bottomExtraPadding = bottomExtra,
+    ) {
+        if (state.loading && state.isEmpty) {
+            item(key = "loading") {
+                Box(modifier = Modifier.fillParentMaxSize().padding(bottom = bottomExtra)) {
+                    LiveTvLoadingState()
                 }
-            } else if (state.isEmpty && !state.loading) {
-                item(key = "empty") {
-                    Text(
-                        text = stringResource(R.string.livetv_phone_recordings_empty),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            }
+        } else if (state.listFailed) {
+            item(key = "load-failed") {
+                Box(modifier = Modifier.fillParentMaxSize().padding(bottom = bottomExtra)) {
+                    LiveTvErrorState(
+                        message = stringResource(R.string.livetv_phone_recordings_load_failed),
+                        onRetry = onRetry,
+                        retryLabel = stringResource(R.string.livetv_phone_recordings_retry),
                     )
                 }
             }
-            recordingSection(
-                titleRes = R.string.livetv_phone_recordings_section_scheduled,
-                recordings = state.scheduled,
-                pendingId = state.pendingId,
-                onPlay = onPlay,
-                onDelete = onDelete,
-            )
-            recordingSection(
-                titleRes = R.string.livetv_phone_recordings_section_in_progress,
-                recordings = state.inProgress,
-                pendingId = state.pendingId,
-                onPlay = onPlay,
-                onDelete = onDelete,
-            )
-            recordingSection(
-                titleRes = R.string.livetv_phone_recordings_section_completed,
-                recordings = state.completed,
-                pendingId = state.pendingId,
-                onPlay = onPlay,
-                onDelete = onDelete,
-            )
+        } else if (state.isEmpty) {
+            item(key = "empty") {
+                Box(modifier = Modifier.fillParentMaxSize().padding(bottom = bottomExtra)) {
+                    LiveTvEmptyState(
+                        title = stringResource(R.string.livetv_phone_recordings_empty),
+                        icon = Icons.Outlined.VideoLibrary,
+                    )
+                }
+            }
         }
+        recordingSection(
+            titleRes = R.string.livetv_phone_recordings_section_scheduled,
+            recordings = state.scheduled,
+            pendingId = state.pendingId,
+            onPlay = onPlay,
+            onDelete = onDelete,
+        )
+        recordingSection(
+            titleRes = R.string.livetv_phone_recordings_section_in_progress,
+            recordings = state.inProgress,
+            pendingId = state.pendingId,
+            onPlay = onPlay,
+            onDelete = onDelete,
+        )
+        recordingSection(
+            titleRes = R.string.livetv_phone_recordings_section_completed,
+            recordings = state.completed,
+            pendingId = state.pendingId,
+            onPlay = onPlay,
+            onDelete = onDelete,
+        )
     }
 }
 
-/** One section: a header and a row per recording. An empty section draws nothing. */
 private fun LazyListScope.recordingSection(
     titleRes: Int,
     recordings: List<RecordingDto>,
@@ -128,19 +116,16 @@ private fun LazyListScope.recordingSection(
 ) {
     if (recordings.isEmpty()) return
     item(key = "section-$titleRes") {
-        Text(
-            text = stringResource(titleRes),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
-        )
-    }
-    items(recordings, key = { recording -> recording.id }) { recording ->
-        RecordingRow(
-            recording = recording,
-            busy = pendingId == recording.id,
-            onPlay = { onPlay(recording.id) },
-            onDelete = { onDelete(recording.id) },
-        )
+        LiveTvSection(title = stringResource(titleRes)) {
+            recordings.forEach { recording ->
+                RecordingRow(
+                    recording = recording,
+                    busy = pendingId == recording.id,
+                    onPlay = { onPlay(recording.id) },
+                    onDelete = { onDelete(recording.id) },
+                )
+            }
+        }
     }
 }
 
@@ -152,38 +137,55 @@ private fun RecordingRow(
     onDelete: () -> Unit,
 ) {
     val startLabel = parseGuideInstantMs(recording.start)?.let(::formatPhoneDateTime) ?: recording.start
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(
-            text = recording.title.orEmpty().ifBlank { recording.channelName.orEmpty() },
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = listOf(recording.channelName.orEmpty(), startLabel).filter { it.isNotBlank() }.joinToString(" - "),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .liveTvRowDivider(show = true)
+            .padding(
+                horizontal = LiveTvPhoneDimens.RowHorizontalPadding,
+                vertical = LiveTvPhoneDimens.RowVerticalPadding,
+            ),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = recording.title.orEmpty().ifBlank { recording.channelName.orEmpty() },
+                style = LiveTvPhoneText.RowLabel,
+                color = LiveTvPhoneColors.OnSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = listOf(recording.channelName.orEmpty(), startLabel)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · "),
+                style = LiveTvPhoneText.RowDescription.copy(fontFeatureSettings = "tnum"),
+                color = LiveTvPhoneColors.SecondaryText,
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (recording.playable) {
-                TextButton(
+                LiveTvActionButton(
+                    text = stringResource(R.string.livetv_phone_recordings_play),
                     onClick = onPlay,
+                    kind = LiveTvButtonKind.Primary,
+                    fullWidth = false,
+                    compact = true,
                     enabled = !busy,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(text = stringResource(R.string.livetv_phone_recordings_play))
-                }
+                    icon = Icons.Outlined.PlayArrow,
+                )
             }
-            TextButton(
-                onClick = onDelete,
+            LiveTvControlPill(
+                label = stringResource(R.string.livetv_phone_recordings_delete),
+                icon = Icons.Outlined.DeleteOutline,
                 enabled = !busy,
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Text(text = stringResource(R.string.livetv_phone_recordings_delete))
-            }
+                destructive = true,
+                onClick = onDelete,
+            )
         }
     }
 }

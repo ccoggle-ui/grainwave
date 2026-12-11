@@ -7,18 +7,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -26,12 +30,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.grainwave.livetv.api.OddsLineDto
 import app.grainwave.livetv.api.ScheduleTeamDto
 import app.grainwave.livetv.api.SportsContract
 import app.grainwave.livetv.guide.parseGuideInstantMs
-import app.grainwave.livetv.phone.BackGlyph
 import app.grainwave.livetv.phone.R
+import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneText
 import app.grainwave.livetv.sports.SportsLabels
 import app.grainwave.livetv.sports.SportsSpoiler
 import coil3.compose.AsyncImage
@@ -60,7 +66,7 @@ internal fun sportsPhoneStart(utc: String?): String? {
     return SimpleDateFormat("EEE h:mm a", Locale.getDefault()).format(Date(ms))
 }
 
-/** A top row with a back action and a title, used by the sports sub-screens. */
+/** A sub-screen top row with the host back arrow and title, aligned to the 48dp bar rhythm. */
 @Composable
 internal fun SportsBackRow(
     title: String,
@@ -70,25 +76,35 @@ internal fun SportsBackRow(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 4.dp),
     ) {
         IconButton(
             onClick = onBack,
             modifier = Modifier.semantics { contentDescription = backLabel },
         ) {
-            BackGlyph(color = MaterialTheme.colorScheme.onSurface)
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = null,
+                tint = LiveTvPhoneColors.OnSurface,
+            )
         }
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = LiveTvPhoneText.TitleBold,
+            color = LiveTvPhoneColors.OnSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
         )
     }
 }
 
-/** Compact game status: filled when live, plain otherwise. Scores never appear here. */
+/** Compact game status: filled destructive red when live, muted capsule otherwise. Scores never appear here. */
 @Composable
 internal fun SportsStatusPill(
     state: String,
@@ -107,14 +123,16 @@ internal fun SportsStatusPill(
     val label = SportsSpoiler.statusLabel(labels, normalized, detail, hideScores, upcoming)
     val live = normalized == SportsContract.STATE_IN
     Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = if (live) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = if (live) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = CircleShape,
+        color = if (live) LiveTvPhoneColors.Destructive else Color.White.copy(alpha = 0.08f),
+        contentColor = if (live) Color.White else LiveTvPhoneColors.SecondaryText,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (live) FontWeight.Bold else FontWeight.Medium,
+            style = LiveTvPhoneText.Caption.copy(
+                fontWeight = if (live) FontWeight.Bold else FontWeight.Medium,
+                fontFeatureSettings = "tnum",
+            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -124,7 +142,7 @@ internal fun SportsStatusPill(
 
 /**
  * A circular team logo. A remote http(s) URL is loaded with Coil; anything else shows the team's
- * initials. A logo that fails to load draws nothing, so the team's name still reads on the line.
+ * initials.
  */
 @Composable
 internal fun SportsTeamLogo(
@@ -140,7 +158,7 @@ internal fun SportsTeamLogo(
             Modifier
                 .size(size)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(Color.White.copy(alpha = 0.10f)),
     ) {
         if (remote != null) {
             AsyncImage(
@@ -151,9 +169,8 @@ internal fun SportsTeamLogo(
         } else {
             Text(
                 text = sportsTeamInitials(abbr, name),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = LiveTvPhoneText.Small.copy(fontWeight = FontWeight.Bold),
+                color = LiveTvPhoneColors.SecondaryText,
                 maxLines = 1,
             )
         }
@@ -199,9 +216,9 @@ internal fun SportsTeamLine(
         }
     val nameColor =
         if (scoreText != null && team.winner == false) {
-            MaterialTheme.colorScheme.onSurfaceVariant
+            LiveTvPhoneColors.SecondaryText
         } else {
-            MaterialTheme.colorScheme.onSurface
+            LiveTvPhoneColors.OnSurface
         }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -212,8 +229,10 @@ internal fun SportsTeamLine(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (emphasis) FontWeight.Bold else FontWeight.SemiBold,
+                style = LiveTvPhoneText.Body.copy(
+                    fontSize = 15.sp,
+                    fontWeight = if (emphasis) FontWeight.Bold else FontWeight.SemiBold,
+                ),
                 color = nameColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -221,8 +240,8 @@ internal fun SportsTeamLine(
             if (recordText != null) {
                 Text(
                     text = recordText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = LiveTvPhoneText.Caption.copy(fontFeatureSettings = "tnum"),
+                    color = LiveTvPhoneColors.SecondaryText,
                     maxLines = 1,
                 )
             }
@@ -230,9 +249,11 @@ internal fun SportsTeamLine(
         if (scoreText != null) {
             Text(
                 text = scoreText,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = if (emphasis) FontWeight.Bold else FontWeight.Medium,
-                color = if (emphasis) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = LiveTvPhoneText.Headline.copy(
+                    fontWeight = if (emphasis) FontWeight.Bold else FontWeight.Medium,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = if (emphasis) LiveTvPhoneColors.OnSurface else LiveTvPhoneColors.SecondaryText,
                 maxLines = 1,
             )
         }
@@ -246,10 +267,14 @@ internal fun SportsOddsChip(
     overUnderFormat: String,
 ) {
     val text = sportsOddsSummary(line, overUnderFormat) ?: return
-    Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = Color.White.copy(alpha = 0.08f),
+        contentColor = LiveTvPhoneColors.SecondaryText,
+    ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium,
+            style = LiveTvPhoneText.Caption.copy(fontFeatureSettings = "tnum"),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -257,15 +282,12 @@ internal fun SportsOddsChip(
     }
 }
 
-/** The spread as the source wrote it, or the signed spread number. */
 internal fun sportsOddsSpread(line: OddsLineDto): String? =
     line.details?.trim()?.takeIf { it.isNotEmpty() }
         ?: line.spread?.let { value -> sportsCompactNumber(value)?.let { if (value > 0.0) "+$it" else it } }
 
-/** The over/under number, or null when the line has none. */
 internal fun sportsOverUnder(line: OddsLineDto): String? = line.overUnder?.let(::sportsCompactNumber)
 
-/** The one-line odds summary, such as "PIT -3.5 - O/U 44.5". Null when there is nothing to show. */
 internal fun sportsOddsSummary(
     line: OddsLineDto,
     overUnderFormat: String,
@@ -278,9 +300,7 @@ internal fun sportsOddsSummary(
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" - ")
 }
 
-/** A number without a trailing `.0`; -0.0 reads as 0. Null for a non-finite value. */
 private fun sportsCompactNumber(value: Double): String? {
     if (!value.isFinite()) return null
-    // Adding 0.0 turns -0.0 into 0.0, so a line at zero never reads "-0".
     return BigDecimal.valueOf(value + 0.0).stripTrailingZeros().toPlainString()
 }

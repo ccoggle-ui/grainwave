@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -15,24 +16,31 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,19 +51,31 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.phone.ui.LiveTvActionButton
+import app.grainwave.livetv.phone.ui.LiveTvButtonKind
+import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneText
+import app.grainwave.livetv.phone.ui.LiveTvPlayerDisc
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.LiveState
@@ -67,11 +87,8 @@ private const val CONTROLS_AUTO_HIDE_MS: Long = 4_000L
 private val SWIPE_ZAP_THRESHOLD_DP = 48.dp
 
 /**
- * Fullscreen landscape phone live player UI.
- *
- * - Tap toggles the overlay controls (channel name, now/next, Ch +/-, mini channel sheet, PiP).
- * - Vertical swipe up/down zaps channels.
- * - When [inPipMode] is true, all controls and sheets are hidden so only the video renders.
+ * Fullscreen landscape phone live player UI styled with the host `PlayerChrome` smoked discs
+ * and panels.
  */
 @Composable
 internal fun PhoneLivePlayerScreen(
@@ -262,37 +279,58 @@ private fun PlayerControlsOverlay(
                         colors = listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent),
                     ),
                 )
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                )
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TextButton(onClick = onClose) {
-                Text(
-                    text = stringResource(R.string.livetv_phone_player_back),
-                    color = Color.White,
+            LiveTvPlayerDisc(
+                contentDescription = stringResource(R.string.livetv_phone_player_back),
+                onClick = onClose,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = null,
+                    tint = LiveTvPhoneColors.Paper,
+                    modifier = Modifier.size(20.dp),
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
             channelEntity?.logoUrl?.let { logo ->
-                AsyncImage(
-                    model = logo,
-                    contentDescription = null,
-                    modifier = Modifier.size(32.dp),
-                )
-                Spacer(modifier = Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(LiveTvPhoneColors.PlayerDisc)
+                        .padding(3.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        model = logo,
+                        contentDescription = null,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
             }
             Text(
                 text = channelTitle,
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
+                color = LiveTvPhoneColors.Paper,
+                style = LiveTvPhoneText.Headline.copy(fontFeatureSettings = "tnum"),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             if (pipSupported) {
-                TextButton(onClick = onEnterPip) {
-                    Text(
-                        text = stringResource(R.string.livetv_phone_player_pip),
-                        color = Color.White,
+                LiveTvPlayerDisc(
+                    contentDescription = stringResource(R.string.livetv_phone_player_pip),
+                    onClick = onEnterPip,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.PictureInPictureAlt,
+                        contentDescription = null,
+                        tint = LiveTvPhoneColors.Paper,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -304,8 +342,11 @@ private fun PlayerControlsOverlay(
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)),
+                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f)),
                     ),
+                )
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
                 )
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -314,13 +355,13 @@ private fun PlayerControlsOverlay(
             if (nowProgramme != null) {
                 Text(
                     text = stringResource(R.string.livetv_phone_now, nowProgramme.title),
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyMedium,
+                    color = LiveTvPhoneColors.Paper,
+                    style = LiveTvPhoneText.Body.copy(fontWeight = FontWeight.Medium),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                LinearProgressIndicator(
-                    progress = { progressOf(nowProgramme, nowUtcMs) },
+                PlayerProgressBar(
+                    fraction = progressOf(nowProgramme, nowUtcMs),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -328,34 +369,92 @@ private fun PlayerControlsOverlay(
             if (nextProgramme != null) {
                 Text(
                     text = stringResource(R.string.livetv_phone_next, nextProgramme.title),
-                    color = Color.White.copy(alpha = 0.78f),
-                    style = MaterialTheme.typography.bodySmall,
+                    color = LiveTvPhoneColors.PlayerGraphite,
+                    style = LiveTvPhoneText.Caption,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(onClick = onZapUp) {
-                    Text(
-                        text = stringResource(R.string.livetv_phone_player_ch_up),
-                        color = Color.White,
-                    )
-                }
-                OutlinedButton(onClick = onZapDown) {
-                    Text(
-                        text = stringResource(R.string.livetv_phone_player_ch_down),
-                        color = Color.White,
-                    )
-                }
-                Button(onClick = onOpenChannels) {
-                    Text(text = stringResource(R.string.livetv_phone_player_channels))
-                }
+                PlayerDiscPill(
+                    label = stringResource(R.string.livetv_phone_player_ch_up),
+                    onClick = onZapUp,
+                )
+                PlayerDiscPill(
+                    label = stringResource(R.string.livetv_phone_player_ch_down),
+                    onClick = onZapDown,
+                )
+                PlayerDiscPill(
+                    label = stringResource(R.string.livetv_phone_player_channels),
+                    icon = Icons.AutoMirrored.Filled.FormatListBulleted,
+                    onClick = onOpenChannels,
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun PlayerProgressBar(
+    fraction: Float,
+    modifier: Modifier = Modifier,
+) {
+    val clamped = fraction.coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .height(3.dp)
+            .clip(RoundedCornerShape(1.5.dp))
+            .background(Color.White.copy(alpha = 0.20f)),
+    ) {
+        if (clamped > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(clamped)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(1.5.dp))
+                    .background(LiveTvPhoneColors.Paper),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerDiscPill(
+    label: String,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+) {
+    Row(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .height(38.dp)
+            .clip(CircleShape)
+            .background(LiveTvPhoneColors.PlayerDisc)
+            .border(1.dp, LiveTvPhoneColors.PlayerDiscStroke, CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = LiveTvPhoneColors.Paper,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Text(
+            text = label,
+            color = LiveTvPhoneColors.Paper,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 
@@ -365,55 +464,74 @@ private fun PlayerStatusOverlay(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val cardShape = RoundedCornerShape(20.dp)
     when (state) {
         is LiveState.Tuning -> {
             Column(
                 modifier = modifier
-                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .clip(cardShape)
+                    .background(LiveTvPhoneColors.PlayerSmoke)
+                    .border(1.dp, LiveTvPhoneColors.PlayerPanelStroke, cardShape)
+                    .padding(horizontal = 24.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                CircularProgressIndicator(color = Color.White)
+                CircularProgressIndicator(
+                    color = LiveTvPhoneColors.Paper,
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(36.dp),
+                )
                 Text(
                     text = state.channel.name.ifBlank { stringResource(R.string.livetv_phone_player_tuning) },
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyMedium,
+                    color = LiveTvPhoneColors.Paper,
+                    style = LiveTvPhoneText.Body,
                 )
             }
         }
         is LiveState.Retrying -> {
             Column(
                 modifier = modifier
-                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .clip(cardShape)
+                    .background(LiveTvPhoneColors.PlayerSmoke)
+                    .border(1.dp, LiveTvPhoneColors.PlayerPanelStroke, cardShape)
+                    .padding(horizontal = 24.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                CircularProgressIndicator(color = Color.White)
+                CircularProgressIndicator(
+                    color = LiveTvPhoneColors.Paper,
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(36.dp),
+                )
                 Text(
                     text = stringResource(R.string.livetv_phone_player_retrying, state.attempt, state.maxAttempts),
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyMedium,
+                    color = LiveTvPhoneColors.Paper,
+                    style = LiveTvPhoneText.Body,
                 )
             }
         }
         is LiveState.Error -> {
             Column(
                 modifier = modifier
-                    .background(Color.Black.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                    .clip(cardShape)
+                    .background(LiveTvPhoneColors.PlayerSmoke)
+                    .border(1.dp, LiveTvPhoneColors.PlayerPanelStroke, cardShape)
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
                     text = errorMessage(state.kind),
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyLarge,
+                    color = LiveTvPhoneColors.Paper,
+                    style = LiveTvPhoneText.Body.copy(fontSize = 15.sp),
                 )
-                Button(onClick = onRetry) {
-                    Text(text = stringResource(R.string.livetv_phone_player_retry))
-                }
+                LiveTvActionButton(
+                    text = stringResource(R.string.livetv_phone_player_retry),
+                    onClick = onRetry,
+                    kind = LiveTvButtonKind.Primary,
+                    fullWidth = false,
+                    compact = true,
+                )
             }
         }
         LiveState.Idle, is LiveState.Playing -> Unit
@@ -433,52 +551,101 @@ private fun MiniChannelSheetOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.5f))
+                .background(Color.Black.copy(alpha = 0.50f))
                 .clickable(onClick = onDismiss),
         )
-        Surface(
+        Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .width(320.dp)
-                .fillMaxHeight(),
-            tonalElevation = 6.dp,
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(R.string.livetv_phone_player_channels),
-                        style = MaterialTheme.typography.titleMedium,
+                .fillMaxHeight()
+                .background(LiveTvPhoneColors.PlayerSmoke)
+                .drawBehind {
+                    drawLine(
+                        color = LiveTvPhoneColors.PlayerPanelStroke,
+                        start = Offset(0f, 0f),
+                        end = Offset(0f, size.height),
+                        strokeWidth = 1.dp.toPx(),
                     )
-                    TextButton(onClick = onDismiss) {
-                        Text(text = stringResource(R.string.livetv_phone_action_close))
-                    }
                 }
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(channels, key = { it.channelId }) { channel ->
-                        val isSelected = channel.channelId == currentChannelId
-                        val channelIdInt = channel.channelId.toIntOrNull()
-                        val nowTitle = channelIdInt?.let { id ->
-                            nowNextFor(programmesByChannel[id].orEmpty(), nowUtcMs).now?.title
-                        }
-                        Column(
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.End,
+                    ),
+                ),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.livetv_phone_player_channels),
+                    color = LiveTvPhoneColors.Paper,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                LiveTvPlayerDisc(
+                    contentDescription = stringResource(R.string.livetv_phone_action_close),
+                    onClick = onDismiss,
+                    size = 32.dp,
+                    fill = Color.White.copy(alpha = 0.08f),
+                    stroke = Color.Transparent,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = null,
+                        tint = LiveTvPhoneColors.Paper,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(LiveTvPhoneColors.PlayerGroupSeparator),
+            )
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                itemsIndexed(channels, key = { _, ch -> ch.channelId }) { index, channel ->
+                    val isSelected = channel.channelId == currentChannelId
+                    val channelIdInt = channel.channelId.toIntOrNull()
+                    val nowTitle = channelIdInt?.let { id ->
+                        nowNextFor(programmesByChannel[id].orEmpty(), nowUtcMs).now?.title
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                if (isSelected) LiveTvPhoneColors.PlayerRaised else Color.Transparent,
+                            )
+                            .drawBehind {
+                                if (index > 0) {
+                                    drawLine(
+                                        color = LiveTvPhoneColors.PlayerGroupSeparator,
+                                        start = Offset(0f, 0f),
+                                        end = Offset(size.width, 0f),
+                                        strokeWidth = 0.5.dp.toPx(),
+                                    )
+                                }
+                            }
+                            .clickable { onSelectChannel(channel) }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .width(3.dp)
+                                .height(26.dp)
+                                .clip(RoundedCornerShape(1.5.dp))
                                 .background(
-                                    if (isSelected) {
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                                    } else {
-                                        Color.Transparent
-                                    },
-                                )
-                                .clickable { onSelectChannel(channel) }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                        ) {
+                                    if (isSelected) LiveTvPhoneColors.Paper else Color.Transparent,
+                                ),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = buildString {
                                     if (channel.displayNumber.isNotBlank()) {
@@ -487,7 +654,12 @@ private fun MiniChannelSheetOverlay(
                                     }
                                     append(channel.name)
                                 },
-                                style = MaterialTheme.typography.bodyLarge,
+                                color = LiveTvPhoneColors.Paper,
+                                style = LiveTvPhoneText.Body.copy(
+                                    fontSize = 14.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontFeatureSettings = "tnum",
+                                ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -495,8 +667,8 @@ private fun MiniChannelSheetOverlay(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = nowTitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = LiveTvPhoneText.Caption,
+                                    color = LiveTvPhoneColors.PlayerGraphite,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )

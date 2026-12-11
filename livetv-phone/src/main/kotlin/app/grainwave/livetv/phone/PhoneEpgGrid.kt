@@ -6,10 +6,12 @@ package app.grainwave.livetv.phone
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -24,23 +26,28 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.guide.GuideUiState
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneText
+import app.grainwave.livetv.phone.ui.liveTvRowDivider
+import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
 import java.util.Date
 
 private const val MINUTE_MS: Long = 60_000L
@@ -77,10 +84,6 @@ internal fun epgCellSpan(programme: GuideProgrammeDto, windowStartMs: Long, wind
 
 /**
  * A compact touch-scrollable EPG: a time header over one lane per channel, with a now line.
- *
- * Every lane scrolls with one shared [ScrollState], so the header and all rows stay in step. Tapping
- * a programme calls [onProgramme] (the state machine decides between reminder and tune); tapping an
- * empty lane tunes the channel. Long press opens the actions sheet. Channel rows scroll vertically.
  */
 @Composable
 internal fun PhoneEpgGrid(
@@ -98,6 +101,7 @@ internal fun PhoneEpgGrid(
     val lanes = rememberScrollState()
     val listState = rememberLazyListState()
     ReportFirstVisibleRow(listState = listState, onVisibleRow = onVisibleRow)
+    val bottomPadding = rememberLiveTvBottomContentPadding(8.dp)
 
     val windowStart = state.windowStartUtcMs
     val windowEnd = state.windowEndUtcMs
@@ -110,6 +114,7 @@ internal fun PhoneEpgGrid(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(EPG_HEADER_HEIGHT),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(modifier = Modifier.width(EPG_LABEL_WIDTH))
             Box(
@@ -121,14 +126,20 @@ internal fun PhoneEpgGrid(
                 Box(modifier = Modifier.width(laneWidth).fillMaxHeight()) {
                     for (tick in 0 until tickCount) {
                         val tickMs = windowStart + tick * HALF_HOUR_MINUTES * MINUTE_MS
-                        Text(
-                            text = timeFormat.format(Date(tickMs)),
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
+                        Box(
                             modifier = Modifier
                                 .offset(x = (tick * HALF_HOUR_MINUTES * EPG_DP_PER_MINUTE).dp)
+                                .fillMaxHeight()
                                 .padding(start = 4.dp),
-                        )
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                text = timeFormat.format(Date(tickMs)),
+                                style = LiveTvPhoneText.TimeTabular.copy(fontSize = 12.sp),
+                                color = LiveTvPhoneColors.SecondaryText,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
@@ -136,6 +147,7 @@ internal fun PhoneEpgGrid(
         LazyColumn(
             modifier = Modifier.weight(1f),
             state = listState,
+            contentPadding = PaddingValues(bottom = bottomPadding),
         ) {
             items(channels, key = { it.channelId }) { channel ->
                 EpgRow(
@@ -174,11 +186,13 @@ private fun EpgRow(
     val cells = programmes.mapNotNull { programme ->
         epgCellSpan(programme, windowStartMs, windowEndMs)?.let { span -> programme to span }
     }
+    val cellShape = RoundedCornerShape(8.dp)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(EPG_ROW_HEIGHT)
+            .liveTvRowDivider(show = true, startInset = 12.dp)
             .onGloballyPositioned { onRowPlaced() },
     ) {
         Box(
@@ -189,12 +203,17 @@ private fun EpgRow(
                     onClick = { onProgramme(channel, null) },
                     onLongClick = { onLongPress(channel, null) },
                 )
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 12.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = LiveTvPhoneText.Subheadline.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = LiveTvPhoneColors.OnSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -210,20 +229,21 @@ private fun EpgRow(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(vertical = 2.dp, horizontal = 1.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(vertical = 3.dp, horizontal = 2.dp)
+                            .clip(cellShape)
+                            .background(LiveTvPhoneColors.GroupedCell)
+                            .border(1.dp, LiveTvPhoneColors.EpgCellBorder, cellShape)
                             .combinedClickable(
                                 onClick = { onProgramme(channel, null) },
                                 onLongClick = { onLongPress(channel, null) },
                             )
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         Text(
                             text = stringResource(R.string.livetv_phone_no_data),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = LiveTvPhoneText.Caption,
+                            color = LiveTvPhoneColors.SecondaryText,
                         )
                     }
                 }
@@ -244,7 +264,7 @@ private fun EpgRow(
                             .offset(x = nowX.dp)
                             .width(2.dp)
                             .fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.primary),
+                            .background(LiveTvPhoneColors.Paper),
                     )
                 }
             }
@@ -262,37 +282,33 @@ private fun ProgrammeCell(
     onLongPress: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
 ) {
     val airing = airingAt(programme, nowUtcMs)
+    val cellShape = RoundedCornerShape(8.dp)
+    val bg = if (airing) LiveTvPhoneColors.EpgAiringCell else LiveTvPhoneColors.GroupedCell
+    val borderColor = if (airing) LiveTvPhoneColors.EpgAiringBorder else LiveTvPhoneColors.EpgCellBorder
     Box(
         modifier = Modifier
             .offset(x = span.xDp.dp)
             .width(span.widthDp.dp)
             .fillMaxHeight()
-            .padding(vertical = 2.dp, horizontal = 1.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(
-                if (airing) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
-            )
+            .padding(vertical = 3.dp, horizontal = 2.dp)
+            .clip(cellShape)
+            .background(bg)
+            .border(1.dp, borderColor, cellShape)
             .combinedClickable(
                 onClick = { onProgramme(channel, programme) },
                 onLongClick = { onLongPress(channel, programme) },
             )
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
             text = programme.title,
-            style = MaterialTheme.typography.labelMedium,
+            style = LiveTvPhoneText.Caption.copy(
+                fontWeight = if (airing) FontWeight.SemiBold else FontWeight.Normal,
+            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            color = if (airing) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
+            color = if (airing) LiveTvPhoneColors.OnSurface else LiveTvPhoneColors.SecondaryText,
         )
     }
 }

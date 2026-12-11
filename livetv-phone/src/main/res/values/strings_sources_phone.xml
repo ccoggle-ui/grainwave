@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phone direct-source setup wizard. Names are `livetv_`-prefixed to avoid collisions. -->
+
+    <string name="livetv_source_wizard_title">Add Live TV Source</string>
+    <string name="livetv_source_wizard_back">Back</string>
+    <string name="livetv_source_wizard_cancel">Cancel</string>
+    <string name="livetv_source_wizard_next">Continue</string>
+    <string name="livetv_source_wizard_retry">Try again</string>
+    <string name="livetv_source_wizard_done">Done</string>
+
+    <!-- Session gate (IS-1) -->
+    <string name="livetv_source_signin_required_title">Sign in to Silo</string>
+    <string name="livetv_source_signin_required_body">Sign in to a Silo server before adding or viewing Live TV sources.</string>
+
+    <!-- Step 1: Choice -->
+    <string name="livetv_source_choice_subtitle">Choose how you want to watch Live TV on this device.</string>
+    <string name="livetv_source_choice_gateway_title">Silo gateway</string>
+    <string name="livetv_source_choice_gateway_desc">Connect to your Silo server\'s Live TV gateway for guide sync, Sports, and DVR recordings.</string>
+    <string name="livetv_source_choice_gateway_status">Gateway status: %1$s</string>
+    <string name="livetv_source_choice_gateway_action">Open gateway settings</string>
+    <string name="livetv_source_choice_m3u_title">Playlist (M3U)</string>
+    <string name="livetv_source_choice_m3u_desc">Load channels directly from an M3U playlist URL or local file, with an optional XMLTV guide.</string>
+
+    <!-- Step 2: Details -->
+    <string name="livetv_source_details_title">Playlist (M3U) details</string>
+    <string name="livetv_source_label_hint">Source name</string>
+    <string name="livetv_source_mode_url">From URL</string>
+    <string name="livetv_source_mode_file">From local file</string>
+    <string name="livetv_source_playlist_url_hint">Playlist URL (http:// or https://)</string>
+    <string name="livetv_source_pick_playlist_file">Choose M3U file</string>
+    <string name="livetv_source_selected_file">Selected file: %1$s</string>
+    <string name="livetv_source_epg_optional_header">Guide (XMLTV, optional)</string>
+    <string name="livetv_source_epg_url_hint">Guide URL (optional)</string>
+    <string name="livetv_source_pick_epg_file">Choose XMLTV file</string>
+    <string name="livetv_source_clear_epg_file">Clear guide file</string>
+    <string name="livetv_source_cleartext_warning">Unencrypted HTTP connection: playlist traffic on this link is not encrypted. Allowed for local network sources.</string>
+    <string name="livetv_source_details_error_label">Enter a name for this source.</string>
+    <string name="livetv_source_details_error_playlist">Enter a playlist URL or choose a local M3U file.</string>
+    <string name="livetv_source_check_action">Check playlist</string>
+
+    <!-- Step 3: Preflight -->
+    <string name="livetv_source_preflight_checking">Checking playlist…</string>
+    <string name="livetv_source_preflight_unreachable_dns">Could not resolve the server address. Check the URL and your network connection.</string>
+    <string name="livetv_source_preflight_unreachable_connect">Could not connect to the playlist server. Verify the host, port, and server status.</string>
+    <string name="livetv_source_preflight_unreachable_timeout">The server took too long to respond. Try again when the server is reachable.</string>
+    <string name="livetv_source_preflight_tls_title">Untrusted TLS certificate</string>
+    <string name="livetv_source_preflight_tls_body">The server presented a certificate that this device does not trust (for example, a self-signed certificate). You can trust this specific certificate for this source only.</string>
+    <string name="livetv_source_preflight_tls_fingerprint">SHA-256 fingerprint: %1$s</string>
+    <string name="livetv_source_preflight_tls_trust">Trust this certificate</string>
+    <string name="livetv_source_preflight_auth">The server rejected access (HTTP %1$d). Check any credentials or access link with your provider.</string>
+    <string name="livetv_source_preflight_malformed">The playlist could not be read or contained no channels.</string>
+    <string name="livetv_source_preflight_downgrade">Blocked an insecure redirect from HTTPS to HTTP (%1$s to %2$s).</string>
+    <string name="livetv_source_preflight_scheme">Unsupported address scheme (%1$s). Only http:// and https:// links are supported.</string>
+
+    <!-- Step 4: Groups -->
+    <string name="livetv_source_groups_title">Choose channel groups</string>
+    <string name="livetv_source_groups_forced_notice">This playlist is larger than %1$d channels or the size limit. Select the groups you want to import so the channel list stays within limits.</string>
+    <string name="livetv_source_groups_summary">Found %1$d channels across %2$d groups.</string>
+    <string name="livetv_source_groups_select_all">Select all</string>
+    <string name="livetv_source_groups_clear_all">Clear all</string>
+    <string name="livetv_source_groups_over_cap_warning">Selected groups contain %1$d channels, which exceeds the %2$d-channel limit. Deselect some groups before continuing.</string>
+    <string name="livetv_source_groups_empty_forced">Enter group names to include (comma-separated), or go back and use a smaller playlist.</string>
+    <string name="livetv_source_groups_manual_hint">Group names (comma-separated)</string>
+    <string name="livetv_source_groups_count">%1$d channels</string>
+    <string name="livetv_source_groups_error_none">Select at least one group to import.</string>
+
+    <!-- Step 5: Adult PIN -->
+    <string name="livetv_source_adult_title">Adult content filter</string>
+    <string name="livetv_source_adult_toggle">Hide adult groups</string>
+    <string name="livetv_source_adult_desc">Groups matching adult keywords are hidden from the guide. Set a 4-digit PIN to protect unhiding them later.</string>
+    <string name="livetv_source_adult_pin_hint">4-digit PIN</string>
+    <string name="livetv_source_adult_pin_confirm_hint">Confirm 4-digit PIN</string>
+    <string name="livetv_source_adult_pin_error_format">Enter a 4-digit numeric PIN.</string>
+    <string name="livetv_source_adult_pin_error_mismatch">PINs do not match.</string>
+    <string name="livetv_source_import_action">Import source</string>
+
+    <!-- Step 6: Importing & Done -->
+    <string name="livetv_source_importing_title">Importing channels…</string>
+    <string name="livetv_source_importing_count">%1$d channels imported</string>
+    <string name="livetv_source_import_failed_title">Import failed</string>
+    <string name="livetv_source_done_title">Source ready</string>
+    <string name="livetv_source_done_summary">Added %1$s with %2$d channels across %3$d groups.</string>
+    <string name="livetv_source_done_epg_matched">Matched guide data for %1$d channels.</string>
+    <string name="livetv_source_done_epg_warning">Guide warning: %1$s</string>
+
+    <!-- First-run lawful-source notice -->
+    <string name="livetv_source_notice_title">You supply the sources</string>
+    <string name="livetv_source_notice_body">Grainwave ships no channels, playlists, or streams. Direct sources connect only to hosts you enter, and only add sources you own or have the right to use. Your provider login stays on this device.</string>
+    <string name="livetv_source_notice_ok">OK</string>
+    <string name="livetv_source_local_file_stays_on_phone">This playlist file stays on this phone; to use it on your TV, add it there or use a playlist URL.</string>
+</resources>

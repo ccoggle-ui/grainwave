@@ -4,23 +4,16 @@ package app.grainwave.livetv.phone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,13 +22,44 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.grainwave.livetv.data.LiveSourceEntity
+import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.discovery.LiveTvGatewayPrefs
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.phone.pairing.PhonePairingPushScreen
+import app.grainwave.livetv.phone.sources.FirstRunNoticePhone
+import app.grainwave.livetv.phone.sources.RoomSourceListReader
+import app.grainwave.livetv.phone.sources.SourceDraft
+import app.grainwave.livetv.phone.sources.SourceManagementPhoneScreen
+import app.grainwave.livetv.phone.sources.SourceSettingsEntryState
+import app.grainwave.livetv.phone.sources.SourceWizardPhoneScreen
+import app.grainwave.livetv.phone.sources.isGatewayRow
+import app.grainwave.livetv.phone.sources.markSourceNoticeSeen
+import app.grainwave.livetv.phone.ui.ConfigureFullScreenDialogWindow
+import app.grainwave.livetv.phone.ui.LiveTvActionButton
+import app.grainwave.livetv.phone.ui.LiveTvButtonKind
+import app.grainwave.livetv.phone.ui.LiveTvButtonRow
+import app.grainwave.livetv.phone.ui.LiveTvChoiceRow
+import app.grainwave.livetv.phone.ui.LiveTvIndexedDropdownRow
+import app.grainwave.livetv.phone.ui.LiveTvNavigationRow
+import app.grainwave.livetv.phone.ui.LiveTvPageScaffold
+import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneDimens
+import app.grainwave.livetv.phone.ui.LiveTvRow
+import app.grainwave.livetv.phone.ui.LiveTvSection
+import app.grainwave.livetv.phone.ui.LiveTvSwitchRow
+import app.grainwave.livetv.phone.ui.LiveTvTextField
+import app.grainwave.livetv.phone.ui.liveTvRowDivider
 import app.grainwave.livetv.player.LiveStartBufferPreset
-import app.grainwave.livetv.reminders.nextReminderLeadMinutes
+import app.grainwave.livetv.reminders.REMINDER_LEAD_MINUTE_OPTIONS
+import app.grainwave.livetv.reminders.normalizeReminderLeadMinutes
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -53,166 +77,298 @@ import org.koin.compose.koinInject
 fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val availability = rememberLiveTvAvailability()
     val preferences: LiveTvPreferences = koinInject()
+    val database: LiveTvDatabase = koinInject()
+    val sourceReader = remember(database) { RoomSourceListReader(database) }
     val prefs: LiveTvGatewayPrefs by remember { preferences.state }.collectAsState(initial = LiveTvGatewayPrefs())
     val scope = rememberCoroutineScope()
     var overrideUrl by rememberSaveable(prefs.manualOverrideUrl) {
         mutableStateOf(prefs.manualOverrideUrl.orEmpty())
     }
+    var reloadSourcesTick by remember { mutableIntStateOf(0) }
+    val gatewayDefaultLabel = stringResource(R.string.livetv_phone_sources_gateway_default)
+    var sources by remember {
+        mutableStateOf(SourceSettingsEntryState.ensureGatewayPinned(emptyList(), gatewayDefaultLabel))
+    }
+    var showManagement by rememberSaveable { mutableStateOf(false) }
+    var showWizard by rememberSaveable { mutableStateOf(false) }
+    var showFirstRunNotice by rememberSaveable { mutableStateOf(false) }
+    var pendingSendToTvDraft by remember { mutableStateOf<SourceDraft?>(null) }
+
+    LaunchedEffect(sourceReader, reloadSourcesTick, gatewayDefaultLabel) {
+        val loaded = runCatching { sourceReader.readAll() }.getOrDefault(emptyList())
+        sources = SourceSettingsEntryState.ensureGatewayPinned(loaded, gatewayDefaultLabel)
+    }
+
+    val openWizardWithNoticeCheck = {
+        if (SourceSettingsEntryState.shouldShowNotice(prefs.hasSeenSourceNotice)) {
+            showFirstRunNotice = true
+        } else {
+            showWizard = true
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .safeDrawingPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.livetv_settings_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                Text(
-                    text = stringResource(R.string.livetv_settings_gateway),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Text(
-                    text = statusLabel(availability),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedTextField(
-                    value = overrideUrl,
-                    onValueChange = { overrideUrl = it },
-                    label = { Text(stringResource(R.string.livetv_settings_manual_url)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+        ConfigureFullScreenDialogWindow()
+        val bufferPresets = LiveStartBufferPreset.entries
+        val bufferOptions = bufferPresets.map { stringResource(it.labelRes) }
+        val leadOptions = REMINDER_LEAD_MINUTE_OPTIONS
+        val leadLabels = leadOptions.map {
+            stringResource(R.string.livetv_phone_settings_reminders_lead_value, it)
+        }
+        val currentLead = normalizeReminderLeadMinutes(prefs.reminderLeadMinutes)
+
+        LiveTvPageScaffold(
+            title = stringResource(R.string.livetv_settings_title),
+            onBackClick = onDismiss,
+            backDescription = stringResource(R.string.livetv_settings_back),
+        ) {
+            item(key = "gateway") {
+                LiveTvSection(
+                    title = stringResource(R.string.livetv_settings_gateway),
+                    footer = stringResource(R.string.livetv_settings_prefer_lan_description),
                 ) {
-                    Button(
-                        onClick = {
-                            scope.launch { preferences.setManualOverrideUrl(overrideUrl) }
-                        },
-                    ) {
-                        Text(stringResource(R.string.livetv_settings_save))
-                    }
-                    TextButton(
-                        onClick = {
-                            overrideUrl = ""
-                            scope.launch { preferences.setManualOverrideUrl(null) }
-                        },
-                    ) {
-                        Text(stringResource(R.string.livetv_settings_clear))
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.livetv_settings_prefer_lan),
-                        style = MaterialTheme.typography.bodyLarge,
+                    LiveTvRow(
+                        label = stringResource(R.string.livetv_settings_gateway),
+                        value = statusLabel(availability),
                     )
-                    Switch(
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liveTvRowDivider(show = true)
+                            .padding(
+                                horizontal = LiveTvPhoneDimens.RowHorizontalPadding,
+                                vertical = LiveTvPhoneDimens.RowVerticalPadding,
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        LiveTvTextField(
+                            value = overrideUrl,
+                            onValueChange = { overrideUrl = it },
+                            placeholder = stringResource(R.string.livetv_settings_manual_url),
+                            icon = Icons.Outlined.Dns,
+                            keyboardType = KeyboardType.Uri,
+                            imeAction = ImeAction.Done,
+                            showsClearButton = true,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            LiveTvActionButton(
+                                text = stringResource(R.string.livetv_settings_save),
+                                onClick = {
+                                    scope.launch { preferences.setManualOverrideUrl(overrideUrl) }
+                                },
+                                kind = LiveTvButtonKind.Primary,
+                                fullWidth = false,
+                                compact = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                            LiveTvActionButton(
+                                text = stringResource(R.string.livetv_settings_clear),
+                                onClick = {
+                                    overrideUrl = ""
+                                    scope.launch { preferences.setManualOverrideUrl(null) }
+                                },
+                                kind = LiveTvButtonKind.Glass,
+                                fullWidth = false,
+                                compact = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    LiveTvSwitchRow(
+                        label = stringResource(R.string.livetv_settings_prefer_lan),
                         checked = prefs.preferLan,
                         onCheckedChange = { preferLan ->
                             scope.launch { preferences.setPreferLan(preferLan) }
                         },
                     )
                 }
-                Text(
-                    text = stringResource(R.string.livetv_settings_prefer_lan_description),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+            }
+
+            item(key = "playback") {
+                LiveTvSection(
+                    title = null,
+                    footer = stringResource(R.string.livetv_phone_settings_start_buffer_help),
                 ) {
-                    Text(
-                        text = stringResource(R.string.livetv_phone_settings_start_buffer),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    TextButton(
-                        onClick = {
-                            scope.launch {
-                                preferences.setStartBufferPreset(LiveStartBufferPreset.next(prefs.startBufferPreset))
-                            }
+                    LiveTvIndexedDropdownRow(
+                        label = stringResource(R.string.livetv_phone_settings_start_buffer),
+                        value = stringResource(prefs.startBufferPreset.labelRes),
+                        options = bufferOptions,
+                        selectedIndex = bufferPresets.indexOf(prefs.startBufferPreset),
+                        onIndexSelected = { idx ->
+                            scope.launch { preferences.setStartBufferPreset(bufferPresets[idx]) }
                         },
-                    ) {
-                        Text(stringResource(prefs.startBufferPreset.labelRes))
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.livetv_phone_settings_start_buffer_help),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.livetv_phone_settings_hide_scores),
-                        style = MaterialTheme.typography.bodyLarge,
                     )
-                    Switch(
+                }
+            }
+
+            item(key = "sports_and_reminders") {
+                LiveTvSection(
+                    title = null,
+                    footer = stringResource(R.string.livetv_phone_settings_reminders_lead_help),
+                ) {
+                    LiveTvSwitchRow(
+                        label = stringResource(R.string.livetv_phone_settings_hide_scores),
                         checked = prefs.hideSportsScores,
                         onCheckedChange = { hide ->
                             scope.launch { preferences.setHideSportsScores(hide) }
                         },
                     )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.livetv_phone_settings_reminders_lead),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    TextButton(
-                        onClick = {
-                            scope.launch {
-                                preferences.setReminderLeadMinutes(nextReminderLeadMinutes(prefs.reminderLeadMinutes))
-                            }
+                    LiveTvIndexedDropdownRow(
+                        label = stringResource(R.string.livetv_phone_settings_reminders_lead),
+                        value = stringResource(
+                            R.string.livetv_phone_settings_reminders_lead_value,
+                            prefs.reminderLeadMinutes,
+                        ),
+                        options = leadLabels,
+                        selectedIndex = leadOptions.indexOf(currentLead),
+                        onIndexSelected = { idx ->
+                            scope.launch { preferences.setReminderLeadMinutes(leadOptions[idx]) }
                         },
-                    ) {
-                        Text(
-                            stringResource(
-                                R.string.livetv_phone_settings_reminders_lead_value,
-                                prefs.reminderLeadMinutes,
-                            ),
-                        )
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.livetv_phone_settings_reminders_lead_help),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.livetv_settings_back))
+                    )
                 }
             }
+
+            phoneSourcesSections(
+                sources = sources,
+                activeSourceId = prefs.activeSourceId,
+                onSelectActiveSource = { candidateId ->
+                    val nextId = SourceSettingsEntryState.activeSourceWriteDecision(
+                        currentActiveSourceId = prefs.activeSourceId,
+                        candidateSourceId = candidateId,
+                        sources = sources,
+                    )
+                    if (nextId != null) {
+                        scope.launch { preferences.setActiveSourceId(nextId) }
+                    }
+                },
+                onOpenManagement = { showManagement = true },
+                onAddSource = openWizardWithNoticeCheck,
+            )
+        }
+    }
+
+    if (showFirstRunNotice) {
+        FirstRunNoticePhone(
+            onDismiss = {
+                scope.launch {
+                    markSourceNoticeSeen(preferences)
+                    showFirstRunNotice = false
+                    showWizard = true
+                }
+            },
+        )
+    }
+
+    if (showWizard) {
+        SourceWizardPhoneScreen(
+            onDismiss = {
+                showWizard = false
+                reloadSourcesTick++
+            },
+            onDone = {
+                showWizard = false
+                reloadSourcesTick++
+            },
+            onOpenGatewaySettings = {
+                showWizard = false
+            },
+        )
+    }
+
+    if (showManagement) {
+        SourceManagementPhoneScreen(
+            onDismiss = {
+                showManagement = false
+                reloadSourcesTick++
+            },
+            onAddSource = {
+                showManagement = false
+                openWizardWithNoticeCheck()
+            },
+            onSendToTv = { draft ->
+                showManagement = false
+                pendingSendToTvDraft = draft
+            },
+            onOpenGatewaySettings = {
+                showManagement = false
+            },
+        )
+    }
+
+    pendingSendToTvDraft?.let { draft ->
+        PhonePairingPushScreen(
+            draft = draft,
+            onDismiss = { pendingSendToTvDraft = null },
+            onDone = { pendingSendToTvDraft = null },
+        )
+    }
+}
+
+private fun LazyListScope.phoneSourcesSections(
+    sources: List<LiveSourceEntity>,
+    activeSourceId: String,
+    onSelectActiveSource: (String) -> Unit,
+    onOpenManagement: () -> Unit,
+    onAddSource: () -> Unit,
+) {
+    item(key = "active_source") {
+        val enabledSources = remember(sources) {
+            sources.filter { it.isGatewayRow() || it.enabled }
+        }
+        LiveTvSection(
+            title = stringResource(R.string.livetv_phone_sources_active_label),
+            footer = stringResource(R.string.livetv_phone_sources_active_help),
+        ) {
+            enabledSources.forEach { source ->
+                LiveTvChoiceRow(
+                    label = source.label,
+                    selected = source.sourceId == activeSourceId,
+                    onSelect = { onSelectActiveSource(source.sourceId) },
+                )
+            }
+        }
+    }
+
+    item(key = "configured_sources") {
+        LiveTvSection(title = stringResource(R.string.livetv_phone_sources_section)) {
+            sources.forEach { source ->
+                val rowCd = stringResource(R.string.livetv_phone_sources_row_cd, source.label)
+                val summary = if (source.isGatewayRow()) {
+                    stringResource(R.string.livetv_phone_sources_gateway_summary)
+                } else if (source.enabled) {
+                    stringResource(R.string.livetv_phone_sources_row_summary_enabled, source.channelCount)
+                } else {
+                    stringResource(R.string.livetv_phone_sources_row_summary_disabled, source.channelCount)
+                }
+                LiveTvNavigationRow(
+                    label = source.label,
+                    description = summary,
+                    value = if (source.sourceId == activeSourceId) {
+                        stringResource(R.string.livetv_phone_sources_active_badge)
+                    } else {
+                        null
+                    },
+                    onClick = onOpenManagement,
+                    modifier = Modifier.semantics { contentDescription = rowCd },
+                )
+            }
+            LiveTvButtonRow(
+                label = stringResource(R.string.livetv_phone_sources_add),
+                labelColor = LiveTvPhoneColors.OnSurface,
+                onClick = onAddSource,
+            )
+            LiveTvButtonRow(
+                label = stringResource(R.string.livetv_phone_sources_manage),
+                labelColor = LiveTvPhoneColors.OnSurface,
+                onClick = onOpenManagement,
+            )
         }
     }
 }

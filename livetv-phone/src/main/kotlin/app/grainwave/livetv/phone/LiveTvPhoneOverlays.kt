@@ -2,11 +2,15 @@
 package app.grainwave.livetv.phone
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.FiberManualRecord
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,6 +27,9 @@ import app.grainwave.livetv.api.ChannelDto
 import app.grainwave.livetv.api.LiveTvApi
 import app.grainwave.livetv.api.SearchProgrammeHitDto
 import app.grainwave.livetv.guide.GuideUiState
+import app.grainwave.livetv.phone.ui.LiveTvDropdownMenu
+import app.grainwave.livetv.phone.ui.LiveTvMenuItem
+import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
 import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.reminders.ReminderService
 import kotlinx.coroutines.launch
@@ -40,9 +47,9 @@ internal enum class LiveTvPhoneOverlayScreen {
 internal data class LiveTvPhoneMenuActions(
     val onSearch: () -> Unit,
     val onOrder: () -> Unit,
-    val onReminders: () -> Unit,
+    val onReminders: (() -> Unit)?,
     val onSettings: () -> Unit,
-    val onRecordings: () -> Unit = {},
+    val onRecordings: (() -> Unit)? = {},
 )
 
 /**
@@ -59,39 +66,59 @@ internal fun GuideTopBarActions(actions: LiveTvPhoneMenuActions) {
         onClick = actions.onSearch,
         modifier = Modifier.semantics { contentDescription = searchLabel },
     ) {
-        SearchGlyph(color = MaterialTheme.colorScheme.onSurface)
+        Icon(
+            imageVector = Icons.Outlined.Search,
+            contentDescription = null,
+            tint = LiveTvPhoneColors.OnSurface,
+        )
     }
     Box {
         IconButton(
             onClick = { menuOpen = true },
             modifier = Modifier.semantics { contentDescription = moreLabel },
         ) {
-            MoreGlyph(color = MaterialTheme.colorScheme.onSurface)
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = null,
+                tint = LiveTvPhoneColors.OnSurface,
+            )
         }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.livetv_phone_menu_order)) },
+        LiveTvDropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+        ) {
+            LiveTvMenuItem(
+                label = stringResource(R.string.livetv_phone_menu_order),
+                icon = Icons.AutoMirrored.Filled.Sort,
                 onClick = {
                     menuOpen = false
                     actions.onOrder()
                 },
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.livetv_phone_menu_reminders)) },
-                onClick = {
-                    menuOpen = false
-                    actions.onReminders()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.livetv_phone_menu_recordings)) },
-                onClick = {
-                    menuOpen = false
-                    actions.onRecordings()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.livetv_phone_menu_settings)) },
+            actions.onReminders?.let { onReminders ->
+                LiveTvMenuItem(
+                    label = stringResource(R.string.livetv_phone_menu_reminders),
+                    icon = Icons.Outlined.Notifications,
+                    onClick = {
+                        menuOpen = false
+                        onReminders()
+                    },
+                )
+            }
+            actions.onRecordings?.let { onRecordings ->
+                LiveTvMenuItem(
+                    label = stringResource(R.string.livetv_phone_menu_recordings),
+                    icon = Icons.Outlined.FiberManualRecord,
+                    onClick = {
+                        menuOpen = false
+                        onRecordings()
+                    },
+                )
+            }
+            LiveTvMenuItem(
+                label = stringResource(R.string.livetv_phone_menu_settings),
+                icon = Icons.Outlined.Settings,
+                showDivider = true,
                 onClick = {
                     menuOpen = false
                     actions.onSettings()
@@ -103,11 +130,6 @@ internal fun GuideTopBarActions(actions: LiveTvPhoneMenuActions) {
 
 /**
  * Shows the chosen Live TV tool in place of the guide. Each tool's back action returns to the guide.
- *
- * Search and order use the core services already in the graph: the gateway search through
- * [LiveTvApi], the order save through [saveOrder] (the root builds it from
- * `ChannelRepository.setChannelOrder` and `GuideStateMachine.fullCustomOrder`), and reminders through
- * [ReminderService].
  */
 @Composable
 internal fun LiveTvPhoneOverlayContent(
@@ -152,10 +174,6 @@ internal fun LiveTvPhoneOverlayContent(
     }
 }
 
-/**
- * The DVR list. Opening it re-reads `/recordings`. Play and delete go through [RecordingsViewModel];
- * the root collects the outcome and opens the player or shows the message.
- */
 @Composable
 private fun RecordingsOverlay(
     recordings: RecordingsViewModel,
@@ -241,8 +259,6 @@ private fun RemindersOverlay(
     RemindersPhoneScreen(
         reminders = list,
         onRemove = { reminder ->
-            // removeReminder drops the local copy even when the gateway is unreachable, and the next
-            // sync restores it if the gateway still holds it, so its Boolean needs no handling here.
             scope.launch { reminders.removeReminder(reminder.kind, reminder.refId) }
         },
         onBack = onBack,

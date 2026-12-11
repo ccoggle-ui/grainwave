@@ -15,8 +15,6 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,6 +28,7 @@ import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.guide.GuideWindowCache
+import app.grainwave.livetv.phone.ui.LiveTvPhoneTheme
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
@@ -126,7 +125,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             setContent {
                 val playerState by controller.state.collectAsState()
                 val recordingPlayback by controller.recording.collectAsState()
-                MaterialTheme(colorScheme = darkColorScheme()) {
+                LiveTvPhoneTheme {
                     val recording = recordingPlayback
                     if (recording != null) {
                         PhoneRecordingPlayer(
@@ -253,7 +252,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             ?: ChannelGroupIds.ALL
         val channelId = launchIntent?.getIntExtra(EXTRA_CHANNEL_ID, NO_CHANNEL_ID) ?: NO_CHANNEL_ID
         val channelName = launchIntent?.getStringExtra(EXTRA_CHANNEL_NAME).orEmpty()
-        if (channelId > 0) {
+        if (channelId != NO_CHANNEL_ID) {
             tuneChannel(LiveChannel(id = channelId, name = channelName))
         } else {
             activityScope.launch {

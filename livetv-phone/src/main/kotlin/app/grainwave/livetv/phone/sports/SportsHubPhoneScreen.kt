@@ -1,22 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.phone.sports
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,15 +31,24 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.SportsContract
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.phone.R
+import app.grainwave.livetv.phone.ui.LiveTvControlPill
+import app.grainwave.livetv.phone.ui.LiveTvEmptyState
+import app.grainwave.livetv.phone.ui.LiveTvErrorState
+import app.grainwave.livetv.phone.ui.LiveTvLoadingState
+import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneText
+import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.sports.SportsHubEvent
 import app.grainwave.livetv.sports.SportsHubRowKind
@@ -61,7 +73,7 @@ internal fun sportsPhoneCardTag(gameId: String): String = "sports_phone_card_$ga
 /** Test tag of the channel action on the card for [gameId]. */
 internal fun sportsPhoneTuneTag(gameId: String): String = "sports_phone_tune_$gameId"
 
-private val SPORTS_PHONE_CARD_WIDTH = 248.dp
+private val SPORTS_PHONE_CARD_WIDTH = 256.dp
 
 /** A hub section as drawn: the core rows plus the phone-side "Later today" section. */
 internal data class SportsPhoneRow(
@@ -70,10 +82,6 @@ internal data class SportsPhoneRow(
     val games: List<ScheduleGameDto>,
 )
 
-/**
- * The sections of the hub in display order: the core rows, then "Later today" when any upcoming
- * game starts before the end of today. [zone] decides where "today" ends.
- */
 internal fun sportsPhoneRows(
     state: SportsHubUiState,
     nowMs: Long,
@@ -89,11 +97,6 @@ internal fun sportsPhoneRows(
     }
 }
 
-/**
- * Upcoming games (not live, not yet started, start before the next local midnight), soonest first.
- * Built from the league rows, which hold every game, so a followed game is listed here too.
- * Mirrors the TV hub's rule, which keeps the two hubs' "Later today" sections the same.
- */
 internal fun laterTodayGames(
     state: SportsHubUiState,
     nowMs: Long,
@@ -121,13 +124,6 @@ internal fun laterTodayGames(
         }.sortedBy { parseGuideInstantMs(it.startUtc) ?: Long.MAX_VALUE }
 }
 
-/**
- * The sports hub, bound to [viewModel]. OK on a card's channel action tunes the game's first
- * channel ([SportsHubViewModel.tuneGame]); the tune arrives as an event and goes to [onTune].
- * Tapping a card opens the game's detail through [onOpenGame]; [onOpenCalendar] opens the calendar.
- *
- * The screen is visible while composed: its live-score poll starts on entry and stops on exit.
- */
 @Composable
 internal fun SportsHubPhoneScreen(
     viewModel: SportsHubViewModel,
@@ -177,10 +173,6 @@ internal fun SportsHubPhoneScreen(
     )
 }
 
-/**
- * The stateless body of [SportsHubPhoneScreen]: draws [state] and reports taps. Tests drive it with
- * fixed state and a fixed [nowMs], so nothing here reads a clock or a gateway.
- */
 @Composable
 internal fun SportsHubPhoneContent(
     state: SportsHubUiState,
@@ -195,41 +187,55 @@ internal fun SportsHubPhoneContent(
 ) {
     val rows = remember(state, nowMs, laterTodayTitle) { sportsPhoneRows(state, nowMs, laterTodayTitle) }
     val labels = rememberSportsLabels()
+    val bottomPadding = rememberLiveTvBottomContentPadding(16.dp)
 
     Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = modifier.fillMaxSize().padding(top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LiveTvControlPill(
+                label = stringResource(R.string.livetv_phone_sports_calendar),
+                icon = Icons.Outlined.CalendarMonth,
                 onClick = onOpenCalendar,
-                modifier = Modifier.heightIn(min = 48.dp).testTag(SPORTS_PHONE_CALENDAR_TAG),
-            ) {
-                Text(text = stringResource(R.string.livetv_phone_sports_calendar))
-            }
+                modifier = Modifier.testTag(SPORTS_PHONE_CALENDAR_TAG),
+            )
             if (notice != null) {
-                Text(text = notice, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = notice,
+                    style = LiveTvPhoneText.RowDescription,
+                    color = LiveTvPhoneColors.SecondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
 
         when {
-            state.loading ->
-                Text(text = stringResource(R.string.livetv_phone_sports_loading), style = MaterialTheme.typography.bodyLarge)
+            state.loading -> LiveTvLoadingState(modifier = Modifier.padding(bottom = bottomPadding))
 
-            rows.isEmpty() && state.error != null ->
-                Text(
-                    text = stringResource(R.string.livetv_phone_sports_load_error),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.error,
-                )
+            rows.isEmpty() && state.error != null -> LiveTvErrorState(
+                message = stringResource(R.string.livetv_phone_sports_load_error),
+                modifier = Modifier.padding(bottom = bottomPadding),
+            )
 
-            rows.isEmpty() ->
-                Text(text = stringResource(R.string.livetv_phone_sports_empty), style = MaterialTheme.typography.bodyLarge)
+            rows.isEmpty() -> LiveTvEmptyState(
+                title = stringResource(R.string.livetv_phone_sports_empty),
+                icon = Icons.Outlined.LiveTv,
+                modifier = Modifier.padding(bottom = bottomPadding),
+            )
 
             else ->
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     items(items = rows, key = { row -> row.id }) { row ->
                         HubRowSection(
@@ -256,11 +262,19 @@ private fun HubRowSection(
     onFirstCardPlaced: () -> Unit,
 ) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxWidth().testTag(sportsPhoneRowTag(row.id)),
     ) {
-        Text(text = row.title, style = MaterialTheme.typography.titleMedium)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = row.title,
+            style = LiveTvPhoneText.TitleBold,
+            color = LiveTvPhoneColors.OnSurface,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             items(items = row.games, key = { game -> game.id }) { game ->
                 SportsPhoneGameCard(
                     game = game,
@@ -275,10 +289,6 @@ private fun HubRowSection(
     }
 }
 
-/**
- * One game card. The card opens the detail; its channel action tunes the first channel. The action
- * reads "network - N channels" like the TV hub, and is absent when no channel carries the game.
- */
 @Composable
 private fun SportsPhoneGameCard(
     game: ScheduleGameDto,
@@ -301,19 +311,23 @@ private fun SportsPhoneGameCard(
 
     Surface(
         onClick = onOpen,
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.width(SPORTS_PHONE_CARD_WIDTH).testTag(sportsPhoneCardTag(game.id))
+        shape = RoundedCornerShape(16.dp),
+        color = LiveTvPhoneColors.GroupedCell,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+        modifier = Modifier
+            .width(SPORTS_PHONE_CARD_WIDTH)
+            .testTag(sportsPhoneCardTag(game.id))
             .onGloballyPositioned { onPlaced() },
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = leagueLabel,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = LiveTvPhoneText.Subheadline.copy(fontWeight = FontWeight.SemiBold),
+                    color = LiveTvPhoneColors.SecondaryText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -344,7 +358,13 @@ private fun SportsPhoneGameCard(
                     useFullName = false,
                 )
             } else {
-                Text(text = game.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = game.title,
+                    style = LiveTvPhoneText.Headline,
+                    color = LiveTvPhoneColors.OnSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             if (oddsLine != null) {
                 SportsOddsChip(
@@ -353,12 +373,12 @@ private fun SportsPhoneGameCard(
                 )
             }
             if (game.channelCount > 0) {
-                TextButton(
+                LiveTvControlPill(
+                    label = tuneLabel,
+                    icon = Icons.Outlined.PlayArrow,
                     onClick = onTune,
-                    modifier = Modifier.heightIn(min = 48.dp).testTag(sportsPhoneTuneTag(game.id)),
-                ) {
-                    Text(text = tuneLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                    modifier = Modifier.testTag(sportsPhoneTuneTag(game.id)),
+                )
             }
         }
     }

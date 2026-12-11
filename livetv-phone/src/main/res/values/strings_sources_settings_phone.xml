@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phone Live TV settings: TV sources section. -->
+    <string name="livetv_phone_sources_section">TV sources</string>
+    <string name="livetv_phone_sources_active_label">Active source</string>
+    <string name="livetv_phone_sources_active_help">Choose which source the Live TV guide uses. Silo gateway is the default.</string>
+    <string name="livetv_phone_sources_active_badge">Active</string>
+    <string name="livetv_phone_sources_gateway_default">Silo gateway</string>
+    <string name="livetv_phone_sources_gateway_summary">Server-managed Live TV, Sports, and DVR</string>
+    <string name="livetv_phone_sources_row_summary_enabled">%1$d channels · Enabled</string>
+    <string name="livetv_phone_sources_row_summary_disabled">%1$d channels · Disabled</string>
+    <string name="livetv_phone_sources_row_cd">Manage %1$s</string>
+    <string name="livetv_phone_sources_add">Add source</string>
+    <string name="livetv_phone_sources_manage">Manage sources</string>
+</resources>

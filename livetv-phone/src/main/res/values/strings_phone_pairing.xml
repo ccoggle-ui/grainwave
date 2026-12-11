@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phone manual pairing push screen. Names are `livetv_pairing_`-prefixed. -->
+
+    <string name="livetv_pairing_title">Send source to TV</string>
+    <string name="livetv_pairing_back">Back</string>
+    <string name="livetv_pairing_done">Done</string>
+    <string name="livetv_pairing_retry">Try again</string>
+    <string name="livetv_pairing_send_action">Send to TV</string>
+
+    <!-- Session and draft gates -->
+    <string name="livetv_pairing_signin_required_title">Sign in to Silo</string>
+    <string name="livetv_pairing_signin_required_body">Sign in to a Silo server before sending a Live TV source to your TV.</string>
+    <string name="livetv_pairing_draft_required_title">Source details required</string>
+    <string name="livetv_pairing_draft_required_body">Set up a playlist URL source in the phone wizard before sending it to your TV.</string>
+    <string name="livetv_pairing_local_file_unsupported_body">Local files stored on this phone cannot be sent directly to your TV. Use a playlist URL instead.</string>
+
+    <!-- Source summary -->
+    <string name="livetv_pairing_source_summary_title">Source to send</string>
+    <string name="livetv_pairing_source_summary_url">Playlist: %1$s</string>
+
+    <!-- Manual entry form -->
+    <string name="livetv_pairing_instructions">Open Add Live TV Source on your TV and enter the IP address, port, and 10-character pairing code shown on the TV screen.</string>
+    <string name="livetv_pairing_ip_label">TV IP address</string>
+    <string name="livetv_pairing_ip_hint">192.168.1.50</string>
+    <string name="livetv_pairing_ip_error">Enter a valid TV IP address.</string>
+    <string name="livetv_pairing_port_label">Port</string>
+    <string name="livetv_pairing_port_hint">1–65535</string>
+    <string name="livetv_pairing_port_error">Enter a valid port number (1–65535).</string>
+    <string name="livetv_pairing_code_label">10-character pairing code</string>
+    <string name="livetv_pairing_code_hint">ABCDE23456</string>
+    <string name="livetv_pairing_code_error">Enter the exact 10-character code shown on your TV.</string>
+
+    <!-- Progress and result states -->
+    <string name="livetv_pairing_sending">Connecting and encrypting source…</string>
+    <string name="livetv_pairing_code_mismatch_title">Code does not match</string>
+    <string name="livetv_pairing_code_mismatch_body">The pairing code you entered does not match the TV. Nothing was sent. Check the code on your TV screen and try again.</string>
+    <string name="livetv_pairing_success_title">Sent to TV</string>
+    <string name="livetv_pairing_success_body">“%1$s” was encrypted and delivered to your TV. Confirm the prompt on your TV screen to finish adding it.</string>
+    <string name="livetv_pairing_expired_title">Pairing code expired</string>
+    <string name="livetv_pairing_expired_body">The pairing session on your TV expired. Start a new pairing session on your TV and enter the new details.</string>
+    <string name="livetv_pairing_bad_auth_title">Verification failed</string>
+    <string name="livetv_pairing_bad_auth_body">The TV could not verify the pairing request. Check the 10-character code on your TV and try again.</string>
+    <string name="livetv_pairing_replay_title">Code already used</string>
+    <string name="livetv_pairing_replay_body">This pairing session was already used. Start a new pairing session on your TV to send another source.</string>
+    <string name="livetv_pairing_locked_title">Too many attempts</string>
+    <string name="livetv_pairing_locked_body">Too many incorrect attempts. Start again on the TV.</string>
+    <string name="livetv_pairing_error_timeout">Timed out connecting to the TV. Make sure both devices are on the same network and try again.</string>
+    <string name="livetv_pairing_error_network">Could not reach the TV at that IP address and port. The TV may have closed the pairing session (code used, expired or locked). Get a new code on the TV.</string>
+    <string name="livetv_pairing_error_protocol">Received an unexpected response from the TV. Start a new pairing session on your TV and try again.</string>
+</resources>

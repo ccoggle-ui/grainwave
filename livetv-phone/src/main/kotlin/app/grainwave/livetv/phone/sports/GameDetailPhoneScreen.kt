@@ -3,8 +3,11 @@
 
 package app.grainwave.livetv.phone.sports
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,14 +15,18 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,8 +39,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.grainwave.livetv.api.BroadcastDto
@@ -44,6 +54,14 @@ import app.grainwave.livetv.api.ScheduleTeamDto
 import app.grainwave.livetv.api.SportsContract
 import app.grainwave.livetv.api.VenueDto
 import app.grainwave.livetv.phone.R
+import app.grainwave.livetv.phone.ui.LiveTvActionButton
+import app.grainwave.livetv.phone.ui.LiveTvButtonKind
+import app.grainwave.livetv.phone.ui.LiveTvControlPill
+import app.grainwave.livetv.phone.ui.LiveTvErrorState
+import app.grainwave.livetv.phone.ui.LiveTvLoadingState
+import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneText
+import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
 import app.grainwave.livetv.sports.GameDetailEvent
 import app.grainwave.livetv.sports.GameDetailLoadState
 import app.grainwave.livetv.sports.GameDetailUiState
@@ -56,21 +74,10 @@ import app.grainwave.livetv.sports.SportsSpoiler
 import app.grainwave.livetv.sports.followKeyFor
 import java.util.Locale
 
-/** Test tag of the Reveal action shown while scores are hidden for this game. */
 internal const val GAME_DETAIL_PHONE_REVEAL_TAG: String = "sports_phone_reveal"
 
-/** Test tag of the channel row at [index] in the Watch on list. */
 internal fun gameDetailPhoneChannelTag(index: Int): String = "sports_phone_channel_$index"
 
-/**
- * The game detail screen, bound to [viewModel]. A top row carries Back and the game's title; the
- * body is the same content the TV detail draws, in a scrollable list.
- *
- * Tapping a channel tunes it through [onTune]. Follow writes go through the view model. Remind adds
- * a reminder on the game's first playable channel through [onSetReminder], or removes the existing
- * one through [onRemoveReminder]; [reminded] says which applies. Reveal unmasks this game's scores for
- * the visit. [playback] picks the first playable channel for the reminder.
- */
 @Composable
 internal fun GameDetailPhoneScreen(
     viewModel: GameDetailViewModel,
@@ -118,7 +125,14 @@ internal fun GameDetailPhoneScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         SportsBackRow(title = state.game?.title.orEmpty(), onBack = onBack)
-        notice?.let { Text(text = stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+        notice?.let {
+            Text(
+                text = stringResource(it),
+                style = LiveTvPhoneText.RowDescription,
+                color = LiveTvPhoneColors.SecondaryText,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
         GameDetailPhoneContent(
             state = state,
             reminded = reminded,
@@ -132,10 +146,6 @@ internal fun GameDetailPhoneScreen(
     }
 }
 
-/**
- * The stateless body of [GameDetailPhoneScreen]: draws [state] and reports taps. Tests drive it with
- * fixed state, so nothing here needs a view model, a gateway or a clock.
- */
 @Composable
 internal fun GameDetailPhoneContent(
     state: GameDetailUiState,
@@ -148,29 +158,27 @@ internal fun GameDetailPhoneContent(
     modifier: Modifier = Modifier,
 ) {
     val labels = rememberSportsLabels()
+    val bottomPadding = rememberLiveTvBottomContentPadding(24.dp)
     when (val detail = state.detail) {
-        GameDetailLoadState.Loading ->
-            Text(
-                text = stringResource(R.string.livetv_phone_game_loading),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = modifier.padding(16.dp),
-            )
+        GameDetailLoadState.Loading -> LiveTvLoadingState(modifier = modifier.padding(bottom = bottomPadding))
 
-        is GameDetailLoadState.Error ->
-            GameDetailErrorBlock(error = detail.error, onRetry = onRetry, modifier = modifier)
+        is GameDetailLoadState.Error -> GameDetailErrorBlock(
+            error = detail.error,
+            onRetry = onRetry,
+            modifier = modifier.padding(bottom = bottomPadding),
+        )
 
-        is GameDetailLoadState.Ready ->
-            GameDetailReady(
-                state = state,
-                game = detail.detail.game,
-                reminded = reminded,
-                labels = labels,
-                onTuneChannel = onTuneChannel,
-                onToggleFollow = onToggleFollow,
-                onRemindToggle = onRemindToggle,
-                onReveal = onReveal,
-                modifier = modifier,
-            )
+        is GameDetailLoadState.Ready -> GameDetailReady(
+            state = state,
+            game = detail.detail.game,
+            reminded = reminded,
+            labels = labels,
+            onTuneChannel = onTuneChannel,
+            onToggleFollow = onToggleFollow,
+            onRemindToggle = onRemindToggle,
+            onReveal = onReveal,
+            modifier = modifier,
+        )
     }
 }
 
@@ -188,15 +196,12 @@ private fun GameDetailErrorBlock(
                 R.string.livetv_phone_game_detail_load_error
             },
         )
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.fillMaxWidth().padding(16.dp).testTag("sports_phone_game_error"),
-    ) {
-        Text(text = message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
-        Button(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(text = stringResource(R.string.livetv_phone_game_retry))
-        }
-    }
+    LiveTvErrorState(
+        message = message,
+        onRetry = onRetry,
+        retryLabel = stringResource(R.string.livetv_phone_game_retry),
+        modifier = modifier.testTag("sports_phone_game_error"),
+    )
 }
 
 @Composable
@@ -212,10 +217,11 @@ private fun GameDetailReady(
     modifier: Modifier = Modifier,
 ) {
     val metadata = listOfNotNull(networkLabel(game, state.broadcasts), venueLabel(state.venue)).joinToString(" - ")
+    val bottomPadding = rememberLiveTvBottomContentPadding(24.dp)
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = bottomPadding),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = modifier.fillMaxSize(),
     ) {
         item(key = "header") {
@@ -232,7 +238,11 @@ private fun GameDetailReady(
         }
 
         item(key = "watch_on") {
-            Text(text = stringResource(R.string.livetv_phone_game_watch_on), style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = stringResource(R.string.livetv_phone_game_watch_on),
+                style = LiveTvPhoneText.TitleBold,
+                color = LiveTvPhoneColors.OnSurface,
+            )
         }
 
         if (state.channels.isEmpty()) {
@@ -240,11 +250,11 @@ private fun GameDetailReady(
                 val pending =
                     SportsContract.normalizeAvailability(game.availability) == SportsContract.AVAILABILITY_PENDING
                 Text(
-                    text =
-                        stringResource(
-                            if (pending) R.string.livetv_phone_game_channels_pending else R.string.livetv_phone_game_no_channels,
-                        ),
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = stringResource(
+                        if (pending) R.string.livetv_phone_game_channels_pending else R.string.livetv_phone_game_no_channels,
+                    ),
+                    style = LiveTvPhoneText.Body,
+                    color = LiveTvPhoneColors.SecondaryText,
                 )
             }
         } else {
@@ -259,13 +269,18 @@ private fun GameDetailReady(
         state.venue?.let { venue ->
             item(key = "venue") {
                 SectionCardPhone {
-                    Text(text = stringResource(R.string.livetv_phone_game_venue), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = stringResource(R.string.livetv_phone_game_venue),
+                        style = LiveTvPhoneText.Subheadline,
+                        color = LiveTvPhoneColors.SecondaryText,
+                    )
                     Text(
                         text = listOfNotNull(
                             venue.name.trim().takeIf { it.isNotEmpty() },
                             venue.city?.trim()?.takeIf { it.isNotEmpty() },
                         ).joinToString(", "),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = LiveTvPhoneText.RowLabel,
+                        color = LiveTvPhoneColors.OnSurface,
                     )
                 }
             }
@@ -292,7 +307,6 @@ private fun GameHeader(
 ) {
     val masked = !state.showScores
     val showScore = SportsSpoiler.shouldShowScore(game.state, hideScores = masked)
-    // Reveal is offered only when the preference hides a score that would otherwise be drawn.
     val canReveal =
         state.hideScores && !state.revealing && SportsSpoiler.shouldShowScore(game.state, hideScores = false)
     val showRemind = SportsContract.normalizeGameState(game.state) == SportsContract.STATE_PRE
@@ -300,19 +314,22 @@ private fun GameHeader(
     val home = game.home
     val oddsLine = (state.odds as? OddsSectionState.Available)?.line
     val leagueLabel = game.leagueName.ifBlank { game.league.uppercase(Locale.ROOT) }
+    val cardShape = RoundedCornerShape(18.dp)
 
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
-                .padding(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(LiveTvPhoneColors.GroupedCell)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), cardShape)
+            .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 text = leagueLabel,
-                style = MaterialTheme.typography.labelLarge,
+                style = LiveTvPhoneText.Subheadline.copy(fontWeight = FontWeight.SemiBold),
+                color = LiveTvPhoneColors.SecondaryText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -328,8 +345,8 @@ private fun GameHeader(
         if (metadata.isNotEmpty()) {
             Text(
                 text = metadata,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = LiveTvPhoneText.RowDescription,
+                color = LiveTvPhoneColors.SecondaryText,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -355,7 +372,13 @@ private fun GameHeader(
                 )
             }
         } else {
-            Text(text = game.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = game.title,
+                style = LiveTvPhoneText.TitleBold,
+                color = LiveTvPhoneColors.OnSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
         if (oddsLine != null && SportsContract.normalizeGameState(game.state) == SportsContract.STATE_PRE) {
@@ -363,57 +386,58 @@ private fun GameHeader(
         }
 
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
             if (away != null && followKeyFor(away) != null) {
                 val following = state.isFollowed(away)
-                Button(
+                LiveTvActionButton(
+                    text = stringResource(
+                        if (following) R.string.livetv_phone_game_action_unfollow else R.string.livetv_phone_game_action_follow,
+                        away.name,
+                    ),
                     onClick = { onToggleFollow(away) },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("sports_phone_follow_away"),
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (following) R.string.livetv_phone_game_action_unfollow else R.string.livetv_phone_game_action_follow,
-                            away.name,
-                        ),
-                    )
-                }
+                    kind = if (following) LiveTvButtonKind.Glass else LiveTvButtonKind.Primary,
+                    fullWidth = false,
+                    compact = true,
+                    icon = if (following) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                    modifier = Modifier.testTag("sports_phone_follow_away"),
+                )
             }
             if (home != null && followKeyFor(home) != null) {
                 val following = state.isFollowed(home)
-                Button(
+                LiveTvActionButton(
+                    text = stringResource(
+                        if (following) R.string.livetv_phone_game_action_unfollow else R.string.livetv_phone_game_action_follow,
+                        home.name,
+                    ),
                     onClick = { onToggleFollow(home) },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("sports_phone_follow_home"),
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (following) R.string.livetv_phone_game_action_unfollow else R.string.livetv_phone_game_action_follow,
-                            home.name,
-                        ),
-                    )
-                }
+                    kind = if (following) LiveTvButtonKind.Glass else LiveTvButtonKind.Primary,
+                    fullWidth = false,
+                    compact = true,
+                    icon = if (following) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                    modifier = Modifier.testTag("sports_phone_follow_home"),
+                )
             }
             if (showRemind) {
-                OutlinedButton(
+                LiveTvControlPill(
+                    label = stringResource(
+                        if (reminded) R.string.livetv_phone_game_action_remove_reminder else R.string.livetv_phone_game_action_remind,
+                    ),
+                    icon = if (reminded) Icons.Outlined.NotificationsOff else Icons.Outlined.Notifications,
+                    active = reminded,
                     onClick = onRemindToggle,
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("sports_phone_remind"),
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (reminded) R.string.livetv_phone_game_action_remove_reminder else R.string.livetv_phone_game_action_remind,
-                        ),
-                    )
-                }
+                    modifier = Modifier.testTag("sports_phone_remind"),
+                )
             }
             if (canReveal) {
-                OutlinedButton(
+                LiveTvControlPill(
+                    label = stringResource(R.string.livetv_phone_game_action_reveal),
+                    icon = Icons.Outlined.Visibility,
                     onClick = onReveal,
-                    modifier = Modifier.heightIn(min = 48.dp).testTag(GAME_DETAIL_PHONE_REVEAL_TAG),
-                ) {
-                    Text(text = stringResource(R.string.livetv_phone_game_action_reveal))
-                }
+                    modifier = Modifier.testTag(GAME_DETAIL_PHONE_REVEAL_TAG),
+                )
             }
         }
     }
@@ -433,36 +457,72 @@ private fun ChannelRowPhone(
         }
     val kindText =
         stringResource(if (isTeamarr) R.string.livetv_phone_game_channel_game else R.string.livetv_phone_game_channel_linear)
-    OutlinedButton(
+    Surface(
         onClick = onTune,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(gameDetailPhoneChannelTag(index)),
+        shape = RoundedCornerShape(14.dp),
+        color = LiveTvPhoneColors.GroupedCell,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(gameDetailPhoneChannelTag(index)),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Text(text = channel.num.ifBlank { "--" }, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(
+                text = channel.num.ifBlank { "--" },
+                style = LiveTvPhoneText.Headline.copy(fontFeatureSettings = "tnum"),
+                color = LiveTvPhoneColors.OnSurface,
+                maxLines = 1,
+            )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
                 Text(
                     text = channel.name,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = LiveTvPhoneText.RowLabel,
+                    color = LiveTvPhoneColors.OnSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (channel.title.isNotBlank()) {
                     Text(
                         text = channel.title,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = LiveTvPhoneText.RowDescription,
+                        color = LiveTvPhoneColors.SecondaryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            if (airText != null) {
-                Text(text = airText, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (airText != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = airText,
+                            style = LiveTvPhoneText.Caption.copy(fontWeight = FontWeight.Medium),
+                            color = LiveTvPhoneColors.OnSurface,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Text(
+                    text = kindText,
+                    style = LiveTvPhoneText.Caption,
+                    color = LiveTvPhoneColors.SecondaryText,
+                    maxLines = 1,
+                )
             }
-            Text(text = kindText, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }
@@ -473,13 +533,25 @@ private fun OddsBlockPhone(
     odds: OddsSectionState,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Text(text = stringResource(R.string.livetv_phone_game_odds_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(R.string.livetv_phone_game_odds_title),
+            style = LiveTvPhoneText.TitleBold,
+            color = LiveTvPhoneColors.OnSurface,
+        )
         when (odds) {
             OddsSectionState.Loading ->
-                Text(text = stringResource(R.string.livetv_phone_game_odds_loading), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = stringResource(R.string.livetv_phone_game_odds_loading),
+                    style = LiveTvPhoneText.Body,
+                    color = LiveTvPhoneColors.SecondaryText,
+                )
 
             OddsSectionState.NotAvailable ->
-                Text(text = stringResource(R.string.livetv_phone_game_odds_unavailable), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = stringResource(R.string.livetv_phone_game_odds_unavailable),
+                    style = LiveTvPhoneText.Body,
+                    color = LiveTvPhoneColors.SecondaryText,
+                )
 
             OddsSectionState.Disabled -> Unit
 
@@ -499,32 +571,44 @@ private fun OddsCardPhone(
     SectionCardPhone {
         Text(
             text = line.provider.ifBlank { stringResource(R.string.livetv_phone_game_odds_title) },
-            style = MaterialTheme.typography.titleSmall,
+            style = LiveTvPhoneText.Subheadline,
+            color = LiveTvPhoneColors.SecondaryText,
         )
         if (spread != null) {
-            Text(text = stringResource(R.string.livetv_phone_game_odds_spread, spread), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = stringResource(R.string.livetv_phone_game_odds_spread, spread),
+                style = LiveTvPhoneText.RowLabel.copy(fontFeatureSettings = "tnum"),
+                color = LiveTvPhoneColors.OnSurface,
+            )
         }
         if (overUnder != null) {
             Text(
                 text = stringResource(R.string.livetv_phone_game_odds_over_under, overUnder),
-                style = MaterialTheme.typography.bodyLarge,
+                style = LiveTvPhoneText.RowLabel.copy(fontFeatureSettings = "tnum"),
+                color = LiveTvPhoneColors.OnSurface,
             )
         }
         if (moneylines != null) {
-            Text(text = stringResource(R.string.livetv_phone_game_odds_moneylines, moneylines), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = stringResource(R.string.livetv_phone_game_odds_moneylines, moneylines),
+                style = LiveTvPhoneText.RowLabel.copy(fontFeatureSettings = "tnum"),
+                color = LiveTvPhoneColors.OnSurface,
+            )
         }
     }
 }
 
 @Composable
 private fun SectionCardPhone(content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
-                .padding(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(LiveTvPhoneColors.GroupedCell)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .padding(16.dp),
     ) {
         content()
     }

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package app.grainwave.livetv.phone
 
 import androidx.compose.foundation.background
@@ -8,23 +6,28 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,15 +39,21 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneDimens
+import app.grainwave.livetv.phone.ui.LiveTvPhoneText
+import app.grainwave.livetv.phone.ui.LiveTvTopBar
+import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,11 +76,7 @@ internal data class ChannelOrderPhoneModel(
  *
  * [move] swaps a channel with its neighbour in the shown order; [commit] saves the shown order
  * through [save] and, when the gateway refuses it or the call throws, restores the last saved
- * order. Moves are refused while a save is in flight. [save] receives the ids of the group being
- * edited; the caller builds the whole custom order (see `GuideStateMachine.fullCustomOrder`),
- * because `/me/channel-order` replaces every position.
- *
- * Plain class with no Compose or Android types, so it can run in a JVM test.
+ * order. Moves are refused while a save is in flight.
  */
 internal class ChannelOrderPhoneState(
     committedIds: List<String>,
@@ -81,10 +86,6 @@ internal class ChannelOrderPhoneState(
     private val _model = MutableStateFlow(ChannelOrderPhoneModel(ids = committedIds))
     val model: StateFlow<ChannelOrderPhoneModel> = _model.asStateFlow()
 
-    /**
-     * Swaps [channelId] with the row [delta] (+1 or -1) away from it. Returns false, and changes
-     * nothing, when a save is in flight or the channel is already at that edge.
-     */
     fun move(channelId: String, delta: Int): Boolean {
         val current = _model.value
         if (current.saving) return false
@@ -99,16 +100,11 @@ internal class ChannelOrderPhoneState(
         return true
     }
 
-    /** Drops any unsaved moves and shows the last saved order again. */
     fun revert() {
         if (_model.value.saving) return
         _model.value = ChannelOrderPhoneModel(ids = savedIds)
     }
 
-    /**
-     * Saves the shown order. Returns true when it was stored, or when it already matches the saved
-     * order. A thrown [save] restores the saved order and rethrows.
-     */
     suspend fun commit(): Boolean {
         val current = _model.value
         if (current.saving || current.ids == savedIds) return true
@@ -130,8 +126,6 @@ internal class ChannelOrderPhoneState(
 /**
  * The channel-order screen for one gateway group. Each row has a drag handle: press and drag it to
  * move the channel. Letting go saves the order; a refused save puts the previous order back.
- *
- * [channels] supplies the names for the ids in [state]. Stateless apart from the drag gesture.
  */
 @Composable
 internal fun ChannelOrderPhoneEditor(
@@ -146,9 +140,8 @@ internal fun ChannelOrderPhoneEditor(
     val stepPx = with(LocalDensity.current) { (ORDER_ROW_HEIGHT_DP + ORDER_ROW_GAP_DP).toPx() }
     var dragId by remember { mutableStateOf<String?>(null) }
     var dragPx by remember { mutableFloatStateOf(0f) }
-    val backLabel = stringResource(R.string.livetv_phone_back)
+    val bottomPadding = rememberLiveTvBottomContentPadding(16.dp)
 
-    // Moves the dragged row one slot per full step of drag, keeping the leftover offset on screen.
     fun dragBy(channelId: String, deltaPx: Float) {
         dragPx += deltaPx
         while (dragPx >= stepPx) {
@@ -168,41 +161,53 @@ internal fun ChannelOrderPhoneEditor(
     }
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier
+            .fillMaxSize()
+            .background(LiveTvPhoneColors.SettingsBackground),
         topBar = {
-            TopAppBar(
-                title = { Text(text = stringResource(R.string.livetv_phone_order_title)) },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.semantics { contentDescription = backLabel },
-                    ) {
-                        BackGlyph(color = MaterialTheme.colorScheme.onSurface)
-                    }
-                },
+            LiveTvTopBar(
+                title = stringResource(R.string.livetv_phone_order_title),
+                onBackClick = onBack,
+                backDescription = stringResource(R.string.livetv_phone_back),
+                containerColor = LiveTvPhoneColors.SettingsBackground,
+                centerTitle = true,
             )
         },
+        containerColor = LiveTvPhoneColors.SettingsBackground,
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = LiveTvPhoneDimens.PageGutter, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = stringResource(R.string.livetv_phone_order_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = LiveTvPhoneText.RowDescription,
+                color = LiveTvPhoneColors.SecondaryText,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
             if (model.saving) {
-                Text(text = stringResource(R.string.livetv_phone_order_saving), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    text = stringResource(R.string.livetv_phone_order_saving),
+                    style = LiveTvPhoneText.RowDescription,
+                    color = LiveTvPhoneColors.OnSurface,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
             }
             if (model.rolledBack) {
-                Text(text = stringResource(R.string.livetv_phone_order_rolled_back), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    text = stringResource(R.string.livetv_phone_order_rolled_back),
+                    style = LiveTvPhoneText.RowDescription,
+                    color = LiveTvPhoneColors.Destructive,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
             }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = bottomPadding),
                 verticalArrangement = Arrangement.spacedBy(ORDER_ROW_GAP_DP),
             ) {
                 items(model.ids, key = { id -> id }) { id ->
@@ -249,16 +254,22 @@ private fun ChannelOrderPhoneRow(
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnDragCancel by rememberUpdatedState(onDragCancel)
     val handleLabel = stringResource(R.string.livetv_phone_order_drag_handle)
+    val rowShape = RoundedCornerShape(14.dp)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = ORDER_ROW_HEIGHT_DP)
             .offset { IntOffset(x = 0, y = offsetPx.roundToInt()) }
+            .clip(rowShape)
             .background(
-                color = if (dragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+                color = if (dragging) {
+                    LiveTvPhoneColors.SurfaceContainerHighest
+                } else {
+                    LiveTvPhoneColors.GroupedCell
+                },
             )
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -275,15 +286,23 @@ private fun ChannelOrderPhoneRow(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            DragHandleGlyph(color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(
+                imageVector = Icons.Filled.DragHandle,
+                contentDescription = null,
+                tint = LiveTvPhoneColors.SecondaryText,
+                modifier = Modifier.size(24.dp),
+            )
         }
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
+            style = LiveTvPhoneText.RowLabel.copy(fontFeatureSettings = "tnum"),
+            color = LiveTvPhoneColors.OnSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
         )
     }
 }

@@ -3,32 +3,34 @@
 
 package app.grainwave.livetv.phone
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,13 +44,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
@@ -57,24 +59,36 @@ import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvAvailability
+import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.guide.GuideStateMachine
-import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.guide.GuideUiState
 import app.grainwave.livetv.guide.GuideWindowCache
 import app.grainwave.livetv.guide.GuideWindowLoader
+import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.phone.sports.PhoneSportsHost
+import app.grainwave.livetv.phone.ui.LiveTvControlPill
+import app.grainwave.livetv.phone.ui.LiveTvEmptyState
+import app.grainwave.livetv.phone.ui.LiveTvErrorState
+import app.grainwave.livetv.phone.ui.LiveTvFilterChip
+import app.grainwave.livetv.phone.ui.LiveTvLoadingState
+import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneDimens
+import app.grainwave.livetv.phone.ui.LiveTvTopBar
+import app.grainwave.livetv.phone.ui.LocalLiveTvBottomInset
+import app.grainwave.livetv.phone.ui.liveTvPageBackdrop
+import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
-import app.grainwave.livetv.reminders.Reminder
-import app.grainwave.livetv.reminders.ReminderKind
-import app.grainwave.livetv.reminders.ReminderService
 import app.grainwave.livetv.recordings.RecordingFailure
 import app.grainwave.livetv.recordings.RecordingPlaybackKind
 import app.grainwave.livetv.recordings.RecordingsEvent
 import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.recordings.recordingRequestFor
-import app.grainwave.livetv.phone.sports.PhoneSportsHost
+import app.grainwave.livetv.reminders.Reminder
+import app.grainwave.livetv.reminders.ReminderKind
+import app.grainwave.livetv.reminders.ReminderService
 import app.grainwave.livetv.repository.ChannelRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -115,24 +129,31 @@ internal fun visibleLiveTvPhoneTabs(sportsCapable: Boolean): List<LiveTvPhoneTab
 /**
  * The phone Live TV destination: `composable(Route.LiveTv)` in the app's graph renders exactly this.
  *
- * Without an enabled gateway it shows the availability sentence. With one it shows the guide:
+ * Without an enabled gateway it shows the availability sentence, unless an enabled local source
+ * opens the guide with no gateway. With an enabled gateway (or a local source) it shows the guide:
  * group chips, the channel list (or the EPG grid), pull to refresh, and the long-press actions sheet.
- *
- * [onPlay] is the host seam for the phone player (todo 55). Until it is supplied, a tap in a debug
- * build opens the debug tuning surface, and a release build does nothing on a tap.
  */
 @Composable
 fun LiveTvPhoneRoot(
     modifier: Modifier = Modifier,
     onPlay: ((LiveChannel) -> Unit)? = null,
+    contentBottomPadding: Dp = LiveTvPhoneDimens.DefaultBottomChromeClearance,
 ) {
-    when (val availability = rememberLiveTvAvailability()) {
-        is LiveTvAvailability.Enabled -> LiveTvPhoneGuide(
-            enabled = availability,
-            onPlay = onPlay,
-            modifier = modifier,
-        )
-        else -> LiveTvUnavailable(availability = availability, modifier = modifier)
+    val availability = rememberLiveTvAvailability()
+    CompositionLocalProvider(LocalLiveTvBottomInset provides contentBottomPadding) {
+        when (rememberLiveTvEntry()) {
+            LiveTvEntry.GatewayGuide -> LiveTvPhoneGuide(
+                enabled = availability as? LiveTvAvailability.Enabled,
+                onPlay = onPlay,
+                modifier = modifier,
+            )
+            LiveTvEntry.LocalGuide -> LiveTvPhoneGuide(
+                enabled = null,
+                onPlay = onPlay,
+                modifier = modifier,
+            )
+            LiveTvEntry.Unavailable -> LiveTvUnavailable(availability = availability, modifier = modifier)
+        }
     }
 }
 
@@ -142,24 +163,16 @@ private fun LiveTvUnavailable(
     availability: LiveTvAvailability,
     modifier: Modifier,
 ) {
-    Surface(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = stringResource(R.string.livetv_nav_title),
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            Text(
-                text = availabilityMessage(availability),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .liveTvPageBackdrop(),
+    ) {
+        LiveTvEmptyState(
+            title = stringResource(R.string.livetv_nav_title),
+            subtitle = availabilityMessage(availability),
+            icon = Icons.Outlined.LiveTv,
+        )
     }
 }
 
@@ -169,21 +182,22 @@ private fun LiveTvUnavailable(
  */
 @Composable
 private fun LiveTvPhoneGuide(
-    enabled: LiveTvAvailability.Enabled,
+    enabled: LiveTvAvailability.Enabled?,
     onPlay: ((LiveChannel) -> Unit)?,
     modifier: Modifier,
 ) {
     val repository: ChannelRepository = koinInject()
+    val guideChannelSource: GuideChannelSource = koinInject()
     val windowCache: GuideWindowCache = koinInject()
     val windowLoader: GuideWindowLoader = koinInject()
     val reminders: ReminderService = koinInject()
     val recordings: RecordingsViewModel = koinInject()
     val scope = rememberCoroutineScope()
     val sink = remember { PhoneGuideEffects() }
-    val machine = remember(repository, windowCache, windowLoader) {
+    val machine = remember(guideChannelSource, windowCache, windowLoader) {
         GuideStateMachine(
             scope = scope,
-            channelRepository = repository,
+            channelRepository = guideChannelSource,
             guideWindowCache = windowCache,
             guideWindowLoader = windowLoader,
             effects = sink,
@@ -375,7 +389,7 @@ private fun LiveTvPhoneGuide(
         LiveTvPhoneContent(
             state = state,
             nowUtcMs = nowMs,
-            tabs = visibleLiveTvPhoneTabs(sportsCapable = SPORTS_CAPABILITY in enabled.me.features),
+            tabs = visibleLiveTvPhoneTabs(sportsCapable = enabled != null && SPORTS_CAPABILITY in enabled.me.features),
             selectedTab = selectedTab,
             gridVisible = gridVisible,
             actionsTarget = actionsTarget,
@@ -411,8 +425,16 @@ private fun LiveTvPhoneGuide(
             menuActions = LiveTvPhoneMenuActions(
                 onSearch = { overlay = LiveTvPhoneOverlayScreen.SEARCH },
                 onOrder = { overlay = LiveTvPhoneOverlayScreen.ORDER },
-                onReminders = { overlay = LiveTvPhoneOverlayScreen.REMINDERS },
-                onRecordings = { overlay = LiveTvPhoneOverlayScreen.RECORDINGS },
+                onReminders = if (enabled != null) {
+                    { overlay = LiveTvPhoneOverlayScreen.REMINDERS }
+                } else {
+                    null
+                },
+                onRecordings = if (enabled != null) {
+                    { overlay = LiveTvPhoneOverlayScreen.RECORDINGS }
+                } else {
+                    null
+                },
                 onSettings = { settingsOpen = true },
             ),
             sportsContent = sportsContent,
@@ -457,60 +479,93 @@ internal fun LiveTvPhoneContent(
     modifier: Modifier = Modifier,
 ) {
     val activeTab = if (selectedTab in tabs) selectedTab else LiveTvPhoneTab.GUIDE
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(text = stringResource(R.string.livetv_nav_title)) },
-                actions = {
-                    if (activeTab == LiveTvPhoneTab.GUIDE) {
-                        val toggleLabel = stringResource(
-                            if (gridVisible) R.string.livetv_phone_list_show else R.string.livetv_phone_grid_show,
-                        )
-                        IconButton(
-                            onClick = onToggleGrid,
-                            modifier = Modifier.semantics { contentDescription = toggleLabel },
-                        ) {
-                            EpgGridGlyph(color = MaterialTheme.colorScheme.onSurface)
+    val bottomClearance = rememberLiveTvBottomContentPadding()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .liveTvPageBackdrop(),
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+            ),
+            topBar = {
+                LiveTvTopBar(
+                    title = stringResource(R.string.livetv_nav_title),
+                    onBackClick = null,
+                    containerColor = Color.Transparent,
+                    centerTitle = false,
+                    actions = {
+                        if (activeTab == LiveTvPhoneTab.GUIDE) {
+                            val toggleLabel = stringResource(
+                                if (gridVisible) R.string.livetv_phone_list_show else R.string.livetv_phone_grid_show,
+                            )
+                            IconButton(
+                                onClick = onToggleGrid,
+                                modifier = Modifier.semantics { contentDescription = toggleLabel },
+                            ) {
+                                Icon(
+                                    imageVector = if (gridVisible) {
+                                        Icons.AutoMirrored.Filled.ViewList
+                                    } else {
+                                        Icons.Outlined.GridView
+                                    },
+                                    contentDescription = null,
+                                    tint = LiveTvPhoneColors.OnSurface,
+                                )
+                            }
+                            menuActions?.let { GuideTopBarActions(actions = it) }
                         }
-                        menuActions?.let { GuideTopBarActions(actions = it) }
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-    ) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            TabRow(selectedTabIndex = tabs.indexOf(activeTab)) {
-                tabs.forEach { tab ->
-                    Tab(
-                        selected = tab == activeTab,
-                        onClick = { onSelectTab(tab) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        text = { Text(text = stringResource(tab.labelRes)) },
-                    )
-                }
-            }
-            when (activeTab) {
-                LiveTvPhoneTab.GUIDE -> GuideBody(
-                    state = state,
-                    nowUtcMs = nowUtcMs,
-                    gridVisible = gridVisible,
-                    onSelectGroup = onSelectGroup,
-                    onPlay = onPlay,
-                    onActivateProgramme = onActivateProgramme,
-                    onLongPress = onLongPress,
-                    onVisibleRow = onVisibleRow,
-                    onShiftWindow = onShiftWindow,
-                    onJumpToNow = onJumpToNow,
-                    onRefresh = onRefresh,
-                    modifier = Modifier.weight(1f),
+                    },
                 )
-                LiveTvPhoneTab.SPORTS -> Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    sportsContent()
+            },
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(bottom = bottomClearance),
+                )
+            },
+        ) { innerPadding ->
+            Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    tabs.forEach { tab ->
+                        LiveTvFilterChip(
+                            label = stringResource(tab.labelRes),
+                            selected = tab == activeTab,
+                            onClick = { onSelectTab(tab) },
+                            role = Role.Tab,
+                        )
+                    }
                 }
-                // Recordings (todo 60) and Multi-view are hidden by LiveTvPhoneTabFlags, so no tab selects them.
-                LiveTvPhoneTab.RECORDINGS, LiveTvPhoneTab.MULTI_VIEW -> Unit
+                when (activeTab) {
+                    LiveTvPhoneTab.GUIDE -> GuideBody(
+                        state = state,
+                        nowUtcMs = nowUtcMs,
+                        gridVisible = gridVisible,
+                        onSelectGroup = onSelectGroup,
+                        onPlay = onPlay,
+                        onActivateProgramme = onActivateProgramme,
+                        onLongPress = onLongPress,
+                        onVisibleRow = onVisibleRow,
+                        onShiftWindow = onShiftWindow,
+                        onJumpToNow = onJumpToNow,
+                        onRefresh = onRefresh,
+                        modifier = Modifier.weight(1f),
+                    )
+                    LiveTvPhoneTab.SPORTS -> Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        sportsContent()
+                    }
+                    // Recordings (todo 60) and Multi-view are hidden by LiveTvPhoneTabFlags, so no tab selects them.
+                    LiveTvPhoneTab.RECORDINGS, LiveTvPhoneTab.MULTI_VIEW -> Unit
+                }
             }
         }
     }
@@ -581,13 +636,7 @@ private fun GuideBody(
                 .fillMaxWidth(),
         ) {
             when {
-                state.channels.isEmpty() -> EmptyGuide(
-                    message = when {
-                        state.isLoading -> stringResource(R.string.livetv_phone_loading)
-                        state.error != null -> stringResource(R.string.livetv_phone_error)
-                        else -> stringResource(R.string.livetv_phone_empty_group)
-                    },
-                )
+                state.channels.isEmpty() -> EmptyGuide(state = state)
                 gridVisible -> PhoneEpgGrid(
                     channels = state.channels,
                     state = state,
@@ -633,58 +682,46 @@ private fun GridWindowBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(onClick = onEarlier, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(text = stringResource(R.string.livetv_phone_grid_earlier))
-        }
-        TextButton(onClick = onNow, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(text = stringResource(R.string.livetv_phone_grid_now))
-        }
-        TextButton(onClick = onLater, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(text = stringResource(R.string.livetv_phone_grid_later))
-        }
+        LiveTvControlPill(
+            label = stringResource(R.string.livetv_phone_grid_earlier),
+            onClick = onEarlier,
+        )
+        LiveTvControlPill(
+            label = stringResource(R.string.livetv_phone_grid_now),
+            onClick = onNow,
+        )
+        LiveTvControlPill(
+            label = stringResource(R.string.livetv_phone_grid_later),
+            onClick = onLater,
+        )
     }
 }
 
 /**
- * A single centred message. It sits in a scrollable list so pull to refresh still works on an
- * empty or failed catalog.
+ * Centered status inside a scrollable list so pull to refresh still works on an empty or failed catalog.
  */
 @Composable
-private fun EmptyGuide(message: String) {
+private fun EmptyGuide(state: GuideUiState) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
+                    .fillParentMaxSize()
+                    .padding(bottom = rememberLiveTvBottomContentPadding()),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-/** A 2x2 grid glyph for the EPG toggle, drawn so no icon library is needed. */
-@Composable
-private fun EpgGridGlyph(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val gap = 2.dp.toPx()
-        val cell = (size.minDimension - gap) / 2f
-        for (row in 0..1) {
-            for (column in 0..1) {
-                drawRect(
-                    color = color,
-                    topLeft = Offset(column * (cell + gap), row * (cell + gap)),
-                    size = Size(cell, cell),
-                )
+                when {
+                    state.isLoading -> LiveTvLoadingState()
+                    state.error != null -> LiveTvErrorState(message = stringResource(R.string.livetv_phone_error))
+                    else -> LiveTvEmptyState(
+                        title = stringResource(R.string.livetv_phone_empty_group),
+                        icon = Icons.Outlined.LiveTv,
+                    )
+                }
             }
         }
     }
@@ -693,9 +730,6 @@ private fun EpgGridGlyph(color: Color) {
 /**
  * Debug-only tuning surface: tunes [initialChannelId] and renders [LivePlayerController]'s player
  * full screen. It stays until the phone player (todo 55) replaces it.
- *
- * The controller's Koin definition is a `factory`, so this screen owns it: leaving the surface
- * releases the ExoPlayer instead of leaving a stream open against the account's limit.
  */
 @Composable
 private fun LiveTvDebugTuner(
