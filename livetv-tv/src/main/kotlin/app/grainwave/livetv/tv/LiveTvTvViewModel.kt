@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.guide.GuideEffectSink
 import app.grainwave.livetv.guide.GuideFocusScheduler
 import app.grainwave.livetv.guide.GuideStateMachine
@@ -13,6 +14,7 @@ import app.grainwave.livetv.guide.GuideWindowCache
 import app.grainwave.livetv.guide.GuideWindowLoader
 import app.grainwave.livetv.guide.alignToThirtyMinutesUtcMs as alignGuideToThirtyMinutesUtcMs
 import app.grainwave.livetv.repository.ChannelRepository
+import app.grainwave.livetv.tv.actions.isLocalChannelId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -132,6 +134,7 @@ sealed interface GuideEffect {
  */
 class LiveTvTvViewModel(
     private val channelRepository: ChannelRepository,
+    private val guideChannelSource: GuideChannelSource,
     private val guideWindowCache: GuideWindowCache,
     private val guideWindowLoader: GuideWindowLoader,
     private val clockMs: () -> Long = System::currentTimeMillis,
@@ -158,6 +161,8 @@ class LiveTvTvViewModel(
         }
 
         override fun requestReminder(channelId: String, channelName: String, programme: GuideProgrammeDto) {
+            // Local (direct-source) channels have no gateway reminder to save; drop silently.
+            if (isLocalChannelId(channelId)) return
             _effects.trySend(
                 GuideEffect.RequestReminder(
                     channelId = channelId,
@@ -174,7 +179,7 @@ class LiveTvTvViewModel(
 
     private val machine = GuideStateMachine(
         scope = viewModelScope,
-        channelRepository = channelRepository,
+        channelRepository = guideChannelSource,
         guideWindowCache = guideWindowCache,
         guideWindowLoader = guideWindowLoader,
         clockMs = clockMs,
@@ -212,6 +217,12 @@ class LiveTvTvViewModel(
 
     /** Clears the preview target. Emits no effect; the preview pane then has nothing to show. */
     fun clearPreview() = machine.clearPreview()
+
+    /**
+     * The guide grid has placed its first row. Forwards to the machine, which releases the
+     * local source's deferred full-catalog load now that first paint is done.
+     */
+    fun onGuideFirstPaint() = machine.onGuideFirstPaint()
 
     /**
      * Emits [GuideEffect.ShowChannelActions] for a long press on [channel] at [programme]

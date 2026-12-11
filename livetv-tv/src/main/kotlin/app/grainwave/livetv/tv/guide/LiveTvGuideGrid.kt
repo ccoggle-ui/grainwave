@@ -2,6 +2,8 @@
 // Portions adapted from JellyLive (owner-authored, relicensed by the author).
 package app.grainwave.livetv.tv.guide
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -30,13 +32,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -48,6 +53,9 @@ import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.tv.GuideUiState
 import app.grainwave.livetv.tv.alignToThirtyMinutesUtcMs
 import app.grainwave.livetv.tv.liveRailTrace
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvShapes
+import app.grainwave.livetv.tv.ui.LiveTvType
 import coil3.compose.AsyncImage
 
 /** Minimum height of one channel row at default font scale. */
@@ -95,6 +103,9 @@ fun LiveTvGuideGrid(
     onWindowFollow: (windowStartUtcMs: Long) -> Unit,
     // Focuses the programme airing at nowMs on the row, read from the state machine's own list; returns the column.
     onFocusAiringProgramme: (row: Int, nowMs: Long) -> Int?,
+    // Called once when the first row is placed (same instant as the guide_first_paint mark):
+    // releases the local source's deferred full-catalog load. Default keeps previews working.
+    onFirstPaint: () -> Unit = {},
     onTune: (LiveChannelEntity) -> Unit,
     onRequestReminder: (LiveChannelEntity, GuideProgrammeDto) -> Unit,
     onLongPress: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
@@ -106,6 +117,7 @@ fun LiveTvGuideGrid(
     entryFocusAllowed: Boolean = false,
 ) {
     val channels = state.channels
+    val currentOnFirstPaint by rememberUpdatedState(onFirstPaint)
     val windowStart = state.windowStartUtcMs
     val windowEnd = state.windowEndUtcMs
     val density = LocalDensity.current
@@ -113,6 +125,18 @@ fun LiveTvGuideGrid(
     val requesters = remember { HashMap<String, FocusRequester>() }
     val paintMarked = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val usableMarked = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    val contentMarked = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+
+    // Channel logos stay uncomposed until the first content frame has placed its rows: the first
+    // AsyncImage in the process initialises the image loader on the main thread, and that cost
+    // belongs after first paint, not inside it. Logos are placeholders until they load anyway.
+    var logosReady by remember { mutableStateOf(false) }
+    LaunchedEffect(channels.isNotEmpty()) {
+        if (channels.isEmpty()) return@LaunchedEffect
+        if (contentMarked.compareAndSet(false, true)) LivePerf.mark("guide_grid_first_content")
+        withFrameNanos { }
+        logosReady = true
+    }
     var gridWidthPx by remember { mutableIntStateOf(0) }
     val channelColumnPx = with(density) { GUIDE_CHANNEL_COLUMN_WIDTH.roundToPx() }
 
@@ -306,6 +330,7 @@ fun LiveTvGuideGrid(
                 GuideGridRow(
                     rowIndex = row,
                     channel = channel,
+                    showLogo = logosReady,
                     programmes = state.programmesFor(channel),
                     windowStartUtcMs = windowStart,
                     windowEndUtcMs = windowEnd,
@@ -323,7 +348,10 @@ fun LiveTvGuideGrid(
                     entryColumn = if (row == entryRow) entryColumn else null,
                     entryFocusRequester = entryFocusRequester,
                     onRowPlaced = {
-                        if (paintMarked.compareAndSet(false, true)) LivePerf.mark("guide_first_paint")
+                        if (paintMarked.compareAndSet(false, true)) {
+                            LivePerf.mark("guide_first_paint")
+                            currentOnFirstPaint()
+                        }
                     },
                 )
             }
@@ -335,6 +363,7 @@ fun LiveTvGuideGrid(
 private fun GuideGridRow(
     rowIndex: Int,
     channel: LiveChannelEntity,
+    showLogo: Boolean,
     programmes: List<GuideProgrammeDto>,
     windowStartUtcMs: Long,
     windowEndUtcMs: Long,
@@ -361,7 +390,7 @@ private fun GuideGridRow(
     // before the window start are not drawn, so the first drawn cell can be any column.
     val leftmostColumn = cells.firstOrNull()?.column
     Row(modifier = Modifier.fillMaxWidth().height(rowHeight).onGloballyPositioned { onRowPlaced() }) {
-        GuideChannelColumn(channel)
+        GuideChannelColumn(channel, showLogo)
         Box(modifier = Modifier.weight(1f).fillMaxHeight().horizontalScroll(lanesScroll)) {
             Box(modifier = Modifier.width(laneWidth).fillMaxHeight()) {
                 cells.forEach { cell ->
@@ -417,7 +446,7 @@ private fun GuideGridRow(
 }
 
 @Composable
-private fun GuideChannelColumn(channel: LiveChannelEntity) {
+private fun GuideChannelColumn(channel: LiveChannelEntity, showLogo: Boolean) {
     Row(
         modifier = Modifier
             .width(GUIDE_CHANNEL_COLUMN_WIDTH)
@@ -427,22 +456,36 @@ private fun GuideChannelColumn(channel: LiveChannelEntity) {
     ) {
         Text(
             text = channel.displayNumber,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = LiveTvType.time(),
+            color = LiveTvColors.SecondaryText,
             maxLines = 1,
             modifier = Modifier.width(40.dp),
         )
-        AsyncImage(
-            model = channel.logoUrl,
-            contentDescription = null,
-            modifier = Modifier.size(48.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(LiveTvShapes.CellShape)
+                .background(LiveTvColors.RowRest)
+                .border(1.dp, LiveTvColors.RowBorder, LiveTvShapes.CellShape)
+                .padding(4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (showLogo && !channel.logoUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = channel.logoUrl,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = channel.name,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = LiveTvType.optionRow(),
+            fontWeight = FontWeight.SemiBold,
+            color = LiveTvColors.Paper,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
     }

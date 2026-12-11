@@ -19,6 +19,7 @@ val liveTvTvModule: Module = module {
     viewModel {
         LiveTvTvViewModel(
             channelRepository = get(),
+            guideChannelSource = get(),
             guideWindowCache = get(),
             guideWindowLoader = get(),
         )

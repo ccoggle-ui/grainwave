@@ -10,7 +10,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
+import app.grainwave.livetv.repository.EnabledLocalSourceProbe
+import app.grainwave.livetv.session.SiloSessionProvider
 import java.net.URI
+import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 
 /**
@@ -33,13 +36,50 @@ private const val LIVE_TV_HOST: String = "livetv"
 /** First path segment of a tune link. */
 private const val LIVE_TV_TUNE_SEGMENT: String = "tune"
 
-/** True when Live TV is enabled for the signed-in user, for `visibleTvRoots()` gating. */
+/** Which Live TV entry a signed-in viewer gets: the gateway guide, a local-source guide, or none. */
+enum class LiveTvEntry {
+    GatewayGuide,
+    LocalGuide,
+    Unavailable,
+}
+
+/**
+ * Decides the Live TV entry from the Silo session, gateway availability and local sources.
+ *
+ * A Silo session is required in every branch: without one the entry is always [LiveTvEntry.Unavailable].
+ * With a session, an enabled gateway wins; otherwise an enabled local source opens the local guide
+ * with no gateway at all.
+ */
+fun liveTvEntryDecision(
+    hasSession: Boolean,
+    availability: LiveTvAvailability,
+    hasEnabledLocalSource: Boolean,
+): LiveTvEntry = when {
+    !hasSession -> LiveTvEntry.Unavailable
+    availability is LiveTvAvailability.Enabled -> LiveTvEntry.GatewayGuide
+    hasEnabledLocalSource -> LiveTvEntry.LocalGuide
+    else -> LiveTvEntry.Unavailable
+}
+
+/** The Live TV entry for the current session, gateway availability and local sources. */
 @Composable
-fun rememberLiveTvEnabled(): Boolean {
+internal fun rememberLiveTvEntry(): LiveTvEntry {
     val holder: LiveTvAvailabilityHolder = koinInject()
     val availability: LiveTvAvailability by holder.availability.collectAsState()
-    return availability is LiveTvAvailability.Enabled
+    val sessionProvider: SiloSessionProvider = koinInject()
+    val hasSession by sessionProvider.sessionSignals.map { it != null }.collectAsState(initial = false)
+    val probe: EnabledLocalSourceProbe = koinInject()
+    val hasEnabledLocalSource by probe.hasEnabledLocalSource.collectAsState(initial = false)
+    return liveTvEntryDecision(
+        hasSession = hasSession,
+        availability = availability,
+        hasEnabledLocalSource = hasEnabledLocalSource,
+    )
 }
+
+/** True when Live TV is enabled for the signed-in user, for `visibleTvRoots()` gating. */
+@Composable
+fun rememberLiveTvEnabled(): Boolean = rememberLiveTvEntry() != LiveTvEntry.Unavailable
 
 /**
  * Pending tune requests from `LiveTvLaunch`. MainTvActivity hands a link over before Compose
@@ -102,5 +142,5 @@ fun liveTvTuneChannelId(dataString: String?): Int? {
     val segments = uri.rawPath.orEmpty().trim('/').split('/')
     if (segments.size != 2) return null
     if (!segments[0].equals(LIVE_TV_TUNE_SEGMENT, ignoreCase = true)) return null
-    return segments[1].toIntOrNull()?.takeIf { it > 0 }
+    return segments[1].toIntOrNull()?.takeIf { it != 0 }
 }

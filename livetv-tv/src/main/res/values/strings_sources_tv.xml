@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_tv_source_wizard_title">Add Live TV source</string>
+    <string name="livetv_tv_source_wizard_back">Back</string>
+    <string name="livetv_tv_source_wizard_close">Close</string>
+    <string name="livetv_tv_source_wizard_done">Done</string>
+    <string name="livetv_tv_source_wizard_continue">Continue</string>
+    <string name="livetv_tv_source_wizard_retry">Try again</string>
+
+    <string name="livetv_tv_source_signin_title">Sign in to Silo first</string>
+    <string name="livetv_tv_source_signin_body">A Silo account session is required before adding a Live TV source. You do not need a Live TV gateway to add a local Playlist (M3U) source.</string>
+
+    <string name="livetv_tv_source_choice_phone_title">Add from your phone</string>
+    <string name="livetv_tv_source_choice_phone_body">Open Grainwave on your phone and enter the IP address, port and 10-character code shown on this TV to send a Playlist (M3U) source to this TV, or use the web form at the address below.</string>
+    <string name="livetv_tv_source_choice_phone_qr_cd">QR code for pairing your phone with this TV</string>
+    <string name="livetv_tv_source_choice_phone_address_label">TV address</string>
+    <string name="livetv_tv_source_choice_phone_address_value">%1$s:%2$d</string>
+    <string name="livetv_tv_source_choice_phone_code_label">Pairing code</string>
+    <string name="livetv_tv_source_choice_phone_expires_in">Expires in %1$s</string>
+    <string name="livetv_tv_source_choice_phone_attempts_remaining">Attempts remaining: %1$d</string>
+    <string name="livetv_tv_source_choice_phone_regenerate">New pairing code</string>
+    <string name="livetv_tv_source_choice_phone_failed">Could not start the local pairing listener (%1$s). Use manual entry on this TV instead.</string>
+
+    <string name="livetv_tv_source_choice_web_title">Or open in a browser on your network</string>
+    <string name="livetv_tv_source_choice_web_url">http://%1$s:%2$d</string>
+    <string name="livetv_tv_source_choice_web_note">Plaintext local HTTP form for Playlist (M3U) URLs when phone push is blocked by your router.</string>
+
+    <string name="livetv_tv_source_choice_manual_title">Enter Playlist (M3U) manually on TV</string>
+    <string name="livetv_tv_source_choice_manual_body">Type a Playlist (M3U) URL and optional guide URL using the on-screen keyboard.</string>
+    <string name="livetv_tv_source_choice_manual_button">Enter manually</string>
+
+    <string name="livetv_tv_source_choice_gateway_title">Silo Live TV Gateway</string>
+    <string name="livetv_tv_source_choice_gateway_body">Connect a Silo Live TV gateway for DVR recordings, Sports hub, and Dispatcharr channel management.</string>
+    <string name="livetv_tv_source_choice_gateway_status">Gateway status: %1$s</string>
+    <string name="livetv_tv_source_choice_gateway_connected">Connected</string>
+    <string name="livetv_tv_source_choice_gateway_not_enabled">Not enabled for this account</string>
+    <string name="livetv_tv_source_choice_gateway_not_found">Gateway not found</string>
+    <string name="livetv_tv_source_choice_gateway_unknown">Checking</string>
+    <string name="livetv_tv_source_choice_gateway_button">Open gateway settings</string>
+
+    <string name="livetv_tv_source_confirm_title">Confirm source from phone</string>
+    <string name="livetv_tv_source_confirm_label">Source: %1$s</string>
+    <string name="livetv_tv_source_confirm_host">Host: %1$s</string>
+    <string name="livetv_tv_source_confirm_host_unknown">Unknown host</string>
+    <string name="livetv_tv_source_confirm_accept">Accept</string>
+    <string name="livetv_tv_source_confirm_reject">Reject</string>
+
+    <string name="livetv_tv_source_details_title">Playlist (M3U) details</string>
+    <string name="livetv_tv_source_details_label">Source label</string>
+    <string name="livetv_tv_source_details_label_hint">Living Room TV</string>
+    <string name="livetv_tv_source_details_playlist_url">Playlist (M3U) URL</string>
+    <string name="livetv_tv_source_details_playlist_hint">https://example.com/playlist.m3u</string>
+    <string name="livetv_tv_source_details_epg_url">Guide (XMLTV) URL (optional)</string>
+    <string name="livetv_tv_source_details_epg_hint">https://example.com/guide.xml</string>
+    <string name="livetv_tv_source_details_cleartext_warning">Warning: this address uses unencrypted http://. Anyone on the network can read it.</string>
+    <string name="livetv_tv_source_details_error_label">Enter a label for this source.</string>
+    <string name="livetv_tv_source_details_error_playlist">Enter a Playlist (M3U) URL.</string>
+    <string name="livetv_tv_source_details_check">Check playlist</string>
+
+    <string name="livetv_tv_source_preflight_checking">Checking Playlist (M3U)…</string>
+    <string name="livetv_tv_source_preflight_failed_title">Playlist check failed</string>
+    <string name="livetv_tv_source_preflight_dns">Could not resolve the playlist host name.</string>
+    <string name="livetv_tv_source_preflight_connect">Could not connect to the playlist server.</string>
+    <string name="livetv_tv_source_preflight_timeout">The playlist server timed out.</string>
+    <string name="livetv_tv_source_preflight_auth">The server rejected authentication (HTTP %1$d).</string>
+    <string name="livetv_tv_source_preflight_malformed">The playlist could not be read or contained no channels.</string>
+    <string name="livetv_tv_source_preflight_downgrade">Blocked an unsafe redirect from %1$s to %2$s.</string>
+    <string name="livetv_tv_source_preflight_scheme">Unsupported URL scheme: %1$s.</string>
+    <string name="livetv_tv_source_preflight_tls_title">Untrusted TLS certificate</string>
+    <string name="livetv_tv_source_preflight_tls_body">The server presented an untrusted certificate. Verify its SHA-256 fingerprint before trusting it for this source:</string>
+    <string name="livetv_tv_source_preflight_tls_trust">Trust this certificate</string>
+
+    <string name="livetv_tv_source_groups_title">Choose channel groups</string>
+    <string name="livetv_tv_source_groups_select_all">Select all</string>
+    <string name="livetv_tv_source_groups_clear">Clear</string>
+    <string name="livetv_tv_source_groups_forced_limit">This playlist exceeds the %1$d-channel cap. Enter the exact group names to import, separated by commas.</string>
+    <string name="livetv_tv_source_groups_forced_bytes">Playlist size read: %1$d MB.</string>
+    <string name="livetv_tv_source_groups_manual_label">Group names (comma-separated)</string>
+    <string name="livetv_tv_source_groups_manual_hint">News, Sports, Movies</string>
+    <string name="livetv_tv_source_groups_adult_badge">Adult</string>
+    <string name="livetv_tv_source_groups_selected_count">%1$d of %2$d groups selected</string>
+    <string name="livetv_tv_source_groups_error_none">Select at least one group to continue.</string>
+    <string name="livetv_tv_source_groups_error_over_cap">Too many channels selected. Deselect some groups to stay under the limit.</string>
+
+    <string name="livetv_tv_source_adult_title">Adult group lock</string>
+    <string name="livetv_tv_source_adult_toggle">Hide adult groups behind a 4-digit lock</string>
+    <string name="livetv_tv_source_adult_toggle_value_on">On</string>
+    <string name="livetv_tv_source_adult_toggle_value_off">Off</string>
+    <string name="livetv_tv_source_adult_pin_label">4-digit lock</string>
+    <string name="livetv_tv_source_adult_pin_confirm_label">Confirm 4-digit lock</string>
+    <string name="livetv_tv_source_adult_pin_hint">0000</string>
+    <string name="livetv_tv_source_adult_error_format">Enter a 4-digit numeric lock.</string>
+    <string name="livetv_tv_source_adult_error_mismatch">The two 4-digit entries do not match.</string>
+    <string name="livetv_tv_source_adult_import">Import source</string>
+
+    <string name="livetv_tv_source_importing_title">Importing channels…</string>
+    <string name="livetv_tv_source_importing_count">Imported %1$d channels</string>
+
+    <string name="livetv_tv_source_import_failed_title">Import failed</string>
+
+    <string name="livetv_tv_source_done_title">Source added</string>
+    <string name="livetv_tv_source_done_summary">%1$s is ready with %2$d channels across %3$d groups.</string>
+    <string name="livetv_tv_source_done_epg_matched">Guide matched %1$d channels.</string>
+    <string name="livetv_tv_source_done_epg_warning">Guide warning: %1$s</string>
+
+    <string name="livetv_tv_source_notice_title">You supply the sources</string>
+    <string name="livetv_tv_source_notice_body">Grainwave ships no channels, playlists, or streams. Direct sources connect only to hosts you enter, and only add sources you own or have the right to use. Your provider login stays on this device.</string>
+    <string name="livetv_tv_source_notice_ok">OK</string>
+</resources>

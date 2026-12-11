@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -40,13 +41,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvShapes
+import app.grainwave.livetv.tv.ui.LiveTvType
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -106,22 +112,31 @@ internal fun GuideGridCell(
     }
 
     var focused by remember { mutableStateOf(false) }
-    val colors = MaterialTheme.colorScheme
     val airing = programme != null && nowUtcMs in cell.startMs until cell.endMs
     val past = programme != null && cell.endMs <= nowUtcMs
     val sports = programme != null && guideIsSports(programme)
 
     val containerColor = when {
-        airing && sports -> colors.tertiaryContainer
-        airing -> colors.primaryContainer
-        else -> colors.surfaceVariant
+        focused -> LiveTvColors.CardFocusedFill
+        airing && sports -> LiveTvColors.CellSportsAiringFill
+        airing -> LiveTvColors.CellAiringFill
+        else -> LiveTvColors.CellDefaultFill
+    }
+    val restBorderColor = when {
+        airing && sports -> LiveTvColors.CellSportsAiringBorder
+        airing -> LiveTvColors.CellAiringBorder
+        else -> LiveTvColors.CellDefaultBorder
     }
     val contentColor = when {
-        airing && sports -> colors.onTertiaryContainer
-        airing -> colors.onPrimaryContainer
-        else -> colors.onSurfaceVariant
+        focused || airing -> LiveTvColors.Paper
+        else -> LiveTvColors.SecondaryText
     }
-    val shape = MaterialTheme.shapes.small
+    val secondaryColor = when {
+        focused -> LiveTvColors.SecondaryText
+        airing -> LiveTvColors.SecondaryText
+        else -> LiveTvColors.Graphite
+    }
+    val shape = LiveTvShapes.CellShape
     val context = LocalContext.current
     val timeLabel = remember(cell.startMs, cell.endMs) {
         DateUtils.formatDateRange(context, cell.startMs, cell.endMs, DateUtils.FORMAT_SHOW_TIME)
@@ -195,14 +210,21 @@ internal fun GuideGridCell(
                 onLongClick = onLongPress,
             )
             .semantics { selected = focused }
+            .then(
+                if (focused) {
+                    Modifier.shadow(elevation = 12.dp, shape = shape, ambientColor = LiveTvColors.CardShadow, spotColor = LiveTvColors.CardShadow)
+                } else {
+                    Modifier
+                },
+            )
             .clip(shape)
             .background(containerColor, shape)
             .border(
-                width = GUIDE_CELL_FOCUS_BORDER,
-                color = if (focused) colors.primary else Color.Transparent,
+                width = if (focused) GUIDE_CELL_FOCUS_BORDER else 1.dp,
+                color = if (focused) LiveTvColors.Paper else restBorderColor,
                 shape = shape,
             )
-            .alpha(if (past) GUIDE_PAST_ALPHA else 1f),
+            .alpha(if (past && !focused) GUIDE_PAST_ALPHA else 1f),
     ) {
         Column(
             modifier = Modifier
@@ -212,7 +234,8 @@ internal fun GuideGridCell(
         ) {
             Text(
                 text = programme?.title ?: stringResource(R.string.livetv_guide_grid_no_data),
-                style = MaterialTheme.typography.titleSmall,
+                style = LiveTvType.optionRow(),
+                fontWeight = FontWeight.SemiBold,
                 color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -223,18 +246,29 @@ internal fun GuideGridCell(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (airing) {
-                    Text(
-                        text = stringResource(R.string.livetv_guide_grid_live),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = contentColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(LiveTvShapes.RowShape)
+                            .background(LiveTvColors.StopRest)
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.livetv_guide_grid_live),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = LiveTvColors.StopText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 Text(
                     text = timeLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = contentColor,
+                    style = LiveTvType.time(),
+                    color = secondaryColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),

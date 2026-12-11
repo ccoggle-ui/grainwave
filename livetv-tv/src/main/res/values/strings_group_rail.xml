@@ -5,6 +5,7 @@
     <string name="livetv_group_rail_favorites">Favorites</string>
     <string name="livetv_group_rail_all">All</string>
     <string name="livetv_group_rail_expand_description">Show channel groups</string>
+    <string name="livetv_order_editor_title">Reorder channels</string>
     <string name="livetv_order_editor_hint">OK picks up or drops a channel. Up and down move it.</string>
     <string name="livetv_order_editor_saving">Saving order</string>
     <string name="livetv_order_editor_rolled_back">Save failed. The previous order was restored.</string>

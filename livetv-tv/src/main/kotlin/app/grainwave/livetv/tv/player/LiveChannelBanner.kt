@@ -23,15 +23,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvShapes
+import app.grainwave.livetv.tv.ui.LiveTvType
 import coil3.compose.AsyncImage
 
 /** Test tags for [LiveChannelBanner]'s parts. */
@@ -47,8 +51,7 @@ private const val LOGO_SIZE_DP: Int = 48
 
 /**
  * Non-focusable zap banner over the fullscreen player: logo, number, name, and the programme on air
- * with a progress bar, plus the one after it. Shown by the screen on a zap; hidden when [visible]
- * is false.
+ * with a progress bar, plus the one after it. Styled in `TvPlayerChrome.Smoke` grammar.
  */
 @Composable
 fun LiveChannelBanner(
@@ -62,7 +65,7 @@ fun LiveChannelBanner(
         exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
         modifier = modifier,
     ) {
-        val shape = RoundedCornerShape(14.dp)
+        val shape = RoundedCornerShape(16.dp)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -70,8 +73,8 @@ fun LiveChannelBanner(
                 Modifier
                     .widthIn(min = 360.dp, max = 720.dp)
                     .clip(shape)
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
-                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f), shape)
+                    .background(LiveTvColors.Smoke)
+                    .border(1.dp, LiveTvColors.PanelStroke, shape)
                     .padding(horizontal = 20.dp, vertical = 14.dp)
                     .focusProperties { canFocus = false }
                     .testTag(LiveChannelBannerTags.ROOT),
@@ -82,8 +85,9 @@ fun LiveChannelBanner(
                     modifier =
                         Modifier
                             .size(LOGO_SIZE_DP.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                            .clip(LiveTvShapes.CellShape)
+                            .background(LiveTvColors.RowRest)
+                            .border(1.dp, LiveTvColors.RowBorder, LiveTvShapes.CellShape)
                             .padding(4.dp),
                 ) {
                     AsyncImage(
@@ -102,23 +106,28 @@ fun LiveChannelBanner(
                     if (content.number.isNotEmpty()) {
                         Text(
                             text = content.number,
-                            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, fontWeight = FontWeight.Bold),
+                            style = LiveTvType.playerTitle().copy(fontFeatureSettings = "tnum"),
+                            color = LiveTvColors.Paper,
                             maxLines = 1,
                             modifier = Modifier.testTag(LiveChannelBannerTags.NUMBER),
                         )
                     }
                     Text(
                         text = content.name,
-                        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp),
+                        style = LiveTvType.dialogTitle().copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                        color = LiveTvColors.Paper,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag(LiveChannelBannerTags.NAME),
                     )
                 }
                 content.nowTitle?.let { title ->
                     Text(
                         text = stringResource(R.string.livetv_player_now) + ": " + title,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = LiveTvType.optionRow(),
+                        color = LiveTvColors.Paper,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag(LiveChannelBannerTags.NOW),
                     )
                 }
@@ -127,24 +136,27 @@ fun LiveChannelBanner(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .height(4.dp)
+                                .height(3.dp)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)),
+                                .background(Color.White.copy(alpha = 0.20f)),
                     ) {
                         Box(
                             modifier =
                                 Modifier
                                     .fillMaxWidth(progress)
-                                    .height(4.dp)
-                                    .background(MaterialTheme.colorScheme.primary),
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(LiveTvColors.Paper),
                         )
                     }
                 }
                 content.nextTitle?.let { title ->
                     Text(
                         text = stringResource(R.string.livetv_player_next) + ": " + title,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = LiveTvType.rowDetail(),
+                        color = LiveTvColors.SecondaryText,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag(LiveChannelBannerTags.NEXT),
                     )
                 }

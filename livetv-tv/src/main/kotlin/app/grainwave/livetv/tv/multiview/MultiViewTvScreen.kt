@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -38,8 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvShapes
+import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.player.LiveChannel
@@ -59,7 +62,7 @@ object MultiViewTestTags {
 }
 
 private val TILE_GAP = 4.dp
-private val FOCUS_BORDER_WIDTH = 4.dp
+private val FOCUS_BORDER_WIDTH = 3.dp
 private val LABEL_PADDING = 12.dp
 private val CENTER_KEYS: Set<Key> = setOf(Key.DirectionCenter, Key.Enter)
 
@@ -253,7 +256,7 @@ private fun MultiViewTile(
             .background(Color.Black)
             .border(
                 width = if (focused) FOCUS_BORDER_WIDTH else 0.dp,
-                color = MaterialTheme.colorScheme.primary,
+                color = if (focused) LiveTvColors.Paper else Color.Transparent,
                 shape = RectangleShape,
             ),
     ) {
@@ -265,13 +268,21 @@ private fun MultiViewTile(
             )
         }
         if (label.isNotEmpty()) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(LABEL_PADDING),
-            )
+                    .padding(LABEL_PADDING)
+                    .clip(LiveTvShapes.CellShape)
+                    .background(LiveTvColors.SmokeChip)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = LiveTvType.time(),
+                    color = LiveTvColors.Paper,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

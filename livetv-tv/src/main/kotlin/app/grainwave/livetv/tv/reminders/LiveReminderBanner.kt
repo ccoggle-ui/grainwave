@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Structure follows JellyLive's ReminderBanner (owner-authored); written fresh for the Silo shell.
-@file:OptIn(ExperimentalTvMaterial3Api::class)
-
 package app.grainwave.livetv.tv.reminders
 
 import android.content.Context
@@ -26,9 +24,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -39,10 +40,12 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
-import androidx.tv.material3.Button
-import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
+import app.grainwave.livetv.tv.ui.LiveTvDialogButton
+import app.grainwave.livetv.tv.ui.LiveTvDimens
+import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.reminders.ReminderEvent
 import app.grainwave.livetv.reminders.ReminderService
 import app.grainwave.livetv.repository.ChannelRepository
@@ -67,7 +70,7 @@ internal const val LIVE_REMINDER_BANNER_WATCH_TAG: String = "live_reminder_banne
 /** Test tag of the banner's Dismiss button. */
 internal const val LIVE_REMINDER_BANNER_DISMISS_TAG: String = "live_reminder_banner_dismiss"
 
-private val SAFE_HORIZONTAL = 48.dp
+private val SAFE_HORIZONTAL = LiveTvDimens.SafeArea
 private val SAFE_BOTTOM = 27.dp
 
 /** Above the shell's profile dropdown (zIndex 2) and the content layer. */
@@ -197,14 +200,16 @@ internal fun LiveReminderBanner(
         onDismiss()
     }
 
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         modifier = modifier
             .widthIn(min = 360.dp, max = 860.dp)
-            .background(MaterialTheme.colorScheme.surface, shape)
-            .border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
+            .shadow(20.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .background(LiveTvColors.DialogCard, shape)
+            .border(1.dp, LiveTvColors.PanelStroke, shape)
             .onFocusChanged { hasFocus = it.hasFocus }
             .padding(horizontal = 20.dp, vertical = 14.dp)
             .testTag(LIVE_REMINDER_BANNER_TAG),
@@ -215,24 +220,29 @@ internal fun LiveReminderBanner(
             } else {
                 stringResource(R.string.livetv_reminder_banner_text, event.title, channelName)
             },
-            style = MaterialTheme.typography.titleMedium,
+            style = LiveTvType.optionRow(),
             fontWeight = FontWeight.SemiBold,
+            color = LiveTvColors.Paper,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 520.dp),
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .widthIn(max = 520.dp),
         )
-        Button(
+        LiveTvDialogButton(
+            label = stringResource(R.string.livetv_reminder_banner_watch),
             onClick = onWatch,
-            modifier = Modifier.focusRequester(watchFocus).testTag(LIVE_REMINDER_BANNER_WATCH_TAG),
-        ) {
-            Text(text = stringResource(R.string.livetv_reminder_banner_watch))
-        }
-        Button(
+            style = LiveTvDialogActionStyle.Primary,
+            modifier = Modifier
+                .focusRequester(watchFocus)
+                .testTag(LIVE_REMINDER_BANNER_WATCH_TAG),
+        )
+        LiveTvDialogButton(
+            label = stringResource(R.string.livetv_reminder_banner_dismiss),
             onClick = onDismiss,
+            style = LiveTvDialogActionStyle.Default,
             modifier = Modifier.testTag(LIVE_REMINDER_BANNER_DISMISS_TAG),
-        ) {
-            Text(text = stringResource(R.string.livetv_reminder_banner_dismiss))
-        }
+        )
     }
 }
 

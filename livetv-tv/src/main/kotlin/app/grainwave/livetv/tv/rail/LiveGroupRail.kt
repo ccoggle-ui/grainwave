@@ -17,12 +17,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +40,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -48,16 +52,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import androidx.tv.material3.surfaceColorAtElevation
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelGroupView
 import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.liveRailTrace
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvShapes
+import app.grainwave.livetv.tv.ui.LiveTvType
 
 internal const val LIVE_GROUP_RAIL_TAG: String = "live_group_rail"
 internal const val LIVE_GROUP_RAIL_HANDLE_TAG: String = "live_group_rail_handle"
@@ -67,12 +74,12 @@ internal fun liveGroupRailItemTag(groupId: String): String = "live_group_rail_it
 val LIVE_GROUP_RAIL_WIDTH: Dp = 200.dp
 val LIVE_GROUP_RAIL_COLLAPSED_WIDTH: Dp = 48.dp
 
-private val ROW_SHAPE = RoundedCornerShape(8.dp)
-private val LABEL_FONT_SIZE = 18.sp
-private val LABEL_LINE_HEIGHT = 20.sp
+private val ROW_SHAPE = LiveTvShapes.RowShape
+private val LABEL_FONT_SIZE = 15.sp
+private val LABEL_LINE_HEIGHT = 18.sp
 private const val LABEL_MAX_LINES: Int = 2
-private val ROW_MIN_HEIGHT = 52.dp
-private val COUNT_BADGE_FONT_SIZE = 12.sp
+private val ROW_MIN_HEIGHT = 44.dp
+private val COUNT_BADGE_FONT_SIZE = 13.sp
 private const val REVEAL_MAX_FRAMES: Int = 60
 
 /**
@@ -140,7 +147,7 @@ fun LiveGroupRail(
             modifier
                 .width(if (expanded) LIVE_GROUP_RAIL_WIDTH else LIVE_GROUP_RAIL_COLLAPSED_WIDTH)
                 .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.background)
+                .background(LiveTvColors.Background)
                 .testTag(LIVE_GROUP_RAIL_TAG)
                 .onFocusChanged { focus ->
                     liveRailTrace {
@@ -224,18 +231,19 @@ private fun CollapsedRailHandle(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                focusedContainerColor = MaterialTheme.colorScheme.inverseSurface,
-                focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                containerColor = LiveTvColors.RowRest,
+                contentColor = LiveTvColors.SecondaryText,
+                focusedContainerColor = LiveTvColors.Paper,
+                focusedContentColor = LiveTvColors.DarkInk,
             ),
         border =
             ClickableSurfaceDefaults.border(
-                focusedBorder =
-                    Border(
-                        border = BorderStroke(width = 2.dp, color = MaterialTheme.colorScheme.primary),
-                        shape = ROW_SHAPE,
-                    ),
+                border = Border(
+                    border = BorderStroke(width = 1.dp, color = LiveTvColors.RowBorder),
+                    shape = ROW_SHAPE,
+                ),
+                focusedBorder = Border.None,
+                pressedBorder = Border.None,
             ),
         modifier =
             Modifier
@@ -251,7 +259,11 @@ private fun CollapsedRailHandle(
                 .focusProperties { right = guideFocusRequester },
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(text = ">", fontSize = LABEL_FONT_SIZE)
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
@@ -270,23 +282,25 @@ private fun GroupRailRow(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor =
-                    if (selected) {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
-                    },
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                focusedContainerColor = MaterialTheme.colorScheme.inverseSurface,
-                focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                containerColor = if (selected) LiveTvColors.SelectedRest else Color.Transparent,
+                contentColor = if (selected) Color.White else Color.White.copy(alpha = 0.85f),
+                focusedContainerColor = LiveTvColors.Paper,
+                focusedContentColor = LiveTvColors.DarkInk,
+                pressedContainerColor = LiveTvColors.Paper,
+                pressedContentColor = LiveTvColors.DarkInk,
             ),
         border =
             ClickableSurfaceDefaults.border(
-                focusedBorder =
+                border = if (selected) {
                     Border(
-                        border = BorderStroke(width = 2.dp, color = MaterialTheme.colorScheme.primary),
+                        border = BorderStroke(width = 1.dp, color = LiveTvColors.SelectedBorder),
                         shape = ROW_SHAPE,
-                    ),
+                    )
+                } else {
+                    Border.None
+                },
+                focusedBorder = Border.None,
+                pressedBorder = Border.None,
             ),
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -297,13 +311,15 @@ private fun GroupRailRow(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = ROW_MIN_HEIGHT)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
             Text(
                 text = label,
-                fontSize = LABEL_FONT_SIZE,
-                lineHeight = LABEL_LINE_HEIGHT,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = LABEL_FONT_SIZE,
+                    lineHeight = LABEL_LINE_HEIGHT,
+                ),
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = LABEL_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -318,7 +334,7 @@ private fun GroupRailRow(
             ) {
                 Text(
                     text = count.coerceAtLeast(0).toString(),
-                    fontSize = COUNT_BADGE_FONT_SIZE,
+                    style = LiveTvType.time().copy(fontSize = COUNT_BADGE_FONT_SIZE),
                     fontWeight = FontWeight.Medium,
                     color = LocalContentColor.current.copy(alpha = 0.85f),
                     maxLines = 1,

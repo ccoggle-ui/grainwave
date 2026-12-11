@@ -1,38 +1,35 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-@file:OptIn(ExperimentalTvMaterial3Api::class)
-
 package app.grainwave.livetv.tv.actions
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FiberManualRecord
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.tv.material3.Button
-import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.guide.parseGuideInstantMs
-import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvDialogOption
+import app.grainwave.livetv.tv.ui.LiveTvOptionDialog
+import app.grainwave.livetv.tv.ui.LiveTvType
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 
 /**
@@ -45,17 +42,10 @@ internal fun isFutureProgramme(programme: GuideProgrammeDto, nowUtcMs: Long): Bo
     parseGuideInstantMs(programme.start)?.let { startMs -> startMs > nowUtcMs } ?: false
 
 /**
- * The long-press menu for a channel row or guide cell.
+ * The long-press menu for a channel row or guide cell, styled after the host `TvOptionDialog`.
  *
  * Rows, top to bottom: add/remove favorite, move (the order editor, [onMove]), set reminder (only
- * when [upcomingProgramme] is still in the future), record, open in multi-view. Record and
- * multi-view stay off the menu while their callbacks are null: todo 60 passes [onRecord] and todo
- * 62 [onOpenInMultiView] once those surfaces exist, and this menu needs no change then.
- *
- * The favorites row is optimistic: it flips on the key press, writes `PUT /me/favorites` through
- * [ChannelActionsViewModel], and reverts with an inline message when the gateway rejects the write.
- * Every row is a tv-material [Button], so the D-pad walks them in one vertical focus order and the
- * favorites row holds focus when the menu opens.
+ * when [upcomingProgramme] is still in the future), record, open in multi-view, and close.
  */
 @Composable
 fun ChannelActionsDialog(
@@ -69,125 +59,122 @@ fun ChannelActionsDialog(
     viewModel: ChannelActionsViewModel = rememberChannelActionsViewModel(),
 ) {
     val state: ChannelActionsUiState by viewModel.state.collectAsState()
-    val firstRow = remember { FocusRequester() }
+    val isLocalChannel = isLocalChannelId(channel.channelId)
+    val isFavorite = state.isFavorite(channel.channelId)
     // The clock is read once per opening: a menu is short-lived, and re-reading it per recomposition
     // would make the reminder row appear mid-interaction.
     val reminderProgramme = remember(channel.channelId, upcomingProgramme) {
         upcomingProgramme?.takeIf { isFutureProgramme(it, System.currentTimeMillis()) }
     }
 
-    LaunchedEffect(channel.channelId) {
-        // One frame, so the buttons are attached and the request lands instead of throwing.
-        withFrameNanos { }
-        runCatching { firstRow.requestFocus() }
+    val favoriteLabel = stringResource(
+        if (isFavorite) {
+            R.string.livetv_channel_actions_favorite_remove
+        } else {
+            R.string.livetv_channel_actions_favorite_add
+        },
+    )
+    val moveLabel = stringResource(R.string.livetv_channel_actions_move)
+    val reminderLabel = stringResource(R.string.livetv_channel_actions_reminder)
+    val recordLabel = stringResource(R.string.livetv_channel_actions_record)
+    val multiViewLabel = stringResource(R.string.livetv_channel_actions_multiview)
+    val closeLabel = stringResource(R.string.livetv_channel_actions_close)
+
+    val options = buildList {
+        add(
+            LiveTvDialogOption(
+                key = "favorite",
+                title = favoriteLabel,
+                enabled = !state.isWritingFavorites,
+                icon = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                onClick = { viewModel.toggleFavorite(channel.channelId) },
+            ),
+        )
+        add(
+            LiveTvDialogOption(
+                key = "move",
+                title = moveLabel,
+                icon = Icons.Outlined.SwapVert,
+                onClick = onMove,
+            ),
+        )
+        if (state.canReminder && !isLocalChannel && reminderProgramme != null) {
+            add(
+                LiveTvDialogOption(
+                    key = "reminder",
+                    title = reminderLabel,
+                    icon = Icons.Outlined.Notifications,
+                    onClick = { onSetReminder(reminderProgramme) },
+                ),
+            )
+        }
+        if (state.canRecord && !isLocalChannel && onRecord != null) {
+            add(
+                LiveTvDialogOption(
+                    key = "record",
+                    title = recordLabel,
+                    icon = Icons.Outlined.FiberManualRecord,
+                    onClick = onRecord,
+                ),
+            )
+        }
+        if (onOpenInMultiView != null) {
+            add(
+                LiveTvDialogOption(
+                    key = "multiview",
+                    title = multiViewLabel,
+                    icon = Icons.Outlined.GridView,
+                    onClick = onOpenInMultiView,
+                ),
+            )
+        }
+        add(
+            LiveTvDialogOption(
+                key = "close",
+                title = closeLabel,
+                icon = Icons.Outlined.Close,
+                onClick = onDismiss,
+            ),
+        )
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(dismissOnClickOutside = true),
-    ) {
-        Surface {
-            Column(
-                modifier = Modifier
-                    .widthIn(min = 360.dp)
-                    .padding(32.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
+    val error = state.favoriteError
+    LiveTvOptionDialog(
+        title = channel.name,
+        eyebrow = channel.displayNumber.takeIf { it.isNotEmpty() },
+        options = options,
+        onDismiss = onDismiss,
+        initialFocusKey = "favorite",
+        footerContent = if (error != null) {
+            {
                 Text(
-                    text = channel.name,
-                    style = MaterialTheme.typography.headlineSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    text = stringResource(
+                        if (error.wasFavorite) {
+                            R.string.livetv_channel_actions_remove_failed
+                        } else {
+                            R.string.livetv_channel_actions_add_failed
+                        },
+                    ),
+                    style = LiveTvType.rowDetail(),
+                    color = LiveTvColors.StopText,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
-                if (channel.displayNumber.isNotEmpty()) {
-                    Text(
-                        text = channel.displayNumber,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                    )
-                }
-                Button(
-                    onClick = { viewModel.toggleFavorite(channel.channelId) },
-                    enabled = !state.isWritingFavorites,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(firstRow),
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (state.isFavorite(channel.channelId)) {
-                                R.string.livetv_channel_actions_favorite_remove
-                            } else {
-                                R.string.livetv_channel_actions_favorite_add
-                            },
-                        ),
-                    )
-                }
-                Button(
-                    onClick = onMove,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text = stringResource(R.string.livetv_channel_actions_move))
-                }
-                if (reminderProgramme != null) {
-                    Button(
-                        onClick = { onSetReminder(reminderProgramme) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(text = stringResource(R.string.livetv_channel_actions_reminder))
-                    }
-                }
-                if (onRecord != null) {
-                    Button(
-                        onClick = onRecord,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(text = stringResource(R.string.livetv_channel_actions_record))
-                    }
-                }
-                if (onOpenInMultiView != null) {
-                    Button(
-                        onClick = onOpenInMultiView,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(text = stringResource(R.string.livetv_channel_actions_multiview))
-                    }
-                }
-                val error = state.favoriteError
-                if (error != null) {
-                    Text(
-                        text = stringResource(
-                            if (error.wasFavorite) {
-                                R.string.livetv_channel_actions_remove_failed
-                            } else {
-                                R.string.livetv_channel_actions_add_failed
-                            },
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text = stringResource(R.string.livetv_channel_actions_close))
-                }
             }
-        }
-    }
+        } else {
+            null
+        },
+    )
 }
 
 /**
- * The menu's [ChannelActionsViewModel], built from the core-registered [ChannelRepository].
- *
- * Built here rather than resolved through Koin so the menu works before
- * `app.grainwave.livetv.tv.di.channelActionsModule` is added to `SiloTvApplication`'s module list;
- * once that one-line app seam lands, a caller can pass `koinViewModel()` instead.
+ * The menu's [ChannelActionsViewModel], built from the core-registered [GuideChannelSource].
  */
 @Composable
 private fun rememberChannelActionsViewModel(): ChannelActionsViewModel {
-    val repository: ChannelRepository = koinInject()
-    val favorites: ChannelFavorites = remember(repository) { ChannelRepositoryFavorites(repository) }
-    return viewModel { ChannelActionsViewModel(favorites = favorites) }
+    val guideChannelSource: GuideChannelSource = koinInject()
+    val favorites: ChannelFavorites = remember(guideChannelSource) { GuideSourceFavorites(guideChannelSource) }
+    val capabilities = remember(guideChannelSource) {
+        guideChannelSource.state.map { it.capabilities }.distinctUntilChanged()
+    }
+    return viewModel { ChannelActionsViewModel(favorites = favorites, capabilities = capabilities) }
 }

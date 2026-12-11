@@ -12,7 +12,9 @@ import app.grainwave.livetv.data.LiveCacheMeta
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.data.LiveChannelOrderEntity
 import app.grainwave.livetv.data.LiveFavoriteEntity
+import app.grainwave.livetv.data.LiveGroupChannelCount
 import app.grainwave.livetv.data.LiveGroupEntity
+import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.di.liveTvCoreModule
 import app.grainwave.livetv.guide.GuideFocus
 import app.grainwave.livetv.guide.GuideWindowCache
@@ -38,12 +40,14 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.comparisons.nullsLast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -270,6 +274,39 @@ class LiveTvTvViewModelTest {
     }
 
     @Test
+    fun `requestReminder drops local channel and still emits for gateway channel`() = runTest(mainDispatcher) {
+        val nowMs = parseGuideInstantMs("2026-12-03T18:17:00Z")!!
+        val viewModel = createViewModel(clockMs = { nowMs }, fetcher = FakeGuideWindowFetcher())
+        val effects = CopyOnWriteArrayList<GuideEffect>()
+        val collectJob = backgroundScope.launch {
+            viewModel.effects.collect { effects.add(it) }
+        }
+
+        val state = viewModel.state.first { !it.isLoading && it.programmesByChannel.containsKey(2) }
+        val gatewayChannel = state.channels.first { it.channelId == "2" }
+        val localChannel = gatewayChannel.copy(channelId = "-7", name = "Local Channel")
+        val futureProgramme = GuideProgrammeDto(
+            id = "future-2",
+            start = "2026-12-03T19:00:00Z",
+            end = "2026-12-03T20:00:00Z",
+            title = "Evening Match",
+        )
+
+        viewModel.requestReminder(localChannel, futureProgramme)
+        runCurrent()
+        assertTrue("local channel reminder must not emit an effect", effects.isEmpty())
+
+        viewModel.requestReminder(gatewayChannel, futureProgramme)
+        runCurrent()
+        assertEquals(1, effects.size)
+        assertEquals(
+            GuideEffect.RequestReminder(channelId = "2", channelName = "BBC One", programme = futureProgramme),
+            effects[0],
+        )
+        collectJob.cancel()
+    }
+
+    @Test
     fun `clearPreview drops the preview target and onLongPress emits ShowChannelActions`() = runTest(mainDispatcher) {
         val nowMs = parseGuideInstantMs("2026-12-03T18:17:00Z")!!
         val viewModel = createViewModel(clockMs = { nowMs }, fetcher = FakeGuideWindowFetcher())
@@ -367,6 +404,7 @@ class LiveTvTvViewModelTest {
         val loader = GuideWindowLoader(cache = cache, fetcher = fetcher, clock = clockMs)
         return LiveTvTvViewModel(
             channelRepository = repository,
+            guideChannelSource = repository,
             guideWindowCache = cache,
             guideWindowLoader = loader,
             clockMs = clockMs,
@@ -486,6 +524,41 @@ private class FakeLiveCacheDao : LiveCacheDao {
 
     override suspend fun getChannelOrder(scope: String): List<LiveChannelOrderEntity> =
         orderFlow.value.filter { it.scope == scope }.sortedBy { it.position }
+
+    override fun observeHasEnabledLocalSource(): Flow<Boolean> = flowOf(false)
+
+    override suspend fun getSource(sourceId: String): LiveSourceEntity? = null
+
+    override suspend fun getChannel(scope: String, channelId: String): LiveChannelEntity? =
+        channelsFlow.value.firstOrNull { it.scope == scope && it.channelId == channelId }
+
+    override suspend fun getNumberedFirstChannels(scope: String, limit: Int): List<LiveChannelEntity> =
+        channelsFlow.value.filter { it.scope == scope && it.number != null }
+            .sortedWith(
+                compareBy(nullsLast<Double>()) { channel: LiveChannelEntity -> channel.number }
+                    .thenBy { it.sortIndex }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
+            ).take(limit)
+
+    override suspend fun getUnnumberedFirstChannels(scope: String, limit: Int): List<LiveChannelEntity> =
+        channelsFlow.value.filter { it.scope == scope && it.number == null }
+            .sortedWith(
+                compareBy<LiveChannelEntity> { it.sortIndex }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
+            ).take(limit)
+
+    override suspend fun getChannelsByIds(scope: String, channelIds: List<String>): List<LiveChannelEntity> {
+        val wanted = channelIds.toSet()
+        return channelsFlow.value.filter { it.scope == scope && it.channelId in wanted }
+    }
+
+    override suspend fun getGroupChannelCounts(scope: String): List<LiveGroupChannelCount> =
+        channelsFlow.value.filter { it.scope == scope }
+            .groupBy { it.groupId }
+            .map { (groupId, rows) -> LiveGroupChannelCount(groupId = groupId, channelCount = rows.size) }
+
+    override suspend fun getChannelCount(scope: String): Int =
+        channelsFlow.value.count { it.scope == scope }
 
     override suspend fun upsertMeta(meta: LiveCacheMeta) {
         metaFlow.value = meta

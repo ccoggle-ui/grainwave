@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+@file:OptIn(ExperimentalTvMaterial3Api::class)
+
 package app.grainwave.livetv.tv.osd
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,11 +14,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,9 +33,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -36,15 +45,24 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.grainwave.livetv.api.GuideProgrammeDto
-import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.repository.ChannelGroupView
+import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvShapes
+import app.grainwave.livetv.tv.ui.LiveTvType
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -66,9 +84,6 @@ internal data class MiniGuideNowNext(val now: MiniGuideSlot?, val next: MiniGuid
 
 /**
  * Picks the programme airing at [nowMs] and the one that follows it.
- *
- * [programmes] may arrive in any order and may carry unparseable times; those entries are skipped.
- * When nothing airs at [nowMs], [MiniGuideNowNext.next] is the first programme that starts after it.
  */
 internal fun nowAndNext(programmes: List<GuideProgrammeDto>, nowMs: Long): MiniGuideNowNext {
     val slots = programmes
@@ -84,34 +99,15 @@ internal fun nowAndNext(programmes: List<GuideProgrammeDto>, nowMs: Long): MiniG
     return MiniGuideNowNext(now = now, next = next)
 }
 
-private const val SCRIM_ALPHA: Float = 0.6f
 private val PANEL_WIDTH = 440.dp
-private val PANEL_PADDING = 24.dp
-private val ROW_PADDING = 12.dp
+private val PANEL_PADDING = 20.dp
 private val ROW_SPACING = 6.dp
 private val NUMBER_WIDTH = 56.dp
-private val FOCUS_BORDER_WIDTH = 2.dp
 
 private fun systemClockMs(): Long = System.nanoTime() / 1_000_000L
 
 /**
  * In-player channel list for the current group, opened with OK on the player.
- *
- * Stateless: the caller owns the group, the channels and the programmes (from `GuideUiState`) and
- * the tuning. Key handling while visible:
- * - Left / Right: previous / next group through [onSelectGroup]; no wrap at either end.
- * - Up / Down: move focus through the rows, which scrolls the list.
- * - OK / Enter / DPAD center: [onTune] on the focused row. The overlay stays open.
- * - Back / Escape: [onClose].
- * Every other key is passed on to the player. Any key press restarts the [idleTimeoutMs] window;
- * when it runs out the overlay calls [onClose] by itself.
- *
- * Focus starts on the row for [currentChannelId], or the first row when that channel is not in
- * this group, and returns there after every group change.
- *
- * @param onAddToMultiView action for the highlighted channel. When `null` the action is not shown.
- * @param clockMs must be a stable function reference: a new lambda each composition restarts the
- * idle window.
  */
 @Composable
 fun MiniGuideOverlay(
@@ -164,7 +160,7 @@ fun MiniGuideOverlay(
         modifier = modifier
             .testTag(MiniGuideTestTags.ROOT)
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background.copy(alpha = SCRIM_ALPHA))
+            .background(LiveTvColors.MiniGuideScrim)
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 markActivity()
@@ -185,62 +181,130 @@ fun MiniGuideOverlay(
                 }
             },
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .fillMaxHeight()
                 .width(PANEL_WIDTH)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(PANEL_PADDING),
-            verticalArrangement = Arrangement.spacedBy(ROW_SPACING),
+                .background(LiveTvColors.Smoke),
         ) {
-            Text(
-                text = selectedGroup?.name.orEmpty(),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            if (channels.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(PANEL_PADDING),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Text(
-                    text = stringResource(R.string.mini_guide_empty_group),
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = selectedGroup?.name.orEmpty(),
+                    style = LiveTvType.dialogTitle(),
+                    color = LiveTvColors.Paper,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(ROW_SPACING),
-                ) {
-                    itemsIndexed(channels, key = { _, channel -> channel.channelId }) { index, channel ->
-                        MiniGuideRow(
-                            channel = channel,
-                            isPlaying = channel.channelId == currentChannelId,
-                            nowNext = nowAndNext(
-                                channel.channelId.toIntOrNull()?.let { programmesByChannel[it] }.orEmpty(),
-                                nowMs,
-                            ),
-                            timeFormat = timeFormat,
-                            onFocused = { highlightedChannelId = channel.channelId },
-                            onTune = { onTune(channel) },
-                            modifier = if (index == focusTargetIndex) {
-                                Modifier.focusRequester(focusRequester)
-                            } else {
-                                Modifier
-                            },
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(LiveTvColors.Hairline),
+                )
+                if (channels.isEmpty()) {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.mini_guide_empty_group),
+                            style = LiveTvType.dialogBody(),
+                            color = LiveTvColors.SecondaryText,
                         )
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(ROW_SPACING),
+                    ) {
+                        itemsIndexed(channels, key = { _, channel -> channel.channelId }) { index, channel ->
+                            MiniGuideRow(
+                                channel = channel,
+                                isPlaying = channel.channelId == currentChannelId,
+                                nowNext = nowAndNext(
+                                    channel.channelId.toIntOrNull()?.let { programmesByChannel[it] }.orEmpty(),
+                                    nowMs,
+                                ),
+                                timeFormat = timeFormat,
+                                onFocused = { highlightedChannelId = channel.channelId },
+                                onTune = { onTune(channel) },
+                                modifier = if (index == focusTargetIndex) {
+                                    Modifier.focusRequester(focusRequester)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                        }
+                    }
+                }
+                onAddToMultiView?.let { addToMultiView ->
+                    val target = highlightedChannelId
+                    val actionInteraction = remember { MutableInteractionSource() }
+                    val actionFocused by actionInteraction.collectIsFocusedAsState()
+                    val actionContent = if (actionFocused) LiveTvColors.Ink else LiveTvColors.Paper
+                    Surface(
+                        onClick = { target?.let(addToMultiView) },
+                        enabled = target != null,
+                        interactionSource = actionInteraction,
+                        shape = ClickableSurfaceDefaults.shape(LiveTvShapes.OptionRowShape),
+                        colors = ClickableSurfaceDefaults.colors(
+                            containerColor = LiveTvColors.RowRest,
+                            contentColor = LiveTvColors.Paper,
+                            focusedContainerColor = LiveTvColors.Paper,
+                            focusedContentColor = LiveTvColors.Ink,
+                            pressedContainerColor = LiveTvColors.Paper,
+                            pressedContentColor = LiveTvColors.Ink,
+                            disabledContainerColor = LiveTvColors.RowRest.copy(alpha = 0.5f),
+                            disabledContentColor = LiveTvColors.Faint,
+                        ),
+                        border = ClickableSurfaceDefaults.border(
+                            border = Border(BorderStroke(1.dp, LiveTvColors.RowBorder), shape = LiveTvShapes.OptionRowShape),
+                            focusedBorder = Border.None,
+                            pressedBorder = Border.None,
+                        ),
+                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                        modifier = Modifier
+                            .testTag(MiniGuideTestTags.ADD_TO_MULTI_VIEW)
+                            .fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.GridView,
+                                contentDescription = null,
+                                tint = actionContent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.mini_guide_add_to_multi_view),
+                                style = LiveTvType.optionRow(),
+                                color = actionContent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
-            onAddToMultiView?.let { addToMultiView ->
-                val target = highlightedChannelId
-                Text(
-                    text = stringResource(R.string.mini_guide_add_to_multi_view),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier
-                        .testTag(MiniGuideTestTags.ADD_TO_MULTI_VIEW)
-                        .fillMaxWidth()
-                        .clickable(enabled = target != null) { target?.let(addToMultiView) }
-                        .padding(ROW_PADDING),
-                )
-            }
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(1.dp)
+                    .background(LiveTvColors.PanelStroke),
+            )
         }
     }
 }
@@ -255,63 +319,105 @@ private fun MiniGuideRow(
     onTune: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var focused by remember { mutableStateOf(false) }
-    Column(
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val foreground = if (focused) LiveTvColors.Ink else LiveTvColors.Paper
+    val secondary = if (focused) LiveTvColors.InkMuted else LiveTvColors.SecondaryText
+    val tertiary = if (focused) LiveTvColors.InkMuted else LiveTvColors.Graphite
+
+    Surface(
+        onClick = onTune,
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(LiveTvShapes.OptionRowShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (isPlaying) LiveTvColors.OptionSelected else Color.Transparent,
+            contentColor = LiveTvColors.Paper,
+            focusedContainerColor = LiveTvColors.Paper,
+            focusedContentColor = LiveTvColors.Ink,
+            pressedContainerColor = LiveTvColors.Paper,
+            pressedContentColor = LiveTvColors.Ink,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        border = ClickableSurfaceDefaults.border(
+            border = if (isPlaying) {
+                Border(BorderStroke(1.dp, LiveTvColors.PanelStroke), shape = LiveTvShapes.OptionRowShape)
+            } else {
+                Border.None
+            },
+            focusedBorder = Border.None,
+            pressedBorder = Border.None,
+        ),
         modifier = modifier
             .testTag(MiniGuideTestTags.row(channel.channelId))
             .fillMaxWidth()
             .onFocusChanged { state ->
-                focused = state.isFocused
                 if (state.isFocused) onFocused()
-            }
-            .border(
-                width = if (focused) FOCUS_BORDER_WIDTH else 0.dp,
-                color = MaterialTheme.colorScheme.onSurface,
-                shape = MaterialTheme.shapes.small,
-            )
-            .clickable(onClick = onTune)
-            .padding(ROW_PADDING),
+            },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = channel.displayNumber,
+                    style = LiveTvType.time(),
+                    color = secondary,
+                    modifier = Modifier.width(NUMBER_WIDTH),
+                )
+                Text(
+                    text = channel.name,
+                    style = LiveTvType.optionRow(),
+                    fontWeight = FontWeight.SemiBold,
+                    color = foreground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (isPlaying) {
+                    Box(
+                        modifier = Modifier
+                            .clip(LiveTvShapes.PillShape)
+                            .background(foreground.copy(alpha = 0.14f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.mini_guide_playing),
+                            style = LiveTvType.time().copy(fontSize = 11.sp),
+                            color = foreground,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            val nowSlot = nowNext.now
+            val nowLine = if (nowSlot == null) {
+                stringResource(R.string.mini_guide_no_programme)
+            } else {
+                "${timeFormat.format(Date(nowSlot.startMs))}  ${nowSlot.title}"
+            }
             Text(
-                text = channel.displayNumber,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.width(NUMBER_WIDTH),
-            )
-            Text(
-                text = channel.name,
-                style = MaterialTheme.typography.titleSmall,
+                text = "${stringResource(R.string.mini_guide_now)} - $nowLine",
+                style = LiveTvType.rowDetail().copy(fontFeatureSettings = "tnum"),
+                color = secondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
             )
-            if (isPlaying) {
+            nowNext.next?.let { nextSlot ->
                 Text(
-                    text = stringResource(R.string.mini_guide_playing),
-                    style = MaterialTheme.typography.labelLarge,
+                    text = "${stringResource(R.string.mini_guide_next)} - " +
+                        "${timeFormat.format(Date(nextSlot.startMs))}  ${nextSlot.title}",
+                    style = LiveTvType.rowDetail().copy(fontFeatureSettings = "tnum"),
+                    color = tertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-        val nowSlot = nowNext.now
-        val nowLine = if (nowSlot == null) {
-            stringResource(R.string.mini_guide_no_programme)
-        } else {
-            "${timeFormat.format(Date(nowSlot.startMs))}  ${nowSlot.title}"
-        }
-        Text(
-            text = "${stringResource(R.string.mini_guide_now)} - $nowLine",
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        nowNext.next?.let { nextSlot ->
-            Text(
-                text = "${stringResource(R.string.mini_guide_next)} - " +
-                    "${timeFormat.format(Date(nextSlot.startMs))}  ${nextSlot.title}",
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

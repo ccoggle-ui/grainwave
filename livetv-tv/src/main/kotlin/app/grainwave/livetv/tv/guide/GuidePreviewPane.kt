@@ -8,6 +8,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,8 +25,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +37,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +53,9 @@ import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvShapes
+import app.grainwave.livetv.tv.ui.LiveTvType
 import coil3.compose.AsyncImage
 import java.util.Date
 import kotlinx.coroutines.delay
@@ -98,6 +105,16 @@ fun GuidePreviewPane(
         dwellMs = GuidePreviewPolicy.DWELL_MS
     }
 
+    // The logo waits one frame past the channel arriving: the first AsyncImage in the process
+    // initialises the image loader on the main thread, and on a cold guide open that cost must
+    // land after the grid's first rows have placed, not inside the same frame.
+    var logoReady by remember(channelKey) { mutableStateOf(false) }
+    LaunchedEffect(channelKey) {
+        if (channelKey == null) return@LaunchedEffect
+        withFrameNanos { }
+        logoReady = true
+    }
+
     val airing = programme?.let { GuidePreviewPolicy.isAiring(it, nowUtcMs) } ?: false
     val previewEnabled = channel != null &&
         GuidePreviewPolicy.isEnabled(totalMem, dwellMs, airing)
@@ -137,10 +154,14 @@ fun GuidePreviewPane(
         ""
     }
 
-    val titleStyle = MaterialTheme.typography.headlineSmall.copy(lineHeight = 26.sp)
-    val channelStyle = MaterialTheme.typography.labelLarge.copy(lineHeight = 22.sp)
-    val timeStyle = MaterialTheme.typography.titleMedium.copy(lineHeight = 24.sp)
-    val synopsisStyle = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp)
+    val titleStyle = MaterialTheme.typography.headlineSmall.copy(
+        fontSize = 20.sp,
+        lineHeight = 25.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+    val channelStyle = LiveTvType.rowDetail()
+    val timeStyle = LiveTvType.time()
+    val synopsisStyle = LiveTvType.rowDetail().copy(lineHeight = 20.sp)
 
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
@@ -181,7 +202,7 @@ fun GuidePreviewPane(
     val slotBackground = when {
         isVideoActive -> Color.Black
         channel == null -> Color.Transparent
-        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        else -> LiveTvColors.RowRest
     }
 
     Row(
@@ -195,8 +216,15 @@ fun GuidePreviewPane(
             modifier = Modifier
                 .width(PREVIEW_WIDTH)
                 .height(PREVIEW_HEIGHT)
-                .clip(MaterialTheme.shapes.medium)
-                .background(slotBackground),
+                .clip(LiveTvShapes.CellShape)
+                .background(slotBackground)
+                .then(
+                    if (!isVideoActive && channel != null) {
+                        Modifier.border(1.dp, LiveTvColors.RowBorder, LiveTvShapes.CellShape)
+                    } else {
+                        Modifier
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             if (isVideoActive) {
@@ -213,7 +241,7 @@ fun GuidePreviewPane(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        if (logoUrl != null) {
+                        if (logoUrl != null && logoReady) {
                             AsyncImage(
                                 model = logoUrl,
                                 contentDescription = null,
@@ -230,7 +258,7 @@ fun GuidePreviewPane(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                } else if (logoUrl != null) {
+                } else if (logoUrl != null && logoReady) {
                     AsyncImage(
                         model = logoUrl,
                         contentDescription = null,
@@ -263,7 +291,7 @@ fun GuidePreviewPane(
             Text(
                 text = title,
                 style = titleStyle,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = LiveTvColors.Paper,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -276,7 +304,7 @@ fun GuidePreviewPane(
                     Text(
                         text = channelLabel,
                         style = channelStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = LiveTvColors.SecondaryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -286,7 +314,7 @@ fun GuidePreviewPane(
                     Text(
                         text = timeText,
                         style = timeStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = LiveTvColors.SecondaryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -295,7 +323,7 @@ fun GuidePreviewPane(
             Text(
                 text = description,
                 style = synopsisStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = LiveTvColors.Graphite,
                 maxLines = synopsisMaxLines,
                 overflow = TextOverflow.Ellipsis,
             )

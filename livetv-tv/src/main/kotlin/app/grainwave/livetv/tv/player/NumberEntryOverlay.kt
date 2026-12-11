@@ -2,15 +2,20 @@
 package app.grainwave.livetv.tv.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvType
 
 /** What the number-entry overlay shows: the digits typed so far and, once resolved, the channel they reach. */
 data class NumberEntryDisplay(
@@ -32,24 +37,31 @@ fun NumberEntryOverlay(
     modifier: Modifier = Modifier,
 ) {
     if (display.digits.isEmpty()) return
+    val shape = RoundedCornerShape(14.dp)
     Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier =
             modifier
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f), RoundedCornerShape(12.dp))
-                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .clip(shape)
+                .background(LiveTvColors.Smoke)
+                .border(1.dp, LiveTvColors.PanelStroke, shape)
+                .padding(horizontal = 24.dp, vertical = 14.dp)
                 .testTag(NumberEntryOverlayTags.ROOT),
     ) {
         Text(
             text = display.digits,
-            style = MaterialTheme.typography.displaySmall,
+            style = LiveTvType.playerTitle().copy(fontFeatureSettings = "tnum"),
+            color = LiveTvColors.Paper,
             maxLines = 1,
             modifier = Modifier.testTag(NumberEntryOverlayTags.DIGITS),
         )
         display.targetName?.let { name ->
             Text(
                 text = name,
-                style = MaterialTheme.typography.titleMedium,
+                style = LiveTvType.optionRow(),
+                color = LiveTvColors.SecondaryText,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag(NumberEntryOverlayTags.TARGET),
             )
         }

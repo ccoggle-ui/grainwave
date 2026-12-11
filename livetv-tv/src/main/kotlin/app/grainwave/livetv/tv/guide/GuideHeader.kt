@@ -24,9 +24,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.grainwave.livetv.tv.GUIDE_TIME_STEP_MS
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvType
 import java.util.Date
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -75,8 +76,8 @@ fun GuideHeader(
     ) {
         Text(
             text = dateFormat.format(Date(windowStartUtcMs)),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = LiveTvType.time(),
+            color = LiveTvColors.SecondaryText,
             maxLines = 1,
             modifier = Modifier
                 .width(channelColumnWidth)
@@ -105,12 +106,12 @@ fun GuideHeader(
                             modifier = Modifier
                                 .width(TICK_LINE_WIDTH)
                                 .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.border),
+                                .background(LiveTvColors.Hairline),
                         )
                         Text(
                             text = timeFormat.format(Date(tickUtcMs)),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = LiveTvType.time(),
+                            color = LiveTvColors.SecondaryText,
                             maxLines = 1,
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
@@ -124,7 +125,7 @@ fun GuideHeader(
                     modifier = Modifier
                         .width(NOW_LINE_WIDTH)
                         .fillMaxHeight()
-                        .background(MaterialTheme.colorScheme.primary)
+                        .background(LiveTvColors.Paper)
                         .offset {
                             val minutes = (nowUtcMs - windowStartUtcMs).toFloat() / MS_PER_MINUTE
                             IntOffset((GUIDE_DP_PER_MINUTE.toPx() * minutes).roundToInt() - scrollState.value, 0)

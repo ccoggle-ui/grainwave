@@ -4,9 +4,12 @@
 
 package app.grainwave.livetv.tv.sports
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -41,13 +46,24 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
+import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Glow
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvDimens
+import app.grainwave.livetv.tv.ui.LiveTvErrorView
+import app.grainwave.livetv.tv.ui.LiveTvHeroActionPill
+import app.grainwave.livetv.tv.ui.LiveTvLoadingView
+import app.grainwave.livetv.tv.ui.LiveTvPillVariant
+import app.grainwave.livetv.tv.ui.LiveTvSectionHeader
+import app.grainwave.livetv.tv.ui.LiveTvShapes
+import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.api.DetailChannelDto
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.SportsContract
@@ -295,8 +311,8 @@ internal fun SportsHubTvContent(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .background(LiveTvColors.Background)
+                .padding(horizontal = LiveTvDimens.SafeArea, vertical = 16.dp)
                 .testTag(SPORTS_HUB_ROOT_TAG),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -304,31 +320,56 @@ internal fun SportsHubTvContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Button(onClick = onOpenCalendar, modifier = Modifier.testTag(SPORTS_HUB_CALENDAR_TAG)) {
-                Text(text = stringResource(R.string.livetv_sports_calendar))
-            }
+            LiveTvHeroActionPill(
+                label = stringResource(R.string.livetv_sports_calendar),
+                icon = Icons.Outlined.CalendarMonth,
+                onClick = onOpenCalendar,
+                variant = LiveTvPillVariant.Hollow,
+                heightOverride = 36.dp,
+                horizontalPaddingOverride = 16.dp,
+                iconSizeOverride = 16.dp,
+                iconLabelSpacingOverride = 6.dp,
+                labelStyle = LiveTvType.tabLabel(),
+                modifier = Modifier.testTag(SPORTS_HUB_CALENDAR_TAG),
+            )
             if (notice != null) {
-                Text(text = notice, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = notice,
+                    style = LiveTvType.rowDetail(),
+                    color = LiveTvColors.SecondaryText,
+                )
             }
         }
 
         when {
             state.loading ->
-                Text(text = stringResource(R.string.livetv_sports_loading), style = MaterialTheme.typography.bodyLarge)
+                LiveTvLoadingView(
+                    message = stringResource(R.string.livetv_sports_loading),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
 
             rows.isEmpty() && state.error != null ->
-                Text(
-                    text = stringResource(R.string.livetv_sports_load_error),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.error,
+                LiveTvErrorView(
+                    message = stringResource(R.string.livetv_sports_load_error),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
 
             rows.isEmpty() ->
-                Text(text = stringResource(R.string.livetv_sports_empty), style = MaterialTheme.typography.bodyLarge)
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.livetv_sports_empty),
+                        style = LiveTvType.dialogBody(),
+                        color = LiveTvColors.SecondaryText,
+                    )
+                }
 
             else ->
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(18.dp),
+                    contentPadding = PaddingValues(bottom = LiveTvDimens.SafeAreaVertical),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     itemsIndexed(items = rows, key = { _, row -> row.id }) { rowIndex, row ->
@@ -365,8 +406,11 @@ private fun HubRowSection(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth().testTag(sportsHubRowTag(row.id)),
     ) {
-        Text(text = row.title, style = MaterialTheme.typography.titleLarge)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        LiveTvSectionHeader(title = row.title)
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(vertical = 6.dp),
+        ) {
             itemsIndexed(items = row.games, key = { _, game -> game.id }) { index, game ->
                 val isFirstCard = isFirstRow && index == 0
                 SportsGameCard(
@@ -421,9 +465,29 @@ private fun SportsGameCard(
     val firstPlacedCallback: (LayoutCoordinates) -> Unit = { onFirstPlaced?.invoke() }
     onFirstPlaced?.let { cardModifier = cardModifier.onPlaced(firstPlacedCallback) }
 
+    val shape = LiveTvShapes.CardShape
     Surface(
         onClick = { currentActivate(game) },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = LiveTvColors.CardRest,
+            contentColor = LiveTvColors.Paper,
+            focusedContainerColor = LiveTvColors.CardFocusedFill,
+            focusedContentColor = LiveTvColors.Paper,
+            pressedContainerColor = LiveTvColors.CardFocusedFill,
+            pressedContentColor = LiveTvColors.Paper,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, LiveTvColors.CardBorder), shape = shape),
+            focusedBorder = Border(BorderStroke(2.dp, LiveTvColors.CardFocusBorder), shape = shape),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        glow = ClickableSurfaceDefaults.glow(
+            focusedGlow = Glow(
+                elevationColor = LiveTvColors.CardShadow,
+                elevation = 12.dp,
+            ),
+        ),
         modifier =
             cardModifier.onPreviewKeyEvent { event ->
                 if (event.key != Key.DirectionCenter && event.key != Key.Enter) return@onPreviewKeyEvent false
@@ -468,7 +532,8 @@ private fun SportsGameCard(
             ) {
                 Text(
                     text = game.leagueName.ifBlank { game.league.uppercase() },
-                    style = MaterialTheme.typography.labelLarge,
+                    style = LiveTvType.time(),
+                    color = LiveTvColors.SecondaryText,
                     maxLines = 1,
                 )
                 StatusPill(
@@ -498,7 +563,14 @@ private fun SportsGameCard(
                     logoSize = 28.dp,
                 )
             } else {
-                Text(text = game.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                Text(
+                    text = game.title,
+                    style = LiveTvType.optionRow(),
+                    fontWeight = FontWeight.SemiBold,
+                    color = LiveTvColors.Paper,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             if (oddsLine != null) {
                 OddsChip(
@@ -508,7 +580,13 @@ private fun SportsGameCard(
                 )
             }
             if (footer != null) {
-                Text(text = footer, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                Text(
+                    text = footer,
+                    style = LiveTvType.rowDetail(),
+                    color = LiveTvColors.SecondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -524,16 +602,14 @@ private fun hubCardFooter(game: ScheduleGameDto): String? {
 }
 
 @Composable
-private fun rememberHubPalette(): SportsPalette {
-    val scheme = MaterialTheme.colorScheme
-    return SportsPalette(
-        onSurface = scheme.onSurface,
-        onSurfaceVariant = scheme.onSurfaceVariant,
-        surfaceVariant = scheme.surfaceVariant,
-        live = scheme.error,
-        onLive = androidx.compose.ui.graphics.Color.White,
+private fun rememberHubPalette(): SportsPalette =
+    SportsPalette(
+        onSurface = LiveTvColors.Paper,
+        onSurfaceVariant = LiveTvColors.SecondaryText,
+        surfaceVariant = Color.White.copy(alpha = 0.10f),
+        live = LiveTvColors.Stop,
+        onLive = Color.White,
     )
-}
 
 @Composable
 private fun rememberHubLabels(): SportsLabels =

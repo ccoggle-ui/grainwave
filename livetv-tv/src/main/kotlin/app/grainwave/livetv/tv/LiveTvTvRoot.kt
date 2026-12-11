@@ -2,12 +2,17 @@
 package app.grainwave.livetv.tv
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -20,11 +25,20 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvDimens
+import app.grainwave.livetv.tv.ui.LiveTvErrorView
+import app.grainwave.livetv.tv.ui.LiveTvLoadingView
+import app.grainwave.livetv.tv.ui.LiveTvShapes
+import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.RecordingDto
 import app.grainwave.livetv.api.RecordingPlayResponse
@@ -108,40 +122,65 @@ object LiveTvBackOwnership {
  * `TvMainShell` renders exactly this, and nothing else in the app knows what Live TV is.
  *
  * Without an enabled gateway it shows the availability state (no gateway, not enabled for this
- * account, or still checking). When enabled it hosts the guide, the fullscreen player, search and
+ * account, or still checking), unless an enabled local source opens the guide with no gateway.
+ * When enabled (or on a local source) it hosts the guide, the fullscreen player, search and
  * settings, switching between them with local state. A `grainwave://livetv/tune/{channelId}` link
  * opens the fullscreen player on the channel it names.
  */
 @Composable
 fun LiveTvTvRoot(modifier: Modifier = Modifier, contentTopInset: Dp = 0.dp) {
     val availability = rememberLiveTvAvailability()
-    if (availability is LiveTvAvailability.Enabled) {
+    val entry = rememberLiveTvEntry()
+    if (entry == LiveTvEntry.GatewayGuide && availability is LiveTvAvailability.Enabled) {
         Box(modifier = modifier) {
             LiveTvHome(modifier = Modifier, contentTopInset = contentTopInset, streamLimit = availability.me.streamLimit)
             // One of two hosts (the other is the shell seam); the first composed one draws.
             LiveReminderBannerHost()
         }
+    } else if (entry == LiveTvEntry.LocalGuide) {
+        LiveTvHome(modifier = modifier, contentTopInset = contentTopInset, streamLimit = 1, localActive = true)
     } else {
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+                .background(LiveTvColors.Background)
+                .padding(
+                    start = LiveTvDimens.SafeArea,
+                    end = LiveTvDimens.SafeArea,
+                    top = contentTopInset.coerceAtLeast(LiveTvDimens.SafeAreaVertical),
+                    bottom = LiveTvDimens.SafeAreaVertical,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(64.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(LiveTvColors.PaneHeaderTile),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.LiveTv,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
                 Text(
                     text = stringResource(R.string.livetv_nav_title),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = LiveTvType.confirmTitle(),
+                    color = LiveTvColors.Paper,
+                    textAlign = TextAlign.Center,
                 )
                 Text(
                     text = availabilityMessage(availability),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = LiveTvType.dialogBody(),
+                    color = LiveTvColors.SecondaryText,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
@@ -152,9 +191,12 @@ fun LiveTvTvRoot(modifier: Modifier = Modifier, contentTopInset: Dp = 0.dp) {
  * The enabled Live TV surface. It owns the one [LivePlayerController] through [LiveTvPlayback], so
  * the guide preview and the fullscreen player share a single stream slot. The controller is
  * released when this leaves composition.
+ *
+ * On a local source ([localActive]) the gateway destinations are not offered: transitions to
+ * Sports, Recordings and DVR are refused and the guide's record action is withheld.
  */
 @Composable
-private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int) {
+private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int, localActive: Boolean = false) {
     val viewModel: LiveTvTvViewModel = koinViewModel()
     val controller: LivePlayerController = koinInject()
     val channelRepository: ChannelRepository = koinInject()
@@ -215,6 +257,9 @@ private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int
     var playerReturnTo by remember { mutableStateOf(LiveTvScreen.Guide) }
 
     fun leave(next: LiveTvScreen) {
+        // Gateway destinations stay unreachable on a local source.
+        if (localActive && (next == LiveTvScreen.Sports || next == LiveTvScreen.SportsGame ||
+                next == LiveTvScreen.SportsCalendar || next == LiveTvScreen.Recordings)) return
         // The guide's preview target means nothing once the guide is gone.
         if (screen == LiveTvScreen.Guide && next != LiveTvScreen.Guide) viewModel.clearPreview()
         // Guide-only channel history is for the guide -> multi-view/player handoff; clear it
@@ -461,6 +506,7 @@ private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int
 
     // The guide draws its own tab row (with its actions); the sports hub and recordings use the row below.
     fun selectSection(section: LiveTvSection) {
+        if (localActive && (section == LiveTvSection.Sports || section == LiveTvSection.Recordings)) return
         if (section == LiveTvSection.Sports) {
             leave(LiveTvScreen.Sports)
         } else if (section == LiveTvSection.Recordings) {
@@ -470,12 +516,12 @@ private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int
         }
     }
 
-    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(modifier = modifier.fillMaxSize().background(LiveTvColors.Background)) {
         if (screen == LiveTvScreen.Sports || screen == LiveTvScreen.Recordings) {
             LiveTvSectionTabs(
                 selected = if (screen == LiveTvScreen.Sports) LiveTvSection.Sports else LiveTvSection.Recordings,
                 onSelect = ::selectSection,
-                modifier = Modifier.padding(start = 24.dp, top = contentTopInset, end = 24.dp),
+                modifier = Modifier.padding(start = LiveTvDimens.SafeArea, top = contentTopInset, end = LiveTvDimens.SafeArea),
             )
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -502,7 +548,8 @@ private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int
                 contentTopInset = contentTopInset,
                 restoreFocusOnEntry = returnedToGuide,
                 onOpenMultiView = if (multiViewLimits.isAvailable) ::openMultiViewFromGuide else null,
-                onRecord = ::recordChannel,
+                onRecord = if (localActive) null else ::recordChannel,
+                visibleSections = if (localActive) listOf(LiveTvSection.Guide) else LiveTvSection.entries,
             )
 
             LiveTvScreen.Player -> LiveTvPlayerHost(
@@ -584,10 +631,21 @@ private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int
                     )
                 }
                 sportsNotice?.let { notice ->
-                    Text(
-                        text = stringResource(notice),
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = LiveTvDimens.SafeAreaVertical)
+                            .clip(LiveTvShapes.PillShape)
+                            .background(LiveTvColors.Smoke)
+                            .border(1.dp, LiveTvColors.PanelStroke, LiveTvShapes.PillShape)
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(notice),
+                            style = LiveTvType.optionRow(),
+                            color = LiveTvColors.Paper,
+                        )
+                    }
                 }
             }
 
@@ -628,17 +686,15 @@ private fun SportsCalendarRoute(
             modifier = modifier,
         )
 
-        SportsCalendarLoad.Loading, SportsCalendarLoad.Failed -> Box(
-            modifier = modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(
-                    if (current == SportsCalendarLoad.Loading) R.string.livetv_sports_loading else R.string.livetv_sports_load_error,
-                ),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
+        SportsCalendarLoad.Loading -> LiveTvLoadingView(
+            message = stringResource(R.string.livetv_sports_loading),
+            modifier = modifier,
+        )
+
+        SportsCalendarLoad.Failed -> LiveTvErrorView(
+            message = stringResource(R.string.livetv_sports_load_error),
+            modifier = modifier,
+        )
     }
 }
 

@@ -43,4 +43,56 @@
     <string name="livetv_settings_reminders_lead_value">%1$d min</string>
     <string name="livetv_settings_reminders_lead_options">Select cycles through 1, 2, or 5 minutes ahead of programme start.</string>
     <string name="livetv_settings_close">Close</string>
+
+    <!-- TV sources section (todo 23) -->
+    <string name="livetv_settings_section_sources">TV sources</string>
+    <string name="livetv_settings_active_source">Active source</string>
+    <string name="livetv_settings_active_source_help">Select cycles through enabled sources. Silo gateway is the default.</string>
+    <string name="livetv_settings_source_gateway_default">Silo gateway</string>
+    <string name="livetv_settings_source_gateway_summary">Managed by your Silo server for guide sync, Sports, and DVR.</string>
+    <string name="livetv_settings_source_add">Add source</string>
+    <string name="livetv_settings_source_add_cd">Add a direct Live TV source</string>
+    <string name="livetv_settings_source_row_summary">%1$d channels</string>
+    <string name="livetv_settings_source_enable">Enable</string>
+    <string name="livetv_settings_source_disable">Disable</string>
+    <string name="livetv_settings_source_enable_cd">Enable %1$s</string>
+    <string name="livetv_settings_source_disable_cd">Disable %1$s</string>
+    <string name="livetv_settings_source_refresh">Refresh</string>
+    <string name="livetv_settings_source_refreshing">Refreshing…</string>
+    <string name="livetv_settings_source_refresh_cd">Refresh %1$s</string>
+    <string name="livetv_settings_source_delete">Delete</string>
+    <string name="livetv_settings_source_delete_cd">Delete %1$s</string>
+    <string name="livetv_settings_source_delete_title">Delete %1$s?</string>
+    <string name="livetv_settings_source_delete_body">This removes only this local source, its cached channels, guide programmes, and stored credentials from this device.</string>
+    <string name="livetv_settings_source_delete_confirm">Delete source</string>
+    <string name="livetv_settings_source_delete_cancel">Cancel</string>
+
+    <!-- TV source edit & redacted diagnostics (todo 33) -->
+    <string name="livetv_settings_source_edit">Edit</string>
+    <string name="livetv_settings_source_edit_cd">Edit %1$s</string>
+    <string name="livetv_settings_source_edit_title">Edit %1$s</string>
+    <string name="livetv_settings_source_edit_label">Source label</string>
+    <string name="livetv_settings_source_edit_label_hint">Living Room TV</string>
+    <string name="livetv_settings_source_edit_playlist_url">Playlist (M3U) URL</string>
+    <string name="livetv_settings_source_edit_playlist_hint">https://example.com/playlist.m3u</string>
+    <string name="livetv_settings_source_edit_local_playlist_note">Playlist is stored from a local file on this device.</string>
+    <string name="livetv_settings_source_edit_epg_url">Guide (XMLTV) URL (optional)</string>
+    <string name="livetv_settings_source_edit_epg_hint">https://example.com/guide.xml</string>
+    <string name="livetv_settings_source_edit_headers">Custom headers (Name: Value, one per line)</string>
+    <string name="livetv_settings_source_edit_headers_hint">User-Agent: Grainwave</string>
+    <string name="livetv_settings_source_edit_error_label">Enter a label for this source.</string>
+    <string name="livetv_settings_source_edit_error_playlist">Enter a Playlist (M3U) URL.</string>
+    <string name="livetv_settings_source_edit_save">Save</string>
+    <string name="livetv_settings_source_edit_save_cd">Save source changes</string>
+    <string name="livetv_settings_source_edit_cancel">Cancel</string>
+    <string name="livetv_settings_source_edit_cancel_cd">Cancel editing source</string>
+    <string name="livetv_settings_source_export_diagnostics">Export diagnostics</string>
+    <string name="livetv_settings_source_export_diagnostics_cd">Show redacted Live TV diagnostics</string>
+    <string name="livetv_settings_diagnostics_title">Live TV diagnostics</string>
+    <string name="livetv_settings_diagnostics_subtitle">Sensitive addresses, tokens, and PINs are redacted.</string>
+    <string name="livetv_settings_diagnostics_text_cd">Redacted diagnostics report</string>
+    <string name="livetv_settings_diagnostics_close">Close</string>
+    <string name="livetv_settings_diagnostics_close_cd">Close diagnostics</string>
+    <string name="livetv_settings_picker_choose_option">Choose an option</string>
+    <string name="livetv_settings_picker_back_to_close">Back to close</string>
 </resources>

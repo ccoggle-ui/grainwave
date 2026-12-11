@@ -1,21 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.tv.player
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
+import app.grainwave.livetv.tv.ui.LiveTvDialogButton
+import app.grainwave.livetv.tv.ui.LiveTvSpinner
+import app.grainwave.livetv.tv.ui.LiveTvType
+import app.grainwave.livetv.tv.ui.liveTvDialogSurface
 
 /** Test tags for [LivePlayerErrorOverlay]. */
 object LivePlayerErrorOverlayTags {
@@ -43,41 +47,54 @@ fun LivePlayerErrorOverlay(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier =
             modifier
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 32.dp, vertical = 24.dp)
+                .widthIn(min = 340.dp, max = 470.dp)
+                .liveTvDialogSurface()
+                .padding(horizontal = 32.dp, vertical = 26.dp)
                 .testTag(LivePlayerErrorOverlayTags.ROOT),
     ) {
         when (overlay) {
             LivePlayerOverlay.None -> Unit
 
-            is LivePlayerOverlay.Retrying ->
+            is LivePlayerOverlay.Retrying -> {
+                LiveTvSpinner(size = 28.dp)
                 Text(
                     text = stringResource(R.string.livetv_player_retrying, overlay.attempt, overlay.maxAttempts),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = LiveTvType.dialogTitle(),
+                    color = LiveTvColors.Paper,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.testTag(LivePlayerErrorOverlayTags.RETRYING),
                 )
+            }
 
             is LivePlayerOverlay.StreamLimit -> {
                 Text(
                     text = stringResource(R.string.livetv_player_stream_limit_title),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = LiveTvType.confirmTitle(),
+                    color = LiveTvColors.Paper,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.testTag(LivePlayerErrorOverlayTags.STREAM_LIMIT),
                 )
                 Text(
                     text = streamLimitDetail(overlay),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = LiveTvType.dialogBody(),
+                    color = LiveTvColors.Graphite,
+                    textAlign = TextAlign.Center,
                 )
             }
 
             is LivePlayerOverlay.UpstreamUnavailable -> {
                 Text(
                     text = stringResource(R.string.livetv_player_upstream_title),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = LiveTvType.confirmTitle(),
+                    color = LiveTvColors.Paper,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.testTag(LivePlayerErrorOverlayTags.UPSTREAM),
                 )
                 Text(
                     text = stringResource(R.string.livetv_player_upstream_body),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = LiveTvType.dialogBody(),
+                    color = LiveTvColors.Graphite,
+                    textAlign = TextAlign.Center,
                 )
             }
 
@@ -86,18 +103,22 @@ fun LivePlayerErrorOverlay(
                     text = stringResource(
                         if (overlay.retryable) R.string.livetv_player_failed_title else R.string.livetv_player_not_enabled,
                     ),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = LiveTvType.confirmTitle(),
+                    color = LiveTvColors.Paper,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.testTag(LivePlayerErrorOverlayTags.FAILED),
                 )
             }
         }
         if (onTryAgain != null && overlay.retriable()) {
-            Button(
+            LiveTvDialogButton(
+                label = stringResource(R.string.livetv_player_try_again),
                 onClick = onTryAgain,
-                modifier = Modifier.testTag(LivePlayerErrorOverlayTags.TRY_AGAIN),
-            ) {
-                Text(text = stringResource(R.string.livetv_player_try_again))
-            }
+                style = LiveTvDialogActionStyle.Primary,
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .testTag(LivePlayerErrorOverlayTags.TRY_AGAIN),
+            )
         }
     }
 }

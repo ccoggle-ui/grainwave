@@ -37,9 +37,9 @@ class RecordingsTvScreenTest {
             )
         }
 
-        val scheduledTop = composeRule.onNodeWithText("Scheduled").fetchSemanticsNode().boundsInRoot.top
-        val progressTop = composeRule.onNodeWithText("In progress").fetchSemanticsNode().boundsInRoot.top
-        val completedTop = composeRule.onNodeWithText("Completed").fetchSemanticsNode().boundsInRoot.top
+        val scheduledTop = composeRule.onNodeWithText("Scheduled", ignoreCase = true).fetchSemanticsNode().boundsInRoot.top
+        val progressTop = composeRule.onNodeWithText("In progress", ignoreCase = true).fetchSemanticsNode().boundsInRoot.top
+        val completedTop = composeRule.onNodeWithText("Completed", ignoreCase = true).fetchSemanticsNode().boundsInRoot.top
         assertTrue("Scheduled sits above In progress", scheduledTop < progressTop)
         assertTrue("In progress sits above Completed", progressTop < completedTop)
     }

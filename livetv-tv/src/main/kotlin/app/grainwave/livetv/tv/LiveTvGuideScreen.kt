@@ -3,6 +3,7 @@ package app.grainwave.livetv.tv
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -21,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -38,9 +45,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
-import androidx.tv.material3.Button
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvDimens
+import app.grainwave.livetv.tv.ui.LiveTvHeroActionPill
+import app.grainwave.livetv.tv.ui.LiveTvPaneHeader
+import app.grainwave.livetv.tv.ui.LiveTvPillVariant
+import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.player.LiveChannel
@@ -117,6 +128,7 @@ internal fun LiveTvGuideScreen(
     restoreFocusOnEntry: Boolean = false,
     onOpenMultiView: ((LiveChannelEntity) -> Unit)? = null,
     onRecord: ((LiveChannelEntity, GuideProgrammeDto?) -> Unit)? = null,
+    visibleSections: List<LiveTvSection> = LiveTvSection.entries,
 ) {
     DisposableEffect(Unit) {
         LivePerf.mark("guide_open")
@@ -175,7 +187,7 @@ internal fun LiveTvGuideScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(LiveTvColors.Background)
             .onFocusChanged { focus ->
                 liveRailTrace { "guide hasFocus=${focus.hasFocus}" }
                 guideHasFocus = focus.hasFocus
@@ -199,7 +211,7 @@ internal fun LiveTvGuideScreen(
             modifier = Modifier
                 .fillMaxSize()
                 // Content starts under the shell's top bar (contentTopInset) and keeps 10-foot side margins.
-                .padding(start = 48.dp, end = 48.dp, top = contentTopInset, bottom = 16.dp)
+                .padding(start = LiveTvDimens.SafeArea, end = LiveTvDimens.SafeArea, top = contentTopInset, bottom = 16.dp)
                 .focusGroup()
                 .focusProperties {
                     // Only focus entering the guide from outside (the top bar) lands on the entry cell. Focus
@@ -223,30 +235,64 @@ internal fun LiveTvGuideScreen(
                 selected = LiveTvSection.Guide,
                 onSelect = onSelectSection,
                 downFocus = guideFocus,
+                visibleSections = visibleSections,
             ) {
                 val toolbarDown = Modifier.focusProperties { down = guideFocus }
-                Button(onClick = onOpenSearch, modifier = toolbarDown) {
-                    Text(text = stringResource(R.string.livetv_root_search))
-                }
-                Button(onClick = onOpenSettings, modifier = toolbarDown) {
-                    Text(text = stringResource(R.string.livetv_root_settings))
-                }
-                if (BuildConfig.DEBUG) {
-                    Button(onClick = onDebugTuneFirst, modifier = toolbarDown) {
-                        Text(text = stringResource(R.string.livetv_debug_tune_first))
-                    }
-                }
-                noticeRes?.let { res ->
-                    val noticeText = stringResource(res)
-                    Text(
-                        text = noticeText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .widthIn(max = GUIDE_TOOLBAR_NOTICE_MAX_WIDTH)
-                            .semantics { contentDescription = noticeText },
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LiveTvHeroActionPill(
+                        label = stringResource(R.string.livetv_root_search),
+                        icon = Icons.Outlined.Search,
+                        onClick = onOpenSearch,
+                        variant = LiveTvPillVariant.Hollow,
+                        heightOverride = 34.dp,
+                        horizontalPaddingOverride = 14.dp,
+                        iconSizeOverride = 16.dp,
+                        iconLabelSpacingOverride = 6.dp,
+                        labelStyle = LiveTvType.tabLabel(),
+                        modifier = toolbarDown,
                     )
+                    LiveTvHeroActionPill(
+                        label = stringResource(R.string.livetv_root_settings),
+                        icon = Icons.Outlined.Settings,
+                        onClick = onOpenSettings,
+                        variant = LiveTvPillVariant.Hollow,
+                        heightOverride = 34.dp,
+                        horizontalPaddingOverride = 14.dp,
+                        iconSizeOverride = 16.dp,
+                        iconLabelSpacingOverride = 6.dp,
+                        labelStyle = LiveTvType.tabLabel(),
+                        modifier = toolbarDown,
+                    )
+                    if (BuildConfig.DEBUG) {
+                        LiveTvHeroActionPill(
+                            label = stringResource(R.string.livetv_debug_tune_first),
+                            icon = Icons.Filled.PlayArrow,
+                            onClick = onDebugTuneFirst,
+                            variant = LiveTvPillVariant.Hollow,
+                            heightOverride = 34.dp,
+                            horizontalPaddingOverride = 14.dp,
+                            iconSizeOverride = 16.dp,
+                            iconLabelSpacingOverride = 6.dp,
+                            labelStyle = LiveTvType.tabLabel(),
+                            modifier = toolbarDown,
+                        )
+                    }
+                    noticeRes?.let { res ->
+                        val noticeText = stringResource(res)
+                        Text(
+                            text = noticeText,
+                            style = LiveTvType.rowDetail(),
+                            color = LiveTvColors.SecondaryText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .widthIn(max = GUIDE_TOOLBAR_NOTICE_MAX_WIDTH)
+                                .semantics { contentDescription = noticeText },
+                        )
+                    }
                 }
             }
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -272,6 +318,7 @@ internal fun LiveTvGuideScreen(
                         onMoveFocus = { row, column -> viewModel.moveFocus(row, column) },
                         onWindowFollow = { startUtcMs -> viewModel.setWindowStart(startUtcMs) },
                         onFocusAiringProgramme = { row, nowMs -> viewModel.focusAiringProgramme(row, nowMs) },
+                        onFirstPaint = { viewModel.onGuideFirstPaint() },
                         onTune = { channel -> viewModel.tuneChannel(channel) },
                         onRequestReminder = { channel, programme -> viewModel.requestReminder(channel, programme) },
                         onLongPress = { channel, programme -> viewModel.onLongPress(channel, programme) },
@@ -373,12 +420,29 @@ private fun ChannelOrderOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(48.dp)
+            .background(LiveTvColors.Background)
+            .padding(horizontal = LiveTvDimens.SafeArea, vertical = LiveTvDimens.SafeAreaVertical)
             .focusRequester(focus)
             .focusGroup(),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        ChannelOrderEditor(channels = group.channels, state = editor, modifier = Modifier.fillMaxSize())
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .widthIn(max = LiveTvDimens.RowMaxWidth)
+                .fillMaxWidth(),
+        ) {
+            LiveTvPaneHeader(
+                icon = Icons.AutoMirrored.Filled.Sort,
+                title = stringResource(R.string.livetv_order_editor_title),
+                blurb = stringResource(R.string.livetv_order_editor_hint),
+            )
+            ChannelOrderEditor(
+                channels = group.channels,
+                state = editor,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+        }
     }
 }
 

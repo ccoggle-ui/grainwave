@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
 import app.grainwave.livetv.api.OddsLineDto
 import app.grainwave.livetv.api.ScheduleTeamDto
 import app.grainwave.livetv.api.SportsContract
@@ -163,7 +163,7 @@ fun TeamLogo(
                 modifier = Modifier.fillMaxSize().padding(2.dp),
             )
         } else {
-            BasicText(
+            Text(
                 text = initials,
                 style =
                     TextStyle(
@@ -224,7 +224,7 @@ fun StatusPill(
                 .then(if (border != null) Modifier.border(1.dp, border, shape) else Modifier)
                 .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
-        BasicText(
+        Text(
             text = label,
             style = TextStyle(color = style.content, fontSize = 12.sp, fontWeight = style.weight),
             maxLines = 1,
@@ -277,7 +277,7 @@ fun TeamLine(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.weight(1f),
         ) {
-            BasicText(
+            Text(
                 text = name,
                 style =
                     TextStyle(
@@ -289,22 +289,23 @@ fun TeamLine(
                 overflow = TextOverflow.Ellipsis,
             )
             if (recordText != null) {
-                BasicText(
+                Text(
                     text = recordText,
-                    style = TextStyle(color = palette.onSurfaceVariant, fontSize = 12.sp),
+                    style = TextStyle(color = palette.onSurfaceVariant, fontSize = 12.sp, fontFeatureSettings = "tnum"),
                     maxLines = 1,
                     softWrap = false,
                 )
             }
         }
         if (scoreText != null) {
-            BasicText(
+            Text(
                 text = scoreText,
                 style =
                     TextStyle(
                         color = if (emphasis) palette.onSurface else palette.onSurfaceVariant,
                         fontSize = 16.sp,
                         fontWeight = if (emphasis) FontWeight.Bold else FontWeight.Medium,
+                        fontFeatureSettings = "tnum",
                     ),
                 maxLines = 1,
                 softWrap = false,
@@ -332,9 +333,14 @@ fun OddsChip(
                 .background(palette.surfaceVariant.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
                 .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
-        BasicText(
+        Text(
             text = text,
-            style = TextStyle(color = palette.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Medium),
+            style = TextStyle(
+                color = palette.onSurfaceVariant,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                fontFeatureSettings = "tnum",
+            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

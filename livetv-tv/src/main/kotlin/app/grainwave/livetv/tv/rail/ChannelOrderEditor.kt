@@ -2,16 +2,21 @@
 package app.grainwave.livetv.tv.rail
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -20,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -31,15 +37,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import androidx.tv.material3.surfaceColorAtElevation
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvDimens
+import app.grainwave.livetv.tv.ui.LiveTvSettingsFooterText
+import app.grainwave.livetv.tv.ui.LiveTvShapes
+import app.grainwave.livetv.tv.ui.LiveTvType
 import kotlinx.coroutines.launch
 
 internal const val CHANNEL_ORDER_EDITOR_TAG: String = "channel_order_editor"
@@ -76,20 +86,18 @@ fun ChannelOrderEditor(
         modifier = modifier.fillMaxSize().testTag(CHANNEL_ORDER_EDITOR_TAG),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = stringResource(R.string.livetv_order_editor_hint),
-            fontSize = 14.sp,
-            modifier = Modifier.padding(horizontal = 8.dp),
-        )
         if (model.saving) {
-            Text(text = stringResource(R.string.livetv_order_editor_saving), fontSize = 14.sp)
+            LiveTvSettingsFooterText(text = stringResource(R.string.livetv_order_editor_saving))
         }
         if (model.rolledBack) {
-            Text(text = stringResource(R.string.livetv_order_editor_rolled_back), fontSize = 14.sp)
+            LiveTvSettingsFooterText(
+                text = stringResource(R.string.livetv_order_editor_rolled_back),
+                color = LiveTvColors.StopText,
+            )
         }
         LazyColumn(
             state = listState,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(LiveTvDimens.RowSpacing),
             modifier = Modifier.fillMaxSize(),
         ) {
             itemsIndexed(model.ids, key = { _, id -> id }) { _, id ->
@@ -136,6 +144,7 @@ fun ChannelOrderEditor(
     }
 }
 
+@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun ChannelOrderRow(
     label: String,
@@ -144,44 +153,65 @@ private fun ChannelOrderRow(
     onKey: (KeyEvent) -> Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val shape = LiveTvShapes.RowShape
+    val foreground = if (isFocused) LiveTvColors.DarkInk else Color.White
+
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor =
-                    if (selected) {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
-                    },
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                focusedContainerColor = MaterialTheme.colorScheme.inverseSurface,
-                focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
-            ),
-        border =
-            ClickableSurfaceDefaults.border(
-                focusedBorder =
-                    Border(
-                        border = BorderStroke(width = 2.dp, color = MaterialTheme.colorScheme.primary),
-                        shape = shape,
-                    ),
-            ),
-        modifier = modifier.fillMaxWidth().onPreviewKeyEvent(onKey),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (selected) Color.White.copy(alpha = 0.18f) else LiveTvColors.RowRest,
+            contentColor = Color.White,
+            focusedContainerColor = LiveTvColors.Paper,
+            focusedContentColor = LiveTvColors.DarkInk,
+            pressedContainerColor = LiveTvColors.Paper,
+            pressedContentColor = LiveTvColors.DarkInk,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = if (selected) {
+                Border(BorderStroke(1.5.dp, LiveTvColors.Paper), shape = shape)
+            } else {
+                Border(BorderStroke(1.dp, LiveTvColors.RowBorder), shape = shape)
+            },
+            focusedBorder = if (selected) {
+                Border(BorderStroke(1.5.dp, LiveTvColors.DarkInk), shape = shape)
+            } else {
+                Border.None
+            },
+            pressedBorder = Border.None,
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .onPreviewKeyEvent(onKey),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .padding(horizontal = 12.dp, vertical = 9.dp),
         ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Outlined.SwapVert,
+                    contentDescription = null,
+                    tint = foreground,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
             Text(
                 text = label,
-                fontSize = 18.sp,
+                style = LiveTvType.settingsRow(),
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = foreground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f),
             )
         }
     }

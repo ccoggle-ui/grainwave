@@ -6,61 +6,113 @@ package app.grainwave.livetv.tv
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.tv.material3.Button
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvDialog
+import app.grainwave.livetv.tv.ui.LiveTvDialogAction
+import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
+import app.grainwave.livetv.tv.ui.LiveTvDialogButton
+import app.grainwave.livetv.tv.ui.LiveTvDimens
+import app.grainwave.livetv.tv.ui.LiveTvHeroActionPill
+import app.grainwave.livetv.tv.ui.LiveTvPaneHeader
+import app.grainwave.livetv.tv.ui.LiveTvPillVariant
+import app.grainwave.livetv.tv.ui.LiveTvSettingsActionRow
+import app.grainwave.livetv.tv.ui.LiveTvSettingsFooterText
+import app.grainwave.livetv.tv.ui.LiveTvSettingsGroup
+import app.grainwave.livetv.tv.ui.LiveTvSettingsInfoRow
+import app.grainwave.livetv.tv.ui.LiveTvSettingsNestedGroup
+import app.grainwave.livetv.tv.ui.LiveTvSettingsToggleRow
+import app.grainwave.livetv.tv.ui.LiveTvSettingsValueRow
+import app.grainwave.livetv.tv.ui.LiveTvShapes
+import app.grainwave.livetv.tv.ui.LiveTvTextField
+import app.grainwave.livetv.tv.ui.LiveTvType
+import app.grainwave.livetv.tv.ui.liveTvDialogSurface
+import app.grainwave.livetv.tv.ui.liveTvDisplayUppercase
+import app.grainwave.livetv.data.LiveSourceEntity
+import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.discovery.GatewayLocator
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvGatewayPrefs
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.reminders.nextReminderLeadMinutes
+import app.grainwave.livetv.security.CredentialVault
+import app.grainwave.livetv.source.SourceId
+import app.grainwave.livetv.source.SourceKind
+import app.grainwave.livetv.source.SourceRefreshRunner
+import app.grainwave.livetv.tv.sources.EditSourceTvError
+import app.grainwave.livetv.tv.sources.EditSourceTvState
+import app.grainwave.livetv.tv.sources.FirstRunNoticeTv
+import app.grainwave.livetv.tv.sources.RoomTvSourceConfigUpdater
+import app.grainwave.livetv.tv.sources.RoomTvSourceListReader
+import app.grainwave.livetv.tv.sources.SourceManagementTvViewModel
+import app.grainwave.livetv.tv.sources.SourceWizardTvScreen
 import java.net.URI
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 /**
@@ -82,6 +134,24 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val availability = rememberLiveTvAvailability()
     val preferences: LiveTvPreferences = koinInject()
     val gatewayLocator: GatewayLocator = koinInject()
+    val database: LiveTvDatabase = koinInject()
+    val credentialVault: CredentialVault = koinInject()
+    val refreshRunner: SourceRefreshRunner = koinInject()
+    val appContext = LocalContext.current.applicationContext
+    val appVersion = remember(appContext) {
+        runCatching {
+            appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName
+        }.getOrNull().orEmpty().ifBlank { "unknown" }
+    }
+    val sourceManagementViewModel = remember(database, credentialVault, appVersion) {
+        SourceManagementTvViewModel(
+            sourceListReader = RoomTvSourceListReader(database),
+            configUpdater = RoomTvSourceConfigUpdater(database),
+            credentialVault = credentialVault,
+            appVersion = appVersion,
+        )
+    }
+    val sourceMgmtState by sourceManagementViewModel.state.collectAsState()
     val prefs: LiveTvGatewayPrefs by remember { preferences.state }
         .collectAsState(initial = LiveTvGatewayPrefs())
     val scope = rememberCoroutineScope()
@@ -94,6 +164,22 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var isGatewayRequestInFlight by remember { mutableStateOf(false) }
     val isManualMode = !prefs.manualOverrideUrl.isNullOrBlank()
 
+    val gatewayDefaultLabel = stringResource(R.string.livetv_settings_source_gateway_default)
+    var reloadSourcesTick by remember { mutableIntStateOf(0) }
+    var sources by remember {
+        mutableStateOf(ensureTvGatewayPinned(emptyList(), gatewayDefaultLabel))
+    }
+    var refreshingSourceId by remember { mutableStateOf<String?>(null) }
+    var pendingDeleteSource by remember { mutableStateOf<LiveSourceEntity?>(null) }
+    var showFirstRunNotice by rememberSaveable { mutableStateOf(false) }
+    var showWizard by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(database, reloadSourcesTick, gatewayDefaultLabel) {
+        val loaded = runCatching { readTvSources(database) }.getOrDefault(emptyList())
+        sources = ensureTvGatewayPinned(loaded, gatewayDefaultLabel)
+        runCatching { sourceManagementViewModel.load() }
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -101,34 +187,45 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(LiveTvColors.Background)
                 .safeDrawingPadding()
-                .padding(horizontal = 48.dp, vertical = 24.dp),
-            contentAlignment = Alignment.Center,
+                .padding(horizontal = LiveTvDimens.SafeAreaX, vertical = LiveTvDimens.SafeAreaVertical),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Surface(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 760.dp),
-                shape = MaterialTheme.shapes.large,
+                    .fillMaxHeight()
+                    .widthIn(max = 620.dp)
+                    .fillMaxWidth(),
             ) {
+                LiveTvPaneHeader(
+                    icon = Icons.Outlined.LiveTv,
+                    title = stringResource(R.string.livetv_settings_title),
+                    blurb = stringResource(R.string.livetv_settings_connection_overview),
+                    trailing = {
+                        LiveTvHeroActionPill(
+                            label = stringResource(R.string.livetv_settings_close),
+                            onClick = onDismiss,
+                            variant = LiveTvPillVariant.Hollow,
+                            heightOverride = 34.dp,
+                            horizontalPaddingOverride = 16.dp,
+                            labelStyle = LiveTvType.tabLabel(),
+                        )
+                    },
+                )
+
                 Column(
                     modifier = Modifier
+                        .weight(1f)
                         .fillMaxWidth()
-                        .padding(horizontal = 32.dp, vertical = 20.dp),
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.livetv_settings_dialog_title),
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
+                    val onText = stringResource(R.string.livetv_settings_value_on)
+                    val offText = stringResource(R.string.livetv_settings_value_off)
 
-                        SectionHeader(text = stringResource(R.string.livetv_settings_section_connection))
-                        SettingsLine(
+                    LiveTvSettingsGroup(title = stringResource(R.string.livetv_settings_section_connection)) {
+                        LiveTvSettingsInfoRow(
                             label = stringResource(R.string.livetv_settings_connection_mode_label),
                             value = stringResource(
                                 if (isManualMode) {
@@ -142,70 +239,68 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             availability = availability,
                             isChecking = isGatewayRequestInFlight,
                         )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(MaterialTheme.colorScheme.border),
-                    )
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState())
-                            .padding(top = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        HelpText(text = stringResource(R.string.livetv_settings_connection_overview))
 
                         Text(
                             text = stringResource(R.string.livetv_settings_manual_url_label),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = LiveTvType.settingsRow(),
+                            color = LiveTvColors.Paper,
+                            modifier = Modifier.padding(start = 12.dp, top = 8.dp),
                         )
-                        HelpText(
+                        LiveTvSettingsFooterText(
                             text = stringResource(
                                 R.string.livetv_settings_manual_url_example_caption,
                                 stringResource(R.string.livetv_settings_manual_url_example),
                             ),
                         )
-                        GatewayUrlField(
+                        LiveTvTextField(
                             value = overrideValue,
                             onValueChange = {
                                 draftOverride = it
                                 validationErrorRes = null
                             },
+                            hint = stringResource(R.string.livetv_settings_manual_url_hint),
+                            fieldDescription = stringResource(R.string.livetv_settings_manual_url_label),
+                            leadingIcon = Icons.Outlined.Tv,
                             isError = validationErrorRes != null,
+                            modifier = Modifier.widthIn(max = LiveTvDimens.RowMaxWidth),
                         )
                         validationErrorRes?.let { errorRes ->
                             val errorText = stringResource(errorRes)
                             Text(
                                 text = errorText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.semantics {
-                                    liveRegion = LiveRegionMode.Polite
-                                    error(errorText)
-                                },
+                                style = LiveTvType.rowDetail(),
+                                color = LiveTvColors.StopText,
+                                modifier = Modifier
+                                    .padding(horizontal = 12.dp)
+                                    .semantics {
+                                        liveRegion = LiveRegionMode.Polite
+                                        error(errorText)
+                                    },
                             )
                         }
-                        HelpText(text = stringResource(R.string.livetv_settings_manual_url_help))
-                        HelpText(text = stringResource(R.string.livetv_settings_manual_url_recovery))
+                        LiveTvSettingsFooterText(text = stringResource(R.string.livetv_settings_manual_url_help))
+                        LiveTvSettingsFooterText(text = stringResource(R.string.livetv_settings_manual_url_recovery))
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(24.dp),
+                            modifier = Modifier
+                                .widthIn(max = LiveTvDimens.RowMaxWidth)
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Button(
+                            LiveTvHeroActionPill(
+                                label = stringResource(R.string.livetv_settings_manual_url_save),
                                 enabled = !isGatewayRequestInFlight,
+                                variant = LiveTvPillVariant.Filled,
+                                heightOverride = 38.dp,
+                                horizontalPaddingOverride = 18.dp,
+                                labelStyle = LiveTvType.tabLabel(),
                                 onClick = {
                                     val errorRes = validateGatewayAddress(overrideValue)
                                     if (errorRes != null) {
                                         validationErrorRes = errorRes
-                                        return@Button
+                                        return@LiveTvHeroActionPill
                                     }
                                     validationErrorRes = null
                                     val trimmed = overrideValue.trim()
@@ -219,11 +314,14 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                                         }
                                     }
                                 },
-                            ) {
-                                Text(text = stringResource(R.string.livetv_settings_manual_url_save))
-                            }
-                            Button(
+                            )
+                            LiveTvHeroActionPill(
+                                label = stringResource(R.string.livetv_settings_use_automatic),
                                 enabled = !isGatewayRequestInFlight,
+                                variant = LiveTvPillVariant.Hollow,
+                                heightOverride = 38.dp,
+                                horizontalPaddingOverride = 18.dp,
+                                labelStyle = LiveTvType.tabLabel(),
                                 onClick = {
                                     draftOverride = ""
                                     validationErrorRes = null
@@ -237,22 +335,21 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                                         }
                                     }
                                 },
-                            ) {
-                                Text(text = stringResource(R.string.livetv_settings_use_automatic))
-                            }
+                            )
                         }
 
-                        SettingsChoice(
+                        LiveTvSettingsToggleRow(
                             label = stringResource(R.string.livetv_settings_prefer_lan),
-                            value = stringResource(
-                                if (prefs.preferLan) R.string.livetv_settings_value_on else R.string.livetv_settings_value_off,
-                            ),
-                            onClick = { scope.launch { preferences.setPreferLan(!prefs.preferLan) } },
+                            checked = prefs.preferLan,
+                            onCheckedChange = { scope.launch { preferences.setPreferLan(it) } },
+                            onText = onText,
+                            offText = offText,
                         )
-                        HelpText(text = stringResource(R.string.livetv_settings_prefer_lan_help))
+                        LiveTvSettingsFooterText(text = stringResource(R.string.livetv_settings_prefer_lan_help))
+                    }
 
-                        SectionHeader(text = stringResource(R.string.livetv_settings_section_playback))
-                        SettingsChoice(
+                    LiveTvSettingsGroup(title = stringResource(R.string.livetv_settings_section_playback)) {
+                        LiveTvSettingsValueRow(
                             label = stringResource(R.string.livetv_settings_start_buffer),
                             value = stringResource(prefs.startBufferPreset.labelRes),
                             onClick = {
@@ -261,22 +358,19 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                                 }
                             },
                         )
-                        HelpText(text = stringResource(R.string.livetv_settings_start_buffer_options))
+                        LiveTvSettingsFooterText(text = stringResource(R.string.livetv_settings_start_buffer_options))
+                    }
 
-                        SectionHeader(text = stringResource(R.string.livetv_settings_section_sports_reminders))
-                        SettingsChoice(
+                    LiveTvSettingsGroup(title = stringResource(R.string.livetv_settings_section_sports_reminders)) {
+                        LiveTvSettingsToggleRow(
                             label = stringResource(R.string.livetv_settings_hide_scores),
-                            value = stringResource(
-                                if (prefs.hideSportsScores) {
-                                    R.string.livetv_settings_value_on
-                                } else {
-                                    R.string.livetv_settings_value_off
-                                }
-                            ),
-                            onClick = { scope.launch { preferences.setHideSportsScores(!prefs.hideSportsScores) } },
+                            checked = prefs.hideSportsScores,
+                            onCheckedChange = { scope.launch { preferences.setHideSportsScores(it) } },
+                            onText = onText,
+                            offText = offText,
                         )
-                        HelpText(text = stringResource(R.string.livetv_settings_hide_scores_help))
-                        SettingsChoice(
+                        LiveTvSettingsFooterText(text = stringResource(R.string.livetv_settings_hide_scores_help))
+                        LiveTvSettingsValueRow(
                             label = stringResource(R.string.livetv_settings_reminders_lead),
                             value = stringResource(
                                 R.string.livetv_settings_reminders_lead_value,
@@ -288,16 +382,704 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                                 }
                             },
                         )
-                        HelpText(text = stringResource(R.string.livetv_settings_reminders_lead_options))
-
-                        Button(onClick = onDismiss) {
-                            Text(text = stringResource(R.string.livetv_settings_close))
-                        }
+                        LiveTvSettingsFooterText(text = stringResource(R.string.livetv_settings_reminders_lead_options))
                     }
+
+                        TvSourcesSection(
+                            sources = sources,
+                            activeSourceId = prefs.activeSourceId,
+                            refreshingSourceId = refreshingSourceId,
+                            onCycleActiveSource = {
+                                val nextId = nextEnabledSourceId(
+                                    currentActiveSourceId = prefs.activeSourceId,
+                                    sources = sources,
+                                )
+                                if (nextId != null) {
+                                    scope.launch { preferences.setActiveSourceId(nextId) }
+                                }
+                            },
+                            onAddSource = {
+                                if (!prefs.hasSeenSourceNotice) {
+                                    showFirstRunNotice = true
+                                } else {
+                                    showWizard = true
+                                }
+                            },
+                            onToggleEnabled = { source ->
+                                scope.launch {
+                                    val nextEnabled = !source.enabled
+                                    updateTvSourceEnabled(database, source.sourceId, nextEnabled)
+                                    if (!nextEnabled && prefs.activeSourceId == source.sourceId) {
+                                        preferences.setActiveSourceId(SourceId.GATEWAY.value)
+                                    }
+                                    reloadSourcesTick++
+                                }
+                            },
+                            onRefreshSource = { source ->
+                                if (refreshingSourceId == null) {
+                                    refreshingSourceId = source.sourceId
+                                    scope.launch {
+                                        try {
+                                            refreshRunner.refreshSource(SourceId(source.sourceId))
+                                        } finally {
+                                            refreshingSourceId = null
+                                            reloadSourcesTick++
+                                        }
+                                    }
+                                }
+                            },
+                            onRequestDelete = { source -> pendingDeleteSource = source },
+                            onEditSource = { source ->
+                                sourceManagementViewModel.startEdit(SourceId(source.sourceId))
+                            },
+                            onExportDiagnostics = {
+                                scope.launch { sourceManagementViewModel.openDiagnostics() }
+                            },
+                        )
                 }
             }
         }
     }
+
+    if (showFirstRunNotice) {
+        FirstRunNoticeTv(
+            onDismiss = {
+                scope.launch {
+                    preferences.setHasSeenSourceNotice(true)
+                    showFirstRunNotice = false
+                    showWizard = true
+                }
+            },
+        )
+    }
+
+    if (showWizard) {
+        SourceWizardTvScreen(
+            onDismiss = {
+                showWizard = false
+                reloadSourcesTick++
+            },
+            onDone = {
+                showWizard = false
+                reloadSourcesTick++
+            },
+            onOpenGatewaySettings = {
+                showWizard = false
+            },
+        )
+    }
+
+    pendingDeleteSource?.let { pending ->
+        TvDeleteSourceConfirmDialog(
+            label = pending.label,
+            onConfirm = {
+                val target = pending
+                pendingDeleteSource = null
+                scope.launch {
+                    deleteTvSourceCascade(
+                        database = database,
+                        credentialVault = credentialVault,
+                        source = target,
+                    )
+                    if (prefs.activeSourceId == target.sourceId) {
+                        preferences.setActiveSourceId(SourceId.GATEWAY.value)
+                    }
+                    reloadSourcesTick++
+                }
+            },
+            onDismiss = { pendingDeleteSource = null },
+        )
+    }
+
+    sourceMgmtState.editingSource?.let { editing ->
+        TvEditSourceDialog(
+            editing = editing,
+            onLabelChange = sourceManagementViewModel::updateEditLabel,
+            onPlaylistUrlChange = sourceManagementViewModel::updateEditPlaylistUrl,
+            onEpgUrlChange = sourceManagementViewModel::updateEditEpgUrl,
+            onHeadersTextChange = sourceManagementViewModel::updateEditHeadersText,
+            onSave = {
+                scope.launch {
+                    if (sourceManagementViewModel.saveEdit()) {
+                        reloadSourcesTick++
+                    }
+                }
+            },
+            onDismiss = sourceManagementViewModel::dismissEdit,
+        )
+    }
+
+    sourceMgmtState.diagnosticsText?.let { report ->
+        TvDiagnosticsDialog(
+            report = report,
+            onDismiss = sourceManagementViewModel::dismissDiagnostics,
+        )
+    }
+}
+
+@Composable
+private fun TvSourcesSection(
+    sources: List<LiveSourceEntity>,
+    activeSourceId: String,
+    refreshingSourceId: String?,
+    onCycleActiveSource: () -> Unit,
+    onAddSource: () -> Unit,
+    onToggleEnabled: (LiveSourceEntity) -> Unit,
+    onRefreshSource: (LiveSourceEntity) -> Unit,
+    onRequestDelete: (LiveSourceEntity) -> Unit,
+    onEditSource: (LiveSourceEntity) -> Unit,
+    onExportDiagnostics: () -> Unit,
+) {
+    val activeLabel = sources.firstOrNull { it.sourceId == activeSourceId }?.label
+        ?: stringResource(R.string.livetv_settings_source_gateway_default)
+    val addSourceCd = stringResource(R.string.livetv_settings_source_add_cd)
+    val exportDiagnosticsCd = stringResource(R.string.livetv_settings_source_export_diagnostics_cd)
+
+    LiveTvSettingsGroup(title = stringResource(R.string.livetv_settings_section_sources)) {
+        LiveTvSettingsValueRow(
+            label = stringResource(R.string.livetv_settings_active_source),
+            value = activeLabel,
+            onClick = onCycleActiveSource,
+        )
+        LiveTvSettingsFooterText(text = stringResource(R.string.livetv_settings_active_source_help))
+
+        sources.forEach { source ->
+            val isGateway = source.sourceId == SourceId.GATEWAY.value ||
+                source.kind.equals(SourceKind.GATEWAY.name, ignoreCase = true)
+            if (isGateway) {
+                LiveTvSettingsInfoRow(
+                    label = source.label,
+                    value = stringResource(R.string.livetv_settings_source_gateway_summary),
+                    singleLine = false,
+                )
+            } else {
+                TvCompactSourceRow(
+                    source = source,
+                    isRefreshing = refreshingSourceId == source.sourceId,
+                    onToggleEnabled = { onToggleEnabled(source) },
+                    onRefresh = { onRefreshSource(source) },
+                    onEdit = { onEditSource(source) },
+                    onDelete = { onRequestDelete(source) },
+                )
+            }
+        }
+
+        LiveTvSettingsActionRow(
+            label = stringResource(R.string.livetv_settings_source_add),
+            leadingIcon = Icons.Outlined.Add,
+            onClick = onAddSource,
+            modifier = Modifier.semantics { contentDescription = addSourceCd },
+        )
+        LiveTvSettingsActionRow(
+            label = stringResource(R.string.livetv_settings_source_export_diagnostics),
+            leadingIcon = Icons.Outlined.Info,
+            onClick = onExportDiagnostics,
+            modifier = Modifier.semantics { contentDescription = exportDiagnosticsCd },
+        )
+    }
+}
+
+@Composable
+private fun TvCompactSourceRow(
+    source: LiveSourceEntity,
+    isRefreshing: Boolean,
+    onToggleEnabled: () -> Unit,
+    onRefresh: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val toggleText = if (source.enabled) {
+        stringResource(R.string.livetv_settings_source_disable)
+    } else {
+        stringResource(R.string.livetv_settings_source_enable)
+    }
+    val toggleCd = if (source.enabled) {
+        stringResource(R.string.livetv_settings_source_disable_cd, source.label)
+    } else {
+        stringResource(R.string.livetv_settings_source_enable_cd, source.label)
+    }
+    val refreshText = if (isRefreshing) {
+        stringResource(R.string.livetv_settings_source_refreshing)
+    } else {
+        stringResource(R.string.livetv_settings_source_refresh)
+    }
+    val refreshCd = stringResource(R.string.livetv_settings_source_refresh_cd, source.label)
+    val editText = stringResource(R.string.livetv_settings_source_edit)
+    val editCd = stringResource(R.string.livetv_settings_source_edit_cd, source.label)
+    val deleteText = stringResource(R.string.livetv_settings_source_delete)
+    val deleteCd = stringResource(R.string.livetv_settings_source_delete_cd, source.label)
+
+    LiveTvSettingsNestedGroup {
+        LiveTvSettingsInfoRow(
+            label = source.label,
+            value = stringResource(R.string.livetv_settings_source_row_summary, source.channelCount),
+        )
+        LiveTvSettingsActionRow(
+            label = toggleText,
+            onClick = onToggleEnabled,
+            showChevron = false,
+            modifier = Modifier.semantics { contentDescription = toggleCd },
+        )
+        LiveTvSettingsActionRow(
+            label = refreshText,
+            enabled = !isRefreshing,
+            leadingIcon = Icons.Outlined.Refresh,
+            showChevron = false,
+            onClick = onRefresh,
+            modifier = Modifier.semantics { contentDescription = refreshCd },
+        )
+        LiveTvSettingsActionRow(
+            label = editText,
+            leadingIcon = Icons.Outlined.Edit,
+            onClick = onEdit,
+            modifier = Modifier.semantics { contentDescription = editCd },
+        )
+        LiveTvSettingsActionRow(
+            label = deleteText,
+            destructive = true,
+            leadingIcon = Icons.Outlined.Delete,
+            onClick = onDelete,
+            modifier = Modifier.semantics { contentDescription = deleteCd },
+        )
+    }
+}
+
+@Composable
+private fun TvDeleteSourceConfirmDialog(
+    label: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    LiveTvDialog(
+        title = stringResource(R.string.livetv_settings_source_delete_title, label),
+        message = stringResource(R.string.livetv_settings_source_delete_body),
+        onDismissRequest = onDismiss,
+        actions = listOf(
+            LiveTvDialogAction(
+                label = stringResource(R.string.livetv_settings_source_delete_cancel),
+                onClick = onDismiss,
+                style = LiveTvDialogActionStyle.Default,
+            ),
+            LiveTvDialogAction(
+                label = stringResource(R.string.livetv_settings_source_delete_confirm),
+                onClick = onConfirm,
+                style = LiveTvDialogActionStyle.Destructive,
+            ),
+        ),
+    )
+}
+
+@Composable
+private fun TvEditSourceDialog(
+    editing: EditSourceTvState,
+    onLabelChange: (String) -> Unit,
+    onPlaylistUrlChange: (String) -> Unit,
+    onEpgUrlChange: (String) -> Unit,
+    onHeadersTextChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val firstFieldFocus = remember { FocusRequester() }
+    var firstFieldHasFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(editing.sourceId) {
+        requestDialogInitialFocus(firstFieldFocus) { firstFieldHasFocus }
+    }
+
+    val labelTitle = stringResource(R.string.livetv_settings_source_edit_label)
+    val playlistTitle = stringResource(R.string.livetv_settings_source_edit_playlist_url)
+    val epgTitle = stringResource(R.string.livetv_settings_source_edit_epg_url)
+    val headersTitle = stringResource(R.string.livetv_settings_source_edit_headers)
+    val saveText = stringResource(R.string.livetv_settings_source_edit_save)
+    val saveCd = stringResource(R.string.livetv_settings_source_edit_save_cd)
+    val cancelText = stringResource(R.string.livetv_settings_source_edit_cancel)
+    val cancelCd = stringResource(R.string.livetv_settings_source_edit_cancel_cd)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(LiveTvColors.DialogScrim)
+                .safeDrawingPadding()
+                .padding(horizontal = LiveTvDimens.SafeAreaX, vertical = LiveTvDimens.SafeAreaVertical),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 560.dp)
+                    .liveTvDialogSurface()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.livetv_settings_source_edit_title, editing.label),
+                    style = LiveTvType.confirmTitle(),
+                )
+
+                Text(
+                    text = labelTitle.liveTvDisplayUppercase(),
+                    style = LiveTvType.groupHeader(),
+                    color = LiveTvColors.SecondaryText,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                LiveTvTextField(
+                    value = editing.label,
+                    onValueChange = onLabelChange,
+                    hint = stringResource(R.string.livetv_settings_source_edit_label_hint),
+                    fieldDescription = labelTitle,
+                    isError = editing.error == EditSourceTvError.EMPTY_LABEL,
+                    modifier = Modifier
+                        .focusRequester(firstFieldFocus)
+                        .onFocusChanged { firstFieldHasFocus = it.hasFocus },
+                )
+
+                Text(
+                    text = playlistTitle.liveTvDisplayUppercase(),
+                    style = LiveTvType.groupHeader(),
+                    color = LiveTvColors.SecondaryText,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                if (editing.useLocalFile) {
+                    LiveTvSettingsFooterText(
+                        text = stringResource(R.string.livetv_settings_source_edit_local_playlist_note),
+                    )
+                } else {
+                    LiveTvTextField(
+                        value = editing.playlistUrl,
+                        onValueChange = onPlaylistUrlChange,
+                        hint = stringResource(R.string.livetv_settings_source_edit_playlist_hint),
+                        fieldDescription = playlistTitle,
+                        isError = editing.error == EditSourceTvError.EMPTY_PLAYLIST,
+                    )
+                }
+
+                Text(
+                    text = epgTitle.liveTvDisplayUppercase(),
+                    style = LiveTvType.groupHeader(),
+                    color = LiveTvColors.SecondaryText,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                LiveTvTextField(
+                    value = editing.epgUrl,
+                    onValueChange = onEpgUrlChange,
+                    hint = stringResource(R.string.livetv_settings_source_edit_epg_hint),
+                    fieldDescription = epgTitle,
+                )
+
+                Text(
+                    text = headersTitle.liveTvDisplayUppercase(),
+                    style = LiveTvType.groupHeader(),
+                    color = LiveTvColors.SecondaryText,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                LiveTvTextField(
+                    value = editing.headersText,
+                    onValueChange = onHeadersTextChange,
+                    hint = stringResource(R.string.livetv_settings_source_edit_headers_hint),
+                    fieldDescription = headersTitle,
+                    singleLine = false,
+                    maxLines = 3,
+                )
+
+                if (editing.error != null) {
+                    val errorText = when (editing.error) {
+                        EditSourceTvError.EMPTY_LABEL ->
+                            stringResource(R.string.livetv_settings_source_edit_error_label)
+                        EditSourceTvError.EMPTY_PLAYLIST ->
+                            stringResource(R.string.livetv_settings_source_edit_error_playlist)
+                    }
+                    Text(
+                        text = errorText,
+                        style = LiveTvType.rowDetail(),
+                        color = LiveTvColors.StopText,
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Polite
+                            error(errorText)
+                        },
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    LiveTvDialogButton(
+                        label = cancelText,
+                        onClick = onDismiss,
+                        style = LiveTvDialogActionStyle.Default,
+                        modifier = Modifier.semantics { contentDescription = cancelCd },
+                    )
+                    LiveTvDialogButton(
+                        label = saveText,
+                        onClick = onSave,
+                        style = LiveTvDialogActionStyle.Primary,
+                        modifier = Modifier.semantics { contentDescription = saveCd },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvDiagnosticsDialog(
+    report: String,
+    onDismiss: () -> Unit,
+) {
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val closeFocus = remember { FocusRequester() }
+    var closeHasFocus by remember { mutableStateOf(false) }
+    var reportFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(report) {
+        requestDialogInitialFocus(closeFocus) { closeHasFocus }
+    }
+
+    val textCd = stringResource(R.string.livetv_settings_diagnostics_text_cd)
+    val closeText = stringResource(R.string.livetv_settings_diagnostics_close)
+    val closeCd = stringResource(R.string.livetv_settings_diagnostics_close_cd)
+    val reportShape = LiveTvShapes.CellShape
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(LiveTvColors.DialogScrim)
+                .safeDrawingPadding()
+                .padding(horizontal = LiveTvDimens.SafeAreaX, vertical = LiveTvDimens.SafeAreaVertical),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 680.dp)
+                    .liveTvDialogSurface()
+                    .padding(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.livetv_settings_diagnostics_title),
+                    style = LiveTvType.confirmTitle(),
+                )
+                Text(
+                    text = stringResource(R.string.livetv_settings_diagnostics_subtitle),
+                    style = LiveTvType.dialogBody(),
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .clip(reportShape)
+                        .background(Color.White.copy(alpha = 0.05f), reportShape)
+                        .border(
+                            width = if (reportFocused) 1.5.dp else 1.dp,
+                            color = if (reportFocused) LiveTvColors.Paper else LiveTvColors.PanelStroke,
+                            shape = reportShape,
+                        )
+                        .onFocusChanged { reportFocused = it.hasFocus }
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key) {
+                                Key.DirectionUp -> {
+                                    if (scrollState.value > 0) {
+                                        scope.launch { scrollState.scrollBy(-96f) }
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+
+                                Key.DirectionDown -> {
+                                    if (scrollState.value < scrollState.maxValue) {
+                                        scope.launch { scrollState.scrollBy(96f) }
+                                        true
+                                    } else {
+                                        focusManager.moveFocus(FocusDirection.Down)
+                                        true
+                                    }
+                                }
+
+                                else -> false
+                            }
+                        }
+                        .semantics { contentDescription = textCd }
+                        .focusable()
+                        .verticalScroll(scrollState)
+                        .padding(16.dp),
+                ) {
+                    Text(
+                        text = report,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                        ),
+                        color = LiveTvColors.Paper,
+                    )
+                }
+
+                LiveTvDialogButton(
+                    label = closeText,
+                    onClick = onDismiss,
+                    style = LiveTvDialogActionStyle.Primary,
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .focusRequester(closeFocus)
+                        .onFocusChanged { closeHasFocus = it.hasFocus }
+                        .semantics { contentDescription = closeCd },
+                )
+            }
+        }
+    }
+}
+
+private suspend fun requestDialogInitialFocus(
+    focusRequester: FocusRequester,
+    isFocused: () -> Boolean,
+) {
+    for (attempt in 0 until 12) {
+        withFrameNanos { }
+        if (isFocused()) return
+        runCatching { focusRequester.requestFocus() }
+        if (isFocused()) return
+    }
+}
+
+private fun ensureTvGatewayPinned(
+    sources: List<LiveSourceEntity>,
+    gatewayLabel: String,
+): List<LiveSourceEntity> {
+    val isGateway: (LiveSourceEntity) -> Boolean = {
+        it.sourceId == SourceId.GATEWAY.value || it.kind.equals(SourceKind.GATEWAY.name, ignoreCase = true)
+    }
+    val gateway = sources.filter(isGateway)
+    val local = sources.filterNot(isGateway)
+    if (gateway.isNotEmpty()) return gateway + local
+    val pinned = LiveSourceEntity(
+        sourceId = SourceId.GATEWAY.value,
+        kind = SourceKind.GATEWAY.name,
+        label = gatewayLabel,
+        enabled = true,
+        headersJson = "{}",
+        hideAdultGroups = false,
+        adultKeywordsJson = "[]",
+        epgMatchedCount = 0,
+        channelCount = 0,
+        createdAtMs = 0L,
+    )
+    return listOf(pinned) + local
+}
+
+private fun nextEnabledSourceId(
+    currentActiveSourceId: String,
+    sources: List<LiveSourceEntity>,
+): String? {
+    val enabledIds = sources
+        .filter {
+            it.sourceId == SourceId.GATEWAY.value ||
+                it.kind.equals(SourceKind.GATEWAY.name, ignoreCase = true) ||
+                it.enabled
+        }
+        .map { it.sourceId }
+    if (enabledIds.size <= 1) return null
+    val idx = enabledIds.indexOf(currentActiveSourceId)
+    val nextIdx = if (idx < 0) 0 else (idx + 1) % enabledIds.size
+    return enabledIds[nextIdx].takeIf { it != currentActiveSourceId }
+}
+
+private suspend fun readTvSources(database: LiveTvDatabase): List<LiveSourceEntity> =
+    withContext(Dispatchers.IO) {
+        val sql =
+            "SELECT sourceId, kind, label, playlistUrl, epgUrl, credentialRef, enabled, " +
+                "headersJson, hideAdultGroups, adultKeywordsJson, tlsPinSha256, " +
+                "selectedGroupsJson, lastRefreshMs, lastRefreshError, epgMatchedCount, " +
+                "channelCount, createdAtMs FROM livetv_sources " +
+                "ORDER BY createdAtMs ASC, sourceId ASC"
+        val rows = mutableListOf<LiveSourceEntity>()
+        database.openHelper.readableDatabase
+            .query(sql, arrayOf<Any?>())
+            .use { cursor ->
+                while (cursor.moveToNext()) {
+                    rows.add(
+                        LiveSourceEntity(
+                            sourceId = cursor.getString(0),
+                            kind = cursor.getString(1),
+                            label = cursor.getString(2),
+                            playlistUrl = if (cursor.isNull(3)) null else cursor.getString(3),
+                            epgUrl = if (cursor.isNull(4)) null else cursor.getString(4),
+                            credentialRef = if (cursor.isNull(5)) null else cursor.getString(5),
+                            enabled = cursor.getInt(6) != 0,
+                            headersJson = cursor.getString(7),
+                            hideAdultGroups = cursor.getInt(8) != 0,
+                            adultKeywordsJson = cursor.getString(9),
+                            tlsPinSha256 = if (cursor.isNull(10)) null else cursor.getString(10),
+                            selectedGroupsJson = if (cursor.isNull(11)) null else cursor.getString(11),
+                            lastRefreshMs = if (cursor.isNull(12)) null else cursor.getLong(12),
+                            lastRefreshError = if (cursor.isNull(13)) null else cursor.getString(13),
+                            epgMatchedCount = cursor.getInt(14),
+                            channelCount = cursor.getInt(15),
+                            createdAtMs = cursor.getLong(16),
+                        ),
+                    )
+                }
+            }
+        rows
+    }
+
+private suspend fun updateTvSourceEnabled(
+    database: LiveTvDatabase,
+    sourceId: String,
+    enabled: Boolean,
+) {
+    withContext(Dispatchers.IO) {
+        database.openHelper.writableDatabase.execSQL(
+            "UPDATE livetv_sources SET enabled = ? WHERE sourceId = ?",
+            arrayOf<Any?>(if (enabled) 1 else 0, sourceId),
+        )
+    }
+}
+
+private suspend fun deleteTvSourceCascade(
+    database: LiveTvDatabase,
+    credentialVault: CredentialVault,
+    source: LiveSourceEntity,
+) {
+    val scope = "src:${source.sourceId}"
+    withContext(Dispatchers.IO) {
+        val db = database.openHelper.writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL("DELETE FROM livetv_sources WHERE sourceId = ?", arrayOf<Any?>(source.sourceId))
+            db.execSQL("DELETE FROM livetv_channels WHERE scope = ?", arrayOf<Any?>(scope))
+            db.execSQL("DELETE FROM livetv_groups WHERE scope = ?", arrayOf<Any?>(scope))
+            db.execSQL("DELETE FROM livetv_favorites WHERE scope = ?", arrayOf<Any?>(scope))
+            db.execSQL("DELETE FROM livetv_channel_order WHERE scope = ?", arrayOf<Any?>(scope))
+            db.execSQL("DELETE FROM livetv_programmes WHERE sourceId = ?", arrayOf<Any?>(source.sourceId))
+            db.execSQL("DELETE FROM livetv_programmes_staging WHERE sourceId = ?", arrayOf<Any?>(source.sourceId))
+            db.execSQL(
+                "DELETE FROM livetv_local_ids WHERE sourceId = ? AND sourceId != ?",
+                arrayOf<Any?>(source.sourceId, "__counter"),
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+    source.credentialRef?.let { ref ->
+        runCatching { credentialVault.delete(ref) }
+    }
+    runCatching { credentialVault.delete("adult-pin-${source.sourceId}") }
 }
 
 /** The label for a start-buffer preset; the presets themselves live in `:livetv-core`. */
@@ -308,157 +1090,13 @@ private val LiveStartBufferPreset.labelRes: Int
         LiveStartBufferPreset.STABLE -> R.string.livetv_settings_start_buffer_stable
     }
 
-/**
- * One selectable settings row: the label plus the value in force, and a click that moves the
- * preference to its next option.
- *
- * A tv-material [Button] rather than a bare Row, because that is what gives the row a D-pad stop and
- * a focus ring; the captions under each row say what the options mean.
- */
-@Composable
-private fun SettingsChoice(
-    label: String,
-    value: String,
-    onClick: () -> Unit,
-) {
-    Button(onClick = onClick) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(text = label, style = MaterialTheme.typography.titleMedium)
-            Text(text = value, style = MaterialTheme.typography.bodyLarge)
-        }
-    }
-}
-
-/**
- * The gateway URL override field.
- *
- * A stock-keyboard text entry for a remote: SELECT raises the keyboard instead of walking focus
- * away, and up/down is handed to the focus manager so a single-line field can never trap the D-pad
- * in itself (the field would otherwise spend the vertical keys on cursor moves it cannot make).
- * Nothing here logs the value.
- */
-@Composable
-private fun GatewayUrlField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    isError: Boolean = false,
-    modifier: Modifier = Modifier,
-) {
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-    var focused by remember { mutableStateOf(false) }
-    val shape = MaterialTheme.shapes.small
-    val borderColor = when {
-        focused -> MaterialTheme.colorScheme.primary
-        isError -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.border
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .onFocusChanged { focused = it.hasFocus }
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key) {
-                    Key.DirectionDown -> {
-                        focusManager.moveFocus(FocusDirection.Down)
-                        true
-                    }
-
-                    Key.DirectionUp -> {
-                        focusManager.moveFocus(FocusDirection.Up)
-                        true
-                    }
-
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                        keyboardController?.show()
-                        true
-                    }
-
-                    else -> false
-                }
-            }
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant, shape)
-            .border(
-                width = 1.dp,
-                color = borderColor,
-                shape = shape,
-            )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.fillMaxWidth(),
-            decorationBox = { innerTextField ->
-                Box {
-                    if (value.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.livetv_settings_manual_url_hint),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    innerTextField()
-                }
-            },
-        )
-    }
-}
-
-/** One label/value pair in the ten-foot settings list. */
-@Composable
-private fun SettingsLine(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text = label, style = MaterialTheme.typography.titleMedium)
-        Text(text = value, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-@Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.primary,
-    )
-}
-
-@Composable
-private fun HelpText(
-    text: String,
-    maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip,
-) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = maxLines,
-        overflow = overflow,
-    )
-}
-
 @Composable
 private fun ConnectionStatusBlock(
     availability: LiveTvAvailability,
     isChecking: Boolean,
 ) {
     if (isChecking) {
-        SettingsLine(
+        LiveTvSettingsInfoRow(
             label = stringResource(R.string.livetv_settings_connection_status_label),
             value = stringResource(R.string.livetv_settings_connection_status_checking),
         )
@@ -466,7 +1104,7 @@ private fun ConnectionStatusBlock(
     }
     when (availability) {
         is LiveTvAvailability.Enabled -> {
-            SettingsLine(
+            LiveTvSettingsInfoRow(
                 label = stringResource(R.string.livetv_settings_connection_status_label),
                 value = stringResource(R.string.livetv_settings_connection_status_connected),
             )
@@ -474,7 +1112,7 @@ private fun ConnectionStatusBlock(
                 safeDisplayGatewayAddress(availability.gatewayBaseUrl)
             }
             if (safeAddress != null) {
-                HelpText(
+                LiveTvSettingsFooterText(
                     text = safeAddress,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -483,11 +1121,11 @@ private fun ConnectionStatusBlock(
         }
 
         LiveTvAvailability.NotEnabled -> {
-            SettingsLine(
+            LiveTvSettingsInfoRow(
                 label = stringResource(R.string.livetv_settings_connection_status_label),
                 value = stringResource(R.string.livetv_status_not_enabled),
             )
-            HelpText(
+            LiveTvSettingsFooterText(
                 text = stringResource(R.string.livetv_settings_connection_status_not_enabled),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -495,11 +1133,11 @@ private fun ConnectionStatusBlock(
         }
 
         LiveTvAvailability.NoGateway -> {
-            SettingsLine(
+            LiveTvSettingsInfoRow(
                 label = stringResource(R.string.livetv_settings_connection_status_label),
                 value = stringResource(R.string.livetv_settings_connection_status_no_gateway),
             )
-            HelpText(
+            LiveTvSettingsFooterText(
                 text = stringResource(R.string.livetv_settings_connection_status_no_gateway_help),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -507,11 +1145,11 @@ private fun ConnectionStatusBlock(
         }
 
         LiveTvAvailability.Unknown -> {
-            SettingsLine(
+            LiveTvSettingsInfoRow(
                 label = stringResource(R.string.livetv_settings_connection_status_label),
                 value = stringResource(R.string.livetv_settings_connection_status_unknown),
             )
-            HelpText(
+            LiveTvSettingsFooterText(
                 text = stringResource(R.string.livetv_settings_connection_status_unknown_help),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
