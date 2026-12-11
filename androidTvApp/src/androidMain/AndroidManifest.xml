@@ -60,7 +60,7 @@
         android:largeHeap="true"
         android:supportsRtl="false"
         android:theme="@style/Theme.SiloTv"
-        android:usesCleartextTraffic="true">
+        android:networkSecurityConfig="@xml/network_security_config">
 
         <!-- singleTask: warm launcher clicks (Watch Next tiles, pairing links)
              re-deliver their Uri to the live Activity via onNewIntent instead

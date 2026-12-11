@@ -1,7 +1,8 @@
 name: Release
 
 # Makes a tester build of the phone and TV apps: tags the commit
-# vX.Y.Z-beta.B, uploads both App Bundles to the Google Play beta track, and
+# vX.Y.Z-beta.B, uploads both App Bundles to the selected Google Play track
+# (alpha = Closed Testing by default, or beta / internal), and
 # publishes the APKs on a GitHub prerelease with notes on what changed since
 # the last build. promote.yml turns a tester build into a store release.
 # See docs/releasing.md.
@@ -22,6 +23,15 @@ on:
         description: "Optional: use this version (for example 1.2.0) instead of bump."
         required: false
         type: string
+      play_track:
+        description: "Google Play track: alpha = Closed Testing, beta = Open Testing, internal = Internal Testing."
+        required: true
+        type: choice
+        default: alpha
+        options:
+          - alpha
+          - beta
+          - internal
       whats_new:
         description: "Optional: Play Store 'What's new' text (max 500 chars). Defaults to PR-title-based notes."
         required: false
@@ -156,7 +166,7 @@ jobs:
         run: gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${TAG}" -f sha="${GITHUB_SHA}" --silent
 
   play:
-    name: Upload to Google Play beta
+    name: Upload to Google Play ${{ inputs.play_track || 'alpha' }}
     needs: prepare
     runs-on: ubuntu-latest
     environment: play-release
@@ -233,6 +243,17 @@ jobs:
             -PsiloReleaseChannel=release \
             --max-workers=2
 
+      # Archive the R8 mappings so beta crash traces can be deobfuscated.
+      # Kept out of the apks artifact, which the publish job downloads as-is.
+      - name: Upload mapping files
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: r8-mapping-play
+          path: |
+            androidApp/build/outputs/mapping/release/mapping.txt
+            androidTvApp/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
+
       - name: Write Play release notes
         env:
           PLAY_NOTES: ${{ needs.prepare.outputs.play_notes }}
@@ -242,10 +263,10 @@ jobs:
           printf '%s\n' "${PLAY_NOTES}" > "${notes_dir}/default.txt"
           cat "${notes_dir}/default.txt"
 
-      - name: Upload to the beta track
+      - name: Upload to the ${{ inputs.play_track || 'alpha' }} track
         run: bundle exec fastlane android upload
         env:
-          PLAY_TRACK: beta
+          PLAY_TRACK: ${{ inputs.play_track || 'alpha' }}
           PLAY_RELEASE_NAME: ${{ env.VERSION }} (${{ env.BUILD }})
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
 
@@ -316,6 +337,18 @@ jobs:
           path: apks/*.apk
           if-no-files-found: error
 
+      # Archive the R8 mappings so sideload crash traces can be deobfuscated.
+      # Separate from the apks artifact so the publish job's download stays
+      # APK-only.
+      - name: Upload mapping files
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: r8-mapping-apks
+          path: |
+            androidApp/build/outputs/mapping/release/mapping.txt
+            androidTvApp/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
+
   publish:
     name: Publish the GitHub prerelease
     needs: [prepare, play, apks]
@@ -355,7 +388,7 @@ jobs:
             exit 0
           fi
           {
-            echo "Tester build ${VERSION} (${BUILD}), also on the Google Play beta track."
+            echo "Tester build ${VERSION} (${BUILD}), also on the Google Play ${{ inputs.play_track || 'alpha' }} track."
             echo
             gh api "repos/${GH_REPO}/releases/generate-notes" \
               -f tag_name="${TAG}" ${PREVIOUS_TAG:+-f previous_tag_name="${PREVIOUS_TAG}"} --jq .body

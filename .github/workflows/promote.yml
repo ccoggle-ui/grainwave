@@ -1,7 +1,8 @@
 name: Promote
 
 # Turns a tester build into a store release without rebuilding it: copies the
-# build from the Google Play beta track to production as a draft, and drafts
+# build from the selected Google Play test track (alpha = Closed Testing by
+# default, or beta / internal) to production as a draft, and drafts
 # the GitHub release vX.Y.Z on the same commit with the same APKs. A
 # maintainer then sends the Play draft for review, and publishes the GitHub
 # release once Play approves it.
@@ -14,6 +15,15 @@ on:
         description: "Tester build to release, for example v1.1.0-beta.22"
         required: true
         type: string
+      from_track:
+        description: "Google Play track to promote from: alpha = Closed Testing, beta = Open Testing, internal = Internal Testing."
+        required: true
+        type: choice
+        default: alpha
+        options:
+          - alpha
+          - beta
+          - internal
 
 # Shares release.yml's group: both open Play edits.
 concurrency:
@@ -66,14 +76,11 @@ jobs:
             echo "::error::${BETA_TAG} has no published tester build on GitHub."
             exit 1
           fi
-          # Play's beta track holds only the newest tester build, so only that
-          # one can be promoted.
-          newest="$(gh release list --limit 100 --json tagName,isPrerelease \
-            --jq '[.[] | select(.isPrerelease and (.tagName | test("-beta[.][0-9]+$")))][0].tagName')"
-          if [[ "${newest}" != "${BETA_TAG}" ]]; then
-            echo "::error::Play's beta track now holds ${newest}, not ${BETA_TAG}. Promote ${newest}, or make a new tester build of the commit you want."
-            exit 1
-          fi
+          # The prerelease check above verifies BETA_TAG exists as a valid
+          # GitHub prerelease. Fastlane's Play API lookup on PLAY_FROM_TRACK
+          # validates that this exact version_code is on the selected track,
+          # so a newer tester build on another track (alpha/beta/internal)
+          # does not block promoting this one.
           if gh release view "${release_tag}" > /dev/null 2>&1; then
             echo "::error::${release_tag} already exists (possibly as a draft). Delete the draft to promote again."
             exit 1
@@ -81,7 +88,7 @@ jobs:
           commit="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${BETA_TAG}" --jq .sha)"
           echo "commit=${commit}" >> "${GITHUB_OUTPUT}"
           # Notes cover everything since the last store release.
-          previous_release="$(gh release view --json tagName --jq .tagName)"
+          previous_release="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
           echo "previous_release=${previous_release}" >> "${GITHUB_OUTPUT}"
 
       - name: Write release notes
@@ -92,7 +99,7 @@ jobs:
         run: |
           gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
             -f tag_name="${RELEASE_TAG}" -f target_commitish="${COMMIT}" \
-            -f previous_tag_name="${PREVIOUS_RELEASE}" --jq .body > notes.md
+            ${PREVIOUS_RELEASE:+-f previous_tag_name="${PREVIOUS_RELEASE}"} --jq .body > notes.md
           notes_dir=fastlane/metadata/android/en-US/changelogs
           mkdir -p "${notes_dir}"
           python3 scripts/release-version.py store-notes 500 < notes.md > "${notes_dir}/default.txt"
@@ -101,7 +108,8 @@ jobs:
       - name: Copy the build to Play production as a draft
         run: bundle exec fastlane android promote
         env:
-          PLAY_TRACK: beta
+          PLAY_TRACK: ${{ inputs.from_track || 'alpha' }}
+          PLAY_FROM_TRACK: ${{ inputs.from_track || 'alpha' }}
           PLAY_PROMOTE_TO: production
           PLAY_VERSION_CODE: ${{ steps.build.outputs.phone_version_code }}
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}

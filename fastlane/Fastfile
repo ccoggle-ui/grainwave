@@ -39,6 +39,16 @@ def required_env(name)
   value
 end
 
+# First non-empty env var wins, so promote can use PLAY_FROM_TRACK while
+# staying compatible with workflows that only set PLAY_TRACK.
+def play_track_env(*names)
+  names.each do |name|
+    value = ENV[name].to_s.strip
+    return value unless value.empty?
+  end
+  UI.user_error!("#{names.join(' or ')} must be set.")
+end
+
 def require_changelog!
   UI.user_error!("Play release notes not found at #{CHANGELOG}.") unless File.file?(CHANGELOG)
 end
@@ -75,7 +85,7 @@ platform :android do
     upload_to_play_store(
       package_name: PACKAGE_NAME,
       json_key_data: play_json_key_data,
-      track: required_env("PLAY_TRACK"),
+      track: play_track_env("PLAY_FROM_TRACK", "PLAY_TRACK"),
       track_promote_to: required_env("PLAY_PROMOTE_TO"),
       # A maintainer reviews the draft in Play Console and sends it for review.
       track_promote_release_status: "draft",

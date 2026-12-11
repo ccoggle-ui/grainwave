@@ -34,6 +34,10 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
+    <!-- Silo shows no ads; defensively strip AD_ID if a library declares it. -->
+    <uses-permission
+        android:name="com.google.android.gms.permission.AD_ID"
+        tools:node="remove" />
 
     <!-- GRAINWAVE-SEAM: exclude direct-source credentials from backup -->
     <application
@@ -46,7 +50,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Silo"
         android:enableOnBackInvokedCallback="true"
-        android:usesCleartextTraffic="true">
+        android:networkSecurityConfig="@xml/network_security_config">
         <!-- Google Cast (Chromecast) options provider — phone app only. The Cast
              framework reads this to configure the default media receiver. This
              is DISTINCT from the NSD/mDNS SiloCast device-remote. -->

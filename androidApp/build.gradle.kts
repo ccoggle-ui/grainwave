@@ -271,6 +271,11 @@ android {
             // install must be smoke-tested on device before shipping.
             isMinifyEnabled = true
             isShrinkResources = true
+            // Keep the native symbol table so release crash traces from
+            // sideload/beta builds can be symbolicated.
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 rootProject.file("proguard-rules.pro"),

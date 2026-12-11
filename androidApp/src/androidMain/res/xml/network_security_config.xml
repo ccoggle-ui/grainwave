@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Allow HTTP for user-configured self-hosted LAN Silo servers and Live TV sources. -->
+    <base-config cleartextTrafficPermitted="true" />
+    <!-- Require HTTPS for first-party domains and hosted diagnostics. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">beaconops.io</domain>
+        <domain includeSubdomains="false">diagnostics.siloserver.org</domain>
+    </domain-config>
+</network-security-config>
