@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.grainwave.livetv.repository
+
+import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.guide.GuideChannelSource
+import app.grainwave.livetv.player.LivePerf
+import app.grainwave.livetv.source.SourceId
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+
+/**
+ * Routes the guide catalog to the gateway repository or to the active local source's repository,
+ * by [LiveTvPreferences.activeSourceId].
+ *
+ * The gateway delegate is the gateway [ChannelRepository] instance; local delegates come from
+ * [localFactory] and are cached per source id, so switching sources reuses one repository (and
+ * its foreground-refresh trigger) per source. The gateway's error mapping applies only on the
+ * gateway path: once a local source is active, its state never surfaces gateway errors.
+ *
+ * Cold open: [state] first emits the already-loaded preferences snapshot
+ * ([LiveTvPreferences.currentActiveSourceIdIfLoaded]) without suspending, so collection can
+ * construct the active delegate — and start its first-page warm-up — during the composition that
+ * creates it instead of after a DataStore round trip on the collecting thread. The live
+ * [LiveTvPreferences.activeSourceId] flow follows immediately, de-duplicated, so a snapshot a
+ * later emission supersedes still switches delegates. When [scope] is supplied it additionally
+ * resolves the active delegate up front on that (IO) scope, off the collector thread entirely.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class CompositeChannelSource(
+    private val gateway: GuideChannelSource,
+    private val preferences: LiveTvPreferences,
+    scope: CoroutineScope? = null,
+    private val localFactory: (SourceId) -> GuideChannelSource,
+) : GuideChannelSource {
+
+    private val locals = ConcurrentHashMap<String, GuideChannelSource>()
+
+    init {
+        scope?.launch {
+            delegateFor(preferences.activeSourceId.first())
+            LivePerf.mark("guide_active_source")
+        }
+    }
+
+    /** Catalog of whichever source is active; switches as the active-source preference changes. */
+    override val state: Flow<ChannelsState> =
+        flow {
+            preferences.currentActiveSourceIdIfLoaded?.let { emit(it) }
+            emitAll(preferences.activeSourceId)
+        }.distinctUntilChanged().flatMapLatest { activeSourceId -> delegateFor(activeSourceId).state }
+
+    /** Replaces the active source's favorites through its own repository. */
+    override suspend fun setFavorites(channelIds: List<String>): Boolean =
+        delegateFor(preferences.activeSourceId.first()).setFavorites(channelIds)
+
+    /** Revalidates the active source's catalog through its own repository. */
+    override suspend fun refresh(): ChannelsRefreshResult =
+        delegateFor(preferences.activeSourceId.first()).refresh()
+
+    /** Releases the active source's deferred full-catalog load (local sources only). */
+    override suspend fun onGuideFirstPaint() {
+        delegateFor(preferences.activeSourceId.first()).onGuideFirstPaint()
+    }
+
+    private fun delegateFor(activeSourceId: String): GuideChannelSource =
+        if (activeSourceId == SourceId.GATEWAY.value) {
+            gateway
+        } else {
+            locals.computeIfAbsent(activeSourceId) { id -> localFactory(SourceId(id)) }
+        }
+}

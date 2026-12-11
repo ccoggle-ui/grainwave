@@ -23,11 +23,13 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import java.io.IOException
+import kotlin.comparisons.nullsLast
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -465,6 +467,41 @@ private class FakeLiveCacheDao : LiveCacheDao {
     override suspend fun getFavorites(scope: String): List<LiveFavoriteEntity> = favoritesFlow.value.filter { it.scope == scope }.sortedBy { it.position }
 
     override suspend fun getChannelOrder(scope: String): List<LiveChannelOrderEntity> = orderFlow.value.filter { it.scope == scope }.sortedBy { it.position }
+
+    override fun observeHasEnabledLocalSource(): Flow<Boolean> = flowOf(false)
+
+    override suspend fun getSource(sourceId: String): LiveSourceEntity? = null
+
+    override suspend fun getChannel(scope: String, channelId: String): LiveChannelEntity? =
+        channelsFlow.value.firstOrNull { it.scope == scope && it.channelId == channelId }
+
+    override suspend fun getNumberedFirstChannels(scope: String, limit: Int): List<LiveChannelEntity> =
+        channelsFlow.value.filter { it.scope == scope && it.number != null }
+            .sortedWith(
+                compareBy(nullsLast<Double>()) { channel: LiveChannelEntity -> channel.number }
+                    .thenBy { it.sortIndex }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
+            ).take(limit)
+
+    override suspend fun getUnnumberedFirstChannels(scope: String, limit: Int): List<LiveChannelEntity> =
+        channelsFlow.value.filter { it.scope == scope && it.number == null }
+            .sortedWith(
+                compareBy<LiveChannelEntity> { it.sortIndex }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
+            ).take(limit)
+
+    override suspend fun getChannelsByIds(scope: String, channelIds: List<String>): List<LiveChannelEntity> {
+        val wanted = channelIds.toSet()
+        return channelsFlow.value.filter { it.scope == scope && it.channelId in wanted }
+    }
+
+    override suspend fun getGroupChannelCounts(scope: String): List<LiveGroupChannelCount> =
+        channelsFlow.value.filter { it.scope == scope }
+            .groupBy { it.groupId }
+            .map { (groupId, rows) -> LiveGroupChannelCount(groupId = groupId, channelCount = rows.size) }
+
+    override suspend fun getChannelCount(scope: String): Int =
+        channelsFlow.value.count { it.scope == scope }
 
     override suspend fun upsertMeta(meta: LiveCacheMeta) {
         metaFlow.value = meta

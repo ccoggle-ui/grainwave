@@ -21,6 +21,12 @@ data class LiveCacheSnapshot(
     val channelOrder: List<LiveChannelOrderEntity> = emptyList(),
 )
 
+/** Per-group channel totals for one scope, from a `GROUP BY groupId` count. */
+data class LiveGroupChannelCount(
+    val groupId: Int,
+    val channelCount: Int,
+)
+
 /**
  * Room access for the Live TV channel cache.
  *
@@ -165,4 +171,100 @@ interface LiveCacheDao {
         deleteFavorites(scope)
         deleteChannelOrder(scope)
     }
+
+    /** True while at least one enabled non-gateway source row exists in `livetv_sources`. */
+    @Query("SELECT COUNT(*) > 0 FROM livetv_sources WHERE enabled = 1 AND kind != 'GATEWAY'")
+    fun observeHasEnabledLocalSource(): Flow<Boolean>
+
+    /** The `livetv_sources` row for [sourceId], or null when no such source exists. */
+    @Query("SELECT * FROM livetv_sources WHERE sourceId = :sourceId")
+    suspend fun getSource(sourceId: String): LiveSourceEntity?
+
+    /**
+     * The cached channel row for ([scope], [channelId]), or null when no such row exists.
+     * `(scope, channelId)` is the primary key, so this is a point lookup — callers on the
+     * playback/tune path must use it instead of loading the whole catalog via [getChannels].
+     */
+    @Query("SELECT * FROM livetv_channels WHERE scope = :scope AND channelId = :channelId")
+    suspend fun getChannel(
+        scope: String,
+        channelId: String,
+    ): LiveChannelEntity?
+
+    /**
+     * Numbered rows of [scope] in display order (`number`, then file order `sortIndex`, then
+     * name case-insensitively), bounded by [limit]. See [getFirstChannels] for why the
+     * first page is split into numbered and unnumbered reads.
+     */
+    @Query(
+        "SELECT * FROM livetv_channels WHERE scope = :scope AND number IS NOT NULL " +
+            "ORDER BY number ASC, sortIndex ASC, name COLLATE NOCASE ASC LIMIT :limit",
+    )
+    suspend fun getNumberedFirstChannels(
+        scope: String,
+        limit: Int,
+    ): List<LiveChannelEntity>
+
+    /**
+     * Unnumbered rows of [scope] in display order (`sortIndex`, then name case-insensitively),
+     * bounded by [limit]. See [getFirstChannels] for why the first page is split into numbered
+     * and unnumbered reads.
+     */
+    @Query(
+        "SELECT * FROM livetv_channels WHERE scope = :scope AND number IS NULL " +
+            "ORDER BY sortIndex ASC, name COLLATE NOCASE ASC LIMIT :limit",
+    )
+    suspend fun getUnnumberedFirstChannels(
+        scope: String,
+        limit: Int,
+    ): List<LiveChannelEntity>
+
+    /**
+     * The first [limit] channels of [scope] in display order (numbered channels first by number,
+     * duplicate numbers by file order, then name case-insensitively, unnumbered last), for a
+     * bounded first paint over a large catalog. This mirrors the local catalog ordering
+     * (`LocalChannelRepository.LOCAL_ORDER`); the name tiebreak only matters when number and
+     * file order both tie, and SQLite folds case for ASCII only.
+     *
+     * One ordered query cannot express unnumbered-last on every supported device: the
+     * nulls-last spelling needs SQLite 3.30+ (Android 7-10 with `minSdk` 24 ship older
+     * SQLite and throw a syntax error), and the older `(number IS NULL) ASC, number ASC`
+     * expression form cannot be served by the plain Room index
+     * `(scope, number, sortIndex, name)` on `LiveChannelEntity` — the planner could only use
+     * it for the `scope` filter and still sorted the whole scope. So the read is two indexed
+     * queries combined here: [getNumberedFirstChannels], then [getUnnumberedFirstChannels]
+     * for the remainder only when the numbered rows underfill [limit]. Room index columns
+     * cannot carry a per-column `COLLATE NOCASE`, so each sub-query's plan is
+     * `SEARCH ... USING INDEX index_livetv_channels_scope_number_sortIndex_name` plus a
+     * temp B-tree for the last ORDER BY term only (the NOCASE name tiebreak within equal
+     * `(number, sortIndex)` groups, or equal `sortIndex` unnumbered rows) instead of a
+     * full-scope sort. A negative [limit] keeps the old SQLite meaning (no limit).
+     */
+    @Transaction
+    suspend fun getFirstChannels(
+        scope: String,
+        limit: Int,
+    ): List<LiveChannelEntity> {
+        val numbered = getNumberedFirstChannels(scope, limit)
+        if (limit >= 0 && numbered.size >= limit) {
+            return numbered
+        }
+        val remaining = if (limit < 0) limit else limit - numbered.size
+        return numbered + getUnnumberedFirstChannels(scope, remaining)
+    }
+
+    /** The cached channel rows of [scope] with one of [channelIds], in no particular order. */
+    @Query("SELECT * FROM livetv_channels WHERE scope = :scope AND channelId IN (:channelIds)")
+    suspend fun getChannelsByIds(
+        scope: String,
+        channelIds: List<String>,
+    ): List<LiveChannelEntity>
+
+    /** Per-group channel totals of [scope]; groups without channels are absent. */
+    @Query("SELECT groupId AS groupId, COUNT(*) AS channelCount FROM livetv_channels WHERE scope = :scope GROUP BY groupId")
+    suspend fun getGroupChannelCounts(scope: String): List<LiveGroupChannelCount>
+
+    /** The number of cached channel rows of [scope]. */
+    @Query("SELECT COUNT(*) FROM livetv_channels WHERE scope = :scope")
+    suspend fun getChannelCount(scope: String): Int
 }

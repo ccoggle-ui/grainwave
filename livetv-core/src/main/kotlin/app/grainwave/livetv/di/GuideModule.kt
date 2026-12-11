@@ -5,11 +5,21 @@ package app.grainwave.livetv.di
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.GuideResponse
 import app.grainwave.livetv.api.LiveTvApi
+import app.grainwave.livetv.data.LiveTvDatabase
+import app.grainwave.livetv.guide.CompositeGuideWindowFetcher
 import app.grainwave.livetv.guide.GuideWindowCache
 import app.grainwave.livetv.guide.GuideWindowFetcher
 import app.grainwave.livetv.guide.GuideWindowLoader
+import app.grainwave.livetv.guide.LocalGuideLoader
+import app.grainwave.livetv.guide.LocalGuideWindowFetcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.Module
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
+
+private val LIVETV_GUIDE_SCOPE = named("livetv_guide_scope")
 
 /**
  * Koin definitions for the guide window layer: the TTL'd window cache and its loader.
@@ -18,15 +28,41 @@ import org.koin.dsl.module
  * ([GuideWindowFetcher]); the TV and phone guide ViewModels depend on [GuideWindowCache] and
  * [GuideWindowLoader] only. Both are `single`: the cache is the whole point (12 windows shared by
  * prefetch, focus and the grid), and the loader holds the per-window load mutexes.
+ *
+ * The loader's fetcher is the composite: positive channel ids keep going to the gateway
+ * ([LiveTvGuideWindowFetcher], unchanged), negative local ids are served from Room for the
+ * active source, and the composite drops the cache and the last channel when the active source
+ * or a programme stamp changes.
  */
 val guideModule: Module =
     module {
         single { GuideWindowCache() }
 
+        single(LIVETV_GUIDE_SCOPE) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO + liveTvScopeFailureHandler("guide"))
+        }
+
+        single {
+            LocalGuideLoader(
+                localIdDao = get<LiveTvDatabase>().localChannelIdDao(),
+                programmeDao = get<LiveTvDatabase>().programmeDao(),
+            )
+        }
+
+        single { LocalGuideWindowFetcher(loader = get(), preferences = get()) }
+
         single {
             GuideWindowLoader(
                 cache = get(),
-                fetcher = LiveTvGuideWindowFetcher(api = get()),
+                fetcher =
+                    CompositeGuideWindowFetcher(
+                        gatewayFetcher = LiveTvGuideWindowFetcher(api = get()),
+                        localFetcher = get(),
+                        cache = get(),
+                        lastChannelTracker = get(),
+                        preferences = get(),
+                        scope = get(LIVETV_GUIDE_SCOPE),
+                    ),
             )
         }
     }

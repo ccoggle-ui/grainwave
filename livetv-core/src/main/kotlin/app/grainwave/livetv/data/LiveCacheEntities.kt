@@ -2,7 +2,9 @@
 // Ported from JellyLive (owner-authored, relicensed by the author).
 package app.grainwave.livetv.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import kotlin.math.floor
 
 /**
@@ -15,6 +17,18 @@ import kotlin.math.floor
 @Entity(
     tableName = "livetv_channels",
     primaryKeys = ["scope", "channelId"],
+    // First-page guide order is numbered rows by `number ASC, sortIndex ASC, name COLLATE
+    // NOCASE ASC`, then unnumbered rows by `sortIndex ASC, name COLLATE NOCASE ASC`, within
+    // one scope (see `LiveCacheDao.getFirstChannels`): the plain composite below is what
+    // SQLite can actually use for those reads, since Room index columns cannot carry
+    // expressions or a per-column collation. `name` remains the last, NOCASE-compared term,
+    // so the planner keeps only a last-term sorter for (number, sortIndex) ties — see the
+    // v3 migration note on `LiveTvDatabase`. The second index serves the per-scope group
+    // reads (group counts / group-filtered rows keyed by (scope, groupId)).
+    indices = [
+        Index(value = ["scope", "number", "sortIndex", "name"]),
+        Index(value = ["scope", "groupId"]),
+    ],
 )
 data class LiveChannelEntity(
     val scope: String,
@@ -25,7 +39,16 @@ data class LiveChannelEntity(
     val tvgId: String? = null,
     val groupId: Int,
     val logoUrl: String? = null,
+    // Direct-source identity/playback ref (v2); gateway rows keep ""/null.
+    @ColumnInfo(defaultValue = "")
+    val externalId: String = "",
+    val streamRef: String? = null,
 ) {
+    override fun toString(): String =
+        "LiveChannelEntity(scope=$scope, channelId=$channelId, sortIndex=$sortIndex, " +
+            "number=$number, name=$name, tvgId=$tvgId, groupId=$groupId, logoUrl=$logoUrl, " +
+            "externalId=$externalId, streamRef=${streamRef?.let { "***" }})"
+
     /** The channel number as a guide prints it (`7`, `7.5`), or an empty string when absent. */
     val displayNumber: String
         get() {

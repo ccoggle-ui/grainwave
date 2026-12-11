@@ -1,0 +1,339 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.grainwave.livetv.source
+
+import java.io.BufferedReader
+import java.io.InputStream
+import java.io.InputStreamReader
+import java.io.Reader
+import java.security.MessageDigest
+import java.util.Locale
+
+/**
+ * Shared statistics for the streaming parsers (M3U here, XMLTV in a sibling
+ * parser). The XMLTV-only fields default to disabled/zero in M3U parsing.
+ *
+ * [bytesRead] is the number of bytes pulled from the underlying stream by the
+ * counting wrapper, which includes the reader's read-ahead buffer.
+ */
+data class ParseStats(
+    val emitted: Int = 0,
+    val skippedMalformed: Int = 0,
+    val truncated: Boolean = false,
+    val bytesRead: Long = 0,
+    val xxeRejected: Boolean = false,
+    val skippedBadTimestamp: Int = 0,
+)
+
+/**
+ * Streaming M3U playlist parser with hard byte/channel caps.
+ *
+ * Reads line-by-line, never buffers the whole input, and emits each channel in
+ * file order through the callback. Each line is capped at [MAX_LINE_CHARS]
+ * while it is read (never materialised whole first): an over-long line stops
+ * the parse with `ParseStats.truncated`, the same typed failure as the byte
+ * and channel caps. The stream URL is stored only in
+ * [ParsedChannel.streamRef]: it is never logged and never part of identity.
+ * Identity is URL-free: `externalId` is the first 32 hex chars of
+ * SHA-256(`"<orderIndex>\n<normalizedName>\n<tvgIdOrEmpty>"`), so duplicate
+ * `tvg-id` values (HD/SD/backup entries) stay distinct via `orderIndex`.
+ *
+ * The caller owns [InputStream] and is responsible for closing it.
+ */
+object M3uParser {
+    const val MAX_PLAYLIST_BYTES: Long = 50_000_000L
+    const val MAX_CHANNELS: Int = 25_000
+    const val MAX_FIELD_CHARS: Int = 256
+    const val MAX_LINE_CHARS: Int = 64 * 1024
+
+    private val WHITESPACE_RUN = Regex("\\s+")
+    private val ATTR_REGEX = Regex("""([A-Za-z0-9_-]+)=("[^"]*"|\S+)""")
+    private const val HEX_DIGITS = "0123456789abcdef"
+
+    private class PendingEntry(
+        val name: String,
+        val tvgId: String?,
+        val groupTitle: String,
+        val logoUrl: String?,
+        val headers: MutableMap<String, String> = mutableMapOf(),
+    )
+
+    private class CompletedEntry(
+        val entry: PendingEntry,
+        val streamRef: String,
+    )
+
+    private class CountingInputStream(private val delegate: InputStream) : InputStream() {
+        var count: Long = 0
+            private set
+
+        override fun read(): Int {
+            val result = delegate.read()
+            if (result >= 0) count++
+            return result
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            val result = delegate.read(buffer, offset, length)
+            if (result > 0) count += result
+            return result
+        }
+
+        override fun skip(n: Long): Long {
+            val result = delegate.skip(n)
+            if (result > 0) count += result
+            return result
+        }
+
+        override fun available(): Int = delegate.available()
+
+        override fun close() = delegate.close()
+    }
+
+    private sealed interface BoundedLine {
+        data class Text(val value: String) : BoundedLine
+        object EndOfStream : BoundedLine
+        object TooLong : BoundedLine
+    }
+
+    /**
+     * Line reader that stops accumulating at [maxChars] instead of
+     * materialising a whole (possibly endless) line like `readLine()` would.
+     * Line terminators match `readLine()`: `\n`, `\r`, and `\r\n`.
+     */
+    private class BoundedLineReader(
+        private val reader: Reader,
+        private val maxChars: Int,
+    ) {
+        private var pendingChar = NO_PENDING_CHAR
+
+        fun readLine(): BoundedLine {
+            val builder = StringBuilder(minOf(maxChars, INITIAL_CAPACITY))
+            while (true) {
+                val next = nextChar()
+                if (next < 0) {
+                    return if (builder.isEmpty()) BoundedLine.EndOfStream else BoundedLine.Text(builder.toString())
+                }
+                when (next.toChar()) {
+                    '\n' -> return BoundedLine.Text(builder.toString())
+                    '\r' -> {
+                        val following = nextChar()
+                        if (following != '\n'.code) pendingChar = following
+                        return BoundedLine.Text(builder.toString())
+                    }
+                    else -> {
+                        if (builder.length >= maxChars) return BoundedLine.TooLong
+                        builder.append(next.toChar())
+                    }
+                }
+            }
+        }
+
+        private fun nextChar(): Int {
+            val pending = pendingChar
+            if (pending != NO_PENDING_CHAR) {
+                pendingChar = NO_PENDING_CHAR
+                return pending
+            }
+            return reader.read()
+        }
+
+        private companion object {
+            const val NO_PENDING_CHAR = -2
+            const val INITIAL_CAPACITY = 8192
+        }
+    }
+
+    suspend fun parse(input: InputStream, onChannel: suspend (ParsedChannel) -> Unit): ParseStats {
+        val counting = CountingInputStream(input)
+        val reader = BoundedLineReader(
+            BufferedReader(InputStreamReader(counting, Charsets.UTF_8)),
+            MAX_LINE_CHARS,
+        )
+
+        var emitted = 0
+        var skippedMalformed = 0
+        var truncated = false
+        var pending: PendingEntry? = null
+        var completed: CompletedEntry? = null
+        var fallbackGroup: String? = null
+
+        // Emission is deferred by one entry so an #EXTVLCOPT line placed after
+        // the URL line still attaches to that entry (the usual placement,
+        // between #EXTINF and the URL, attaches to the pending entry).
+        suspend fun flushCompleted(): Boolean {
+            val done = completed ?: return true
+            if (emitted >= MAX_CHANNELS) {
+                truncated = true
+                completed = null
+                return false
+            }
+            completed = null
+            val channel = ParsedChannel(
+                externalId = externalId(emitted, done.entry.name, done.entry.tvgId),
+                name = done.entry.name,
+                tvgId = done.entry.tvgId,
+                groupTitle = done.entry.groupTitle,
+                logoUrl = done.entry.logoUrl,
+                streamRef = done.streamRef,
+                number = null,
+                headers = done.entry.headers.toMap(),
+            )
+            emitted++
+            onChannel(channel)
+            return true
+        }
+
+        var firstLine = true
+        var reachedEof = false
+        while (true) {
+            val boundedLine = reader.readLine()
+            if (boundedLine == BoundedLine.EndOfStream) {
+                reachedEof = true
+                break
+            }
+            if (boundedLine == BoundedLine.TooLong) {
+                truncated = true
+                break
+            }
+            val rawLine = (boundedLine as BoundedLine.Text).value
+            if (counting.count > MAX_PLAYLIST_BYTES) {
+                truncated = true
+                break
+            }
+            val line = if (firstLine) {
+                firstLine = false
+                rawLine.removePrefix("\uFEFF")
+            } else {
+                rawLine
+            }
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) continue
+
+            if (!trimmed.startsWith("#")) {
+                val pendingEntry = pending
+                if (pendingEntry == null) {
+                    skippedMalformed++
+                } else {
+                    completed = CompletedEntry(pendingEntry, trimmed)
+                    pending = null
+                }
+                continue
+            }
+
+            when {
+                trimmed.startsWith("#EXTM3U") -> Unit
+                trimmed.startsWith("#EXTINF:") -> {
+                    if (!flushCompleted()) break
+                    if (pending != null) {
+                        skippedMalformed++
+                        pending = null
+                    }
+                    val parsed = parseExtinf(trimmed, fallbackGroup)
+                    if (parsed == null) {
+                        skippedMalformed++
+                    } else {
+                        pending = parsed
+                    }
+                }
+                trimmed.startsWith("#EXTINF") -> skippedMalformed++
+                trimmed.startsWith("#EXTGRP:") -> {
+                    val title = trimmed.substringAfter(':').trim()
+                    val clampedTitle = title.take(MAX_FIELD_CHARS)
+                    fallbackGroup = if (clampedTitle.isEmpty()) null else clampedTitle
+                }
+                trimmed.startsWith("#EXTGRP") -> skippedMalformed++
+                trimmed.startsWith("#EXTVLCOPT:") -> {
+                    applyVlcOption(trimmed, pending?.headers ?: completed?.entry?.headers)
+                }
+                trimmed.startsWith("#EXTVLCOPT") -> Unit
+                else -> skippedMalformed++
+            }
+        }
+
+        if (reachedEof && !truncated && pending != null) {
+            skippedMalformed++
+            pending = null
+        }
+        flushCompleted()
+
+        return ParseStats(
+            emitted = emitted,
+            skippedMalformed = skippedMalformed,
+            truncated = truncated,
+            bytesRead = counting.count,
+        )
+    }
+
+    private fun parseExtinf(line: String, fallbackGroup: String?): PendingEntry? {
+        val rest = line.substringAfter("#EXTINF:")
+        var inQuotes = false
+        var commaIndex = -1
+        for (index in rest.indices) {
+            val char = rest[index]
+            if (char == '"') {
+                inQuotes = !inQuotes
+            } else if (char == ',' && !inQuotes) {
+                commaIndex = index
+                break
+            }
+        }
+        if (commaIndex < 0) return null
+
+        val attrs = mutableMapOf<String, String>()
+        for (match in ATTR_REGEX.findAll(rest.substring(0, commaIndex))) {
+            val key = match.groupValues[1].lowercase(Locale.ROOT)
+            val rawValue = match.groupValues[2]
+            val value = if (rawValue.length >= 2 && rawValue.first() == '"' && rawValue.last() == '"') {
+                rawValue.substring(1, rawValue.length - 1)
+            } else {
+                rawValue
+            }
+            attrs[key] = value
+        }
+
+        val displayName = rest.substring(commaIndex + 1).trim()
+        val nameSource = displayName.ifEmpty { attrs["tvg-name"]?.trim().orEmpty() }
+        if (nameSource.isEmpty()) return null
+
+        return PendingEntry(
+            name = nameSource.take(MAX_FIELD_CHARS),
+            tvgId = clampedOrNull(attrs["tvg-id"]),
+            groupTitle = clampedOrNull(attrs["group-title"]) ?: fallbackGroup.orEmpty(),
+            logoUrl = attrs["tvg-logo"]?.trim()?.takeIf { it.isNotEmpty() },
+        )
+    }
+
+    private fun clampedOrNull(value: String?): String? {
+        val trimmed = value?.trim().orEmpty()
+        return if (trimmed.isEmpty()) null else trimmed.take(MAX_FIELD_CHARS)
+    }
+
+    private fun applyVlcOption(line: String, headers: MutableMap<String, String>?) {
+        if (headers == null) return
+        val rest = line.substringAfter("#EXTVLCOPT:")
+        val equalsIndex = rest.indexOf('=')
+        if (equalsIndex <= 0) return
+        val key = rest.substring(0, equalsIndex).trim().lowercase(Locale.ROOT)
+        val value = rest.substring(equalsIndex + 1).trim()
+        if (value.isEmpty()) return
+        val mapped = when (key) {
+            "http-user-agent" -> "User-Agent"
+            "http-referrer" -> "Referer"
+            else -> return
+        }
+        headers[mapped] = value
+    }
+
+    private fun externalId(orderIndex: Int, name: String, tvgId: String?): String {
+        val normalizedName = name.trim().lowercase(Locale.ROOT).replace(WHITESPACE_RUN, " ")
+        val payload = "$orderIndex\n$normalizedName\n${tvgId.orEmpty()}"
+        val digest = MessageDigest.getInstance("SHA-256").digest(payload.toByteArray(Charsets.UTF_8))
+        val hex = StringBuilder(digest.size * 2)
+        for (byte in digest) {
+            val unsigned = byte.toInt() and 0xff
+            hex.append(HEX_DIGITS[unsigned ushr 4])
+            hex.append(HEX_DIGITS[unsigned and 0x0f])
+        }
+        return hex.substring(0, 32)
+    }
+}

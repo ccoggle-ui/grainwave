@@ -23,8 +23,8 @@ import kotlinx.coroutines.flow.onEach
 
 /**
  * Persisted Live TV preferences: gateway discovery, the playback start buffer, whether sports
- * scores are hidden, and how long before a programme a reminder fires. Never stores credentials or
- * tokens.
+ * scores are hidden, how long before a programme a reminder fires, which source is active, and
+ * whether the first-run source notice has been shown. Never stores credentials or tokens.
  */
 data class LiveTvGatewayPrefs(
     val discoveredGatewayUrl: String? = null,
@@ -33,6 +33,8 @@ data class LiveTvGatewayPrefs(
     val startBufferPreset: LiveStartBufferPreset = LiveStartBufferPreset.DEFAULT,
     val hideSportsScores: Boolean = true,
     val reminderLeadMinutes: Int = REMINDER_LEAD_MINUTES_DEFAULT,
+    val activeSourceId: String = "gateway",
+    val hasSeenSourceNotice: Boolean = false,
 )
 
 /**
@@ -50,11 +52,25 @@ class LiveTvPreferences(
     @Volatile
     private var snapshot: LiveTvGatewayPrefs = LiveTvGatewayPrefs()
 
+    /** False until [state] has emitted once, so [snapshot] still holds the defaults. */
+    @Volatile
+    private var snapshotLoaded: Boolean = false
+
     /** The preferences in force without suspending; see the class note on how fresh this is. */
     val current: LiveTvGatewayPrefs
         get() = snapshot
 
-    /** Emits persisted gateway, playback, sports and reminder preference updates. */
+    /**
+     * The active source id from the latest [state] emission, or null while [snapshot] still holds
+     * the defaults because nobody has collected [state] yet. The guide's source routing reads this
+     * so a cold open whose discovery pass already loaded the preferences does not wait on a fresh
+     * DataStore collection before it can start the first catalog query; the live flow follows, so a
+     * snapshot that a later emission supersedes is corrected as soon as that emission lands.
+     */
+    val currentActiveSourceIdIfLoaded: String?
+        get() = if (snapshotLoaded) snapshot.activeSourceId else null
+
+    /** Emits persisted gateway, playback, sports, reminder and source preference updates. */
     val state: Flow<LiveTvGatewayPrefs> = dataStore.data
         .catch { error ->
             if (error is IOException) emit(emptyPreferences()) else throw error
@@ -69,12 +85,23 @@ class LiveTvPreferences(
                 reminderLeadMinutes = normalizeReminderLeadMinutes(
                     prefs[KEY_REMINDER_LEAD_MINUTES] ?: REMINDER_LEAD_MINUTES_DEFAULT,
                 ),
+                activeSourceId = prefs[KEY_ACTIVE_SOURCE_ID]?.takeIf { it.isNotBlank() } ?: "gateway",
+                hasSeenSourceNotice = prefs[KEY_HAS_SEEN_SOURCE_NOTICE] ?: false,
             )
         }
-        .onEach { snapshot = it }
+        .onEach {
+            snapshot = it
+            snapshotLoaded = true
+        }
 
     /** Whether sports scores stay hidden across Live TV; the sports screens follow this. */
     val hideSportsScores: Flow<Boolean> = state.map { it.hideSportsScores }.distinctUntilChanged()
+
+    /** The id of the guide source currently shown; `"gateway"` until a local source is picked. */
+    val activeSourceId: Flow<String> = state.map { it.activeSourceId }.distinctUntilChanged()
+
+    /** Whether the first-run direct-source notice has already been shown. */
+    val hasSeenSourceNotice: Flow<Boolean> = state.map { it.hasSeenSourceNotice }.distinctUntilChanged()
 
     /** Persists the last resolved gateway base URL. */
     suspend fun setDiscoveredGatewayUrl(url: String?) {
@@ -133,6 +160,25 @@ class LiveTvPreferences(
         }
     }
 
+    /** Persists which guide source is active; a blank id clears back to the gateway default. */
+    suspend fun setActiveSourceId(activeSourceId: String) {
+        val normalized = activeSourceId.trim().takeIf { it.isNotEmpty() }
+        dataStore.edit { prefs ->
+            if (normalized == null) {
+                prefs.remove(KEY_ACTIVE_SOURCE_ID)
+            } else {
+                prefs[KEY_ACTIVE_SOURCE_ID] = normalized
+            }
+        }
+    }
+
+    /** Persists whether the first-run direct-source notice has been shown. */
+    suspend fun setHasSeenSourceNotice(hasSeen: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_HAS_SEEN_SOURCE_NOTICE] = hasSeen
+        }
+    }
+
     companion object {
         const val DATA_STORE_NAME: String = "livetv_prefs"
 
@@ -142,6 +188,8 @@ class LiveTvPreferences(
         private val KEY_START_BUFFER_PRESET = stringPreferencesKey("start_buffer_preset")
         private val KEY_HIDE_SPORTS_SCORES = booleanPreferencesKey("hide_sports_scores")
         private val KEY_REMINDER_LEAD_MINUTES = intPreferencesKey("reminder_lead_minutes")
+        private val KEY_ACTIVE_SOURCE_ID = stringPreferencesKey("active_source_id")
+        private val KEY_HAS_SEEN_SOURCE_NOTICE = booleanPreferencesKey("has_seen_source_notice")
 
         /** Creates the singleton `livetv_prefs` DataStore in [context]. */
         fun createDataStore(context: Context): DataStore<Preferences> =

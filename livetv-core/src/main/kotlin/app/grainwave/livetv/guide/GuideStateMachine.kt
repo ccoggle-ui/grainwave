@@ -8,7 +8,9 @@ import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelGroupView
 import app.grainwave.livetv.repository.ChannelsError
 import app.grainwave.livetv.repository.ChannelsRefreshResult
+import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.repository.ChannelsState
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Step size for guide window alignment and 30-minute timeline ticks. */
 const val GUIDE_TIME_STEP_MS: Long = 30L * 60L * 1_000L
@@ -110,6 +113,13 @@ interface GuideChannelSource {
 
     /** Revalidates the channel catalog against the gateway. */
     suspend fun refresh(): ChannelsRefreshResult
+
+    /**
+     * The guide has painted its first frame (or its first programme window landed). Local
+     * sources hold their full-catalog load until this arrives so it cannot delay first paint;
+     * the gateway source ignores it. Default is a no-op so gateway behaviour is unchanged.
+     */
+    suspend fun onGuideFirstPaint() {}
 }
 
 /**
@@ -181,6 +191,12 @@ class GuideStateMachine(
     @Volatile
     private var focusPlaced: Boolean = false
 
+    private val firstStateMarked = AtomicBoolean(false)
+
+    private val firstStateAppliedMarked = AtomicBoolean(false)
+
+    private val firstWindowMarked = AtomicBoolean(false)
+
     private val focusScheduler = GuideFocusScheduler(
         scope = scope,
         debounceMs = focusDebounceMs,
@@ -194,7 +210,9 @@ class GuideStateMachine(
 
     init {
         scope.launch {
+            LivePerf.mark("guide_collect_start")
             channelRepository.state.collect { channelsState ->
+                if (firstStateMarked.compareAndSet(false, true)) LivePerf.mark("guide_first_state")
                 onChannelsChanged(channelsState)
             }
         }
@@ -496,6 +514,17 @@ class GuideStateMachine(
         }
     }
 
+    /**
+     * The guide surface reports it has painted its first frame. Forwards to the catalog
+     * source, which releases any deferred full-catalog load (see [GuideChannelSource]).
+     */
+    fun onGuideFirstPaint() = releaseFullCatalog()
+
+    /** Releases the source's deferred full-catalog load; a no-op for the gateway source. */
+    private fun releaseFullCatalog() {
+        scope.launch { channelRepository.onGuideFirstPaint() }
+    }
+
     /** Stops the focus scheduler and the in-flight window load. Call when the host leaves. */
     fun close() {
         focusScheduler.cancel()
@@ -547,15 +576,32 @@ class GuideStateMachine(
                 error = channelsState.error,
             )
         }
+        if (firstStateAppliedMarked.compareAndSet(false, true)) {
+            LivePerf.mark("guide_first_state_applied")
+        }
 
         val nextIds = visibleChannels.map { it.channelId }
-        val channelsChanged = effectiveGroupId != lastLoadedGroupId || nextIds != lastLoadedChannelIds
+        // The local full catalog arrives as an append-only extension of the bounded first
+        // page (same prefix, more rows). Restarting the window load for it would cancel the
+        // in-flight first window and re-query rows already covered, so only track the ids.
+        val isAppendOnly =
+            effectiveGroupId == lastLoadedGroupId &&
+                lastLoadedChannelIds.isNotEmpty() &&
+                nextIds.size > lastLoadedChannelIds.size &&
+                nextIds.subList(0, lastLoadedChannelIds.size) == lastLoadedChannelIds
+        val channelsChanged =
+            (effectiveGroupId != lastLoadedGroupId || nextIds != lastLoadedChannelIds) && !isAppendOnly
         if (visibleChannels.isNotEmpty() && channelsChanged) {
             lastLoadedGroupId = effectiveGroupId
             lastLoadedChannelIds = nextIds
             lastWindowStartUtcMs = current.windowStartUtcMs
             reloadWindows(position = nextPosition, anchorTimeMs = current.windowStartUtcMs, forceRefresh = false)
+        } else if (isAppendOnly) {
+            lastLoadedChannelIds = nextIds
         }
+        // Nothing to paint yet (empty catalog): never leave the full load gated on a paint
+        // signal that cannot arrive.
+        if (visibleChannels.isEmpty()) releaseFullCatalog()
     }
 
     private fun reloadWindows(
@@ -613,7 +659,9 @@ class GuideStateMachine(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            // A failed prefetch must not kill the focus scheduler's collector.
+            // A failed prefetch must not kill the focus scheduler's collector. Release the
+            // full catalog too: no window is coming to release it on this path.
+            releaseFullCatalog()
         }
     }
 
@@ -630,14 +678,29 @@ class GuideStateMachine(
             return
         }
 
-        when (val result = guideWindowLoader.window(startUtcMs, channelIds, forceRefresh = forceRefresh)) {
+        // The loader's CPU work (local id resolution, programme mapping) and its Room queries run
+        // on [ioDispatcher], never on the collecting (main) thread, so rows can place with
+        // loading cells while the first window is still being read.
+        when (
+            val result =
+                withContext(ioDispatcher) {
+                    guideWindowLoader.window(startUtcMs, channelIds, forceRefresh = forceRefresh)
+                }
+        ) {
             is GuideWindowLoad.Loaded -> {
+                if (firstWindowMarked.compareAndSet(false, true)) {
+                    LivePerf.mark("guide_window_first")
+                    // Hosts without a paint signal (phone) release the full catalog here:
+                    // the first window is in, so the guide is usable without it.
+                    releaseFullCatalog()
+                }
                 _state.update { it.copy(guideError = null) }
                 rebuildProgrammes(stale = result.stale)
             }
 
             is GuideWindowLoad.Failed -> {
                 if (reportCenterError) {
+                    releaseFullCatalog()
                     _state.update {
                         it.copy(guideError = GuideLoadError(status = result.status, code = result.code))
                     }

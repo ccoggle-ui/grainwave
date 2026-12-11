@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.player
 
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
@@ -493,6 +494,17 @@ class LivePlayerControllerTest {
         val onlyGoldfish = listOf("c2.goldfish.h264.decoder")
 
         assertEquals(onlyGoldfish, deprioritizeGoldfishDecoders(onlyGoldfish) { it })
+    }
+
+    @Test
+    fun `liveMimeTypeFor selects HLS only when the url path ends in m3u8`() {
+        assertEquals(MimeTypes.APPLICATION_M3U8, liveMimeTypeFor("https://host/live/master.m3u8"))
+        assertEquals(MimeTypes.APPLICATION_M3U8, liveMimeTypeFor("https://host/live/master.M3U8"))
+        assertEquals(MimeTypes.APPLICATION_M3U8, liveMimeTypeFor("https://host/live/master.m3u8?token=x"))
+        assertEquals(MimeTypes.APPLICATION_M3U8, liveMimeTypeFor("https://host/live/master.m3u8#frag"))
+        assertEquals(MimeTypes.VIDEO_MP2T, liveMimeTypeFor("https://host/live/12/stream.ts"))
+        assertEquals(MimeTypes.VIDEO_MP2T, liveMimeTypeFor("http://host/live/12/stream"))
+        assertEquals(MimeTypes.VIDEO_MP2T, liveMimeTypeFor("https://host/live/12/stream?format=m3u8"))
     }
 
     private companion object {

@@ -75,10 +75,22 @@ object SystemLiveDelay : LiveDelay {
 
 /** One signed stream URL request, reduced to what the controller needs. */
 sealed interface LiveStreamIssue {
-    /** The gateway signed a URL. It is a credential: never log it. */
+    /**
+     * The gateway signed a URL. It is a credential: never log it.
+     *
+     * [dataSourceFactory] is the per-source playback factory for a locally
+     * issued stream (null for gateway issues, which keep the engine's generic
+     * client): the local branch resolved its source config and credentials to
+     * issue the URL, so it tags the issue with the pinned factory built from
+     * them instead of making the engine re-resolve the active source.
+     */
     data class Issued(
         val url: String,
-    ) : LiveStreamIssue
+        val dataSourceFactory: HttpDataSource.Factory? = null,
+    ) : LiveStreamIssue {
+        override fun toString(): String =
+            "Issued(url=***, dataSourceFactory=${dataSourceFactory?.let { it::class.simpleName ?: "set" }})"
+    }
 
     /** The gateway refused to issue a URL; [code] is its problem code. */
     data class Rejected(
@@ -147,7 +159,15 @@ interface LivePlayerEngine {
     /** The Media3 player for `PlayerView`, or null in a fake. */
     val player: Player?
 
-    /** Discards the failed item, attaches [url] as MPEG-TS and prepares. */
+    /**
+     * Selects the data-source factory for media prepared after this call: a
+     * per-source factory for a locally issued stream, or null to restore the
+     * engine's default (the generic gateway client). Engines that cannot swap
+     * factories after construction ignore it.
+     */
+    fun setDataSourceFactory(factory: HttpDataSource.Factory?) = Unit
+
+    /** Discards the failed item, attaches [url] (HLS for a `.m3u8` path, MPEG-TS otherwise) and prepares. */
     fun prepare(url: String)
 
     /**
@@ -228,10 +248,25 @@ class ExoLivePlayerEngine(
     context: Context,
     callFactory: Call.Factory,
     startBufferMs: Int = LiveStartBufferPreset.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+    dataSourceFactoryProvider: (() -> HttpDataSource.Factory)? = null,
 ) : LivePlayerEngine {
     private val appContext: Context = context.applicationContext
 
-    private val dataSourceFactory: HttpDataSource.Factory = OkHttpDataSource.Factory(callFactory)
+    // Media3 fixes the data-source factory at build time, so the engine builds
+    // over a delegating factory whose delegate the controller swaps per issued
+    // stream (a per-source pinned factory for local issues, the generic
+    // [genericDataSourceFactory] otherwise). The provider, when supplied, only
+    // seeds the initial delegate; the null default keeps the gateway path's
+    // historical OkHttpDataSource over [callFactory] as that initial delegate.
+    private val genericDataSourceFactory: HttpDataSource.Factory =
+        OkHttpDataSource.Factory(callFactory)
+
+    private val delegatingDataSourceFactory: DelegatingHttpDataSourceFactory =
+        DelegatingHttpDataSourceFactory(dataSourceFactoryProvider?.invoke() ?: genericDataSourceFactory)
+
+    override fun setDataSourceFactory(factory: HttpDataSource.Factory?) {
+        delegatingDataSourceFactory.delegate = factory ?: genericDataSourceFactory
+    }
 
     private val extractorsFactory: DefaultExtractorsFactory =
         DefaultExtractorsFactory()
@@ -267,7 +302,7 @@ class ExoLivePlayerEngine(
             )
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(appContext, extractorsFactory)
-                    .setDataSourceFactory(dataSourceFactory),
+                    .setDataSourceFactory(delegatingDataSourceFactory),
             )
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setHandleAudioBecomingNoisy(true)
@@ -290,7 +325,7 @@ class ExoLivePlayerEngine(
         exoPlayer.setMediaItem(
             MediaItem.Builder()
                 .setUri(Uri.parse(url))
-                .setMimeType(MimeTypes.VIDEO_MP2T)
+                .setMimeType(liveMimeTypeFor(url))
                 .build(),
         )
         exoPlayer.prepare()
@@ -488,6 +523,50 @@ class ExoLivePlayerEngine(
 }
 
 /**
+ * Forwards [createDataSource] to the current [delegate], which the owning engine
+ * swaps between prepares. Media3 consults the factory on its loading threads, so
+ * the delegate is volatile; the controller swaps it on the main thread before
+ * preparing the next stream, after stopping the previous one.
+ *
+ * Default request properties apply only to the current [delegate], since
+ * per-source factories carry their own headers.
+ */
+private class DelegatingHttpDataSourceFactory(
+    initialDelegate: HttpDataSource.Factory,
+) : HttpDataSource.Factory {
+    @Volatile
+    var delegate: HttpDataSource.Factory = initialDelegate
+
+    override fun createDataSource(): HttpDataSource = delegate.createDataSource()
+
+    override fun setDefaultRequestProperties(
+        defaultRequestProperties: Map<String, String>,
+    ): HttpDataSource.Factory {
+        delegate.setDefaultRequestProperties(defaultRequestProperties)
+        return this
+    }
+}
+
+/**
+ * The mime type a live [url] is prepared as.
+ *
+ * The gateway's raw MPEG-TS URLs keep [MimeTypes.VIDEO_MP2T]; a URL whose path (query
+ * and fragment ignored) ends in `.m3u8`, case-insensitively, is an HLS playlist and gets
+ * [MimeTypes.APPLICATION_M3U8] instead.
+ */
+internal fun liveMimeTypeFor(url: String): String {
+    val pathEnd =
+        url.indexOfFirst { it == '?' || it == '#' }
+            .takeIf { it >= 0 } ?: url.length
+    val path = url.substring(0, pathEnd)
+    return if (path.endsWith(".m3u8", ignoreCase = true)) {
+        MimeTypes.APPLICATION_M3U8
+    } else {
+        MimeTypes.VIDEO_MP2T
+    }
+}
+
+/**
  * True when [errorCode] or the [cause] chain says the device could not give this stream
  * a video decoder.
  *
@@ -587,6 +666,7 @@ class LivePlayerController(
     private var history: LiveRetryHistory = LiveRetryHistory()
     private var current: LiveChannel? = null
     private var lastUrl: String? = null
+    private var lastDataSourceFactory: HttpDataSource.Factory? = null
     private var released: Boolean = false
 
     private val _recording = MutableStateFlow<RecordingPlayback?>(null)
@@ -682,6 +762,7 @@ class LivePlayerController(
         current = null
         history = LiveRetryHistory()
         lastUrl = null
+        lastDataSourceFactory = null
         engine.stop()
         engine.clearMediaItems()
         leaveRecordingMode()
@@ -716,8 +797,11 @@ class LivePlayerController(
         current = null
         history = LiveRetryHistory()
         lastUrl = null
+        lastDataSourceFactory = null
         engine.stop()
         engine.clearMediaItems()
+        // Recordings are gateway relay URLs: they keep the generic client.
+        engine.setDataSourceFactory(null)
         recordingMode = true
         recordingRefresh = refresh
         _recording.value = RecordingPlayback(title = title)
@@ -793,6 +877,7 @@ class LivePlayerController(
                 if (!isReactive) recordingAuthAttempts = 0
                 val positionMs = engine.player?.currentPosition?.coerceAtLeast(0L) ?: 0L
                 val playWhenReady = engine.player?.playWhenReady ?: true
+                engine.setDataSourceFactory(null)
                 engine.replaceRecording(target.url, target.hls, positionMs, playWhenReady)
                 scheduleProactiveRecordingRefresh(expected, target.expiresAtMs)
                 return
@@ -830,6 +915,7 @@ class LivePlayerController(
         current = channel
         history = LiveRetryHistory()
         lastUrl = null
+        lastDataSourceFactory = null
         engine.stop()
         engine.clearMediaItems()
         leaveRecordingMode()
@@ -845,9 +931,14 @@ class LivePlayerController(
             is LiveStreamIssue.Issued -> {
                 if (expected != generation) return
                 lastUrl = issue.url
+                lastDataSourceFactory = issue.dataSourceFactory
                 // Back to Tuning: a retry that now has a URL is preparing a stream again,
                 // not waiting out a backoff, so the overlay must stop counting.
                 _state.value = LiveState.Tuning(channel)
+                // A local issue carries its source's pinned factory; a gateway
+                // issue (null) restores the engine's generic client, so a zap
+                // between the two never plays through the wrong client.
+                engine.setDataSourceFactory(issue.dataSourceFactory)
                 engine.prepare(issue.url)
                 engine.play()
             }
@@ -904,6 +995,7 @@ class LivePlayerController(
                                 issueAndPrepare(channel, expected)
                             } else {
                                 _state.value = LiveState.Tuning(channel)
+                                engine.setDataSourceFactory(lastDataSourceFactory)
                                 engine.prepare(url)
                                 engine.play()
                             }

@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Room database for Live TV, kept separate from Silo's own `SiloDatabase` so a Live TV schema
@@ -12,7 +14,14 @@ import androidx.room.RoomDatabase
  * independently.
  *
  * Version 1 is the first shipped schema; later versions need explicit migrations here (the
- * schema JSON is exported to `livetv-core/schemas`).
+ * schema JSON is exported to `livetv-core/schemas`). Version 2 adds the direct-source tables
+ * (`livetv_sources`, `livetv_programmes`, `livetv_programmes_staging`, `livetv_local_ids`) and
+ * the `externalId`/`streamRef` columns on `livetv_channels`; existing tables and gateway rows
+ * under their existing scopes are unchanged. Version 3 adds the two `livetv_channels` indices
+ * for the guide first-page sort and the per-scope group reads, and deletes any rows left
+ * behind by the removed Xtream source kind (its source row, scoped channel/group/favorite/
+ * order rows, programmes, staging rows and local ids); M3U and gateway rows and the
+ * `__counter` local-id sentinel are untouched.
  */
 @Database(
     entities = [
@@ -21,15 +30,146 @@ import androidx.room.RoomDatabase
         LiveCacheMeta::class,
         LiveFavoriteEntity::class,
         LiveChannelOrderEntity::class,
+        LiveSourceEntity::class,
+        LiveProgrammeEntity::class,
+        LiveProgrammeStagingEntity::class,
+        LiveLocalIdEntity::class,
     ],
-    version = 1,
+    version = 3,
     exportSchema = true,
 )
 abstract class LiveTvDatabase : RoomDatabase() {
     abstract fun liveCacheDao(): LiveCacheDao
 
+    abstract fun programmeDao(): ProgrammeDao
+
+    abstract fun localChannelIdDao(): LocalChannelIdDao
+
     companion object {
         const val DATABASE_NAME: String = "livetv.db"
+
+        /** v1→v2: adds the direct-source tables and channel identity columns; gateway rows survive. */
+        val MIGRATION_1_2 =
+            object : Migration(1, 2) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `livetv_sources` (`sourceId` TEXT NOT NULL, " +
+                            "`kind` TEXT NOT NULL, `label` TEXT NOT NULL, `playlistUrl` TEXT, `epgUrl` TEXT, " +
+                            "`credentialRef` TEXT, `enabled` INTEGER NOT NULL, `headersJson` TEXT NOT NULL, " +
+                            "`hideAdultGroups` INTEGER NOT NULL, `adultKeywordsJson` TEXT NOT NULL, " +
+                            "`tlsPinSha256` TEXT, `selectedGroupsJson` TEXT, `lastRefreshMs` INTEGER, " +
+                            "`lastRefreshError` TEXT, `epgMatchedCount` INTEGER NOT NULL, " +
+                            "`channelCount` INTEGER NOT NULL, `createdAtMs` INTEGER NOT NULL, " +
+                            "PRIMARY KEY(`sourceId`))",
+                    )
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `livetv_programmes` (`sourceId` TEXT NOT NULL, " +
+                            "`channelExternalId` TEXT NOT NULL, `startUtcMs` INTEGER NOT NULL, " +
+                            "`endUtcMs` INTEGER NOT NULL, `title` TEXT NOT NULL, `desc` TEXT, " +
+                            "`categoryText` TEXT NOT NULL, `iconUrl` TEXT, " +
+                            "PRIMARY KEY(`sourceId`, `channelExternalId`, `startUtcMs`, `title`))",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_livetv_programmes_sourceId_channelExternalId_startUtcMs` " +
+                            "ON `livetv_programmes` (`sourceId`, `channelExternalId`, `startUtcMs`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_livetv_programmes_sourceId_endUtcMs_startUtcMs` " +
+                            "ON `livetv_programmes` (`sourceId`, `endUtcMs`, `startUtcMs`)",
+                    )
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `livetv_programmes_staging` (`sourceId` TEXT NOT NULL, " +
+                            "`channelExternalId` TEXT NOT NULL, `startUtcMs` INTEGER NOT NULL, " +
+                            "`endUtcMs` INTEGER NOT NULL, `title` TEXT NOT NULL, `desc` TEXT, " +
+                            "`categoryText` TEXT NOT NULL, `iconUrl` TEXT, " +
+                            "PRIMARY KEY(`sourceId`, `channelExternalId`, `startUtcMs`, `title`))",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS " +
+                            "`index_livetv_programmes_staging_sourceId_channelExternalId_startUtcMs` " +
+                            "ON `livetv_programmes_staging` (`sourceId`, `channelExternalId`, `startUtcMs`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_livetv_programmes_staging_sourceId_endUtcMs_startUtcMs` " +
+                            "ON `livetv_programmes_staging` (`sourceId`, `endUtcMs`, `startUtcMs`)",
+                    )
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `livetv_local_ids` (`sourceId` TEXT NOT NULL, " +
+                            "`externalId` TEXT NOT NULL, `localId` INTEGER NOT NULL, " +
+                            "PRIMARY KEY(`sourceId`, `externalId`))",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_channels` ADD COLUMN `externalId` TEXT NOT NULL DEFAULT ''",
+                    )
+                    db.execSQL("ALTER TABLE `livetv_channels` ADD COLUMN `streamRef` TEXT")
+                    // Global local-id counter seed: next allocation is counter - 1 (first id -2).
+                    db.execSQL(
+                        "INSERT INTO `livetv_local_ids` (`sourceId`, `externalId`, `localId`) " +
+                            "VALUES ('__counter', '', -1)",
+                    )
+                }
+            }
+
+        /**
+         * v2→v3: adds the `livetv_channels` indices backing the guide first-page sort
+         * (`scope, number, sortIndex, name`; see `LiveCacheDao.getFirstChannels` for why the
+         * first page is two indexed sub-queries — numbered rows, then unnumbered rows to
+         * fill the page — instead of one null-last ordering a plain index cannot carry)
+         * and the per-scope group reads (`scope, groupId`), using
+         * the exact index names Room generates, then removes every row of the deleted Xtream
+         * source kind. Child rows are deleted through the `livetv_sources` subquery BEFORE
+         * the source rows themselves, inside the migration transaction. Scoped tables are
+         * keyed by `scope = 'src:<sourceId>'`; the `__counter` local-id sentinel is never
+         * matched (its `sourceId` is not an Xtream source, and the delete says so explicitly).
+         */
+        val MIGRATION_2_3 =
+            object : Migration(2, 3) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_livetv_channels_scope_number_sortIndex_name` " +
+                            "ON `livetv_channels` (`scope`, `number`, `sortIndex`, `name`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_livetv_channels_scope_groupId` " +
+                            "ON `livetv_channels` (`scope`, `groupId`)",
+                    )
+                    // Xtream leftovers: literal kind string from before `SourceKind.XTREAM`
+                    // was removed. Scoped rows first (via 'src:' || sourceId), then the
+                    // sourceId-keyed tables, then the source rows themselves.
+                    db.execSQL(
+                        "DELETE FROM `livetv_channels` WHERE `scope` IN " +
+                            "(SELECT 'src:' || `sourceId` FROM `livetv_sources` WHERE `kind` = 'XTREAM')",
+                    )
+                    db.execSQL(
+                        "DELETE FROM `livetv_groups` WHERE `scope` IN " +
+                            "(SELECT 'src:' || `sourceId` FROM `livetv_sources` WHERE `kind` = 'XTREAM')",
+                    )
+                    db.execSQL(
+                        "DELETE FROM `livetv_favorites` WHERE `scope` IN " +
+                            "(SELECT 'src:' || `sourceId` FROM `livetv_sources` WHERE `kind` = 'XTREAM')",
+                    )
+                    db.execSQL(
+                        "DELETE FROM `livetv_channel_order` WHERE `scope` IN " +
+                            "(SELECT 'src:' || `sourceId` FROM `livetv_sources` WHERE `kind` = 'XTREAM')",
+                    )
+                    db.execSQL(
+                        "DELETE FROM `livetv_programmes` WHERE `sourceId` IN " +
+                            "(SELECT `sourceId` FROM `livetv_sources` WHERE `kind` = 'XTREAM')",
+                    )
+                    db.execSQL(
+                        "DELETE FROM `livetv_programmes_staging` WHERE `sourceId` IN " +
+                            "(SELECT `sourceId` FROM `livetv_sources` WHERE `kind` = 'XTREAM')",
+                    )
+                    db.execSQL(
+                        "DELETE FROM `livetv_local_ids` WHERE `sourceId` IN " +
+                            "(SELECT `sourceId` FROM `livetv_sources` WHERE `kind` = 'XTREAM') " +
+                            "AND `sourceId` != '__counter'",
+                    )
+                    db.execSQL(
+                        "DELETE FROM `livetv_sources` WHERE `kind` = 'XTREAM'",
+                    )
+                }
+            }
 
         /** Builds the on-device database; the caller owns the instance and closes it. */
         fun build(context: Context): LiveTvDatabase =
@@ -37,6 +177,6 @@ abstract class LiveTvDatabase : RoomDatabase() {
                 context.applicationContext,
                 LiveTvDatabase::class.java,
                 DATABASE_NAME,
-            ).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
     }
 }

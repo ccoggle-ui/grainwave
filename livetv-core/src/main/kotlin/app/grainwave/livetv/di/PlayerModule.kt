@@ -7,6 +7,7 @@ import android.content.Context
 import androidx.media3.common.util.UnstableApi
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.player.AndroidMultiViewDeviceProbe
+import app.grainwave.livetv.player.CompositeLiveStreamSource
 import app.grainwave.livetv.player.ExoLivePlayerEngine
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveStreamSource
@@ -60,7 +61,13 @@ val playerModule: Module = module {
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + liveTvScopeFailureHandler("player"))
     }
 
-    single<LiveStreamSource> { LiveTvStreamSource(api = get()) }
+    single<LiveStreamSource> {
+        CompositeLiveStreamSource(
+            gateway = LiveTvStreamSource(api = get()),
+            lookup = get(),
+            credentialVault = get(),
+        )
+    }
 
     factory {
         // Media3 fixes the load control when the player is built, so the start-buffer preset is

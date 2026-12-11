@@ -3,6 +3,7 @@
 package app.grainwave.livetv.repository
 
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.source.SourceCapabilities
 
 /** IDs of the two virtual groups that exist on top of the gateway's own groups. */
 object ChannelGroupIds {
@@ -20,6 +21,9 @@ object ChannelGroupIds {
  * position of the group in [ChannelsState.groups]: favorites first, then all channels, then the
  * gateway's groups by their own order. [gatewayGroupId] is the raw `/channels` group id for
  * callers that need to match it against programme data.
+ *
+ * [totalCount] carries the full group size when [channels] is only a bounded first page (the
+ * local catalog's first-paint emission); it stays null when [channels] is the whole group.
  */
 data class ChannelGroupView(
     val id: String,
@@ -28,8 +32,9 @@ data class ChannelGroupView(
     val channels: List<LiveChannelEntity> = emptyList(),
     val gatewayGroupId: Int? = null,
     val isVirtual: Boolean = false,
+    val totalCount: Int? = null,
 ) {
-    val count: Int get() = channels.size
+    val count: Int get() = totalCount ?: channels.size
 }
 
 /** Why the last catalog refresh produced no usable data. */
@@ -80,6 +85,7 @@ data class ChannelsState(
     val isFromCache: Boolean = false,
     val stale: Boolean = false,
     val error: ChannelsError? = null,
+    val capabilities: SourceCapabilities = SourceCapabilities.GATEWAY,
 ) {
     /** True once there are channels to draw, cached or fresh. */
     val readyForFirstPaint: Boolean get() = channels.isNotEmpty()

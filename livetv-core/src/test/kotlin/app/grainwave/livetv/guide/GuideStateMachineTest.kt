@@ -9,11 +9,19 @@ import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelGroupView
 import app.grainwave.livetv.repository.ChannelsRefreshResult
 import app.grainwave.livetv.repository.ChannelsState
+import java.util.Collections
+import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -162,6 +170,111 @@ class GuideStateMachineTest {
         assertEquals(GuideFocus(row = 0, column = 0), fixture.machine.state.value.focusedPosition)
     }
 
+    /**
+     * The local full catalog lands as an append-only extension of the bounded first page.
+     * Merging it must not cancel and restart the programme window already loading for the
+     * first page, which would delay the guide becoming usable.
+     */
+    @Test
+    fun `a catalog emission that only appends rows does not restart the loaded window`() = runTest {
+        val fixture = Fixture(this)
+        fixture.machine.state.first { it.programmesByChannel.containsKey(2) }
+        // Settle the delay-free prefetch launches so their starts are counted as "before".
+        runCurrent()
+        val startsBefore = fixture.fetcher.starts.value.size
+
+        fixture.publishExtendedCatalog()
+        fixture.machine.state.first { it.channels.size == 4 }
+        runCurrent()
+
+        assertEquals(
+            "appending rows must not re-request windows already loading",
+            startsBefore,
+            fixture.fetcher.starts.value.size,
+        )
+    }
+
+    /**
+     * Window loads run on the injected [ioDispatcher], never on the thread collecting the catalog
+     * (the main thread in production), so the loader's mapping work cannot delay first paint.
+     * Thread identity, not names: coroutine debug mode suffixes thread names under -ea.
+     */
+    @Test
+    fun `window fetches run on the injected io dispatcher and never on the collecting thread`() {
+        val callerThreads = Collections.synchronizedList(mutableListOf<Thread>())
+        val ioThreads = Collections.synchronizedList(mutableListOf<Thread>())
+        val callerDispatcher =
+            Executors.newSingleThreadExecutor { runnable ->
+                Thread(runnable, "guide-test-caller").also { callerThreads.add(it) }
+            }.asCoroutineDispatcher()
+        val ioDispatcher =
+            Executors.newSingleThreadExecutor { runnable ->
+                Thread(runnable, "guide-test-io").also { ioThreads.add(it) }
+            }.asCoroutineDispatcher()
+        val machineScope = CoroutineScope(callerDispatcher + SupervisorJob())
+        try {
+            val clockMs = parseGuideInstantMs(NOW_UTC)!!
+            val cache = GuideWindowCache(clock = { clockMs })
+            val fetcher = FakeGuideFetcher()
+            val machine =
+                GuideStateMachine(
+                    scope = machineScope,
+                    channelRepository = FakeChannelSource(minimalCatalog()),
+                    guideWindowCache = cache,
+                    guideWindowLoader = GuideWindowLoader(cache = cache, fetcher = fetcher, clock = { clockMs }),
+                    clockMs = { clockMs },
+                    ioDispatcher = ioDispatcher,
+                    effects = RecordingSink(),
+                )
+            try {
+                runBlocking {
+                    withTimeout(AWAIT_MS) {
+                        machine.state.first { it.programmesByChannel.containsKey(2) }
+                    }
+                }
+                val ioThread = ioThreads.single()
+                val callerThread = callerThreads.single()
+                assertTrue("expected at least one window fetch", fetcher.fetchThreads.isNotEmpty())
+                assertTrue(
+                    "window fetches must run only on the io thread, never the collecting thread",
+                    fetcher.fetchThreads.all { it === ioThread } &&
+                        fetcher.fetchThreads.none { it === callerThread },
+                )
+            } finally {
+                machine.close()
+            }
+        } finally {
+            machineScope.cancel()
+            callerDispatcher.close()
+            ioDispatcher.close()
+        }
+    }
+
+    private fun minimalCatalog(): ChannelsState {
+        fun channel(id: Int) = LiveChannelEntity(
+            scope = "scope",
+            channelId = id.toString(),
+            sortIndex = id,
+            number = id.toDouble(),
+            name = "Channel $id",
+            groupId = 10,
+        )
+        val channels = listOf(channel(1), channel(2), channel(3))
+        return ChannelsState(
+            groups = listOf(
+                ChannelGroupView(
+                    id = ChannelGroupIds.ALL,
+                    name = "All",
+                    order = 0,
+                    channels = channels,
+                    isVirtual = true,
+                ),
+            ),
+            channels = channels,
+            favoriteIds = emptySet(),
+        )
+    }
+
     /** Waits until row 0 (channel 1) has the earlier prefetched programme and the airing one, then returns its list. */
     private suspend fun awaitLoadedAiringRow(fixture: Fixture): List<GuideProgrammeDto> =
         withTimeout(AWAIT_MS) {
@@ -198,6 +311,19 @@ class GuideStateMachineTest {
         )
 
         fun channel(id: Int): LiveChannelEntity = source.catalog.value.channels.first { it.channelId == id.toString() }
+
+        /** Appends channel 4 to the All list (the local first-page -> full-catalog shape). */
+        fun publishExtendedCatalog() {
+            val four = entity(4, 20)
+            source.catalog.update { state ->
+                state.copy(
+                    channels = state.channels + four,
+                    groups = state.groups.map { group ->
+                        if (group.id == ChannelGroupIds.ALL) group.copy(channels = group.channels + four) else group
+                    },
+                )
+            }
+        }
 
         private companion object {
             fun catalog(): ChannelsState {
@@ -257,12 +383,16 @@ class GuideStateMachineTest {
     private class FakeGuideFetcher : GuideWindowFetcher {
         val starts = MutableStateFlow<List<String>>(emptyList())
 
+        /** Threads that ran [fetch] calls, for the off-the-collecting-thread assertion. */
+        val fetchThreads: MutableList<Thread> = Collections.synchronizedList(mutableListOf())
+
         override suspend fun fetch(
             start: String,
             end: String,
             channelIds: List<Int>,
             ifNoneMatch: String?,
         ): GatewayResult<GuideResponse> {
+            fetchThreads.add(Thread.currentThread())
             starts.update { it + start }
             val startMs = parseGuideInstantMs(start) ?: 0L
             val endUtc = formatGuideInstantUtc(startMs + 3_600_000L)

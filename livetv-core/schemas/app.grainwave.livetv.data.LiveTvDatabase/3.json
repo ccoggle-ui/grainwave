@@ -1,0 +1,560 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "ef46ffbefad6684fca3606738277926e",
+    "entities": [
+      {
+        "tableName": "livetv_channels",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scope` TEXT NOT NULL, `channelId` TEXT NOT NULL, `sortIndex` INTEGER NOT NULL, `number` REAL, `name` TEXT NOT NULL, `tvgId` TEXT, `groupId` INTEGER NOT NULL, `logoUrl` TEXT, `externalId` TEXT NOT NULL DEFAULT '', `streamRef` TEXT, PRIMARY KEY(`scope`, `channelId`))",
+        "fields": [
+          {
+            "fieldPath": "scope",
+            "columnName": "scope",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "channelId",
+            "columnName": "channelId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortIndex",
+            "columnName": "sortIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "number",
+            "columnName": "number",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tvgId",
+            "columnName": "tvgId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "groupId",
+            "columnName": "groupId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "logoUrl",
+            "columnName": "logoUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "externalId",
+            "columnName": "externalId",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "streamRef",
+            "columnName": "streamRef",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "scope",
+            "channelId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_livetv_channels_scope_number_sortIndex_name",
+            "unique": false,
+            "columnNames": [
+              "scope",
+              "number",
+              "sortIndex",
+              "name"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_livetv_channels_scope_number_sortIndex_name` ON `${TABLE_NAME}` (`scope`, `number`, `sortIndex`, `name`)"
+          },
+          {
+            "name": "index_livetv_channels_scope_groupId",
+            "unique": false,
+            "columnNames": [
+              "scope",
+              "groupId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_livetv_channels_scope_groupId` ON `${TABLE_NAME}` (`scope`, `groupId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "livetv_groups",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scope` TEXT NOT NULL, `groupId` INTEGER NOT NULL, `sortIndex` INTEGER NOT NULL, `name` TEXT NOT NULL, PRIMARY KEY(`scope`, `groupId`))",
+        "fields": [
+          {
+            "fieldPath": "scope",
+            "columnName": "scope",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "groupId",
+            "columnName": "groupId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortIndex",
+            "columnName": "sortIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "scope",
+            "groupId"
+          ]
+        }
+      },
+      {
+        "tableName": "livetv_meta",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scope` TEXT NOT NULL, `token` TEXT NOT NULL, `fetchedAtMs` INTEGER NOT NULL, `stale` INTEGER NOT NULL, `favoritesEtag` TEXT, `channelOrderEtag` TEXT, PRIMARY KEY(`scope`))",
+        "fields": [
+          {
+            "fieldPath": "scope",
+            "columnName": "scope",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "token",
+            "columnName": "token",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fetchedAtMs",
+            "columnName": "fetchedAtMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stale",
+            "columnName": "stale",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "favoritesEtag",
+            "columnName": "favoritesEtag",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "channelOrderEtag",
+            "columnName": "channelOrderEtag",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "scope"
+          ]
+        }
+      },
+      {
+        "tableName": "livetv_favorites",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scope` TEXT NOT NULL, `channelId` TEXT NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`scope`, `channelId`))",
+        "fields": [
+          {
+            "fieldPath": "scope",
+            "columnName": "scope",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "channelId",
+            "columnName": "channelId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "scope",
+            "channelId"
+          ]
+        }
+      },
+      {
+        "tableName": "livetv_channel_order",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scope` TEXT NOT NULL, `channelId` TEXT NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`scope`, `channelId`))",
+        "fields": [
+          {
+            "fieldPath": "scope",
+            "columnName": "scope",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "channelId",
+            "columnName": "channelId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "scope",
+            "channelId"
+          ]
+        }
+      },
+      {
+        "tableName": "livetv_sources",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sourceId` TEXT NOT NULL, `kind` TEXT NOT NULL, `label` TEXT NOT NULL, `playlistUrl` TEXT, `epgUrl` TEXT, `credentialRef` TEXT, `enabled` INTEGER NOT NULL, `headersJson` TEXT NOT NULL, `hideAdultGroups` INTEGER NOT NULL, `adultKeywordsJson` TEXT NOT NULL, `tlsPinSha256` TEXT, `selectedGroupsJson` TEXT, `lastRefreshMs` INTEGER, `lastRefreshError` TEXT, `epgMatchedCount` INTEGER NOT NULL, `channelCount` INTEGER NOT NULL, `createdAtMs` INTEGER NOT NULL, PRIMARY KEY(`sourceId`))",
+        "fields": [
+          {
+            "fieldPath": "sourceId",
+            "columnName": "sourceId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "playlistUrl",
+            "columnName": "playlistUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "epgUrl",
+            "columnName": "epgUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "credentialRef",
+            "columnName": "credentialRef",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "headersJson",
+            "columnName": "headersJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hideAdultGroups",
+            "columnName": "hideAdultGroups",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "adultKeywordsJson",
+            "columnName": "adultKeywordsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tlsPinSha256",
+            "columnName": "tlsPinSha256",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "selectedGroupsJson",
+            "columnName": "selectedGroupsJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastRefreshMs",
+            "columnName": "lastRefreshMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastRefreshError",
+            "columnName": "lastRefreshError",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "epgMatchedCount",
+            "columnName": "epgMatchedCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "channelCount",
+            "columnName": "channelCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMs",
+            "columnName": "createdAtMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sourceId"
+          ]
+        }
+      },
+      {
+        "tableName": "livetv_programmes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sourceId` TEXT NOT NULL, `channelExternalId` TEXT NOT NULL, `startUtcMs` INTEGER NOT NULL, `endUtcMs` INTEGER NOT NULL, `title` TEXT NOT NULL, `desc` TEXT, `categoryText` TEXT NOT NULL, `iconUrl` TEXT, PRIMARY KEY(`sourceId`, `channelExternalId`, `startUtcMs`, `title`))",
+        "fields": [
+          {
+            "fieldPath": "sourceId",
+            "columnName": "sourceId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "channelExternalId",
+            "columnName": "channelExternalId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startUtcMs",
+            "columnName": "startUtcMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endUtcMs",
+            "columnName": "endUtcMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "desc",
+            "columnName": "desc",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "categoryText",
+            "columnName": "categoryText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "iconUrl",
+            "columnName": "iconUrl",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sourceId",
+            "channelExternalId",
+            "startUtcMs",
+            "title"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_livetv_programmes_sourceId_channelExternalId_startUtcMs",
+            "unique": false,
+            "columnNames": [
+              "sourceId",
+              "channelExternalId",
+              "startUtcMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_livetv_programmes_sourceId_channelExternalId_startUtcMs` ON `${TABLE_NAME}` (`sourceId`, `channelExternalId`, `startUtcMs`)"
+          },
+          {
+            "name": "index_livetv_programmes_sourceId_endUtcMs_startUtcMs",
+            "unique": false,
+            "columnNames": [
+              "sourceId",
+              "endUtcMs",
+              "startUtcMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_livetv_programmes_sourceId_endUtcMs_startUtcMs` ON `${TABLE_NAME}` (`sourceId`, `endUtcMs`, `startUtcMs`)"
+          }
+        ]
+      },
+      {
+        "tableName": "livetv_programmes_staging",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sourceId` TEXT NOT NULL, `channelExternalId` TEXT NOT NULL, `startUtcMs` INTEGER NOT NULL, `endUtcMs` INTEGER NOT NULL, `title` TEXT NOT NULL, `desc` TEXT, `categoryText` TEXT NOT NULL, `iconUrl` TEXT, PRIMARY KEY(`sourceId`, `channelExternalId`, `startUtcMs`, `title`))",
+        "fields": [
+          {
+            "fieldPath": "sourceId",
+            "columnName": "sourceId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "channelExternalId",
+            "columnName": "channelExternalId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startUtcMs",
+            "columnName": "startUtcMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endUtcMs",
+            "columnName": "endUtcMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "desc",
+            "columnName": "desc",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "categoryText",
+            "columnName": "categoryText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "iconUrl",
+            "columnName": "iconUrl",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sourceId",
+            "channelExternalId",
+            "startUtcMs",
+            "title"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_livetv_programmes_staging_sourceId_channelExternalId_startUtcMs",
+            "unique": false,
+            "columnNames": [
+              "sourceId",
+              "channelExternalId",
+              "startUtcMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_livetv_programmes_staging_sourceId_channelExternalId_startUtcMs` ON `${TABLE_NAME}` (`sourceId`, `channelExternalId`, `startUtcMs`)"
+          },
+          {
+            "name": "index_livetv_programmes_staging_sourceId_endUtcMs_startUtcMs",
+            "unique": false,
+            "columnNames": [
+              "sourceId",
+              "endUtcMs",
+              "startUtcMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_livetv_programmes_staging_sourceId_endUtcMs_startUtcMs` ON `${TABLE_NAME}` (`sourceId`, `endUtcMs`, `startUtcMs`)"
+          }
+        ]
+      },
+      {
+        "tableName": "livetv_local_ids",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sourceId` TEXT NOT NULL, `externalId` TEXT NOT NULL, `localId` INTEGER NOT NULL, PRIMARY KEY(`sourceId`, `externalId`))",
+        "fields": [
+          {
+            "fieldPath": "sourceId",
+            "columnName": "sourceId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "externalId",
+            "columnName": "externalId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localId",
+            "columnName": "localId",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sourceId",
+            "externalId"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ef46ffbefad6684fca3606738277926e')"
+    ]
+  }
+}

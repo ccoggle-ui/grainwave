@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.grainwave.livetv.data
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.grainwave.livetv.source.SourceId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Instrumented v1 -> v2 migration (todo 8b, write-only here; owner hardware run in todo 31).
+ *
+ * Creates the v1 database from the exported `schemas/.../1.json`, inserts a gateway
+ * channel and favorite by raw SQL under the gateway scope (the opaque session scope
+ * [LiveCacheDao] filters on; [SourceId.GATEWAY] is the gateway source id), migrates to
+ * v2 with [LiveTvDatabase.MIGRATION_1_2], and asserts the pre-existing rows survive
+ * byte-identical with the new columns defaulted and the `__counter` row seeded.
+ *
+ * The v2 -> v3 step creates the v2 database from `schemas/.../2.json`, seeds a removed
+ * Xtream source (kind `XTREAM`) with rows in every scoped/sourceId-keyed table plus M3U
+ * and gateway survivors and the `__counter` sentinel, migrates with
+ * [LiveTvDatabase.MIGRATION_2_3], and asserts both `livetv_channels` indices exist, every
+ * Xtream row is gone, and the M3U rows, the gateway channel and `__counter` survive.
+ */
+@RunWith(AndroidJUnit4::class)
+class LiveTvMigrationInstrumentedTest {
+    @get:Rule
+    val migrationHelper =
+        MigrationTestHelper(
+            InstrumentationRegistry.getInstrumentation(),
+            LiveTvDatabase::class.java,
+        )
+
+    @Test
+    fun migration1To2PreservesGatewayChannelAndFavorite() {
+        val gatewayScope = SourceId.GATEWAY.value
+        migrationHelper.createDatabase(DATABASE_NAME, 1).use { database ->
+            database.execSQL(
+                "INSERT INTO livetv_channels " +
+                    "(scope, channelId, sortIndex, number, name, tvgId, groupId, logoUrl) VALUES " +
+                    "('$gatewayScope', '42', 0, 7.0, 'Gateway Channel', 'gw42', 3, " +
+                    "'http://example.invalid/logo.png')",
+            )
+            database.execSQL(
+                "INSERT INTO livetv_favorites (scope, channelId, position) VALUES " +
+                    "('$gatewayScope', '42', 0)",
+            )
+        }
+
+        migrationHelper.runMigrationsAndValidate(
+            DATABASE_NAME,
+            2,
+            true,
+            LiveTvDatabase.MIGRATION_1_2,
+        ).use { database ->
+            database.query(
+                "SELECT scope, channelId, sortIndex, number, name, tvgId, groupId, logoUrl, " +
+                    "externalId, streamRef FROM livetv_channels",
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(gatewayScope, cursor.getString(0))
+                assertEquals("42", cursor.getString(1))
+                assertEquals(0, cursor.getInt(2))
+                assertEquals(7.0, cursor.getDouble(3), 0.0)
+                assertEquals("Gateway Channel", cursor.getString(4))
+                assertEquals("gw42", cursor.getString(5))
+                assertEquals(3, cursor.getInt(6))
+                assertEquals("http://example.invalid/logo.png", cursor.getString(7))
+                assertEquals("", cursor.getString(8))
+                assertTrue(cursor.isNull(9))
+                assertFalse(cursor.moveToNext())
+            }
+            database.query(
+                "SELECT scope, channelId, position FROM livetv_favorites",
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(gatewayScope, cursor.getString(0))
+                assertEquals("42", cursor.getString(1))
+                assertEquals(0, cursor.getInt(2))
+                assertFalse(cursor.moveToNext())
+            }
+            database.query(
+                "SELECT sourceId, externalId, localId FROM livetv_local_ids " +
+                    "WHERE sourceId = '__counter'",
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("__counter", cursor.getString(0))
+                assertEquals("", cursor.getString(1))
+                assertEquals(-1, cursor.getInt(2))
+                assertFalse(cursor.moveToNext())
+            }
+        }
+    }
+
+    @Test
+    fun migration2To3CreatesIndicesAndDeletesOnlyXtreamLeftovers() {
+        val xtreamScope = "src:$XTREAM_SOURCE_ID"
+        val m3uScope = "src:$M3U_SOURCE_ID"
+        val gatewayScope = SourceId.GATEWAY.value
+        migrationHelper.createDatabase(MIGRATION_2_TO_3_DATABASE_NAME, 2).use { database ->
+            // One source row per kind named column-explicitly (v2 `livetv_sources` NOT NULLs).
+            database.execSQL(
+                "INSERT INTO livetv_sources (sourceId, kind, label, enabled, headersJson, " +
+                    "hideAdultGroups, adultKeywordsJson, epgMatchedCount, channelCount, createdAtMs) VALUES " +
+                    "('$XTREAM_SOURCE_ID', 'XTREAM', 'Legacy Xtream', 1, '{}', 0, '[]', 1, 1, 1000)",
+            )
+            database.execSQL(
+                "INSERT INTO livetv_sources (sourceId, kind, label, playlistUrl, enabled, headersJson, " +
+                    "hideAdultGroups, adultKeywordsJson, epgMatchedCount, channelCount, createdAtMs) VALUES " +
+                    "('$M3U_SOURCE_ID', 'M3U', 'Keep Me', 'https://example.invalid/list.m3u8', 1, '{}', 0, '[]', 1, 1, 2000)",
+            )
+            // Scoped tables: Xtream rows must vanish, M3U and gateway rows must stay.
+            database.execSQL(
+                "INSERT INTO livetv_channels (scope, channelId, sortIndex, number, name, groupId, " +
+                    "externalId, streamRef) VALUES " +
+                    "('$xtreamScope', '-2', 0, 1.0, 'Xtream Channel', 11, 'ext-x', " +
+                    "'http://stream.example.invalid/x'), " +
+                    "('$m3uScope', '-3', 0, 2.0, 'M3U Channel', 12, 'ext-m', " +
+                    "'https://stream.example.invalid/m'), " +
+                    "('$gatewayScope', '42', 0, 7.0, 'Gateway Channel', 3, '', NULL)",
+            )
+            database.execSQL(
+                "INSERT INTO livetv_groups (scope, groupId, sortIndex, name) VALUES " +
+                    "('$xtreamScope', 11, 0, 'Xtream Group'), ('$m3uScope', 12, 0, 'M3U Group')",
+            )
+            database.execSQL(
+                "INSERT INTO livetv_favorites (scope, channelId, position) VALUES " +
+                    "('$xtreamScope', '-2', 0), ('$m3uScope', '-3', 0)",
+            )
+            database.execSQL(
+                "INSERT INTO livetv_channel_order (scope, channelId, position) VALUES " +
+                    "('$xtreamScope', '-2', 0), ('$m3uScope', '-3', 0)",
+            )
+            // sourceId-keyed tables.
+            database.execSQL(
+                "INSERT INTO livetv_programmes (sourceId, channelExternalId, startUtcMs, endUtcMs, " +
+                    "title, categoryText) VALUES " +
+                    "('$XTREAM_SOURCE_ID', 'ext-x', 1000, 2000, 'Xtream Programme', ''), " +
+                    "('$M3U_SOURCE_ID', 'ext-m', 1000, 2000, 'M3U Programme', '')",
+            )
+            database.execSQL(
+                "INSERT INTO livetv_programmes_staging (sourceId, channelExternalId, startUtcMs, " +
+                    "endUtcMs, title, categoryText) VALUES " +
+                    "('$XTREAM_SOURCE_ID', 'ext-x', 1000, 2000, 'Staged Xtream', ''), " +
+                    "('$M3U_SOURCE_ID', 'ext-m', 1000, 2000, 'Staged M3U', '')",
+            )
+            // The __counter sentinel shares localId -3 with the newest (M3U) channel, exactly
+            // as the allocator leaves it; it must survive even though its localId ties a row.
+            database.execSQL(
+                "INSERT INTO livetv_local_ids (sourceId, externalId, localId) VALUES " +
+                    "('$XTREAM_SOURCE_ID', 'ext-x', -2), ('$M3U_SOURCE_ID', 'ext-m', -3), " +
+                    "('__counter', '', -3)",
+            )
+        }
+
+        migrationHelper.runMigrationsAndValidate(
+            MIGRATION_2_TO_3_DATABASE_NAME,
+            3,
+            true,
+            LiveTvDatabase.MIGRATION_2_3,
+        ).use { database ->
+            // Both new indices exist under their exact Room-generated names.
+            val indexNames = mutableSetOf<String>()
+            database.query(
+                "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'livetv_channels'",
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    indexNames += cursor.getString(0)
+                }
+            }
+            assertTrue(
+                "missing first-page index in $indexNames",
+                "index_livetv_channels_scope_number_sortIndex_name" in indexNames,
+            )
+            assertTrue(
+                "missing group index in $indexNames",
+                "index_livetv_channels_scope_groupId" in indexNames,
+            )
+
+            // Every Xtream leftover is gone.
+            assertEquals(0, countRows(database, "SELECT COUNT(*) FROM livetv_sources WHERE kind = 'XTREAM'"))
+            assertEquals(0, countRows(database, "SELECT COUNT(*) FROM livetv_channels WHERE scope = '$xtreamScope'"))
+            assertEquals(0, countRows(database, "SELECT COUNT(*) FROM livetv_groups WHERE scope = '$xtreamScope'"))
+            assertEquals(0, countRows(database, "SELECT COUNT(*) FROM livetv_favorites WHERE scope = '$xtreamScope'"))
+            assertEquals(0, countRows(database, "SELECT COUNT(*) FROM livetv_channel_order WHERE scope = '$xtreamScope'"))
+            assertEquals(0, countRows(database, "SELECT COUNT(*) FROM livetv_programmes WHERE sourceId = '$XTREAM_SOURCE_ID'"))
+            assertEquals(0, countRows(database, "SELECT COUNT(*) FROM livetv_programmes_staging WHERE sourceId = '$XTREAM_SOURCE_ID'"))
+            assertEquals(0, countRows(database, "SELECT COUNT(*) FROM livetv_local_ids WHERE sourceId = '$XTREAM_SOURCE_ID'"))
+
+            // M3U rows, the gateway channel and the __counter sentinel survive untouched.
+            assertEquals(1, countRows(database, "SELECT COUNT(*) FROM livetv_sources WHERE sourceId = '$M3U_SOURCE_ID' AND kind = 'M3U'"))
+            assertEquals(1, countRows(database, "SELECT COUNT(*) FROM livetv_channels WHERE scope = '$m3uScope' AND channelId = '-3'"))
+            assertEquals(1, countRows(database, "SELECT COUNT(*) FROM livetv_channels WHERE scope = '$gatewayScope' AND channelId = '42'"))
+            assertEquals(1, countRows(database, "SELECT COUNT(*) FROM livetv_groups WHERE scope = '$m3uScope'"))
+            assertEquals(1, countRows(database, "SELECT COUNT(*) FROM livetv_favorites WHERE scope = '$m3uScope'"))
+            assertEquals(1, countRows(database, "SELECT COUNT(*) FROM livetv_channel_order WHERE scope = '$m3uScope'"))
+            assertEquals(1, countRows(database, "SELECT COUNT(*) FROM livetv_programmes WHERE sourceId = '$M3U_SOURCE_ID'"))
+            assertEquals(1, countRows(database, "SELECT COUNT(*) FROM livetv_programmes_staging WHERE sourceId = '$M3U_SOURCE_ID'"))
+            assertEquals(1, countRows(database, "SELECT COUNT(*) FROM livetv_local_ids WHERE sourceId = '$M3U_SOURCE_ID'"))
+            database.query(
+                "SELECT localId FROM livetv_local_ids WHERE sourceId = '__counter' AND externalId = ''",
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(-3, cursor.getInt(0))
+                assertFalse(cursor.moveToNext())
+            }
+        }
+    }
+
+    private fun countRows(
+        database: androidx.sqlite.db.SupportSQLiteDatabase,
+        sql: String,
+    ): Int =
+        database.query(sql).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            cursor.getInt(0)
+        }
+
+    private companion object {
+        const val DATABASE_NAME = "migration-1-to-2"
+        const val MIGRATION_2_TO_3_DATABASE_NAME = "migration-2-to-3"
+        const val XTREAM_SOURCE_ID = "xtream-legacy"
+        const val M3U_SOURCE_ID = "m3u-keep"
+    }
+}
