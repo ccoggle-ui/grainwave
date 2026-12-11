@@ -61,6 +61,7 @@ import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.repository.ChannelGroupView
 import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvDimens
 import app.grainwave.livetv.tv.ui.LiveTvShapes
 import app.grainwave.livetv.tv.ui.LiveTvType
 import java.text.DateFormat
@@ -192,7 +193,15 @@ fun MiniGuideOverlay(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(PANEL_PADDING),
+                    // Top inset clears the host top bar drawn over the player
+                    // (94dp, mirroring TvTopMenuLayout.contentTopInset); the
+                    // player hosts do not pass a contentTopInset to this overlay.
+                    .padding(
+                        start = PANEL_PADDING,
+                        end = PANEL_PADDING,
+                        bottom = PANEL_PADDING,
+                        top = LiveTvDimens.ContentTopInset,
+                    ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(

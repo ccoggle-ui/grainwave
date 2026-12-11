@@ -377,7 +377,11 @@ class SourceWizardTvViewModel(
                     tlsPinSha256 = payload.tlsPinSha256,
                     hideAdultGroups = payload.hideAdultGroups,
                     adultKeywords = payload.adultKeywords ?: DEFAULT_ADULT_KEYWORDS,
-                    selectedGroups = payload.selectedGroups?.toSet().orEmpty(),
+                    selectedGroups =
+                        payload.selectedGroups
+                            ?.map { it.ifBlank { SourceImporter.UNCATEGORIZED_GROUP } }
+                            ?.toSet()
+                            .orEmpty(),
                 ),
                 pairing = null,
                 fromPhonePush = true,
@@ -504,13 +508,19 @@ class SourceWizardTvViewModel(
 
         when (result) {
             is PreflightResult.Ok -> {
+                // M3uParser emits "" for ungrouped channels, but SourceImporter
+                // normalizes blank groups to "Uncategorized" before filtering.
+                // Mirror that here so the selected groups can actually match.
                 val options =
-                    result.groupTitles.map { title ->
-                        GroupOption(
-                            title = title,
-                            isAdult = isAdultGroup(title, draft.adultKeywords),
-                        )
-                    }
+                    result.groupTitles
+                        .map { it.ifBlank { SourceImporter.UNCATEGORIZED_GROUP } }
+                        .distinct()
+                        .map { title ->
+                            GroupOption(
+                                title = title,
+                                isAdult = isAdultGroup(title, draft.adultKeywords),
+                            )
+                        }
                 val initialSelection =
                     if (draft.selectedGroups.isNotEmpty()) {
                         val availableSet = options.map { it.title }.toSet()
@@ -691,13 +701,17 @@ class SourceWizardTvViewModel(
                 }
 
                 is ImportOutcome.TooManyChannels -> {
+                    // Same blank-group normalization as the preflight Ok branch.
                     val options =
-                        outcome.groupsSeen.map { title ->
-                            GroupOption(
-                                title = title,
-                                isAdult = isAdultGroup(title, draft.adultKeywords),
-                            )
-                        }
+                        outcome.groupsSeen
+                            .map { it.ifBlank { SourceImporter.UNCATEGORIZED_GROUP } }
+                            .distinct()
+                            .map { title ->
+                                GroupOption(
+                                    title = title,
+                                    isAdult = isAdultGroup(title, draft.adultKeywords),
+                                )
+                            }
                     _state.update { current ->
                         current.copy(
                             draft = current.draft.copy(

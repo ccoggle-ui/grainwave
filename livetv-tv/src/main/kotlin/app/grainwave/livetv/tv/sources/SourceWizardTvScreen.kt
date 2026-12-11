@@ -157,8 +157,10 @@ fun SourceWizardTvScreen(
                     .fillMaxWidth()
                     .widthIn(max = 880.dp)
                     .liveTvDialogSurface()
-                    .padding(horizontal = 28.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    // 12dp vertical (was 20dp): gives the Choice step 16dp more
+                    // viewport so its bottom card fits at 1080p without clipping.
+                    .padding(horizontal = 28.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 TvWizardHeader(
                     step = uiState.step,
@@ -390,7 +392,7 @@ internal fun TvWizardChoiceStep(
         modifier = Modifier
             .fillMaxWidth()
             .onFocusChanged { containerHasFocus = it.hasFocus },
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PhonePushCard(
             pairing = uiState.pairing,
@@ -413,8 +415,8 @@ internal fun TvWizardChoiceStep(
                     .clip(LiveTvShapes.CardShape)
                     .background(LiveTvColors.CardRest)
                     .border(1.dp, LiveTvColors.CardBorder, LiveTvShapes.CardShape)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = stringResource(R.string.livetv_tv_source_choice_manual_title),
@@ -445,8 +447,8 @@ internal fun TvWizardChoiceStep(
                     .clip(LiveTvShapes.CardShape)
                     .background(LiveTvColors.CardRest)
                     .border(1.dp, LiveTvColors.CardBorder, LiveTvShapes.CardShape)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = stringResource(R.string.livetv_tv_source_choice_gateway_title),
@@ -627,7 +629,7 @@ private fun PhonePushCard(
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.livetv_tv_source_choice_phone_code_label).liveTvDisplayUppercase(),
@@ -683,7 +685,7 @@ private fun PhonePushCard(
                                     .clip(LiveTvShapes.CellShape)
                                     .background(Color.White.copy(alpha = 0.05f))
                                     .border(1.dp, LiveTvColors.RowBorder, LiveTvShapes.CellShape)
-                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    .padding(horizontal = 12.dp, vertical = 5.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 Text(

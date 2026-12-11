@@ -254,6 +254,58 @@ class SourceWizardTvViewModelTest {
     }
 
     @Test
+    fun blankGroupTitleFromPreflightImportsAsUncategorized() = runTest {
+        val m3u = """
+            #EXTM3U
+            #EXTINF:-1 tvg-id="ch1",Ungrouped 1
+            https://stream.example/1.ts
+            #EXTINF:-1 tvg-id="ch2",Ungrouped 2
+            https://stream.example/2.ts
+        """.trimIndent()
+        val writer = FakeTvSourceWriter()
+        val registry = FakeTvSourceRegistry()
+        val vm = createViewModel(
+            pairingFactory = { FakeTvPairingHandle(code = "CODE000001") },
+            // Stubbed probe returns the raw blank title M3uParser emits for
+            // ungrouped channels; the wizard must normalize it to
+            // "Uncategorized" so the importer's group filter can match
+            // (before the fix this ended in "No channels matched the
+            // selected groups" instead of Done).
+            preflightProbe = { _, _, _ ->
+                PreflightResult.Ok(channelCount = 2, groupTitles = listOf(""))
+            },
+            fetcherFactory = {
+                object : SourceFetcher {
+                    override suspend fun open(url: String, headers: Map<String, String>): FetchResponse =
+                        FetchResponse(200, ByteArrayInputStream(m3u.toByteArray()), url)
+                }
+            },
+            sourceWriter = writer,
+            sourceRegistry = registry,
+        )
+
+        vm.checkSession(backgroundScope)
+        runCurrent()
+        vm.selectManualEntry()
+        vm.setLabel("Ungrouped Playlist")
+        vm.setPlaylistUrl("https://example.com/list.m3u")
+        vm.runPreflight()
+
+        assertEquals(WizardStep.Groups(forcedByLimit = false), vm.state.value.step)
+        assertEquals(listOf("Uncategorized"), vm.state.value.draft.availableGroups.map { it.title })
+        assertEquals(setOf("Uncategorized"), vm.state.value.draft.selectedGroups)
+
+        vm.confirmGroups()
+        vm.confirmAdultAndImport()
+
+        val done = vm.state.value.step as WizardStep.Done
+        assertEquals(2, done.channelCount)
+        assertEquals(1, done.groupCount)
+        assertEquals(listOf("Uncategorized"), registry.inserted.single().selectedGroups)
+        assertEquals(listOf("Uncategorized"), writer.replacedChannels.map { it.groupTitle }.distinct())
+    }
+
+    @Test
     fun preflightThrowLandsOnPreflightFailureAndNothingEscapes() = runTest {
         val vm = createViewModel(
             pairingFactory = { FakeTvPairingHandle(code = "CODE000001") },

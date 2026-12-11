@@ -532,20 +532,27 @@ private class FakeLiveCacheDao : LiveCacheDao {
     override suspend fun getChannel(scope: String, channelId: String): LiveChannelEntity? =
         channelsFlow.value.firstOrNull { it.scope == scope && it.channelId == channelId }
 
-    override suspend fun getNumberedFirstChannels(scope: String, limit: Int): List<LiveChannelEntity> =
-        channelsFlow.value.filter { it.scope == scope && it.number != null }
-            .sortedWith(
-                compareBy(nullsLast<Double>()) { channel: LiveChannelEntity -> channel.number }
-                    .thenBy { it.sortIndex }
-                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
-            ).take(limit)
+    override suspend fun getNumberedFirstChannels(scope: String, limit: Int): List<LiveChannelEntity> {
+        val numbered =
+            channelsFlow.value.filter { it.scope == scope && it.number != null }
+                .sortedWith(
+                    compareBy(nullsLast<Double>()) { channel: LiveChannelEntity -> channel.number }
+                        .thenBy { it.sortIndex }
+                        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
+                )
+        // SQLite treats a negative LIMIT as unlimited; mirror it (take() would throw).
+        return if (limit < 0) numbered else numbered.take(limit)
+    }
 
-    override suspend fun getUnnumberedFirstChannels(scope: String, limit: Int): List<LiveChannelEntity> =
-        channelsFlow.value.filter { it.scope == scope && it.number == null }
-            .sortedWith(
-                compareBy<LiveChannelEntity> { it.sortIndex }
-                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
-            ).take(limit)
+    override suspend fun getUnnumberedFirstChannels(scope: String, limit: Int): List<LiveChannelEntity> {
+        val unnumbered =
+            channelsFlow.value.filter { it.scope == scope && it.number == null }
+                .sortedWith(
+                    compareBy<LiveChannelEntity> { it.sortIndex }
+                        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
+                )
+        return if (limit < 0) unnumbered else unnumbered.take(limit)
+    }
 
     override suspend fun getChannelsByIds(scope: String, channelIds: List<String>): List<LiveChannelEntity> {
         val wanted = channelIds.toSet()
