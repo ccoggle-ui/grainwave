@@ -31,11 +31,11 @@
 
     <string name="livetv_tv_source_choice_gateway_title">Silo Live TV Gateway</string>
     <string name="livetv_tv_source_choice_gateway_body">Connect a Silo Live TV gateway for DVR recordings, Sports hub, and Dispatcharr channel management.</string>
-    <string name="livetv_tv_source_choice_gateway_status">Gateway status: %1$s</string>
+    <string name="livetv_tv_source_choice_gateway_status">Silo Gateway status: %1$s</string>
     <string name="livetv_tv_source_choice_gateway_connected">Connected</string>
-    <string name="livetv_tv_source_choice_gateway_not_enabled">Not enabled for this account</string>
-    <string name="livetv_tv_source_choice_gateway_not_found">Gateway not found</string>
-    <string name="livetv_tv_source_choice_gateway_unknown">Checking</string>
+    <string name="livetv_tv_source_choice_gateway_not_enabled">Not enabled on this account — Playlist (M3U) sources work independently</string>
+    <string name="livetv_tv_source_choice_gateway_not_found">Not configured on this server — Playlist (M3U) sources work independently</string>
+    <string name="livetv_tv_source_choice_gateway_unknown">Checking…</string>
     <string name="livetv_tv_source_choice_gateway_button">Open gateway settings</string>
 
     <string name="livetv_tv_source_confirm_title">Confirm source from phone</string>

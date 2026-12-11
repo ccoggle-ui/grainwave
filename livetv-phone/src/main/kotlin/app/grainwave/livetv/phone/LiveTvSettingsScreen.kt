@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Dns
@@ -130,15 +131,15 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
             backDescription = stringResource(R.string.livetv_settings_back),
         ) {
             item(key = "gateway") {
+                val gatewayFooterRes = when {
+                    statusKind == GatewayStatusKind.NotUsed -> R.string.livetv_settings_gateway_not_used_help
+                    availability == LiveTvAvailability.NotEnabled -> R.string.livetv_settings_gateway_not_enabled_help
+                    availability == LiveTvAvailability.NoGateway -> R.string.livetv_settings_gateway_no_gateway_help
+                    else -> R.string.livetv_settings_prefer_lan_description
+                }
                 LiveTvSection(
                     title = stringResource(R.string.livetv_settings_gateway),
-                    footer = stringResource(
-                        if (statusKind == GatewayStatusKind.NotUsed) {
-                            R.string.livetv_settings_gateway_not_used_help
-                        } else {
-                            R.string.livetv_settings_prefer_lan_description
-                        },
-                    ),
+                    footer = stringResource(gatewayFooterRes),
                 ) {
                     LiveTvRow(
                         label = stringResource(R.string.livetv_settings_gateway),
@@ -168,8 +169,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             showsClearButton = true,
                         )
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             LiveTvActionButton(
@@ -180,7 +180,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                                 kind = LiveTvButtonKind.Primary,
                                 fullWidth = false,
                                 compact = true,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.widthIn(min = 88.dp),
                             )
                             LiveTvActionButton(
                                 text = stringResource(R.string.livetv_settings_clear),
@@ -191,7 +191,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                                 kind = LiveTvButtonKind.Glass,
                                 fullWidth = false,
                                 compact = true,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.widthIn(min = 88.dp),
                             )
                         }
                     }

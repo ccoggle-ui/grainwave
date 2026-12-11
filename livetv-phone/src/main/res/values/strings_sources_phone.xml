@@ -17,7 +17,11 @@
     <string name="livetv_source_choice_subtitle">Choose how you want to watch Live TV on this device.</string>
     <string name="livetv_source_choice_gateway_title">Silo gateway</string>
     <string name="livetv_source_choice_gateway_desc">Connect to your Silo server\'s Live TV gateway for guide sync, Sports, and DVR recordings.</string>
-    <string name="livetv_source_choice_gateway_status">Gateway status: %1$s</string>
+    <string name="livetv_source_choice_gateway_status">Silo Gateway status: %1$s</string>
+    <string name="livetv_source_choice_gateway_connected">Connected</string>
+    <string name="livetv_source_choice_gateway_not_enabled">Not enabled on this account — Playlist (M3U) sources work independently</string>
+    <string name="livetv_source_choice_gateway_not_found">Not configured on this server — Playlist (M3U) sources work independently</string>
+    <string name="livetv_source_choice_gateway_unknown">Checking…</string>
     <string name="livetv_source_choice_gateway_action">Open gateway settings</string>
     <string name="livetv_source_choice_m3u_title">Playlist (M3U)</string>
     <string name="livetv_source_choice_m3u_desc">Load channels directly from an M3U playlist URL or local file, with an optional XMLTV guide.</string>
@@ -56,13 +60,20 @@
     <!-- Step 4: Groups -->
     <string name="livetv_source_groups_title">Choose channel groups</string>
     <string name="livetv_source_groups_forced_notice">This playlist is larger than %1$d channels or the size limit. Select the groups you want to import so the channel list stays within limits.</string>
-    <string name="livetv_source_groups_summary">Found %1$d channels across %2$d groups.</string>
+    <string name="livetv_source_groups_summary">Found %1$s across %2$s.</string>
+    <plurals name="livetv_source_group_count">
+        <item quantity="one">%1$d group</item>
+        <item quantity="other">%1$d groups</item>
+    </plurals>
     <string name="livetv_source_groups_select_all">Select all</string>
     <string name="livetv_source_groups_clear_all">Clear all</string>
     <string name="livetv_source_groups_over_cap_warning">Selected groups contain %1$d channels, which exceeds the %2$d-channel limit. Deselect some groups before continuing.</string>
     <string name="livetv_source_groups_empty_forced">Enter group names to include (comma-separated), or go back and use a smaller playlist.</string>
     <string name="livetv_source_groups_manual_hint">Group names (comma-separated)</string>
-    <string name="livetv_source_groups_count">%1$d channels</string>
+    <plurals name="livetv_source_groups_count">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
     <string name="livetv_source_groups_error_none">Select at least one group to import.</string>
 
     <!-- Step 5: Adult PIN -->
@@ -80,7 +91,7 @@
     <string name="livetv_source_importing_count">%1$d channels imported</string>
     <string name="livetv_source_import_failed_title">Import failed</string>
     <string name="livetv_source_done_title">Source ready</string>
-    <string name="livetv_source_done_summary">Added %1$s with %2$d channels across %3$d groups.</string>
+    <string name="livetv_source_done_summary">Added %1$s with %2$s across %3$s.</string>
     <string name="livetv_source_done_epg_matched">Matched guide data for %1$d channels.</string>
     <string name="livetv_source_done_epg_warning">Guide warning: %1$s</string>
 

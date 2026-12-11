@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.Icon
@@ -39,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -351,28 +353,41 @@ private fun ChannelResultRow(
 ) {
     val numberAndName = listOfNotNull(channel.number?.let(::formatPhoneChannelNumber), channel.name)
         .joinToString(separator = " ")
+    val logoUrl = channel.logoUrl?.trim()?.takeIf { it.isNotEmpty() }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .liveTvRowDivider(show = showDivider, startInset = 68.dp)
+            .liveTvRowDivider(show = showDivider, startInset = 76.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Same tile, padding and fit as the guide channel list, so a wide logo
+        // letterboxes into the tile instead of collapsing to a solid square.
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .size(48.dp)
+                .clip(RoundedCornerShape(10.dp))
                 .background(LiveTvPhoneColors.GroupedCell)
                 .padding(4.dp),
             contentAlignment = Alignment.Center,
         ) {
-            AsyncImage(
-                model = channel.logoUrl,
-                contentDescription = null,
-                modifier = Modifier.size(32.dp),
-            )
+            if (logoUrl != null) {
+                AsyncImage(
+                    model = logoUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.LiveTv,
+                    contentDescription = null,
+                    tint = LiveTvPhoneColors.SecondaryText,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
         Spacer(modifier = Modifier.width(12.dp))
         Text(

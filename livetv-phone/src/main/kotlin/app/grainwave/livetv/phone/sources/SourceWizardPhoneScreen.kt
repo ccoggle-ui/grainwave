@@ -38,12 +38,12 @@ import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.ClearAll
+import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -77,7 +78,6 @@ import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.phone.R
 import app.grainwave.livetv.phone.findActivity
 import app.grainwave.livetv.phone.rememberLiveTvAvailability
-import app.grainwave.livetv.phone.statusLabel
 import app.grainwave.livetv.phone.ui.ConfigureFullScreenDialogWindow
 import app.grainwave.livetv.phone.ui.LiveTvActionButton
 import app.grainwave.livetv.phone.ui.LiveTvButtonKind
@@ -380,7 +380,7 @@ private fun ChoiceContent(
     onSelectM3u: () -> Unit,
 ) {
     val availability = rememberLiveTvAvailability()
-    val gatewayStatus = statusLabel(availability)
+    val gatewayStatus = gatewayChoiceStatusLabel(availability)
     val gatewayConnected = availability is LiveTvAvailability.Enabled
 
     Column(
@@ -455,6 +455,14 @@ private fun ChoiceContent(
             }
         }
     }
+}
+
+@Composable
+private fun gatewayChoiceStatusLabel(availability: LiveTvAvailability): String = when (availability) {
+    is LiveTvAvailability.Enabled -> stringResource(R.string.livetv_source_choice_gateway_connected)
+    LiveTvAvailability.NotEnabled -> stringResource(R.string.livetv_source_choice_gateway_not_enabled)
+    LiveTvAvailability.NoGateway -> stringResource(R.string.livetv_source_choice_gateway_not_found)
+    LiveTvAvailability.Unknown -> stringResource(R.string.livetv_source_choice_gateway_unknown)
 }
 
 @Composable
@@ -859,8 +867,16 @@ private fun GroupsContent(
             Text(
                 text = stringResource(
                     R.string.livetv_source_groups_summary,
-                    draft.totalChannelsHint,
-                    draft.availableGroups.size,
+                    pluralStringResource(
+                        R.plurals.livetv_source_groups_count,
+                        draft.totalChannelsHint,
+                        draft.totalChannelsHint,
+                    ),
+                    pluralStringResource(
+                        R.plurals.livetv_source_group_count,
+                        draft.availableGroups.size,
+                        draft.availableGroups.size,
+                    ),
                 ),
                 style = LiveTvPhoneText.Body,
                 color = LiveTvPhoneColors.SecondaryText,
@@ -885,7 +901,7 @@ private fun GroupsContent(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LiveTvControlPill(
                     label = stringResource(R.string.livetv_source_groups_select_all),
-                    icon = Icons.Outlined.SelectAll,
+                    icon = Icons.Outlined.DoneAll,
                     onClick = onSelectAll,
                 )
                 LiveTvControlPill(
@@ -932,8 +948,9 @@ private fun GroupsContent(
                             )
                             if (group.channelCount > 0) {
                                 Text(
-                                    text = stringResource(
-                                        R.string.livetv_source_groups_count,
+                                    text = pluralStringResource(
+                                        R.plurals.livetv_source_groups_count,
+                                        group.channelCount,
                                         group.channelCount,
                                     ),
                                     style = LiveTvPhoneText.RowDescription,
@@ -1160,8 +1177,16 @@ private fun DoneContent(
                 text = stringResource(
                     R.string.livetv_source_done_summary,
                     step.label,
-                    step.channelCount,
-                    step.groupCount,
+                    pluralStringResource(
+                        R.plurals.livetv_source_groups_count,
+                        step.channelCount,
+                        step.channelCount,
+                    ),
+                    pluralStringResource(
+                        R.plurals.livetv_source_group_count,
+                        step.groupCount,
+                        step.groupCount,
+                    ),
                 ),
                 style = LiveTvPhoneText.Body,
                 color = LiveTvPhoneColors.OnSurface,

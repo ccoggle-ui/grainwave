@@ -62,4 +62,40 @@ class LiveTvSettingsGatewayStatusTest {
             gatewayStatusKind(availability = LiveTvAvailability.Unknown, hasEnabledLocalSource = false),
         )
     }
+
+    @Test
+    fun settingsRowStatusNeverReportsNotEnabledWhenDirectSourcesWork() {
+        assertEquals(
+            LiveTvSettingsRowStatus.GatewayEnabled,
+            liveTvSettingsRowStatus(availability = enabled, hasEnabledLocalSource = false),
+        )
+        assertEquals(
+            LiveTvSettingsRowStatus.GatewayEnabled,
+            liveTvSettingsRowStatus(availability = enabled, hasEnabledLocalSource = true),
+        )
+        assertEquals(
+            LiveTvSettingsRowStatus.DirectSourcesActive,
+            liveTvSettingsRowStatus(availability = LiveTvAvailability.NotEnabled, hasEnabledLocalSource = true),
+        )
+        assertEquals(
+            LiveTvSettingsRowStatus.DirectSourcesActive,
+            liveTvSettingsRowStatus(availability = LiveTvAvailability.NoGateway, hasEnabledLocalSource = true),
+        )
+        assertEquals(
+            LiveTvSettingsRowStatus.DirectSourcesActive,
+            liveTvSettingsRowStatus(availability = LiveTvAvailability.Unknown, hasEnabledLocalSource = true),
+        )
+        assertEquals(
+            LiveTvSettingsRowStatus.DirectSourcesReady,
+            liveTvSettingsRowStatus(availability = LiveTvAvailability.NotEnabled, hasEnabledLocalSource = false),
+        )
+        assertEquals(
+            LiveTvSettingsRowStatus.DirectSourcesReady,
+            liveTvSettingsRowStatus(availability = LiveTvAvailability.NoGateway, hasEnabledLocalSource = false),
+        )
+        assertEquals(
+            LiveTvSettingsRowStatus.Checking,
+            liveTvSettingsRowStatus(availability = LiveTvAvailability.Unknown, hasEnabledLocalSource = false),
+        )
+    }
 }

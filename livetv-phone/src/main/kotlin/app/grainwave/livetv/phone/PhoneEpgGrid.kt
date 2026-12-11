@@ -275,11 +275,9 @@ private fun EpgRow(
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        Text(
-                            text = stringResource(R.string.livetv_phone_no_data),
-                            style = LiveTvPhoneText.Caption,
-                            color = LiveTvPhoneColors.SecondaryText,
-                        )
+                        // The "No data" label itself is drawn after the now line below, on top
+                        // of it, with an opaque background so the line breaks behind the label
+                        // instead of striking through it.
                     }
                 }
                 cells.forEach { (programme, span) ->
@@ -314,6 +312,24 @@ private fun EpgRow(
                             .fillMaxHeight()
                             .background(LiveTvPhoneColors.Paper),
                     )
+                }
+                if (cells.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(vertical = 3.dp, horizontal = 2.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.livetv_phone_no_data),
+                            style = LiveTvPhoneText.Caption,
+                            color = LiveTvPhoneColors.SecondaryText,
+                            modifier = Modifier
+                                .background(LiveTvPhoneColors.GroupedCell)
+                                .padding(horizontal = 2.dp),
+                        )
+                    }
                 }
             }
         }

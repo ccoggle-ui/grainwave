@@ -15,11 +15,11 @@
     <string name="livetv_settings_connection_status_label">Status</string>
     <string name="livetv_settings_connection_status_checking">Checking gateway…</string>
     <string name="livetv_settings_connection_status_connected">Connected</string>
-    <string name="livetv_settings_connection_status_not_enabled">Live TV is not enabled for this account. Ask your server admin to enable it.</string>
+    <string name="livetv_settings_connection_status_not_enabled">Silo Gateway is not enabled for this account. Direct Playlist (M3U) sources work independently below.</string>
     <string name="livetv_settings_gateway_not_used">Not used</string>
     <string name="livetv_settings_gateway_not_used_help">Live TV is playing from the sources you added. A Silo gateway is optional and adds recordings, sports, and reminders.</string>
     <string name="livetv_settings_connection_status_no_gateway">Gateway not found</string>
-    <string name="livetv_settings_connection_status_no_gateway_help">Check your network connection or manual address, or return to automatic discovery.</string>
+    <string name="livetv_settings_connection_status_no_gateway_help">No Silo Gateway found for this server. Direct Playlist (M3U) sources work independently below, or set a manual gateway address.</string>
     <string name="livetv_settings_connection_status_unknown">Status not confirmed</string>
     <string name="livetv_settings_connection_status_unknown_help">Check your sign-in or server if this persists.</string>
     <string name="livetv_settings_connection_overview">Most people leave the manual address blank so Silo discovers your gateway automatically.</string>

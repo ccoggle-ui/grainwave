@@ -7,7 +7,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
+import app.grainwave.livetv.repository.EnabledLocalSourceProbe
 import org.koin.compose.koinInject
+
+/** Host Settings row summary state combining Silo Gateway availability with direct local sources. */
+enum class LiveTvSettingsRowStatus {
+    GatewayEnabled,
+    DirectSourcesActive,
+    DirectSourcesReady,
+    Checking,
+}
+
+/**
+ * Decides the short Live TV status shown on the host Settings row.
+ *
+ * Local Playlist (M3U) sources work without a Silo Gateway, so `NotEnabled` / `NoGateway` never
+ * renders as "Not enabled" on the host Settings row: active local sources show "Direct sources
+ * active", and otherwise "Direct sources ready" signals that direct sources can be added.
+ */
+fun liveTvSettingsRowStatus(
+    availability: LiveTvAvailability,
+    hasEnabledLocalSource: Boolean,
+): LiveTvSettingsRowStatus = when {
+    availability is LiveTvAvailability.Enabled -> LiveTvSettingsRowStatus.GatewayEnabled
+    hasEnabledLocalSource -> LiveTvSettingsRowStatus.DirectSourcesActive
+    availability == LiveTvAvailability.Unknown -> LiveTvSettingsRowStatus.Checking
+    else -> LiveTvSettingsRowStatus.DirectSourcesReady
+}
 
 /** The live availability state, observed from the Koin-held discovery holder. */
 @Composable
@@ -18,13 +44,22 @@ internal fun rememberLiveTvAvailability(): LiveTvAvailability {
 }
 
 /**
- * The short state label the phone settings row shows as its value, so a viewer reads the same
- * state there as on the Live TV screen.
+ * The short state label the phone host Settings row shows as its value.
  */
 @Composable
-fun rememberLiveTvStatusLabel(): String = statusLabel(rememberLiveTvAvailability())
+fun rememberLiveTvStatusLabel(): String {
+    val availability = rememberLiveTvAvailability()
+    val probe: EnabledLocalSourceProbe = koinInject()
+    val hasEnabledLocalSource by probe.hasEnabledLocalSource.collectAsState(initial = false)
+    return when (liveTvSettingsRowStatus(availability, hasEnabledLocalSource)) {
+        LiveTvSettingsRowStatus.GatewayEnabled -> stringResource(R.string.livetv_status_enabled)
+        LiveTvSettingsRowStatus.DirectSourcesActive -> stringResource(R.string.livetv_status_direct_active)
+        LiveTvSettingsRowStatus.DirectSourcesReady -> stringResource(R.string.livetv_status_direct_ready)
+        LiveTvSettingsRowStatus.Checking -> stringResource(R.string.livetv_status_unknown)
+    }
+}
 
-/** Short label for [availability]: `Enabled`, `Not enabled`, `No gateway`, `Checking…`. */
+/** Short label for Silo Gateway [availability]: `Enabled`, `Gateway not enabled`, `No gateway`, `Checking…`. */
 @Composable
 internal fun statusLabel(availability: LiveTvAvailability): String = when (availability) {
     is LiveTvAvailability.Enabled -> stringResource(R.string.livetv_status_enabled)
