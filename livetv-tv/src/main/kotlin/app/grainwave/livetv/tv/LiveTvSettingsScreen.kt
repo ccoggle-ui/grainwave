@@ -36,11 +36,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -124,6 +126,7 @@ import app.grainwave.livetv.source.SourceCascadeDeleter
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
 import app.grainwave.livetv.source.SourceRefreshRunner
+import app.grainwave.livetv.transfer.ConfigTransferRepository
 import app.grainwave.livetv.tv.sources.EditSourceTvError
 import app.grainwave.livetv.tv.sources.EditSourceTvState
 import app.grainwave.livetv.tv.sources.FirstRunNoticeTv
@@ -131,6 +134,8 @@ import app.grainwave.livetv.tv.sources.RoomTvSourceConfigUpdater
 import app.grainwave.livetv.tv.sources.RoomTvSourceListReader
 import app.grainwave.livetv.tv.sources.SourceManagementTvViewModel
 import app.grainwave.livetv.tv.sources.SourceWizardTvScreen
+import app.grainwave.livetv.tv.transfer.TvExportSetupCodeDialog
+import app.grainwave.livetv.tv.transfer.TvImportSetupCodeDialog
 import java.net.URI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -159,6 +164,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val database: LiveTvDatabase = koinInject()
     val credentialVault: CredentialVault = koinInject()
     val refreshRunner: SourceRefreshRunner = koinInject()
+    val transferRepository: ConfigTransferRepository = koinInject()
     val appContext = LocalContext.current.applicationContext
     val appVersion = remember(appContext) {
         runCatching {
@@ -203,6 +209,8 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var pendingDeleteSource by remember { mutableStateOf<LiveSourceEntity?>(null) }
     var showFirstRunNotice by rememberSaveable { mutableStateOf(false) }
     var showWizard by rememberSaveable { mutableStateOf(false) }
+    var showExportTransferDialog by rememberSaveable { mutableStateOf(false) }
+    var showImportTransferDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(database, reloadSourcesTick, gatewayDefaultLabel) {
         val loaded = runCatching { readTvSources(database) }.getOrDefault(emptyList())
@@ -487,6 +495,22 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                                 scope.launch { sourceManagementViewModel.openDiagnostics() }
                             },
                         )
+
+                        LiveTvSettingsGroup(title = stringResource(R.string.livetv_tv_transfer_section_title)) {
+                            LiveTvSettingsActionRow(
+                                label = stringResource(R.string.livetv_tv_transfer_export_action),
+                                leadingIcon = Icons.Outlined.Upload,
+                                onClick = { showExportTransferDialog = true },
+                            )
+                            LiveTvSettingsActionRow(
+                                label = stringResource(R.string.livetv_tv_transfer_import_action),
+                                leadingIcon = Icons.Outlined.Download,
+                                onClick = { showImportTransferDialog = true },
+                            )
+                            LiveTvSettingsFooterText(
+                                text = stringResource(R.string.livetv_tv_transfer_section_help),
+                            )
+                        }
                 }
             }
         }
@@ -570,6 +594,39 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
         TvDiagnosticsDialog(
             report = report,
             onDismiss = sourceManagementViewModel::dismissDiagnostics,
+        )
+    }
+
+    if (showExportTransferDialog) {
+        TvExportSetupCodeDialog(
+            repository = transferRepository,
+            onDismiss = { showExportTransferDialog = false },
+        )
+    }
+
+    if (showImportTransferDialog) {
+        TvImportSetupCodeDialog(
+            repository = transferRepository,
+            onApplied = { summary ->
+                showImportTransferDialog = false
+                reloadSourcesTick++
+                scope.launch {
+                    if (summary.appliedPrefs) {
+                        draftOverride = null
+                        gatewayLocator.refresh()
+                    }
+                    for (source in summary.insertedSources) {
+                        refreshingSourceId = source.id.value
+                        try {
+                            refreshRunner.refreshSource(source.id)
+                        } finally {
+                            refreshingSourceId = null
+                            reloadSourcesTick++
+                        }
+                    }
+                }
+            },
+            onDismiss = { showImportTransferDialog = false },
         )
     }
 }

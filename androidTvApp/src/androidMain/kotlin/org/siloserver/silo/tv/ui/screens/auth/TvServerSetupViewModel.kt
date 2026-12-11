@@ -154,6 +154,20 @@ class TvServerSetupViewModel(
         connect(candidates, found = null)
     }
 
+    fun applyImportedServerUrl(url: String) {
+        if (_uiState.value.isLoading) return
+        _uiState.update {
+            it.copy(
+                serverUrl = url,
+                selectedScheme = ServerSetupScheme.Auto,
+                port = "",
+                error = null,
+                discoveryError = null,
+            )
+        }
+        onConnectClick()
+    }
+
     /**
      * Connects to a server found on the local network exactly as if its
      * address had been typed: the same probes, and the same plain-HTTP

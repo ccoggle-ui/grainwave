@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <!-- TV Device Setup Transfer settings section and dialogs -->
+    <string name="livetv_tv_transfer_section_title">Device Setup Transfer</string>
+    <string name="livetv_tv_transfer_section_help">Move your Silo server, Live TV preferences, and optional Playlist (M3U) sources between devices with an encrypted temporary code.</string>
+    <string name="livetv_tv_transfer_export_action">Transfer setup with code</string>
+    <string name="livetv_tv_transfer_import_action">Import setup code</string>
+
+    <!-- Export dialog -->
+    <string name="livetv_tv_transfer_export_title">Transfer setup with code</string>
+    <string name="livetv_tv_transfer_export_subtitle">Move your server and Live TV setup to another device</string>
+    <string name="livetv_tv_transfer_export_silo_server">Silo server</string>
+    <string name="livetv_tv_transfer_export_livetv_prefs">Live TV preferences</string>
+    <string name="livetv_tv_transfer_export_m3u_sources">Direct Playlist (M3U) sources</string>
+    <string name="livetv_tv_transfer_export_m3u_warning">Playlist URLs often contain provider credentials. Anyone with the full code can read them. Local-file sources are skipped, and maximum uses is capped at 2.</string>
+    <string name="livetv_tv_transfer_export_ttl_label">Code expires in</string>
+    <string name="livetv_tv_transfer_export_ttl_15m">15 min</string>
+    <string name="livetv_tv_transfer_export_ttl_1h">1 hour</string>
+    <string name="livetv_tv_transfer_export_ttl_24h">24 hours</string>
+    <string name="livetv_tv_transfer_export_uses_label">Maximum uses</string>
+    <string name="livetv_tv_transfer_export_uses_one">1 use</string>
+    <string name="livetv_tv_transfer_export_uses_many">%1$d uses</string>
+    <string name="livetv_tv_transfer_export_privacy_note">Account tokens, passwords, TLS pins, and adult locks are never included.</string>
+    <string name="livetv_tv_transfer_export_generate">Generate code</string>
+    <string name="livetv_tv_transfer_export_cancel">Cancel</string>
+    <string name="livetv_tv_transfer_export_none_selected">Select at least one item to transfer.</string>
+    <string name="livetv_tv_transfer_export_loading">Encrypting setup and creating code…</string>
+
+    <string name="livetv_tv_transfer_export_code_label">Setup code</string>
+    <string name="livetv_tv_transfer_export_qr_cd">QR code containing the setup transfer code</string>
+    <string name="livetv_tv_transfer_export_expires_in">Expires in %1$s</string>
+    <string name="livetv_tv_transfer_export_expired">Expired</string>
+    <string name="livetv_tv_transfer_export_max_uses">Max uses: %1$d</string>
+    <string name="livetv_tv_transfer_export_included_m3u_one">Includes 1 Playlist (M3U) source</string>
+    <string name="livetv_tv_transfer_export_included_m3u_many">Includes %1$d Playlist (M3U) sources</string>
+    <string name="livetv_tv_transfer_export_skipped_local_one">1 local-file source was skipped</string>
+    <string name="livetv_tv_transfer_export_skipped_local_many">%1$d local-file sources were skipped</string>
+    <string name="livetv_tv_transfer_export_result_note">Enter this code or scan the QR on your other device. Keep this code private until transfer is complete.</string>
+    <string name="livetv_tv_transfer_export_revoke">Revoke code</string>
+    <string name="livetv_tv_transfer_export_revoking">Revoking…</string>
+    <string name="livetv_tv_transfer_export_revoked_message">Setup code revoked. It can no longer be used.</string>
+    <string name="livetv_tv_transfer_export_done">Done</string>
+
+    <!-- Export & revoke errors -->
+    <string name="livetv_tv_transfer_error_validation">Could not prepare setup: %1$s</string>
+    <string name="livetv_tv_transfer_error_collision">Could not reserve a unique code. Try again.</string>
+    <string name="livetv_tv_transfer_error_rate_limited_seconds">Too many requests. Try again in %1$d seconds.</string>
+    <string name="livetv_tv_transfer_error_rate_limited">Too many requests. Try again shortly.</string>
+    <string name="livetv_tv_transfer_error_invalid_request">Transfer service rejected this request (HTTP %1$d).</string>
+    <string name="livetv_tv_transfer_error_unavailable">Transfer service is temporarily unavailable. Try again later.</string>
+    <string name="livetv_tv_transfer_error_network">Network error. Check your internet connection and try again.</string>
+    <string name="livetv_tv_transfer_error_revoke_failed">Could not revoke code. Try again or tap Done.</string>
+
+    <!-- Import dialog: Step 1 (Enter code) -->
+    <string name="livetv_tv_transfer_import_title">Import setup code</string>
+    <string name="livetv_tv_transfer_import_subtitle">Enter the 14- or 16-character code shown on your other device.</string>
+    <string name="livetv_tv_transfer_import_code_label">Setup code</string>
+    <string name="livetv_tv_transfer_import_code_hint" translatable="false">XXXX-XXXXX-XXXXX</string>
+    <string name="livetv_tv_transfer_import_code_help">Hyphens and letter case are optional. Press Select to open the keyboard.</string>
+    <string name="livetv_tv_transfer_import_lookup">Look up code</string>
+    <string name="livetv_tv_transfer_import_cancel">Cancel</string>
+    <string name="livetv_tv_transfer_import_looking_up">Looking up setup code…</string>
+    <string name="livetv_tv_transfer_import_error_invalid_code">Enter a valid 14- or 16-character setup code.</string>
+    <string name="livetv_tv_transfer_import_error_not_found">Code not found, expired, or already used.</string>
+    <string name="livetv_tv_transfer_import_error_decryption">Could not decrypt setup. Check every character of the code.</string>
+    <string name="livetv_tv_transfer_import_error_validation">Setup data failed validation: %1$s</string>
+
+    <!-- Import dialog: Step 2 (Preview & consent) -->
+    <string name="livetv_tv_transfer_preview_title">Review setup before applying</string>
+    <string name="livetv_tv_transfer_preview_subtitle">Choose what to import to this TV. Existing servers and sources are kept.</string>
+    <string name="livetv_tv_transfer_preview_server_header">Silo server</string>
+    <string name="livetv_tv_transfer_preview_server_name">Display name: %1$s</string>
+    <string name="livetv_tv_transfer_preview_server_current">Current active server: %1$s</string>
+    <string name="livetv_tv_transfer_preview_include_server">Include Silo server</string>
+    <string name="livetv_tv_transfer_preview_warnings_header">Security &amp; compatibility warnings</string>
+    <string name="livetv_tv_transfer_preview_apply_prefs">Apply Live TV preferences</string>
+    <string name="livetv_tv_transfer_preview_prefs_summary">Buffer: %1$s · Sports scores hidden: %2$s · Reminder lead: %3$d min · Prefer LAN: %4$s</string>
+    <string name="livetv_tv_transfer_preview_prefs_manual_gateway">Manual gateway: %1$s</string>
+    <string name="livetv_tv_transfer_preview_m3u_header">Direct Playlist (M3U) sources</string>
+    <string name="livetv_tv_transfer_preview_m3u_duplicate">Already on TV (skipped)</string>
+    <string name="livetv_tv_transfer_preview_m3u_adult_preserved">This TV hides adult groups; imported sources will keep adult groups hidden.</string>
+    <string name="livetv_tv_transfer_preview_lawful_confirm">I confirm these playlist sources are lawful to use</string>
+    <string name="livetv_tv_transfer_preview_lawful_help">Grainwave ships no channels or streams. Only import Playlist (M3U) sources you own or have the right to use.</string>
+    <string name="livetv_tv_transfer_preview_empty">No transferable items were included in this code.</string>
+    <string name="livetv_tv_transfer_preview_applying">Applying setup…</string>
+    <string name="livetv_tv_transfer_preview_apply">Apply setup</string>
+    <string name="livetv_tv_transfer_preview_back">Back</string>
+    <string name="livetv_tv_transfer_preview_error_none_selected">Select at least one item to apply.</string>
+    <string name="livetv_tv_transfer_preview_error_lawful_required">Confirm that the selected playlist sources are lawful to use before applying.</string>
+</resources>
