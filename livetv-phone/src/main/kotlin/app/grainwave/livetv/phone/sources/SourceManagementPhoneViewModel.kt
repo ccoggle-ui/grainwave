@@ -7,7 +7,7 @@ import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.security.CredentialVault
 import app.grainwave.livetv.security.RedactingUrlFormatter
 import app.grainwave.livetv.source.DEFAULT_ADULT_KEYWORDS
-import app.grainwave.livetv.source.RoomSourceWriter
+import app.grainwave.livetv.source.SourceCascadeDeleter
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
 import app.grainwave.livetv.source.isAdultGroup
@@ -218,77 +218,28 @@ fun interface SourceDeleter {
     suspend fun deleteSource(sourceId: SourceId)
 }
 
-/** Executes one parameterized SQL statement; the function handed to a transaction block. */
-internal typealias SqlExec = (String, Array<Any?>) -> Unit
-
 /**
  * Production [SourceDeleter] over [LiveTvDatabase].
  *
- * Runs all scope- and source-filtered deletes inside a single transaction and explicitly
- * excludes `__counter` from `livetv_local_ids` deletion so global local channel ids
- * are never reused.
+ * The cascade itself lives in livetv-core's [SourceCascadeDeleter]: chunked deletes that
+ * commit per chunk and remove the `livetv_sources` row last, so an interrupted delete is
+ * simply re-runnable, and `__counter` is explicitly excluded from `livetv_local_ids`
+ * deletion so global local channel ids are never reused. This adapter only maps the phone's
+ * [SourceId] to the core deleter's raw id and keeps the reserved-id guard at this boundary;
+ * credential-vault cleanup stays in the ViewModel, after this returns.
  */
 class RoomSourceDeleter internal constructor(
-    private val inTransaction: ((SqlExec) -> Unit) -> Unit,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val deleteCascade: suspend (sourceId: String) -> Unit,
 ) : SourceDeleter {
     constructor(database: LiveTvDatabase) : this(
-        inTransaction = { block ->
-            val db = database.openHelper.writableDatabase
-            db.beginTransaction()
-            try {
-                block { sql, args ->
-                    db.compileStatement(sql).use { stmt ->
-                        args.forEachIndexed { index, arg ->
-                            when (arg) {
-                                null -> stmt.bindNull(index + 1)
-                                is Long -> stmt.bindLong(index + 1, arg)
-                                is Int -> stmt.bindLong(index + 1, arg.toLong())
-                                is String -> stmt.bindString(index + 1, arg)
-                                else -> stmt.bindString(index + 1, arg.toString())
-                            }
-                        }
-                        stmt.executeUpdateDelete()
-                        Unit
-                    }
-                }
-                db.setTransactionSuccessful()
-            } finally {
-                db.endTransaction()
-            }
-        },
+        deleteCascade = { sourceId -> SourceCascadeDeleter(database).deleteSource(sourceId) },
     )
 
     override suspend fun deleteSource(sourceId: SourceId) {
         require(sourceId != SourceId.GATEWAY && sourceId.value != LOCAL_ID_COUNTER_SOURCE_ID) {
             "Refusing to delete reserved sourceId"
         }
-        val scope = RoomSourceWriter.scopeFor(sourceId)
-        withContext(ioDispatcher) {
-            inTransaction { execDelete ->
-                execDelete(SQL_DELETE_SOURCE, arrayOf(sourceId.value))
-                execDelete(SQL_DELETE_CHANNELS, arrayOf(scope))
-                execDelete(SQL_DELETE_GROUPS, arrayOf(scope))
-                execDelete(SQL_DELETE_FAVORITES, arrayOf(scope))
-                execDelete(SQL_DELETE_CHANNEL_ORDER, arrayOf(scope))
-                execDelete(SQL_DELETE_PROGRAMMES, arrayOf(sourceId.value))
-                execDelete(SQL_DELETE_PROGRAMMES_STAGING, arrayOf(sourceId.value))
-                execDelete(SQL_DELETE_LOCAL_IDS, arrayOf(sourceId.value, LOCAL_ID_COUNTER_SOURCE_ID))
-            }
-        }
-    }
-
-    companion object {
-        internal const val SQL_DELETE_SOURCE = "DELETE FROM livetv_sources WHERE sourceId = ?"
-        internal const val SQL_DELETE_CHANNELS = "DELETE FROM livetv_channels WHERE scope = ?"
-        internal const val SQL_DELETE_GROUPS = "DELETE FROM livetv_groups WHERE scope = ?"
-        internal const val SQL_DELETE_FAVORITES = "DELETE FROM livetv_favorites WHERE scope = ?"
-        internal const val SQL_DELETE_CHANNEL_ORDER = "DELETE FROM livetv_channel_order WHERE scope = ?"
-        internal const val SQL_DELETE_PROGRAMMES = "DELETE FROM livetv_programmes WHERE sourceId = ?"
-        internal const val SQL_DELETE_PROGRAMMES_STAGING =
-            "DELETE FROM livetv_programmes_staging WHERE sourceId = ?"
-        internal const val SQL_DELETE_LOCAL_IDS =
-            "DELETE FROM livetv_local_ids WHERE sourceId = ? AND sourceId != ?"
+        deleteCascade(sourceId.value)
     }
 }
 

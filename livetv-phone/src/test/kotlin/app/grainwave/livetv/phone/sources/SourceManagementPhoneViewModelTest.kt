@@ -5,7 +5,6 @@ import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.security.CredentialVault
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,34 +71,32 @@ class SourceManagementPhoneViewModelTest {
     }
 
     @Test
-    fun roomSourceDeleterIssuesScopedAndCounterSafeSqlInSingleTransaction() = runTest {
-        val recorded = mutableListOf<Pair<String, List<Any?>>>()
-        var txCount = 0
+    fun roomSourceDeleterDelegatesRawIdToCoreCascadeAndRejectsReservedIds() = runTest {
+        // The chunked SQL cascade itself is covered against a real database in livetv-core's
+        // SourceCascadeDeleterInstrumentedTest; here only the phone boundary is pinned:
+        // SourceId -> raw id handoff, and no handoff at all for reserved ids.
+        val recorded = mutableListOf<String>()
         val deleter =
             RoomSourceDeleter(
-                inTransaction = { block ->
-                    txCount++
-                    block { sql, args -> recorded.add(sql to args.toList()) }
-                },
-                ioDispatcher = Dispatchers.Unconfined,
+                deleteCascade = { recorded.add(it) },
             )
 
         deleter.deleteSource(SourceId("m3u-abc"))
 
-        assertEquals(1, txCount)
-        assertEquals(8, recorded.size)
-        assertEquals("DELETE FROM livetv_sources WHERE sourceId = ?" to listOf("m3u-abc"), recorded[0])
-        assertEquals("DELETE FROM livetv_channels WHERE scope = ?" to listOf("src:m3u-abc"), recorded[1])
-        assertEquals("DELETE FROM livetv_groups WHERE scope = ?" to listOf("src:m3u-abc"), recorded[2])
-        assertEquals("DELETE FROM livetv_favorites WHERE scope = ?" to listOf("src:m3u-abc"), recorded[3])
-        assertEquals("DELETE FROM livetv_channel_order WHERE scope = ?" to listOf("src:m3u-abc"), recorded[4])
-        assertEquals("DELETE FROM livetv_programmes WHERE sourceId = ?" to listOf("m3u-abc"), recorded[5])
-        assertEquals("DELETE FROM livetv_programmes_staging WHERE sourceId = ?" to listOf("m3u-abc"), recorded[6])
-        assertEquals(
-            "DELETE FROM livetv_local_ids WHERE sourceId = ? AND sourceId != ?" to listOf("m3u-abc", "__counter"),
-            recorded[7],
-        )
+        assertEquals(listOf("m3u-abc"), recorded)
+
+        assertTrue(captureFailure { deleter.deleteSource(SourceId.GATEWAY) } is IllegalArgumentException)
+        assertTrue(captureFailure { deleter.deleteSource(SourceId("__counter")) } is IllegalArgumentException)
+        assertEquals(listOf("m3u-abc"), recorded)
     }
+
+    private suspend fun captureFailure(block: suspend () -> Unit): Throwable? =
+        try {
+            block()
+            null
+        } catch (failure: Throwable) {
+            failure
+        }
 
     @Test
     fun exportDiagnosticsRedactsAllVaultSecretsAndUrls() = runTest {

@@ -99,6 +99,7 @@ import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.reminders.nextReminderLeadMinutes
 import app.grainwave.livetv.security.CredentialVault
+import app.grainwave.livetv.source.SourceCascadeDeleter
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
 import app.grainwave.livetv.source.SourceRefreshRunner
@@ -1055,27 +1056,9 @@ private suspend fun deleteTvSourceCascade(
     credentialVault: CredentialVault,
     source: LiveSourceEntity,
 ) {
-    val scope = "src:${source.sourceId}"
-    withContext(Dispatchers.IO) {
-        val db = database.openHelper.writableDatabase
-        db.beginTransaction()
-        try {
-            db.execSQL("DELETE FROM livetv_sources WHERE sourceId = ?", arrayOf<Any?>(source.sourceId))
-            db.execSQL("DELETE FROM livetv_channels WHERE scope = ?", arrayOf<Any?>(scope))
-            db.execSQL("DELETE FROM livetv_groups WHERE scope = ?", arrayOf<Any?>(scope))
-            db.execSQL("DELETE FROM livetv_favorites WHERE scope = ?", arrayOf<Any?>(scope))
-            db.execSQL("DELETE FROM livetv_channel_order WHERE scope = ?", arrayOf<Any?>(scope))
-            db.execSQL("DELETE FROM livetv_programmes WHERE sourceId = ?", arrayOf<Any?>(source.sourceId))
-            db.execSQL("DELETE FROM livetv_programmes_staging WHERE sourceId = ?", arrayOf<Any?>(source.sourceId))
-            db.execSQL(
-                "DELETE FROM livetv_local_ids WHERE sourceId = ? AND sourceId != ?",
-                arrayOf<Any?>(source.sourceId, "__counter"),
-            )
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
-    }
+    // Chunked cascade in livetv-core: commits per chunk and removes the source row last, so
+    // an interrupted delete is simply re-runnable. Vault cleanup runs only after it succeeds.
+    SourceCascadeDeleter(database).deleteSource(source.sourceId)
     source.credentialRef?.let { ref ->
         runCatching { credentialVault.delete(ref) }
     }
