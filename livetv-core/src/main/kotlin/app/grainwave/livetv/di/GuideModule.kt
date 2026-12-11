@@ -49,7 +49,13 @@ val guideModule: Module =
             )
         }
 
-        single { LocalGuideWindowFetcher(loader = get(), preferences = get()) }
+        single {
+            LocalGuideWindowFetcher(
+                loader = get(),
+                preferences = get(),
+                effectiveSourceResolver = get(),
+            )
+        }
 
         single {
             GuideWindowLoader(
@@ -61,6 +67,7 @@ val guideModule: Module =
                         cache = get(),
                         lastChannelTracker = get(),
                         preferences = get(),
+                        effectiveSourceResolver = get(),
                         scope = get(LIVETV_GUIDE_SCOPE),
                     ),
             )

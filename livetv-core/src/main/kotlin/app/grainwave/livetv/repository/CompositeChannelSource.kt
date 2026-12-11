@@ -32,12 +32,18 @@ import kotlinx.coroutines.launch
  * [LiveTvPreferences.activeSourceId] flow follows immediately, de-duplicated, so a snapshot a
  * later emission supersedes still switches delegates. When [scope] is supplied it additionally
  * resolves the active delegate up front on that (IO) scope, off the collector thread entirely.
+ *
+ * Routing goes through [EffectiveSourceResolver]: while the stored source is the gateway but the
+ * gateway is unavailable and an enabled local source exists, every entry point here uses that
+ * local source instead. The stored preference is never rewritten, so routing returns to the
+ * gateway when it comes back.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CompositeChannelSource(
     private val gateway: GuideChannelSource,
     private val preferences: LiveTvPreferences,
     scope: CoroutineScope? = null,
+    private val effectiveSourceResolver: EffectiveSourceResolver = EffectiveSourceResolver(),
     private val localFactory: (SourceId) -> GuideChannelSource,
 ) : GuideChannelSource {
 
@@ -45,29 +51,35 @@ class CompositeChannelSource(
 
     init {
         scope?.launch {
-            delegateFor(preferences.activeSourceId.first())
+            delegateFor(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first()))
             LivePerf.mark("guide_active_source")
         }
     }
 
     /** Catalog of whichever source is active; switches as the active-source preference changes. */
     override val state: Flow<ChannelsState> =
-        flow {
-            preferences.currentActiveSourceIdIfLoaded?.let { emit(it) }
-            emitAll(preferences.activeSourceId)
-        }.distinctUntilChanged().flatMapLatest { activeSourceId -> delegateFor(activeSourceId).state }
+        effectiveSourceResolver
+            .effectiveIdFlow(
+                flow {
+                    preferences.currentActiveSourceIdIfLoaded?.let { emit(it) }
+                    emitAll(preferences.activeSourceId)
+                }.distinctUntilChanged(),
+            )
+            .flatMapLatest { activeSourceId -> delegateFor(activeSourceId).state }
 
     /** Replaces the active source's favorites through its own repository. */
     override suspend fun setFavorites(channelIds: List<String>): Boolean =
-        delegateFor(preferences.activeSourceId.first()).setFavorites(channelIds)
+        delegateFor(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first()))
+            .setFavorites(channelIds)
 
     /** Revalidates the active source's catalog through its own repository. */
     override suspend fun refresh(): ChannelsRefreshResult =
-        delegateFor(preferences.activeSourceId.first()).refresh()
+        delegateFor(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first())).refresh()
 
     /** Releases the active source's deferred full-catalog load (local sources only). */
     override suspend fun onGuideFirstPaint() {
-        delegateFor(preferences.activeSourceId.first()).onGuideFirstPaint()
+        delegateFor(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first()))
+            .onGuideFirstPaint()
     }
 
     private fun delegateFor(activeSourceId: String): GuideChannelSource =

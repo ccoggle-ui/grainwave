@@ -20,11 +20,16 @@ import kotlinx.coroutines.flow.first
  * negative local ids preserved. Programme search is not available for a local source yet, so
  * the local result always carries an empty `programmes` list, and a query with no matches is a
  * successful empty result rather than an error. Queries and channel names are never logged.
+ *
+ * Routing goes through [EffectiveSourceResolver]: while the stored source is the gateway but the
+ * gateway is unavailable and an enabled local source exists, search uses that local source
+ * instead of the gateway. The stored preference is never rewritten.
  */
 class LiveSearchRepository(
     private val gatewaySearch: suspend (query: String, limit: Int) -> GatewayResult<SearchResponse>,
     private val preferences: LiveTvPreferences,
     private val dao: LiveCacheDao,
+    private val effectiveSourceResolver: EffectiveSourceResolver = EffectiveSourceResolver(),
 ) {
     /** Searches channels matching [query], returning at most [limit] of them. */
     suspend fun search(query: String, limit: Int = 25): GatewayResult<SearchResponse> {
@@ -32,7 +37,7 @@ class LiveSearchRepository(
         if (trimmed.isEmpty()) {
             return GatewayResult.Success(SearchResponse())
         }
-        val activeSourceId = preferences.activeSourceId.first()
+        val activeSourceId = effectiveSourceResolver.effectiveId(preferences.activeSourceId.first())
         if (activeSourceId == SourceId.GATEWAY.value) {
             return gatewaySearch(query, limit)
         }

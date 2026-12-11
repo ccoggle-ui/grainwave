@@ -8,6 +8,7 @@ import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.data.LiveLocalIdEntity
 import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.repository.EffectiveSourceResolver
 import app.grainwave.livetv.security.CredentialVault
 import app.grainwave.livetv.security.RedactingUrlFormatter
 import app.grainwave.livetv.source.SourceConfig
@@ -143,7 +144,10 @@ class RoomLocalStreamLookup(
  * Local resolution: `livetv_local_ids` maps the negative id to `(sourceId,
  * externalId)` — the mapping's source must be the active source, or the id is
  * unknown here — then the channel row under scope `"src:<activeSourceId>"`
- * provides `streamRef`. An absolute http(s) `streamRef` (M3U) is issued
+ * provides `streamRef`. "Active" is the effective source ([EffectiveSourceResolver]):
+ * while the stored source is the gateway but the gateway is unavailable and an enabled
+ * local source exists, a fallback local channel resolves against that local source
+ * instead of being rejected as gateway-active. An absolute http(s) `streamRef` (M3U) is issued
  * verbatim, credentials included, in memory only.
  * Credentials are fetched once per local issue when
  * the source has a credential ref, so an M3U source without one never touches
@@ -174,6 +178,7 @@ class CompositeLiveStreamSource(
     private val credentialVault: CredentialVault? = null,
     private val delay: LiveDelay = SystemLiveDelay,
     private val logger: (String) -> Unit = { Log.i(TAG, it) },
+    private val effectiveSourceResolver: EffectiveSourceResolver = EffectiveSourceResolver(),
     private val dataSourceFactoryBuilder: (SourceConfig, Map<String, String>) -> HttpDataSource.Factory =
         { config, credentials -> SourceDataSourceFactory.factoryFor(config, credentials) },
 ) : LiveStreamSource {
@@ -198,7 +203,7 @@ class CompositeLiveStreamSource(
     }
 
     private suspend fun issueLocal(channelId: Int): LiveStreamIssue {
-        val activeSourceId = lookup.activeSourceId()
+        val activeSourceId = effectiveSourceResolver.effectiveId(lookup.activeSourceId())
         if (activeSourceId.isBlank() || activeSourceId == SourceId.GATEWAY.value) {
             return LiveStreamIssue.Rejected(HTTP_NOT_FOUND, LOCAL_CHANNEL_NOT_FOUND)
         }

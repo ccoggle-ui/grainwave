@@ -66,6 +66,7 @@ val playerModule: Module = module {
             gateway = LiveTvStreamSource(api = get()),
             lookup = get(),
             credentialVault = get(),
+            effectiveSourceResolver = get(),
         )
     }
 

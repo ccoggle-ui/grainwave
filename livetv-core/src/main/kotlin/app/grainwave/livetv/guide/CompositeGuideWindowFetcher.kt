@@ -4,6 +4,7 @@ package app.grainwave.livetv.guide
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.GuideResponse
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.repository.EffectiveSourceResolver
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.zap.LastChannelTracker
 import java.util.concurrent.ConcurrentHashMap
@@ -21,8 +22,9 @@ import kotlinx.coroutines.launch
  * across sources (defense in depth: local ids are globally unique, so a missed clear could
  * never alias another source's programmes, only serve this source's stale ones):
  *
- * - (a) Source switch: every *change* of the active source id (the first emission at startup
- *   is not a change) drops every cached window and forgets the last channel.
+ * - (a) Source switch: every *change* of the effective source id ([EffectiveSourceResolver],
+ *   so a gateway-availability flip into or out of the local fallback counts; the first emission
+ *   at startup is not a change) drops every cached window and forgets the last channel.
  * - (b) Programme swap: [LocalGuideLoader] stamps each fetched slice; when a slice's stamp
  *   changes, every cached window is dropped and the last channel forgotten *before* the fetch
  *   that detected the change is served, so [GuideWindowLoader] can only cache the fresh rows.
@@ -34,6 +36,7 @@ class CompositeGuideWindowFetcher(
     private val cache: GuideWindowCache,
     private val lastChannelTracker: LastChannelTracker,
     private val preferences: LiveTvPreferences,
+    private val effectiveSourceResolver: EffectiveSourceResolver = EffectiveSourceResolver(),
     private val scope: CoroutineScope,
 ) : GuideWindowFetcher {
     /** One slice whose stamp is tracked: source, window bounds and normalized channel set. */
@@ -49,7 +52,7 @@ class CompositeGuideWindowFetcher(
     init {
         scope.launch {
             var previousSourceId: String? = null
-            preferences.activeSourceId.collect { activeSourceId ->
+            effectiveSourceResolver.effectiveIdFlow(preferences.activeSourceId).collect { activeSourceId ->
                 val prior = previousSourceId
                 previousSourceId = activeSourceId
                 if (prior != null && prior != activeSourceId) {
@@ -117,7 +120,8 @@ class CompositeGuideWindowFetcher(
         start: String,
         end: String,
     ): Boolean {
-        val sourceId = SourceId(preferences.activeSourceId.first())
+        val sourceId =
+            SourceId(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first()))
         val stamp = localFetcher.loader.stampFor(sourceId, localIds, start, end) ?: return false
         val startUtcMs = parseGuideInstantMs(start) ?: return false
         val endUtcMs = parseGuideInstantMs(end) ?: return false

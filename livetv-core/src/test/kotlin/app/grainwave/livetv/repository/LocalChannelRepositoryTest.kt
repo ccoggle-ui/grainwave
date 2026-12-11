@@ -11,6 +11,7 @@ import app.grainwave.livetv.data.LiveFavoriteEntity
 import app.grainwave.livetv.data.LiveGroupChannelCount
 import app.grainwave.livetv.data.LiveGroupEntity
 import app.grainwave.livetv.data.LiveSourceEntity
+import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.source.FetchResponse
@@ -28,6 +29,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
@@ -296,6 +298,53 @@ class LocalChannelRepositoryTest {
         assertTrue(composite.setFavorites(listOf("42")))
         assertEquals(listOf(listOf("42")), gateway.setFavoritesCalls)
     }
+
+    @Test
+    fun `with gateway stored but unavailable the composite falls back to the first enabled local source`() =
+        runTest {
+            val gateway = FakeGuideSource(ChannelsState(error = ChannelsError.NoGateway))
+            val local =
+                FakeGuideSource(
+                    ChannelsState(
+                        channels = listOf(entity(scopeA, "-2", 0, 1.0, "Local One")),
+                        capabilities = SourceCapabilities.LOCAL,
+                    ),
+                )
+            val preferences = LiveTvPreferences(InMemoryPreferencesDataStore())
+            preferences.setActiveSourceId("gateway")
+            val resolver =
+                EffectiveSourceResolver(
+                    availability = flowOf(LiveTvAvailability.NoGateway),
+                    hasEnabledLocalSource = flowOf(true),
+                    firstEnabledLocalSourceId = { "src-a" },
+                )
+            val composite =
+                CompositeChannelSource(
+                    gateway = gateway,
+                    preferences = preferences,
+                    effectiveSourceResolver = resolver,
+                ) { sourceId ->
+                    assertEquals(SOURCE_A, sourceId)
+                    local
+                }
+
+            val state = composite.state.first { it.readyForFirstPaint }
+
+            assertEquals(SourceCapabilities.LOCAL, state.capabilities)
+            assertEquals(listOf("-2"), state.channels.map { it.channelId })
+            assertNull("the gateway NoGateway error never surfaces on the fallback path", state.error)
+            assertTrue(composite.setFavorites(listOf("-2")))
+            assertEquals(ChannelsRefreshResult.Updated, composite.refresh())
+            assertEquals(listOf(listOf("-2")), local.setFavoritesCalls)
+            assertEquals(1, local.refreshCalls)
+            assertTrue("the gateway delegate was never used", gateway.setFavoritesCalls.isEmpty())
+            assertEquals(0, gateway.refreshCalls)
+            assertEquals(
+                "the stored active source is never rewritten by the fallback",
+                "gateway",
+                preferences.activeSourceId.first(),
+            )
+        }
 
     @Test
     fun `refresh re-runs the importer with the stored selected groups`() = runTest {

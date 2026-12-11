@@ -14,6 +14,7 @@ import app.grainwave.livetv.data.LiveFavoriteEntity
 import app.grainwave.livetv.data.LiveGroupChannelCount
 import app.grainwave.livetv.data.LiveGroupEntity
 import app.grainwave.livetv.data.LiveSourceEntity
+import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.testing.InMemoryPreferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -137,6 +138,35 @@ class LiveSearchRepositoryTest {
         assertSame(problem, repository.search("News", limit = 10))
         assertEquals(listOf("News" to 10, "News" to 10), gateway.calls)
     }
+
+    @Test
+    fun `gateway stored but unavailable searches the first enabled local source without calling the gateway`() =
+        runTest {
+            val dao = SearchFakeLiveCacheDao()
+            dao.seedChannel(scopeA, id = "-2", sortIndex = 0, number = 5.0, name = "Beta News", groupId = 101)
+            val gateway = RecordingGatewaySearch(GatewayResult.Success(SearchResponse()))
+            val repository =
+                LiveSearchRepository(
+                    gatewaySearch = gateway::search,
+                    preferences = preferences(activeSourceId = "gateway"),
+                    dao = dao,
+                    effectiveSourceResolver =
+                        EffectiveSourceResolver(
+                            availability = flowOf(LiveTvAvailability.NotEnabled),
+                            hasEnabledLocalSource = flowOf(true),
+                            firstEnabledLocalSourceId = { "src-a" },
+                        ),
+                )
+
+            val news = searchSuccess(repository.search("news"))
+
+            assertEquals(
+                "the fallback local source's matching row, with its negative id preserved",
+                listOf(-2),
+                news.channels.map { it.id },
+            )
+            assertTrue("the gateway search was never invoked", gateway.calls.isEmpty())
+        }
 
     @Test
     fun `local active respects the limit`() = runTest {

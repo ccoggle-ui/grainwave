@@ -6,13 +6,16 @@ import app.grainwave.livetv.data.LiveCacheDao
 import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.data.LocalChannelIdAllocator
 import app.grainwave.livetv.data.LocalIdTransactionRunner
+import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.repository.CompositeChannelSource
+import app.grainwave.livetv.repository.EffectiveSourceResolver
 import app.grainwave.livetv.repository.EnabledLocalSourceProbe
 import app.grainwave.livetv.repository.LiveSearchRepository
 import app.grainwave.livetv.repository.LocalChannelRepository
 import app.grainwave.livetv.security.CredentialVault
+import app.grainwave.livetv.source.EnabledSourcesReader
 import app.grainwave.livetv.source.RefreshCoordinator
 import app.grainwave.livetv.source.RoomSourceCatalogStore
 import app.grainwave.livetv.source.RoomSourceWriter
@@ -84,6 +87,7 @@ val channelDataModule: Module = module {
             gateway = get<ChannelRepository>(),
             preferences = get(),
             scope = channelScope,
+            effectiveSourceResolver = get(),
             localFactory = { sourceId ->
                 LocalChannelRepository(
                     sourceId = sourceId,
@@ -100,12 +104,29 @@ val channelDataModule: Module = module {
 
     single { EnabledLocalSourceProbe(dao = get()) }
 
+    // Non-persistent gateway->local fallback shared by the channel composite, search, the
+    // guide window fetchers and stream issuance: while the stored source is "gateway" but
+    // the gateway is unavailable (NoGateway/NotEnabled), routing uses the first enabled
+    // local source (oldest first, via EnabledSourcesReader) instead. The stored active
+    // source preference is never rewritten.
+    single {
+        val holder: LiveTvAvailabilityHolder = get()
+        val probe: EnabledLocalSourceProbe = get()
+        val reader: EnabledSourcesReader = get()
+        EffectiveSourceResolver(
+            availability = holder.availability,
+            hasEnabledLocalSource = probe.hasEnabledLocalSource,
+            firstEnabledLocalSourceId = { reader.enabledLocalSources().firstOrNull()?.id?.value },
+        )
+    }
+
     single {
         val api: LiveTvApi = get()
         LiveSearchRepository(
             gatewaySearch = api::search,
             preferences = get(),
             dao = get(),
+            effectiveSourceResolver = get(),
         )
     }
 }
