@@ -1,6 +1,6 @@
 # Grainwave Privacy Policy
 
-Effective date: 2026-12-08
+Effective date: 2026-12-09
 
 Grainwave is an Android phone and Android TV client for self-hosted Silo servers, with Live TV through a self-hosted gateway. This policy explains what the app does with your information. It lives with the source at https://github.com/ccoggle-ui/grainwave/blob/main/PRIVACY.md.
 
@@ -20,6 +20,17 @@ Grainwave talks only to servers you choose. It keeps your sign-in on your device
 - **Diagnostics you choose to send.** Settings includes a diagnostics page. Reports stay on your device until you review and send one; nothing sends automatically. You pick the destination: the hosted Silo Diagnostics collector or your own Silo server. A report holds the app version and build, Android version, device model, crash details, and the logs you reviewed. It carries a pseudonymous installation credential that is not linked to your server account. It omits your username, email, profile, server address, and playback session IDs. Hosted reports may be kept for up to 30 days. Reports waiting on your device expire after 7 days. Deleting a sent hosted report removes its local evidence and permanently deletes the hosted copy.
 - **Artwork.** Some artwork URLs point at TMDB's image service (image.tmdb.org), so loading that artwork contacts TMDB. Your server supplies the rest.
 - **Unencrypted connections.** The app allows cleartext HTTP so it can reach servers on your local network that have no TLS certificate. Anything you stream or send over plain HTTP on that network can be seen by others on it. Use HTTPS where you can.
+
+## Direct sources you add yourself
+
+Grainwave ships no channels, playlists, or streams. You can add a live source yourself, as a Playlist (M3U) source with an optional XMLTV guide. You add only sources you own or have the right to use.
+
+- The app stores the credentials for a direct source only on this device. It encrypts them with the Android Keystore.
+- The app sends those credentials only to the host you configured for that source. It never sends them to the developer.
+- Device backup excludes direct-source credentials.
+- The app deletes the credentials together with the source when you delete the source.
+- The cleartext HTTP risk above still applies to direct sources. Anyone on the network can read traffic you send over plain HTTP, including a playlist address.
+- When you send a source from your phone, the phone sends it only to your own TV. The TV accepts it only after you confirm on the TV.
 
 ## What Grainwave does not do
 

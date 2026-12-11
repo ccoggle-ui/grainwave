@@ -20,7 +20,9 @@ Grainwave plays your own media from a Silo server you run or are allowed to use,
 
 Grainwave is an independent client. It is not affiliated with or endorsed by Silo Media L.L.C., and it ships no channels or media of its own. You provide the server, and you connect only to servers you run or are authorised to use. It signs in through that server, keeps your tokens encrypted on your device, runs no ads, has no in-app purchases, and sends no data to the developer. Diagnostic reports leave your device only when you review and send one, to your own server or to the hosted Silo Diagnostics collector.
 
-The app is free and open source under AGPL-3.0-or-later, with no in-app purchases and no ads. Source: https://github.com/ccoggle-ui/grainwave.
+Grainwave ships no channels, playlists, or streams. You may add live sources you own or have the right to use; you are responsible for ensuring your use is lawful.
+
+The app is free and open source under AGPL-3.0-or-later, with no in-app purchases and no ads. Source: https://github.com/ccoggle-ui/grainwave. For DMCA or abuse reports, contact us through GitHub Issues at https://github.com/ccoggle-ui/grainwave/issues.
 
 Phone features: movies, shows, music, audiobooks, ebooks, downloads for offline play, Chromecast, picture-in-picture live TV, requests, calendar, watch parties (experimental).
 
@@ -39,7 +41,12 @@ Answers below follow the app's manifests and code. Review them again before each
 - **Data collected:** Account identifiers supplied by the user's own server (username, user ID) and device identifiers (Firebase installation and registration IDs on the phone build, used only for push notifications from the user's own server). Crash and diagnostic logs only when the user reviews and sends a report.
 - **Data shared:** Push tokens and notification content go through Google (Firebase Cloud Messaging) on the phone build. Diagnostic reports the user sends go to the destination the user picks: their own server or the hosted Silo Diagnostics collector. Artwork loads from the user's server and from TMDB's image service. No data goes to the developer, advertisers, or analytics providers.
 - **Security practices:** Sign-in tokens are held in encrypted on-device storage. Cleartext HTTP is allowed so the app can reach LAN servers without TLS.
-- **Deletion:** Uninstalling or clearing app data removes on-device data. Server-side data is deleted through the server operator.
+- **Direct sources:** Playlist or provider credentials for a source you add are user-provided data. The app stores them only on your device, encrypted with the Android Keystore, and sends them only to the host you configured. The developer does not collect or share them. Direct sources add no new SDKs.
+- **Deletion:** Uninstalling or clearing app data removes on-device data. Deleting a direct source deletes its credentials from the device. Server-side data is deleted through the server operator.
+
+## Direct sources wording
+
+The primary UI says "Playlist (M3U)" for direct sources. The app uses that neutral media-player language instead of brand terms for IPTV panels. Play policy enforcement targets apps that help users reach infringing streams, so plain wording plus an explicit lawful-source notice keeps the listing honest. The listing does not market circumvention. PRIVACY.md keeps the technical terms and states exactly where credentials go.
 
 ## Foreground service declarations
 

@@ -30,6 +30,10 @@ The card-overlay glyphs in `android-shared/src/androidMain/kotlin/org/siloserver
 
 The phone and TV apps bundle [Inter](https://github.com/rsms/inter) (`res/font/inter_*`, including Inter Tight) and [Outfit](https://github.com/Outfitio/Outfit-Fonts) (`res/font/outfit_*.ttf`). Both are distributed under the SIL Open Font License 1.1.
 
+## Tink
+
+Silo uses [`tink-android` 1.8.0](https://github.com/tink-crypto/tink-java) (`com.google.crypto.tink:tink-android`) under the Apache License 2.0 for authenticated encryption of direct-source credentials.
+
 ## Gradle Wrapper
 
 The Gradle wrapper scripts retain their upstream Apache-2.0 license.
