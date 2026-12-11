@@ -389,6 +389,7 @@ internal fun LiveTvGuideScreen(
             ChannelOrderOverlay(
                 viewModel = viewModel,
                 group = group,
+                contentTopInset = contentTopInset,
                 onClose = { editingGroupId = null },
             )
         }
@@ -403,6 +404,7 @@ internal fun LiveTvGuideScreen(
 private fun ChannelOrderOverlay(
     viewModel: LiveTvTvViewModel,
     group: ChannelGroupView,
+    contentTopInset: Dp,
     onClose: () -> Unit,
 ) {
     val channelRepository: ChannelRepository = koinInject()
@@ -421,7 +423,12 @@ private fun ChannelOrderOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(LiveTvColors.Background)
-            .padding(horizontal = LiveTvDimens.SafeArea, vertical = LiveTvDimens.SafeAreaVertical)
+            .padding(
+                start = LiveTvDimens.SafeArea,
+                top = contentTopInset.coerceAtLeast(LiveTvDimens.SafeAreaVertical),
+                end = LiveTvDimens.SafeArea,
+                bottom = LiveTvDimens.SafeAreaVertical,
+            )
             .focusRequester(focus)
             .focusGroup(),
         contentAlignment = Alignment.TopCenter,
