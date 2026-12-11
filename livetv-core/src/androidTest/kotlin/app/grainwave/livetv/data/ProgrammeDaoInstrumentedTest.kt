@@ -120,6 +120,47 @@ class ProgrammeDaoInstrumentedTest {
             assertProgrammeIndex()
         }
 
+    @Test
+    fun deleteEndedBeforeForSourceDeletesOnlyTargetSourceRowsBeforeCutoff() =
+        runBlocking {
+            val dao = database.programmeDao()
+            val swapper = ProgrammeSwapper(dao)
+            val sourceA = SourceId("src-a")
+            val sourceB = SourceId("src-b")
+            val cutoffMs = NOW_MS - 3L * HOUR_MS
+
+            swapper.stage(
+                sourceA,
+                flowOf(
+                    programme("chan-a", NOW_MS - 5L * HOUR_MS, cutoffMs - 1L, "A Ended"),
+                    programme("chan-a", NOW_MS - 4L * HOUR_MS, cutoffMs, "A Boundary"),
+                    programme("chan-a", NOW_MS, NOW_MS + HOUR_MS, "A Current"),
+                ),
+                matchedExternalIds = setOf("chan-a"),
+                nowMs = NOW_MS,
+            )
+            swapper.commit(sourceA)
+
+            swapper.stage(
+                sourceB,
+                flowOf(programme("chan-b", NOW_MS - 5L * HOUR_MS, cutoffMs - 1L, "B Ended")),
+                matchedExternalIds = setOf("chan-b"),
+                nowMs = NOW_MS,
+            )
+            swapper.commit(sourceB)
+
+            dao.deleteEndedBeforeForSource(sourceA.value, cutoffMs)
+
+            assertEquals(
+                listOf("A Boundary", "A Current"),
+                programmesFor(dao, "src-a", "chan-a").map { it.title },
+            )
+            assertEquals(
+                listOf("B Ended"),
+                programmesFor(dao, "src-b", "chan-b").map { it.title },
+            )
+        }
+
     private fun assertProgrammeIndex() {
         // Schema v4: the (sourceId, channelExternalId, startUtcMs) index — a primary-key
         // prefix — is gone for good, and the swap must not recreate it.

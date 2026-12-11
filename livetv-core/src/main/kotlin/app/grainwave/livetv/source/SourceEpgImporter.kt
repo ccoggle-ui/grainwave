@@ -83,7 +83,7 @@ internal class SourceEpgImporter(
         val epgChannels =
             openEpg().use { raw ->
                 val sniffed = raw.sniffGzip()
-                val result = parser.parse(sniffed.stream, sniffed.gunzipped) { }
+                val result = parser.parseChannelsOnly(sniffed.stream, sniffed.gunzipped)
                 if (result.stats.xxeRejected) throw IOException(EPG_XXE_REJECTED)
                 result.channels
             }

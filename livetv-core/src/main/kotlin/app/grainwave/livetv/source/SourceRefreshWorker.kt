@@ -117,9 +117,11 @@ class RoomEnabledSourcesReader(
  * For every enabled local source (see [EnabledSourcesReader]) the loop runs
  * the importer for that source with the source row's stored
  * `selectedGroups` (`null` = all groups), then prunes ended programmes once
- * for the whole run. There is no `VACUUM` step: freed pages stay on the
- * freelist and are reused by the next import, which avoids rewriting the
- * whole database file after every refresh.
+ * for the whole run, for every source id present in `livetv_programmes`
+ * (`ProgrammeDao.distinctSourceIds()`, served by the `(sourceId, ...)` index
+ * prefix) so disabled and orphaned sources are pruned too. There is no
+ * `VACUUM` step: freed pages stay on the freelist and are reused by the next
+ * import, which avoids rewriting the whole database file after every refresh.
  *
  * Failure keeps prior data: the importer only replaces the catalog after a
  * successful stream, and this runner never writes the catalog itself. A
@@ -152,7 +154,10 @@ class SourceRefreshRunner(
         for (config in sources) {
             refreshOne(config)
         }
-        pruneEndedProgrammes()
+        // Prune by the source ids actually present in livetv_programmes (indexed
+        // DISTINCT), not just the enabled sources refreshed above, so ended
+        // programmes of disabled/orphaned sources are pruned too.
+        pruneEndedProgrammes(programmeDao.distinctSourceIds())
         LivePerf.mark("refresh_total sources=${sources.size} ms=${elapsedMs(startedNs)}")
     }
 
@@ -169,14 +174,20 @@ class SourceRefreshRunner(
             } ?: return
         val startedNs = System.nanoTime()
         refreshOne(config)
-        pruneEndedProgrammes()
+        pruneEndedProgrammes(listOf(config.id.value))
         LivePerf.mark("refresh_total sources=1 ms=${elapsedMs(startedNs)}")
     }
 
-    /** Deletes programmes ended more than [PRUNE_AGE_MS] ago; no VACUUM (freed pages are reused). */
-    private suspend fun pruneEndedProgrammes() {
+    /**
+     * Deletes programmes ended more than [PRUNE_AGE_MS] ago per source using the
+     * `(sourceId, endUtcMs, startUtcMs)` index; no VACUUM (freed pages are reused).
+     */
+    private suspend fun pruneEndedProgrammes(sourceIds: List<String>) {
         val startedNs = System.nanoTime()
-        programmeDao.deleteEndedBefore(nowMsProvider() - PRUNE_AGE_MS)
+        val cutoffMs = nowMsProvider() - PRUNE_AGE_MS
+        for (sourceId in sourceIds) {
+            programmeDao.deleteEndedBeforeForSource(sourceId, cutoffMs)
+        }
         LivePerf.mark("refresh_prune_done ms=${elapsedMs(startedNs)}")
     }
 

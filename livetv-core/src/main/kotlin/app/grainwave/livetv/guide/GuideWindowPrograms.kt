@@ -261,7 +261,7 @@ private data class CivilDate(
 )
 
 /** Days since 1970-01-01 for a Gregorian date (Howard Hinnant's `days_from_civil`). */
-private fun epochDaysFromCivil(
+internal fun epochDaysFromCivil(
     year: Int,
     month: Int,
     day: Int,

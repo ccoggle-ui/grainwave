@@ -37,7 +37,7 @@ class SourceRefreshSchedulerTest {
             val importer =
                 FakeImporter(outcome = ImportOutcome.Success(channelCount = 42, groupCount = 3, epgMatched = 7))
             val writer = FakeSourceWriter()
-            val dao = FakeProgrammeDao()
+            val dao = FakeProgrammeDao().apply { distinctSourceIdsResult = listOf(config.id.value) }
             val runner = runner(listOf(config), importer, writer, dao)
 
             runner.refreshEnabledSources()
@@ -50,7 +50,8 @@ class SourceRefreshSchedulerTest {
             assertEquals(null, metadata.lastRefreshError)
             assertEquals(7, metadata.epgMatchedCount)
             assertEquals(42, metadata.channelCount)
-            assertEquals(listOf(NOW_MS - PRUNE_AGE_MS), dao.deleteEndedBeforeCalls)
+            assertEquals(listOf(config.id.value to (NOW_MS - PRUNE_AGE_MS)), dao.deleteEndedBeforeForSourceCalls)
+            assertTrue(dao.deleteEndedBeforeCalls.isEmpty())
         }
 
     @Test
@@ -69,7 +70,10 @@ class SourceRefreshSchedulerTest {
                 FakeImporter(outcome = ImportOutcome.Success(channelCount = 9, groupCount = 1, epgMatched = 2))
             val byId = mapOf(bad.id to badImporter, good.id to goodImporter)
             val writer = FakeSourceWriter()
-            val dao = FakeProgrammeDao()
+            val dao =
+                FakeProgrammeDao().apply {
+                    distinctSourceIdsResult = listOf(bad.id.value, good.id.value)
+                }
             val runner =
                 SourceRefreshRunner(
                     reader = FakeEnabledSourcesReader(listOf(bad, good)),
@@ -106,8 +110,48 @@ class SourceRefreshSchedulerTest {
             assertEquals(2, success.epgMatchedCount)
             assertEquals(9, success.channelCount)
 
-            // The run still ends with the prune (prune-only: no VACUUM step exists any more).
-            assertEquals(listOf(NOW_MS - PRUNE_AGE_MS), dao.deleteEndedBeforeCalls)
+            // The run still ends with the indexed per-source prune (prune-only: no VACUUM step exists any more).
+            assertEquals(
+                listOf(
+                    bad.id.value to (NOW_MS - PRUNE_AGE_MS),
+                    good.id.value to (NOW_MS - PRUNE_AGE_MS),
+                ),
+                dao.deleteEndedBeforeForSourceCalls,
+            )
+            assertTrue(dao.deleteEndedBeforeCalls.isEmpty())
+        }
+
+    @Test
+    fun `refreshEnabledSources prunes ended programmes for disabled and orphaned sources too`() =
+        runTest {
+            val enabled = config(id = "src-enabled", lastRefreshMs = 111L)
+            val disabledId = "src-disabled"
+            val orphanId = "src-orphan"
+            val importer =
+                FakeImporter(outcome = ImportOutcome.Success(channelCount = 1, groupCount = 1, epgMatched = 0))
+            val writer = FakeSourceWriter()
+            // distinctSourceIds() is what is actually in livetv_programmes: the enabled
+            // source plus a disabled source and an orphaned id with no source row at all.
+            val dao =
+                FakeProgrammeDao().apply {
+                    distinctSourceIdsResult = listOf(enabled.id.value, disabledId, orphanId)
+                }
+            val runner = runner(listOf(enabled), importer, writer, dao)
+
+            runner.refreshEnabledSources()
+
+            // Only the enabled source was imported; the prune covered every distinct id.
+            assertEquals(1, importer.importCalls)
+            assertEquals(listOf(enabled.id), writer.metadataCalls.map { it.sourceId })
+            assertEquals(
+                listOf(
+                    enabled.id.value to (NOW_MS - PRUNE_AGE_MS),
+                    disabledId to (NOW_MS - PRUNE_AGE_MS),
+                    orphanId to (NOW_MS - PRUNE_AGE_MS),
+                ),
+                dao.deleteEndedBeforeForSourceCalls,
+            )
+            assertTrue(dao.deleteEndedBeforeCalls.isEmpty())
         }
 
     @Test
@@ -136,7 +180,8 @@ class SourceRefreshSchedulerTest {
             assertEquals(1, importerA.importCalls)
             assertEquals(0, importerB.importCalls)
             assertEquals(listOf(a.id), writer.metadataCalls.map { it.sourceId })
-            assertEquals(listOf(NOW_MS - PRUNE_AGE_MS), dao.deleteEndedBeforeCalls)
+            assertEquals(listOf(a.id.value to (NOW_MS - PRUNE_AGE_MS)), dao.deleteEndedBeforeForSourceCalls)
+            assertTrue(dao.deleteEndedBeforeCalls.isEmpty())
         }
 
     @Test
@@ -162,6 +207,7 @@ class SourceRefreshSchedulerTest {
             assertEquals(0, importer.importCalls)
             assertTrue(writer.metadataCalls.isEmpty())
             assertTrue(dao.deleteEndedBeforeCalls.isEmpty())
+            assertTrue(dao.deleteEndedBeforeForSourceCalls.isEmpty())
         }
 
     private fun runner(
@@ -290,6 +336,10 @@ class SourceRefreshSchedulerTest {
 
     private class FakeProgrammeDao : ProgrammeDao {
         val deleteEndedBeforeCalls = mutableListOf<Long>()
+        val deleteEndedBeforeForSourceCalls = mutableListOf<Pair<String, Long>>()
+
+        /** Source ids [distinctSourceIds] returns; seeded per test, incl. disabled/orphaned ids. */
+        var distinctSourceIdsResult: List<String> = emptyList()
 
         override suspend fun getProgrammesInWindow(
             sourceId: String,
@@ -302,6 +352,12 @@ class SourceRefreshSchedulerTest {
 
         override suspend fun deleteEndedBefore(cutoffMs: Long) {
             deleteEndedBeforeCalls.add(cutoffMs)
+        }
+
+        override suspend fun distinctSourceIds(): List<String> = distinctSourceIdsResult
+
+        override suspend fun deleteEndedBeforeForSource(sourceId: String, cutoffMs: Long) {
+            deleteEndedBeforeForSourceCalls.add(sourceId to cutoffMs)
         }
 
         override suspend fun clearStaging(sourceId: String) = Unit

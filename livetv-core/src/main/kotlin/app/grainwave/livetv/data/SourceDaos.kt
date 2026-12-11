@@ -24,6 +24,25 @@ interface ProgrammeDao {
     @Query("DELETE FROM livetv_programmes WHERE endUtcMs < :cutoffMs")
     suspend fun deleteEndedBefore(cutoffMs: Long)
 
+    /**
+     * Every source id that actually has programmes, via the `(sourceId, ...)`
+     * index prefix / primary key. The full-run prune uses this instead of the
+     * enabled-source list so disabled and orphaned sources' ended programmes
+     * are pruned too, without a full-table scan.
+     */
+    @Query("SELECT DISTINCT sourceId FROM livetv_programmes")
+    suspend fun distinctSourceIds(): List<String>
+
+    /**
+     * Indexed per-source prune using `(sourceId, endUtcMs, startUtcMs)` so the
+     * refresh loop avoids scanning the entire `livetv_programmes` table.
+     */
+    @Query("DELETE FROM livetv_programmes WHERE sourceId = :sourceId AND endUtcMs < :cutoffMs")
+    suspend fun deleteEndedBeforeForSource(
+        sourceId: String,
+        cutoffMs: Long,
+    )
+
     @Query("DELETE FROM livetv_programmes_staging WHERE sourceId = :sourceId")
     suspend fun clearStaging(sourceId: String)
 
