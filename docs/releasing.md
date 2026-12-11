@@ -13,9 +13,10 @@ the stock Silo app in place; the two packages install side by side.
 
 Actions → **Release** → Run workflow, leaving `bump` on `build`.
 
-The run tags the commit `v1.0.0-beta.23`, uploads both apps to the Google Play
-beta track as `1.0.0 (23)`, and publishes one APK per app on a GitHub
-prerelease (`silo-android-1.0.0-23.apk`, `silo-android-tv-1.0.0-23.apk`). Its
+The run tags the commit `v1.0.0-beta.23`, uploads both apps to the selected
+Google Play track (`alpha` by default) as `1.0.0 (23)`, and publishes one APK
+per app on a GitHub prerelease (`grainwave-1.0.0-23.apk`,
+`grainwave-tv-1.0.0-23.apk`). Its
 notes list the pull requests merged since the previous build, grouped by label.
 
 Play's "What's new" (500 characters at most) is Claude's short summary of those
@@ -38,12 +39,46 @@ build number Play has seen.
 The next run refuses to start while the newest tag has no release, so its notes
 don't skip changes no tester got.
 
+## First Production release: 14-day Closed Testing gate
+
+A personal Play Console account cannot promote to Production until it passes
+Closed Testing. For the initial v1.0 release:
+
+1. Run Release with the `alpha` track (Closed Testing; the workflow default).
+   Do not promote to Production before this gate completes.
+2. Opt in at least 12 testers on the `alpha` track and run the build for 14
+   continuous days.
+3. Once Production access unlocks, promote the build from `alpha` (or `beta`)
+   to Production in Play Console, or use the Store release Promote workflow
+   below, which makes the same copy as a draft. Promote supports promoting
+   from `alpha` (Closed Testing, the default), `beta`, or `internal` directly
+   to a Production draft.
+
+## Release secrets
+
+Configure these GitHub Actions secrets on the releasing repository, in the
+`play-release` environment used by the release and promote workflows. The
+optional ones are marked below:
+
+- `SILO_RELEASE_KEYSTORE_B64`
+- `SILO_RELEASE_KEYSTORE_PASSWORD`
+- `SILO_RELEASE_KEY_ALIAS`
+- `SILO_RELEASE_KEY_PASSWORD` — optional; defaults to
+  `SILO_RELEASE_KEYSTORE_PASSWORD` per `scripts/decode-release-secrets.sh`.
+- `SILO_GOOGLE_SERVICES_JSON_B64` — optional; phone push notifications are
+  disabled if unset.
+- `PLAY_SERVICE_ACCOUNT_JSON`
+
+Keep an offline, encrypted backup of the release keystore.
+
 ## Store release
 
 1. Actions → **Promote** → enter the newest tester build, such as
-   `v1.0.0-beta.23` (Play's beta track only holds the newest one). Nothing is
-   rebuilt: Play gets a production draft of that exact build, and GitHub gets a
-   draft release `v1.0.0` with its APKs.
+   `v1.0.0-beta.23`, and leave `from_track` on `alpha` (Closed Testing, the
+   default; `beta` and `internal` are also supported). Play's selected track
+   only holds the newest one. Nothing is rebuilt: Play gets a production
+   draft of that exact build, and GitHub gets a draft release `v1.0.0` with
+   its APKs.
 2. In Play Console → Production, review the draft release and send it for
    review.
 3. On GitHub → Releases, edit the `v1.0.0` draft notes.
@@ -82,15 +117,15 @@ released.
 Until the first store release, give out the beta Downloader codes by AFTVnews,
 2988950 (phones) and 6033910 (Android TV). The README, the user manual, and the
 community bot's answers use them. They link to the newest tester build:
-`releases/download/beta-latest/silo-android-latest-beta.apk` and
-`releases/download/beta-latest/silo-android-tv-latest-beta.apk`. Every Release
+`releases/download/beta-latest/grainwave-latest-beta.apk` and
+`releases/download/beta-latest/grainwave-tv-latest-beta.apk`. Every Release
 run moves the `beta-latest` tag to its commit and replaces those two files on
 the "Latest tester build" prerelease, unless a newer tester build already
 exists.
 
 The store Downloader codes, 1141108 (phones) and 2249835 (Android TV), link to
-`releases/latest/download/silo-android-latest-universal-release.apk` and
-`releases/latest/download/silo-android-tv-latest-universal-release.apk`. When a
+`releases/latest/download/grainwave-latest-universal-release.apk` and
+`releases/latest/download/grainwave-tv-latest-universal-release.apk`. When a
 store release is published, `published.yml` copies its APKs to those names.
 Tester builds are prereleases, so they never move these links. Until the first
 store release, `releases/latest` is the old `v1.0.0+21` tester build, so don't

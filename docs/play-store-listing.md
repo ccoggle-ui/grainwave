@@ -40,9 +40,23 @@ Answers below follow the app's manifests and code. Review them again before each
 
 - **Data collected:** Account identifiers supplied by the user's own server (username, user ID) and device identifiers (Firebase installation and registration IDs on the phone build, used only for push notifications from the user's own server). Crash and diagnostic logs only when the user reviews and sends a report.
 - **Data shared:** Push tokens and notification content go through Google (Firebase Cloud Messaging) on the phone build. Diagnostic reports the user sends go to the destination the user picks: their own server or the hosted Silo Diagnostics collector. Artwork loads from the user's server and from TMDB's image service. No data goes to the developer, advertisers, or analytics providers.
-- **Security practices:** Sign-in tokens are held in encrypted on-device storage. Cleartext HTTP is allowed so the app can reach LAN servers without TLS.
+- **Security practices:** Sign-in tokens are held in encrypted on-device storage. Cleartext is domain-scoped in `network_security_config.xml`: HTTPS is enforced on `beaconops.io` and its subdomains and on `diagnostics.siloserver.org`. HTTP is permitted only for Silo servers and Live TV sources the user configures themselves, including LAN servers without TLS.
 - **Direct sources:** Playlist or provider credentials for a source you add are user-provided data. The app stores them only on your device, encrypted with the Android Keystore, and sends them only to the host you configured. The developer does not collect or share them. Direct sources add no new SDKs.
-- **Deletion:** Uninstalling or clearing app data removes on-device data. Deleting a direct source deletes its credentials from the device. Server-side data is deleted through the server operator.
+- **TV voice search:** `RECORD_AUDIO` is a runtime permission. Audio is handled by the device's system speech recognizer, only when the user taps voice search. The app does not record or store audio itself.
+- **TV Watch Next / EPG:** `WRITE_EPG_DATA` / `READ_EPG_DATA` write Watch Next and EPG preview entries only to the on-device Android TV provider. Nothing goes to the developer.
+- **Google Cast (phone only):** When the user picks a receiver, the phone streams media from the user's own server to that receiver. No media or account data goes to the developer through Cast.
+- **Account deletion (Play Console answer):** BeaconOps does not operate Grainwave user accounts and holds no user account data; there is no developer-hosted account to delete. Deleting your account or server-side data is done through your self-hosted Silo server operator.
+- **Deletion:** Uninstalling or clearing app data removes on-device data. Deleting a direct source deletes its credentials from the device. Server-side data is deleted through the server operator, as in the account deletion answer above.
+
+## Required Play Console store assets (manual upload)
+
+Fastlane uploads only the App Bundles and syncs the "What's new" text; it skips metadata, images, and screenshots (`skip_upload_metadata`, `skip_upload_images`, `skip_upload_screenshots` in `fastlane/Fastfile`). Upload these in Play Console by hand before release:
+
+- [ ] App icon, 512x512 PNG.
+- [ ] Feature graphic, 1024x500.
+- [ ] Phone screenshots: at least 2.
+- [ ] Tablet screenshots.
+- [ ] Android TV: opt in to Android TV, upload the 1280x720 TV banner PNG, and add 16:9 TV screenshots.
 
 ## Direct sources wording
 

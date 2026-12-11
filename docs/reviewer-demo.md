@@ -4,6 +4,14 @@ Reviewers can sign in, add a Playlist (M3U) source, and play a public domain str
 
 The app contains no demo provider, channel, or stream of its own. Credentials reviewers enter go only to the hosts they enter. The app stores direct source credentials only on the device, encrypted, and sends them only to the host configured for that source.
 
+## Play Console App Access note (paste-ready)
+
+Paste this into Play Console → App access:
+
+```text
+BeaconOps does not operate Grainwave user accounts and holds no user account data. Grainwave is a client that connects to self-hosted Silo servers: users sign in to a server they run or are allowed to use, and sign-in tokens stay on the device and go only to that server. The demo server and account provided for Play review are solely so reviewers can sign in and use the client. They are not a BeaconOps-operated Grainwave account service, and no production Grainwave account is required to use the app.
+```
+
 ## OWNER-ACTION items
 
 ### OWNER-ACTION 1: Provision a demo Silo server and account
