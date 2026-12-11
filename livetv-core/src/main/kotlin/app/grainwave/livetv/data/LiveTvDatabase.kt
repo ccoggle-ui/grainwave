@@ -21,7 +21,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * for the guide first-page sort and the per-scope group reads, and deletes any rows left
  * behind by the removed Xtream source kind (its source row, scoped channel/group/favorite/
  * order rows, programmes, staging rows and local ids); M3U and gateway rows and the
- * `__counter` local-id sentinel are untouched.
+ * `__counter` local-id sentinel are untouched. Version 4 drops the redundant
+ * `(sourceId, channelExternalId, startUtcMs)` index from both programme tables: it is a prefix
+ * of each table's primary key, so the PK autoindex (`sqlite_autoindex_*`) already serves the
+ * `(sourceId, channelExternalId, startUtcMs range)` lookups (e.g. `ProgrammeDao.getProgrammesInWindow`)
+ * and the index only added maintenance cost to every staging insert and programme swap.
  */
 @Database(
     entities = [
@@ -35,7 +39,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LiveProgrammeStagingEntity::class,
         LiveLocalIdEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class LiveTvDatabase : RoomDatabase() {
@@ -171,12 +175,34 @@ abstract class LiveTvDatabase : RoomDatabase() {
                 }
             }
 
+        /**
+         * v3→v4: drops the `(sourceId, channelExternalId, startUtcMs)` index from both programme
+         * tables (exact Room-generated names from schema v3). That index is a prefix of each
+         * table's primary key `(sourceId, channelExternalId, startUtcMs, title)`, so SQLite
+         * serves `(sourceId, channelExternalId, startUtcMs range)` lookups from the PK autoindex
+         * and the secondary index only taxed staging inserts and the programme swap. Data rows,
+         * the `(sourceId, endUtcMs, startUtcMs)` indices and the `__counter` sentinel (no row is
+         * touched at all) are unchanged.
+         */
+        val MIGRATION_3_4 =
+            object : Migration(3, 4) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "DROP INDEX IF EXISTS `index_livetv_programmes_sourceId_channelExternalId_startUtcMs`",
+                    )
+                    db.execSQL(
+                        "DROP INDEX IF EXISTS " +
+                            "`index_livetv_programmes_staging_sourceId_channelExternalId_startUtcMs`",
+                    )
+                }
+            }
+
         /** Builds the on-device database; the caller owns the instance and closes it. */
         fun build(context: Context): LiveTvDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 LiveTvDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
     }
 }

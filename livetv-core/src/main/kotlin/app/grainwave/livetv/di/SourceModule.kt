@@ -14,6 +14,7 @@ import app.grainwave.livetv.source.CredentialFileEntry
 import app.grainwave.livetv.source.EnabledSourcesReader
 import app.grainwave.livetv.source.FetchResponse
 import app.grainwave.livetv.source.LiveSourceSnapshotReader
+import app.grainwave.livetv.source.RefreshCoordinator
 import app.grainwave.livetv.source.RoomEnabledSourcesReader
 import app.grainwave.livetv.source.RoomLiveSourceSnapshotReader
 import app.grainwave.livetv.source.RoomSourceCatalogStore
@@ -55,6 +56,11 @@ import org.koin.dsl.module
  * the worker dependencies and starts the [SourceStartupReconciler] pass.
  */
 val sourceModule: Module = module {
+    // The one shared per-source refresh lock: SourceRefreshRunner (below) and
+    // the guide's LocalChannelRepository (ChannelDataModule) resolve this same
+    // single, so their refreshes of one source can never overlap.
+    single { RefreshCoordinator() }
+
     single<EnabledSourcesReader> { RoomEnabledSourcesReader(get()) }
 
     single<SourceCatalogStore> { RoomSourceCatalogStore(get()) }
@@ -97,6 +103,7 @@ val sourceModule: Module = module {
                 writer = get(),
                 programmeDao = get<LiveTvDatabase>().programmeDao(),
                 nowMsProvider = System::currentTimeMillis,
+                refreshCoordinator = get(),
             )
         SourceRefreshDeps.install(runner)
         runner

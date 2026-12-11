@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -83,7 +84,7 @@ class ProgrammeDaoInstrumentedTest {
         }
 
     @Test
-    fun swapThroughWriterRecreatesLiveProgrammeIndices() =
+    fun swapThroughWriterRecreatesLiveProgrammeIndex() =
         runBlocking {
             val dao = database.programmeDao()
             val writer =
@@ -102,10 +103,10 @@ class ProgrammeDaoInstrumentedTest {
             writer.commitProgrammeSwap(sourceA, setOf("chan-a"), NOW_MS)
 
             assertEquals(listOf("A One"), programmesFor(dao, "src-a", "chan-a").map { it.title })
-            assertProgrammeIndices()
+            assertProgrammeIndex()
 
             // Prove the swap recreates a missing index (not just that it never dropped one):
-            // drop one by hand, swap again through the writer, and both must be present.
+            // drop it by hand, swap again through the writer, and it must be present again.
             database.openHelper.writableDatabase.execSQL(
                 "DROP INDEX `index_livetv_programmes_sourceId_endUtcMs_startUtcMs`",
             )
@@ -116,14 +117,14 @@ class ProgrammeDaoInstrumentedTest {
             writer.commitProgrammeSwap(sourceA, setOf("chan-a"), NOW_MS)
 
             assertEquals(listOf("A Two"), programmesFor(dao, "src-a", "chan-a").map { it.title })
-            assertProgrammeIndices()
+            assertProgrammeIndex()
         }
 
-    private fun assertProgrammeIndices() {
+    private fun assertProgrammeIndex() {
+        // Schema v4: the (sourceId, channelExternalId, startUtcMs) index — a primary-key
+        // prefix — is gone for good, and the swap must not recreate it.
         val expected =
             mapOf(
-                "index_livetv_programmes_sourceId_channelExternalId_startUtcMs" to
-                    listOf("sourceId", "channelExternalId", "startUtcMs"),
                 "index_livetv_programmes_sourceId_endUtcMs_startUtcMs" to
                     listOf("sourceId", "endUtcMs", "startUtcMs"),
             )
@@ -135,6 +136,10 @@ class ProgrammeDaoInstrumentedTest {
                 present.add(cursor.getString(nameColumn))
             }
         }
+        assertFalse(
+            "redundant PK-prefix index must not exist in $present",
+            "index_livetv_programmes_sourceId_channelExternalId_startUtcMs" in present,
+        )
         for ((indexName, columns) in expected) {
             assertTrue("index $indexName missing from $present", indexName in present)
             val actual = mutableListOf<String>()

@@ -36,8 +36,10 @@ interface ProgrammeDao {
     /**
      * Atomically replaces one source's programmes with its staged rows; other sources are untouched.
      * The production refresh path (RoomSourceCatalogStore.swapProgrammes) wraps this call in one
-     * transaction that drops the two secondary indices on `livetv_programmes` before it and
-     * recreates them after it, so the bulk copy runs without maintaining them.
+     * transaction that drops the `(sourceId, endUtcMs, startUtcMs)` secondary index on
+     * `livetv_programmes` before it and recreates it after it, so the bulk copy runs without
+     * maintaining it. (Schema v4 has no other secondary index on the table: the former
+     * `(sourceId, channelExternalId, startUtcMs)` index duplicated a primary-key prefix.)
      */
     @Transaction
     suspend fun swapStagingIntoProgrammes(sourceId: String) {

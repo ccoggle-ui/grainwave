@@ -42,12 +42,16 @@ data class LiveSourceEntity(
             "epgMatchedCount=$epgMatchedCount, channelCount=$channelCount, createdAtMs=$createdAtMs)"
 }
 
-/** One guide programme for a local source; [categoryText] is category entries joined with `|`. */
+/**
+ * One guide programme for a local source; [categoryText] is category entries joined with `|`.
+ * The `(sourceId, endUtcMs, startUtcMs)` index is the only secondary index: the
+ * `(sourceId, channelExternalId, startUtcMs)` prefix of the primary key was dropped in schema
+ * v4 because the PK autoindex already serves those lookups.
+ */
 @Entity(
     tableName = "livetv_programmes",
     primaryKeys = ["sourceId", "channelExternalId", "startUtcMs", "title"],
     indices = [
-        Index(value = ["sourceId", "channelExternalId", "startUtcMs"]),
         Index(value = ["sourceId", "endUtcMs", "startUtcMs"]),
     ],
 )
@@ -67,7 +71,6 @@ data class LiveProgrammeEntity(
     tableName = "livetv_programmes_staging",
     primaryKeys = ["sourceId", "channelExternalId", "startUtcMs", "title"],
     indices = [
-        Index(value = ["sourceId", "channelExternalId", "startUtcMs"]),
         Index(value = ["sourceId", "endUtcMs", "startUtcMs"]),
     ],
 )

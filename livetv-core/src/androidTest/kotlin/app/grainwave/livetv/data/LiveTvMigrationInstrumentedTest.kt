@@ -25,7 +25,14 @@ import org.junit.runner.RunWith
  * Xtream source (kind `XTREAM`) with rows in every scoped/sourceId-keyed table plus M3U
  * and gateway survivors and the `__counter` sentinel, migrates with
  * [LiveTvDatabase.MIGRATION_2_3], and asserts both `livetv_channels` indices exist, every
- * Xtream row is gone, and the M3U rows, the gateway channel and `__counter` survive.
+ * Xtream row is gone, and the M3U rows, the gateway channel and `__counter` survive. That
+ * test still migrates only to v3 (its schema is `3.json`, untouched by v4).
+ *
+ * The v3 -> v4 step creates the v3 database from `schemas/.../3.json`, seeds a programme
+ * and a staging row plus the `__counter` sentinel, migrates with
+ * [LiveTvDatabase.MIGRATION_3_4], and asserts the rows survive, the redundant
+ * `(sourceId, channelExternalId, startUtcMs)` indices are gone from both programme tables,
+ * and the `(sourceId, endUtcMs, startUtcMs)` indices remain.
  */
 @RunWith(AndroidJUnit4::class)
 class LiveTvMigrationInstrumentedTest {
@@ -212,6 +219,80 @@ class LiveTvMigrationInstrumentedTest {
         }
     }
 
+    @Test
+    fun migration3To4DropsRedundantProgrammeIndicesAndKeepsProgrammes() {
+        migrationHelper.createDatabase(MIGRATION_3_TO_4_DATABASE_NAME, 3).use { database ->
+            database.execSQL(
+                "INSERT INTO livetv_programmes (sourceId, channelExternalId, startUtcMs, endUtcMs, " +
+                    "title, categoryText) VALUES " +
+                    "('$M3U_SOURCE_ID', 'ext-m', 1000, 2000, 'M3U Programme', '')",
+            )
+            database.execSQL(
+                "INSERT INTO livetv_programmes_staging (sourceId, channelExternalId, startUtcMs, " +
+                    "endUtcMs, title, categoryText) VALUES " +
+                    "('$M3U_SOURCE_ID', 'ext-m', 3000, 4000, 'Staged M3U', '')",
+            )
+            database.execSQL(
+                "INSERT INTO livetv_local_ids (sourceId, externalId, localId) VALUES " +
+                    "('__counter', '', -3)",
+            )
+        }
+
+        migrationHelper.runMigrationsAndValidate(
+            MIGRATION_3_TO_4_DATABASE_NAME,
+            4,
+            true,
+            LiveTvDatabase.MIGRATION_3_4,
+        ).use { database ->
+            // The programme, staging row and __counter sentinel survive untouched.
+            assertEquals(1, countRows(database, "SELECT COUNT(*) FROM livetv_programmes WHERE sourceId = '$M3U_SOURCE_ID'"))
+            assertEquals(1, countRows(database, "SELECT COUNT(*) FROM livetv_programmes_staging WHERE sourceId = '$M3U_SOURCE_ID'"))
+            database.query(
+                "SELECT title FROM livetv_programmes WHERE sourceId = '$M3U_SOURCE_ID'",
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("M3U Programme", cursor.getString(0))
+                assertFalse(cursor.moveToNext())
+            }
+            database.query(
+                "SELECT localId FROM livetv_local_ids WHERE sourceId = '__counter' AND externalId = ''",
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(-3, cursor.getInt(0))
+                assertFalse(cursor.moveToNext())
+            }
+
+            // The redundant PK-prefix indices are gone from both programme tables...
+            val indexNamesByTable = mutableMapOf<String, MutableSet<String>>()
+            database.query(
+                "SELECT tbl_name, name FROM sqlite_master WHERE type = 'index'",
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    indexNamesByTable.getOrPut(cursor.getString(0)) { mutableSetOf() } += cursor.getString(1)
+                }
+            }
+            val programmeIndices = indexNamesByTable["livetv_programmes"].orEmpty()
+            val stagingIndices = indexNamesByTable["livetv_programmes_staging"].orEmpty()
+            assertFalse(
+                "redundant programme index still in $programmeIndices",
+                "index_livetv_programmes_sourceId_channelExternalId_startUtcMs" in programmeIndices,
+            )
+            assertFalse(
+                "redundant staging index still in $stagingIndices",
+                "index_livetv_programmes_staging_sourceId_channelExternalId_startUtcMs" in stagingIndices,
+            )
+            // ...while the (sourceId, endUtcMs, startUtcMs) indices remain on both tables.
+            assertTrue(
+                "missing programme end index in $programmeIndices",
+                "index_livetv_programmes_sourceId_endUtcMs_startUtcMs" in programmeIndices,
+            )
+            assertTrue(
+                "missing staging end index in $stagingIndices",
+                "index_livetv_programmes_staging_sourceId_endUtcMs_startUtcMs" in stagingIndices,
+            )
+        }
+    }
+
     private fun countRows(
         database: androidx.sqlite.db.SupportSQLiteDatabase,
         sql: String,
@@ -224,6 +305,7 @@ class LiveTvMigrationInstrumentedTest {
     private companion object {
         const val DATABASE_NAME = "migration-1-to-2"
         const val MIGRATION_2_TO_3_DATABASE_NAME = "migration-2-to-3"
+        const val MIGRATION_3_TO_4_DATABASE_NAME = "migration-3-to-4"
         const val XTREAM_SOURCE_ID = "xtream-legacy"
         const val M3U_SOURCE_ID = "m3u-keep"
     }

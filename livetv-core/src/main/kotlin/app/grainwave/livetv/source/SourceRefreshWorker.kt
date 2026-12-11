@@ -126,7 +126,10 @@ class RoomEnabledSourcesReader(
  * failed source records `lastRefreshError` redacted via
  * [RedactingUrlFormatter.redactText] (the source's URLs and header values are
  * the secrets) while preserving its stored `lastRefreshMs` and counts, and
- * the loop continues with the next source. On success the runner records
+ * the loop continues with the next source. Each source's import runs under
+ * the shared [RefreshCoordinator] lock for that source, so this runner waits
+ * for — and is waited on by — a concurrent guide auto-refresh of the same
+ * source instead of both writing the staging table at once. On success the runner records
  * `lastRefreshMs`/`epgMatchedCount`/`channelCount` through
  * [SourceWriter.updateSourceMetadata] itself (the concrete importer also
  * writes metadata; the second write carries the same outcome values and
@@ -141,6 +144,7 @@ class SourceRefreshRunner(
     private val writer: SourceWriter,
     private val programmeDao: ProgrammeDao,
     private val nowMsProvider: () -> Long = { System.currentTimeMillis() },
+    private val refreshCoordinator: RefreshCoordinator = RefreshCoordinator(),
 ) {
     suspend fun refreshEnabledSources() {
         val startedNs = System.nanoTime()
@@ -179,6 +183,12 @@ class SourceRefreshRunner(
     private fun elapsedMs(startedNs: Long): Long = (System.nanoTime() - startedNs) / 1_000_000L
 
     private suspend fun refreshOne(config: SourceConfig) {
+        // Single-flight per source (see class doc): the guide repository's
+        // auto-refresh takes the same coordinator lock for the same source.
+        refreshCoordinator.withSourceLock(config.id.value) { refreshOneLocked(config) }
+    }
+
+    private suspend fun refreshOneLocked(config: SourceConfig) {
         try {
             val outcome =
                 importerFactory(config).importInto(

@@ -9,6 +9,7 @@ import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.source.ImportOutcome
+import app.grainwave.livetv.source.RefreshCoordinator
 import app.grainwave.livetv.source.RoomSourceWriter
 import app.grainwave.livetv.source.SourceCapabilities
 import app.grainwave.livetv.source.SourceConfig
@@ -73,6 +74,7 @@ class LocalChannelRepository(
     private val scope: CoroutineScope? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clockMs: () -> Long = System::currentTimeMillis,
+    private val refreshCoordinator: RefreshCoordinator = RefreshCoordinator(),
 ) : GuideChannelSource {
 
     /** Loading state, last error and freshness of the last local reimport. */
@@ -204,10 +206,17 @@ class LocalChannelRepository(
     /**
      * Re-runs the importer for this source with its stored selected groups and publishes the
      * result. A failed import leaves the cached catalog untouched and reports an unavailable error.
+     *
+     * The run holds the process-wide per-source [RefreshCoordinator] lock (shared with the
+     * Settings/worker refresh in `SourceRefreshRunner`, so the two staging writers can never
+     * overlap for one source) around this instance's own [refreshMutex].
      */
     override suspend fun refresh(): ChannelsRefreshResult {
         status.update { it.copy(isLoading = true) }
-        val outcome = refreshMutex.withLock { runRefresh() }
+        val outcome =
+            refreshCoordinator.withSourceLock(sourceId.value) {
+                refreshMutex.withLock { runRefresh() }
+            }
         status.update {
             when (outcome) {
                 ChannelsRefreshResult.Updated, ChannelsRefreshResult.NotModified ->

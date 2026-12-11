@@ -13,6 +13,7 @@ import app.grainwave.livetv.repository.EnabledLocalSourceProbe
 import app.grainwave.livetv.repository.LiveSearchRepository
 import app.grainwave.livetv.repository.LocalChannelRepository
 import app.grainwave.livetv.security.CredentialVault
+import app.grainwave.livetv.source.RefreshCoordinator
 import app.grainwave.livetv.source.RoomSourceCatalogStore
 import app.grainwave.livetv.source.RoomSourceWriter
 import app.grainwave.livetv.source.SourceImporter
@@ -75,6 +76,10 @@ val channelDataModule: Module = module {
         // Lazily resolved: only a fetch for a credentialled source touches the vault.
         val credentialVault: CredentialVault by lazy { get<CredentialVault>() }
         val channelScope: CoroutineScope = get(LIVETV_CHANNEL_SCOPE)
+        // The shared single from SourceModule: the same instance SourceRefreshRunner
+        // locks through, so a guide auto-refresh and a Settings/worker refresh of
+        // one source wait for each other instead of writing staging together.
+        val refreshCoordinator: RefreshCoordinator = get()
         CompositeChannelSource(
             gateway = get<ChannelRepository>(),
             preferences = get(),
@@ -87,6 +92,7 @@ val channelDataModule: Module = module {
                     writer = writer,
                     fetcherFactory = { config -> credentialAwareFetcher(config) { credentialVault } },
                     scope = channelScope,
+                    refreshCoordinator = refreshCoordinator,
                 )
             },
         )

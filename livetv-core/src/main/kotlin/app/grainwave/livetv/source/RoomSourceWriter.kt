@@ -256,8 +256,8 @@ class RoomSourceWriter(
  * Catalog writes use the existing [LiveCacheDao] methods (delete/insert by
  * scope) and programme writes use [ProgrammeDao] (`clearStaging`, the default
  * `@Transaction swapStagingIntoProgrammes`, wrapped by [swapProgrammes] with
- * the live programme indices dropped before the bulk copy and recreated
- * after it, inside the same transaction). There is no DAO for
+ * the live programme `(sourceId, endUtcMs, startUtcMs)` index dropped before
+ * the bulk copy and recreated after it, inside the same transaction). There is no DAO for
  * `livetv_sources` yet (todo 11 owns DAO additions) and no staging-row
  * query/delete-by-channel method, so those three operations use raw SQL via
  * `openHelper` compiled statements — values are always bound, never
@@ -361,21 +361,19 @@ class RoomSourceCatalogStore(
     }
 
     override suspend fun swapProgrammes(sourceId: SourceId) {
-        // One transaction: drop the two secondary indices on the live table,
-        // run the bulk delete + INSERT..SELECT + staging clear, then recreate
-        // the indices with the exact names/columns Room generated (schema v3).
-        // SQLite DDL is transactional, so a kill mid-swap rolls back to the
-        // intact prior table with its indices; the primary key is untouched.
+        // One transaction: drop the live table's only secondary index, run the
+        // bulk delete + INSERT..SELECT + staging clear, then recreate the index
+        // with the exact name/columns Room generated (schema v4). The former
+        // (sourceId, channelExternalId, startUtcMs) index is gone for good: it
+        // duplicated a primary-key prefix, and recreating it here would leave
+        // the schema mismatched. SQLite DDL is transactional, so a kill
+        // mid-swap rolls back to the intact prior table with its index; the
+        // primary key is untouched.
         val dao = database.programmeDao()
         database.withTransaction {
             val db = database.openHelper.writableDatabase
-            db.execSQL("DROP INDEX IF EXISTS `index_livetv_programmes_sourceId_channelExternalId_startUtcMs`")
             db.execSQL("DROP INDEX IF EXISTS `index_livetv_programmes_sourceId_endUtcMs_startUtcMs`")
             dao.swapStagingIntoProgrammes(sourceId.value)
-            db.execSQL(
-                "CREATE INDEX IF NOT EXISTS `index_livetv_programmes_sourceId_channelExternalId_startUtcMs` " +
-                    "ON `livetv_programmes` (`sourceId`, `channelExternalId`, `startUtcMs`)",
-            )
             db.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_livetv_programmes_sourceId_endUtcMs_startUtcMs` " +
                     "ON `livetv_programmes` (`sourceId`, `endUtcMs`, `startUtcMs`)",
