@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -124,9 +125,15 @@ fun PhonePairingPushScreen(
                             bottom = LiveTvPhoneDimens.PageBottomSpacer,
                         ),
                     ),
-                verticalArrangement = Arrangement.spacedBy(LiveTvPhoneDimens.SectionGap),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                when (val step = uiState.step) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = LiveTvPhoneDimens.FormMaxWidth)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(LiveTvPhoneDimens.SectionGap),
+                ) {
+                    when (val step = uiState.step) {
                     PushStep.SignInRequired -> StatusActionContent(
                         title = stringResource(R.string.livetv_pairing_signin_required_title),
                         body = stringResource(R.string.livetv_pairing_signin_required_body),
@@ -218,6 +225,7 @@ fun PhonePairingPushScreen(
                         onRetry = resolvedViewModel::retry,
                         onDismiss = onDismiss,
                     )
+                }
                 }
             }
         }

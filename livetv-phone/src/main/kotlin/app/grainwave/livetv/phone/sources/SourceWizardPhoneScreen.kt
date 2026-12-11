@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -190,8 +191,14 @@ fun SourceWizardPhoneScreen(
                         horizontal = LiveTvPhoneDimens.PageGutter,
                         vertical = LiveTvPhoneDimens.PageTopPadding,
                     ),
+                contentAlignment = Alignment.TopCenter,
             ) {
-                when (val step = uiState.step) {
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = LiveTvPhoneDimens.FormMaxWidth)
+                        .fillMaxWidth(),
+                ) {
+                    when (val step = uiState.step) {
                     WizardStep.SignInRequired -> SignInRequiredContent(onDismiss = onDismiss)
 
                     WizardStep.Choice -> ChoiceContent(
@@ -276,6 +283,7 @@ fun SourceWizardPhoneScreen(
                             onDismiss()
                         },
                     )
+                }
                 }
             }
         }
@@ -888,7 +896,7 @@ private fun GroupsContent(
             }
             LazyColumn(
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(1f, fill = false)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(LiveTvPhoneDimens.GroupRadius))
                     .background(LiveTvPhoneColors.GroupedCell),

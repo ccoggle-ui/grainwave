@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,6 +46,7 @@ import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.guide.GuideUiState
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneDimens
 import app.grainwave.livetv.phone.ui.LiveTvPhoneText
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
 import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
@@ -55,10 +57,13 @@ private const val HALF_HOUR_MINUTES: Int = 30
 
 /** Timeline scale: 3 dp per minute, so the 3-hour guide window is 540 dp wide. */
 private const val EPG_DP_PER_MINUTE: Float = 3f
+private const val EPG_LABEL_WIDTH_FRACTION: Float = 0.18f
+private const val EPG_CELL_HORIZONTAL_PADDING_DP: Float = 2f
+private const val EPG_CELL_BORDER_DP: Float = 1f
 
-private val EPG_LABEL_WIDTH: Dp = 104.dp
 private val EPG_HEADER_HEIGHT: Dp = 32.dp
 private val EPG_ROW_HEIGHT: Dp = 64.dp
+private val EPG_NOW_LINE_WIDTH: Dp = 2.dp
 
 /** Horizontal placement of one programme in the lane, in dp from the window start. */
 internal data class EpgSpan(
@@ -70,15 +75,20 @@ internal data class EpgSpan(
  * The part of [programme] inside the window `[windowStartMs, windowEndMs)` as a lane span, or null
  * when it does not overlap the window or its times do not parse.
  */
-internal fun epgCellSpan(programme: GuideProgrammeDto, windowStartMs: Long, windowEndMs: Long): EpgSpan? {
+internal fun epgCellSpan(
+    programme: GuideProgrammeDto,
+    windowStartMs: Long,
+    windowEndMs: Long,
+    dpPerMinute: Float = EPG_DP_PER_MINUTE,
+): EpgSpan? {
     val start = parseGuideInstantMs(programme.start) ?: return null
     val end = parseGuideInstantMs(programme.end) ?: return null
     val from = maxOf(start, windowStartMs)
     val to = minOf(end, windowEndMs)
     if (to <= from) return null
     return EpgSpan(
-        xDp = (from - windowStartMs).toFloat() / MINUTE_MS * EPG_DP_PER_MINUTE,
-        widthDp = (to - from).toFloat() / MINUTE_MS * EPG_DP_PER_MINUTE,
+        xDp = (from - windowStartMs).toFloat() / MINUTE_MS * dpPerMinute,
+        widthDp = (to - from).toFloat() / MINUTE_MS * dpPerMinute,
     )
 }
 
@@ -106,62 +116,84 @@ internal fun PhoneEpgGrid(
     val windowStart = state.windowStartUtcMs
     val windowEnd = state.windowEndUtcMs
     val windowMinutes = (windowEnd - windowStart) / MINUTE_MS
-    val laneWidth = (windowMinutes * EPG_DP_PER_MINUTE).dp
     val tickCount = (windowMinutes / HALF_HOUR_MINUTES).toInt()
 
-    Column(modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(EPG_HEADER_HEIGHT),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(modifier = Modifier.width(EPG_LABEL_WIDTH))
-            Box(
+    BoxWithConstraints(modifier = modifier) {
+        val isWide = maxWidth >= LiveTvPhoneDimens.TabletBreakpoint
+        val labelWidth = if (isWide) {
+            (maxWidth * EPG_LABEL_WIDTH_FRACTION).coerceIn(
+                LiveTvPhoneDimens.EpgLabelWidthPhone,
+                LiveTvPhoneDimens.EpgLabelWidthMax,
+            )
+        } else {
+            LiveTvPhoneDimens.EpgLabelWidthPhone
+        }
+        val viewportLaneWidth = (maxWidth - labelWidth).coerceAtLeast(0.dp)
+        val minLaneWidth = (windowMinutes * EPG_DP_PER_MINUTE).dp
+        val laneWidth = maxOf(minLaneWidth, viewportLaneWidth)
+        val dpPerMinute = if (windowMinutes > 0L) {
+            laneWidth.value / windowMinutes.toFloat()
+        } else {
+            EPG_DP_PER_MINUTE
+        }
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .horizontalScroll(lanes),
+                    .fillMaxWidth()
+                    .height(EPG_HEADER_HEIGHT),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(modifier = Modifier.width(laneWidth).fillMaxHeight()) {
-                    for (tick in 0 until tickCount) {
-                        val tickMs = windowStart + tick * HALF_HOUR_MINUTES * MINUTE_MS
-                        Box(
-                            modifier = Modifier
-                                .offset(x = (tick * HALF_HOUR_MINUTES * EPG_DP_PER_MINUTE).dp)
-                                .fillMaxHeight()
-                                .padding(start = 4.dp),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            Text(
-                                text = timeFormat.format(Date(tickMs)),
-                                style = LiveTvPhoneText.TimeTabular.copy(fontSize = 12.sp),
-                                color = LiveTvPhoneColors.SecondaryText,
-                                maxLines = 1,
-                            )
+                Spacer(modifier = Modifier.width(labelWidth))
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .horizontalScroll(lanes),
+                ) {
+                    Box(modifier = Modifier.width(laneWidth).fillMaxHeight()) {
+                        for (tick in 0 until tickCount) {
+                            val tickMs = windowStart + tick * HALF_HOUR_MINUTES * MINUTE_MS
+                            Box(
+                                modifier = Modifier
+                                    .offset(x = (tick * HALF_HOUR_MINUTES * dpPerMinute).dp)
+                                    .fillMaxHeight()
+                                    .padding(start = 4.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                Text(
+                                    text = timeFormat.format(Date(tickMs)),
+                                    style = LiveTvPhoneText.TimeTabular.copy(fontSize = 12.sp),
+                                    color = LiveTvPhoneColors.SecondaryText,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            state = listState,
-            contentPadding = PaddingValues(bottom = bottomPadding),
-        ) {
-            items(channels, key = { it.channelId }) { channel ->
-                EpgRow(
-                    channel = channel,
-                    programmes = state.programmesFor(channel),
-                    windowStartMs = windowStart,
-                    windowEndMs = windowEnd,
-                    laneWidth = laneWidth,
-                    lanes = lanes,
-                    nowUtcMs = nowUtcMs,
-                    onProgramme = onProgramme,
-                    onLongPress = onLongPress,
-                    onRowPlaced = onRowPlaced,
-                )
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                state = listState,
+                contentPadding = PaddingValues(bottom = bottomPadding),
+            ) {
+                items(channels, key = { it.channelId }) { channel ->
+                    EpgRow(
+                        channel = channel,
+                        programmes = state.programmesFor(channel),
+                        windowStartMs = windowStart,
+                        windowEndMs = windowEnd,
+                        labelWidth = labelWidth,
+                        laneWidth = laneWidth,
+                        dpPerMinute = dpPerMinute,
+                        avoidBorderOverlap = isWide,
+                        lanes = lanes,
+                        nowUtcMs = nowUtcMs,
+                        onProgramme = onProgramme,
+                        onLongPress = onLongPress,
+                        onRowPlaced = onRowPlaced,
+                    )
+                }
             }
         }
     }
@@ -173,7 +205,10 @@ private fun EpgRow(
     programmes: List<GuideProgrammeDto>,
     windowStartMs: Long,
     windowEndMs: Long,
+    labelWidth: Dp,
     laneWidth: Dp,
+    dpPerMinute: Float,
+    avoidBorderOverlap: Boolean,
     lanes: ScrollState,
     nowUtcMs: Long,
     onProgramme: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
@@ -184,7 +219,7 @@ private fun EpgRow(
         .filter { it.isNotEmpty() }
         .joinToString(separator = " ")
     val cells = programmes.mapNotNull { programme ->
-        epgCellSpan(programme, windowStartMs, windowEndMs)?.let { span -> programme to span }
+        epgCellSpan(programme, windowStartMs, windowEndMs, dpPerMinute)?.let { span -> programme to span }
     }
     val cellShape = RoundedCornerShape(8.dp)
 
@@ -197,7 +232,7 @@ private fun EpgRow(
     ) {
         Box(
             modifier = Modifier
-                .width(EPG_LABEL_WIDTH)
+                .width(labelWidth)
                 .fillMaxHeight()
                 .combinedClickable(
                     onClick = { onProgramme(channel, null) },
@@ -258,11 +293,24 @@ private fun EpgRow(
                     )
                 }
                 if (nowUtcMs in windowStartMs until windowEndMs) {
-                    val nowX = (nowUtcMs - windowStartMs).toFloat() / MINUTE_MS * EPG_DP_PER_MINUTE
+                    val rawNowX = (nowUtcMs - windowStartMs).toFloat() / MINUTE_MS * dpPerMinute
+                    val nowX = if (avoidBorderOverlap) {
+                        val borderOffset = EPG_CELL_HORIZONTAL_PADDING_DP + EPG_CELL_BORDER_DP
+                        val overlappingCell = cells.firstOrNull { (_, span) ->
+                            rawNowX > span.xDp && rawNowX < span.xDp + borderOffset
+                        }
+                        if (overlappingCell != null) {
+                            overlappingCell.second.xDp + borderOffset
+                        } else {
+                            rawNowX
+                        }
+                    } else {
+                        rawNowX
+                    }
                     Box(
                         modifier = Modifier
                             .offset(x = nowX.dp)
-                            .width(2.dp)
+                            .width(EPG_NOW_LINE_WIDTH)
                             .fillMaxHeight()
                             .background(LiveTvPhoneColors.Paper),
                     )

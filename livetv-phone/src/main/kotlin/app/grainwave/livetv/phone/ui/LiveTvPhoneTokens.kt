@@ -167,6 +167,15 @@ internal object LiveTvPhoneDimens {
     val PlayerDiscSize = 40.dp
     val TouchTargetMin = 48.dp
 
+    /** Minimum screen width where tablet form caps and EPG column scaling apply. */
+    val TabletBreakpoint = 600.dp
+    /** Maximum content width for standalone wizard and pairing forms on wide screens. */
+    val FormMaxWidth = 560.dp
+    /** Fixed EPG channel-label column width at phone widths. */
+    val EpgLabelWidthPhone = 104.dp
+    /** Maximum EPG channel-label column width on wide screens. */
+    val EpgLabelWidthMax = 180.dp
+
     /** Default clearance above the host floating bottom navigation capsule when inside MainScreen. */
     val DefaultBottomChromeClearance = 88.dp
 
