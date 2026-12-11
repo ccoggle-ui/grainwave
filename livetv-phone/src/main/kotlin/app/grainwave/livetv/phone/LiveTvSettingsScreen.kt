@@ -31,6 +31,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.data.LiveTvDatabase
+import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvGatewayPrefs
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.phone.pairing.PhonePairingPushScreen
@@ -99,6 +100,9 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
         sources = SourceSettingsEntryState.ensureGatewayPinned(loaded, gatewayDefaultLabel)
     }
 
+    val hasEnabledLocalSource = sources.any { it.enabled && !it.isGatewayRow() }
+    val statusKind = gatewayStatusKind(availability, hasEnabledLocalSource)
+
     val openWizardWithNoticeCheck = {
         if (SourceSettingsEntryState.shouldShowNotice(prefs.hasSeenSourceNotice)) {
             showFirstRunNotice = true
@@ -128,11 +132,21 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
             item(key = "gateway") {
                 LiveTvSection(
                     title = stringResource(R.string.livetv_settings_gateway),
-                    footer = stringResource(R.string.livetv_settings_prefer_lan_description),
+                    footer = stringResource(
+                        if (statusKind == GatewayStatusKind.NotUsed) {
+                            R.string.livetv_settings_gateway_not_used_help
+                        } else {
+                            R.string.livetv_settings_prefer_lan_description
+                        },
+                    ),
                 ) {
                     LiveTvRow(
                         label = stringResource(R.string.livetv_settings_gateway),
-                        value = statusLabel(availability),
+                        value = if (statusKind == GatewayStatusKind.NotUsed) {
+                            stringResource(R.string.livetv_settings_gateway_not_used)
+                        } else {
+                            statusLabel(availability)
+                        },
                     )
                     Column(
                         modifier = Modifier
@@ -380,3 +394,25 @@ private val LiveStartBufferPreset.labelRes: Int
         LiveStartBufferPreset.BALANCED -> R.string.livetv_phone_settings_start_buffer_balanced
         LiveStartBufferPreset.STABLE -> R.string.livetv_phone_settings_start_buffer_stable
     }
+
+/** How the settings screen describes the gateway: in use, not used because local sources play, or unavailable. */
+enum class GatewayStatusKind {
+    Available,
+    NotUsed,
+    Unavailable,
+}
+
+/**
+ * Decides the gateway status wording from [availability] and whether an enabled local source
+ * exists. An enabled gateway keeps its existing wording; with no gateway but an enabled local
+ * source the gateway is "Not used" instead of "Not enabled". `Unknown` (still checking) never
+ * claims "Not used", so the existing checking label stays until discovery settles.
+ */
+fun gatewayStatusKind(
+    availability: LiveTvAvailability,
+    hasEnabledLocalSource: Boolean,
+): GatewayStatusKind = when {
+    availability is LiveTvAvailability.Enabled -> GatewayStatusKind.Available
+    hasEnabledLocalSource && availability != LiveTvAvailability.Unknown -> GatewayStatusKind.NotUsed
+    else -> GatewayStatusKind.Unavailable
+}

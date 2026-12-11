@@ -13,6 +13,8 @@
     <string name="livetv_not_enabled_message">Ask your server admin to enable Live TV</string>
     <string name="livetv_no_gateway_message">No Live TV gateway answered for this server.</string>
     <string name="livetv_settings_gateway">Gateway</string>
+    <string name="livetv_settings_gateway_not_used">Not used</string>
+    <string name="livetv_settings_gateway_not_used_help">Live TV is playing from the sources you added. A Silo gateway is optional and adds recordings, sports, and reminders.</string>
     <string name="livetv_settings_manual_url">Manual gateway URL</string>
     <string name="livetv_settings_save">Save</string>
     <string name="livetv_settings_clear">Clear</string>
