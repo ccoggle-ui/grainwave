@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.source
 
+import app.grainwave.livetv.player.LivePerf
 import java.io.IOException
 import java.io.InputStream
 import kotlin.io.use
@@ -77,6 +78,8 @@ internal class SourceEpgImporter(
     ): Int {
         val parser =
             epgParser ?: XmltvParser { XmlPullParserFactory.newInstance().newPullParser() }
+        val pass1StartedNs = System.nanoTime()
+        LivePerf.mark("refresh_epg_pass1_start")
         val epgChannels =
             openEpg().use { raw ->
                 val sniffed = raw.sniffGzip()
@@ -85,10 +88,18 @@ internal class SourceEpgImporter(
                 result.channels
             }
         val match = EpgMatcher.match(channels, epgChannels)
+        LivePerf.mark(
+            "refresh_epg_pass1_done channels=${epgChannels.size} matched=${match.mapping.size} " +
+                "ms=${elapsedMs(pass1StartedNs)}",
+        )
         if (match.mapping.isEmpty()) {
             writer.commitProgrammeSwap(config.id, match.mapping.keys, nowMsProvider())
             return 0
         }
+        val pass2StartedNs = System.nanoTime()
+        LivePerf.mark("refresh_epg_pass2_start")
+        var stagedRows = 0L
+        var nextProgressAt = EPG_PROGRESS_INTERVAL_ROWS
         val externalIdsByXmltvId = match.mapping.entries.groupBy({ it.value }, { it.key })
         val batch = mutableListOf<ParsedProgramme>()
         openEpg().use { raw ->
@@ -101,7 +112,15 @@ internal class SourceEpgImporter(
                             batch.add(programme.copy(channelExternalId = externalId))
                             if (batch.size == EPG_BATCH_SIZE) {
                                 writer.stageProgrammes(config.id, batch.toList())
+                                stagedRows += batch.size
                                 batch.clear()
+                                if (stagedRows >= nextProgressAt) {
+                                    LivePerf.mark(
+                                        "refresh_epg_pass2_progress staged=$stagedRows " +
+                                            "ms=${elapsedMs(pass2StartedNs)}",
+                                    )
+                                    nextProgressAt += EPG_PROGRESS_INTERVAL_ROWS
+                                }
                             }
                         }
                     }
@@ -110,13 +129,22 @@ internal class SourceEpgImporter(
         }
         if (batch.isNotEmpty()) {
             writer.stageProgrammes(config.id, batch.toList())
+            stagedRows += batch.size
         }
+        LivePerf.mark(
+            "refresh_epg_pass2_done staged=$stagedRows ms=${elapsedMs(pass2StartedNs)}",
+        )
         writer.commitProgrammeSwap(config.id, match.mapping.keys, nowMsProvider())
         return match.mapping.size
     }
 
+    private fun elapsedMs(startedNs: Long): Long = (System.nanoTime() - startedNs) / 1_000_000L
+
     companion object {
         const val EPG_BATCH_SIZE: Int = 1000
+
+        /** A pass-2 progress marker is emitted each time this many more rows reach the writer. */
+        const val EPG_PROGRESS_INTERVAL_ROWS: Long = 50_000L
 
         const val EPG_WARNING: String = "EPG could not be imported; guide may be incomplete"
 

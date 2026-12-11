@@ -289,13 +289,50 @@ class SourceImporterTest {
                 ),
             )
 
-            assertEquals(setOf("kept", "unmatched"), programmeDao.staging.map { it.title }.toSet())
+            // Below the 25,000-row flush threshold the batch stays buffered in the
+            // writer; nothing reaches the staging table until a flush or the swap.
+            assertTrue(programmeDao.staging.isEmpty())
 
             writer.commitProgrammeSwap(sourceId, setOf("a1"), NOW_MS)
 
             assertEquals(listOf("kept"), programmeDao.programmes.map { it.title })
             assertTrue(programmeDao.staging.isEmpty())
             assertEquals(1, store.swapCalls)
+        }
+
+    @Test
+    fun `RoomSourceWriter commits staging about once per 25000 rows instead of per 1000 batch`() =
+        runTest {
+            val programmeDao = FakeProgrammeDao()
+            val store = FakeCatalogStore(programmeDao)
+            val writer = roomWriter(store, programmeDao)
+            val sourceId = SourceId("src-a")
+
+            // 26 batches of 1,000, exactly as SourceEpgImporter hands them over.
+            for (batchIndex in 0 until 26) {
+                val batch =
+                    (0 until 1000).map { offset ->
+                        val index = batchIndex * 1000 + offset
+                        programme(
+                            "a1",
+                            NOW_MS + index.toLong() * 1_000L,
+                            NOW_MS + index.toLong() * 1_000L + 30_000L,
+                            "P$index",
+                        )
+                    }
+                writer.stageProgrammes(sourceId, batch)
+            }
+
+            // One flush (one transaction) at 25,000 buffered rows; the last 1,000 stay buffered.
+            // Per-batch commits would have recorded 26 transactions and 26,000 staged rows here.
+            assertEquals(1, store.transactionCount)
+            assertEquals(25_000, programmeDao.staging.size)
+
+            writer.commitProgrammeSwap(sourceId, setOf("a1"), NOW_MS)
+
+            assertEquals(2, store.transactionCount)
+            assertEquals(26_000, programmeDao.programmes.size)
+            assertTrue(programmeDao.staging.isEmpty())
         }
 
     @Test

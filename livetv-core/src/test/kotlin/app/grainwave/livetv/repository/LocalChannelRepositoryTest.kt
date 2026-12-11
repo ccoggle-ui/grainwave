@@ -556,13 +556,19 @@ class LocalChannelRepositoryTest {
 
         override suspend fun getNumberedFirstChannels(scope: String, limit: Int): List<LiveChannelEntity> {
             firstChannelsCalls += 1
-            return channels.value.filter { it.scope == scope && it.number != null }
-                .sortedWith(LocalChannelRepository.LOCAL_ORDER).take(limit)
+            val numbered =
+                channels.value.filter { it.scope == scope && it.number != null }
+                    .sortedWith(LocalChannelRepository.LOCAL_ORDER)
+            // SQLite treats a negative LIMIT as unlimited; mirror it (take() would throw).
+            return if (limit < 0) numbered else numbered.take(limit)
         }
 
-        override suspend fun getUnnumberedFirstChannels(scope: String, limit: Int): List<LiveChannelEntity> =
-            channels.value.filter { it.scope == scope && it.number == null }
-                .sortedWith(LocalChannelRepository.LOCAL_ORDER).take(limit)
+        override suspend fun getUnnumberedFirstChannels(scope: String, limit: Int): List<LiveChannelEntity> {
+            val unnumbered =
+                channels.value.filter { it.scope == scope && it.number == null }
+                    .sortedWith(LocalChannelRepository.LOCAL_ORDER)
+            return if (limit < 0) unnumbered else unnumbered.take(limit)
+        }
 
         override suspend fun getChannelsByIds(scope: String, channelIds: List<String>): List<LiveChannelEntity> {
             val wanted = channelIds.toSet()

@@ -6,17 +6,16 @@ import androidx.work.WorkManager
 import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.data.LocalChannelIdAllocator
 import app.grainwave.livetv.data.LocalIdTransactionRunner
-import app.grainwave.livetv.data.ProgrammeMaintenanceDatabase
 import app.grainwave.livetv.player.LocalStreamLookup
 import app.grainwave.livetv.player.RoomLocalStreamLookup
 import app.grainwave.livetv.security.CredentialVault
 import app.grainwave.livetv.security.KeystoreTinkCredentialVault
+import app.grainwave.livetv.source.CredentialFileEntry
 import app.grainwave.livetv.source.EnabledSourcesReader
 import app.grainwave.livetv.source.FetchResponse
 import app.grainwave.livetv.source.LiveSourceSnapshotReader
 import app.grainwave.livetv.source.RoomEnabledSourcesReader
 import app.grainwave.livetv.source.RoomLiveSourceSnapshotReader
-import app.grainwave.livetv.source.RoomProgrammeMaintenanceDatabase
 import app.grainwave.livetv.source.RoomSourceCatalogStore
 import app.grainwave.livetv.source.RoomSourceWriter
 import app.grainwave.livetv.source.SourceCatalogStore
@@ -58,8 +57,6 @@ import org.koin.dsl.module
 val sourceModule: Module = module {
     single<EnabledSourcesReader> { RoomEnabledSourcesReader(get()) }
 
-    single<ProgrammeMaintenanceDatabase> { RoomProgrammeMaintenanceDatabase(get()) }
-
     single<SourceCatalogStore> { RoomSourceCatalogStore(get()) }
 
     single<LocalIdTransactionRunner> { RoomLocalIdTransactionRunner(get()) }
@@ -99,7 +96,6 @@ val sourceModule: Module = module {
                 },
                 writer = get(),
                 programmeDao = get<LiveTvDatabase>().programmeDao(),
-                maintenanceDatabase = get(),
                 nowMsProvider = System::currentTimeMillis,
             )
         SourceRefreshDeps.install(runner)
@@ -128,9 +124,11 @@ val sourceModule: Module = module {
         SourceStartupReconciler(
             liveSources = get(),
             preferences = get(),
-            listCredentialFileNames = {
+            listCredentialFiles = {
                 withContext(Dispatchers.IO) {
-                    credentialsDir.listFiles()?.filter { it.isFile }?.map { it.name }.orEmpty()
+                    credentialsDir.listFiles()?.filter { it.isFile }
+                        ?.map { file -> CredentialFileEntry(name = file.name, lastModifiedMs = file.lastModified()) }
+                        .orEmpty()
                 }
             },
             deleteCredentialRef = { ref -> credentialVault.delete(ref) },

@@ -9,8 +9,11 @@ import app.grainwave.livetv.data.LocalChannelIdAllocator
 import app.grainwave.livetv.data.PRUNE_AGE_MS
 import app.grainwave.livetv.data.ProgrammeDao
 import app.grainwave.livetv.data.assignStableGroupIds
+import app.grainwave.livetv.player.LivePerf
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The Room writes [RoomSourceWriter] needs, behind a small interface so JVM
@@ -80,11 +83,17 @@ interface SourceCatalogStore {
  * mapping ([assignStableGroupIds]).
  *
  * Programmes go through todo 8's [ProgrammeSwapper]: [stageProgrammes]
- * stages each batch with the batch's own channel ids as the matched set
- * (matching + remapping to channel externalIds already happened in
- * `SourceImporter`), so the swapper enforces the now-6h..now+7d window and
- * the category pipe-join. [commitProgrammeSwap] re-checks the window against
- * its `nowMs`, purges staged rows for channels outside
+ * accumulates the importer's 1,000-row batches per source and flushes them
+ * to the swapper inside one store transaction per
+ * [STAGING_TRANSACTION_ROWS] rows (the swapper still inserts in 1,000-row
+ * batches inside that transaction), so a 300k-programme EPG commits staging
+ * about a dozen times instead of about 300. A kill mid-staging keeps the
+ * already-flushed chunks as partial staging — an accepted state, since the
+ * live programme table is only touched by the swap. Matching + remapping to
+ * channel externalIds already happened in `SourceImporter`; the swapper
+ * enforces the now-6h..now+7d window and the category pipe-join at flush
+ * time. [commitProgrammeSwap] flushes any remainder, re-checks the window
+ * against its `nowMs`, purges staged rows for channels outside
  * `matchedExternalIds`, then swaps atomically.
  */
 class RoomSourceWriter(
@@ -96,11 +105,23 @@ class RoomSourceWriter(
 
     private val swapper = ProgrammeSwapper(programmeDao)
 
+    /** Serializes staging-buffer access, flushes and the swap; one writer serves every source. */
+    private val stagingMutex = Mutex()
+
+    /** Per-source programmes handed to [stageProgrammes] but not yet flushed to staging. */
+    private val stagedBuffers = mutableMapOf<SourceId, MutableList<ParsedProgramme>>()
+
     override suspend fun replaceCatalog(
         sourceId: SourceId,
         channels: List<ParsedChannel>,
         groups: List<String>,
     ) {
+        val startedNs = System.nanoTime()
+        LivePerf.mark("refresh_catalog_replace_start rows=${channels.size} groups=${groups.size}")
+        // A new catalog starts a new staging run: drop anything an abandoned
+        // (e.g. cancelled) earlier run left buffered in memory. Rows already
+        // flushed to the staging table are the importer's concern, as before.
+        stagingMutex.withLock { stagedBuffers.remove(sourceId) }
         val localIds = allocator.allocate(sourceId, channels.map { it.externalId })
         val groupIds = assignStableGroupIds(groups + channels.map { it.groupTitle })
         val scope = scopeFor(sourceId)
@@ -134,6 +155,10 @@ class RoomSourceWriter(
             groupEntities.chunked(CHUNK_SIZE).forEach { store.insertGroupsChunk(it) }
             channelEntities.chunked(CHUNK_SIZE).forEach { store.insertChannelsChunk(it) }
         }
+        LivePerf.mark(
+            "refresh_catalog_replace_done rows=${channelEntities.size} groups=${groupEntities.size} " +
+                "ms=${elapsedMs(startedNs)}",
+        )
     }
 
     override suspend fun stageProgrammes(
@@ -141,11 +166,13 @@ class RoomSourceWriter(
         batch: List<ParsedProgramme>,
     ) {
         if (batch.isEmpty()) return
-        val programmes =
-            flow {
-                for (programme in batch) emit(programme)
+        stagingMutex.withLock {
+            val buffer = stagedBuffers.getOrPut(sourceId) { mutableListOf() }
+            buffer.addAll(batch)
+            if (buffer.size >= STAGING_TRANSACTION_ROWS) {
+                flushStagingBufferLocked(sourceId)
             }
-        swapper.stage(sourceId, programmes, batch.map { it.channelExternalId }.toSet(), nowMsProvider())
+        }
     }
 
     override suspend fun commitProgrammeSwap(
@@ -153,21 +180,53 @@ class RoomSourceWriter(
         matchedExternalIds: Set<String>,
         nowMs: Long,
     ) {
-        store.deleteStagingOutsideWindow(
-            sourceId,
-            earliestEndExclusive = nowMs - PRUNE_AGE_MS,
-            latestStartExclusive = nowMs + FUTURE_WINDOW_MS,
-        )
-        val unmatched = store.stagedExternalIds(sourceId) - matchedExternalIds
-        if (unmatched.isNotEmpty()) {
-            store.deleteStagingForChannels(sourceId, unmatched)
+        stagingMutex.withLock {
+            val startedNs = System.nanoTime()
+            flushStagingBufferLocked(sourceId)
+            store.deleteStagingOutsideWindow(
+                sourceId,
+                earliestEndExclusive = nowMs - PRUNE_AGE_MS,
+                latestStartExclusive = nowMs + FUTURE_WINDOW_MS,
+            )
+            val unmatched = store.stagedExternalIds(sourceId) - matchedExternalIds
+            if (unmatched.isNotEmpty()) {
+                store.deleteStagingForChannels(sourceId, unmatched)
+            }
+            LivePerf.mark("refresh_pre_swap_cleanup_done ms=${elapsedMs(startedNs)}")
+            LivePerf.mark("refresh_swap_start")
+            val swapStartedNs = System.nanoTime()
+            store.swapProgrammes(sourceId)
+            LivePerf.mark("refresh_swap_done ms=${elapsedMs(swapStartedNs)}")
         }
-        store.swapProgrammes(sourceId)
     }
 
     override suspend fun clearProgrammeStaging(sourceId: SourceId) {
-        store.clearProgrammeStaging(sourceId)
+        stagingMutex.withLock {
+            stagedBuffers.remove(sourceId)
+            store.clearProgrammeStaging(sourceId)
+        }
     }
+
+    /**
+     * Writes the source's buffered programmes to staging in one store
+     * transaction. Must hold [stagingMutex]. The buffer is drained before
+     * staging runs, so a failed flush leaves nothing buffered (the swapper
+     * clears the staging table itself before rethrowing).
+     */
+    private suspend fun flushStagingBufferLocked(sourceId: SourceId) {
+        val buffered = stagedBuffers.remove(sourceId)
+        if (buffered.isNullOrEmpty()) return
+        val programmes =
+            flow {
+                for (programme in buffered) emit(programme)
+            }
+        val matchedExternalIds = buffered.map { it.channelExternalId }.toSet()
+        store.inTransaction {
+            swapper.stage(sourceId, programmes, matchedExternalIds, nowMsProvider())
+        }
+    }
+
+    private fun elapsedMs(startedNs: Long): Long = (System.nanoTime() - startedNs) / 1_000_000L
 
     override suspend fun updateSourceMetadata(
         sourceId: SourceId,
@@ -181,6 +240,10 @@ class RoomSourceWriter(
 
     companion object {
         const val CHUNK_SIZE: Int = 500
+
+        /** Rows staged per transaction: staging commits about once per this many rows. */
+        const val STAGING_TRANSACTION_ROWS: Int = 25_000
+
         const val FUTURE_WINDOW_MS: Long = 7L * 24L * 60L * 60L * 1000L
 
         fun scopeFor(sourceId: SourceId): String = "src:${sourceId.value}"
@@ -192,7 +255,9 @@ class RoomSourceWriter(
  *
  * Catalog writes use the existing [LiveCacheDao] methods (delete/insert by
  * scope) and programme writes use [ProgrammeDao] (`clearStaging`, the default
- * `@Transaction swapStagingIntoProgrammes`). There is no DAO for
+ * `@Transaction swapStagingIntoProgrammes`, wrapped by [swapProgrammes] with
+ * the live programme indices dropped before the bulk copy and recreated
+ * after it, inside the same transaction). There is no DAO for
  * `livetv_sources` yet (todo 11 owns DAO additions) and no staging-row
  * query/delete-by-channel method, so those three operations use raw SQL via
  * `openHelper` compiled statements — values are always bound, never
@@ -296,7 +361,26 @@ class RoomSourceCatalogStore(
     }
 
     override suspend fun swapProgrammes(sourceId: SourceId) {
-        database.programmeDao().swapStagingIntoProgrammes(sourceId.value)
+        // One transaction: drop the two secondary indices on the live table,
+        // run the bulk delete + INSERT..SELECT + staging clear, then recreate
+        // the indices with the exact names/columns Room generated (schema v3).
+        // SQLite DDL is transactional, so a kill mid-swap rolls back to the
+        // intact prior table with its indices; the primary key is untouched.
+        val dao = database.programmeDao()
+        database.withTransaction {
+            val db = database.openHelper.writableDatabase
+            db.execSQL("DROP INDEX IF EXISTS `index_livetv_programmes_sourceId_channelExternalId_startUtcMs`")
+            db.execSQL("DROP INDEX IF EXISTS `index_livetv_programmes_sourceId_endUtcMs_startUtcMs`")
+            dao.swapStagingIntoProgrammes(sourceId.value)
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_livetv_programmes_sourceId_channelExternalId_startUtcMs` " +
+                    "ON `livetv_programmes` (`sourceId`, `channelExternalId`, `startUtcMs`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_livetv_programmes_sourceId_endUtcMs_startUtcMs` " +
+                    "ON `livetv_programmes` (`sourceId`, `endUtcMs`, `startUtcMs`)",
+            )
+        }
     }
 
     private fun bindNullableLong(

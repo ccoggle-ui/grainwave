@@ -18,6 +18,9 @@ import org.junit.Test
  * [InMemoryPreferencesDataStore], so every wait is the awaited `reconcile()` itself.
  */
 class SourceStartupReconcilerTest {
+    /** Fixed "now" for every reconcile in this file, so grace-window ages never depend on the wall clock. */
+    private val nowMs: Long = 1_700_000_000_000L
+
     @Test
     fun `orphans are the vault files whose source has no live row`() {
         val orphans =
@@ -254,6 +257,103 @@ class SourceStartupReconcilerTest {
         assertTrue(logs.single().contains("IllegalStateException"))
     }
 
+    @Test
+    fun `reconcile keeps an orphan file modified within the grace window`() = runTest {
+        val store = InMemoryPreferencesDataStore()
+        val preferences = LiveTvPreferences(store)
+        val recentRef = sourceCredentialsVaultRef(SourceId("src-new"))
+        val files = FakeCredentialFiles(listOf(vaultFileName(recentRef)))
+        // One minute old: inside the grace window a just-added source's credentials may still be.
+        files.lastModifiedMsByFileName[vaultFileName(recentRef)] = nowMs - 60_000L
+        val reconciler =
+            reconciler(
+                preferences = preferences,
+                liveSources = FakeLiveSources(snapshot(liveIds = emptySet())),
+                files = files,
+                logs = mutableListOf(),
+            )
+
+        reconciler.reconcile()
+
+        assertEquals(emptyList<String>(), files.deletedRefs)
+        assertTrue(vaultFileName(recentRef) in files.fileNames)
+    }
+
+    @Test
+    fun `reconcile deletes an orphan file older than the grace window`() = runTest {
+        val store = InMemoryPreferencesDataStore()
+        val preferences = LiveTvPreferences(store)
+        val staleRef = sourceCredentialsVaultRef(SourceId("src-gone"))
+        val files = FakeCredentialFiles(listOf(vaultFileName(staleRef)))
+        files.lastModifiedMsByFileName[vaultFileName(staleRef)] = nowMs - RECENT_CREDENTIAL_FILE_GRACE_MS - 60_000L
+        val reconciler =
+            reconciler(
+                preferences = preferences,
+                liveSources = FakeLiveSources(snapshot(liveIds = emptySet())),
+                files = files,
+                logs = mutableListOf(),
+            )
+
+        reconciler.reconcile()
+
+        assertEquals(listOf(staleRef), files.deletedRefs)
+    }
+
+    @Test
+    fun `reconcile keeps a file whose source row appears between the first read and the deletes`() = runTest {
+        val store = InMemoryPreferencesDataStore()
+        val preferences = LiveTvPreferences(store)
+        val newRef = sourceCredentialsVaultRef(SourceId("src-new"))
+        val files = FakeCredentialFiles(listOf(vaultFileName(newRef)))
+        // Old enough that the grace window alone would not save it: only the pre-delete
+        // re-read, seeing the row the wizard inserted after the first read, keeps it.
+        files.lastModifiedMsByFileName[vaultFileName(newRef)] = nowMs - RECENT_CREDENTIAL_FILE_GRACE_MS - 60_000L
+        val reconciler =
+            reconciler(
+                preferences = preferences,
+                liveSources =
+                    FakeLiveSources(
+                        snapshot = snapshot(liveIds = emptySet()),
+                        subsequentSnapshots = listOf(snapshot(liveIds = setOf("src-new"))),
+                    ),
+                files = files,
+                logs = mutableListOf(),
+            )
+
+        reconciler.reconcile()
+
+        assertEquals(emptyList<String>(), files.deletedRefs)
+        assertTrue(vaultFileName(newRef) in files.fileNames)
+    }
+
+    @Test
+    fun `reconcile deletes nothing when the pre-delete re-read fails`() = runTest {
+        val store = InMemoryPreferencesDataStore()
+        val preferences = LiveTvPreferences(store)
+        val orphanRef = sourceCredentialsVaultRef(SourceId("src-gone"))
+        val files = FakeCredentialFiles(listOf(vaultFileName(orphanRef)))
+        files.lastModifiedMsByFileName[vaultFileName(orphanRef)] = nowMs - RECENT_CREDENTIAL_FILE_GRACE_MS - 60_000L
+        val logs = mutableListOf<String>()
+        val reconciler =
+            reconciler(
+                preferences = preferences,
+                liveSources =
+                    FakeLiveSources(
+                        snapshot = snapshot(liveIds = emptySet()),
+                        subsequentFailure = IllegalStateException("database unavailable"),
+                    ),
+                files = files,
+                logs = logs,
+            )
+
+        reconciler.reconcile()
+
+        // Never delete on stale data: the orphan survives this pass unread.
+        assertEquals(emptyList<String>(), files.deletedRefs)
+        assertTrue(vaultFileName(orphanRef) in files.fileNames)
+        assertTrue(logs.single().contains("IllegalStateException"))
+    }
+
     private fun vaultFileName(ref: String): String = "$ref.bin"
 
     private fun snapshot(liveIds: Set<String>): LiveSourceSnapshot =
@@ -268,34 +368,67 @@ class SourceStartupReconcilerTest {
         SourceStartupReconciler(
             liveSources = liveSources,
             preferences = preferences,
-            listCredentialFileNames = { files.fileNames.toList() },
+            listCredentialFiles = { files.listing() },
             deleteCredentialRef = { ref -> files.delete(ref) },
+            nowMsProvider = { nowMs },
             logWarning = { message -> logs += message },
         )
 
-    /** Fake live-source reader: either a fixed snapshot or a fixed failure, never both. */
+    /**
+     * Fake live-source reader: a fixed snapshot (and fixed failure) for the first read, then
+     * [subsequentSnapshots] in order — the last one repeats — or [subsequentFailure] on every
+     * later read. Lets a test insert a row between the reconciler's first read and its
+     * pre-delete re-read.
+     */
     private class FakeLiveSources(
         private val snapshot: LiveSourceSnapshot? = null,
         private val failure: Throwable? = null,
+        private val subsequentSnapshots: List<LiveSourceSnapshot> = emptyList(),
+        private val subsequentFailure: Throwable? = null,
     ) : LiveSourceSnapshotReader {
+        private var readCount = 0
+
         override suspend fun readLiveSources(): LiveSourceSnapshot {
-            failure?.let { throw it }
-            return snapshot ?: LiveSourceSnapshot(sourceIds = emptySet(), credentialRefs = emptySet())
+            val readIndex = readCount++
+            if (readIndex == 0) {
+                failure?.let { throw it }
+                return snapshot ?: LiveSourceSnapshot(sourceIds = emptySet(), credentialRefs = emptySet())
+            }
+            subsequentFailure?.let { throw it }
+            return subsequentSnapshots.getOrNull(readIndex - 1)
+                ?: subsequentSnapshots.lastOrNull()
+                ?: snapshot
+                ?: LiveSourceSnapshot(sourceIds = emptySet(), credentialRefs = emptySet())
         }
     }
 
-    /** Fake credentials directory: file names in, recorded ref deletions out. */
+    /**
+     * Fake credentials directory: file names in, recorded ref deletions out. A file with no
+     * entry in [lastModifiedMsByFileName] lists with [defaultLastModifiedMs] (epoch 0), i.e.
+     * old enough for the grace window — tests that care about a file's age stamp it explicitly.
+     */
     private class FakeCredentialFiles(
         initialFileNames: Collection<String>,
     ) {
         val fileNames: MutableSet<String> = initialFileNames.toMutableSet()
+        val lastModifiedMsByFileName = mutableMapOf<String, Long>()
+        var defaultLastModifiedMs: Long = 0L
         val deletedRefs = mutableListOf<String>()
         var failingRef: String? = null
+
+        fun listing(): List<CredentialFileEntry> =
+            fileNames.map { fileName ->
+                CredentialFileEntry(
+                    name = fileName,
+                    lastModifiedMs = lastModifiedMsByFileName[fileName] ?: defaultLastModifiedMs,
+                )
+            }
 
         suspend fun delete(ref: String) {
             if (ref == failingRef) throw IllegalStateException("delete failed")
             deletedRefs += ref
             fileNames.remove("$ref.bin")
+            lastModifiedMsByFileName.remove("$ref.bin")
         }
     }
 }

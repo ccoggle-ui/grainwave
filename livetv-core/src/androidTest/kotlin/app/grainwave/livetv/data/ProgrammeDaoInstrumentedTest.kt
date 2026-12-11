@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.grainwave.livetv.source.ParsedProgramme
 import app.grainwave.livetv.source.ProgrammeSwapper
+import app.grainwave.livetv.source.RoomSourceCatalogStore
+import app.grainwave.livetv.source.RoomSourceWriter
 import app.grainwave.livetv.source.SourceId
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -79,6 +81,72 @@ class ProgrammeDaoInstrumentedTest {
             assertStagingEmpty("src-a")
             assertStagingEmpty("src-b")
         }
+
+    @Test
+    fun swapThroughWriterRecreatesLiveProgrammeIndices() =
+        runBlocking {
+            val dao = database.programmeDao()
+            val writer =
+                RoomSourceWriter(
+                    store = RoomSourceCatalogStore(database),
+                    programmeDao = dao,
+                    allocator = LocalChannelIdAllocator(database.localChannelIdDao()),
+                    nowMsProvider = { NOW_MS },
+                )
+            val sourceA = SourceId("src-a")
+
+            writer.stageProgrammes(
+                sourceA,
+                listOf(programme("chan-a", NOW_MS, NOW_MS + HOUR_MS, "A One")),
+            )
+            writer.commitProgrammeSwap(sourceA, setOf("chan-a"), NOW_MS)
+
+            assertEquals(listOf("A One"), programmesFor(dao, "src-a", "chan-a").map { it.title })
+            assertProgrammeIndices()
+
+            // Prove the swap recreates a missing index (not just that it never dropped one):
+            // drop one by hand, swap again through the writer, and both must be present.
+            database.openHelper.writableDatabase.execSQL(
+                "DROP INDEX `index_livetv_programmes_sourceId_endUtcMs_startUtcMs`",
+            )
+            writer.stageProgrammes(
+                sourceA,
+                listOf(programme("chan-a", NOW_MS + HOUR_MS, NOW_MS + 2L * HOUR_MS, "A Two")),
+            )
+            writer.commitProgrammeSwap(sourceA, setOf("chan-a"), NOW_MS)
+
+            assertEquals(listOf("A Two"), programmesFor(dao, "src-a", "chan-a").map { it.title })
+            assertProgrammeIndices()
+        }
+
+    private fun assertProgrammeIndices() {
+        val expected =
+            mapOf(
+                "index_livetv_programmes_sourceId_channelExternalId_startUtcMs" to
+                    listOf("sourceId", "channelExternalId", "startUtcMs"),
+                "index_livetv_programmes_sourceId_endUtcMs_startUtcMs" to
+                    listOf("sourceId", "endUtcMs", "startUtcMs"),
+            )
+        val db = database.openHelper.readableDatabase
+        val present = mutableSetOf<String>()
+        db.query("PRAGMA index_list('livetv_programmes')", arrayOf<Any?>()).use { cursor ->
+            val nameColumn = cursor.getColumnIndexOrThrow("name")
+            while (cursor.moveToNext()) {
+                present.add(cursor.getString(nameColumn))
+            }
+        }
+        for ((indexName, columns) in expected) {
+            assertTrue("index $indexName missing from $present", indexName in present)
+            val actual = mutableListOf<String>()
+            db.query("PRAGMA index_info('$indexName')", arrayOf<Any?>()).use { cursor ->
+                val nameColumn = cursor.getColumnIndexOrThrow("name")
+                while (cursor.moveToNext()) {
+                    actual.add(cursor.getString(nameColumn))
+                }
+            }
+            assertEquals("columns of $indexName", columns, actual)
+        }
+    }
 
     private suspend fun programmesFor(
         dao: ProgrammeDao,

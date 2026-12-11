@@ -32,11 +32,24 @@ internal const val XTREAM_CREDENTIALS_REF_PREFIX: String = "xtream-"
 /** File suffix of every vault entry (`<ref>.bin` in the credentials directory). */
 private const val VAULT_FILE_SUFFIX: String = ".bin"
 
+/**
+ * How recently a vault file must have been modified to count as possibly belonging to a source
+ * whose add wizard has written the credentials but not yet inserted its `livetv_sources` row.
+ * Younger files are kept for this pass; they age out and become deletable on a later startup.
+ */
+internal const val RECENT_CREDENTIAL_FILE_GRACE_MS: Long = 10L * 60L * 1000L
+
 /** Deterministic credential-vault ref for a source's provider credentials. */
 fun sourceCredentialsVaultRef(sourceId: SourceId): String = SOURCE_CREDENTIALS_REF_PREFIX + sourceId.value
 
 /** Deterministic credential-vault ref for a source's adult-group PIN. */
 fun adultPinVaultRef(sourceId: SourceId): String = ADULT_PIN_REF_PREFIX + sourceId.value
+
+/** One credential-vault file as listed for startup cleanup: its name and last-modified time (epoch ms). */
+internal data class CredentialFileEntry(
+    val name: String,
+    val lastModifiedMs: Long,
+)
 
 /** The `livetv_sources` rows as the startup reconciler needs them: ids plus referenced credential refs. */
 internal data class LiveSourceSnapshot(
@@ -145,9 +158,13 @@ internal fun activeSourceResetOrNull(
  *
  * Safety rules: the live source set is read first and cleanup is skipped entirely when it
  * cannot be read — never delete when in doubt. Only files matching the per-source vault
- * naming scheme (see [orphanCredentialRefs]) whose source id has no row are deleted. Each
- * step's failure is logged (exception class name only, never a ref, id, or message) and
- * swallowed, so a failed delete cannot block Live TV from starting.
+ * naming scheme (see [orphanCredentialRefs]) whose source id has no row are deleted, and
+ * only once they are older than [recentFileGraceMs]: the add-source wizards write the vault
+ * file before inserting the source row, so a just-written file may belong to a source that
+ * is still being added. The live set is also re-read immediately before the deletes, and a
+ * file whose row has appeared by then (or whose re-read fails) is kept. Each step's failure
+ * is logged (exception class name only, never a ref, id, or message) and swallowed, so a
+ * failed delete cannot block Live TV from starting.
  *
  * [reconcile] does no dispatching of its own: the reader, the file listing/deletion and
  * DataStore each do their IO work off the main thread, and [start] launches the pass on an
@@ -156,8 +173,10 @@ internal fun activeSourceResetOrNull(
 internal class SourceStartupReconciler(
     private val liveSources: LiveSourceSnapshotReader,
     private val preferences: LiveTvPreferences,
-    private val listCredentialFileNames: suspend () -> List<String>,
+    private val listCredentialFiles: suspend () -> List<CredentialFileEntry>,
     private val deleteCredentialRef: suspend (String) -> Unit,
+    private val recentFileGraceMs: Long = RECENT_CREDENTIAL_FILE_GRACE_MS,
+    private val nowMsProvider: () -> Long = { System.currentTimeMillis() },
     private val logWarning: (String) -> Unit = { message -> Log.w(TAG, message) },
 ) {
     private val scope =
@@ -192,15 +211,48 @@ internal class SourceStartupReconciler(
             logWarning("source startup cleanup: active source reset failed: ${failure::class.simpleName}")
         }
         try {
-            val orphans =
-                orphanCredentialRefs(listCredentialFileNames(), snapshot.sourceIds, snapshot.credentialRefs)
-            for (ref in orphans) {
-                try {
-                    deleteCredentialRef(ref)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    logWarning("source startup cleanup: orphan credential delete failed: ${failure::class.simpleName}")
+            val nowMs = nowMsProvider()
+            // A file written moments ago may belong to a source whose wizard has not inserted
+            // its row yet, so only files older than the grace window are delete candidates.
+            val candidateFileNames =
+                listCredentialFiles()
+                    .filter { file -> nowMs - file.lastModifiedMs >= recentFileGraceMs }
+                    .map { file -> file.name }
+            val candidates =
+                orphanCredentialRefs(candidateFileNames, snapshot.sourceIds, snapshot.credentialRefs)
+            if (candidates.isNotEmpty()) {
+                // Re-read immediately before deleting: a row inserted since the first read
+                // (the wizard writes the vault file first) keeps its files. When the re-read
+                // fails, delete nothing rather than deleting on the stale snapshot.
+                val freshSnapshot =
+                    try {
+                        liveSources.readLiveSources()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        logWarning(
+                            "source startup cleanup: live sources re-read failed, credential deletes skipped: " +
+                                failure::class.simpleName,
+                        )
+                        null
+                    }
+                if (freshSnapshot != null) {
+                    val stillOrphans =
+                        orphanCredentialRefs(
+                            candidateFileNames,
+                            freshSnapshot.sourceIds,
+                            freshSnapshot.credentialRefs,
+                        ).toSet()
+                    for (ref in candidates) {
+                        if (ref !in stillOrphans) continue
+                        try {
+                            deleteCredentialRef(ref)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            logWarning("source startup cleanup: orphan credential delete failed: ${failure::class.simpleName}")
+                        }
+                    }
                 }
             }
         } catch (cancelled: CancellationException) {

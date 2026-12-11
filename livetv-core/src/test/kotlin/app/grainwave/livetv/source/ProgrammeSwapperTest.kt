@@ -3,23 +3,19 @@ package app.grainwave.livetv.source
 
 import app.grainwave.livetv.data.LiveProgrammeEntity
 import app.grainwave.livetv.data.LiveProgrammeStagingEntity
-import app.grainwave.livetv.data.PRUNE_AGE_MS
 import app.grainwave.livetv.data.ProgrammeDao
-import app.grainwave.livetv.data.ProgrammeMaintenanceDatabase
-import app.grainwave.livetv.data.pruneAndMaybeVacuum
-import app.grainwave.livetv.data.shouldVacuum
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 
 /**
  * Programme store (todo 8): bounded staging batches, window/match filtering, failure
- * clearing staging only, the transactional swap, and the prune/vacuum policies.
+ * clearing staging only, and the transactional swap. The end-of-refresh prune (with no
+ * VACUUM step) is covered by SourceRefreshSchedulerTest.
  *
  * The fake DAO deliberately does NOT override `swapStagingIntoProgrammes`, so `commit`
  * exercises the interface's default `@Transaction` body against the fake's primitives.
@@ -172,46 +168,6 @@ class ProgrammeSwapperTest {
         assertTrue(dao.staging.isEmpty())
     }
 
-    @Test
-    fun `prune deletes programmes ended before now minus six hours and keeps the boundary`() = runTest {
-        assertEquals(21_600_000L, PRUNE_AGE_MS)
-        val dao = FakeProgrammeDao()
-        val sixHoursMs = 6L * HOUR_MS
-        dao.programmes.addAll(
-            listOf(
-                programmeEntity(title = "gone", endUtcMs = NOW_MS - sixHoursMs - 1L),
-                programmeEntity(title = "edge", endUtcMs = NOW_MS - sixHoursMs),
-                programmeEntity(title = "kept", endUtcMs = NOW_MS - sixHoursMs + 1L),
-                programmeEntity(title = "current", endUtcMs = NOW_MS),
-            ),
-        )
-        val db = FakeProgrammeMaintenanceDatabase(freelist = 0L, pages = 100L)
-
-        pruneAndMaybeVacuum(dao, db, NOW_MS)
-
-        assertEquals(listOf("edge", "kept", "current"), dao.programmes.map { it.title })
-        assertEquals(0, db.vacuumCalls)
-    }
-
-    @Test
-    fun `vacuum runs only when the freelist is strictly above twenty percent`() = runTest {
-        assertFalse(shouldVacuum(freelistPages = 0L, pageCount = 100L))
-        assertFalse(shouldVacuum(freelistPages = 20L, pageCount = 100L))
-        assertTrue(shouldVacuum(freelistPages = 21L, pageCount = 100L))
-        assertFalse(shouldVacuum(freelistPages = 1L, pageCount = 5L))
-        assertTrue(shouldVacuum(freelistPages = 1L, pageCount = 4L))
-        assertFalse(shouldVacuum(freelistPages = 0L, pageCount = 0L))
-        assertTrue(shouldVacuum(freelistPages = 100L, pageCount = 100L))
-
-        val atThreshold = FakeProgrammeMaintenanceDatabase(freelist = 20L, pages = 100L)
-        pruneAndMaybeVacuum(FakeProgrammeDao(), atThreshold, NOW_MS)
-        assertEquals(0, atThreshold.vacuumCalls)
-
-        val aboveThreshold = FakeProgrammeMaintenanceDatabase(freelist = 21L, pages = 100L)
-        pruneAndMaybeVacuum(FakeProgrammeDao(), aboveThreshold, NOW_MS)
-        assertEquals(1, aboveThreshold.vacuumCalls)
-    }
-
     private fun programme(
         channelExternalId: String = "bbc1",
         startUtcMs: Long,
@@ -329,21 +285,6 @@ class ProgrammeSwapperTest {
                 channelExternalId == other.channelExternalId &&
                 startUtcMs == other.startUtcMs &&
                 title == other.title
-    }
-
-    private class FakeProgrammeMaintenanceDatabase(
-        private val freelist: Long,
-        private val pages: Long,
-    ) : ProgrammeMaintenanceDatabase {
-        var vacuumCalls: Int = 0
-
-        override suspend fun freelistPages(): Long = freelist
-
-        override suspend fun pageCount(): Long = pages
-
-        override suspend fun vacuum() {
-            vacuumCalls++
-        }
     }
 
     private companion object {

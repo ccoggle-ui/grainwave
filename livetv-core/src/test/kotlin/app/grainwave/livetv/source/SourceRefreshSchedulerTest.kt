@@ -5,7 +5,6 @@ import app.grainwave.livetv.data.LiveProgrammeEntity
 import app.grainwave.livetv.data.LiveProgrammeStagingEntity
 import app.grainwave.livetv.data.PRUNE_AGE_MS
 import app.grainwave.livetv.data.ProgrammeDao
-import app.grainwave.livetv.data.ProgrammeMaintenanceDatabase
 import androidx.work.NetworkType
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -39,8 +38,7 @@ class SourceRefreshSchedulerTest {
                 FakeImporter(outcome = ImportOutcome.Success(channelCount = 42, groupCount = 3, epgMatched = 7))
             val writer = FakeSourceWriter()
             val dao = FakeProgrammeDao()
-            val maintenance = RefreshFakeMaintenanceDatabase(freelist = 1, pages = 100)
-            val runner = runner(listOf(config), importer, writer, dao, maintenance)
+            val runner = runner(listOf(config), importer, writer, dao)
 
             runner.refreshEnabledSources()
 
@@ -53,7 +51,6 @@ class SourceRefreshSchedulerTest {
             assertEquals(7, metadata.epgMatchedCount)
             assertEquals(42, metadata.channelCount)
             assertEquals(listOf(NOW_MS - PRUNE_AGE_MS), dao.deleteEndedBeforeCalls)
-            assertEquals(0, maintenance.vacuumCalls)
         }
 
     @Test
@@ -73,14 +70,12 @@ class SourceRefreshSchedulerTest {
             val byId = mapOf(bad.id to badImporter, good.id to goodImporter)
             val writer = FakeSourceWriter()
             val dao = FakeProgrammeDao()
-            val maintenance = RefreshFakeMaintenanceDatabase(freelist = 90, pages = 100)
             val runner =
                 SourceRefreshRunner(
                     reader = FakeEnabledSourcesReader(listOf(bad, good)),
                     importerFactory = { cfg -> byId.getValue(cfg.id) },
                     writer = writer,
                     programmeDao = dao,
-                    maintenanceDatabase = maintenance,
                     nowMsProvider = { NOW_MS },
                 )
 
@@ -111,9 +106,8 @@ class SourceRefreshSchedulerTest {
             assertEquals(2, success.epgMatchedCount)
             assertEquals(9, success.channelCount)
 
-            // The run still ends with the prune (and vacuums past 20% freelist).
+            // The run still ends with the prune (prune-only: no VACUUM step exists any more).
             assertEquals(listOf(NOW_MS - PRUNE_AGE_MS), dao.deleteEndedBeforeCalls)
-            assertEquals(1, maintenance.vacuumCalls)
         }
 
     @Test
@@ -128,14 +122,12 @@ class SourceRefreshSchedulerTest {
             val byId = mapOf(a.id to importerA, b.id to importerB)
             val writer = FakeSourceWriter()
             val dao = FakeProgrammeDao()
-            val maintenance = RefreshFakeMaintenanceDatabase(freelist = 1, pages = 100)
             val runner =
                 SourceRefreshRunner(
                     reader = FakeEnabledSourcesReader(listOf(a, b)),
                     importerFactory = { cfg -> byId.getValue(cfg.id) },
                     writer = writer,
                     programmeDao = dao,
-                    maintenanceDatabase = maintenance,
                     nowMsProvider = { NOW_MS },
                 )
 
@@ -155,14 +147,12 @@ class SourceRefreshSchedulerTest {
                 FakeImporter(outcome = ImportOutcome.Success(channelCount = 1, groupCount = 1, epgMatched = 0))
             val writer = FakeSourceWriter()
             val dao = FakeProgrammeDao()
-            val maintenance = RefreshFakeMaintenanceDatabase(freelist = 1, pages = 100)
             val runner =
                 SourceRefreshRunner(
                     reader = FakeEnabledSourcesReader(listOf(disabled)),
                     importerFactory = { importer },
                     writer = writer,
                     programmeDao = dao,
-                    maintenanceDatabase = maintenance,
                     nowMsProvider = { NOW_MS },
                 )
 
@@ -179,14 +169,12 @@ class SourceRefreshSchedulerTest {
         importer: FakeImporter,
         writer: FakeSourceWriter,
         dao: FakeProgrammeDao,
-        maintenance: RefreshFakeMaintenanceDatabase,
     ): SourceRefreshRunner =
         SourceRefreshRunner(
             reader = FakeEnabledSourcesReader(configs),
             importerFactory = { importer },
             writer = writer,
             programmeDao = dao,
-            maintenanceDatabase = maintenance,
             nowMsProvider = { NOW_MS },
         )
 
@@ -321,22 +309,6 @@ class SourceRefreshSchedulerTest {
         override suspend fun deleteProgrammesForSource(sourceId: String) = Unit
 
         override suspend fun insertStagedIntoProgrammes(sourceId: String) = Unit
-    }
-
-    private class RefreshFakeMaintenanceDatabase(
-        private val freelist: Long,
-        private val pages: Long,
-    ) : ProgrammeMaintenanceDatabase {
-        var vacuumCalls = 0
-            private set
-
-        override suspend fun freelistPages(): Long = freelist
-
-        override suspend fun pageCount(): Long = pages
-
-        override suspend fun vacuum() {
-            vacuumCalls++
-        }
     }
 
     private companion object {

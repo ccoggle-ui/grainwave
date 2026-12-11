@@ -4,9 +4,9 @@ package app.grainwave.livetv.source
 import android.content.Context
 import android.database.Cursor
 import app.grainwave.livetv.data.LiveTvDatabase
+import app.grainwave.livetv.data.PRUNE_AGE_MS
 import app.grainwave.livetv.data.ProgrammeDao
-import app.grainwave.livetv.data.ProgrammeMaintenanceDatabase
-import app.grainwave.livetv.data.pruneAndMaybeVacuum
+import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.security.RedactingUrlFormatter
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -111,38 +111,15 @@ class RoomEnabledSourcesReader(
 }
 
 /**
- * Production [ProgrammeMaintenanceDatabase] over the Room database's
- * `SupportSQLiteDatabase`: the freelist/page counts are `PRAGMA` queries and
- * `VACUUM` runs via `execSQL`. `VACUUM` is only legal outside any transaction,
- * so [vacuum] must never be called from inside a Room transaction block;
- * [SourceRefreshRunner] calls `pruneAndMaybeVacuum` after its writes, outside
- * one.
- */
-class RoomProgrammeMaintenanceDatabase(
-    private val database: LiveTvDatabase,
-) : ProgrammeMaintenanceDatabase {
-    override suspend fun freelistPages(): Long = pragmaLong("PRAGMA freelist_count")
-
-    override suspend fun pageCount(): Long = pragmaLong("PRAGMA page_count")
-
-    override suspend fun vacuum() {
-        database.openHelper.writableDatabase.execSQL("VACUUM")
-    }
-
-    private fun pragmaLong(sql: String): Long =
-        database.openHelper.readableDatabase.query(sql, arrayOf<Any?>()).use { cursor ->
-            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else 0L
-        }
-}
-
-/**
  * The per-source refresh loop, injectable so JVM tests drive it with fakes
  * and no WorkManager.
  *
  * For every enabled local source (see [EnabledSourcesReader]) the loop runs
  * the importer for that source with the source row's stored
- * `selectedGroups` (`null` = all groups), then prunes and maybe vacuums once
- * for the whole run (`pruneAndMaybeVacuum`, refresh path only).
+ * `selectedGroups` (`null` = all groups), then prunes ended programmes once
+ * for the whole run. There is no `VACUUM` step: freed pages stay on the
+ * freelist and are reused by the next import, which avoids rewriting the
+ * whole database file after every refresh.
  *
  * Failure keeps prior data: the importer only replaces the catalog after a
  * successful stream, and this runner never writes the catalog itself. A
@@ -163,15 +140,16 @@ class SourceRefreshRunner(
     private val importerFactory: (SourceConfig) -> LiveSourceProvider,
     private val writer: SourceWriter,
     private val programmeDao: ProgrammeDao,
-    private val maintenanceDatabase: ProgrammeMaintenanceDatabase,
     private val nowMsProvider: () -> Long = { System.currentTimeMillis() },
 ) {
     suspend fun refreshEnabledSources() {
+        val startedNs = System.nanoTime()
         val sources = reader.enabledLocalSources()
         for (config in sources) {
             refreshOne(config)
         }
-        pruneAndMaybeVacuum(programmeDao, maintenanceDatabase, nowMsProvider())
+        pruneEndedProgrammes()
+        LivePerf.mark("refresh_total sources=${sources.size} ms=${elapsedMs(startedNs)}")
     }
 
     /**
@@ -185,9 +163,20 @@ class SourceRefreshRunner(
             reader.enabledLocalSources().firstOrNull { candidate ->
                 candidate.id == sourceId && candidate.enabled && candidate.kind != SourceKind.GATEWAY
             } ?: return
+        val startedNs = System.nanoTime()
         refreshOne(config)
-        pruneAndMaybeVacuum(programmeDao, maintenanceDatabase, nowMsProvider())
+        pruneEndedProgrammes()
+        LivePerf.mark("refresh_total sources=1 ms=${elapsedMs(startedNs)}")
     }
+
+    /** Deletes programmes ended more than [PRUNE_AGE_MS] ago; no VACUUM (freed pages are reused). */
+    private suspend fun pruneEndedProgrammes() {
+        val startedNs = System.nanoTime()
+        programmeDao.deleteEndedBefore(nowMsProvider() - PRUNE_AGE_MS)
+        LivePerf.mark("refresh_prune_done ms=${elapsedMs(startedNs)}")
+    }
+
+    private fun elapsedMs(startedNs: Long): Long = (System.nanoTime() - startedNs) / 1_000_000L
 
     private suspend fun refreshOne(config: SourceConfig) {
         try {
