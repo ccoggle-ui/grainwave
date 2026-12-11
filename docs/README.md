@@ -29,6 +29,10 @@ Start with the root [README](../README.md) for architecture/build instructions a
   profiles are excluded.
   No third-party observability SDK is part of the Android implementation.
 
+## Live TV
+
+- Status, outstanding items and limits: [`livetv-roadmap.md`](livetv-roadmap.md)
+
 ## Releasing
 
 - How to make tester builds and store releases: [`releasing.md`](releasing.md)
