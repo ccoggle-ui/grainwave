@@ -143,6 +143,13 @@ function Send-Key {
     Invoke-Adb @('shell', 'input', 'keyevent', "$Key") | Out-Null
 }
 
+function Clear-FocusedText {
+    # Select all (Ctrl+A, keycombination 113 29) in the focused field, then
+    # delete, so a retry replaces the old value instead of appending to it.
+    Invoke-Adb @('shell', 'input', 'keycombination', '113', '29') | Out-Null
+    Send-Key 67
+}
+
 function Focus-Text {
     param([string]$Pattern, [int]$Direction, [int]$MaxMoves = 6)
     for ($index = 0; $index -le $MaxMoves; $index++) {
@@ -238,6 +245,7 @@ try {
     $passwordField = $ui.SelectSingleNode('//node[@class="android.widget.EditText" and @password="true"]')
     if ($userField -and $passwordField) {
         if ($Kind -eq 'phone') { Tap-Node $userField } elseif ($userField.GetAttribute('focused') -ne 'true') { Focus-Text 'Username' 19 4 }
+        Clear-FocusedText
         Send-Text $qaUser
         if ($Kind -eq 'phone') {
             $ui = Get-Ui
@@ -247,6 +255,7 @@ try {
         } else { Send-Key 20 }
         $ui = Get-Ui
         if (-not $ui.SelectSingleNode('//node[@class="android.widget.EditText" and @password="true" and @focused="true"]')) { throw 'Password field did not gain focus.' }
+        Clear-FocusedText
         Send-Text $qaPassword
         if ($Kind -eq 'tv') { Send-Key 20; Focus-Text '^Sign in$' 21 4; Send-Key 23 } else {
             $ui = Get-Ui
