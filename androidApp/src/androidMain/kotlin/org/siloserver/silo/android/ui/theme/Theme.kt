@@ -63,6 +63,7 @@ fun SiloTheme(
         SideEffect {
             val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+            WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = false
         }
     }
 
