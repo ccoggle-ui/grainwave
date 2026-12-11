@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.di
 
+import app.grainwave.livetv.api.LiveTvApi
 import app.grainwave.livetv.data.LiveCacheDao
 import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.data.LocalChannelIdAllocator
@@ -9,6 +10,7 @@ import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.repository.CompositeChannelSource
 import app.grainwave.livetv.repository.EnabledLocalSourceProbe
+import app.grainwave.livetv.repository.LiveSearchRepository
 import app.grainwave.livetv.repository.LocalChannelRepository
 import app.grainwave.livetv.security.CredentialVault
 import app.grainwave.livetv.source.RoomSourceCatalogStore
@@ -91,4 +93,13 @@ val channelDataModule: Module = module {
     }
 
     single { EnabledLocalSourceProbe(dao = get()) }
+
+    single {
+        val api: LiveTvApi = get()
+        LiveSearchRepository(
+            gatewaySearch = api::search,
+            preferences = get(),
+            dao = get(),
+        )
+    }
 }

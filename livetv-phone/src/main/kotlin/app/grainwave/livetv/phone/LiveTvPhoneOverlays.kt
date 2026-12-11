@@ -24,7 +24,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.grainwave.livetv.api.ChannelDto
-import app.grainwave.livetv.api.LiveTvApi
 import app.grainwave.livetv.api.SearchProgrammeHitDto
 import app.grainwave.livetv.guide.GuideUiState
 import app.grainwave.livetv.phone.ui.LiveTvDropdownMenu
@@ -32,6 +31,7 @@ import app.grainwave.livetv.phone.ui.LiveTvMenuItem
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
 import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.reminders.ReminderService
+import app.grainwave.livetv.repository.LiveSearchRepository
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -200,11 +200,11 @@ private fun SearchOverlay(
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
-    val api: LiveTvApi = koinInject()
+    val repository: LiveSearchRepository = koinInject()
     val scope = rememberCoroutineScope()
-    val search = remember(api, scope) {
+    val search = remember(repository, scope) {
         LiveSearchPhoneState(
-            search = { query -> api.search(query, LIVE_SEARCH_PHONE_LIMIT) },
+            search = { query -> repository.search(query, LIVE_SEARCH_PHONE_LIMIT) },
             scope = scope,
         )
     }
