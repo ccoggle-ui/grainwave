@@ -2284,6 +2284,7 @@ private fun TvServerSettingsPane(
     onManageServers: () -> Unit,
 ) {
     var showPrivacyPolicy by remember { mutableStateOf(false) }
+    var showLegalNotices by remember { mutableStateOf(false) } // GRAINWAVE-SEAM: legal notices
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -2323,6 +2324,11 @@ private fun TvServerSettingsPane(
                     label = stringResource(CommonR.string.settings_about_privacyPolicy),
                     onClick = { showPrivacyPolicy = true },
                 )
+                // GRAINWAVE-SEAM: in-app AGPL, no-warranty, and third-party notices
+                SettingsActionRow(
+                    label = stringResource(org.siloserver.silo.tv.R.string.grainwave_tv_legal_title),
+                    onClick = { showLegalNotices = true },
+                )
                 // GRAINWAVE-SEAM: Grainwave source and upstream links
                 SettingsInfoRow(label = stringResource(CommonR.string.grainwave_about_sourceRepo), value = "https://github.com/ccoggle-ui/grainwave", singleLine = false)
                 SettingsInfoRow(label = stringResource(CommonR.string.grainwave_about_upstreamRepo), value = "https://github.com/Silo-Server/silo-android", singleLine = false)
@@ -2334,6 +2340,10 @@ private fun TvServerSettingsPane(
 
     if (showPrivacyPolicy) {
         TvPrivacyPolicyDialog(onDismiss = { showPrivacyPolicy = false })
+    }
+    // GRAINWAVE-SEAM: legal notices
+    if (showLegalNotices) {
+        TvLegalNoticesDialog(onDismiss = { showLegalNotices = false })
     }
 }
 

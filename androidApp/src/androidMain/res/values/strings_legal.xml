@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <!-- In-app Legal & Open-Source Notices (phone) -->
+    <string name="grainwave_legal_title">Legal &amp; Open-Source Notices</string>
+
+    <string name="grainwave_legal_section_license">License &amp; Source Code</string>
+    <string name="grainwave_legal_license_heading">GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)</string>
+    <string name="grainwave_legal_license_body">Grainwave is free and open-source software licensed under the GNU Affero General Public License, version 3 or (at your option) any later version, with the Silo Platform Library Exception under AGPLv3 section 7. You may use, study, modify, and redistribute this software under those terms; modified distributions must preserve copyright and license notices and make Corresponding Source available.</string>
+    <string name="grainwave_legal_repo_grainwave">Grainwave source code</string>
+    <string name="grainwave_legal_repo_grainwave_url" translatable="false">https://github.com/ccoggle-ui/grainwave</string>
+    <string name="grainwave_legal_privacy_policy">Privacy Policy</string>
+    <string name="grainwave_legal_privacy_policy_url" translatable="false">https://github.com/ccoggle-ui/grainwave/blob/main/PRIVACY.md</string>
+    <string name="grainwave_legal_repo_upstream">Upstream Silo Android</string>
+    <string name="grainwave_legal_repo_upstream_url" translatable="false">https://github.com/Silo-Server/silo-android</string>
+
+    <string name="grainwave_legal_section_warranty">Disclaimer of Warranty &amp; Liability</string>
+    <string name="grainwave_legal_warranty_body">Per AGPLv3 sections 15 and 16, there is no warranty for this program, to the extent permitted by applicable law. Except when otherwise stated in writing, the copyright holders and contributors provide the program \"AS IS\" without warranty of any kind, either expressed or implied, including, but not limited to, the implied warranties of merchantability and fitness for a particular purpose. The entire risk as to the quality and performance of the program is with you. In no event unless required by applicable law or agreed to in writing will any copyright holder or contributor be liable for damages arising out of the use or inability to use the program.</string>
+
+    <string name="grainwave_legal_section_trademark">Trademark &amp; Brand Notice</string>
+    <string name="grainwave_legal_trademark_body">Grainwave is an independent fork based on Silo Android and is not affiliated with or endorsed by Silo Media L.L.C. Silo and the Silo logo are trademarks of Silo Media L.L.C. and are not covered by the AGPL license. Grainwave ships no channels, playlists, or media streams; you are responsible for ensuring any server or playlist source you add is lawful.</string>
+
+    <string name="grainwave_legal_section_third_party">Third-Party Open-Source Notices</string>
+    <string name="grainwave_legal_third_party_footer">Third-party components keep their original licenses and copyrights. Full license texts and provenance details live in LICENSE, NOTICE.md, PLATFORM-EXCEPTION.md, and THIRD_PARTY_NOTICES.md in the Grainwave repository.</string>
+
+    <string name="grainwave_legal_lib_silo_name">Silo Android (upstream)</string>
+    <string name="grainwave_legal_lib_silo_license">AGPL-3.0-or-later + Platform Library Exception</string>
+    <string name="grainwave_legal_lib_silo_desc">Copyright (C) 2026 Silo Media L.L.C. and contributors. Upstream Android client foundation (Silo-Server/silo-android).</string>
+
+    <string name="grainwave_legal_lib_media3_ffmpeg_name">AndroidX Media3 / ExoPlayer &amp; FFmpeg Decoder</string>
+    <string name="grainwave_legal_lib_media3_ffmpeg_license">Apache-2.0 (Media3 1.11.0) · LGPL-2.1+ (FFmpeg n6.0)</string>
+    <string name="grainwave_legal_lib_media3_ffmpeg_desc">Media playback engine and bundled media3-decoder-ffmpeg AAR built in LGPL-only mode from FFmpeg n6.0.</string>
+
+    <string name="grainwave_legal_lib_libass_name">libass &amp; ass-media</string>
+    <string name="grainwave_legal_lib_libass_license">ISC (libass) · MIT (ass-media 0.5.1)</string>
+    <string name="grainwave_legal_lib_libass_desc">Authored ASS/SSA subtitle rendering via peerless2012/libass-android and native libass (with its upstream font and text-shaping dependencies).</string>
+
+    <string name="grainwave_legal_lib_libdovi_name">libdovi (dolby_vision)</string>
+    <string name="grainwave_legal_lib_libdovi_license">MIT</string>
+    <string name="grainwave_legal_lib_libdovi_desc">Dolby Vision metadata bridge built from the dolby_vision crate in quietvoid/dovi_tool 2.3.1.</string>
+
+    <string name="grainwave_legal_lib_ultratv_headent_name">ultra-tv &amp; headentclient</string>
+    <string name="grainwave_legal_lib_ultratv_headent_license">MIT</string>
+    <string name="grainwave_legal_lib_ultratv_headent_desc">GuideWindowCache design adapted from ultra-tv (Copyright (c) 2026 Ultra TV contributors); TV group rail design adapted from headentclient (Copyright (c) 2026 Juraj Chudý).</string>
+
+    <string name="grainwave_legal_lib_ktor_kotlinx_name">Ktor &amp; Kotlinx (Coroutines, Serialization)</string>
+    <string name="grainwave_legal_lib_ktor_kotlinx_license">Apache-2.0</string>
+    <string name="grainwave_legal_lib_ktor_kotlinx_desc">JetBrains HTTP/WebSocket networking, structured concurrency, and JSON serialization.</string>
+
+    <string name="grainwave_legal_lib_okhttp_name">OkHttp</string>
+    <string name="grainwave_legal_lib_okhttp_license">Apache-2.0</string>
+    <string name="grainwave_legal_lib_okhttp_desc">Square HTTP client backing Ktor, Coil, and Media3 network transport.</string>
+
+    <string name="grainwave_legal_lib_koin_name">Koin</string>
+    <string name="grainwave_legal_lib_koin_license">Apache-2.0</string>
+    <string name="grainwave_legal_lib_koin_desc">InsertKoinIO dependency injection for Kotlin, Android, Compose, and WorkManager.</string>
+
+    <string name="grainwave_legal_lib_coil_name">Coil</string>
+    <string name="grainwave_legal_lib_coil_license">Apache-2.0</string>
+    <string name="grainwave_legal_lib_coil_desc">Image and SVG loading library for Jetpack Compose.</string>
+
+    <string name="grainwave_legal_lib_tink_name">Tink for Android</string>
+    <string name="grainwave_legal_lib_tink_license">Apache-2.0</string>
+    <string name="grainwave_legal_lib_tink_desc">Google tink-android 1.8.0 used for Android Keystore-backed authenticated encryption of direct-source credentials.</string>
+
+    <string name="grainwave_legal_lib_bouncycastle_name">Bouncy Castle</string>
+    <string name="grainwave_legal_lib_bouncycastle_license">MIT (Bouncy Castle License)</string>
+    <string name="grainwave_legal_lib_bouncycastle_desc">The Legion of the Bouncy Castle (bcprov / bctls 1.84) for TLS-PSK local companion pairing.</string>
+
+    <string name="grainwave_legal_lib_zxing_name">ZXing Core</string>
+    <string name="grainwave_legal_lib_zxing_license">Apache-2.0</string>
+    <string name="grainwave_legal_lib_zxing_desc">ZXing Authors (core 3.5.4) used for QR code generation.</string>
+
+    <string name="grainwave_legal_lib_androidx_name">AndroidX, Jetpack Compose, Room, DataStore &amp; WorkManager</string>
+    <string name="grainwave_legal_lib_androidx_license">Apache-2.0</string>
+    <string name="grainwave_legal_lib_androidx_desc">Android Open Source Project UI, lifecycle, navigation, persistence, security-crypto, browser/webkit, mediarouter, window, and background work libraries, plus JetBrains Compose Multiplatform.</string>
+
+    <string name="grainwave_legal_lib_misc_name">Haze, Jsoup &amp; kxml2</string>
+    <string name="grainwave_legal_lib_misc_license">Apache-2.0 (Haze) · MIT (Jsoup) · BSD (kxml2)</string>
+    <string name="grainwave_legal_lib_misc_desc">Backdrop blur effects (Chris Banes), HTML parsing (Jonathan Hedley), and XMLTV pull parsing.</string>
+
+    <string name="grainwave_legal_lib_lucide_name">Lucide Icons</string>
+    <string name="grainwave_legal_lib_lucide_license">ISC · MIT (Feather portions)</string>
+    <string name="grainwave_legal_lib_lucide_desc">Overlay and watch-status glyphs from Lucide (0.576.0). Copyright (c) Lucide Contributors 2026; portions derived from Feather Copyright (c) Cole Bemis 2013–2026.</string>
+
+    <string name="grainwave_legal_lib_fonts_name">Inter &amp; Outfit Fonts</string>
+    <string name="grainwave_legal_lib_fonts_license">SIL Open Font License 1.1</string>
+    <string name="grainwave_legal_lib_fonts_desc">Bundled Inter (rsms/inter) and Outfit (Outfitio/Outfit-Fonts) typefaces.</string>
+
+    <string name="grainwave_legal_lib_tmdb_name">TMDB Logo</string>
+    <string name="grainwave_legal_lib_tmdb_license">TMDB Trademark (not under AGPL)</string>
+    <string name="grainwave_legal_lib_tmdb_desc">TMDB\'s approved alt-short logo is displayed unmodified next to TMDB ratings. This product uses TMDB artwork/ratings where configured by your server and is not endorsed or certified by TMDB.</string>
+
+    <string name="grainwave_legal_lib_platform_name">Platform Libraries (Google Cast &amp; Firebase Cloud Messaging)</string>
+    <string name="grainwave_legal_lib_platform_license">Platform Library Exception (AGPLv3 §7)</string>
+    <string name="grainwave_legal_lib_platform_desc">Linked on phone builds for Chromecast and user-server push notifications under the AGPLv3 section 7 Platform Library Exception.</string>
+
+    <string name="grainwave_legal_lib_gradle_name">Gradle Wrapper</string>
+    <string name="grainwave_legal_lib_gradle_license">Apache-2.0</string>
+    <string name="grainwave_legal_lib_gradle_desc">Build tooling scripts retained under their upstream Apache-2.0 license.</string>
+</resources>

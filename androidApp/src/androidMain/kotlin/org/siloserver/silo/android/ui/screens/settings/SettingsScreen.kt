@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.ConnectedTv
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MonitorHeart
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.koin.compose.viewmodel.koinViewModel
 import org.siloserver.silo.android.BuildConfig
+import org.siloserver.silo.android.R
 import org.siloserver.silo.android.ui.components.SignOutConfirmDialog
 import org.siloserver.silo.android.ui.components.SiloTopBar
 import org.siloserver.silo.android.ui.screens.settings.diagnostics.DiagnosticsViewModel
@@ -113,6 +115,7 @@ fun SettingsScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     var showLiveTvSettings by rememberSaveable { mutableStateOf(false) } // GRAINWAVE-SEAM: live tv
+    var showLegalNotices by rememberSaveable { mutableStateOf(false) } // GRAINWAVE-SEAM: legal notices
     val listState = rememberLazyListState()
     // The large title scrolls away and the bar takes the title over, the way
     // a large navigation title collapses to an inline one.
@@ -153,7 +156,7 @@ fun SettingsScreen(
     val matchesSignIn = signInState.visible &&
         search.matches(*searchTerms(CommonR.string.settings_search_terms_signIn, "sign-in", "sign in", "account", "provider", "connect", "disconnect", "sso"))
     val matchesExperimental = search.matches(*searchTerms(CommonR.string.settings_search_terms_experimental, "experimental", "beta", "testing", "audiobooks", "navigation", "watch party", "party"))
-    val matchesAbout = search.matches(*searchTerms(CommonR.string.settings_search_terms_about, "about", "version", "privacy", "policy", "information"), versionLabel)
+    val matchesAbout = search.matches(*searchTerms(CommonR.string.settings_search_terms_about, "about", "version", "privacy", "policy", "information", "legal", "license", "agpl", "open source", "notices", "warranty"), versionLabel)
     val matchesSignOut = search.matches(*searchTerms(CommonR.string.settings_search_terms_signOut, "sign out", "account"))
 
     val hasResults = matchesInterface || matchesNotifications || matchesProfileSelection || matchesPlayback || matchesSubtitles ||
@@ -412,6 +415,11 @@ fun SettingsScreen(
                             icon = Icons.Filled.PanTool,
                             onClick = { uriHandler.openUri(GRAINWAVE_PRIVACY_POLICY_URL) },
                         )
+                        SettingsNavigationRow(
+                            label = stringResource(R.string.grainwave_legal_title),
+                            icon = Icons.Filled.Gavel,
+                            onClick = { showLegalNotices = true },
+                        )
                         SettingsNavigationRow(label = stringResource(CommonR.string.grainwave_about_sourceRepo), icon = Icons.Filled.Info, onClick = { uriHandler.openUri("https://github.com/ccoggle-ui/grainwave") })
                         SettingsNavigationRow(label = stringResource(CommonR.string.grainwave_about_upstreamRepo), icon = Icons.Filled.Info, onClick = { uriHandler.openUri("https://github.com/Silo-Server/silo-android") })
                     }
@@ -430,6 +438,9 @@ fun SettingsScreen(
 
     // GRAINWAVE-SEAM: live tv
     if (showLiveTvSettings) app.grainwave.livetv.phone.LiveTvSettingsScreen(onDismiss = { showLiveTvSettings = false })
+
+    // GRAINWAVE-SEAM: legal notices
+    if (showLegalNotices) LegalNoticesDialog(onDismiss = { showLegalNotices = false })
 
     // Same dialog the profile menu raises, so the answer to "are you sure?"
     // does not depend on which of the two routes was taken.
