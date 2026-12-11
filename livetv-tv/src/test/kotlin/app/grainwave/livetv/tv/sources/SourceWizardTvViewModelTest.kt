@@ -391,6 +391,37 @@ class SourceWizardTvViewModelTest {
         assertEquals(1, writer.replacedChannels.size)
     }
 
+    @Test
+    fun backFromGroupsReturnsToDetailsAndBackFromDetailsReturnsToChoiceKeepingDraft() = runTest {
+        val vm = createViewModel(
+            pairingFactory = { FakeTvPairingHandle(code = "CODE000001") },
+        )
+
+        vm.checkSession(backgroundScope)
+        runCurrent()
+        vm.selectManualEntry()
+        vm.setLabel("Living Room TV")
+        vm.setPlaylistUrl("https://example.com/list.m3u")
+        vm.setEpgUrl("https://example.com/guide.xml")
+        vm.runPreflight()
+        assertTrue(vm.state.value.step is WizardStep.Groups)
+
+        assertTrue(vm.back())
+        assertTrue(vm.state.value.step is WizardStep.ManualDetails)
+        assertEquals("Living Room TV", vm.state.value.draft.label)
+        assertEquals("https://example.com/list.m3u", vm.state.value.draft.playlistUrl)
+        assertEquals("https://example.com/guide.xml", vm.state.value.draft.epgUrl)
+
+        assertTrue(vm.back())
+        assertEquals(WizardStep.Choice, vm.state.value.step)
+        assertEquals("Living Room TV", vm.state.value.draft.label)
+        assertEquals("https://example.com/list.m3u", vm.state.value.draft.playlistUrl)
+        assertEquals("https://example.com/guide.xml", vm.state.value.draft.epgUrl)
+
+        // Only Back from the first step refuses, which is what closes the wizard.
+        assertFalse(vm.back())
+    }
+
     private fun createViewModel(
         sessionProvider: SiloSessionProvider = FakeTvSessionProvider(token = "token", serverUrl = "https://silo.example"),
         pairingFactory: () -> TvPairingHandle = { FakeTvPairingHandle(code = "DEFAULT001") },

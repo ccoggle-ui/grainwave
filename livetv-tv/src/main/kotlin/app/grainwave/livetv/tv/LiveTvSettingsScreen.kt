@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-@file:OptIn(ExperimentalTvMaterial3Api::class)
+@file:OptIn(
+    ExperimentalTvMaterial3Api::class,
+    ExperimentalLayoutApi::class,
+    ExperimentalFoundationApi::class,
+)
 
 package app.grainwave.livetv.tv
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -11,13 +16,19 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -54,6 +65,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -156,6 +168,28 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val prefs: LiveTvGatewayPrefs by remember { preferences.state }
         .collectAsState(initial = LiveTvGatewayPrefs())
     val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val imeVisible = WindowInsets.isImeVisible
+    val gatewayFieldFocus = remember { FocusRequester() }
+    var gatewayFieldHasFocus by remember { mutableStateOf(false) }
+    var gatewayImeRequested by remember { mutableStateOf(false) }
+
+    // Land initial focus on the first focusable content row (the manual gateway address
+    // field) instead of the header Close pill; Close stays reachable with Up from there.
+    LaunchedEffect(Unit) {
+        requestDialogInitialFocus(gatewayFieldFocus) { gatewayFieldHasFocus }
+    }
+    // A D-pad focus arrival must not leave the stock keyboard up: with it open the IME
+    // owns the vertical D-pad and the field traps focus. SELECT earns the keyboard (see
+    // the gateway field's preview-key handler); keying on imeVisible also re-hides a
+    // keyboard this field raised on its own after the focus landing above.
+    LaunchedEffect(gatewayFieldHasFocus, gatewayImeRequested, imeVisible) {
+        if (gatewayFieldHasFocus && !gatewayImeRequested) {
+            withFrameNanos { }
+            keyboardController?.hide()
+        }
+    }
 
     // Null until the viewer types, so the field follows whatever the store holds (including a
     // debug broadcast write) until it is edited here.
@@ -239,6 +273,11 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                         ConnectionStatusBlock(
                             availability = availability,
                             isChecking = isGatewayRequestInFlight,
+                            hasEnabledLocalSource = sources.any { source ->
+                                source.enabled &&
+                                    source.sourceId != SourceId.GATEWAY.value &&
+                                    !source.kind.equals(SourceKind.GATEWAY.name, ignoreCase = true)
+                            },
                         )
 
                         Text(
@@ -263,7 +302,47 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             fieldDescription = stringResource(R.string.livetv_settings_manual_url_label),
                             leadingIcon = Icons.Outlined.Tv,
                             isError = validationErrorRes != null,
-                            modifier = Modifier.widthIn(max = LiveTvDimens.RowMaxWidth),
+                            modifier = Modifier
+                                .widthIn(max = LiveTvDimens.RowMaxWidth)
+                                .focusRequester(gatewayFieldFocus)
+                                .onFocusChanged {
+                                    gatewayFieldHasFocus = it.hasFocus
+                                    if (!it.hasFocus) gatewayImeRequested = false
+                                }
+                                .onPreviewKeyEvent { event ->
+                                    if (event.type != KeyEventType.KeyDown) {
+                                        return@onPreviewKeyEvent false
+                                    }
+                                    when (event.key) {
+                                        Key.DirectionDown -> {
+                                            if (imeVisible) {
+                                                false
+                                            } else {
+                                                focusManager.moveFocus(FocusDirection.Down)
+                                                true
+                                            }
+                                        }
+
+                                        Key.DirectionUp -> {
+                                            if (imeVisible) {
+                                                false
+                                            } else {
+                                                focusManager.moveFocus(FocusDirection.Up)
+                                                true
+                                            }
+                                        }
+
+                                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                                            // Not consumed: LiveTvTextField shows the
+                                            // keyboard for this press; recording the
+                                            // request keeps the hide effect above off it.
+                                            gatewayImeRequested = true
+                                            false
+                                        }
+
+                                        else -> false
+                                    }
+                                },
                         )
                         validationErrorRes?.let { errorRes ->
                             val errorText = stringResource(errorRes)
@@ -500,6 +579,11 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
             onEpgUrlChange = sourceManagementViewModel::updateEditEpgUrl,
             onHeadersTextChange = sourceManagementViewModel::updateEditHeadersText,
             onSave = {
+                // Strip stray tabs already in the loaded text at save time; the dialog
+                // also filters them out of typed input.
+                sourceManagementViewModel.updateEditHeadersText(
+                    editing.headersText.replace("\t", ""),
+                )
                 scope.launch {
                     if (sourceManagementViewModel.saveEdit()) {
                         reloadSourcesTick++
@@ -685,6 +769,11 @@ private fun TvEditSourceDialog(
     LaunchedEffect(editing.sourceId) {
         requestDialogInitialFocus(firstFieldFocus) { firstFieldHasFocus }
     }
+    val scope = rememberCoroutineScope()
+    val labelBringIntoView = remember { BringIntoViewRequester() }
+    val playlistBringIntoView = remember { BringIntoViewRequester() }
+    val epgBringIntoView = remember { BringIntoViewRequester() }
+    val headersBringIntoView = remember { BringIntoViewRequester() }
 
     val labelTitle = stringResource(R.string.livetv_settings_source_edit_label)
     val playlistTitle = stringResource(R.string.livetv_settings_source_edit_playlist_url)
@@ -703,6 +792,10 @@ private fun TvEditSourceDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(LiveTvColors.DialogScrim)
+                // Shrink the dialog's box by the IME inset (no-op with no keyboard),
+                // so the scrolling column below keeps the focused field and the
+                // Save row above the on-screen keyboard instead of under it.
+                .imePadding()
                 .safeDrawingPadding()
                 .padding(horizontal = LiveTvDimens.SafeAreaX, vertical = LiveTvDimens.SafeAreaVertical),
             contentAlignment = Alignment.Center,
@@ -735,7 +828,13 @@ private fun TvEditSourceDialog(
                     isError = editing.error == EditSourceTvError.EMPTY_LABEL,
                     modifier = Modifier
                         .focusRequester(firstFieldFocus)
-                        .onFocusChanged { firstFieldHasFocus = it.hasFocus },
+                        .bringIntoViewRequester(labelBringIntoView)
+                        .onFocusChanged {
+                            firstFieldHasFocus = it.hasFocus
+                            if (it.hasFocus) {
+                                scope.launch { labelBringIntoView.bringIntoView() }
+                            }
+                        },
                 )
 
                 Text(
@@ -755,6 +854,13 @@ private fun TvEditSourceDialog(
                         hint = stringResource(R.string.livetv_settings_source_edit_playlist_hint),
                         fieldDescription = playlistTitle,
                         isError = editing.error == EditSourceTvError.EMPTY_PLAYLIST,
+                        modifier = Modifier
+                            .bringIntoViewRequester(playlistBringIntoView)
+                            .onFocusChanged {
+                                if (it.hasFocus) {
+                                    scope.launch { playlistBringIntoView.bringIntoView() }
+                                }
+                            },
                     )
                 }
 
@@ -769,6 +875,13 @@ private fun TvEditSourceDialog(
                     onValueChange = onEpgUrlChange,
                     hint = stringResource(R.string.livetv_settings_source_edit_epg_hint),
                     fieldDescription = epgTitle,
+                    modifier = Modifier
+                        .bringIntoViewRequester(epgBringIntoView)
+                        .onFocusChanged {
+                            if (it.hasFocus) {
+                                scope.launch { epgBringIntoView.bringIntoView() }
+                            }
+                        },
                 )
 
                 Text(
@@ -779,11 +892,20 @@ private fun TvEditSourceDialog(
                 )
                 LiveTvTextField(
                     value = editing.headersText,
-                    onValueChange = onHeadersTextChange,
+                    // Tab is a focus key on TV, not text: strip it instead of
+                    // inserting a tab character into the headers.
+                    onValueChange = { onHeadersTextChange(it.replace("\t", "")) },
                     hint = stringResource(R.string.livetv_settings_source_edit_headers_hint),
                     fieldDescription = headersTitle,
                     singleLine = false,
                     maxLines = 3,
+                    modifier = Modifier
+                        .bringIntoViewRequester(headersBringIntoView)
+                        .onFocusChanged {
+                            if (it.hasFocus) {
+                                scope.launch { headersBringIntoView.bringIntoView() }
+                            }
+                        },
                 )
 
                 if (editing.error != null) {
@@ -1077,11 +1199,22 @@ private val LiveStartBufferPreset.labelRes: Int
 private fun ConnectionStatusBlock(
     availability: LiveTvAvailability,
     isChecking: Boolean,
+    hasEnabledLocalSource: Boolean,
 ) {
     if (isChecking) {
         LiveTvSettingsInfoRow(
             label = stringResource(R.string.livetv_settings_connection_status_label),
             value = stringResource(R.string.livetv_settings_connection_status_checking),
+        )
+        return
+    }
+    if (gatewayStatusKind(availability, hasEnabledLocalSource) == GatewayStatusKind.NotUsed) {
+        LiveTvSettingsInfoRow(
+            label = stringResource(R.string.livetv_settings_connection_status_label),
+            value = stringResource(R.string.livetv_settings_gateway_not_used),
+        )
+        LiveTvSettingsFooterText(
+            text = stringResource(R.string.livetv_settings_gateway_not_used_help),
         )
         return
     }
@@ -1197,4 +1330,26 @@ private fun safeDisplayGatewayAddress(raw: String): String? {
     val portSuffix = if (port != -1) ":$port" else ""
     val path = uri.rawPath.orEmpty()
     return "$scheme://$host$portSuffix$path"
+}
+
+/** How the settings screen describes the gateway: in use, not used because local sources play, or unavailable. */
+enum class GatewayStatusKind {
+    Available,
+    NotUsed,
+    Unavailable,
+}
+
+/**
+ * Decides the gateway status wording from [availability] and whether an enabled local source
+ * exists. An enabled gateway keeps its existing wording; with no gateway but an enabled local
+ * source the gateway is "Not used" instead of "Not enabled". `Unknown` (still checking) never
+ * claims "Not used", so the existing checking label stays until discovery settles.
+ */
+fun gatewayStatusKind(
+    availability: LiveTvAvailability,
+    hasEnabledLocalSource: Boolean,
+): GatewayStatusKind = when {
+    availability is LiveTvAvailability.Enabled -> GatewayStatusKind.Available
+    hasEnabledLocalSource && availability != LiveTvAvailability.Unknown -> GatewayStatusKind.NotUsed
+    else -> GatewayStatusKind.Unavailable
 }

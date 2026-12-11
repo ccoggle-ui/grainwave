@@ -141,7 +141,13 @@ fun SourceWizardTvScreen(
     }
 
     Dialog(
-        onDismissRequest = onDismiss,
+        // System Back steps back through the wizard (keeping the draft) like the
+        // header Back pill; only Back from the first step closes the wizard.
+        onDismissRequest = {
+            if (!resolvedViewModel.back()) {
+                onDismiss()
+            }
+        },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Box(
