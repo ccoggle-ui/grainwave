@@ -92,7 +92,25 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Which Live TV screen the root shows. Upstream navigation is not involved: this is local state. */
-private enum class LiveTvScreen { Guide, Player, Search, Settings, MultiView, Sports, SportsGame, SportsCalendar, Recordings }
+internal enum class LiveTvScreen { Guide, Player, Search, Settings, MultiView, Sports, SportsGame, SportsCalendar, Recordings }
+
+/**
+ * Whether [screen] is a fullscreen Live TV playback surface that must hide the host TV top bar
+ * and keep D-pad Up inside the player instead of focusing the shell menu.
+ */
+internal fun shouldHideHostTopBarForLiveTvScreen(screen: LiveTvScreen): Boolean =
+    screen == LiveTvScreen.Player || screen == LiveTvScreen.MultiView
+
+/**
+ * Whether the active Live TV screen needs the host `TvMainShell` top navigation bar hidden and
+ * unfocusable (fullscreen live/DVR player and multi-view).
+ *
+ * Mirrors [LiveTvBackOwnership]: written by `LiveTvHome` and read by `TvMainShell` so fullscreen
+ * Live TV playback matches top-level `TvPlayerScreen` without moving Live TV out of the shell.
+ */
+object LiveTvHostChrome {
+    var hideTopBar: Boolean by mutableStateOf(false)
+}
 
 /**
  * Who owns Back while Live TV is the shell's destination.
@@ -242,14 +260,19 @@ private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int
     val launchChannelId = remember(launchRequestId) { LiveTvLaunch.takeChannelId() }
 
     // Every screen but the guide takes Back away from the shell, and so does the guide's order editor.
+    // Fullscreen player and multi-view also hide the host top bar so it never leaks over video.
     // The reset on dispose matters on its own: leaving the destination (a tab change, a tune link
-    // elsewhere) unmounts this composable while the flag is still set, and a stuck flag would leave
-    // the shell unable to handle Back.
+    // elsewhere) unmounts this composable while either flag is still set, and a stuck flag would
+    // leave the shell unable to handle Back or with a permanently hidden top bar.
     LaunchedEffect(screen, guideOverlayOpen) {
         LiveTvBackOwnership.screenOwnsBack = screen != LiveTvScreen.Guide || guideOverlayOpen
+        LiveTvHostChrome.hideTopBar = shouldHideHostTopBarForLiveTvScreen(screen)
     }
     DisposableEffect(Unit) {
-        onDispose { LiveTvBackOwnership.screenOwnsBack = false }
+        onDispose {
+            LiveTvBackOwnership.screenOwnsBack = false
+            LiveTvHostChrome.hideTopBar = false
+        }
     }
 
     // Where Back from the fullscreen player goes: the sports hub or game detail when the player was
@@ -584,7 +607,7 @@ private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int
                     onSelectGroup = { groupId -> viewModel.onAction(GuideAction.SelectGroup(groupId)) },
                     onFullscreen = ::fullscreenTile,
                     onExit = ::exitMultiView,
-                    modifier = Modifier.padding(top = contentTopInset),
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
 

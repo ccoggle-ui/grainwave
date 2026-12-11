@@ -15,20 +15,22 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -55,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -64,8 +67,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -73,6 +76,8 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,11 +102,15 @@ import app.grainwave.livetv.tv.ui.LiveTvSettingsInfoRow
 import app.grainwave.livetv.tv.ui.LiveTvSettingsNestedGroup
 import app.grainwave.livetv.tv.ui.LiveTvSettingsToggleRow
 import app.grainwave.livetv.tv.ui.LiveTvSettingsValueRow
+import app.grainwave.livetv.tv.ui.LiveTvSelectToShowImeHost
 import app.grainwave.livetv.tv.ui.LiveTvShapes
 import app.grainwave.livetv.tv.ui.LiveTvTextField
 import app.grainwave.livetv.tv.ui.LiveTvType
+import app.grainwave.livetv.tv.ui.LocalLiveTvSelectToShowImeGate
+import app.grainwave.livetv.tv.ui.effectiveTvDialogImeBottomDp
 import app.grainwave.livetv.tv.ui.liveTvDialogSurface
 import app.grainwave.livetv.tv.ui.liveTvDisplayUppercase
+import app.grainwave.livetv.tv.ui.liveTvImeAwareFieldContext
 import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.discovery.GatewayLocator
@@ -168,27 +177,13 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val prefs: LiveTvGatewayPrefs by remember { preferences.state }
         .collectAsState(initial = LiveTvGatewayPrefs())
     val scope = rememberCoroutineScope()
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val imeVisible = WindowInsets.isImeVisible
     val gatewayFieldFocus = remember { FocusRequester() }
     var gatewayFieldHasFocus by remember { mutableStateOf(false) }
-    var gatewayImeRequested by remember { mutableStateOf(false) }
 
     // Land initial focus on the first focusable content row (the manual gateway address
     // field) instead of the header Close pill; Close stays reachable with Up from there.
     LaunchedEffect(Unit) {
         requestDialogInitialFocus(gatewayFieldFocus) { gatewayFieldHasFocus }
-    }
-    // A D-pad focus arrival must not leave the stock keyboard up: with it open the IME
-    // owns the vertical D-pad and the field traps focus. SELECT earns the keyboard (see
-    // the gateway field's preview-key handler); keying on imeVisible also re-hides a
-    // keyboard this field raised on its own after the focus landing above.
-    LaunchedEffect(gatewayFieldHasFocus, gatewayImeRequested, imeVisible) {
-        if (gatewayFieldHasFocus && !gatewayImeRequested) {
-            withFrameNanos { }
-            keyboardController?.hide()
-        }
     }
 
     // Null until the viewer types, so the field follows whatever the store holds (including a
@@ -217,16 +212,20 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(LiveTvColors.Background)
-                .safeDrawingPadding()
-                .padding(horizontal = LiveTvDimens.SafeAreaX, vertical = LiveTvDimens.SafeAreaVertical),
-            contentAlignment = Alignment.TopCenter,
-        ) {
+        LiveTvSelectToShowImeHost {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(LiveTvColors.Background)
+                    .safeDrawingPadding()
+                    .padding(horizontal = LiveTvDimens.SafeAreaX, vertical = LiveTvDimens.SafeAreaVertical),
+                contentAlignment = Alignment.TopCenter,
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxHeight()
@@ -280,70 +279,42 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             },
                         )
 
-                        Text(
-                            text = stringResource(R.string.livetv_settings_manual_url_label),
-                            style = LiveTvType.settingsRow(),
-                            color = LiveTvColors.Paper,
-                            modifier = Modifier.padding(start = 12.dp, top = 8.dp),
-                        )
-                        LiveTvSettingsFooterText(
-                            text = stringResource(
-                                R.string.livetv_settings_manual_url_example_caption,
-                                stringResource(R.string.livetv_settings_manual_url_example),
-                            ),
-                        )
-                        LiveTvTextField(
-                            value = overrideValue,
-                            onValueChange = {
-                                draftOverride = it
-                                validationErrorRes = null
-                            },
-                            hint = stringResource(R.string.livetv_settings_manual_url_hint),
-                            fieldDescription = stringResource(R.string.livetv_settings_manual_url_label),
-                            leadingIcon = Icons.Outlined.Tv,
-                            isError = validationErrorRes != null,
+                        Column(
                             modifier = Modifier
-                                .widthIn(max = LiveTvDimens.RowMaxWidth)
-                                .focusRequester(gatewayFieldFocus)
-                                .onFocusChanged {
-                                    gatewayFieldHasFocus = it.hasFocus
-                                    if (!it.hasFocus) gatewayImeRequested = false
-                                }
-                                .onPreviewKeyEvent { event ->
-                                    if (event.type != KeyEventType.KeyDown) {
-                                        return@onPreviewKeyEvent false
-                                    }
-                                    when (event.key) {
-                                        Key.DirectionDown -> {
-                                            if (imeVisible) {
-                                                false
-                                            } else {
-                                                focusManager.moveFocus(FocusDirection.Down)
-                                                true
-                                            }
-                                        }
-
-                                        Key.DirectionUp -> {
-                                            if (imeVisible) {
-                                                false
-                                            } else {
-                                                focusManager.moveFocus(FocusDirection.Up)
-                                                true
-                                            }
-                                        }
-
-                                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                                            // Not consumed: LiveTvTextField shows the
-                                            // keyboard for this press; recording the
-                                            // request keeps the hide effect above off it.
-                                            gatewayImeRequested = true
-                                            false
-                                        }
-
-                                        else -> false
-                                    }
+                                .fillMaxWidth()
+                                .liveTvImeAwareFieldContext(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.livetv_settings_manual_url_label),
+                                style = LiveTvType.settingsRow(),
+                                color = LiveTvColors.Paper,
+                                modifier = Modifier.padding(start = 12.dp, top = 8.dp),
+                            )
+                            LiveTvSettingsFooterText(
+                                text = stringResource(
+                                    R.string.livetv_settings_manual_url_example_caption,
+                                    stringResource(R.string.livetv_settings_manual_url_example),
+                                ),
+                            )
+                            LiveTvTextField(
+                                value = overrideValue,
+                                onValueChange = {
+                                    draftOverride = it
+                                    validationErrorRes = null
                                 },
-                        )
+                                hint = stringResource(R.string.livetv_settings_manual_url_hint),
+                                fieldDescription = stringResource(R.string.livetv_settings_manual_url_label),
+                                leadingIcon = Icons.Outlined.Tv,
+                                isError = validationErrorRes != null,
+                                keyboardType = KeyboardType.Uri,
+                                imeAction = ImeAction.Done,
+                                focusRequester = gatewayFieldFocus,
+                                modifier = Modifier
+                                    .widthIn(max = LiveTvDimens.RowMaxWidth)
+                                    .onFocusChanged { gatewayFieldHasFocus = it.hasFocus },
+                            )
+                        }
                         validationErrorRes?.let { errorRes ->
                             val errorText = stringResource(errorRes)
                             Text(
@@ -518,6 +489,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                         )
                 }
             }
+        }
         }
     }
 
@@ -764,16 +736,16 @@ private fun TvEditSourceDialog(
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val firstFieldFocus = remember { FocusRequester() }
+    val labelFocus = remember { FocusRequester() }
+    val playlistFocus = remember { FocusRequester() }
+    val epgFocus = remember { FocusRequester() }
+    val headersFocus = remember { FocusRequester() }
+    val cancelFocus = remember { FocusRequester() }
+    val saveFocus = remember { FocusRequester() }
     var firstFieldHasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(editing.sourceId) {
-        requestDialogInitialFocus(firstFieldFocus) { firstFieldHasFocus }
+        requestDialogInitialFocus(labelFocus) { firstFieldHasFocus }
     }
-    val scope = rememberCoroutineScope()
-    val labelBringIntoView = remember { BringIntoViewRequester() }
-    val playlistBringIntoView = remember { BringIntoViewRequester() }
-    val epgBringIntoView = remember { BringIntoViewRequester() }
-    val headersBringIntoView = remember { BringIntoViewRequester() }
 
     val labelTitle = stringResource(R.string.livetv_settings_source_edit_label)
     val playlistTitle = stringResource(R.string.livetv_settings_source_edit_playlist_url)
@@ -784,166 +756,238 @@ private fun TvEditSourceDialog(
     val cancelText = stringResource(R.string.livetv_settings_source_edit_cancel)
     val cancelCd = stringResource(R.string.livetv_settings_source_edit_cancel_cd)
 
+    val labelDownFocus = if (editing.useLocalFile) epgFocus else playlistFocus
+    val epgUpFocus = if (editing.useLocalFile) labelFocus else playlistFocus
+
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(LiveTvColors.DialogScrim)
-                // Shrink the dialog's box by the IME inset (no-op with no keyboard),
-                // so the scrolling column below keeps the focused field and the
-                // Save row above the on-screen keyboard instead of under it.
-                .imePadding()
-                .safeDrawingPadding()
-                .padding(horizontal = LiveTvDimens.SafeAreaX, vertical = LiveTvDimens.SafeAreaVertical),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
+        LiveTvSelectToShowImeHost {
+            val density = LocalDensity.current
+            val imeVisible = WindowInsets.isImeVisible
+            val imeBottomDp = with(density) { WindowInsets.ime.getBottom(density).toDp().value }
+            val imeRequested = LocalLiveTvSelectToShowImeGate.current?.isOpen == true
+
+            BoxWithConstraints(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp)
-                    .liveTvDialogSurface()
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 26.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .fillMaxSize()
+                    .background(LiveTvColors.DialogScrim),
             ) {
-                Text(
-                    text = stringResource(R.string.livetv_settings_source_edit_title, editing.label),
-                    style = LiveTvType.confirmTitle(),
-                )
+                val effectiveImeBottom = effectiveTvDialogImeBottomDp(
+                    imeBottomDp = imeBottomDp,
+                    imeVisible = imeVisible,
+                    imeRequested = imeRequested,
+                    viewportHeightDp = maxHeight.value,
+                ).dp
+                val imeActive = effectiveImeBottom > 0.dp
 
-                Text(
-                    text = labelTitle.liveTvDisplayUppercase(),
-                    style = LiveTvType.groupHeader(),
-                    color = LiveTvColors.SecondaryText,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                LiveTvTextField(
-                    value = editing.label,
-                    onValueChange = onLabelChange,
-                    hint = stringResource(R.string.livetv_settings_source_edit_label_hint),
-                    fieldDescription = labelTitle,
-                    isError = editing.error == EditSourceTvError.EMPTY_LABEL,
+                Box(
                     modifier = Modifier
-                        .focusRequester(firstFieldFocus)
-                        .bringIntoViewRequester(labelBringIntoView)
-                        .onFocusChanged {
-                            firstFieldHasFocus = it.hasFocus
-                            if (it.hasFocus) {
-                                scope.launch { labelBringIntoView.bringIntoView() }
-                            }
-                        },
-                )
-
-                Text(
-                    text = playlistTitle.liveTvDisplayUppercase(),
-                    style = LiveTvType.groupHeader(),
-                    color = LiveTvColors.SecondaryText,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                if (editing.useLocalFile) {
-                    LiveTvSettingsFooterText(
-                        text = stringResource(R.string.livetv_settings_source_edit_local_playlist_note),
-                    )
-                } else {
-                    LiveTvTextField(
-                        value = editing.playlistUrl,
-                        onValueChange = onPlaylistUrlChange,
-                        hint = stringResource(R.string.livetv_settings_source_edit_playlist_hint),
-                        fieldDescription = playlistTitle,
-                        isError = editing.error == EditSourceTvError.EMPTY_PLAYLIST,
-                        modifier = Modifier
-                            .bringIntoViewRequester(playlistBringIntoView)
-                            .onFocusChanged {
-                                if (it.hasFocus) {
-                                    scope.launch { playlistBringIntoView.bringIntoView() }
-                                }
-                            },
-                    )
-                }
-
-                Text(
-                    text = epgTitle.liveTvDisplayUppercase(),
-                    style = LiveTvType.groupHeader(),
-                    color = LiveTvColors.SecondaryText,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                LiveTvTextField(
-                    value = editing.epgUrl,
-                    onValueChange = onEpgUrlChange,
-                    hint = stringResource(R.string.livetv_settings_source_edit_epg_hint),
-                    fieldDescription = epgTitle,
-                    modifier = Modifier
-                        .bringIntoViewRequester(epgBringIntoView)
-                        .onFocusChanged {
-                            if (it.hasFocus) {
-                                scope.launch { epgBringIntoView.bringIntoView() }
-                            }
-                        },
-                )
-
-                Text(
-                    text = headersTitle.liveTvDisplayUppercase(),
-                    style = LiveTvType.groupHeader(),
-                    color = LiveTvColors.SecondaryText,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                LiveTvTextField(
-                    value = editing.headersText,
-                    // Tab is a focus key on TV, not text: strip it instead of
-                    // inserting a tab character into the headers.
-                    onValueChange = { onHeadersTextChange(it.replace("\t", "")) },
-                    hint = stringResource(R.string.livetv_settings_source_edit_headers_hint),
-                    fieldDescription = headersTitle,
-                    singleLine = false,
-                    maxLines = 3,
-                    modifier = Modifier
-                        .bringIntoViewRequester(headersBringIntoView)
-                        .onFocusChanged {
-                            if (it.hasFocus) {
-                                scope.launch { headersBringIntoView.bringIntoView() }
-                            }
-                        },
-                )
-
-                if (editing.error != null) {
-                    val errorText = when (editing.error) {
-                        EditSourceTvError.EMPTY_LABEL ->
-                            stringResource(R.string.livetv_settings_source_edit_error_label)
-                        EditSourceTvError.EMPTY_PLAYLIST ->
-                            stringResource(R.string.livetv_settings_source_edit_error_playlist)
-                    }
-                    Text(
-                        text = errorText,
-                        style = LiveTvType.rowDetail(),
-                        color = LiveTvColors.StopText,
-                        modifier = Modifier.semantics {
-                            liveRegion = LiveRegionMode.Polite
-                            error(errorText)
-                        },
-                    )
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        .fillMaxSize()
+                        .padding(bottom = effectiveImeBottom)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
+                        .padding(
+                            horizontal = LiveTvDimens.SafeAreaX,
+                            vertical = if (imeActive) 12.dp else LiveTvDimens.SafeAreaVertical,
+                        ),
+                    contentAlignment = if (imeActive) Alignment.TopCenter else Alignment.Center,
                 ) {
-                    LiveTvDialogButton(
-                        label = cancelText,
-                        onClick = onDismiss,
-                        style = LiveTvDialogActionStyle.Default,
-                        modifier = Modifier.semantics { contentDescription = cancelCd },
-                    )
-                    LiveTvDialogButton(
-                        label = saveText,
-                        onClick = onSave,
-                        style = LiveTvDialogActionStyle.Primary,
-                        modifier = Modifier.semantics { contentDescription = saveCd },
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 560.dp)
+                            .liveTvDialogSurface()
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 26.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.livetv_settings_source_edit_title, editing.label),
+                            style = LiveTvType.confirmTitle(),
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                                .liveTvImeAwareFieldContext(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = labelTitle.liveTvDisplayUppercase(),
+                                style = LiveTvType.groupHeader(),
+                                color = LiveTvColors.SecondaryText,
+                            )
+                            LiveTvTextField(
+                                value = editing.label,
+                                onValueChange = onLabelChange,
+                                hint = stringResource(R.string.livetv_settings_source_edit_label_hint),
+                                fieldDescription = labelTitle,
+                                isError = editing.error == EditSourceTvError.EMPTY_LABEL,
+                                imeAction = ImeAction.Next,
+                                focusRequester = labelFocus,
+                                downFocus = labelDownFocus,
+                                nextFocus = labelDownFocus,
+                                modifier = Modifier.onFocusChanged { firstFieldHasFocus = it.hasFocus },
+                            )
+                        }
+
+                        if (editing.useLocalFile) {
+                            Text(
+                                text = playlistTitle.liveTvDisplayUppercase(),
+                                style = LiveTvType.groupHeader(),
+                                color = LiveTvColors.SecondaryText,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                            LiveTvSettingsFooterText(
+                                text = stringResource(R.string.livetv_settings_source_edit_local_playlist_note),
+                            )
+                        } else {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp)
+                                    .liveTvImeAwareFieldContext(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = playlistTitle.liveTvDisplayUppercase(),
+                                    style = LiveTvType.groupHeader(),
+                                    color = LiveTvColors.SecondaryText,
+                                )
+                                LiveTvTextField(
+                                    value = editing.playlistUrl,
+                                    onValueChange = onPlaylistUrlChange,
+                                    hint = stringResource(R.string.livetv_settings_source_edit_playlist_hint),
+                                    fieldDescription = playlistTitle,
+                                    isError = editing.error == EditSourceTvError.EMPTY_PLAYLIST,
+                                    keyboardType = KeyboardType.Uri,
+                                    imeAction = ImeAction.Next,
+                                    focusRequester = playlistFocus,
+                                    upFocus = labelFocus,
+                                    downFocus = epgFocus,
+                                    previousFocus = labelFocus,
+                                    nextFocus = epgFocus,
+                                )
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                                .liveTvImeAwareFieldContext(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = epgTitle.liveTvDisplayUppercase(),
+                                style = LiveTvType.groupHeader(),
+                                color = LiveTvColors.SecondaryText,
+                            )
+                            LiveTvTextField(
+                                value = editing.epgUrl,
+                                onValueChange = onEpgUrlChange,
+                                hint = stringResource(R.string.livetv_settings_source_edit_epg_hint),
+                                fieldDescription = epgTitle,
+                                keyboardType = KeyboardType.Uri,
+                                imeAction = ImeAction.Next,
+                                focusRequester = epgFocus,
+                                upFocus = epgUpFocus,
+                                downFocus = headersFocus,
+                                previousFocus = epgUpFocus,
+                                nextFocus = headersFocus,
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                                .liveTvImeAwareFieldContext(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = headersTitle.liveTvDisplayUppercase(),
+                                style = LiveTvType.groupHeader(),
+                                color = LiveTvColors.SecondaryText,
+                            )
+                            LiveTvTextField(
+                                value = editing.headersText,
+                                // Tab is a focus key on TV, not text: strip it instead of
+                                // inserting a tab character into the headers.
+                                onValueChange = { onHeadersTextChange(it.replace("\t", "")) },
+                                hint = stringResource(R.string.livetv_settings_source_edit_headers_hint),
+                                fieldDescription = headersTitle,
+                                singleLine = false,
+                                maxLines = 3,
+                                imeAction = ImeAction.Done,
+                                onImeAction = { runCatching { saveFocus.requestFocus() } },
+                                focusRequester = headersFocus,
+                                upFocus = epgFocus,
+                                downFocus = saveFocus,
+                                previousFocus = epgFocus,
+                                nextFocus = cancelFocus,
+                            )
+                        }
+
+                        if (editing.error != null) {
+                            val errorText = when (editing.error) {
+                                EditSourceTvError.EMPTY_LABEL ->
+                                    stringResource(R.string.livetv_settings_source_edit_error_label)
+                                EditSourceTvError.EMPTY_PLAYLIST ->
+                                    stringResource(R.string.livetv_settings_source_edit_error_playlist)
+                            }
+                            Text(
+                                text = errorText,
+                                style = LiveTvType.rowDetail(),
+                                color = LiveTvColors.StopText,
+                                modifier = Modifier.semantics {
+                                    liveRegion = LiveRegionMode.Polite
+                                    error(errorText)
+                                },
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                                .liveTvImeAwareFieldContext(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            LiveTvDialogButton(
+                                label = cancelText,
+                                onClick = onDismiss,
+                                style = LiveTvDialogActionStyle.Default,
+                                modifier = Modifier
+                                    .focusRequester(cancelFocus)
+                                    .focusProperties {
+                                        up = headersFocus
+                                        right = saveFocus
+                                        previous = headersFocus
+                                        next = saveFocus
+                                    }
+                                    .semantics { contentDescription = cancelCd },
+                            )
+                            LiveTvDialogButton(
+                                label = saveText,
+                                onClick = onSave,
+                                style = LiveTvDialogActionStyle.Primary,
+                                modifier = Modifier
+                                    .focusRequester(saveFocus)
+                                    .focusProperties {
+                                        up = headersFocus
+                                        left = cancelFocus
+                                        previous = cancelFocus
+                                    }
+                                    .semantics { contentDescription = saveCd },
+                            )
+                        }
+                    }
                 }
             }
         }

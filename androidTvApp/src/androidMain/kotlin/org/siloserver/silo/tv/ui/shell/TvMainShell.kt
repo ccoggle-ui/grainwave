@@ -1224,6 +1224,8 @@ fun TvMainShell(
     }
     // GRAINWAVE-SEAM: live tv — a Live TV screen other than the guide owns Back; the shell steps aside on both paths.
     val liveTvOwnsBack = app.grainwave.livetv.tv.LiveTvBackOwnership.screenOwnsBack
+    val hideTopBarForLiveTv = currentRoute == TvMainRoute.LiveTv.route &&
+        app.grainwave.livetv.tv.LiveTvHostChrome.hideTopBar // GRAINWAVE-SEAM: live tv
     val liveTvBackDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     // NavHost installs its own predictive-back callback before composing the
     // active destination. Put the shell callback inside each destination so
@@ -1303,7 +1305,7 @@ fun TvMainShell(
                 .focusGroup()
                 .onPreviewKeyEvent { ev ->
                     when {
-                        ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp -> {
+                        ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp && !hideTopBarForLiveTv -> {
                             val isRepeat = ev.nativeKeyEvent.repeatCount > 0
                             val contentHandledUp = contentUpFallback?.invoke(isRepeat)
                             if (contentHandledUp != null) {
@@ -1740,7 +1742,8 @@ fun TvMainShell(
                 calendarFocusHandoffPending ||
                 requestsFocusHandoffPending ||
                 currentRoute == TvMainRoute.Settings.route ||
-                currentRoute == TvMainRoute.RequestDetail.ROUTE,
+                currentRoute == TvMainRoute.RequestDetail.ROUTE ||
+                hideTopBarForLiveTv,
             focusRequest = focusState.menuFocusRequest,
             focusRequestTarget = focusState.menuFocusTarget,
             focusRequestSuppressesDwell = focusState.menuFocusSuppressesDwell,
@@ -1749,9 +1752,12 @@ fun TvMainShell(
             onInstallAnchorFocus = { hook -> focusState.focusBarAnchorNow = hook },
             profileFocusRequest = focusState.profileFocusRequest,
             isSearchActive = currentRoute == TvMainRoute.Search.route,
-            // Request detail is a full detail page like a library title's,
-            // which has no bar either (tvOS pushes it over the tab).
-            visibility = if (currentRoute == TvMainRoute.Settings.route || currentRoute == TvMainRoute.RequestDetail.ROUTE) {
+            // Request detail and fullscreen Live TV playback have no top bar
+            // (tvOS pushes detail/player over the tab).
+            visibility = if (currentRoute == TvMainRoute.Settings.route ||
+                currentRoute == TvMainRoute.RequestDetail.ROUTE ||
+                hideTopBarForLiveTv
+            ) {
                 0f
             } else {
                 menuVisibility.value

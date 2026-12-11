@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-@file:OptIn(ExperimentalTvMaterial3Api::class)
+@file:OptIn(ExperimentalTvMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package app.grainwave.livetv.tv.sources
 
@@ -10,15 +10,22 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -43,10 +50,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -56,6 +66,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,13 +88,17 @@ import app.grainwave.livetv.tv.ui.LiveTvDialogButton
 import app.grainwave.livetv.tv.ui.LiveTvDimens
 import app.grainwave.livetv.tv.ui.LiveTvHeroActionPill
 import app.grainwave.livetv.tv.ui.LiveTvPillVariant
+import app.grainwave.livetv.tv.ui.LiveTvSelectToShowImeHost
 import app.grainwave.livetv.tv.ui.LiveTvSettingsToggleRow
 import app.grainwave.livetv.tv.ui.LiveTvShapes
 import app.grainwave.livetv.tv.ui.LiveTvSpinner
 import app.grainwave.livetv.tv.ui.LiveTvTextField
 import app.grainwave.livetv.tv.ui.LiveTvType
+import app.grainwave.livetv.tv.ui.LocalLiveTvSelectToShowImeGate
+import app.grainwave.livetv.tv.ui.effectiveTvDialogImeBottomDp
 import app.grainwave.livetv.tv.ui.liveTvDialogSurface
 import app.grainwave.livetv.tv.ui.liveTvDisplayUppercase
+import app.grainwave.livetv.tv.ui.liveTvImeAwareFieldContext
 import app.grainwave.livetv.tv.ui.liveTvInvertedRowBorder
 import app.grainwave.livetv.tv.ui.liveTvInvertedRowColors
 import app.grainwave.livetv.data.LiveTvDatabase
@@ -148,115 +163,151 @@ fun SourceWizardTvScreen(
                 onDismiss()
             }
         },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(LiveTvColors.DialogScrim)
-                .safeDrawingPadding()
-                .padding(horizontal = LiveTvDimens.SafeAreaX, vertical = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
+        LiveTvSelectToShowImeHost {
+            val density = LocalDensity.current
+            val imeVisible = WindowInsets.isImeVisible
+            val imeBottomDp = with(density) { WindowInsets.ime.getBottom(density).toDp().value }
+            val imeGate = LocalLiveTvSelectToShowImeGate.current
+            val keyboardController = LocalSoftwareKeyboardController.current
+            val imeRequested = imeGate?.isOpen == true
+
+            // Dismiss any open soft keyboard when the wizard step changes (e.g.
+            // ManualDetails -> Preflight) so it never stays stuck over the new step.
+            LaunchedEffect(uiState.step) {
+                imeGate?.closeAll()
+                keyboardController?.hide()
+            }
+
+            BoxWithConstraints(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 880.dp)
-                    .liveTvDialogSurface()
-                    // 12dp vertical (was 20dp): gives the Choice step 16dp more
-                    // viewport so its bottom card fits at 1080p without clipping.
-                    .padding(horizontal = 28.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .fillMaxSize()
+                    .background(LiveTvColors.DialogScrim),
             ) {
-                TvWizardHeader(
-                    step = uiState.step,
-                    onBack = {
-                        if (!resolvedViewModel.back()) {
-                            onDismiss()
-                        }
-                    },
-                )
+                val effectiveImeBottom = effectiveTvDialogImeBottomDp(
+                    imeBottomDp = imeBottomDp,
+                    imeVisible = imeVisible,
+                    imeRequested = imeRequested,
+                    viewportHeightDp = maxHeight.value,
+                ).dp
+                val imeActive = effectiveImeBottom > 0.dp
 
-                    val scrollState = rememberScrollState()
-                    LaunchedEffect(uiState.step) {
-                        scrollState.scrollTo(0)
-                    }
-
-                    Box(
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = effectiveImeBottom)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
+                        .padding(
+                            horizontal = LiveTvDimens.SafeAreaX,
+                            vertical = if (imeActive) 8.dp else 12.dp,
+                        ),
+                    contentAlignment = if (imeActive) Alignment.TopCenter else Alignment.Center,
+                ) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .verticalScroll(scrollState),
+                            .widthIn(max = 880.dp)
+                            .liveTvDialogSurface()
+                            // 12dp vertical (was 20dp): gives the Choice step comfortable
+                            // 1080p headroom so its bottom card buttons never clip.
+                            .padding(horizontal = 28.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        when (val step = uiState.step) {
-                            WizardStep.SignInRequired -> TvWizardSignInRequiredStep(onClose = onDismiss)
-
-                            WizardStep.Choice -> TvWizardChoiceStep(
-                                uiState = uiState,
-                                availability = availability,
-                                onSelectManual = { scope.launch { resolvedViewModel.selectManualEntry() } },
-                                onOpenGatewaySettings = onOpenGatewaySettings,
-                                onRegenerateCode = { resolvedViewModel.startPairing(scope) },
-                                onScrollToTop = { scope.launch { scrollState.animateScrollTo(0) } },
-                            )
-
-                            is WizardStep.ManualDetails -> TvWizardManualDetailsStep(
-                                draft = uiState.draft,
-                                error = step.error,
-                                onLabelChange = resolvedViewModel::setLabel,
-                                onPlaylistUrlChange = resolvedViewModel::setPlaylistUrl,
-                                onEpgUrlChange = resolvedViewModel::setEpgUrl,
-                                onCheckPlaylist = { scope.launch { resolvedViewModel.runPreflight() } },
-                            )
-
-                            is WizardStep.Preflight -> TvWizardPreflightStep(
-                                step = step,
-                                onTrustCertificate = { fp ->
-                                    scope.launch { resolvedViewModel.acceptTofuCertificate(fp) }
-                                },
-                                onRetry = { scope.launch { resolvedViewModel.runPreflight() } },
-                                onBack = { resolvedViewModel.back() },
-                            )
-
-                            is WizardStep.Groups -> TvWizardGroupsStep(
-                                step = step,
-                                draft = uiState.draft,
-                                onToggleGroup = resolvedViewModel::toggleGroup,
-                                onSelectAll = resolvedViewModel::selectAllGroups,
-                                onClearAll = resolvedViewModel::clearGroupSelection,
-                                onManualGroupsChange = resolvedViewModel::setManualGroupsInput,
-                                onContinue = resolvedViewModel::confirmGroups,
-                            )
-
-                            is WizardStep.AdultPin -> TvWizardAdultPinStep(
-                                draft = uiState.draft,
-                                error = step.error,
-                                onToggleHideAdult = resolvedViewModel::setHideAdultGroups,
-                                onPinChange = resolvedViewModel::setAdultPin,
-                                onPinConfirmChange = resolvedViewModel::setAdultPinConfirm,
-                                onImport = { scope.launch { resolvedViewModel.confirmAdultAndImport() } },
-                            )
-
-                            is WizardStep.Importing -> TvWizardImportingStep(step = step)
-
-                            is WizardStep.ImportFailed -> TvWizardImportFailedStep(
-                                step = step,
-                                onRetry = { scope.launch { resolvedViewModel.runImport() } },
-                                onBack = { resolvedViewModel.back() },
-                            )
-
-                            is WizardStep.Done -> TvWizardDoneStep(
-                                step = step,
-                                onFinish = {
-                                    onDone(step.sourceId)
+                        TvWizardHeader(
+                            step = uiState.step,
+                            onBack = {
+                                if (!resolvedViewModel.back()) {
                                     onDismiss()
-                                },
-                            )
+                                }
+                            },
+                        )
+
+                        val scrollState = rememberScrollState()
+                        LaunchedEffect(uiState.step) {
+                            scrollState.scrollTo(0)
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false)
+                                .verticalScroll(scrollState),
+                        ) {
+                            when (val step = uiState.step) {
+                                WizardStep.SignInRequired -> TvWizardSignInRequiredStep(onClose = onDismiss)
+
+                                WizardStep.Choice -> TvWizardChoiceStep(
+                                    uiState = uiState,
+                                    availability = availability,
+                                    onSelectManual = { scope.launch { resolvedViewModel.selectManualEntry() } },
+                                    onOpenGatewaySettings = onOpenGatewaySettings,
+                                    onRegenerateCode = { resolvedViewModel.startPairing(scope) },
+                                    onScrollToTop = { scope.launch { scrollState.animateScrollTo(0) } },
+                                )
+
+                                is WizardStep.ManualDetails -> TvWizardManualDetailsStep(
+                                    draft = uiState.draft,
+                                    error = step.error,
+                                    onLabelChange = resolvedViewModel::setLabel,
+                                    onPlaylistUrlChange = resolvedViewModel::setPlaylistUrl,
+                                    onEpgUrlChange = resolvedViewModel::setEpgUrl,
+                                    onCheckPlaylist = { scope.launch { resolvedViewModel.runPreflight() } },
+                                )
+
+                                is WizardStep.Preflight -> TvWizardPreflightStep(
+                                    step = step,
+                                    onTrustCertificate = { fp ->
+                                        scope.launch { resolvedViewModel.acceptTofuCertificate(fp) }
+                                    },
+                                    onRetry = { scope.launch { resolvedViewModel.runPreflight() } },
+                                    onBack = { resolvedViewModel.back() },
+                                )
+
+                                is WizardStep.Groups -> TvWizardGroupsStep(
+                                    step = step,
+                                    draft = uiState.draft,
+                                    onToggleGroup = resolvedViewModel::toggleGroup,
+                                    onSelectAll = resolvedViewModel::selectAllGroups,
+                                    onClearAll = resolvedViewModel::clearGroupSelection,
+                                    onManualGroupsChange = resolvedViewModel::setManualGroupsInput,
+                                    onContinue = resolvedViewModel::confirmGroups,
+                                )
+
+                                is WizardStep.AdultPin -> TvWizardAdultPinStep(
+                                    draft = uiState.draft,
+                                    error = step.error,
+                                    onToggleHideAdult = resolvedViewModel::setHideAdultGroups,
+                                    onPinChange = resolvedViewModel::setAdultPin,
+                                    onPinConfirmChange = resolvedViewModel::setAdultPinConfirm,
+                                    onImport = { scope.launch { resolvedViewModel.confirmAdultAndImport() } },
+                                )
+
+                                is WizardStep.Importing -> TvWizardImportingStep(step = step)
+
+                                is WizardStep.ImportFailed -> TvWizardImportFailedStep(
+                                    step = step,
+                                    onRetry = { scope.launch { resolvedViewModel.runImport() } },
+                                    onBack = { resolvedViewModel.back() },
+                                )
+
+                                is WizardStep.Done -> TvWizardDoneStep(
+                                    step = step,
+                                    onFinish = {
+                                        onDone(step.sourceId)
+                                        onDismiss()
+                                    },
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+    }
 
     val received = uiState.pairing as? ListenerState.Received
     if (uiState.step is WizardStep.Choice && received != null) {
@@ -421,8 +472,8 @@ internal fun TvWizardChoiceStep(
                     .clip(LiveTvShapes.CardShape)
                     .background(LiveTvColors.CardRest)
                     .border(1.dp, LiveTvColors.CardBorder, LiveTvShapes.CardShape)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Text(
                     text = stringResource(R.string.livetv_tv_source_choice_manual_title),
@@ -432,7 +483,7 @@ internal fun TvWizardChoiceStep(
                 )
                 Text(
                     text = stringResource(R.string.livetv_tv_source_choice_manual_body),
-                    style = LiveTvType.rowDetail(),
+                    style = LiveTvType.rowDetail().copy(fontSize = 13.sp, lineHeight = 16.sp),
                     color = LiveTvColors.SecondaryText,
                 )
                 LiveTvHeroActionPill(
@@ -453,8 +504,8 @@ internal fun TvWizardChoiceStep(
                     .clip(LiveTvShapes.CardShape)
                     .background(LiveTvColors.CardRest)
                     .border(1.dp, LiveTvColors.CardBorder, LiveTvShapes.CardShape)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Text(
                     text = stringResource(R.string.livetv_tv_source_choice_gateway_title),
@@ -464,7 +515,7 @@ internal fun TvWizardChoiceStep(
                 )
                 Text(
                     text = stringResource(R.string.livetv_tv_source_choice_gateway_body),
-                    style = LiveTvType.rowDetail(),
+                    style = LiveTvType.rowDetail().copy(fontSize = 13.sp, lineHeight = 16.sp),
                     color = LiveTvColors.SecondaryText,
                 )
                 Text(
@@ -472,7 +523,7 @@ internal fun TvWizardChoiceStep(
                         R.string.livetv_tv_source_choice_gateway_status,
                         gatewayStatusLabel(availability),
                     ),
-                    style = LiveTvType.rowDetail(),
+                    style = LiveTvType.rowDetail().copy(fontSize = 13.sp, lineHeight = 16.sp),
                     color = if (availability is LiveTvAvailability.Enabled) {
                         LiveTvColors.SuccessGreen
                     } else {
@@ -509,17 +560,17 @@ internal data class PhonePushLayoutSpec(
 internal fun phonePushLayoutSpec(pairing: ListenerState?): PhonePushLayoutSpec = when (pairing) {
     is ListenerState.Waiting -> PhonePushLayoutSpec(
         regeneratePlacement = PhonePushRegeneratePlacement.HEADER_ROW,
-        qrSizeDp = 120,
-        cardPaddingDp = 14,
-        contentSpacingDp = 8,
+        qrSizeDp = 108,
+        cardPaddingDp = 12,
+        contentSpacingDp = 6,
         scrollToTopOnInitialFocus = true,
     )
 
     else -> PhonePushLayoutSpec(
         regeneratePlacement = PhonePushRegeneratePlacement.BELOW_CONTENT,
-        qrSizeDp = 120,
-        cardPaddingDp = 14,
-        contentSpacingDp = 8,
+        qrSizeDp = 108,
+        cardPaddingDp = 12,
+        contentSpacingDp = 6,
         scrollToTopOnInitialFocus = true,
     )
 }
@@ -691,8 +742,8 @@ private fun PhonePushCard(
                                     .clip(LiveTvShapes.CellShape)
                                     .background(Color.White.copy(alpha = 0.05f))
                                     .border(1.dp, LiveTvColors.RowBorder, LiveTvShapes.CellShape)
-                                    .padding(horizontal = 12.dp, vertical = 5.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(1.dp),
                             ) {
                                 Text(
                                     text = stringResource(R.string.livetv_tv_source_choice_web_title),
@@ -715,7 +766,7 @@ private fun PhonePushCard(
                                 )
                                 Text(
                                     text = stringResource(R.string.livetv_tv_source_choice_web_note),
-                                    style = LiveTvType.rowDetail().copy(fontSize = 13.sp, lineHeight = 16.sp),
+                                    style = LiveTvType.rowDetail().copy(fontSize = 12.sp, lineHeight = 15.sp),
                                     color = LiveTvColors.SecondaryText,
                                 )
                             }
@@ -829,10 +880,13 @@ internal fun TvWizardManualDetailsStep(
     onEpgUrlChange: (String) -> Unit,
     onCheckPlaylist: () -> Unit,
 ) {
-    val firstFieldFocus = remember { FocusRequester() }
+    val labelFocus = remember { FocusRequester() }
+    val playlistFocus = remember { FocusRequester() }
+    val epgFocus = remember { FocusRequester() }
+    val checkFocus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        requestInitialFocus(firstFieldFocus) { hasFocus }
+        requestInitialFocus(labelFocus) { hasFocus }
     }
 
     val labelTitle = stringResource(R.string.livetv_tv_source_details_label)
@@ -851,49 +905,86 @@ internal fun TvWizardManualDetailsStep(
             style = LiveTvType.dialogTitle(),
         )
 
-        Text(
-            text = labelTitle.liveTvDisplayUppercase(),
-            style = LiveTvType.groupHeader(),
-            color = LiveTvColors.SecondaryText,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        LiveTvTextField(
-            value = draft.label,
-            onValueChange = onLabelChange,
-            hint = stringResource(R.string.livetv_tv_source_details_label_hint),
-            fieldDescription = labelTitle,
-            isError = error == DetailsError.EMPTY_LABEL,
-            modifier = Modifier.focusRequester(firstFieldFocus),
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+                .liveTvImeAwareFieldContext(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = labelTitle.liveTvDisplayUppercase(),
+                style = LiveTvType.groupHeader(),
+                color = LiveTvColors.SecondaryText,
+            )
+            LiveTvTextField(
+                value = draft.label,
+                onValueChange = onLabelChange,
+                hint = stringResource(R.string.livetv_tv_source_details_label_hint),
+                fieldDescription = labelTitle,
+                isError = error == DetailsError.EMPTY_LABEL,
+                imeAction = ImeAction.Next,
+                focusRequester = labelFocus,
+                downFocus = playlistFocus,
+                nextFocus = playlistFocus,
+            )
+        }
 
-        Text(
-            text = playlistTitle.liveTvDisplayUppercase(),
-            style = LiveTvType.groupHeader(),
-            color = LiveTvColors.SecondaryText,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        LiveTvTextField(
-            value = draft.playlistUrl,
-            onValueChange = onPlaylistUrlChange,
-            hint = stringResource(R.string.livetv_tv_source_details_playlist_hint),
-            fieldDescription = playlistTitle,
-            isError = error == DetailsError.EMPTY_PLAYLIST,
-            keyboardType = KeyboardType.Uri,
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+                .liveTvImeAwareFieldContext(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = playlistTitle.liveTvDisplayUppercase(),
+                style = LiveTvType.groupHeader(),
+                color = LiveTvColors.SecondaryText,
+            )
+            LiveTvTextField(
+                value = draft.playlistUrl,
+                onValueChange = onPlaylistUrlChange,
+                hint = stringResource(R.string.livetv_tv_source_details_playlist_hint),
+                fieldDescription = playlistTitle,
+                isError = error == DetailsError.EMPTY_PLAYLIST,
+                keyboardType = KeyboardType.Uri,
+                imeAction = ImeAction.Next,
+                focusRequester = playlistFocus,
+                upFocus = labelFocus,
+                downFocus = epgFocus,
+                previousFocus = labelFocus,
+                nextFocus = epgFocus,
+            )
+        }
 
-        Text(
-            text = epgTitle.liveTvDisplayUppercase(),
-            style = LiveTvType.groupHeader(),
-            color = LiveTvColors.SecondaryText,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        LiveTvTextField(
-            value = draft.epgUrl,
-            onValueChange = onEpgUrlChange,
-            hint = stringResource(R.string.livetv_tv_source_details_epg_hint),
-            fieldDescription = epgTitle,
-            keyboardType = KeyboardType.Uri,
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+                .liveTvImeAwareFieldContext(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = epgTitle.liveTvDisplayUppercase(),
+                style = LiveTvType.groupHeader(),
+                color = LiveTvColors.SecondaryText,
+            )
+            LiveTvTextField(
+                value = draft.epgUrl,
+                onValueChange = onEpgUrlChange,
+                hint = stringResource(R.string.livetv_tv_source_details_epg_hint),
+                fieldDescription = epgTitle,
+                keyboardType = KeyboardType.Uri,
+                imeAction = ImeAction.Done,
+                onImeAction = { runCatching { checkFocus.requestFocus() } },
+                focusRequester = epgFocus,
+                upFocus = playlistFocus,
+                downFocus = checkFocus,
+                previousFocus = playlistFocus,
+                nextFocus = checkFocus,
+            )
+        }
 
         if (draft.hasCleartextInput) {
             Text(
@@ -926,8 +1017,13 @@ internal fun TvWizardManualDetailsStep(
             heightOverride = 40.dp,
             horizontalPaddingOverride = 22.dp,
             labelStyle = LiveTvType.dialogButton(),
+            focusRequester = checkFocus,
             modifier = Modifier
                 .padding(top = 4.dp)
+                .focusProperties {
+                    up = epgFocus
+                    previous = epgFocus
+                }
                 .semantics { contentDescription = checkText },
         )
     }
@@ -1095,18 +1191,26 @@ internal fun TvWizardGroupsStep(
                     style = LiveTvType.rowDetail(),
                 )
             }
-            Text(
-                text = manualLabel.liveTvDisplayUppercase(),
-                style = LiveTvType.groupHeader(),
-                color = LiveTvColors.SecondaryText,
-            )
-            LiveTvTextField(
-                value = draft.manualGroupsInput,
-                onValueChange = onManualGroupsChange,
-                hint = stringResource(R.string.livetv_tv_source_groups_manual_hint),
-                fieldDescription = manualLabel,
-                modifier = Modifier.focusRequester(primaryFocus),
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liveTvImeAwareFieldContext(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = manualLabel.liveTvDisplayUppercase(),
+                    style = LiveTvType.groupHeader(),
+                    color = LiveTvColors.SecondaryText,
+                )
+                LiveTvTextField(
+                    value = draft.manualGroupsInput,
+                    onValueChange = onManualGroupsChange,
+                    hint = stringResource(R.string.livetv_tv_source_groups_manual_hint),
+                    fieldDescription = manualLabel,
+                    imeAction = ImeAction.Done,
+                    focusRequester = primaryFocus,
+                )
+            }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LiveTvHeroActionPill(
@@ -1280,6 +1384,9 @@ internal fun TvWizardAdultPinStep(
     val pinLabel = stringResource(R.string.livetv_tv_source_adult_pin_label)
     val confirmLabel = stringResource(R.string.livetv_tv_source_adult_pin_confirm_label)
     val importText = stringResource(R.string.livetv_tv_source_adult_import)
+    val pinFocus = remember { FocusRequester() }
+    val confirmPinFocus = remember { FocusRequester() }
+    val importFocus = remember { FocusRequester() }
 
     Column(
         modifier = Modifier
@@ -1305,35 +1412,62 @@ internal fun TvWizardAdultPinStep(
 
         if (draft.hideAdultGroups) {
             TvSecureScreenEffect()
-            Text(
-                text = pinLabel.liveTvDisplayUppercase(),
-                style = LiveTvType.groupHeader(),
-                color = LiveTvColors.SecondaryText,
-            )
-            LiveTvTextField(
-                value = draft.adultPin,
-                onValueChange = onPinChange,
-                hint = stringResource(R.string.livetv_tv_source_adult_pin_hint),
-                fieldDescription = pinLabel,
-                isError = error != null,
-                maskInput = true,
-                keyboardType = KeyboardType.NumberPassword,
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liveTvImeAwareFieldContext(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = pinLabel.liveTvDisplayUppercase(),
+                    style = LiveTvType.groupHeader(),
+                    color = LiveTvColors.SecondaryText,
+                )
+                LiveTvTextField(
+                    value = draft.adultPin,
+                    onValueChange = onPinChange,
+                    hint = stringResource(R.string.livetv_tv_source_adult_pin_hint),
+                    fieldDescription = pinLabel,
+                    isError = error != null,
+                    maskInput = true,
+                    keyboardType = KeyboardType.NumberPassword,
+                    imeAction = ImeAction.Next,
+                    focusRequester = pinFocus,
+                    upFocus = toggleFocus,
+                    downFocus = confirmPinFocus,
+                    previousFocus = toggleFocus,
+                    nextFocus = confirmPinFocus,
+                )
+            }
 
-            Text(
-                text = confirmLabel.liveTvDisplayUppercase(),
-                style = LiveTvType.groupHeader(),
-                color = LiveTvColors.SecondaryText,
-            )
-            LiveTvTextField(
-                value = draft.adultPinConfirm,
-                onValueChange = onPinConfirmChange,
-                hint = stringResource(R.string.livetv_tv_source_adult_pin_hint),
-                fieldDescription = confirmLabel,
-                isError = error == PinError.MISMATCH,
-                maskInput = true,
-                keyboardType = KeyboardType.NumberPassword,
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liveTvImeAwareFieldContext(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = confirmLabel.liveTvDisplayUppercase(),
+                    style = LiveTvType.groupHeader(),
+                    color = LiveTvColors.SecondaryText,
+                )
+                LiveTvTextField(
+                    value = draft.adultPinConfirm,
+                    onValueChange = onPinConfirmChange,
+                    hint = stringResource(R.string.livetv_tv_source_adult_pin_hint),
+                    fieldDescription = confirmLabel,
+                    isError = error == PinError.MISMATCH,
+                    maskInput = true,
+                    keyboardType = KeyboardType.NumberPassword,
+                    imeAction = ImeAction.Done,
+                    onImeAction = { runCatching { importFocus.requestFocus() } },
+                    focusRequester = confirmPinFocus,
+                    upFocus = pinFocus,
+                    downFocus = importFocus,
+                    previousFocus = pinFocus,
+                    nextFocus = importFocus,
+                )
+            }
         }
 
         if (error != null) {
@@ -1359,8 +1493,12 @@ internal fun TvWizardAdultPinStep(
             heightOverride = 40.dp,
             horizontalPaddingOverride = 22.dp,
             labelStyle = LiveTvType.dialogButton(),
+            focusRequester = importFocus,
             modifier = Modifier
                 .padding(top = 4.dp)
+                .focusProperties {
+                    up = if (draft.hideAdultGroups) confirmPinFocus else toggleFocus
+                }
                 .semantics { contentDescription = importText },
         )
     }

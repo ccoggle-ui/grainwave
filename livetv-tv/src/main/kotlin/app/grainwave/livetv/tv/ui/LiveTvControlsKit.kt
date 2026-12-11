@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-@file:OptIn(ExperimentalTvMaterial3Api::class)
+@file:OptIn(ExperimentalTvMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package app.grainwave.livetv.tv.ui
 
@@ -18,13 +18,16 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,16 +35,20 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -50,13 +57,17 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -356,7 +367,12 @@ internal fun liveTvCardDefaults(
 /**
  * Host `TvMarqueeField`-aligned D-pad-safe text field: dark glass at rest, solid
  * `#EDEDED` with `#000000` ink on focus (`Border.None`), `10.dp` corners, and
- * Up/Down `FocusManager` escape when single-line so the D-pad never gets trapped.
+ * explicit Up/Down/Tab focus traversal so D-pad navigation is never trapped inside
+ * single-line or multiline inputs.
+ *
+ * When composed inside a [LiveTvSelectToShowImeHost], D-pad focus arrivals do not
+ * auto-summon the TV soft keyboard; pressing SELECT/Enter opens it explicitly, and
+ * `ImeAction.Next` hands the open keyboard session across fields cleanly.
  */
 @Composable
 internal fun LiveTvTextField(
@@ -373,11 +389,53 @@ internal fun LiveTvTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Done,
     onImeAction: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
+    upFocus: FocusRequester? = null,
+    downFocus: FocusRequester? = null,
+    nextFocus: FocusRequester? = null,
+    previousFocus: FocusRequester? = null,
     fieldModifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val inputMode = LocalInputModeManager.current.inputMode
+    val imeVisible = WindowInsets.isImeVisible
+    val imeGate = LocalLiveTvSelectToShowImeGate.current
+    val gateToken = remember { Any() }
+    val sawSelectKeyDown = remember { AtomicBoolean(false) }
     var focused by remember { mutableStateOf(false) }
+    var imeRequested by remember { mutableStateOf(false) }
+
+    DisposableEffect(imeGate, gateToken) {
+        onDispose {
+            // If this field held/requested the IME when it left the composition
+            // (e.g. a wizard step change), hide the keyboard so it cannot stay
+            // stuck on screen inside the long-lived IME host. `isOpen` also
+            // covers a parked token whose focus loss already cleared the flags.
+            val heldIme = focused || imeRequested || imeGate?.isOpen == true
+            imeGate?.close(gateToken)
+            if (heldIme) {
+                keyboardController?.hide()
+            }
+        }
+    }
+
+    // Drop a parked handoff one frame after focus leaves if no sibling claimed it.
+    LaunchedEffect(focused) {
+        if (focused) return@LaunchedEffect
+        withFrameNanos { }
+        imeGate?.close(gateToken)
+    }
+
+    // Safety net when the host is absent: without the interceptor gating the
+    // platform text input, drop a keyboard that appears on D-pad focus
+    // without an explicit SELECT request.
+    LaunchedEffect(focused, imeRequested, inputMode, imeVisible) {
+        if (imeGate == null && focused && !imeRequested && inputMode != InputMode.Touch && imeVisible) {
+            withFrameNanos { }
+            keyboardController?.hide()
+        }
+    }
 
     val containerColor = when {
         focused -> LiveTvColors.Paper
@@ -392,32 +450,36 @@ internal fun LiveTvTextField(
     val inkColor = if (focused) LiveTvColors.DarkInk else LiveTvColors.Paper
     val hintColor = if (focused) LiveTvColors.DarkInk.copy(alpha = 0.45f) else LiveTvColors.Graphite
 
+    val effectiveNext = nextFocus ?: downFocus
+    val effectivePrevious = previousFocus ?: upFocus
+
+    fun handleImeAction() {
+        when (imeAction) {
+            ImeAction.Next -> {
+                imeGate?.park(gateToken)
+                if (onImeAction != null) {
+                    onImeAction()
+                } else {
+                    moveLiveTvFieldFocus(effectiveNext, FocusDirection.Next, focusManager)
+                }
+            }
+
+            else -> {
+                imeRequested = false
+                imeGate?.close(gateToken)
+                keyboardController?.hide()
+                onImeAction?.invoke()
+            }
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (singleLine) Modifier.heightIn(min = LiveTvDimens.FieldHeight) else Modifier.heightIn(min = LiveTvDimens.FieldHeight))
+            .heightIn(min = LiveTvDimens.FieldHeight)
             .clip(LiveTvShapes.FieldShape)
             .background(containerColor, LiveTvShapes.FieldShape)
             .border(width = if (isError && !focused) 1.5.dp else 1.dp, color = borderColor, shape = LiveTvShapes.FieldShape)
-            .onFocusChanged { focused = it.hasFocus }
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key) {
-                    Key.DirectionDown -> {
-                        focusManager.moveFocus(FocusDirection.Down)
-                        true
-                    }
-                    Key.DirectionUp -> {
-                        focusManager.moveFocus(FocusDirection.Up)
-                        true
-                    }
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                        keyboardController?.show()
-                        true
-                    }
-                    else -> false
-                }
-            }
             .semantics { contentDescription = fieldDescription }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.CenterStart,
@@ -432,11 +494,99 @@ internal fun LiveTvTextField(
                 keyboardType = if (maskInput) KeyboardType.Password else keyboardType,
                 imeAction = imeAction,
                 autoCorrectEnabled = false,
+                showKeyboardOnFocus = false,
             ),
-            keyboardActions = KeyboardActions(onAny = { onImeAction?.invoke() }),
+            keyboardActions = KeyboardActions(
+                onNext = { handleImeAction() },
+                onDone = { handleImeAction() },
+                onGo = { handleImeAction() },
+                onSearch = { handleImeAction() },
+                onSend = { handleImeAction() },
+            ),
             textStyle = LiveTvType.settingsRow().copy(color = inkColor),
             cursorBrush = SolidColor(inkColor),
-            modifier = fieldModifier.fillMaxWidth(),
+            modifier = fieldModifier
+                .fillMaxWidth()
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .focusProperties {
+                    if (upFocus != null) up = upFocus
+                    if (downFocus != null) down = downFocus
+                    if (effectiveNext != null) next = effectiveNext
+                    if (effectivePrevious != null) previous = effectivePrevious
+                }
+                .onFocusChanged { focusState ->
+                    val isNowFocused = focusState.isFocused
+                    if (isNowFocused) {
+                        if (imeVisible && imeGate?.isOpen == true) {
+                            imeGate.open(gateToken)
+                            imeRequested = true
+                        }
+                    } else {
+                        imeRequested = false
+                        sawSelectKeyDown.set(false)
+                        if (imeVisible) imeGate?.park(gateToken) else imeGate?.close(gateToken)
+                    }
+                    focused = isNowFocused
+                }
+                .onPreviewKeyEvent { event ->
+                    val isSelectKey = event.key == Key.DirectionCenter ||
+                        event.key == Key.Enter ||
+                        event.key == Key.NumPadEnter
+                    when {
+                        event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown -> {
+                            imeRequested = false
+                            imeGate?.closeAll()
+                            keyboardController?.hide()
+                            moveLiveTvFieldFocus(downFocus, FocusDirection.Down, focusManager)
+                            true
+                        }
+
+                        event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp -> {
+                            imeRequested = false
+                            imeGate?.closeAll()
+                            keyboardController?.hide()
+                            moveLiveTvFieldFocus(upFocus, FocusDirection.Up, focusManager)
+                            true
+                        }
+
+                        event.type == KeyEventType.KeyDown && event.key == Key.Tab -> {
+                            imeRequested = false
+                            imeGate?.closeAll()
+                            keyboardController?.hide()
+                            if (event.isShiftPressed) {
+                                moveLiveTvFieldFocus(effectivePrevious, FocusDirection.Previous, focusManager)
+                            } else {
+                                moveLiveTvFieldFocus(effectiveNext, FocusDirection.Next, focusManager)
+                            }
+                            true
+                        }
+
+                        isSelectKey && event.type == KeyEventType.KeyDown -> {
+                            val gateClosed = imeGate != null && !imeVisible && !imeGate.isOpen
+                            if (event.key == Key.DirectionCenter || gateClosed) {
+                                sawSelectKeyDown.set(true)
+                                true
+                            } else {
+                                false
+                            }
+                        }
+
+                        isSelectKey && event.type == KeyEventType.KeyUp -> {
+                            if (sawSelectKeyDown.compareAndSet(true, false)) {
+                                imeRequested = true
+                                imeGate?.open(gateToken)
+                                keyboardController?.show()
+                                true
+                            } else {
+                                // Swallow stray KeyUp when a button's SELECT moved focus here
+                                // so it never pops the keyboard uninvited.
+                                imeGate != null && !imeVisible && !imeGate.isOpen
+                            }
+                        }
+
+                        else -> false
+                    }
+                },
             decorationBox = { innerTextField ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
