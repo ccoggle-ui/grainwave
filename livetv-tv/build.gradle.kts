@@ -63,10 +63,16 @@ dependencies {
 
     // Compose for TV — tv-foundation was merged into tv-material in 1.0.0.
     implementation(libs.tv.material)
+    // Material extended icons (1.7.8 is already pinned and verified in gradle/verification-metadata.xml).
+    implementation("androidx.compose.material:material-icons-extended:1.7.8")
+
+    // QR rendering for the pairing payload on the TV setup wizard (todo 22a).
+    implementation(libs.zxing.core)
 
     // BackHandler in LiveTvPlayerHost: on targetSdk 36 Back reaches OnBackPressedDispatcher
     // callbacks before key events, so the player must register its own callbacks here.
     implementation(libs.activity.compose)
+    implementation(libs.androidx.room.runtime)
 
     // The @Preview in guide/LiveTvGuideGridPreview.kt annotates a src/main
     // composable, so the annotation artifact has to be on the main compile
@@ -103,5 +109,10 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    // MultiViewTvScreenTest constructs LiveStreamIssue.Issued, whose
+    // HttpDataSource.Factory parameter type lives in media3-datasource; the
+    // main source set never constructs it, so nothing else puts it on the
+    // androidTest compile classpath.
+    androidTestImplementation(libs.media3.datasource)
     debugImplementation(libs.compose.ui.test.manifest)
 }

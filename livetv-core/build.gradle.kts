@@ -22,11 +22,17 @@ android {
 
     defaultConfig {
         minSdk = 24
+        consumerProguardFiles("consumer-rules.pro")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+        // :shared requires desugaring (androidTest AAR-metadata check), so this module must enable it like livetv-phone/livetv-tv do.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     testOptions {
@@ -54,6 +60,7 @@ room {
 dependencies {
     // Silo session bridge (ServerRegistry, TokenManager, AuthApi) for gateway auth.
     implementation(project(":shared"))
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     // Gateway client. Ktor/OkHttp matches :android-shared's client so one
     // engine configuration style covers both.
@@ -69,6 +76,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.datastore.preferences)
+    implementation(libs.tink.android)
 
     // Live playback plumbing (Media3 sources over the app's OkHttp stack).
     implementation(libs.media3.exoplayer)
@@ -85,4 +93,9 @@ dependencies {
     testImplementation(libs.junit4)
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.kxml2)
+
+    androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

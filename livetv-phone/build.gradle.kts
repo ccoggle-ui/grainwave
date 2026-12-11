@@ -40,6 +40,14 @@ android {
         // against it, so this module must enable desugaring the same way shared/ and androidTvApp/ do.
         isCoreLibraryDesugaringEnabled = true
     }
+
+    testOptions {
+        unitTests {
+            // Koin and AndroidX Lifecycle touch android.* on paths a plain JVM test can
+            // reach; the stubs keep those tests off Robolectric.
+            isReturnDefaultValues = true
+        }
+    }
 }
 
 kotlin {
@@ -53,6 +61,9 @@ dependencies {
     implementation(project(":livetv-core"))
 
     implementation(libs.androidx.compose.material3)
+    implementation("androidx.compose.material:material-icons-extended:1.7.8")
+    implementation(libs.activity.compose)
+    implementation(libs.androidx.room.runtime)
 
     // Koin Compose: every collaborator is resolved with koinInject(), the same
     // way the app's own screens resolve theirs.
@@ -67,6 +78,9 @@ dependencies {
     implementation(libs.coil.compose)
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
+
+    testImplementation(libs.junit4)
+    testImplementation(libs.kotlinx.coroutines.test)
 
     // Compose UI tests (src/androidTest), mirroring :livetv-tv. ui-test-junit4 brings the
     // activity the rule hosts; the manifest artifact registers it in the debug test APK only.
