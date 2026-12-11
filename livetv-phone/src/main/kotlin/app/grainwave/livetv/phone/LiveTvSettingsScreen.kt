@@ -32,6 +32,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.data.LiveTvDatabase
+import app.grainwave.livetv.discovery.GatewayLocator
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvGatewayPrefs
 import app.grainwave.livetv.discovery.LiveTvPreferences
@@ -44,6 +45,8 @@ import app.grainwave.livetv.phone.sources.SourceSettingsEntryState
 import app.grainwave.livetv.phone.sources.SourceWizardPhoneScreen
 import app.grainwave.livetv.phone.sources.isGatewayRow
 import app.grainwave.livetv.phone.sources.markSourceNoticeSeen
+import app.grainwave.livetv.phone.transfer.PhoneExportSetupCodeDialog
+import app.grainwave.livetv.phone.transfer.PhoneImportSetupCodeDialog
 import app.grainwave.livetv.phone.ui.ConfigureFullScreenDialogWindow
 import app.grainwave.livetv.phone.ui.LiveTvActionButton
 import app.grainwave.livetv.phone.ui.LiveTvButtonKind
@@ -62,6 +65,9 @@ import app.grainwave.livetv.phone.ui.liveTvRowDivider
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.reminders.REMINDER_LEAD_MINUTE_OPTIONS
 import app.grainwave.livetv.reminders.normalizeReminderLeadMinutes
+import app.grainwave.livetv.source.SourceRefreshRunner
+import app.grainwave.livetv.transfer.ConfigTransferRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -80,6 +86,9 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val availability = rememberLiveTvAvailability()
     val preferences: LiveTvPreferences = koinInject()
     val database: LiveTvDatabase = koinInject()
+    val transferRepository: ConfigTransferRepository = koinInject()
+    val gatewayLocator: GatewayLocator = koinInject()
+    val refreshRunner: SourceRefreshRunner = koinInject()
     val sourceReader = remember(database) { RoomSourceListReader(database) }
     val prefs: LiveTvGatewayPrefs by remember { preferences.state }.collectAsState(initial = LiveTvGatewayPrefs())
     val scope = rememberCoroutineScope()
@@ -94,6 +103,8 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var showManagement by rememberSaveable { mutableStateOf(false) }
     var showWizard by rememberSaveable { mutableStateOf(false) }
     var showFirstRunNotice by rememberSaveable { mutableStateOf(false) }
+    var showExportSetupCode by rememberSaveable { mutableStateOf(false) }
+    var showImportSetupCode by rememberSaveable { mutableStateOf(false) }
     var pendingSendToTvDraft by remember { mutableStateOf<SourceDraft?>(null) }
 
     LaunchedEffect(sourceReader, reloadSourcesTick, gatewayDefaultLabel) {
@@ -265,6 +276,24 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                 onOpenManagement = { showManagement = true },
                 onAddSource = openWizardWithNoticeCheck,
             )
+
+            item(key = "device_setup_transfer") {
+                LiveTvSection(
+                    title = stringResource(R.string.livetv_transfer_section_title),
+                    footer = stringResource(R.string.livetv_transfer_section_footer),
+                ) {
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_transfer_export_row),
+                        description = stringResource(R.string.livetv_transfer_export_row_desc),
+                        onClick = { showExportSetupCode = true },
+                    )
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_transfer_import_row),
+                        description = stringResource(R.string.livetv_transfer_import_row_desc),
+                        onClick = { showImportSetupCode = true },
+                    )
+                }
+            }
         }
     }
 
@@ -321,6 +350,46 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
             draft = draft,
             onDismiss = { pendingSendToTvDraft = null },
             onDone = { pendingSendToTvDraft = null },
+        )
+    }
+
+    if (showExportSetupCode) {
+        PhoneExportSetupCodeDialog(
+            repository = transferRepository,
+            onDismiss = { showExportSetupCode = false },
+        )
+    }
+
+    if (showImportSetupCode) {
+        PhoneImportSetupCodeDialog(
+            repository = transferRepository,
+            onApplied = { summary ->
+                reloadSourcesTick++
+                if (summary.appliedPrefs) {
+                    scope.launch {
+                        try {
+                            gatewayLocator.refresh()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+                if (summary.insertedSources.isNotEmpty()) {
+                    scope.launch {
+                        summary.insertedSources.forEach { source ->
+                            try {
+                                refreshRunner.refreshSource(source.id)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                            }
+                        }
+                        reloadSourcesTick++
+                    }
+                }
+            },
+            onDismiss = { showImportSetupCode = false },
         )
     }
 }

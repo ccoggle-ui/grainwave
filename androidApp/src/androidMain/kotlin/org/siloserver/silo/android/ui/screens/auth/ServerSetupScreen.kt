@@ -61,9 +61,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
+import app.grainwave.livetv.phone.R as LiveTvPhoneR
+import app.grainwave.livetv.phone.transfer.PhoneImportSetupCodeDialog
+import app.grainwave.livetv.transfer.ConfigTransferRepository
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.siloserver.silo.android.ui.components.marquee.MarqueeButton
+import org.siloserver.silo.android.ui.components.marquee.MarqueeButtonKind
 import org.siloserver.silo.android.ui.components.marquee.MarqueeErrorHaptic
 import org.siloserver.silo.android.ui.components.marquee.MarqueeErrorText
 import org.siloserver.silo.android.ui.components.marquee.MarqueeHeadline
@@ -151,6 +155,7 @@ fun ServerSetupScreen(
     MarqueeErrorHaptic(state.discoveryError)
 
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
+    var showImportSetupCode by rememberSaveable { mutableStateOf(false) }
 
     state.pendingCleartextUrl?.let { origin ->
         SiloConfirmDialog(
@@ -259,6 +264,29 @@ fun ServerSetupScreen(
             isLoading = state.isLoading,
             enabled = !state.isLoading,
             modifier = Modifier.padding(top = 22.dp),
+        )
+
+        MarqueeButton(
+            text = stringResource(LiveTvPhoneR.string.livetv_transfer_have_setup_code),
+            onClick = { showImportSetupCode = true },
+            kind = MarqueeButtonKind.Glass,
+            enabled = !state.isLoading,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+    }
+
+    if (showImportSetupCode) {
+        val transferRepository: ConfigTransferRepository = koinInject()
+        PhoneImportSetupCodeDialog(
+            repository = transferRepository,
+            onApplied = { summary ->
+                summary.appliedServerUrl?.let { url ->
+                    showImportSetupCode = false
+                    viewModel.applyImportedServerUrl(url)
+                }
+            },
+            onDismiss = { showImportSetupCode = false },
+            persistServerInRegistry = false,
         )
     }
 }

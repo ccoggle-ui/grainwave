@@ -121,6 +121,12 @@ class ServerSetupViewModel(
         _uiState.update { it.copy(serverUrl = url, selectedScheme = ServerSetupScheme.Auto, port = "", error = null) }
     }
 
+    /** Applies a server URL imported from Device Setup Transfer and starts connecting to it. */
+    fun applyImportedServerUrl(url: String) {
+        useRecent(url)
+        onConnectClick()
+    }
+
     /**
      * Validates the entered server URL:
      * 1. Build candidate URLs from the host, protocol, and optional port.

@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phone Device Setup Transfer settings rows, onboarding entry, export and import dialogs. -->
+
+    <!-- Settings section & onboarding entry -->
+    <string name="livetv_transfer_section_title">Device Setup Transfer</string>
+    <string name="livetv_transfer_section_footer">Encrypted one-time setup codes let you move your server address, Live TV preferences, and optional playlist URLs to another device.</string>
+    <string name="livetv_transfer_export_row">Transfer setup with code</string>
+    <string name="livetv_transfer_export_row_desc">Move your server and Live TV setup to another device</string>
+    <string name="livetv_transfer_import_row">Import setup code</string>
+    <string name="livetv_transfer_import_row_desc">Apply configuration from another device</string>
+    <string name="livetv_transfer_have_setup_code">Have a setup code?</string>
+
+    <!-- Common dialog actions & labels -->
+    <string name="livetv_transfer_back">Back</string>
+    <string name="livetv_transfer_done">Done</string>
+    <string name="livetv_transfer_copy_code">Copy code</string>
+    <string name="livetv_transfer_copied">Copied</string>
+    <string name="livetv_transfer_qr_cd">QR code for setup transfer code %1$s</string>
+
+    <!-- Export setup code dialog -->
+    <string name="livetv_transfer_export_title">Transfer setup with code</string>
+    <string name="livetv_transfer_export_subtitle">Move your server and Live TV setup to another device</string>
+    <string name="livetv_transfer_export_include_header">What to include</string>
+    <string name="livetv_transfer_export_include_server">Silo server connection</string>
+    <string name="livetv_transfer_export_include_server_desc">Server address only. Sign-in sessions and passwords never leave this device.</string>
+    <string name="livetv_transfer_export_include_prefs">Live TV preferences</string>
+    <string name="livetv_transfer_export_include_prefs_desc">Gateway URL override, LAN preference, buffer preset, sports scores, and reminder lead time.</string>
+    <string name="livetv_transfer_export_include_m3u">Direct Playlist (M3U) sources</string>
+    <string name="livetv_transfer_export_include_m3u_desc">Playlist and EPG URLs with allowed headers. Local-file sources cannot be transferred.</string>
+    <string name="livetv_transfer_export_m3u_warning">Playlist and EPG URLs may contain private tokens or credentials. Only transfer to devices you trust, and only use sources you have lawful rights to access. Local-file sources stored on this device cannot be transferred.</string>
+    <string name="livetv_transfer_export_ttl_header">Code expires in</string>
+    <string name="livetv_transfer_ttl_15m">15 min</string>
+    <string name="livetv_transfer_ttl_1h">1 hour</string>
+    <string name="livetv_transfer_ttl_24h">24 hours</string>
+    <string name="livetv_transfer_export_uses_header">Maximum uses</string>
+    <string name="livetv_transfer_export_uses_m3u_cap">Limited to 2 uses when Direct Playlist (M3U) sources are included.</string>
+    <string name="livetv_transfer_export_generate">Generate setup code</string>
+    <string name="livetv_transfer_export_generating">Encrypting and creating setup code…</string>
+    <string name="livetv_transfer_export_code_hint">Enter this code on your other device or scan the QR code.</string>
+    <plurals name="livetv_transfer_export_uses_summary">
+        <item quantity="one">Up to %1$d use · Expires %2$s</item>
+        <item quantity="other">Up to %1$d uses · Expires %2$s</item>
+    </plurals>
+    <plurals name="livetv_transfer_export_included_sources">
+        <item quantity="one">Includes %1$d playlist source</item>
+        <item quantity="other">Includes %1$d playlist sources</item>
+    </plurals>
+    <plurals name="livetv_transfer_export_skipped_local">
+        <item quantity="one">%1$d local-file source was skipped because device files cannot be transferred.</item>
+        <item quantity="other">%1$d local-file sources were skipped because device files cannot be transferred.</item>
+    </plurals>
+    <string name="livetv_transfer_export_revoke">Revoke code</string>
+    <string name="livetv_transfer_export_revoking">Revoking…</string>
+    <string name="livetv_transfer_export_revoked">Setup code revoked. It can no longer be used.</string>
+
+    <!-- Export errors -->
+    <string name="livetv_transfer_error_nothing_selected">Select at least one item to transfer.</string>
+    <string name="livetv_transfer_error_collision">Could not reserve a unique setup code right now. Try again.</string>
+    <string name="livetv_transfer_error_rate_limited">Too many requests. Wait a moment and try again.</string>
+    <string name="livetv_transfer_error_rate_limited_seconds">Too many requests. Try again in %1$d seconds.</string>
+    <string name="livetv_transfer_error_invalid_request">The transfer service rejected this setup (%1$d).</string>
+    <string name="livetv_transfer_error_unavailable">The transfer service is temporarily unavailable. Try again later.</string>
+    <string name="livetv_transfer_error_network">Network error. Check your internet connection and try again.</string>
+    <string name="livetv_transfer_error_validation">Setup validation failed: %1$s</string>
+    <string name="livetv_transfer_error_revoke_failed">Could not revoke setup code right now. Try again.</string>
+
+    <!-- Import setup code dialog -->
+    <string name="livetv_transfer_import_title">Import setup code</string>
+    <string name="livetv_transfer_import_step1_subtitle">Enter the 14- or 16-character setup code shown on your other device.</string>
+    <string name="livetv_transfer_import_code_label">Setup code</string>
+    <string name="livetv_transfer_import_code_hint">XXXX-XXXXX-XXXXX</string>
+    <string name="livetv_transfer_import_code_help">Hyphens and letter case are normalized automatically.</string>
+    <string name="livetv_transfer_import_lookup">Look up setup</string>
+    <string name="livetv_transfer_import_looking_up">Fetching and decrypting setup…</string>
+
+    <!-- Import errors -->
+    <string name="livetv_transfer_import_error_invalid_code">Enter a valid 14- or 16-character setup code.</string>
+    <string name="livetv_transfer_import_error_not_found">Setup code not found, expired, or already used.</string>
+    <string name="livetv_transfer_import_error_crypto">Could not decrypt setup. Check the code and try again.</string>
+
+    <!-- Import Step 2: Preview & Consent -->
+    <string name="livetv_transfer_preview_title">Review setup</string>
+    <string name="livetv_transfer_preview_subtitle">Choose which parts of this setup to apply to this device.</string>
+    <string name="livetv_transfer_preview_warnings_title">Security &amp; compatibility notices</string>
+    <string name="livetv_transfer_preview_server_section">Silo server</string>
+    <string name="livetv_transfer_preview_server_origin_label">Server origin</string>
+    <string name="livetv_transfer_preview_server_name">Display name: %1$s</string>
+    <string name="livetv_transfer_preview_server_existing">Current active server (%1$s) will be kept in your server list.</string>
+    <string name="livetv_transfer_preview_prefs_section">Live TV preferences</string>
+    <string name="livetv_transfer_preview_prefs_mode_gateway">Active mode: Silo gateway</string>
+    <string name="livetv_transfer_preview_prefs_mode_local">Active mode: Direct playlist</string>
+    <string name="livetv_transfer_preview_prefs_manual_gateway">Gateway override: %1$s</string>
+    <string name="livetv_transfer_preview_prefs_summary">Prefer LAN: %1$s · Buffer: %2$s · Hide scores: %3$s · Reminder lead: %4$d min</string>
+    <string name="livetv_transfer_bool_on">On</string>
+    <string name="livetv_transfer_bool_off">Off</string>
+    <string name="livetv_transfer_preview_sources_section">Direct Playlist (M3U) sources</string>
+    <string name="livetv_transfer_preview_source_duplicate">Already on this device — will be skipped</string>
+    <string name="livetv_transfer_preview_source_epg">Includes EPG guide URL</string>
+    <string name="livetv_transfer_preview_source_adult_preserved">Adult filter protection on this device will remain enabled</string>
+    <string name="livetv_transfer_preview_lawful_ack">I confirm I have lawful rights to access the selected playlists and only import sources from devices I trust.</string>
+    <string name="livetv_transfer_preview_merge_note">Existing servers and sources on this device are kept (additive merge). Existing Adult filter protection is preserved.</string>
+    <string name="livetv_transfer_preview_apply">Apply setup</string>
+    <string name="livetv_transfer_preview_applying">Applying setup…</string>
+    <string name="livetv_transfer_preview_use_another_code">Use a different code</string>
+    <string name="livetv_transfer_preview_nothing_in_code">This setup code did not contain any server, preferences, or sources.</string>
+
+    <!-- Import Step 3: Applied summary -->
+    <string name="livetv_transfer_applied_title">Setup applied</string>
+    <string name="livetv_transfer_applied_server">Saved Silo server: %1$s</string>
+    <string name="livetv_transfer_applied_prefs">Updated Live TV preferences.</string>
+    <plurals name="livetv_transfer_applied_sources">
+        <item quantity="one">Added %1$d playlist source (refreshing in background).</item>
+        <item quantity="other">Added %1$d playlist sources (refreshing in background).</item>
+    </plurals>
+    <plurals name="livetv_transfer_applied_duplicates">
+        <item quantity="one">Skipped %1$d duplicate source already on this device.</item>
+        <item quantity="other">Skipped %1$d duplicate sources already on this device.</item>
+    </plurals>
+    <plurals name="livetv_transfer_applied_adult_preserved">
+        <item quantity="one">Kept Adult filter protection enabled on %1$d imported source.</item>
+        <item quantity="other">Kept Adult filter protection enabled on %1$d imported sources.</item>
+    </plurals>
+</resources>
