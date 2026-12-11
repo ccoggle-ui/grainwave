@@ -29,12 +29,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,16 +65,49 @@ private const val EPG_DP_PER_MINUTE: Float = 3f
 private const val EPG_LABEL_WIDTH_FRACTION: Float = 0.18f
 private const val EPG_CELL_HORIZONTAL_PADDING_DP: Float = 2f
 private const val EPG_CELL_BORDER_DP: Float = 1f
+internal const val EPG_NOW_LINE_WIDTH_DP: Float = 2f
+internal const val EPG_NO_DATA_START_INSET_DP: Float = EPG_CELL_HORIZONTAL_PADDING_DP + 8f
+internal const val EPG_NO_DATA_TRAILING_MARGIN_DP: Float = 12f
+internal const val EPG_NO_DATA_DEFAULT_CLEARANCE_DP: Float = 84f
 
 private val EPG_HEADER_HEIGHT: Dp = 32.dp
 private val EPG_ROW_HEIGHT: Dp = 64.dp
-private val EPG_NOW_LINE_WIDTH: Dp = 2.dp
+private val EPG_NOW_LINE_WIDTH: Dp = EPG_NOW_LINE_WIDTH_DP.dp
 
 /** Horizontal placement of one programme in the lane, in dp from the window start. */
 internal data class EpgSpan(
     val xDp: Float,
     val widthDp: Float,
 )
+
+/**
+ * Effective x offset (in dp) for the vertical Now indicator across programme cells.
+ * When [avoidBorderOverlap] is enabled (wide tablet layouts), nudges past a cell's left
+ * border so the bright indicator does not double up with the border stroke.
+ */
+internal fun effectiveNowLineOffsetDp(
+    rawNowXDp: Float,
+    spans: List<EpgSpan>,
+    avoidBorderOverlap: Boolean,
+): Float {
+    if (!avoidBorderOverlap) return rawNowXDp
+    val borderOffset = EPG_CELL_HORIZONTAL_PADDING_DP + EPG_CELL_BORDER_DP
+    val overlapping = spans.firstOrNull { span ->
+        rawNowXDp > span.xDp && rawNowXDp < span.xDp + borderOffset
+    }
+    return if (overlapping != null) overlapping.xDp + borderOffset else rawNowXDp
+}
+
+/**
+ * Returns true when the vertical Now indicator at [nowXDp] falls inside the leading `"No data"`
+ * label and horizontal clearance band (`0f until labelEndDp`) on an empty EPG row, so the line
+ * does not strike behind or crowd the label.
+ */
+internal fun shouldHideNowLineOverEmptyLabel(
+    nowXDp: Float,
+    labelEndDp: Float = EPG_NO_DATA_DEFAULT_CLEARANCE_DP,
+    nowLineWidthDp: Float = EPG_NOW_LINE_WIDTH_DP,
+): Boolean = nowXDp + nowLineWidthDp > 0f && nowXDp < labelEndDp
 
 /**
  * The part of [programme] inside the window `[windowStartMs, windowEndMs)` as a lane span, or null
@@ -222,6 +260,12 @@ private fun EpgRow(
         epgCellSpan(programme, windowStartMs, windowEndMs, dpPerMinute)?.let { span -> programme to span }
     }
     val cellShape = RoundedCornerShape(8.dp)
+    val density = LocalDensity.current
+    var noDataBadgeEndDp by remember { mutableFloatStateOf(0f) }
+    val emptyLabelClearanceEndDp = maxOf(
+        EPG_NO_DATA_DEFAULT_CLEARANCE_DP,
+        noDataBadgeEndDp + EPG_NO_DATA_TRAILING_MARGIN_DP,
+    )
 
     Row(
         modifier = Modifier
@@ -292,26 +336,24 @@ private fun EpgRow(
                 }
                 if (nowUtcMs in windowStartMs until windowEndMs) {
                     val rawNowX = (nowUtcMs - windowStartMs).toFloat() / MINUTE_MS * dpPerMinute
-                    val nowX = if (avoidBorderOverlap) {
-                        val borderOffset = EPG_CELL_HORIZONTAL_PADDING_DP + EPG_CELL_BORDER_DP
-                        val overlappingCell = cells.firstOrNull { (_, span) ->
-                            rawNowX > span.xDp && rawNowX < span.xDp + borderOffset
-                        }
-                        if (overlappingCell != null) {
-                            overlappingCell.second.xDp + borderOffset
-                        } else {
-                            rawNowX
-                        }
-                    } else {
-                        rawNowX
-                    }
-                    Box(
-                        modifier = Modifier
-                            .offset(x = nowX.dp)
-                            .width(EPG_NOW_LINE_WIDTH)
-                            .fillMaxHeight()
-                            .background(LiveTvPhoneColors.Paper),
+                    val nowX = effectiveNowLineOffsetDp(
+                        rawNowXDp = rawNowX,
+                        spans = cells.map { it.second },
+                        avoidBorderOverlap = avoidBorderOverlap,
                     )
+                    val hideOverEmptyLabel = cells.isEmpty() && shouldHideNowLineOverEmptyLabel(
+                        nowXDp = nowX,
+                        labelEndDp = emptyLabelClearanceEndDp,
+                    )
+                    if (!hideOverEmptyLabel) {
+                        Box(
+                            modifier = Modifier
+                                .offset(x = nowX.dp)
+                                .width(EPG_NOW_LINE_WIDTH)
+                                .fillMaxHeight()
+                                .background(LiveTvPhoneColors.Paper),
+                        )
+                    }
                 }
                 if (cells.isEmpty()) {
                     Box(
@@ -326,8 +368,12 @@ private fun EpgRow(
                             style = LiveTvPhoneText.Caption,
                             color = LiveTvPhoneColors.SecondaryText,
                             modifier = Modifier
-                                .background(LiveTvPhoneColors.GroupedCell)
-                                .padding(horizontal = 2.dp),
+                                .background(LiveTvPhoneColors.GroupedCell, RoundedCornerShape(4.dp))
+                                .onSizeChanged { size ->
+                                    noDataBadgeEndDp = EPG_NO_DATA_START_INSET_DP +
+                                        with(density) { size.width.toDp().value }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 2.dp),
                         )
                     }
                 }

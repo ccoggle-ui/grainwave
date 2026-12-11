@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -23,16 +24,23 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -131,6 +139,56 @@ internal fun ReportFirstVisibleRow(
     }
 }
 
+/**
+ * Square channel logo tile with letterboxed [ContentScale.Fit] rendering on a subtle
+ * [LiveTvPhoneColors.GroupedCell] surface, showing [Icons.Outlined.LiveTv] while loading or
+ * when [logoUrl] is absent or fails to load.
+ */
+@Composable
+internal fun ChannelLogoTile(
+    logoUrl: String?,
+    modifier: Modifier = Modifier,
+) {
+    val normalizedUrl = logoUrl?.trim()?.takeIf { it.isNotEmpty() }
+    var logoLoaded by remember(normalizedUrl) { mutableStateOf(false) }
+    var logoFailed by remember(normalizedUrl) { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(LiveTvPhoneColors.GroupedCell)
+            .padding(4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (normalizedUrl == null || logoFailed || !logoLoaded) {
+            Icon(
+                imageVector = Icons.Outlined.LiveTv,
+                contentDescription = null,
+                tint = LiveTvPhoneColors.SecondaryText,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        if (normalizedUrl != null && !logoFailed) {
+            AsyncImage(
+                model = normalizedUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                onLoading = { logoLoaded = false },
+                onSuccess = {
+                    logoLoaded = true
+                    logoFailed = false
+                },
+                onError = {
+                    logoLoaded = false
+                    logoFailed = true
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
 @Composable
 private fun ChannelRow(
     channel: LiveChannelEntity,
@@ -158,20 +216,7 @@ private fun ChannelRow(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(LiveTvPhoneColors.GroupedCell)
-                .padding(4.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            AsyncImage(
-                model = channel.logoUrl,
-                contentDescription = null,
-                modifier = Modifier.size(40.dp),
-            )
-        }
+        ChannelLogoTile(logoUrl = channel.logoUrl)
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(

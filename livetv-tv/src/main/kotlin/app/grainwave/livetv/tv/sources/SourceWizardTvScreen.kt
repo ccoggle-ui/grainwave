@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -1236,8 +1237,9 @@ internal fun TvWizardGroupsStep(
             }
 
             Text(
-                text = stringResource(
-                    R.string.livetv_tv_source_groups_selected_count,
+                text = pluralStringResource(
+                    R.plurals.livetv_tv_source_groups_selected_count,
+                    draft.availableGroups.size,
                     draft.selectedGroups.size,
                     draft.availableGroups.size,
                 ),

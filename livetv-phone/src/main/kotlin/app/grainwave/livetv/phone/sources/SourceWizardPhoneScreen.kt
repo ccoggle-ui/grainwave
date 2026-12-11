@@ -36,9 +36,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.ClearAll
-import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Label
@@ -901,7 +901,7 @@ private fun GroupsContent(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LiveTvControlPill(
                     label = stringResource(R.string.livetv_source_groups_select_all),
-                    icon = Icons.Outlined.DoneAll,
+                    icon = Icons.Outlined.CheckBox,
                     onClick = onSelectAll,
                 )
                 LiveTvControlPill(
