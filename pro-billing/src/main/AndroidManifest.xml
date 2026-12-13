@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GRAINWAVE-SEAM: the BILLING permission is contributed by the Play Billing
+     Library's own manifest merge; do not declare it here (and never in foss). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

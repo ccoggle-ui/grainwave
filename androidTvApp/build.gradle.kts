@@ -148,6 +148,21 @@ kotlin {
             implementation(project(":livetv-tv"))
         }
 
+        // GRAINWAVE-SEAM: `store` flavor source sets. KMP creates the
+        // androidPlay/androidFoss (and per-variant androidPlayDebug, ...)
+        // source sets lazily from the AGP variants declared below, so they are
+        // configured with deferred `named(...)` calls rather than eager
+        // accessors. The flavor code lives in the conventional AGP dirs
+        // src/play/kotlin and src/foss/kotlin; registering those dirs here
+        // makes compilation explicit. Only `play` sees :pro-billing.
+        // :pro-billing comes from the AGP `playImplementation` configuration.
+        configureEach {
+            when (name) {
+                "androidPlay", "androidPlayDebug", "androidPlayRelease" -> kotlin.srcDir("src/play/kotlin")
+                "androidFoss", "androidFossDebug", "androidFossRelease" -> kotlin.srcDir("src/foss/kotlin")
+            }
+        }
+
         // JUnit 4 behavior tests plus a small Robolectric Compose harness for
         // focus and accessibility semantics that cannot be verified from
         // source text.
@@ -201,6 +216,23 @@ android {
         // override without rebuilding the shared module. See androidApp's
         // build.gradle.kts for rationale.
         buildConfigField("boolean", "FFMPEG_AUDIO_ENABLED", "true")
+    }
+    // GRAINWAVE-SEAM: `store` flavor split. `play` is the Google Play build
+    // (Play Billing via :pro-billing); `foss` is the GitHub/sideload build
+    // with no billing dependency and Pro unlocked. Both flavors keep the
+    // same applicationId from defaultConfig above, so they install over
+    // each other under the one Play listing. Signing configs and the ABI
+    // splits below are shared by both flavors unchanged.
+    flavorDimensions += "store"
+    productFlavors {
+        create("play") {
+            dimension = "store"
+            buildConfigField("boolean", "PRO_BILLING", "true")
+        }
+        create("foss") {
+            dimension = "store"
+            buildConfigField("boolean", "PRO_BILLING", "false")
+        }
     }
     // Lists the shipped languages in the system per-app language screen
     // (Settings → Apps → Silo → Language). Reads res/resources.properties.
@@ -349,6 +381,10 @@ androidComponents {
 
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
+    // GRAINWAVE-SEAM: Play Billing backs Pro in the `play` flavor only. The
+    // `foss` flavor must never gain this dependency (no billing anywhere on
+    // its classpath; the BILLING permission comes from the library manifest).
+    "playImplementation"(project(":pro-billing"))
     debugImplementation(libs.compose.ui.test.manifest)
     // The generated Baseline Profile artifact (see :baselineprofile-tv).
     baselineProfile(project(":baselineprofile-tv"))

@@ -10,6 +10,7 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import org.siloserver.silo.android.di.androidModule
+import org.siloserver.silo.android.pro.proStoreModule
 import org.siloserver.silo.android.downloads.AppWorkerFactory
 import org.siloserver.silo.android.notifications.NotificationsForegroundStarter
 import org.siloserver.silo.android.push.AndroidPushRegistrationStarter
@@ -47,7 +48,8 @@ class SiloApplication : Application(), Configuration.Provider, SingletonImageLoa
         val koinApp = startKoin {
             androidContext(this@SiloApplication)
             // GRAINWAVE-SEAM: register the Live TV module; the rest of this list stays upstream.
-            modules(sharedModules() + playerModule + playerInfraModule + marqueeModule + watchPartyModule + androidModule + diagnosticsModule + app.grainwave.livetv.di.liveTvCoreModule)
+            // GRAINWAVE-SEAM: proStoreModule is flavor-specific (play: Play Billing, foss: unlocked).
+            modules(sharedModules() + playerModule + playerInfraModule + marqueeModule + watchPartyModule + androidModule + diagnosticsModule + app.grainwave.livetv.di.liveTvCoreModule + proStoreModule)
         }
         DiagnosticsStartup.startCoordinator { koinApp.koin.get<DiagnosticsCoordinator>() }
         // Account-scoped preferences and local state: adopt pre-account values
