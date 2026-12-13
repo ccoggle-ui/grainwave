@@ -21,6 +21,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -48,6 +49,7 @@ import org.siloserver.silo.cast.SiloCastHandoffChallenge
 import org.siloserver.silo.cast.SiloCastHandoffOffer
 import org.siloserver.silo.cast.SiloCastHandoffReady
 import org.siloserver.silo.cast.SiloCastLaunchRequest
+import org.siloserver.silo.cast.SiloCastLiveLaunchRequest
 import org.siloserver.silo.cast.SiloCastMessage
 import org.siloserver.silo.cast.SiloCastNowPlayingSummary
 import org.siloserver.silo.cast.SiloCastPeerRole
@@ -119,6 +121,20 @@ data class SiloCastPendingLaunch(
 
 /** Haptic moments of a Play sent to a TV, mirroring silo-apple's remote. */
 enum class SiloCastLaunchFeedback { Sent, Started, Failed }
+
+internal object SiloCastLiveLaunchPolicy {
+    const val LIVE_CONTENT_ID_PREFIX = "livetv:"
+
+    fun contentId(channelId: Int): String = "$LIVE_CONTENT_ID_PREFIX$channelId"
+
+    /** Live TV casting is TLS-PSK only; Rokus cannot be launched or tuned from a phone. */
+    fun acceptsTarget(target: SiloCastTarget): Boolean =
+        target.transport == SiloCastTransport.TlsPsk && !target.isRoku
+
+    /** Only peers speaking v2 and advertising [SiloCastFeature.LiveChannel] understand `live_launch`. */
+    fun canSendLiveLaunch(negotiatedVersion: Int, peerFeatures: Set<String>): Boolean =
+        negotiatedVersion == SiloCastProtocol.version && SiloCastFeature.LiveChannel in peerFeatures
+}
 
 /**
  * Phone-side SiloCast controller. Wire-compatible with silo-apple's
@@ -378,7 +394,7 @@ class SiloCastController(
                     // Again AFTER ensureConnected: its teardown of a previous
                     // session clears the launch set at the tap.
                     _state.update { if (isCurrentLaunch(self)) it.copy(launch = pending) else it }
-                    prepareRemoteIdentity(target, request, title, replaceConsent)
+                    prepareRemoteIdentity(target, request.serverId, title, replaceConsent)
                     // Read before sending: the TV's state for the new title can
                     // arrive before the update below, and must not be taken
                     // for the title being replaced.
@@ -475,12 +491,176 @@ class SiloCastController(
         job.start()
     }
 
+    /**
+     * Tunes a Live TV channel on [target] over the Silo-to-Silo cast channel.
+     *
+     * Refuses (returns false) for a Roku/non-TLS-PSK target or any target whose
+     * `hello` did not advertise [SiloCastFeature.LiveChannel]. Reuses the same
+     * connection, handoff, and serialized send path as [launchOnTarget].
+     */
+    suspend fun launchLiveChannel(
+        target: SiloCastTarget,
+        channelId: Int,
+        channelName: String?,
+    ): Boolean {
+        if (!SiloCastLiveLaunchPolicy.acceptsTarget(target)) return false
+        val activeServer = serverRegistry.activeEntry.value
+        if (activeServer == null) {
+            _state.update { it.copy(error = SiloCastText.Res(CommonR.string.cast_remote_error_chooseServer)) }
+            return false
+        }
+        val serverId = activeServer.id
+        val pending = SiloCastPendingLaunch(contentId = SiloCastLiveLaunchPolicy.contentId(channelId))
+        val disconnectsAtTap = disconnectCount()
+        val deferred = scope.async(start = CoroutineStart.LAZY) {
+            val self = currentCoroutineContext()[Job] ?: return@async false
+            val title = CompletableDeferred(channelName?.trim()?.takeIf { it.isNotEmpty() })
+            var sentPending: SiloCastPendingLaunch? = null
+            try {
+                val sent = launchMutex.withLock {
+                    val wasAlreadyConnected =
+                        _state.value.connectedTarget?.deviceId == target.deviceId && session?.isConnected == true
+                    ensureConnected(
+                        target = target,
+                        allowCrossServer = true,
+                        disconnectsAtStart = disconnectsAtTap,
+                        rememberOnConnect = false,
+                    )
+                    val version = awaitNegotiatedVersion()
+                    if (!SiloCastLiveLaunchPolicy.canSendLiveLaunch(version, tvFeatures)) {
+                        if (!wasAlreadyConnected) {
+                            suppressReconnect = true
+                            runCatching { send(SiloCastMessage.Close()) }
+                            closeConnection()
+                        }
+                        return@withLock false
+                    }
+                    markEngaged()
+                    _state.update { if (isCurrentLaunch(self)) it.copy(launch = pending) else it }
+                    _launchFeedback.tryEmit(SiloCastLaunchFeedback.Sent)
+                    prepareRemoteIdentity(
+                        target = target,
+                        serverId = serverId,
+                        title = title,
+                        replaceConsent = null,
+                    )
+                    val replacing = _state.value.playbackState?.contentId
+                    send(
+                        SiloCastMessage.LiveLaunch(
+                            SiloCastLiveLaunchRequest(
+                                serverId = serverId,
+                                channelId = channelId,
+                                channelName = channelName,
+                            ),
+                        ),
+                    )
+                    val marked = pending.copy(isSent = true, replacingContentId = replacing)
+                    sentPending = marked
+                    _state.update {
+                        if (isCurrentLaunch(self) && it.launch == pending) {
+                            it.copy(launch = marked)
+                        } else {
+                            it
+                        }
+                    }
+                    rememberTarget(
+                        disconnectsAtTap,
+                        SiloCastPersistedTarget(
+                            deviceId = target.deviceId,
+                            name = target.name,
+                            serverId = serverId,
+                            isRoku = false,
+                        ),
+                    )
+                    true
+                }
+                if (sent) {
+                    val tracked = sentPending
+                    if (tracked != null) {
+                        scope.launch {
+                            val ended = withTimeoutOrNull(LAUNCH_START_TIMEOUT_MS) {
+                                _state.first { it.launch !== tracked }
+                            }
+                            if (ended == null) {
+                                failLaunchIfMatching(
+                                    tracked,
+                                    SiloCastText.Res(CommonR.string.cast_remote_error_didNotStart),
+                                )
+                            }
+                        }
+                    }
+                } else if (isCurrentLaunch(self)) {
+                    _state.update { it.copy(isConnecting = false, connectingDeviceId = null, launch = null) }
+                }
+                sent
+            } catch (error: CancellationException) {
+                if (isCurrentLaunch(self)) {
+                    _state.update { it.copy(isConnecting = false, connectingDeviceId = null, launch = null) }
+                }
+                throw error
+            } catch (error: SiloCastHandoffRefusal) {
+                if (isCurrentLaunch(self)) {
+                    _state.update {
+                        it.copy(isConnecting = false, connectingDeviceId = null, launch = null, error = error.text)
+                    }
+                    _launchFeedback.tryEmit(SiloCastLaunchFeedback.Failed)
+                }
+                false
+            } catch (error: Throwable) {
+                if (isCurrentLaunch(self)) {
+                    _state.update {
+                        it.copy(
+                            isConnecting = false,
+                            connectingDeviceId = null,
+                            launch = null,
+                            error = error.castText(CommonR.string.cast_remote_error_unableToCast),
+                        )
+                    }
+                    _launchFeedback.tryEmit(SiloCastLaunchFeedback.Failed)
+                }
+                false
+            } finally {
+                synchronized(launchJobLock) {
+                    if (launchJob === self) launchJob = null
+                }
+            }
+        }
+        val previous = synchronized(launchJobLock) {
+            val old = launchJob
+            launchJob = deferred
+            old
+        }
+        _state.update { it.copy(pendingReplace = null, error = null) }
+        previous?.cancel(CancellationException("Superseded by a newer remote launch."))
+        deferred.start()
+        return try {
+            deferred.await()
+        } catch (e: CancellationException) {
+            if (!currentCoroutineContext().isActive) {
+                deferred.cancel(e)
+                throw e
+            }
+            false
+        }
+    }
+
     /** Ends the pending launch as failed; the haptic fires only if one was pending. */
     private fun failLaunch(message: SiloCastText?) {
         var failed = false
         _state.update {
             failed = it.launch != null
             it.copy(launch = null, error = message ?: it.error)
+        }
+        if (failed) _launchFeedback.tryEmit(SiloCastLaunchFeedback.Failed)
+    }
+
+    /** Ends [expected] as failed only if it is still the pending launch. */
+    private fun failLaunchIfMatching(expected: SiloCastPendingLaunch, message: SiloCastText) {
+        var failed = false
+        _state.update {
+            if (it.launch !== expected) return@update it
+            failed = true
+            it.copy(launch = null, error = message)
         }
         if (failed) _launchFeedback.tryEmit(SiloCastLaunchFeedback.Failed)
     }
@@ -901,6 +1081,7 @@ class SiloCastController(
         // Read when the request is made, not once it holds the lock: a
         // disconnect can come while it waits behind another attempt.
         disconnectsAtStart: Int = disconnectCount(),
+        rememberOnConnect: Boolean = true,
     ) = connectionMutex.withLock {
         // An uncontended lock does not notice a cancelled caller, which must
         // not mark a connection as starting.
@@ -928,7 +1109,7 @@ class SiloCastController(
             )
         }
         openSessionLocked(target, passive)
-        if (targetsActiveServer) {
+        if (targetsActiveServer && rememberOnConnect) {
             // Saved under the active server's key: a TV matched by deployment
             // identity advertises another address's key, which auto-resume
             // would no longer recognise as this server.
@@ -1047,18 +1228,23 @@ class SiloCastController(
         )
     }
 
+    private suspend fun awaitNegotiatedVersion(): Int =
+        awaitHandoffStep(VERSION_TIMEOUT_MS, CommonR.string.cast_remote_error_noResponse) {
+            negotiatedVersion.await()
+        }
+
     private suspend fun prepareRemoteIdentity(
         target: SiloCastTarget,
-        request: SiloCastLaunchRequest,
+        serverId: String,
         title: Deferred<String?>,
         replaceConsent: SiloCastReplaceConsent?,
     ) {
-        val version = awaitHandoffStep(VERSION_TIMEOUT_MS, CommonR.string.cast_remote_error_noResponse) { negotiatedVersion.await() }
+        val version = awaitNegotiatedVersion()
         if (version != SiloCastProtocol.version) throw SiloCastFailure(CommonR.string.cast_remote_error_updateBoth)
 
         val server = serverRegistry.activeEntry.value
             ?: throw SiloCastFailure(CommonR.string.cast_remote_error_chooseServer)
-        if (server.id != request.serverId) throw SiloCastFailure(CommonR.string.cast_remote_error_serverChanged)
+        if (server.id != serverId) throw SiloCastFailure(CommonR.string.cast_remote_error_serverChanged)
         val profileId = tokenManager.getProfileId()?.takeIf { it.isNotBlank() }
             ?: throw SiloCastFailure(CommonR.string.cast_remote_error_chooseProfile)
         val scope = tokenManager.snapshotCurrentScope()

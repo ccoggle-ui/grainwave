@@ -41,6 +41,7 @@ import org.siloserver.silo.cast.SiloCastHandoffCancelReason
 import org.siloserver.silo.cast.SiloCastHandoffOffer
 import org.siloserver.silo.cast.SiloCastHandoffReady
 import org.siloserver.silo.cast.SiloCastLaunchRequest
+import org.siloserver.silo.cast.SiloCastLiveLaunchRequest
 import org.siloserver.silo.cast.SiloCastMessage
 import org.siloserver.silo.cast.SiloCastNowPlayingSummary
 import org.siloserver.silo.cast.SiloCastPeerRole
@@ -166,6 +167,8 @@ class TvSiloCastReceiver(
     private val volumeTracker = SiloCastVolumeTracker()
     private val launchRequestChannel = Channel<Launch>(capacity = 1)
     val launchRequests: Flow<Launch> = launchRequestChannel.receiveAsFlow()
+    private val liveLaunchRequestChannel = Channel<LiveLaunch>(capacity = 1)
+    val liveLaunchRequests: Flow<LiveLaunch> = liveLaunchRequestChannel.receiveAsFlow()
     // The admitted launch on its way to the player, until its player registers
     // or the launch expires. Non-null holds off other launches and handoffs;
     // cleanup clears it only for its own launch.
@@ -313,6 +316,7 @@ class TvSiloCastReceiver(
         // A launch navigation has not taken yet belongs to the session being
         // torn down; it must not open when the TV app comes back.
         launchRequestChannel.tryReceive()
+        liveLaunchRequestChannel.tryReceive()
         identityEndJob = null
         // Close the sessions directly (not via a goodbye launched on `scope` —
         // the scope we cancel a line later, which would kill the goodbye before
@@ -670,6 +674,7 @@ class TvSiloCastReceiver(
                     ?.let { scheduleIdentityEnd(it.generationId, IDENTITY_IDLE_MS) }
             }
             is SiloCastMessage.Launch -> handleLaunch(session, message.launch)
+            is SiloCastMessage.LiveLaunch -> handleLiveLaunch(session, message.liveLaunch)
             is SiloCastMessage.Control -> {
                 if (!requireAuthorized(session)) return true
                 if (!session.commandBudget.allow(nowMs())) {
@@ -1016,65 +1021,97 @@ class TvSiloCastReceiver(
     }
 
     private suspend fun handleLaunch(session: ControllerSession, launch: SiloCastLaunchRequest) {
+        admitAndDispatchLaunch(
+            session = session,
+            serverId = launch.serverId,
+            enqueue = { launchOwner, _ -> launchRequestChannel.trySend(Launch(launch, launchOwner)).isSuccess },
+        )
+    }
+
+    private suspend fun handleLiveLaunch(session: ControllerSession, launch: SiloCastLiveLaunchRequest) {
+        admitAndDispatchLaunch(
+            session = session,
+            serverId = launch.serverId,
+            enqueue = { launchOwner, usedBorrowedIdentity ->
+                liveLaunchRequestChannel.trySend(
+                    LiveLaunch(
+                        request = launch,
+                        id = launchOwner,
+                        usedBorrowedIdentity = usedBorrowedIdentity,
+                    ),
+                ).isSuccess
+            },
+        )
+    }
+
+    /**
+     * Admission rules shared by VOD `launch` and Live TV `live_launch`:
+     * authorized controller, Watch Party refusal, settled identity, server
+     * match, and single-flight slot with expiry.
+     */
+    private suspend fun admitAndDispatchLaunch(
+        session: ControllerSession,
+        serverId: String,
+        enqueue: (launchOwner: String, usedBorrowedIdentity: Boolean) -> Boolean,
+    ) {
         if (!requireAuthorized(session)) return
-        // A Watch Party player is never silently replaced by a cast.
-        activePlayer?.adapter?.launchRefusal?.invoke()?.let { refusal ->
-            session.send(SiloCastMessage.Error(SiloCastError(code = "watch_party_active", message = refusal)))
-            return
-        }
-        // In a party lobby no party player is registered yet, but a solo
-        // launch would still take the shared player from the room.
-        if (inWatchParty()) {
-            session.send(
-                SiloCastMessage.Error(
-                    SiloCastError(code = "watch_party_active", message = "Leave the Watch Party on the TV first."),
-                ),
-            )
+        // A Watch Party player or lobby is never silently replaced by a cast.
+        val playerRefusal = activePlayer?.adapter?.launchRefusal?.invoke()
+        val watchPartyActive = inWatchParty()
+        if (playerRefusal != null || watchPartyActive) {
+            val refusal = TvSiloCastReceiverPolicy.launchPreAdmissionError(
+                activePlayerLaunchRefusal = playerRefusal,
+                inWatchParty = watchPartyActive,
+                hasSettledIdentity = true,
+                serversMatch = true,
+            )!!
+            session.send(SiloCastMessage.Error(SiloCastError(code = refusal.code, message = refusal.message)))
             return
         }
         // A sign-in, profile or borrowed-identity change after this makes the
         // launch stale (see confirmLaunch).
         val identity = settledLaunchIdentity(session)?.takeIf { it.onOwnIdentity || it.borrowed != null }
-        if (identity == null) {
-            session.send(
-                SiloCastMessage.Error(
-                    SiloCastError(code = "handoff_required", message = "Prepare the phone profile before playing."),
-                ),
-            )
-            return
-        }
-        val onOwnIdentity = identity.onOwnIdentity
-        val borrowed = identity.borrowed
         // The launch names the phone's registry key; the identity learned from
         // its hello lets a same-deployment phone on another address launch.
         val launchIdentity = session.controllerServerIdentity
-            ?.takeIf { AndroidServerRegistry.serverIdsMatch(launch.serverId, session.controllerServerId) }
-        if (!AndroidServerRegistry.serversMatch(launch.serverId, launchIdentity, identity.serverId, identity.serverIdentity)) {
-            session.send(
-                SiloCastMessage.Error(
-                    SiloCastError(code = "server_mismatch", message = "This TV is connected to a different Silo server."),
-                ),
-            )
+            ?.takeIf { AndroidServerRegistry.serverIdsMatch(serverId, session.controllerServerId) }
+        val serversMatch = identity != null && AndroidServerRegistry.serversMatch(
+            serverId,
+            launchIdentity,
+            identity.serverId,
+            identity.serverIdentity,
+        )
+        TvSiloCastReceiverPolicy.launchPreAdmissionError(
+            activePlayerLaunchRefusal = null,
+            inWatchParty = false,
+            hasSettledIdentity = identity != null,
+            serversMatch = serversMatch,
+        )?.let { refusal ->
+            session.send(SiloCastMessage.Error(SiloCastError(code = refusal.code, message = refusal.message)))
             return
         }
-        val generation = if (onOwnIdentity) null else borrowed?.generationId
+        val settled = checkNotNull(identity)
+        val generation = if (settled.onOwnIdentity) null else settled.borrowed?.generationId
         val launchOwner = UUID.randomUUID().toString()
-        val admitted = AdmittedLaunch(launchOwner, generation, identity.revision)
+        val admitted = AdmittedLaunch(
+            id = launchOwner,
+            generation = generation,
+            identityRevision = settled.revision,
+            controllerId = session.id,
+        )
         val refusal = synchronized(this) {
-            when {
-                // The controller left while this was in flight.
-                controllers[session.id] !== session -> return
-                pendingLaunch != null -> SiloCastError(code = "launch_pending", message = LAUNCH_PENDING_MESSAGE)
-                // The identity changed since the checks above, or its hand-back
-                // has committed.
-                !isAdmittedIdentityCurrentLocked(admitted) -> SiloCastError(
-                    code = "handoff_required",
-                    message = "Prepare the phone profile before playing.",
-                )
-                else -> {
-                    pendingLaunch = admitted
-                    null
-                }
+            // The controller left while this was in flight.
+            if (controllers[session.id] !== session) return
+            val slotError = TvSiloCastReceiverPolicy.launchSlotError(
+                hasPendingLaunch = pendingLaunch != null,
+                admittedIdentityCurrent = isAdmittedIdentityCurrentLocked(admitted),
+                launchPendingMessage = LAUNCH_PENDING_MESSAGE,
+            )
+            if (slotError == null) {
+                pendingLaunch = admitted
+                null
+            } else {
+                SiloCastError(code = slotError.code, message = slotError.message)
             }
         }
         if (refusal != null) {
@@ -1082,7 +1119,7 @@ class TvSiloCastReceiver(
             session.send(SiloCastMessage.Error(refusal))
             return
         }
-        if (!launchRequestChannel.trySend(Launch(launch, launchOwner)).isSuccess) {
+        if (!enqueue(launchOwner, generation != null)) {
             clearPendingLaunch(launchOwner)
             session.send(
                 SiloCastMessage.Error(
@@ -1102,6 +1139,25 @@ class TvSiloCastReceiver(
         // The TV is opening the player now; the preparing view is done.
         clearPreparing(session, refresh = false)
         _standbyState.value = null
+    }
+
+    /**
+     * Rejects an admitted pending launch (for example, Live TV not enabled or
+     * unknown channel), releasing the single-flight slot and replying with an
+     * `error` frame to the controller that sent it.
+     */
+    fun rejectLaunch(id: String, code: String, message: String) {
+        val session = synchronized(this) {
+            val pending = pendingLaunch?.takeIf { it.id == id } ?: return@synchronized null
+            pendingLaunch = null
+            refreshStandbyState()
+            controllers[pending.controllerId]
+        } ?: return
+        scope?.launch {
+            runCatching {
+                session.send(SiloCastMessage.Error(SiloCastError(code = code, message = message)))
+            }
+        }
     }
 
     /**
@@ -1505,7 +1561,10 @@ class TvSiloCastReceiver(
         synchronized(this) {
             if (pendingLaunch?.id == owner) {
                 pendingLaunch = null
-                if (dropQueued) launchRequestChannel.tryReceive()
+                if (dropQueued) {
+                    launchRequestChannel.tryReceive()
+                    liveLaunchRequestChannel.tryReceive()
+                }
                 // A launch whose player never opened: a waiting controller's
                 // standby comes back.
                 refreshStandbyState()
@@ -1672,11 +1731,16 @@ class TvSiloCastReceiver(
     private suspend fun currentState(): SiloCastPlaybackState =
         withContext(Dispatchers.Main.immediate) {
             val state = activePlayer?.stateProvider?.invoke()
+            val catalogContentId = state?.contentId?.takeUnless(TvLiveCastPolicy::isLiveContentId)
             // Follows the live content ID, so an autoplayed next episode drops
-            // the previous title's poster on its first tick.
-            nowPlayingMetadata.track(state?.contentId)
-            val metadata = nowPlayingMetadata.metadata(state?.contentId)
-            state?.copy(posterUrl = metadata?.posterUrl, overview = metadata?.overview) ?: idleState()
+            // the previous title's poster on its first tick. Live TV synthetic
+            // IDs skip the VOD catalog lookup.
+            nowPlayingMetadata.track(catalogContentId)
+            val metadata = nowPlayingMetadata.metadata(catalogContentId)
+            state?.copy(
+                posterUrl = metadata?.posterUrl ?: state.posterUrl,
+                overview = metadata?.overview ?: state.overview,
+            ) ?: idleState()
         }
 
     private fun idleState(): SiloCastPlaybackState = SiloCastPlaybackState(
@@ -1855,11 +1919,24 @@ class TvSiloCastReceiver(
     /** A phone's launch on its way to the player, with the [id] it was admitted under. */
     data class Launch(val request: SiloCastLaunchRequest, val id: String)
 
+    /** A phone's Live TV channel launch on its way to the live player, with the [id] it was admitted under. */
+    data class LiveLaunch(
+        val request: SiloCastLiveLaunchRequest,
+        val id: String,
+        val usedBorrowedIdentity: Boolean = false,
+    )
+
     /**
      * A launch as admitted: the phone's borrowed identity [generation] (null on
-     * the TV's own identity) and the receiver's [identityRevision] then.
+     * the TV's own identity), the receiver's [identityRevision] then, and the
+     * originating [controllerId] for async validation errors.
      */
-    private data class AdmittedLaunch(val id: String, val generation: String?, val identityRevision: Long)
+    private data class AdmittedLaunch(
+        val id: String,
+        val generation: String?,
+        val identityRevision: Long,
+        val controllerId: String,
+    )
 
     /** What a launch would play on: the TV's own profile or a [borrowed] one, as of [revision]. */
     private data class LaunchIdentity(

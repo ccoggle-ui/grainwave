@@ -162,4 +162,65 @@ class TvSiloCastReceiverPolicyTest {
         assertTrue(budget.allow(start + 50))
         assertFalse(budget.allow(start + 50))
     }
+
+    @Test
+    fun launchPreAdmissionChecksWatchPartyIdentityAndServerMatchInOrder() {
+        assertNull(
+            policy.launchPreAdmissionError(
+                activePlayerLaunchRefusal = null,
+                inWatchParty = false,
+                hasSettledIdentity = true,
+                serversMatch = true,
+            ),
+        )
+        assertEquals(
+            TvSiloCastReceiverPolicy.LaunchAdmissionError("watch_party_active", "Party running"),
+            policy.launchPreAdmissionError(
+                activePlayerLaunchRefusal = "Party running",
+                inWatchParty = true,
+                hasSettledIdentity = false,
+                serversMatch = false,
+            ),
+        )
+        assertEquals(
+            "watch_party_active",
+            policy.launchPreAdmissionError(
+                activePlayerLaunchRefusal = null,
+                inWatchParty = true,
+                hasSettledIdentity = false,
+                serversMatch = false,
+            )?.code,
+        )
+        assertEquals(
+            "handoff_required",
+            policy.launchPreAdmissionError(
+                activePlayerLaunchRefusal = null,
+                inWatchParty = false,
+                hasSettledIdentity = false,
+                serversMatch = false,
+            )?.code,
+        )
+        assertEquals(
+            "server_mismatch",
+            policy.launchPreAdmissionError(
+                activePlayerLaunchRefusal = null,
+                inWatchParty = false,
+                hasSettledIdentity = true,
+                serversMatch = false,
+            )?.code,
+        )
+    }
+
+    @Test
+    fun launchSlotChecksPendingLaunchBeforeStaleIdentity() {
+        assertNull(policy.launchSlotError(hasPendingLaunch = false, admittedIdentityCurrent = true))
+        assertEquals(
+            "launch_pending",
+            policy.launchSlotError(hasPendingLaunch = true, admittedIdentityCurrent = false)?.code,
+        )
+        assertEquals(
+            "handoff_required",
+            policy.launchSlotError(hasPendingLaunch = false, admittedIdentityCurrent = false)?.code,
+        )
+    }
 }

@@ -81,6 +81,13 @@ internal fun rememberLiveTvEntry(): LiveTvEntry {
 @Composable
 fun rememberLiveTvEnabled(): Boolean = rememberLiveTvEntry() != LiveTvEntry.Unavailable
 
+/** One pending channel tune request handed to the Live TV destination. */
+data class LiveTvLaunchRequest(
+    val channelId: Int,
+    val channelName: String? = null,
+    val castLaunchId: String? = null,
+)
+
 /**
  * Pending tune requests from `LiveTvLaunch`. MainTvActivity hands a link over before Compose
  * starts, and the shell picks it up whenever it next composes — including after sign-in, because
@@ -91,9 +98,9 @@ object LiveTvLaunch {
     var requestId: Long by mutableStateOf(0L)
         private set
 
-    /** The channel the pending link names, if any; null once [takeChannelId] read it. */
+    /** The pending tune request, if any; null once [takeRequest] or [takeChannelId] read it. */
     @Volatile
-    private var pendingChannelId: Int? = null
+    private var pendingRequest: LiveTvLaunchRequest? = null
 
     /**
      * Records [dataString] when it is a `grainwave://livetv/tune/{channelId}` link, and returns
@@ -102,13 +109,33 @@ object LiveTvLaunch {
      */
     fun offer(dataString: String?): Boolean {
         val channelId = liveTvTuneChannelId(dataString) ?: return false
-        pendingChannelId = channelId
+        return offerChannel(channelId = channelId)
+    }
+
+    /** Records a direct channel tune request (e.g. from SiloCast) and wakes [LiveTvLaunchEffect]. */
+    fun offerChannel(
+        channelId: Int,
+        channelName: String? = null,
+        castLaunchId: String? = null,
+    ): Boolean {
+        if (channelId == 0) return false
+        pendingRequest = LiveTvLaunchRequest(
+            channelId = channelId,
+            channelName = channelName,
+            castLaunchId = castLaunchId,
+        )
         requestId += 1
         return true
     }
 
+    /** True while an unconsumed tune request is waiting for the Live TV root. */
+    fun hasPending(): Boolean = pendingRequest != null
+
+    /** The pending tune request, cleared as it is read. */
+    fun takeRequest(): LiveTvLaunchRequest? = pendingRequest.also { pendingRequest = null }
+
     /** The channel id of the pending link, cleared as it is read. */
-    fun takeChannelId(): Int? = pendingChannelId.also { pendingChannelId = null }
+    fun takeChannelId(): Int? = takeRequest()?.channelId
 }
 
 /**
@@ -120,7 +147,7 @@ fun LiveTvLaunchEffect(onOpenLiveTv: () -> Unit) {
     var handledId by remember { mutableStateOf(0L) }
     val requestId = LiveTvLaunch.requestId
     LaunchedEffect(requestId) {
-        if (requestId > handledId) {
+        if (requestId > handledId && LiveTvLaunch.hasPending()) {
             handledId = requestId
             onOpenLiveTv()
         }

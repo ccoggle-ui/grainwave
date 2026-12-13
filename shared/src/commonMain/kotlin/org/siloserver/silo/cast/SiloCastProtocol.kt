@@ -53,7 +53,11 @@ object SiloCastFeature {
     /** The receiver cannot change playback speed (Roku); the remote hides the speed control. */
     const val NoPlaybackSpeed = "no_playback_speed"
 
-    val receiverFeatures: List<String> = listOf(MultiController, CloseReason, ResumeToken, ReplaceConfirmation, Presence)
+    /** The receiver accepts `live_launch` to tune a Live TV channel locally on the TV. */
+    const val LiveChannel = "live_channel"
+
+    val receiverFeatures: List<String> =
+        listOf(MultiController, CloseReason, ResumeToken, ReplaceConfirmation, Presence, LiveChannel)
     val phoneFeatures: List<String> = listOf(CloseReason, ResumeToken, ReplaceConfirmation)
 }
 

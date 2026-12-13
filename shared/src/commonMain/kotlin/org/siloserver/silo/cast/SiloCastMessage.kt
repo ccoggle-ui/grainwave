@@ -76,6 +76,14 @@ sealed class SiloCastMessage {
         @EncodeDefault(EncodeDefault.Mode.ALWAYS) override val v: Int = SiloCastProtocol.version,
     ) : SiloCastMessage()
 
+    /** Tunes a Live TV channel on the TV. Sent only to receivers that list [SiloCastFeature.LiveChannel]. */
+    @Serializable
+    @SerialName("live_launch")
+    data class LiveLaunch(
+        val liveLaunch: SiloCastLiveLaunchRequest,
+        @EncodeDefault(EncodeDefault.Mode.ALWAYS) override val v: Int = SiloCastProtocol.version,
+    ) : SiloCastMessage()
+
     @Serializable
     @SerialName("control")
     data class Control(
@@ -218,6 +226,13 @@ data class SiloCastPlaybackRequest(
 data class SiloCastLaunchRequest(
     val serverId: String,
     val playback: SiloCastPlaybackRequest,
+)
+
+@Serializable
+data class SiloCastLiveLaunchRequest(
+    val serverId: String,
+    val channelId: Int,
+    val channelName: String? = null,
 )
 
 @Serializable

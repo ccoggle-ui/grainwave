@@ -146,17 +146,32 @@ object LiveTvBackOwnership {
  * opens the fullscreen player on the channel it names.
  */
 @Composable
-fun LiveTvTvRoot(modifier: Modifier = Modifier, contentTopInset: Dp = 0.dp) {
+fun LiveTvTvRoot(
+    modifier: Modifier = Modifier,
+    contentTopInset: Dp = 0.dp,
+    castRegistrar: LiveTvCastPlayerRegistrar? = null,
+) {
     val availability = rememberLiveTvAvailability()
     val entry = rememberLiveTvEntry()
     if (entry == LiveTvEntry.GatewayGuide && availability is LiveTvAvailability.Enabled) {
         Box(modifier = modifier) {
-            LiveTvHome(modifier = Modifier, contentTopInset = contentTopInset, streamLimit = availability.me.streamLimit)
+            LiveTvHome(
+                modifier = Modifier,
+                contentTopInset = contentTopInset,
+                streamLimit = availability.me.streamLimit,
+                castRegistrar = castRegistrar,
+            )
             // One of two hosts (the other is the shell seam); the first composed one draws.
             LiveReminderBannerHost()
         }
     } else if (entry == LiveTvEntry.LocalGuide) {
-        LiveTvHome(modifier = modifier, contentTopInset = contentTopInset, streamLimit = 1, localActive = true)
+        LiveTvHome(
+            modifier = modifier,
+            contentTopInset = contentTopInset,
+            streamLimit = 1,
+            localActive = true,
+            castRegistrar = castRegistrar,
+        )
     } else {
         Box(
             modifier = modifier
@@ -214,7 +229,13 @@ fun LiveTvTvRoot(modifier: Modifier = Modifier, contentTopInset: Dp = 0.dp) {
  * Sports, Recordings and DVR are refused and the guide's record action is withheld.
  */
 @Composable
-private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int, localActive: Boolean = false) {
+private fun LiveTvHome(
+    modifier: Modifier,
+    contentTopInset: Dp,
+    streamLimit: Int,
+    localActive: Boolean = false,
+    castRegistrar: LiveTvCastPlayerRegistrar? = null,
+) {
     val viewModel: LiveTvTvViewModel = koinViewModel()
     val controller: LivePlayerController = koinInject()
     val channelRepository: ChannelRepository = koinInject()
@@ -254,10 +275,11 @@ private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int
     var reminderNotice by remember { mutableStateOf<Int?>(null) }
     // True after Back from the player, search or settings, so the guide takes focus back (see LiveTvGuideScreen).
     var returnedToGuide by remember { mutableStateOf(false) }
-    // A tune link (a reminder's Watch included) can arrive while Live TV is already showing, so the
-    // pending channel is re-read for each request, not once per composition.
+    // A tune link (a reminder's Watch or SiloCast included) can arrive while Live TV is already
+    // showing, so the pending request is re-read for each request, not once per composition.
     val launchRequestId = LiveTvLaunch.requestId
-    val launchChannelId = remember(launchRequestId) { LiveTvLaunch.takeChannelId() }
+    val launchRequest = remember(launchRequestId) { LiveTvLaunch.takeRequest() }
+    var activeCastLaunchId by remember { mutableStateOf<String?>(null) }
 
     // Every screen but the guide takes Back away from the shell, and so does the guide's order editor.
     // Fullscreen player and multi-view also hide the host top bar so it never leaks over video.
@@ -295,6 +317,9 @@ private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int
             playerReturnTo =
                 if (screen == LiveTvScreen.Sports || screen == LiveTvScreen.SportsGame) screen else LiveTvScreen.Guide
         }
+        if (next != LiveTvScreen.Player) {
+            activeCastLaunchId = null
+        }
         returnedToGuide = false
         screen = next
     }
@@ -303,11 +328,19 @@ private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int
         LiveChannel(id = channelId, name = viewModel.state.value.findChannel(channelId.toString())?.name.orEmpty())
 
     fun openPlayer(channel: LiveChannel) {
+        activeCastLaunchId = null
+        leave(LiveTvScreen.Player)
+        playback.enter(channel)
+    }
+
+    fun openCastPlayer(channel: LiveChannel, castLaunchId: String?) {
+        activeCastLaunchId = castLaunchId
         leave(LiveTvScreen.Player)
         playback.enter(channel)
     }
 
     fun showGuide() {
+        activeCastLaunchId = null
         playback.cancelPending()
         screen = LiveTvScreen.Guide
         returnedToGuide = true
@@ -453,8 +486,14 @@ private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int
         }
     }
 
-    LaunchedEffect(launchRequestId, launchChannelId) {
-        if (launchChannelId != null) openPlayer(LiveChannel(id = launchChannelId))
+    LaunchedEffect(launchRequestId, launchRequest) {
+        val req = launchRequest ?: return@LaunchedEffect
+        val resolvedName = req.channelName?.takeIf { it.isNotBlank() }
+            ?: viewModel.state.value.findChannel(req.channelId.toString())?.name.orEmpty()
+        openCastPlayer(
+            channel = LiveChannel(id = req.channelId, name = resolvedName),
+            castLaunchId = req.castLaunchId,
+        )
     }
 
     // Sports: the hub is one shared ViewModel for this Live TV visit; a game's detail ViewModel is built per game id.
@@ -584,6 +623,8 @@ private fun LiveTvHome(modifier: Modifier, contentTopInset: Dp, streamLimit: Int
                 onBack = if (recordingPlayback != null) ::closeRecording else ::closePlayer,
                 onAddToMultiView = if (recordingPlayback == null && multiViewLimits.isAvailable) ::openMultiView else null,
                 recording = recordingPlayback,
+                castRegistrar = castRegistrar,
+                castLaunchId = activeCastLaunchId,
             )
 
             LiveTvScreen.Search -> {

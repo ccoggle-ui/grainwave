@@ -342,6 +342,10 @@ fun TvMainShell(
         showAudiobooksTabResolved = true
     }
     val liveTvEnabled = app.grainwave.livetv.tv.rememberLiveTvEnabled() // GRAINWAVE-SEAM: live tv
+    val siloCastReceiver: org.siloserver.silo.tv.cast.TvSiloCastReceiver = koinInject()
+    val liveTvCastRegistrar = remember(siloCastReceiver) {
+        org.siloserver.silo.tv.cast.TvLiveCastPolicy.createPlayerRegistrar(siloCastReceiver)
+    }
     val visibleRoots = remember(libraries, showAudiobooksTab, liveTvEnabled) {
         visibleTvRoots(libraries, showAudiobooks = showAudiobooksTab, liveTvEnabled = liveTvEnabled)
     }
@@ -1394,7 +1398,12 @@ fun TvMainShell(
                     )
                 }
                 // GRAINWAVE-SEAM: live tv
-                shellComposable(TvMainRoute.LiveTv.route) { app.grainwave.livetv.tv.LiveTvTvRoot(contentTopInset = TvTopMenuLayout.contentTopInset) } // GRAINWAVE-SEAM: live tv content starts under the top bar
+                shellComposable(TvMainRoute.LiveTv.route) {
+                    app.grainwave.livetv.tv.LiveTvTvRoot(
+                        contentTopInset = TvTopMenuLayout.contentTopInset,
+                        castRegistrar = liveTvCastRegistrar,
+                    )
+                } // GRAINWAVE-SEAM: live tv content starts under the top bar
                 shellComposable(TvMainRoute.Home.route) {
                     TvHomeScreen(
                         viewModel = homeViewModel,
