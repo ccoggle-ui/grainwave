@@ -54,6 +54,10 @@ another author made before this file was added is covered once that
 author agrees to it.
 ```
 
+## Grainwave fork additions: Platform Library Exception
+
+Cody Coggle, the Grainwave fork owner, grants the Platform Library Exception in [PLATFORM-EXCEPTION.md](PLATFORM-EXCEPTION.md) for the code he holds copyright in. That grant includes linking Google's Play Billing Library in the `play` flavor. Silo Media L.L.C.'s grant above covers the upstream code it holds copyright in.
+
 ## ultra-tv (MIT)
 
 - Source: <https://github.com/vantaflow/ultra-tv>, commit `837b94e7`.

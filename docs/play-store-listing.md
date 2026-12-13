@@ -18,15 +18,17 @@ Live TV, movies and recordings from your own server.
 
 Grainwave plays your own media from a Silo server you run or are allowed to use, on your phone and your Android TV. It adds live television: an EPG guide, channel zapping, sports, reminders, and DVR recordings through a self-hosted gateway connected to Dispatcharr.
 
-Grainwave is an independent client. It is not affiliated with or endorsed by Silo Media L.L.C., and it ships no channels or media of its own. You provide the server, and you connect only to servers you run or are authorised to use. It signs in through that server, keeps your tokens encrypted on your device, has no in-app purchases, runs no ads, and collects no analytics. Diagnostic reports leave your device only when you review and send one, to your own server or to the hosted Silo Diagnostics collector.
+Grainwave is an independent client. It is not affiliated with or endorsed by Silo Media L.L.C., and it ships no channels or media of its own. You provide the server, and you connect only to servers you run or are authorised to use. It signs in through that server, keeps your tokens encrypted on your device, runs no ads, and collects no analytics. Diagnostic reports leave your device only when you review and send one, to your own server or to the hosted Silo Diagnostics collector. The free tier includes the features below except multi-view. Optional Grainwave Pro, sold through Google Play Billing, unlocks multi-view: either a yearly subscription with a 7-day free trial or a lifetime one-time purchase. One purchase on a Google account unlocks Pro on phone and TV, because both builds share this listing. Google handles payment and purchase records, and no purchase data goes to the developer. The GitHub build of the same AGPL-3.0-or-later source unlocks every feature and has no billing.
 
 Grainwave ships no channels, playlists, or streams. You may add live sources you own or have the right to use; you are responsible for ensuring your use is lawful.
 
-The app is free and open source under AGPL-3.0-or-later, with no in-app purchases and no ads. Source: https://github.com/ccoggle-ui/grainwave. For DMCA or abuse reports, contact us through GitHub Issues at https://github.com/ccoggle-ui/grainwave/issues.
+The app is open source under AGPL-3.0-or-later, with no ads. Source: https://github.com/ccoggle-ui/grainwave. For DMCA or abuse reports, contact us through GitHub Issues at https://github.com/ccoggle-ui/grainwave/issues.
+
+Internal store-field note (not listing copy): contains ads — no. Contains in-app purchases — yes: optional Grainwave Pro (yearly subscription with a 7-day free trial, or lifetime one-time purchase) through Google Play Billing. Prices are set in Play Console and are not stated here. The listing stays player-only: Grainwave bundles no channels, and screenshots must not use channel or league logos.
 
 Phone features: movies, shows, music, audiobooks, ebooks, downloads for offline play, Chromecast, picture-in-picture live TV, requests, calendar, watch parties (experimental).
 
-TV features: leanback browsing, Live TV guide with group rail and 2 to 4 channel multi-view, sports hub, program reminders, recordings, voice search, system Watch Next row.
+TV features: leanback browsing, Live TV guide with group rail and 2 to 4 channel multi-view (Grainwave Pro), sports hub, program reminders, recordings, voice search, system Watch Next row.
 
 Requirements: a reachable Silo server; Live TV needs the gateway plus Dispatcharr 0.34 or newer (Teamarr optional for sports event channels). Android 7.0 or newer.
 
@@ -47,6 +49,7 @@ Answers below follow the app's manifests and code. Review them again before each
 - **TV voice search:** `RECORD_AUDIO` is a runtime permission. Audio is handled by the device's system speech recognizer, only when the user taps voice search. The app does not record or store audio itself.
 - **TV Watch Next / EPG:** `WRITE_EPG_DATA` / `READ_EPG_DATA` write Watch Next and EPG preview entries only to the on-device Android TV provider. Nothing goes to the developer.
 - **Google Cast (phone only):** When the user picks a receiver, the phone streams media from the user's own server to that receiver. No media or account data goes to the developer through Cast.
+- **Google Play Billing (Play build only):** Google handles payment and purchase records under Google's policies. The app checks Pro entitlement client-side from the Google account's purchases, stores a local cached Pro state, and sends no purchase data to the developer. There is no account with the developer and no entitlement server. Declare the billing purchase data accordingly in Play Console before release. The `foss` GitHub build has no billing library.
 - **Account deletion (Play Console answer):** BeaconOps does not operate Grainwave user accounts and holds no user account data; there is no developer-hosted account to delete. Deleting your account or server-side data is done through your self-hosted Silo server operator.
 - **Deletion:** Uninstalling or clearing app data removes on-device data. Deleting a direct source deletes its credentials from the device. Server-side data is deleted through the server operator, as in the account deletion answer above. Device Setup Transfer blobs are automatically deleted on expiry or redemption, and the user can revoke a code manually at any time.
 
@@ -58,7 +61,7 @@ Fastlane uploads only the App Bundles and syncs the "What's new" text; it skips 
 - [ ] Feature graphic, 1024x500.
 - [ ] Phone screenshots: at least 2.
 - [ ] Tablet screenshots.
-- [ ] Android TV: opt in to Android TV, upload the 1280x720 TV banner PNG, and add 16:9 TV screenshots.
+- [ ] Android TV: opt in to Android TV, upload the 1280x720 TV banner PNG, and add 16:9 TV screenshots. Screenshots must not use channel or league logos; the app is a player only and bundles no channels.
 
 ## Direct sources wording
 

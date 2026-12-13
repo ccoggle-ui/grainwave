@@ -1,12 +1,12 @@
 # Grainwave Privacy Policy
 
-Effective date: 2026-12-11
+Effective date: 2026-12-13
 
 Grainwave is an Android phone and Android TV client for self-hosted Silo servers, with Live TV through a self-hosted gateway. This policy explains what the app does with your information. It lives with the source at https://github.com/ccoggle-ui/grainwave/blob/main/PRIVACY.md.
 
 ## The short version
 
-Grainwave talks only to servers you choose. It keeps your sign-in on your device, sends nothing to the developer except diagnostics you choose to send and encrypted Device Setup Transfer payloads you choose to create, runs no ads, and sells no data. Diagnostic reports leave your device only when you review and send one.
+Grainwave talks only to servers you choose. It keeps your sign-in on your device, sends nothing to the developer except diagnostics you choose to send and encrypted Device Setup Transfer payloads you choose to create, runs no ads, and sells no data. In the Play build, Google handles optional Grainwave Pro payments and purchase records; no purchase data goes to the developer. Diagnostic reports leave your device only when you review and send one.
 
 ## What Grainwave handles and why
 
@@ -17,6 +17,7 @@ Grainwave talks only to servers you choose. It keeps your sign-in on your device
 - **Android TV Watch Next and guide preview (TV only).** The TV app writes Watch Next and EPG preview entries only to the on-device Android TV provider, so they appear in the system rows and guide on that device. Nothing is sent to the developer.
 - **Chromecast (phone only).** The phone app can cast to Chromecast receivers through Google Cast. Casting connects your phone to the receiver you pick and streams from your server.
 - **Device-to-device control.** The apps can pair with each other and with Roku players on your local network (the SiloCast device remote) to hand off playback. This stays on your network.
+- **Grainwave Pro purchases (Play build only).** The `play` build uses Google Play Billing for the optional Grainwave Pro subscription and lifetime purchase. Google handles payment and purchase records under Google's policies. The app checks entitlement client-side from your Google account's purchases and stores a local cached Pro state on this device. There is no account with the developer and no entitlement server, and no purchase data is sent to the developer. The GitHub (`foss`) build has no billing library and unlocks all features.
 - **Downloads.** Files you download are stored on your device so you can play them offline and open them in other apps.
 - **Diagnostics you choose to send.** Settings includes a diagnostics page. Reports stay on your device until you review and send one; nothing sends automatically. You pick the destination: the hosted Silo Diagnostics collector or your own Silo server. A report holds the app version and build, Android version, device model, crash details, and the logs you reviewed. It carries a pseudonymous installation credential that is not linked to your server account. It omits your username, email, profile, server address, and playback session IDs. Hosted reports may be kept for up to 30 days. Reports waiting on your device expire after 7 days. Deleting a sent hosted report removes its local evidence and permanently deletes the hosted copy.
 - **Artwork.** Some artwork URLs point at TMDB's image service (image.tmdb.org), so loading that artwork contacts TMDB. Your server supplies the rest.
@@ -46,9 +47,8 @@ Device Setup Transfer is off unless you start it yourself on the device that hol
 ## What Grainwave does not do
 
 - No ads.
-- No in-app purchases. Grainwave is free.
-- No sale or sharing of personal data.
-- No developer-operated analytics or crash-reporting SDK. The only Google services in the build are Firebase Cloud Messaging (phone only, for notifications you enable by signing in) and Google Cast (phone only, when you cast).
+- No sale or sharing of personal data. Grainwave Pro is sold only through Google Play Billing in the Play build; the developer receives no purchase data.
+- No developer-operated analytics or crash-reporting SDK. The Google services in the build are Firebase Cloud Messaging (phone only, for notifications you enable by signing in), Google Cast (phone only, when you cast), and, in the Play build only, Google Play Billing.
 - The TV app includes no Firebase code.
 
 ## Children
@@ -58,7 +58,7 @@ Grainwave has no children's content of its own and no parental controls beyond w
 ## Retention and deletion
 
 - Your library data lives on your server. BeaconOps does not operate Grainwave user accounts and holds no user account data; there is no developer-hosted account to delete. Deleting your account or server-side data is done through your self-hosted Silo server operator, not through this app.
-- Uninstalling the app or clearing its data removes everything the app stored on the device: sign-in tokens, push registration, downloads, and unsent diagnostic reports.
+- Uninstalling the app or clearing its data removes everything the app stored on the device: sign-in tokens, push registration, downloads, cached Pro state, and unsent diagnostic reports. A Play purchase itself stays on your Google account under Google's records.
 - Sent hosted diagnostic reports can be deleted from the diagnostics page, which also deletes the hosted copy.
 - Device Setup Transfer blobs at `https://codes.beaconops.io` are automatically hard-deleted when they expire or reach their redemption limit, and you can delete one early at any time with **Revoke code**.
 
