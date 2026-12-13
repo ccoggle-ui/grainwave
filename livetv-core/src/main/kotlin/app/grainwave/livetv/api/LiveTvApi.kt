@@ -191,17 +191,47 @@ class LiveTvApi(
             parseSuccess = { it.body() },
         )
 
-    /** Issues a short-lived signed MPEG-TS stream URL for [channelId]. */
-    suspend fun stream(channelId: Int): GatewayResult<StreamIssuanceDto> =
+    /**
+     * Issues a short-lived signed MPEG-TS stream URL for [channelId].
+     *
+     * A [variant] other than `source` asks for a transcoded version; a gateway that does
+     * not know the name, or has none mapped, answers with the source and says so in
+     * [StreamIssuanceDto.variant]. With [hls] the URL is an HLS playlist session that lasts
+     * hours, for a receiver that cannot play progressive MPEG-TS (a Google Cast device); a
+     * gateway without the `stream_hls` feature ignores the flag and answers with a `.ts` URL,
+     * which the caller can tell from the path.
+     */
+    suspend fun stream(
+        channelId: Int,
+        variant: String? = null,
+        hls: Boolean = false,
+    ): GatewayResult<StreamIssuanceDto> =
         executeAuthenticated(
             buildRequest = { base, authorization ->
                 httpClient.post {
                     header(HttpHeaders.Authorization, authorization)
-                    applyGatewayUrl(base, "api", "v1", "streams", channelId.toString())
+                    applyGatewayUrl(base, "api", "v1", "streams", channelId.toString()) {
+                        if (variant != null && variant != "source") parameters.append("variant", variant)
+                        if (hls) parameters.append("format", "hls")
+                    }
                 }
             },
             parseSuccess = { it.body() },
         )
+
+    /**
+     * Ends the HLS session behind [sessionUrl] (a URL from [stream] with `hls = true`) so its
+     * stream slot is free at once. The URL is its own credential. Failures are ignored: a gateway
+     * without the route, or a session that already expired, has nothing left to free.
+     */
+    suspend fun endHlsSession(sessionUrl: String) {
+        try {
+            httpClient.delete { url(sessionUrl) }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+        }
+    }
 
     /** Reads the caller's ordered favorite channel IDs. */
     suspend fun getFavorites(ifNoneMatch: String? = null): GatewayResult<FavoritesResponse> =

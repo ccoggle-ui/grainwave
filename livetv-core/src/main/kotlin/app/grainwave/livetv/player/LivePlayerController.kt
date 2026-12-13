@@ -5,6 +5,9 @@ package app.grainwave.livetv.player
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.C
@@ -18,6 +21,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException
 import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
@@ -87,9 +91,11 @@ sealed interface LiveStreamIssue {
     data class Issued(
         val url: String,
         val dataSourceFactory: HttpDataSource.Factory? = null,
+        /** The version the gateway issued: `source`, or a transcoded variant. */
+        val variant: String = StreamVariants.SOURCE,
     ) : LiveStreamIssue {
         override fun toString(): String =
-            "Issued(url=***, dataSourceFactory=${dataSourceFactory?.let { it::class.simpleName ?: "set" }})"
+            "Issued(url=***, dataSourceFactory=${dataSourceFactory?.let { it::class.simpleName ?: "set" }}, variant=$variant)"
     }
 
     /** The gateway refused to issue a URL; [code] is its problem code. */
@@ -105,19 +111,49 @@ sealed interface LiveStreamIssue {
 /** The one gateway call the controller makes, abstracted so tests need no HTTP. */
 interface LiveStreamSource {
     suspend fun issue(channelId: Int): LiveStreamIssue
+
+    /**
+     * Issues [channelId] as the transcoded [variant] when the source can. The default
+     * is the plain issue, so a source with no variants (a local playlist) answers with
+     * the source stream and an [LiveStreamIssue.Issued.variant] of `source`, which tells
+     * the caller no lower-rate version exists.
+     */
+    suspend fun issueVariant(
+        channelId: Int,
+        variant: String,
+    ): LiveStreamIssue = issue(channelId)
 }
 
 /** Issues signed stream URLs through [LiveTvApi.stream] with the caller's Silo session. */
 class LiveTvStreamSource(
     private val api: LiveTvApi,
 ) : LiveStreamSource {
-    override suspend fun issue(channelId: Int): LiveStreamIssue =
-        when (val result = api.stream(channelId)) {
-            is GatewayResult.Success -> LiveStreamIssue.Issued(result.data.url)
+    override suspend fun issue(channelId: Int): LiveStreamIssue = issueVariant(channelId, StreamVariants.SOURCE)
+
+    override suspend fun issueVariant(
+        channelId: Int,
+        variant: String,
+    ): LiveStreamIssue =
+        when (val result = api.stream(channelId, variant)) {
+            is GatewayResult.Success -> LiveStreamIssue.Issued(result.data.url, variant = result.data.variant)
             is GatewayResult.Problem -> LiveStreamIssue.Rejected(result.status, result.code)
             is GatewayResult.NetworkError -> LiveStreamIssue.TransportFailed
             GatewayResult.NotModified -> LiveStreamIssue.TransportFailed
         }
+}
+
+/**
+ * The named versions of a channel. The gateway maps the transcoded ones to server-side
+ * transcode profiles; [LADDER] is the order a player steps down when a device cannot keep up.
+ */
+object StreamVariants {
+    const val SOURCE: String = "source"
+    const val P720_60: String = "p720_60"
+    const val P720_30: String = "p720_30"
+
+    val LADDER: List<String> = listOf(SOURCE, P720_60, P720_30)
+
+    fun next(current: String): String? = LADDER.getOrNull(LADDER.indexOf(current) + 1)
 }
 
 /**
@@ -224,7 +260,29 @@ interface LivePlayerEngine {
         fun onEnded()
 
         fun onError(failure: LiveFailure)
+
+        /**
+         * The video decoder stopped producing frames while audio carried on, or failed
+         * outright. The engine has already set that decoder aside, so re-tuning the
+         * channel prepares the stream on another one.
+         */
+        fun onVideoStalled() = Unit
+
+        /**
+         * The video decoder cannot keep up with this stream: it drops most frames, or a second
+         * decoder stalled too. A lower-rate version of the channel is the way out.
+         */
+        fun onVideoOverloaded() = Unit
+
+        /** The video has advanced steadily for a while, so whatever was switched last works. */
+        fun onVideoSteady() = Unit
     }
+
+    /** The lowest-rate version this device was found to need, or `source`. Engines with no memory answer `source`. */
+    val preferredVariant: String get() = StreamVariants.SOURCE
+
+    /** Remembers [variant] across launches once it has played steadily. */
+    fun rememberVariant(variant: String) = Unit
 }
 
 /**
@@ -268,10 +326,28 @@ class ExoLivePlayerEngine(
         delegatingDataSourceFactory.delegate = factory ?: genericDataSourceFactory
     }
 
+    private val diagConfig: LiveDiagConfig = LiveDiagConfig.load(appContext)
+
+    init {
+        StalledVideoDecoders.attach(
+            appContext.getSharedPreferences(STALLED_DECODERS_PREFS, Context.MODE_PRIVATE),
+            Build.FINGERPRINT,
+        )
+        StreamVariantMemory.attach(
+            appContext.getSharedPreferences(STREAM_VARIANT_PREFS, Context.MODE_PRIVATE),
+            Build.FINGERPRINT,
+        )
+    }
+
+    override val preferredVariant: String
+        get() = StreamVariantMemory.current()
+
+    override fun rememberVariant(variant: String) = StreamVariantMemory.remember(variant)
+
     private val extractorsFactory: DefaultExtractorsFactory =
         DefaultExtractorsFactory()
             .setTsExtractorFlags(
-                DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                (if (diagConfig.allowNonIdrKeyframes) DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES else 0) or
                     DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
             )
 
@@ -285,7 +361,9 @@ class ExoLivePlayerEngine(
                         requiresSecureDecoder,
                         requiresTunnelingDecoder,
                     )
-                deprioritizeGoldfishDecoders(infos) { it.name }
+                val stalled = StalledVideoDecoders.snapshot()
+                val allowed = infos.filter { it.name !in diagConfig.excludedDecoders && it.name !in stalled }
+                deprioritizeGoldfishDecoders(allowed.ifEmpty { infos }) { it.name }
             }
 
     private val exoPlayer: ExoPlayer =
@@ -308,6 +386,129 @@ class ExoLivePlayerEngine(
             .setHandleAudioBecomingNoisy(true)
             .build()
 
+    @Volatile
+    private var videoDecoderName: String? = null
+
+    init {
+        exoPlayer.addAnalyticsListener(
+            object : AnalyticsListener {
+                override fun onVideoDecoderInitialized(
+                    eventTime: AnalyticsListener.EventTime,
+                    decoderName: String,
+                    initializedTimestampMs: Long,
+                    initializationDurationMs: Long,
+                ) {
+                    videoDecoderName = decoderName
+                    if (diagConfig.logCounters) Log.i("LiveDiag", "video decoder initialized: $decoderName")
+                }
+            },
+        )
+    }
+
+    private val counterLogger: LiveDecoderCounterLogger? =
+        if (diagConfig.logCounters) LiveDecoderCounterLogger(exoPlayer) else null
+
+    private val stallDetector = VideoStallDetector()
+    private val steadyDetector = SteadyVideoDetector()
+    private val dropDetector = DropRateDetector()
+    private val stallHandler = Handler(Looper.getMainLooper())
+    private var watchingForStall: Boolean = false
+
+    /** The decoder set aside for this process after a stall, until another decoder proves the stream plays. */
+    private var unconfirmedStall: String? = null
+
+    private val stallPoll: Runnable =
+        object : Runnable {
+            override fun run() {
+                if (!watchingForStall) return
+                if (pollVideoHealth()) {
+                    watchingForStall = false
+                    return
+                }
+                stallHandler.postDelayed(this, STALL_POLL_MS)
+            }
+        }
+
+    /**
+     * One look at the video decoder: a stall, a decoder that drops most frames, or steady video.
+     * Not eligible without a video track, a surface, an audio track or a playing intent, which
+     * keeps audio-only channels, muted multi-view tiles, a paused player and a backgrounded
+     * surface out of it.
+     *
+     * @return true when a stall or overload was reported, which ends the watch until the next prepare.
+     */
+    private fun pollVideoHealth(): Boolean {
+        val video = exoPlayer.videoDecoderCounters
+        val tracks = exoPlayer.currentTracks
+        val eligible =
+            video != null &&
+                exoPlayer.playWhenReady &&
+                (exoPlayer.playbackState == Player.STATE_READY || exoPlayer.playbackState == Player.STATE_BUFFERING) &&
+                tracks.isTypeSelected(C.TRACK_TYPE_VIDEO) &&
+                tracks.isTypeSelected(C.TRACK_TYPE_AUDIO) &&
+                exoPlayer.surfaceSize.width > 0
+        video?.ensureUpdated()
+        val rendered = (video?.renderedOutputBufferCount ?: 0).toLong()
+        val dropped = ((video?.droppedBufferCount ?: 0) + (video?.skippedOutputBufferCount ?: 0)).toLong()
+        val now = SystemClock.elapsedRealtime()
+        if (stallDetector.sample(
+                nowMs = now,
+                videoFrames = rendered + dropped,
+                audioFrames = (exoPlayer.audioDecoderCounters?.renderedOutputBufferCount ?: 0).toLong(),
+                positionMs = exoPlayer.currentPosition,
+                eligible = eligible,
+            )
+        ) {
+            onVideoStallDetected()
+            return true
+        }
+        if (dropDetector.sample(now, rendered, dropped, eligible)) {
+            Log.w(TAG, "video decoder drops most frames; decoder=$videoDecoderName")
+            listener?.onVideoOverloaded()
+            return true
+        }
+        if (steadyDetector.sample(now, rendered, eligible && videoDecoderName != unconfirmedStall)) {
+            unconfirmedStall?.let {
+                Log.i(TAG, "video decoder $it confirmed stalled; remembering it")
+                StalledVideoDecoders.persist(it)
+                unconfirmedStall = null
+            }
+            listener?.onVideoSteady()
+        }
+        return false
+    }
+
+    private fun onVideoStallDetected() {
+        val name = videoDecoderName
+        Log.w(TAG, "video stalled with audio advancing; decoder=$name")
+        val earlier = unconfirmedStall
+        if (earlier != null) {
+            // Video stalled again straight after a switch: the stream or the device, not the first
+            // decoder. Put it back, and let the controller try a lower-rate stream.
+            Log.w(TAG, "second stall after switching away from $earlier; trying a lower-rate stream")
+            StalledVideoDecoders.revoke(earlier)
+            unconfirmedStall = null
+            listener?.onVideoOverloaded()
+            return
+        }
+        if (name == null || !StalledVideoDecoders.add(name)) return
+        unconfirmedStall = name
+        listener?.onVideoStalled()
+    }
+    private fun startStallWatch() {
+        stallDetector.reset()
+        steadyDetector.reset()
+        dropDetector.reset()
+        if (watchingForStall) return
+        watchingForStall = true
+        stallHandler.postDelayed(stallPoll, STALL_POLL_MS)
+    }
+
+    private fun stopStallWatch() {
+        watchingForStall = false
+        stallHandler.removeCallbacks(stallPoll)
+    }
+
     private var listener: LivePlayerEngine.Listener? = null
     private var lastPlaybackState: Int = Player.STATE_IDLE
     private var playerListener: Player.Listener? = null
@@ -329,9 +530,12 @@ class ExoLivePlayerEngine(
                 .build(),
         )
         exoPlayer.prepare()
+        counterLogger?.start()
+        startStallWatch()
     }
 
     override fun prepareRecording(url: String, hls: Boolean) {
+        stopStallWatch()
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
         val item = MediaItem.Builder()
@@ -348,6 +552,7 @@ class ExoLivePlayerEngine(
         positionMs: Long,
         playWhenReady: Boolean,
     ) {
+        stopStallWatch()
         val item = MediaItem.Builder()
             .setUri(Uri.parse(url))
             .apply { if (hls) setMimeType(MimeTypes.APPLICATION_M3U8) }
@@ -362,6 +567,7 @@ class ExoLivePlayerEngine(
     }
 
     override fun stop() {
+        stopStallWatch()
         exoPlayer.stop()
     }
 
@@ -370,6 +576,8 @@ class ExoLivePlayerEngine(
     }
 
     override fun release() {
+        stopStallWatch()
+        counterLogger?.stop()
         playerListener?.let { exoPlayer.removeListener(it) }
         playerListener = null
         listener = null
@@ -404,11 +612,46 @@ class ExoLivePlayerEngine(
                     onDecoderFailure.invoke()
                     return
                 }
+                if (onDecoderFailure == null && setAsideFailedVideoDecoder(error)) {
+                    listener.onVideoStalled()
+                    return
+                }
                 listener.onError(classify(error))
             }
         }
         this.playerListener = playerListener
         exoPlayer.addListener(playerListener)
+    }
+
+    /**
+     * Sets a video decoder aside when it failed outright (init, query or a codec that died),
+     * so a re-tune lands on another one instead of retrying the same decoder through the
+     * generic IO path. False when the error is not a video decoder failure or that decoder
+     * was already set aside, which hands the error to the normal retry policy.
+     */
+    private fun setAsideFailedVideoDecoder(error: PlaybackException): Boolean {
+        if (!isDecoderUnavailable(error.errorCode, error.cause)) return false
+        val info = failedCodecInfo(error.cause) ?: return false
+        if (!info.mimeType.startsWith("video/")) return false
+        if (!StalledVideoDecoders.add(info.name)) return false
+        // A decoder that fails outright is not a stream problem, so no confirmation is needed.
+        StalledVideoDecoders.persist(info.name)
+        Log.w(TAG, "video decoder failed (${error.errorCodeName}); set aside ${info.name}")
+        return true
+    }
+
+    private fun failedCodecInfo(cause: Throwable?): androidx.media3.exoplayer.mediacodec.MediaCodecInfo? {
+        var current = cause
+        var depth = 0
+        while (current != null && depth < MAX_CAUSE_DEPTH) {
+            when (current) {
+                is MediaCodecRenderer.DecoderInitializationException -> current.codecInfo?.let { return it }
+                is MediaCodecDecoderException -> current.codecInfo?.let { return it }
+            }
+            current = current.cause
+            depth++
+        }
+        return null
     }
 
     override fun removeListener(listener: LivePlayerEngine.Listener) {
@@ -510,6 +753,9 @@ class ExoLivePlayerEngine(
         const val TAG: String = "GrainwaveLive"
         const val RETRY_AFTER: String = "Retry-After"
         const val MAX_CAUSE_DEPTH: Int = 4
+        const val STALL_POLL_MS: Long = 500L
+        const val STALLED_DECODERS_PREFS: String = "livetv_stalled_decoders"
+        const val STREAM_VARIANT_PREFS: String = "livetv_stream_variant"
 
         fun playbackStateName(state: Int): String =
             when (state) {
@@ -668,6 +914,13 @@ class LivePlayerController(
     private var lastUrl: String? = null
     private var lastDataSourceFactory: HttpDataSource.Factory? = null
     private var released: Boolean = false
+    private var stallRecoveries: Int = 0
+
+    /** The version of the channel this tune asks for; lowered, one rung at a time, when the device cannot keep up. */
+    private var variant: String = StreamVariants.SOURCE
+    private var variantSteps: Int = 0
+    private var variantsUnsupported: Boolean = false
+    private var unconfirmedVariant: String? = null
 
     private val _recording = MutableStateFlow<RecordingPlayback?>(null)
 
@@ -713,6 +966,21 @@ class LivePlayerController(
                 handleFailure(generation, LiveFailure(LiveFailureKind.EOF))
             }
 
+            override fun onVideoStalled() {
+                recoverFromVideoStall()
+            }
+
+            override fun onVideoOverloaded() {
+                stepDownVariant()
+            }
+
+            override fun onVideoSteady() {
+                unconfirmedVariant?.let {
+                    engine.rememberVariant(it)
+                    unconfirmedVariant = null
+                }
+            }
+
             override fun onError(failure: LiveFailure) {
                 if (recordingMode) {
                     val isAuthFailure =
@@ -743,11 +1011,68 @@ class LivePlayerController(
     /** Tunes [channel], stopping the previous channel first. */
     fun tune(channel: LiveChannel) {
         if (released) return
+        stallRecoveries = 0
+        variantSteps = 0
+        variantsUnsupported = false
+        unconfirmedVariant = null
+        variant = if (channel.id >= 0) engine.preferredVariant else StreamVariants.SOURCE
         val expected = beginSession(channel)
         _state.value = LiveState.Tuning(channel)
         perf.mark(LivePerf.TUNE_START, channel.id)
         tuneJob =
             scope.launch {
+                issueAndPrepare(channel, expected)
+            }
+    }
+
+    /**
+     * Re-tunes the current channel after the engine set a stalled or failed video decoder
+     * aside, so the stream is prepared on another decoder with a fresh signed URL. A
+     * stalled stream can be minutes old, and its URL lives five minutes. At most
+     * [MAX_STALL_RECOVERIES] per tune; a recording, or a channel that was never tuned, is left alone.
+     */
+    private fun recoverFromVideoStall() {
+        if (released || recordingMode) return
+        val channel = current ?: return
+        if (stallRecoveries >= MAX_STALL_RECOVERIES) {
+            Log.w(TAG, "video stall recovery exhausted: channel=${channel.id}")
+            return
+        }
+        stallRecoveries++
+        Log.w(TAG, "video stall recovery $stallRecoveries: channel=${channel.id}")
+        val expected = beginSession(channel)
+        _state.value = LiveState.Tuning(channel)
+        tuneJob =
+            scope.launch {
+                // A short pause lets the gateway see the old stream close before the new one
+                // registers, which matters for accounts limited to one stream.
+                delay.await(STALL_RECOVERY_DELAY_MS)
+                issueAndPrepare(channel, expected)
+            }
+    }
+
+    /**
+     * Re-tunes the current channel as the next lower-rate version after the video decoder
+     * could not keep up (it drops most frames, or a second decoder stalled). The step is
+     * remembered across launches only once that version has played steadily, so a broken
+     * channel cannot push the device onto transcoded streams for good. At most
+     * [MAX_VARIANT_STEPS] per tune, and none for a local source or a gateway that has no
+     * lower-rate versions (it answered a request for one with the source).
+     */
+    private fun stepDownVariant() {
+        if (released || recordingMode) return
+        val channel = current ?: return
+        if (channel.id < 0 || variantsUnsupported || variantSteps >= MAX_VARIANT_STEPS) return
+        val next = StreamVariants.next(variant) ?: return
+        variantSteps++
+        variant = next
+        unconfirmedVariant = next
+        Log.w(TAG, "video overloaded; trying $next: channel=${channel.id}")
+        val expected = beginSession(channel)
+        _state.value = LiveState.Tuning(channel)
+        tuneJob =
+            scope.launch {
+                delay.await(STALL_RECOVERY_DELAY_MS)
                 issueAndPrepare(channel, expected)
             }
     }
@@ -927,9 +1252,21 @@ class LivePlayerController(
         expected: Long,
     ) {
         if (expected != generation) return
-        when (val issue = streamSource.issue(channel.id)) {
+        val issued =
+            if (variant == StreamVariants.SOURCE) {
+                streamSource.issue(channel.id)
+            } else {
+                streamSource.issueVariant(channel.id, variant)
+            }
+        when (val issue = issued) {
             is LiveStreamIssue.Issued -> {
                 if (expected != generation) return
+                if (variant != StreamVariants.SOURCE && issue.variant == StreamVariants.SOURCE) {
+                    // The gateway has no lower-rate version of this channel, so stop asking.
+                    variantsUnsupported = true
+                    variant = StreamVariants.SOURCE
+                    unconfirmedVariant = null
+                }
                 lastUrl = issue.url
                 lastDataSourceFactory = issue.dataSourceFactory
                 // Back to Tuning: a retry that now has a URL is preparing a stream again,
@@ -1007,5 +1344,8 @@ class LivePlayerController(
 
     private companion object {
         const val TAG: String = "GrainwaveLive"
+        const val MAX_STALL_RECOVERIES: Int = 2
+        const val MAX_VARIANT_STEPS: Int = 2
+        const val STALL_RECOVERY_DELAY_MS: Long = 750L
     }
 }
