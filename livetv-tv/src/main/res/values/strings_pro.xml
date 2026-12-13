@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="livetv_pro_title">Grainwave Pro</string>
+    <string name="livetv_pro_status_active">Active</string>
+    <string name="livetv_pro_status_free">Free</string>
+    <string name="livetv_pro_active_heading">You have Pro</string>
+
+    <string name="livetv_pro_features_header">What\'s in Pro</string>
+    <string name="livetv_pro_coming_soon">Coming soon</string>
+    <string name="livetv_pro_feature_multi_view_title">Multi-view</string>
+    <string name="livetv_pro_feature_multi_view_desc">Watch multiple live channels at once on Android TV.</string>
+    <string name="livetv_pro_feature_guide_customization_title">Guide customization</string>
+    <string name="livetv_pro_feature_guide_customization_desc">Customize channel groups and guide layout.</string>
+    <string name="livetv_pro_feature_frame_rate_matching_title">Frame rate matching</string>
+    <string name="livetv_pro_feature_frame_rate_matching_desc">Match display refresh rate to live streams.</string>
+    <string name="livetv_pro_feature_external_player_title">External player</string>
+    <string name="livetv_pro_feature_external_player_desc">Open live channels in an external video player.</string>
+    <string name="livetv_pro_feature_multiple_favorites_title">Multiple favorites lists</string>
+    <string name="livetv_pro_feature_multiple_favorites_desc">Organize channels into multiple favorites lists.</string>
+    <string name="livetv_pro_feature_backup_restore_title">Backup and restore</string>
+    <string name="livetv_pro_feature_backup_restore_desc">Back up and restore your Live TV setup.</string>
+
+    <string name="livetv_pro_plan_yearly">Yearly</string>
+    <string name="livetv_pro_plan_lifetime">Lifetime</string>
+    <string name="livetv_pro_plan_lifetime_desc">One-time purchase</string>
+    <string name="livetv_pro_free_trial">%1$d-day free trial</string>
+    <string name="livetv_pro_buy">Buy</string>
+    <string name="livetv_pro_restore">Restore purchases</string>
+    <string name="livetv_pro_close">Close</string>
+    <string name="livetv_pro_loading">Loading plans…</string>
+    <string name="livetv_pro_unavailable">Google Play Billing is unavailable on this device.</string>
+    <string name="livetv_pro_pending">Payment is pending approval. Pro unlocks automatically once Google Play completes it.</string>
+    <string name="livetv_pro_account_note">Pro follows your Google account, so buy it on the phone and your TV unlocks when signed in with the same account.</string>
+
+    <string name="livetv_pro_support_development">Support development: %1$s</string>
+</resources>

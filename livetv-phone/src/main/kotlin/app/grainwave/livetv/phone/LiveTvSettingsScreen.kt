@@ -63,6 +63,7 @@ import app.grainwave.livetv.phone.ui.LiveTvSwitchRow
 import app.grainwave.livetv.phone.ui.LiveTvTextField
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
 import app.grainwave.livetv.player.LiveStartBufferPreset
+import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.reminders.REMINDER_LEAD_MINUTE_OPTIONS
 import app.grainwave.livetv.reminders.normalizeReminderLeadMinutes
 import app.grainwave.livetv.source.SourceRefreshRunner
@@ -89,6 +90,8 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val transferRepository: ConfigTransferRepository = koinInject()
     val gatewayLocator: GatewayLocator = koinInject()
     val refreshRunner: SourceRefreshRunner = koinInject()
+    val entitlements: Entitlements = koinInject()
+    val isPro by entitlements.isPro.collectAsState()
     val sourceReader = remember(database) { RoomSourceListReader(database) }
     val prefs: LiveTvGatewayPrefs by remember { preferences.state }.collectAsState(initial = LiveTvGatewayPrefs())
     val scope = rememberCoroutineScope()
@@ -105,6 +108,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var showFirstRunNotice by rememberSaveable { mutableStateOf(false) }
     var showExportSetupCode by rememberSaveable { mutableStateOf(false) }
     var showImportSetupCode by rememberSaveable { mutableStateOf(false) }
+    var showPro by rememberSaveable { mutableStateOf(false) }
     var pendingSendToTvDraft by remember { mutableStateOf<SourceDraft?>(null) }
 
     LaunchedEffect(sourceReader, reloadSourcesTick, gatewayDefaultLabel) {
@@ -294,6 +298,18 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                     )
                 }
             }
+
+            item(key = "pro") {
+                LiveTvSection(title = stringResource(R.string.livetv_pro_title)) {
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_pro_title),
+                        value = stringResource(
+                            if (isPro) R.string.livetv_pro_status_active else R.string.livetv_pro_status_free,
+                        ),
+                        onClick = { showPro = true },
+                    )
+                }
+            }
         }
     }
 
@@ -391,6 +407,10 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
             },
             onDismiss = { showImportSetupCode = false },
         )
+    }
+
+    if (showPro) {
+        ProScreen(onDismiss = { showPro = false })
     }
 }
 

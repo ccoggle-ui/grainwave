@@ -1041,6 +1041,9 @@ private fun TvGeneralSettingsPane(
     var showProfileLaunchPicker by remember { mutableStateOf(false) }
     var showHomeSectionsEditor by remember { mutableStateOf(false) }
     var showLiveTvSettings by remember { mutableStateOf(false) } // GRAINWAVE-SEAM: live tv
+    var showProScreen by remember { mutableStateOf(false) } // GRAINWAVE-SEAM: pro
+    val entitlements: app.grainwave.livetv.pro.Entitlements = koinInject() // GRAINWAVE-SEAM: pro
+    val isPro by entitlements.isPro.collectAsState() // GRAINWAVE-SEAM: pro
     val titleArtStore: TitleArtStore = koinInject()
     // Opening General is a refresh edge for a title art choice made on another
     // device. Kept out of the LazyColumn item, which re-enters composition on
@@ -1154,6 +1157,18 @@ private fun TvGeneralSettingsPane(
                 )
             }
         }
+        item {
+            // GRAINWAVE-SEAM: pro
+            SettingsGroup(title = stringResource(CommonR.string.grainwave_pro_title)) {
+                SettingsValueRow(
+                    label = stringResource(CommonR.string.grainwave_pro_title),
+                    value = stringResource(
+                        if (isPro) CommonR.string.grainwave_pro_status_active else CommonR.string.grainwave_pro_status_free,
+                    ),
+                    onClick = { showProScreen = true },
+                )
+            }
+        }
         // No Library group — tvOS parity: Apple's TVSettingsView has no such
         // section (it is iOS-only). On TV these destinations live in the
         // For You dropdown (Watchlist/Favorites), the profile menu
@@ -1204,6 +1219,9 @@ private fun TvGeneralSettingsPane(
 
     // GRAINWAVE-SEAM: live tv
     if (showLiveTvSettings) app.grainwave.livetv.tv.LiveTvSettingsScreen(onDismiss = { showLiveTvSettings = false })
+
+    // GRAINWAVE-SEAM: pro
+    if (showProScreen) app.grainwave.livetv.tv.ProScreen(onDismiss = { showProScreen = false })
 }
 
 /** The subtitle behavior's name, the same words as the phone's. */

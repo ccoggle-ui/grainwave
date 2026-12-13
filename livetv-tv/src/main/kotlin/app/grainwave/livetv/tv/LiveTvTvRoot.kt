@@ -50,6 +50,8 @@ import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.MultiViewCapability
 import app.grainwave.livetv.player.MultiViewPlayerPool
 import app.grainwave.livetv.player.MultiViewPlayerPoolFactory
+import app.grainwave.livetv.pro.Entitlements
+import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.reminders.Reminder
 import app.grainwave.livetv.reminders.ReminderKind
@@ -263,6 +265,7 @@ private fun LiveTvHome(
     // Multi-view: the capability is read once per Live TV visit, and a pool lives as long as its screen.
     val multiViewCapability: MultiViewCapability = koinInject()
     val multiViewFactory: MultiViewPlayerPoolFactory = koinInject()
+    val entitlements: Entitlements = koinInject()
     val multiViewLimits = remember(multiViewCapability, streamLimit) { multiViewCapability.evaluate(streamLimit) }
     var multiView by remember { mutableStateOf<MultiViewPlayerPool?>(null) }
     val currentMultiView by rememberUpdatedState(multiView)
@@ -272,6 +275,7 @@ private fun LiveTvHome(
 
     var screen by remember { mutableStateOf(LiveTvScreen.Guide) }
     var guideOverlayOpen by remember { mutableStateOf(false) }
+    var showProScreen by remember { mutableStateOf(false) }
     var reminderNotice by remember { mutableStateOf<Int?>(null) }
     // True after Back from the player, search or settings, so the guide takes focus back (see LiveTvGuideScreen).
     var returnedToGuide by remember { mutableStateOf(false) }
@@ -286,8 +290,8 @@ private fun LiveTvHome(
     // The reset on dispose matters on its own: leaving the destination (a tab change, a tune link
     // elsewhere) unmounts this composable while either flag is still set, and a stuck flag would
     // leave the shell unable to handle Back or with a permanently hidden top bar.
-    LaunchedEffect(screen, guideOverlayOpen) {
-        LiveTvBackOwnership.screenOwnsBack = screen != LiveTvScreen.Guide || guideOverlayOpen
+    LaunchedEffect(screen, guideOverlayOpen, showProScreen) {
+        LiveTvBackOwnership.screenOwnsBack = screen != LiveTvScreen.Guide || guideOverlayOpen || showProScreen
         LiveTvHostChrome.hideTopBar = shouldHideHostTopBarForLiveTvScreen(screen)
     }
     DisposableEffect(Unit) {
@@ -364,6 +368,10 @@ private fun LiveTvHome(
      */
     fun openMultiViewWith(target: LiveChannel, playing: LiveChannel?) {
         if (!multiViewLimits.isAvailable) return
+        if (!entitlements.has(ProFeature.MULTI_VIEW)) {
+            showProScreen = true
+            return
+        }
         val pool = multiViewFactory.create(multiViewLimits.maxTiles)
         val channels = initialMultiViewChannels(playing, target).take(pool.tileCount)
         LivePerf.mark(
@@ -720,6 +728,11 @@ private fun LiveTvHome(
             )
         }
         }
+    }
+
+    if (showProScreen) {
+        LiveTvBackHandler(enabled = true, reattachKey = null, onBack = { showProScreen = false })
+        ProScreen(onDismiss = { showProScreen = false })
     }
 }
 
