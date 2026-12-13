@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Adapted from JellyLive GuideScrollBenchmark.kt (owner-authored by Cody Coggle, relicensed by the author).
+// Adapted from JellyLive GuideScrollBenchmark.kt (owner-authored, relicensed by the author).
 package org.siloserver.silo.baselineprofile.tv
 
 import androidx.benchmark.macro.CompilationMode
