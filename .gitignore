@@ -52,7 +52,6 @@ tools/device/devices.json
 .worktrees/
 .playwright-mcp/
 .playwright-cli/
-scripts/remote/run-gradle.args
 scripts/remote/last-exit.txt
 
 # Logs and OS files

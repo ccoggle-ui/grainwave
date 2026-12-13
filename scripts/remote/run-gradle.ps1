@@ -11,11 +11,17 @@
 # never printed. Missing signing variables stop a release build (exit 95)
 # rather than letting Gradle produce an unsigned APK that looks signed.
 #
-#   pwsh -NoProfile -ExecutionPolicy Bypass -File run-gradle.ps1 [-Variant debug|release] [-Outbox <dir>]
+#   pwsh -NoProfile -ExecutionPolicy Bypass -File run-gradle.ps1 [-Variant debug|release] [-Store play|foss] [-Outbox <dir>]
 
 param(
     [ValidateSet('debug', 'release')]
     [string]$Variant = 'debug',
+
+    # The `store` flavor of the app modules. APK outputs live under
+    # outputs/apk/<store>/<variant>; scripts/build-remote.ps1 passes the same
+    # value it used to pick the assemble tasks.
+    [ValidateSet('play', 'foss')]
+    [string]$Store = 'play',
 
     # The build host directory the job drops APKs into. scripts/build-remote.ps1
     # passes the same path and scp's the files back to dist\.
@@ -106,7 +112,7 @@ if (-not [IO.Path]::IsPathRooted($exe)) {
 $rest = @()
 for ($j = $i + 1; $j -lt $vector.Count; $j++) { $rest += $vector[$j] }
 
-Write-Output ("run-gradle: {0} {1} with {2} argument(s)" -f $Variant, $exe, $rest.Count)
+Write-Output ("run-gradle: {0}/{1} {2} with {3} argument(s)" -f $Store, $Variant, $exe, $rest.Count)
 
 # Gradle reads System.in, so stdin comes from an empty file: in a non-interactive
 # job PowerShell's debugger prompt can otherwise swallow the build. Gradle's
@@ -146,7 +152,7 @@ Get-ChildItem -LiteralPath $Outbox -Filter '*.apk' -File -ErrorAction SilentlyCo
 
 $apks = @()
 foreach ($module in @('androidApp', 'androidTvApp')) {
-    $apkDir = Join-Path $jobRoot (Join-Path $module "build\outputs\apk\$Variant")
+    $apkDir = Join-Path $jobRoot (Join-Path $module "build\outputs\apk\$Store\$Variant")
     if (-not (Test-Path -LiteralPath $apkDir)) { continue }
     Get-ChildItem -LiteralPath $apkDir -Recurse -File -Filter '*.apk' | ForEach-Object {
         Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $Outbox $_.Name) -Force
@@ -189,7 +195,7 @@ if ($requestedAndroidTest -and -not $requestedAppAssemble) {
     }
 } else {
     if ($apks.Count -eq 0) {
-        Write-Output "run-gradle: no APKs in androidApp/androidTvApp build outputs for the $Variant variant"
+        Write-Output "run-gradle: no APKs in androidApp/androidTvApp build outputs for the $Store/$Variant variant"
         Write-Marker 'exit=94 no-apks'
         exit 94
     }

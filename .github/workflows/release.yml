@@ -236,7 +236,7 @@ jobs:
         run: |
           ./gradlew \
             -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
-            :androidApp:bundleRelease :androidTvApp:bundleRelease \
+            :androidApp:bundlePlayRelease :androidTvApp:bundlePlayRelease \
             "-PsiloVersionName=${VERSION}" \
             "-PsiloBuildNumber=${BUILD}" \
             "-PsiloVersionCode=${VERSION_CODE}" \
@@ -250,8 +250,8 @@ jobs:
         with:
           name: r8-mapping-play
           path: |
-            androidApp/build/outputs/mapping/release/mapping.txt
-            androidTvApp/build/outputs/mapping/release/mapping.txt
+            androidApp/build/outputs/mapping/playRelease/mapping.txt
+            androidTvApp/build/outputs/mapping/playRelease/mapping.txt
           if-no-files-found: warn
 
       - name: Write Play release notes
@@ -312,7 +312,7 @@ jobs:
         run: |
           ./gradlew \
             -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
-            :androidApp:assembleRelease :androidTvApp:assembleRelease \
+            :androidApp:assembleFossRelease :androidTvApp:assembleFossRelease \
             "-PsiloVersionName=${VERSION}" \
             "-PsiloBuildNumber=${BUILD}" \
             "-PsiloVersionCode=${VERSION_CODE}" \
@@ -326,8 +326,8 @@ jobs:
       - name: Name the APKs
         run: |
           mkdir apks
-          cp androidApp/build/outputs/apk/release/androidApp-universal-release.apk "apks/grainwave-${VERSION}-${BUILD}.apk"
-          cp androidTvApp/build/outputs/apk/release/androidTvApp-universal-release.apk "apks/grainwave-tv-${VERSION}-${BUILD}.apk"
+          cp androidApp/build/outputs/apk/foss/release/androidApp-foss-universal-release.apk "apks/grainwave-${VERSION}-${BUILD}.apk"
+          cp androidTvApp/build/outputs/apk/foss/release/androidTvApp-foss-universal-release.apk "apks/grainwave-tv-${VERSION}-${BUILD}.apk"
           ls -l apks
 
       - name: Upload APKs
@@ -345,8 +345,8 @@ jobs:
         with:
           name: r8-mapping-apks
           path: |
-            androidApp/build/outputs/mapping/release/mapping.txt
-            androidTvApp/build/outputs/mapping/release/mapping.txt
+            androidApp/build/outputs/mapping/fossRelease/mapping.txt
+            androidTvApp/build/outputs/mapping/fossRelease/mapping.txt
           if-no-files-found: warn
 
   publish:
