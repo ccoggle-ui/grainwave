@@ -20,7 +20,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -93,6 +95,7 @@ import app.grainwave.livetv.repository.ChannelRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 
 /** Capability string the gateway lists in `/me` features when Sports is enabled for the caller. */
@@ -238,9 +241,21 @@ private fun LiveTvPhoneGuide(
     }
 
     val currentOnPlay by rememberUpdatedState(onPlay)
+    val koin = getKoin()
+    val liveCastUi = remember(koin) { koin.getOrNull<LiveCastUi>() }
+    var castPickerOpen by remember { mutableStateOf(false) }
+    val castFailed = stringResource(R.string.livetv_phone_cast_failed)
     val tune: (Int, String) -> Unit = { id, name ->
         val host = currentOnPlay
-        if (host != null) {
+        val cast = liveCastUi
+        if (cast != null && cast.activeTargetName != null && id >= 0) {
+            // A chosen cast target takes the channel; no local stream is opened beside it.
+            scope.launch {
+                if (!cast.castChannel(LiveChannel(id = id, name = name))) {
+                    snackbarHostState.showSnackbar(castFailed)
+                }
+            }
+        } else if (host != null) {
             host(LiveChannel(id = id, name = name))
         } else {
             context.startActivity(
@@ -438,8 +453,13 @@ private fun LiveTvPhoneGuide(
                 onSettings = { settingsOpen = true },
             ),
             sportsContent = sportsContent,
+            castUi = liveCastUi,
+            onOpenCast = { castPickerOpen = true },
             modifier = modifier,
         )
+    }
+    if (castPickerOpen && liveCastUi != null) {
+        liveCastUi.TargetPicker(channel = null, handoff = null, onDismiss = { castPickerOpen = false })
     }
     if (settingsOpen) {
         LiveTvSettingsScreen(onDismiss = { settingsOpen = false })
@@ -476,6 +496,8 @@ internal fun LiveTvPhoneContent(
     menuActions: LiveTvPhoneMenuActions? = null,
     onRecord: ((LiveChannelEntity, GuideProgrammeDto?) -> Unit)? = null,
     sportsContent: @Composable () -> Unit = {},
+    castUi: LiveCastUi? = null,
+    onOpenCast: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val activeTab = if (selectedTab in tabs) selectedTab else LiveTvPhoneTab.GUIDE
@@ -498,6 +520,23 @@ internal fun LiveTvPhoneContent(
                     containerColor = Color.Transparent,
                     centerTitle = false,
                     actions = {
+                        if (castUi?.isAvailable == true) {
+                            val castLabel = stringResource(R.string.livetv_phone_player_cast)
+                            IconButton(
+                                onClick = onOpenCast,
+                                modifier = Modifier.semantics { contentDescription = castLabel },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Cast,
+                                    contentDescription = null,
+                                    tint = if (castUi.activeTargetName != null) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        LiveTvPhoneColors.OnSurface
+                                    },
+                                )
+                            }
+                        }
                         if (activeTab == LiveTvPhoneTab.GUIDE) {
                             val toggleLabel = stringResource(
                                 if (gridVisible) R.string.livetv_phone_list_show else R.string.livetv_phone_grid_show,
@@ -529,6 +568,7 @@ internal fun LiveTvPhoneContent(
             },
         ) { innerPadding ->
             Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+                castUi?.StatusBar(modifier = Modifier)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

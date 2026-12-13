@@ -5,6 +5,8 @@
     <string name="livetv_phone_pip_channel_down">Channel down</string>
     <string name="livetv_phone_pip_close">Close</string>
     <string name="livetv_phone_player_back">Back</string>
+    <string name="livetv_phone_player_cast">Cast</string>
+    <string name="livetv_phone_cast_failed">Couldn\'t cast this channel.</string>
     <string name="livetv_phone_player_pip">Picture-in-picture</string>
     <string name="livetv_phone_player_channels">Channels</string>
     <string name="livetv_phone_player_ch_up">Ch +</string>

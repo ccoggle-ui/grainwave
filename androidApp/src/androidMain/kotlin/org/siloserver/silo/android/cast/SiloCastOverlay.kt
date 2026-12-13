@@ -135,7 +135,7 @@ fun SiloCastOverlay(
             }
 
             LeftToRight {
-                if (castState.duration > 0.0) {
+                if (!castState.isLive && castState.duration.isFinite() && castState.duration > 0.0) {
                     // Real seek bar, not a passive indicator: drag to scrub, seek is
                     // sent to the receiver on release. While dragging, the thumb and
                     // the time readout follow the finger instead of the 1s remote
@@ -180,14 +180,16 @@ fun SiloCastOverlay(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = onSkipBack) {
-                            SeekIntervalIcon(
-                                forward = false,
-                                seconds = skipBackSeconds,
-                                contentDescription = pluralStringResource(CommonR.plurals.player_skip_back, skipBackSeconds, skipBackSeconds),
-                                tint = Color.White,
-                                modifier = Modifier.size(32.dp),
-                            )
+                        if (!castState.isLive) {
+                            IconButton(onClick = onSkipBack) {
+                                SeekIntervalIcon(
+                                    forward = false,
+                                    seconds = skipBackSeconds,
+                                    contentDescription = pluralStringResource(CommonR.plurals.player_skip_back, skipBackSeconds, skipBackSeconds),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                            }
                         }
 
                         IconButton(onClick = onPlayPause, modifier = Modifier.size(64.dp)) {
@@ -199,25 +201,29 @@ fun SiloCastOverlay(
                             )
                         }
 
-                        IconButton(onClick = onSkipForward) {
-                            SeekIntervalIcon(
-                                forward = true,
-                                seconds = skipForwardSeconds,
-                                contentDescription = pluralStringResource(CommonR.plurals.player_skip_forward, skipForwardSeconds, skipForwardSeconds),
-                                tint = Color.White,
-                                modifier = Modifier.size(32.dp),
-                            )
+                        if (!castState.isLive) {
+                            IconButton(onClick = onSkipForward) {
+                                SeekIntervalIcon(
+                                    forward = true,
+                                    seconds = skipForwardSeconds,
+                                    contentDescription = pluralStringResource(CommonR.plurals.player_skip_forward, skipForwardSeconds, skipForwardSeconds),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                            }
                         }
                     }
                 }
 
-                CastSubtitleMenuButton(
-                    options = castState.subtitleOptions,
-                    activeId = castState.activeSubtitleId,
-                    onSelect = onSelectSubtitle,
-                    tint = Color.White,
-                    iconSize = 28.dp,
-                )
+                if (!castState.isLive) {
+                    CastSubtitleMenuButton(
+                        options = castState.subtitleOptions,
+                        activeId = castState.activeSubtitleId,
+                        onSelect = onSelectSubtitle,
+                        tint = Color.White,
+                        iconSize = 28.dp,
+                    )
+                }
 
                 IconButton(onClick = onStopCasting) {
                     Icon(

@@ -374,6 +374,15 @@ val androidModule = module {
     // SDK lifecycle; the preparer opens the separate Tier-2 cast-capability
     // playback session so the raw phone stream is never cast.
     single { SiloCastSessionManager(androidContext()) }
+    single<app.grainwave.livetv.phone.LiveCastUi> {
+        org.siloserver.silo.android.cast.AndroidLiveCastUi(
+            castSessionManager = get(),
+            siloCastController = get(),
+            serverRegistry = get(),
+            liveTvApi = get(),
+            channelRepository = get(),
+        )
+    }
     single {
         // No network evidence: the phone's measured throughput describes its
         // own link, not the receiver's, so cast starts carry no estimate.

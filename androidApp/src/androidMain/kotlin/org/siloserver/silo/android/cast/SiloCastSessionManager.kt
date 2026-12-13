@@ -52,6 +52,8 @@ data class SiloCastState(
     val subtitleOptions: List<CastSubtitleOption> = emptyList(),
     /** Stable option id selected by the active v3 plan, null = off. */
     val activeSubtitleId: Long? = null,
+    /** True while the active or staged item is a live stream ([MediaInfo.STREAM_TYPE_LIVE]). */
+    val isLive: Boolean = false,
 )
 
 /** A selectable authoritative subtitle row (id encodes its combined index). */
@@ -115,6 +117,10 @@ class SiloCastSessionManager(private val context: Context) {
 
     // Pending media set by prepareMedia; loaded when a session connects.
     private var pending: CastMediaSpec? = null
+    // Pending live HLS channel set by prepareLiveMedia; kept separate from VOD.
+    private var pendingLive: CastLiveSpec? = null
+    // Preserves pendingLive across the old session's onSessionEnded when switching routes.
+    private var pendingLiveRouteSwitch: Boolean = false
     private var pendingSubtitleLoad: PendingSubtitleLoad? = null
     /** Source-time position exposed to the phone UI. */
     private var lastPosition: Double = 0.0
@@ -132,6 +138,7 @@ class SiloCastSessionManager(private val context: Context) {
                 remoteClient?.playerState == MediaStatus.PLAYER_STATE_IDLE &&
                 remoteClient.idleReason == MediaStatus.IDLE_REASON_FINISHED
             ) {
+                pendingLive = null
                 finalizePending("ended")
             }
         }
@@ -140,6 +147,16 @@ class SiloCastSessionManager(private val context: Context) {
 
     // Fix 1: 1s progress ticks drive the live scrubber position while casting.
     private val progressListener = RemoteMediaClient.ProgressListener { progressMs, durationMs ->
+        val isLive = pendingLive != null ||
+            listenersAttachedTo?.remoteMediaClient?.mediaInfo?.streamType == MediaInfo.STREAM_TYPE_LIVE
+        if (isLive) {
+            _castState.value = _castState.value.copy(
+                position = 0.0,
+                duration = 0.0,
+                isLive = true,
+            )
+            return@ProgressListener
+        }
         val position = progressMs / 1000.0
         val spec = pending
         lastPlayerPosition = position
@@ -177,12 +194,19 @@ class SiloCastSessionManager(private val context: Context) {
         override fun onSessionStarting(session: CastSession) {}
         override fun onSessionStarted(session: CastSession, sessionId: String) {
             DiagnosticsCastLogger.event("cast session started")
+            pendingLiveRouteSwitch = false
             attachRemoteListeners(session)
             syncCastState()
-            loadPendingMedia(session)
+            if (pendingLive != null) {
+                loadPendingLiveMedia(session)
+            } else {
+                loadPendingMedia(session)
+            }
         }
         override fun onSessionStartFailed(session: CastSession, error: Int) {
             DiagnosticsCastLogger.warning("cast session start failed")
+            pendingLive = null
+            pendingLiveRouteSwitch = false
             finalizePending("session_start_failed")
             detachRemoteListeners()
             _castState.value = SiloCastState()
@@ -194,6 +218,11 @@ class SiloCastSessionManager(private val context: Context) {
         override fun onSessionEnded(session: CastSession, error: Int) {
             DiagnosticsCastLogger.event("cast session ended")
             captureRemotePosition(session)
+            if (pendingLiveRouteSwitch) {
+                pendingLiveRouteSwitch = false
+            } else {
+                pendingLive = null
+            }
             finalizePending("disconnected")
             detachRemoteListeners()
             _castState.value = SiloCastState()
@@ -206,6 +235,8 @@ class SiloCastSessionManager(private val context: Context) {
         }
         override fun onSessionResumeFailed(session: CastSession, error: Int) {
             DiagnosticsCastLogger.warning("cast session resume failed")
+            pendingLive = null
+            pendingLiveRouteSwitch = false
             finalizePending("session_resume_failed")
             detachRemoteListeners()
             _castState.value = SiloCastState()
@@ -243,8 +274,14 @@ class SiloCastSessionManager(private val context: Context) {
      * Services (Fix 2).
      */
     private fun ensureInitialized() {
-        if (initialized || !playServicesAvailable) return
-        val ctx = runCatching { CastContext.getSharedInstance(context) }.getOrNull() ?: return
+        if (initialized) return
+        if (!playServicesAvailable) {
+            Log.w(TAG, "Cast unavailable: Google Play services check failed")
+            return
+        }
+        val ctx = runCatching { CastContext.getSharedInstance(context) }
+            .onFailure { Log.w(TAG, "CastContext.getSharedInstance failed", it) }
+            .getOrNull() ?: return
         castContext = ctx
         sessionManager = ctx.sessionManager
         mediaRouter = MediaRouter.getInstance(context)
@@ -294,6 +331,8 @@ class SiloCastSessionManager(private val context: Context) {
     fun prepareMedia(spec: CastMediaSpec) {
         DiagnosticsCastLogger.event("cast media prepared")
         ensureInitialized()
+        pendingLive = null
+        pendingLiveRouteSwitch = false
         abandonPendingSubtitleLoad(spec)
         val previous = pending
         if (previous != null && previous.playbackSession !== spec.playbackSession) {
@@ -302,6 +341,93 @@ class SiloCastSessionManager(private val context: Context) {
         publishPendingSpec(spec)
         val session = sessionManager?.currentCastSession
         if (session != null && session.isConnected) loadPendingMedia(session)
+    }
+
+    /**
+     * Stage a live HLS channel for Google Cast. Call before or while the user
+     * picks a device; the stream loads automatically once a session connects.
+     * Safe to call while already connected (loads immediately).
+     */
+    fun prepareLiveMedia(spec: CastLiveSpec) {
+        DiagnosticsCastLogger.event("cast live media prepared")
+        ensureInitialized()
+        stageLiveSpec(spec)
+        val session = sessionManager?.currentCastSession
+        if (session != null && session.isConnected) loadPendingLiveMedia(session)
+    }
+
+    /**
+     * Stages [spec] and joins the Google Cast route [routeId]. Loads immediately
+     * when already connected to that route, or keeps [spec] staged across route
+     * connection / route switching until the target session starts.
+     */
+    fun selectRouteForLive(routeId: String, spec: CastLiveSpec) {
+        DiagnosticsCastLogger.event("cast live route selected")
+        ensureInitialized()
+        val router = mediaRouter ?: return
+        val route = router.routes.firstOrNull { it.id == routeId } ?: return
+        val currentSession = sessionManager?.currentCastSession
+        if (route.isSelected && currentSession != null && currentSession.isConnected) {
+            stageLiveSpec(spec)
+            loadPendingLiveMedia(currentSession)
+            return
+        }
+        stageLiveSpec(spec)
+        pendingLiveRouteSwitch = currentSession != null
+        route.select()
+        syncCastState()
+        publishRoutes()
+    }
+
+    private fun stageLiveSpec(spec: CastLiveSpec) {
+        pendingSubtitleLoad?.let { subtitleLoad ->
+            pendingSubtitleLoad = null
+            lifecycleScope.launch { subtitleLoad.change.discard() }
+        }
+        finalizePending("superseded")
+        pendingLive = spec
+        pendingLiveRouteSwitch = false
+        lastPosition = 0.0
+        lastPlayerPosition = 0.0
+        lastProgressReportAtMs = 0L
+        _castState.value = _castState.value.copy(
+            title = spec.title,
+            fileId = null,
+            position = 0.0,
+            duration = 0.0,
+            subtitleOptions = emptyList(),
+            activeSubtitleId = null,
+            isLive = true,
+        )
+    }
+
+    private fun loadPendingLiveMedia(session: CastSession) {
+        val spec = pendingLive ?: return
+        val remoteClient = session.remoteMediaClient ?: return
+        val params = buildLiveCastMediaParams(spec)
+
+        val metadata = MediaMetadata(params.metadataType).apply {
+            putString(MediaMetadata.KEY_TITLE, params.title)
+            params.logoUrl?.let { addImage(WebImage(Uri.parse(it))) }
+        }
+
+        val mediaInfo = MediaInfo.Builder(params.streamUrl)
+            .setStreamType(params.streamType)
+            .setContentType(params.contentType)
+            .setMetadata(metadata)
+            .build()
+
+        val loadRequest = MediaLoadRequestData.Builder()
+            .setMediaInfo(mediaInfo)
+            .setAutoplay(params.autoplay)
+            .build()
+
+        remoteClient.load(loadRequest).setResultCallback { result ->
+            Log.i(TAG, "cast live load result success=${result.status.isSuccess} code=${result.status.statusCode}")
+            if (!result.status.isSuccess && pendingLive === spec) {
+                pendingLive = null
+            }
+        }
     }
 
     private fun publishPendingSpec(spec: CastMediaSpec) {
@@ -319,6 +445,7 @@ class SiloCastSessionManager(private val context: Context) {
             },
             activeSubtitleId = spec.subtitles.firstOrNull { it.selected }
                 ?.let { castReceiverTrackId(it.combinedIndex) },
+            isLive = false,
         )
     }
 
@@ -510,6 +637,8 @@ class SiloCastSessionManager(private val context: Context) {
 
     fun disconnect() {
         DiagnosticsCastLogger.event("cast disconnect requested")
+        pendingLive = null
+        pendingLiveRouteSwitch = false
         val session = sessionManager?.currentCastSession
         if (session != null) {
             captureRemotePosition(session)
@@ -524,6 +653,7 @@ class SiloCastSessionManager(private val context: Context) {
     /** Seeks the remote receiver. Optimistically updates local state so the
      * scrubber doesn't snap back while the receiver applies the seek. */
     fun seekTo(seconds: Double) {
+        if (isCurrentMediaLive()) return
         val remoteClient = sessionManager?.currentCastSession?.remoteMediaClient ?: return
         lastPosition = seconds
         _castState.value = _castState.value.copy(position = seconds)
@@ -598,6 +728,7 @@ class SiloCastSessionManager(private val context: Context) {
 
     /** Relative seek from the receiver's live position, clamped to the item. */
     fun skipBy(deltaSeconds: Double) {
+        if (isCurrentMediaLive()) return
         val remoteClient = sessionManager?.currentCastSession?.remoteMediaClient ?: return
         val playerPosition = remoteClient.approximateStreamPosition
             .takeIf { it > 0 }?.let { it / 1000.0 }
@@ -619,9 +750,16 @@ class SiloCastSessionManager(private val context: Context) {
     fun skipFromSystemControl(deltaSeconds: Double): Boolean {
         ensureInitialized()
         if (sessionManager?.currentCastSession?.remoteMediaClient == null) return false
+        if (isCurrentMediaLive()) return true
         skipBy(deltaSeconds)
         return true
     }
+
+    private fun isCurrentMediaLive(): Boolean =
+        pendingLive != null ||
+            sessionManager?.currentCastSession?.remoteMediaClient?.mediaInfo?.streamType ==
+                MediaInfo.STREAM_TYPE_LIVE ||
+            _castState.value.isLive
 
     fun refreshRoutes() {
         ensureInitialized()
@@ -638,6 +776,8 @@ class SiloCastSessionManager(private val context: Context) {
     }
 
     fun release() {
+        pendingLive = null
+        pendingLiveRouteSwitch = false
         finalizePending("released")
         detachRemoteListeners()
         mediaRouter?.removeCallback(routeCallback)
@@ -672,18 +812,25 @@ class SiloCastSessionManager(private val context: Context) {
         val session = sessionManager?.currentCastSession
         val remoteClient = session?.remoteMediaClient
         _castState.value = if (session != null && session.isConnected) {
+            val isLive = pendingLive != null ||
+                remoteClient?.mediaInfo?.streamType == MediaInfo.STREAM_TYPE_LIVE
+            val remoteTitle = remoteClient?.mediaInfo?.metadata?.getString(MediaMetadata.KEY_TITLE)
             val textTracks = remoteClient?.mediaInfo?.mediaTracks.orEmpty()
                 .filter { it.type == MediaTrack.TYPE_TEXT }
             val plannedSubtitles = pending?.subtitles
-            val subtitleOptions = plannedSubtitles?.map { subtitle ->
-                CastSubtitleOption(castReceiverTrackId(subtitle.combinedIndex), subtitle.label)
-            } ?: textTracks.mapIndexed { index, track ->
-                CastSubtitleOption(
-                    id = track.id,
-                    label = track.name?.takeIf { it.isNotBlank() }
-                        ?: track.language?.takeIf { it.isNotBlank() }
-                        ?: context.getString(CommonR.string.player_tracks_subtitleNumbered, index + 1),
-                )
+            val subtitleOptions = if (isLive) {
+                emptyList()
+            } else {
+                plannedSubtitles?.map { subtitle ->
+                    CastSubtitleOption(castReceiverTrackId(subtitle.combinedIndex), subtitle.label)
+                } ?: textTracks.mapIndexed { index, track ->
+                    CastSubtitleOption(
+                        id = track.id,
+                        label = track.name?.takeIf { it.isNotBlank() }
+                            ?: track.language?.takeIf { it.isNotBlank() }
+                            ?: context.getString(CommonR.string.player_tracks_subtitleNumbered, index + 1),
+                    )
+                }
             }
             val activeIds = remoteClient?.mediaStatus?.activeTrackIds
             SiloCastState(
@@ -691,23 +838,36 @@ class SiloCastSessionManager(private val context: Context) {
                 deviceName = session.castDevice?.friendlyName,
                 isPlaying = remoteClient?.playerState == MediaStatus.PLAYER_STATE_PLAYING,
                 isPlaybackActive = remoteClient?.playerState in ACTIVE_PLAYER_STATES,
-                position = remoteClient?.approximateStreamPosition
-                    ?.div(1000.0)
-                    ?.let { player -> pending?.playbackSession?.sourcePositionForPlayer(player) ?: player }
-                    ?: lastPosition,
-                duration = remoteClient?.mediaInfo?.streamDuration
-                    ?.takeIf { it > 0 }
-                    ?.div(1000.0)
-                    ?.let { player -> pending?.playbackSession?.sourceDurationSeconds() ?: player }
-                    ?: _castState.value.duration,
-                title = pending?.title ?: _castState.value.title,
+                position = if (isLive) {
+                    0.0
+                } else {
+                    remoteClient?.approximateStreamPosition
+                        ?.div(1000.0)
+                        ?.let { player -> pending?.playbackSession?.sourcePositionForPlayer(player) ?: player }
+                        ?: lastPosition
+                },
+                duration = if (isLive) {
+                    0.0
+                } else {
+                    remoteClient?.mediaInfo?.streamDuration
+                        ?.takeIf { it > 0 }
+                        ?.div(1000.0)
+                        ?.let { player -> pending?.playbackSession?.sourceDurationSeconds() ?: player }
+                        ?: _castState.value.duration
+                },
+                title = pending?.title
+                    ?: pendingLive?.title
+                    ?: remoteTitle?.takeIf { it.isNotBlank() }
+                    ?: _castState.value.title,
                 // Preserve the staged file id: rebuilding without it re-arms
                 // the player's auto-stage effect on every SDK callback, which
                 // cancels in-flight prepares (LaunchedEffect restart), orphans
                 // their server sessions, and burns the start rate limit.
-                fileId = pending?.fileId ?: _castState.value.fileId,
+                fileId = if (isLive) null else (pending?.fileId ?: _castState.value.fileId),
                 subtitleOptions = subtitleOptions,
-                activeSubtitleId = if (plannedSubtitles != null) {
+                activeSubtitleId = if (isLive) {
+                    null
+                } else if (plannedSubtitles != null) {
                     plannedSubtitles
                         .firstOrNull { it.selected }
                         ?.let { castReceiverTrackId(it.combinedIndex) }
@@ -716,9 +876,16 @@ class SiloCastSessionManager(private val context: Context) {
                         .firstOrNull { option -> activeIds?.contains(option.id) == true }
                         ?.id
                 },
+                isLive = isLive,
             )
         } else {
-            _castState.value.copy(isConnected = false, deviceName = null, isPlaying = false)
+            _castState.value.copy(
+                isConnected = false,
+                deviceName = null,
+                isPlaying = false,
+                isPlaybackActive = false,
+                isLive = pendingLive != null,
+            )
         }
     }
 
