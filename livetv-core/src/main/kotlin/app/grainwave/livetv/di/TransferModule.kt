@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.di
 
+import androidx.room.withTransaction
+import app.grainwave.livetv.backup.BackupChannelStateStore
+import app.grainwave.livetv.backup.BackupRepository
+import app.grainwave.livetv.backup.RoomBackupChannelStateStore
 import app.grainwave.livetv.data.LiveTvDatabase
+import app.grainwave.livetv.data.LocalChannelIdAllocator
+import app.grainwave.livetv.data.LocalIdTransactionRunner
+import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.transfer.ConfigTransferApi
 import app.grainwave.livetv.transfer.ConfigTransferRepository
 import app.grainwave.livetv.transfer.ConfigTransferSourceStore
@@ -42,6 +49,37 @@ val transferModule: Module = module {
             preferences = get(),
             sourceStore = get(),
             hiddenChannels = get(),
+        )
+    }
+
+    single<BackupChannelStateStore> {
+        val database: LiveTvDatabase = get()
+        val gatewayRepo: ChannelRepository = get()
+        RoomBackupChannelStateStore(
+            liveCacheDao = database.liveCacheDao(),
+            localChannelIdDao = database.localChannelIdDao(),
+            localIdAllocator = LocalChannelIdAllocator(
+                dao = database.localChannelIdDao(),
+                transactionRunner = object : LocalIdTransactionRunner {
+                    override suspend fun <T> runInTransaction(block: suspend () -> T): T =
+                        database.withTransaction { block() }
+                },
+            ),
+            gatewayScopeProvider = { gatewayRepo.currentScope() },
+            gatewayFavoritesWriter = { ids -> gatewayRepo.setFavorites(ids) },
+            gatewayChannelOrderWriter = { ids -> gatewayRepo.setChannelOrder(ids) },
+        )
+    }
+
+    single {
+        BackupRepository(
+            entitlements = get(),
+            serverRegistry = get(),
+            preferences = get(),
+            sourceStore = get(),
+            channelStateStore = get(),
+            hiddenChannels = get(),
+            favoriteListsDao = get(),
         )
     }
 }

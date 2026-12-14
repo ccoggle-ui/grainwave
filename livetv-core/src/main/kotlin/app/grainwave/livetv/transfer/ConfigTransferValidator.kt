@@ -63,6 +63,24 @@ object ConfigTransferValidator {
     fun validate(
         payload: ConfigTransferPayload,
         plaintextBytes: ByteArray? = null,
+    ): ValidationResult =
+        validateWithBounds(
+            payload = payload,
+            plaintextBytes = plaintextBytes,
+            maxPlaintextBytes = MAX_PLAINTEXT_BYTES,
+            maxSources = MAX_SOURCES,
+        )
+
+    /**
+     * Validates [payload] against every security bound using caller-supplied [maxPlaintextBytes]
+     * and [maxSources] caps. Used by full Backup & Restore so it inherits all URL, loopback,
+     * header-allowlist, and control-character rules without the relay's 32 KiB / 10-source cap.
+     */
+    fun validateWithBounds(
+        payload: ConfigTransferPayload,
+        plaintextBytes: ByteArray? = null,
+        maxPlaintextBytes: Int = MAX_PLAINTEXT_BYTES,
+        maxSources: Int = MAX_SOURCES,
     ): ValidationResult {
         val errors = mutableListOf<String>()
         val warnings = mutableListOf<String>()
@@ -76,11 +94,12 @@ object ConfigTransferValidator {
                     .toByteArray(Charsets.UTF_8).size
             }
                 .getOrDefault(0)
-        if (plaintextSize > MAX_PLAINTEXT_BYTES) {
-            errors += "plaintext is $plaintextSize bytes, over the $MAX_PLAINTEXT_BYTES byte (32 KiB) limit"
+        if (plaintextSize > maxPlaintextBytes) {
+            val suffix = if (maxPlaintextBytes == MAX_PLAINTEXT_BYTES) " (32 KiB)" else ""
+            errors += "plaintext is $plaintextSize bytes, over the $maxPlaintextBytes byte$suffix limit"
         }
-        if (payload.m3uSources.size > MAX_SOURCES) {
-            errors += "m3uSources has ${payload.m3uSources.size} entries, over the $MAX_SOURCES limit"
+        if (payload.m3uSources.size > maxSources) {
+            errors += "m3uSources has ${payload.m3uSources.size} entries, over the $maxSources limit"
         }
 
         val server = payload.siloServer
