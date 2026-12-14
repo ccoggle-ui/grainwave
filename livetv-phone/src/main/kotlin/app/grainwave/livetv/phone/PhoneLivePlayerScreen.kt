@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -73,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
@@ -81,6 +85,7 @@ import app.grainwave.livetv.phone.ui.LiveTvButtonKind
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
 import app.grainwave.livetv.phone.ui.LiveTvPhoneText
 import app.grainwave.livetv.phone.ui.LiveTvPlayerDisc
+import app.grainwave.livetv.player.LiveAspectMode
 import app.grainwave.livetv.player.LiveAudioTrack
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveErrorKind
@@ -121,12 +126,15 @@ internal fun PhoneLivePlayerScreen(
     textTracks: List<LiveTextTrack> = emptyList(),
     onSelectTextTrack: (String) -> Unit = {},
     onSubtitlesOff: () -> Unit = {},
+    aspectMode: LiveAspectMode = LiveAspectMode.DEFAULT,
+    onSelectAspectMode: (LiveAspectMode) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
     var miniSheetVisible by remember { mutableStateOf(false) }
     var audioSheetVisible by remember { mutableStateOf(false) }
     var subtitlesSheetVisible by remember { mutableStateOf(false) }
+    var pictureSheetVisible by remember { mutableStateOf(false) }
     var castPickerVisible by remember { mutableStateOf(false) }
     var interactionTick by remember { mutableIntStateOf(0) }
 
@@ -149,6 +157,7 @@ internal fun PhoneLivePlayerScreen(
             miniSheetVisible = false
             audioSheetVisible = false
             subtitlesSheetVisible = false
+            pictureSheetVisible = false
             castPickerVisible = false
         }
     }
@@ -176,8 +185,8 @@ internal fun PhoneLivePlayerScreen(
         }
     }
 
-    LaunchedEffect(controlsVisible, interactionTick, miniSheetVisible, audioSheetVisible, subtitlesSheetVisible, castPickerVisible, inPipMode) {
-        if (controlsVisible && !miniSheetVisible && !audioSheetVisible && !subtitlesSheetVisible && !castPickerVisible && !inPipMode) {
+    LaunchedEffect(controlsVisible, interactionTick, miniSheetVisible, audioSheetVisible, subtitlesSheetVisible, pictureSheetVisible, castPickerVisible, inPipMode) {
+        if (controlsVisible && !miniSheetVisible && !audioSheetVisible && !subtitlesSheetVisible && !pictureSheetVisible && !castPickerVisible && !inPipMode) {
             delay(CONTROLS_AUTO_HIDE_MS)
             controlsVisible = false
         }
@@ -225,21 +234,38 @@ internal fun PhoneLivePlayerScreen(
                 )
             },
     ) {
-        AndroidView(
-            factory = { context ->
-                PlayerView(context).apply {
-                    useController = false
-                    subtitleView?.apply {
-                        setUserDefaultStyle()
-                        setUserDefaultTextSize()
-                    }
-                }
-            },
-            update = { playerView ->
-                playerView.player = player
-            },
+        val videoContainerModifier = when (aspectMode) {
+            LiveAspectMode.RATIO_16_9 -> Modifier.aspectRatio(16f / 9f)
+            LiveAspectMode.RATIO_4_3 -> Modifier.aspectRatio(4f / 3f)
+            LiveAspectMode.FIT, LiveAspectMode.FILL, LiveAspectMode.STRETCH -> Modifier.fillMaxSize()
+        }
+        Box(
             modifier = Modifier.fillMaxSize(),
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(modifier = videoContainerModifier) {
+                AndroidView(
+                    factory = { context ->
+                        PlayerView(context).apply {
+                            useController = false
+                            resizeMode = aspectMode.toMedia3ResizeMode()
+                            subtitleView?.apply {
+                                setUserDefaultStyle()
+                                setUserDefaultTextSize()
+                            }
+                        }
+                    },
+                    update = { playerView ->
+                        playerView.player = player
+                        val targetResizeMode = aspectMode.toMedia3ResizeMode()
+                        if (playerView.resizeMode != targetResizeMode) {
+                            playerView.resizeMode = targetResizeMode
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
 
         if (!inPipMode) {
             PlayerStatusOverlay(
@@ -250,7 +276,7 @@ internal fun PhoneLivePlayerScreen(
         }
 
         AnimatedVisibility(
-            visible = !inPipMode && controlsVisible && !miniSheetVisible && !audioSheetVisible && !subtitlesSheetVisible,
+            visible = !inPipMode && controlsVisible && !miniSheetVisible && !audioSheetVisible && !subtitlesSheetVisible && !pictureSheetVisible,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.fillMaxSize(),
@@ -278,6 +304,10 @@ internal fun PhoneLivePlayerScreen(
                 },
                 onOpenSubtitles = {
                     subtitlesSheetVisible = true
+                    interactionTick++
+                },
+                onOpenPicture = {
+                    pictureSheetVisible = true
                     interactionTick++
                 },
                 onOpenChannels = {
@@ -372,6 +402,27 @@ internal fun PhoneLivePlayerScreen(
             )
         }
 
+        AnimatedVisibility(
+            visible = !inPipMode && pictureSheetVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            PictureAspectSheetOverlay(
+                selectedMode = aspectMode,
+                onSelectMode = { mode ->
+                    pictureSheetVisible = false
+                    controlsVisible = true
+                    interactionTick++
+                    onSelectAspectMode(mode)
+                },
+                onDismiss = {
+                    pictureSheetVisible = false
+                    interactionTick++
+                },
+            )
+        }
+
         if (!inPipMode && castPickerVisible && canCastChannel && liveCastUi != null && activeChannel != null) {
             liveCastUi.TargetPicker(
                 channel = activeChannel,
@@ -399,6 +450,7 @@ private fun PlayerControlsOverlay(
     onZapDown: () -> Unit,
     onOpenAudio: () -> Unit,
     onOpenSubtitles: () -> Unit,
+    onOpenPicture: () -> Unit,
     onOpenChannels: () -> Unit,
     onOpenCast: () -> Unit,
     onEnterPip: () -> Unit,
@@ -551,6 +603,11 @@ private fun PlayerControlsOverlay(
                         onClick = onOpenSubtitles,
                     )
                 }
+                PlayerDiscPill(
+                    label = stringResource(R.string.livetv_phone_player_picture),
+                    icon = Icons.Rounded.AspectRatio,
+                    onClick = onOpenPicture,
+                )
                 PlayerDiscPill(
                     label = stringResource(R.string.livetv_phone_player_ch_up),
                     onClick = onZapUp,
@@ -898,6 +955,27 @@ private fun SubtitleTrackSheetOverlay(
 }
 
 @Composable
+private fun PictureAspectSheetOverlay(
+    selectedMode: LiveAspectMode,
+    onSelectMode: (LiveAspectMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    PlayerOptionSideSheet(
+        title = stringResource(R.string.livetv_phone_player_picture_title),
+        onDismiss = onDismiss,
+    ) {
+        itemsIndexed(LiveAspectMode.entries, key = { _, mode -> mode.wireValue }) { index, mode ->
+            TrackSheetRow(
+                label = stringResource(mode.labelRes),
+                isSelected = mode == selectedMode,
+                showDivider = index > 0,
+                onClick = { onSelectMode(mode) },
+            )
+        }
+    }
+}
+
+@Composable
 private fun TrackSelectionSheetOverlay(
     title: String,
     defaultKey: String,
@@ -907,6 +985,35 @@ private fun TrackSelectionSheetOverlay(
     tracks: List<TrackSheetOption>,
     onSelectTrack: (String) -> Unit,
     onDismiss: () -> Unit,
+) {
+    PlayerOptionSideSheet(
+        title = title,
+        onDismiss = onDismiss,
+    ) {
+        item(key = defaultKey) {
+            TrackSheetRow(
+                label = defaultLabel,
+                isSelected = isDefaultSelected,
+                showDivider = false,
+                onClick = onSelectDefault,
+            )
+        }
+        items(tracks, key = { it.id }) { track ->
+            TrackSheetRow(
+                label = track.label,
+                isSelected = track.isSelected,
+                showDivider = true,
+                onClick = { onSelectTrack(track.id) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerOptionSideSheet(
+    title: String,
+    onDismiss: () -> Unit,
+    content: LazyListScope.() -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -969,26 +1076,29 @@ private fun TrackSelectionSheetOverlay(
                     .height(0.5.dp)
                     .background(LiveTvPhoneColors.PlayerGroupSeparator),
             )
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                item(key = defaultKey) {
-                    TrackSheetRow(
-                        label = defaultLabel,
-                        isSelected = isDefaultSelected,
-                        showDivider = false,
-                        onClick = onSelectDefault,
-                    )
-                }
-                items(tracks, key = { it.id }) { track ->
-                    TrackSheetRow(
-                        label = track.label,
-                        isSelected = track.isSelected,
-                        showDivider = true,
-                        onClick = { onSelectTrack(track.id) },
-                    )
-                }
-            }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                content = content,
+            )
         }
     }
+}
+
+private val LiveAspectMode.labelRes: Int
+    get() = when (this) {
+        LiveAspectMode.FIT -> R.string.livetv_phone_player_picture_fit
+        LiveAspectMode.FILL -> R.string.livetv_phone_player_picture_fill
+        LiveAspectMode.STRETCH -> R.string.livetv_phone_player_picture_stretch
+        LiveAspectMode.RATIO_16_9 -> R.string.livetv_phone_player_picture_16_9
+        LiveAspectMode.RATIO_4_3 -> R.string.livetv_phone_player_picture_4_3
+    }
+
+private fun LiveAspectMode.toMedia3ResizeMode(): Int = when (this) {
+    LiveAspectMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+    LiveAspectMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+    LiveAspectMode.STRETCH,
+    LiveAspectMode.RATIO_16_9,
+    LiveAspectMode.RATIO_4_3 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
 }
 
 @Composable

@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,6 +77,7 @@ object MiniGuideTestTags {
     const val ROOT: String = "mini_guide_root"
     const val AUDIO_OPTIONS: String = "mini_guide_audio_options"
     const val SUBTITLE_OPTIONS: String = "mini_guide_subtitle_options"
+    const val PICTURE_OPTIONS: String = "mini_guide_picture_options"
     const val ADD_TO_MULTI_VIEW: String = "mini_guide_add_to_multi_view"
 
     fun row(channelId: String): String = "mini_guide_row_$channelId"
@@ -128,6 +130,7 @@ fun MiniGuideOverlay(
     onAddToMultiView: ((channelId: String) -> Unit)? = null,
     onOpenAudio: (() -> Unit)? = null,
     onOpenSubtitles: (() -> Unit)? = null,
+    onOpenPicture: (() -> Unit)? = null,
     idleTimeoutMs: Long = MINI_GUIDE_IDLE_TIMEOUT_MS,
     clockMs: () -> Long = ::systemClockMs,
 ) {
@@ -266,6 +269,14 @@ fun MiniGuideOverlay(
                         icon = Icons.Rounded.Subtitles,
                         onClick = openSubtitles,
                         modifier = Modifier.testTag(MiniGuideTestTags.SUBTITLE_OPTIONS),
+                    )
+                }
+                onOpenPicture?.let { openPicture ->
+                    MiniGuideActionRow(
+                        label = stringResource(R.string.livetv_player_picture),
+                        icon = Icons.Rounded.AspectRatio,
+                        onClick = openPicture,
+                        modifier = Modifier.testTag(MiniGuideTestTags.PICTURE_OPTIONS),
                     )
                 }
                 onAddToMultiView?.let { addToMultiView ->

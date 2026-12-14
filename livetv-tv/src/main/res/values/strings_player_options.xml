@@ -7,4 +7,11 @@
     <string name="livetv_player_subtitles">Subtitles</string>
     <string name="livetv_player_subtitles_title">Subtitles</string>
     <string name="livetv_player_subtitles_off">Off</string>
+    <string name="livetv_player_picture">Picture</string>
+    <string name="livetv_player_picture_title">Picture</string>
+    <string name="livetv_player_picture_fit">Fit</string>
+    <string name="livetv_player_picture_fill">Fill</string>
+    <string name="livetv_player_picture_stretch">Stretch</string>
+    <string name="livetv_player_picture_16_9">16:9</string>
+    <string name="livetv_player_picture_4_3">4:3</string>
 </resources>

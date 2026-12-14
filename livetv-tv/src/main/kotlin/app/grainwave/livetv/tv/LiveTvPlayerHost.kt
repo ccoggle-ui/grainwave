@@ -15,6 +15,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,6 +28,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
+import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.player.LiveAspectMode
 import app.grainwave.livetv.player.LiveAudioTrack
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveErrorKind
@@ -61,6 +64,7 @@ import app.grainwave.livetv.zap.ZapTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 /** Wall-clock source for the mini-guide's now-and-next. A stable reference, so its idle timer is not restarted. */
 private val epochClockMs: () -> Long = System::currentTimeMillis
@@ -418,7 +422,10 @@ internal fun LiveTvPlayerHost(
     modifier: Modifier = Modifier,
 ) {
     val session = playback.session
+    val preferences: LiveTvPreferences = koinInject()
+    val optionScope = rememberCoroutineScope()
     val state by session.state.collectAsState()
+    val aspectMode by preferences.liveAspectMode.collectAsState(initial = preferences.current.liveAspectMode)
     val audioTracks by session.audioTracks.collectAsState()
     val isAutoAudio by session.isAutoAudio.collectAsState()
     val textTracks by session.textTracks.collectAsState()
@@ -426,6 +433,7 @@ internal fun LiveTvPlayerHost(
     var miniGuideOpen by remember { mutableStateOf(false) }
     var audioPickerOpen by remember { mutableStateOf(false) }
     var subtitlePickerOpen by remember { mutableStateOf(false) }
+    var picturePickerOpen by remember { mutableStateOf(false) }
     val hostFocus = remember { FocusRequester() }
     val latestGuide by rememberUpdatedState(guide)
     val latestOnBack by rememberUpdatedState(onBack)
@@ -507,6 +515,11 @@ internal fun LiveTvPlayerHost(
         subtitlePickerOpen = true
     }
     val onOpenSubtitles: (() -> Unit)? = if (recording == null && textTracks.isNotEmpty()) openSubtitlesAction else null
+    val openPictureAction: () -> Unit = {
+        miniGuideOpen = false
+        picturePickerOpen = true
+    }
+    val onOpenPicture: (() -> Unit)? = if (recording == null) openPictureAction else null
 
     LaunchedEffect(state) { playback.recordOnScreen(state) }
     LaunchedEffect(audioTracks.size) {
@@ -515,14 +528,18 @@ internal fun LiveTvPlayerHost(
     LaunchedEffect(textTracks.isEmpty()) {
         if (textTracks.isEmpty()) subtitlePickerOpen = false
     }
-    LaunchedEffect(miniGuideOpen, audioPickerOpen, subtitlePickerOpen) {
-        if (!miniGuideOpen && !audioPickerOpen && !subtitlePickerOpen) hostFocus.requestFocus()
+    LaunchedEffect(miniGuideOpen, audioPickerOpen, subtitlePickerOpen, picturePickerOpen) {
+        if (!miniGuideOpen && !audioPickerOpen && !subtitlePickerOpen && !picturePickerOpen) hostFocus.requestFocus()
     }
 
     // The one Back path for the player. It runs from the dispatcher (targetSdk 36 routes Back there
     // before key events), so the key handler below only consumes the Back key.
-    LiveTvBackHandler(enabled = true, reattachKey = Triple(miniGuideOpen, audioPickerOpen, subtitlePickerOpen)) {
+    LiveTvBackHandler(
+        enabled = true,
+        reattachKey = listOf(miniGuideOpen, audioPickerOpen, subtitlePickerOpen, picturePickerOpen),
+    ) {
         when {
+            picturePickerOpen -> { picturePickerOpen = false }
             subtitlePickerOpen -> { subtitlePickerOpen = false }
             audioPickerOpen -> { audioPickerOpen = false }
             miniGuideOpen -> { miniGuideOpen = false }
@@ -545,7 +562,7 @@ internal fun LiveTvPlayerHost(
             }
             return true
         }
-        if (miniGuideOpen || audioPickerOpen || subtitlePickerOpen) return false
+        if (miniGuideOpen || audioPickerOpen || subtitlePickerOpen || picturePickerOpen) return false
         if (isLiveSearchKey(keyCode)) {
             onOpenSearch()
             return true
@@ -607,6 +624,7 @@ internal fun LiveTvPlayerHost(
             onLastChannel = playback::flipToLastChannel,
             onOpenMiniGuide = { miniGuideOpen = true },
             onBack = onBack,
+            aspectMode = if (recording == null) aspectMode else LiveAspectMode.FIT,
             modifier = Modifier.fillMaxSize(),
         )
         if (recording != null) {
@@ -633,6 +651,7 @@ internal fun LiveTvPlayerHost(
                 onAddToMultiView = addToMultiView,
                 onOpenAudio = onOpenAudio,
                 onOpenSubtitles = onOpenSubtitles,
+                onOpenPicture = onOpenPicture,
                 clockMs = epochClockMs,
             )
         }
@@ -704,8 +723,35 @@ internal fun LiveTvPlayerHost(
                 onDismiss = { subtitlePickerOpen = false },
             )
         }
+        if (picturePickerOpen) {
+            val options = LiveAspectMode.entries.map { mode ->
+                LiveTvDialogOption(
+                    key = mode.wireValue,
+                    title = stringResource(mode.labelRes),
+                    selected = aspectMode == mode,
+                    onClick = {
+                        optionScope.launch { preferences.setLiveAspectMode(mode) }
+                        picturePickerOpen = false
+                    },
+                )
+            }
+            LiveTvOptionDialog(
+                title = stringResource(R.string.livetv_player_picture_title),
+                options = options,
+                onDismiss = { picturePickerOpen = false },
+            )
+        }
     }
 }
+
+private val LiveAspectMode.labelRes: Int
+    get() = when (this) {
+        LiveAspectMode.FIT -> R.string.livetv_player_picture_fit
+        LiveAspectMode.FILL -> R.string.livetv_player_picture_fill
+        LiveAspectMode.STRETCH -> R.string.livetv_player_picture_stretch
+        LiveAspectMode.RATIO_16_9 -> R.string.livetv_player_picture_16_9
+        LiveAspectMode.RATIO_4_3 -> R.string.livetv_player_picture_4_3
+    }
 
 internal fun liveCastStateSnapshot(
     state: LiveState,

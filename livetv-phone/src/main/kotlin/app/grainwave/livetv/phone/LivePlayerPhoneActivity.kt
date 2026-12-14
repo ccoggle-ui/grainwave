@@ -27,6 +27,7 @@ import androidx.media3.common.util.UnstableApi
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.guide.GuideWindowCache
 import app.grainwave.livetv.phone.ui.LiveTvPhoneTheme
@@ -70,6 +71,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private val lastChannels: LastChannelTracker by inject()
     private val zapScheduler: ZapScheduler by inject()
     private val recordingsSource: RecordingsSource by inject()
+    private val preferences: LiveTvPreferences by inject()
     private val liveCastUi: LiveCastUi? by lazy { getKoin().getOrNull<LiveCastUi>() }
 
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -129,6 +131,9 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                 val audioTracks by controller.audioTracks.collectAsState()
                 val isAutoAudio by controller.isAutoAudio.collectAsState()
                 val textTracks by controller.textTracks.collectAsState()
+                val aspectMode by preferences.liveAspectMode.collectAsState(
+                    initial = preferences.current.liveAspectMode,
+                )
                 LiveTvPhoneTheme {
                     val recording = recordingPlayback
                     if (recording != null) {
@@ -171,6 +176,10 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                         textTracks = textTracks,
                         onSelectTextTrack = controller::selectTextTrack,
                         onSubtitlesOff = controller::subtitlesOff,
+                        aspectMode = aspectMode,
+                        onSelectAspectMode = { mode ->
+                            activityScope.launch { preferences.setLiveAspectMode(mode) }
+                        },
                         liveCastUi = liveCastUi,
                         castHandoff = castHandoff,
                     )

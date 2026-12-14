@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import app.grainwave.livetv.player.LiveAspectMode
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.reminders.REMINDER_LEAD_MINUTES_DEFAULT
 import app.grainwave.livetv.reminders.normalizeReminderLeadMinutes
@@ -31,6 +32,7 @@ data class LiveTvGatewayPrefs(
     val manualOverrideUrl: String? = null,
     val preferLan: Boolean = true,
     val startBufferPreset: LiveStartBufferPreset = LiveStartBufferPreset.DEFAULT,
+    val liveAspectMode: LiveAspectMode = LiveAspectMode.DEFAULT,
     val hideSportsScores: Boolean = true,
     val reminderLeadMinutes: Int = REMINDER_LEAD_MINUTES_DEFAULT,
     val activeSourceId: String = "gateway",
@@ -81,6 +83,7 @@ class LiveTvPreferences(
                 manualOverrideUrl = prefs[KEY_MANUAL_OVERRIDE_URL]?.takeIf { it.isNotBlank() },
                 preferLan = prefs[KEY_PREFER_LAN] ?: true,
                 startBufferPreset = LiveStartBufferPreset.fromWire(prefs[KEY_START_BUFFER_PRESET]),
+                liveAspectMode = LiveAspectMode.fromWire(prefs[KEY_LIVE_ASPECT_MODE]),
                 hideSportsScores = prefs[KEY_HIDE_SPORTS_SCORES] ?: true,
                 reminderLeadMinutes = normalizeReminderLeadMinutes(
                     prefs[KEY_REMINDER_LEAD_MINUTES] ?: REMINDER_LEAD_MINUTES_DEFAULT,
@@ -93,6 +96,9 @@ class LiveTvPreferences(
             snapshot = it
             snapshotLoaded = true
         }
+
+    /** The picture aspect/scaling mode used by the fullscreen live player. */
+    val liveAspectMode: Flow<LiveAspectMode> = state.map { it.liveAspectMode }.distinctUntilChanged()
 
     /** Whether sports scores stay hidden across Live TV; the sports screens follow this. */
     val hideSportsScores: Flow<Boolean> = state.map { it.hideSportsScores }.distinctUntilChanged()
@@ -141,6 +147,13 @@ class LiveTvPreferences(
         }
     }
 
+    /** Persists the fullscreen live player's picture aspect/scaling mode. */
+    suspend fun setLiveAspectMode(mode: LiveAspectMode) {
+        dataStore.edit { prefs ->
+            prefs[KEY_LIVE_ASPECT_MODE] = mode.wireValue
+        }
+    }
+
     /** Persists whether sports scores are hidden. */
     suspend fun setHideSportsScores(hide: Boolean) {
         dataStore.edit { prefs ->
@@ -186,6 +199,7 @@ class LiveTvPreferences(
         private val KEY_MANUAL_OVERRIDE_URL = stringPreferencesKey("manual_override_url")
         private val KEY_PREFER_LAN = booleanPreferencesKey("prefer_lan")
         private val KEY_START_BUFFER_PRESET = stringPreferencesKey("start_buffer_preset")
+        private val KEY_LIVE_ASPECT_MODE = stringPreferencesKey("live_aspect_mode")
         private val KEY_HIDE_SPORTS_SCORES = booleanPreferencesKey("hide_sports_scores")
         private val KEY_REMINDER_LEAD_MINUTES = intPreferencesKey("reminder_lead_minutes")
         private val KEY_ACTIVE_SOURCE_ID = stringPreferencesKey("active_source_id")
