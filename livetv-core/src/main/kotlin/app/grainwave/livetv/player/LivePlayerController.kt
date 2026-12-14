@@ -15,6 +15,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -242,6 +243,12 @@ interface LivePlayerEngine {
      */
     fun setTrackProfile(profile: LiveTrackProfile) = Unit
 
+    /** Applies a `TrackSelectionOverride` for audio track [id] without altering audio enablement. */
+    fun selectAudioTrack(id: String) = Unit
+
+    /** Clears any manual audio track override so selection returns to automatic. */
+    fun selectAutoAudio() = Unit
+
     /**
      * Routes a missing video decoder to [listener] instead of [Listener.onError].
      *
@@ -276,6 +283,9 @@ interface LivePlayerEngine {
 
         /** The video has advanced steadily for a while, so whatever was switched last works. */
         fun onVideoSteady() = Unit
+
+        /** The stream's selectable audio tracks (or their selection flags) changed. */
+        fun onAudioTracksChanged(tracks: List<LiveAudioTrack>) = Unit
     }
 
     /** The lowest-rate version this device was found to need, or `source`. Engines with no memory answer `source`. */
@@ -602,6 +612,10 @@ class ExoLivePlayerEngine(
                 }
             }
 
+            override fun onTracksChanged(tracks: Tracks) {
+                listener.onAudioTracksChanged(extractLiveAudioTracks(tracks))
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 Log.w(TAG, "live player error=${error.errorCodeName}")
                 val onDecoderFailure = decoderFailureListener
@@ -679,6 +693,14 @@ class ExoLivePlayerEngine(
         }
         builder.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !profile.audioEnabled)
         exoPlayer.trackSelectionParameters = builder.build()
+    }
+
+    override fun selectAudioTrack(id: String) {
+        applyAudioTrackSelection(exoPlayer, id)
+    }
+
+    override fun selectAutoAudio() {
+        clearAudioTrackSelection(exoPlayer)
     }
 
     override fun setDecoderFailureListener(listener: (() -> Unit)?) {
@@ -927,6 +949,16 @@ class LivePlayerController(
     /** The recording on the player, or null in live mode. See [RecordingPlayback]. */
     val recording: StateFlow<RecordingPlayback?> = _recording.asStateFlow()
 
+    private val _audioTracks = MutableStateFlow<List<LiveAudioTrack>>(emptyList())
+
+    /** Selectable audio tracks for the active stream, derived from `Player.Listener.onTracksChanged`. */
+    val audioTracks: StateFlow<List<LiveAudioTrack>> = _audioTracks.asStateFlow()
+
+    private val _isAutoAudio = MutableStateFlow(true)
+
+    /** True while audio selection is automatic (no manual track override). */
+    val isAutoAudio: StateFlow<Boolean> = _isAutoAudio.asStateFlow()
+
     /** True from [playRecording] until the next [tune] or [stop]; live events are ignored while it holds. */
     private var recordingMode: Boolean = false
     private var recordingRefresh: (suspend () -> RecordingPlayTarget?)? = null
@@ -981,6 +1013,11 @@ class LivePlayerController(
                 }
             }
 
+            override fun onAudioTracksChanged(tracks: List<LiveAudioTrack>) {
+                if (recordingMode) return
+                _audioTracks.value = tracks
+            }
+
             override fun onError(failure: LiveFailure) {
                 if (recordingMode) {
                     val isAuthFailure =
@@ -1016,6 +1053,9 @@ class LivePlayerController(
         variantsUnsupported = false
         unconfirmedVariant = null
         variant = if (channel.id >= 0) engine.preferredVariant else StreamVariants.SOURCE
+        _audioTracks.value = emptyList()
+        _isAutoAudio.value = true
+        engine.selectAutoAudio()
         val expected = beginSession(channel)
         _state.value = LiveState.Tuning(channel)
         perf.mark(LivePerf.TUNE_START, channel.id)
@@ -1088,10 +1128,27 @@ class LivePlayerController(
         history = LiveRetryHistory()
         lastUrl = null
         lastDataSourceFactory = null
+        _audioTracks.value = emptyList()
+        _isAutoAudio.value = true
+        engine.selectAutoAudio()
         engine.stop()
         engine.clearMediaItems()
         leaveRecordingMode()
         _state.value = LiveState.Idle
+    }
+
+    /** Selects the audio track with [id] (from [audioTracks]) using a Media3 `TrackSelectionOverride`. */
+    fun selectAudioTrack(id: String) {
+        if (released || recordingMode) return
+        _isAutoAudio.value = false
+        engine.selectAudioTrack(id)
+    }
+
+    /** Clears any manual audio track override and lets the player choose automatically. */
+    fun selectAutoAudio() {
+        if (released) return
+        _isAutoAudio.value = true
+        engine.selectAutoAudio()
     }
 
     /**
@@ -1123,6 +1180,9 @@ class LivePlayerController(
         history = LiveRetryHistory()
         lastUrl = null
         lastDataSourceFactory = null
+        _audioTracks.value = emptyList()
+        _isAutoAudio.value = true
+        engine.selectAutoAudio()
         engine.stop()
         engine.clearMediaItems()
         // Recordings are gateway relay URLs: they keep the generic client.

@@ -26,6 +26,8 @@ import androidx.media3.common.Player
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.stringResource
+import app.grainwave.livetv.player.LiveAudioTrack
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.LivePlayerController
@@ -46,6 +48,8 @@ import app.grainwave.livetv.tv.player.liveBannerContent
 import app.grainwave.livetv.tv.player.livePlayerKeyOutcome
 import app.grainwave.livetv.tv.player.recordingPlayerAction
 import app.grainwave.livetv.tv.search.isLiveSearchKey
+import app.grainwave.livetv.tv.ui.LiveTvDialogOption
+import app.grainwave.livetv.tv.ui.LiveTvOptionDialog
 import app.grainwave.livetv.zap.ChannelNavigator
 import app.grainwave.livetv.zap.ChannelZapDebouncer
 import app.grainwave.livetv.zap.LastChannelTracker
@@ -117,6 +121,20 @@ internal class LiveTvPlayback(
 
         override val player: Player?
             get() = controller.player
+
+        override val audioTracks: StateFlow<List<LiveAudioTrack>>
+            get() = controller.audioTracks
+
+        override val isAutoAudio: StateFlow<Boolean>
+            get() = controller.isAutoAudio
+
+        override fun selectAudioTrack(id: String) {
+            controller.selectAudioTrack(id)
+        }
+
+        override fun selectAutoAudio() {
+            controller.selectAutoAudio()
+        }
 
         override fun tune(channel: LiveChannel) {
             recordActiveChannel(channel)
@@ -389,8 +407,11 @@ internal fun LiveTvPlayerHost(
 ) {
     val session = playback.session
     val state by session.state.collectAsState()
+    val audioTracks by session.audioTracks.collectAsState()
+    val isAutoAudio by session.isAutoAudio.collectAsState()
     val digits by playback.digits.collectAsState()
     var miniGuideOpen by remember { mutableStateOf(false) }
+    var audioPickerOpen by remember { mutableStateOf(false) }
     val hostFocus = remember { FocusRequester() }
     val latestGuide by rememberUpdatedState(guide)
     val latestOnBack by rememberUpdatedState(onBack)
@@ -462,16 +483,25 @@ internal fun LiveTvPlayerHost(
         if (id != null) add(LiveChannel(id = id, name = guide.findChannel(channelId)?.name.orEmpty()))
     }
     val addToMultiView: ((String) -> Unit)? = onAddToMultiView?.let { add -> addToMultiViewAction(add) }
+    val openAudioAction: () -> Unit = {
+        miniGuideOpen = false
+        audioPickerOpen = true
+    }
+    val onOpenAudio: (() -> Unit)? = if (recording == null && audioTracks.size >= 2) openAudioAction else null
 
     LaunchedEffect(state) { playback.recordOnScreen(state) }
-    LaunchedEffect(miniGuideOpen) {
-        if (!miniGuideOpen) hostFocus.requestFocus()
+    LaunchedEffect(audioTracks.size) {
+        if (audioTracks.size < 2) audioPickerOpen = false
+    }
+    LaunchedEffect(miniGuideOpen, audioPickerOpen) {
+        if (!miniGuideOpen && !audioPickerOpen) hostFocus.requestFocus()
     }
 
     // The one Back path for the player. It runs from the dispatcher (targetSdk 36 routes Back there
     // before key events), so the key handler below only consumes the Back key.
-    LiveTvBackHandler(enabled = true, reattachKey = miniGuideOpen) {
+    LiveTvBackHandler(enabled = true, reattachKey = miniGuideOpen to audioPickerOpen) {
         when {
+            audioPickerOpen -> { audioPickerOpen = false }
             miniGuideOpen -> { miniGuideOpen = false }
             digits.isNotEmpty() -> { playback.cancelNumber() }
             else -> { onBack() }
@@ -492,7 +522,7 @@ internal fun LiveTvPlayerHost(
             }
             return true
         }
-        if (miniGuideOpen) return false
+        if (miniGuideOpen || audioPickerOpen) return false
         if (isLiveSearchKey(keyCode)) {
             onOpenSearch()
             return true
@@ -578,7 +608,42 @@ internal fun LiveTvPlayerHost(
                 onSelectGroup = onSelectGroup,
                 onClose = { miniGuideOpen = false },
                 onAddToMultiView = addToMultiView,
+                onOpenAudio = onOpenAudio,
                 clockMs = epochClockMs,
+            )
+        }
+        if (audioPickerOpen && audioTracks.size >= 2) {
+            val autoLabel = stringResource(R.string.livetv_player_audio_auto)
+            val options = buildList {
+                add(
+                    LiveTvDialogOption(
+                        key = "auto",
+                        title = autoLabel,
+                        selected = isAutoAudio,
+                        onClick = {
+                            session.selectAutoAudio()
+                            audioPickerOpen = false
+                        },
+                    ),
+                )
+                audioTracks.forEach { track ->
+                    add(
+                        LiveTvDialogOption(
+                            key = track.id,
+                            title = track.label,
+                            selected = !isAutoAudio && track.isSelected,
+                            onClick = {
+                                session.selectAudioTrack(track.id)
+                                audioPickerOpen = false
+                            },
+                        ),
+                    )
+                }
+            }
+            LiveTvOptionDialog(
+                title = stringResource(R.string.livetv_player_audio_title),
+                options = options,
+                onDismiss = { audioPickerOpen = false },
             )
         }
     }

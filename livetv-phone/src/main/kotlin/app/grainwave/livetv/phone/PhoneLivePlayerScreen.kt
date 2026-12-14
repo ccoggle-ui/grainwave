@@ -29,14 +29,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -77,6 +80,7 @@ import app.grainwave.livetv.phone.ui.LiveTvButtonKind
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
 import app.grainwave.livetv.phone.ui.LiveTvPhoneText
 import app.grainwave.livetv.phone.ui.LiveTvPlayerDisc
+import app.grainwave.livetv.player.LiveAudioTrack
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.LiveState
@@ -108,12 +112,19 @@ internal fun PhoneLivePlayerScreen(
     onClose: () -> Unit,
     liveCastUi: LiveCastUi? = null,
     castHandoff: LiveCastHandoff? = null,
+    audioTracks: List<LiveAudioTrack> = emptyList(),
+    isAutoAudio: Boolean = true,
+    onSelectAudioTrack: (String) -> Unit = {},
+    onSelectAutoAudio: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
     var miniSheetVisible by remember { mutableStateOf(false) }
+    var audioSheetVisible by remember { mutableStateOf(false) }
     var castPickerVisible by remember { mutableStateOf(false) }
     var interactionTick by remember { mutableIntStateOf(0) }
+
+    val showAudioAction = audioTracks.size >= 2
 
     val activeChannel = previewChannel ?: state.activeChannel()
     val canCastChannel = liveCastUi?.isAvailable == true &&
@@ -129,7 +140,18 @@ internal fun PhoneLivePlayerScreen(
         if (inPipMode) {
             controlsVisible = false
             miniSheetVisible = false
+            audioSheetVisible = false
             castPickerVisible = false
+        }
+    }
+
+    LaunchedEffect(activeChannel?.id) {
+        audioSheetVisible = false
+    }
+
+    LaunchedEffect(showAudioAction) {
+        if (!showAudioAction) {
+            audioSheetVisible = false
         }
     }
 
@@ -139,8 +161,8 @@ internal fun PhoneLivePlayerScreen(
         }
     }
 
-    LaunchedEffect(controlsVisible, interactionTick, miniSheetVisible, castPickerVisible, inPipMode) {
-        if (controlsVisible && !miniSheetVisible && !castPickerVisible && !inPipMode) {
+    LaunchedEffect(controlsVisible, interactionTick, miniSheetVisible, audioSheetVisible, castPickerVisible, inPipMode) {
+        if (controlsVisible && !miniSheetVisible && !audioSheetVisible && !castPickerVisible && !inPipMode) {
             delay(CONTROLS_AUTO_HIDE_MS)
             controlsVisible = false
         }
@@ -207,7 +229,7 @@ internal fun PhoneLivePlayerScreen(
         }
 
         AnimatedVisibility(
-            visible = !inPipMode && controlsVisible && !miniSheetVisible,
+            visible = !inPipMode && controlsVisible && !miniSheetVisible && !audioSheetVisible,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.fillMaxSize(),
@@ -219,12 +241,17 @@ internal fun PhoneLivePlayerScreen(
                 nowUtcMs = nowUtcMs,
                 canCast = canCastChannel,
                 pipSupported = pipSupported,
+                showAudioAction = showAudioAction,
                 onZapUp = {
                     onZap(ZapDirection.UP)
                     interactionTick++
                 },
                 onZapDown = {
                     onZap(ZapDirection.DOWN)
+                    interactionTick++
+                },
+                onOpenAudio = {
+                    audioSheetVisible = true
                     interactionTick++
                 },
                 onOpenChannels = {
@@ -264,6 +291,34 @@ internal fun PhoneLivePlayerScreen(
             )
         }
 
+        AnimatedVisibility(
+            visible = !inPipMode && audioSheetVisible && showAudioAction,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            AudioTrackSheetOverlay(
+                tracks = audioTracks,
+                isAutoSelected = isAutoAudio,
+                onSelectAuto = {
+                    audioSheetVisible = false
+                    controlsVisible = true
+                    interactionTick++
+                    onSelectAutoAudio()
+                },
+                onSelectTrack = { trackId ->
+                    audioSheetVisible = false
+                    controlsVisible = true
+                    interactionTick++
+                    onSelectAudioTrack(trackId)
+                },
+                onDismiss = {
+                    audioSheetVisible = false
+                    interactionTick++
+                },
+            )
+        }
+
         if (!inPipMode && castPickerVisible && canCastChannel && liveCastUi != null && activeChannel != null) {
             liveCastUi.TargetPicker(
                 channel = activeChannel,
@@ -285,8 +340,10 @@ private fun PlayerControlsOverlay(
     nowUtcMs: Long,
     canCast: Boolean,
     pipSupported: Boolean,
+    showAudioAction: Boolean,
     onZapUp: () -> Unit,
     onZapDown: () -> Unit,
+    onOpenAudio: () -> Unit,
     onOpenChannels: () -> Unit,
     onOpenCast: () -> Unit,
     onEnterPip: () -> Unit,
@@ -425,6 +482,13 @@ private fun PlayerControlsOverlay(
                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (showAudioAction) {
+                    PlayerDiscPill(
+                        label = stringResource(R.string.livetv_phone_player_audio),
+                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                        onClick = onOpenAudio,
+                    )
+                }
                 PlayerDiscPill(
                     label = stringResource(R.string.livetv_phone_player_ch_up),
                     onClick = onZapUp,
@@ -722,6 +786,152 @@ private fun MiniChannelSheetOverlay(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AudioTrackSheetOverlay(
+    tracks: List<LiveAudioTrack>,
+    isAutoSelected: Boolean,
+    onSelectAuto: () -> Unit,
+    onSelectTrack: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.50f))
+                .clickable(onClick = onDismiss),
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .width(320.dp)
+                .fillMaxHeight()
+                .background(LiveTvPhoneColors.PlayerSmoke)
+                .drawBehind {
+                    drawLine(
+                        color = LiveTvPhoneColors.PlayerPanelStroke,
+                        start = Offset(0f, 0f),
+                        end = Offset(0f, size.height),
+                        strokeWidth = 1.dp.toPx(),
+                    )
+                }
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.End,
+                    ),
+                ),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.livetv_phone_player_audio_title),
+                    color = LiveTvPhoneColors.Paper,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                LiveTvPlayerDisc(
+                    contentDescription = stringResource(R.string.livetv_phone_action_close),
+                    onClick = onDismiss,
+                    size = 32.dp,
+                    fill = Color.White.copy(alpha = 0.08f),
+                    stroke = Color.Transparent,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = null,
+                        tint = LiveTvPhoneColors.Paper,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(LiveTvPhoneColors.PlayerGroupSeparator),
+            )
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                item(key = "audio_auto") {
+                    AudioTrackSheetRow(
+                        label = stringResource(R.string.livetv_phone_player_audio_auto),
+                        isSelected = isAutoSelected,
+                        showDivider = false,
+                        onClick = onSelectAuto,
+                    )
+                }
+                items(tracks, key = { it.id }) { track ->
+                    AudioTrackSheetRow(
+                        label = track.label,
+                        isSelected = !isAutoSelected && track.isSelected,
+                        showDivider = true,
+                        onClick = { onSelectTrack(track.id) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AudioTrackSheetRow(
+    label: String,
+    isSelected: Boolean,
+    showDivider: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (isSelected) LiveTvPhoneColors.PlayerRaised else Color.Transparent)
+            .drawBehind {
+                if (showDivider) {
+                    drawLine(
+                        color = LiveTvPhoneColors.PlayerGroupSeparator,
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, 0f),
+                        strokeWidth = 0.5.dp.toPx(),
+                    )
+                }
+            }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(22.dp)
+                .clip(RoundedCornerShape(1.5.dp))
+                .background(if (isSelected) LiveTvPhoneColors.Paper else Color.Transparent),
+        )
+        Text(
+            text = label,
+            color = LiveTvPhoneColors.Paper,
+            style = LiveTvPhoneText.Body.copy(
+                fontSize = 14.5.sp,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (isSelected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = LiveTvPhoneColors.Paper,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

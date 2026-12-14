@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="livetv_phone_player_audio">Audio</string>
+    <string name="livetv_phone_player_audio_title">Audio track</string>
+    <string name="livetv_phone_player_audio_auto">Auto</string>
+</resources>
