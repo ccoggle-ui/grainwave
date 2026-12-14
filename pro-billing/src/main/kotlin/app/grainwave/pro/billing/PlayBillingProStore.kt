@@ -12,6 +12,8 @@ import app.grainwave.livetv.pro.ProOffer
 import app.grainwave.livetv.pro.ProPlan
 import app.grainwave.livetv.pro.ProStore
 import app.grainwave.livetv.pro.ProStoreState
+import app.grainwave.livetv.pro.PurchaseLaunchResult
+import app.grainwave.livetv.pro.PurchaseUnavailableReason
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
@@ -27,10 +29,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 
 /**
  * GRAINWAVE-SEAM: Play Billing implementation of [ProStore] and [Entitlements]
@@ -73,6 +81,10 @@ class PlayBillingProStore(context: Context) : ProStore, Entitlements {
     private var connecting = false
     private var reconnectAttempts = 0
     private var reconnectJob: Job? = null
+
+    // Serializes purchase queries so overlapping refreshes cannot interleave
+    // results or publish a stale picture after a newer one.
+    private val queryMutex = Mutex()
 
     private val purchasesUpdatedListener = PurchasesUpdatedListener { billingResult, purchases ->
         if (billingResult.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
@@ -141,53 +153,67 @@ class PlayBillingProStore(context: Context) : ProStore, Entitlements {
 
     override fun restorePurchases() = refresh()
 
-    override fun purchase(activity: Any, plan: ProPlan) {
-        val act = activity as? Activity ?: return
+    override suspend fun purchase(activity: Any, plan: ProPlan): PurchaseLaunchResult {
+        val act = activity as? Activity
+            ?: return PurchaseLaunchResult.Unavailable(PurchaseUnavailableReason.INVALID_ACTIVITY)
+        if (!billingClient.isReady) {
+            connect()
+            return PurchaseLaunchResult.Unavailable(PurchaseUnavailableReason.BILLING_UNAVAILABLE)
+        }
         val details: ProductDetails
-        val offerToken: String
+        val offerToken: String?
         when (plan) {
             ProPlan.LIFETIME -> {
                 details = lifetimeDetails ?: run {
                     refresh()
                     loadOffers()
-                    return
+                    return PurchaseLaunchResult.Unavailable(
+                        PurchaseUnavailableReason.PRODUCT_DETAILS_MISSING
+                    )
                 }
-                offerToken = lifetimeOfferToken ?: run {
-                    refresh()
-                    loadOffers()
-                    return
-                }
+                // One-time products do not require an offer token: without one
+                // Billing 9 launches the product's default purchase option, so
+                // a missing token only means "launch without setOfferToken".
+                // When a token was returned (oneTimePurchaseOfferDetailsList)
+                // it is passed through to select that offer.
+                offerToken = lifetimeOfferToken
             }
             ProPlan.YEARLY -> {
                 details = yearlyDetails ?: run {
                     refresh()
                     loadOffers()
-                    return
+                    return PurchaseLaunchResult.Unavailable(
+                        PurchaseUnavailableReason.PRODUCT_DETAILS_MISSING
+                    )
                 }
+                // Subscriptions require an offer token to pick the offer.
                 offerToken = yearlyOfferToken ?: run {
                     refresh()
                     loadOffers()
-                    return
+                    return PurchaseLaunchResult.Unavailable(PurchaseUnavailableReason.NO_OFFER)
                 }
             }
         }
-        // launchBillingFlow must be called on the main thread; paywall calls are.
-        val flowParams = BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(
-                listOf(
-                    BillingFlowParams.ProductDetailsParams.newBuilder()
-                        .setProductDetails(details)
-                        .setOfferToken(offerToken)
-                        .build()
+        // launchBillingFlow must be called on the main thread.
+        return withContext(Dispatchers.Main) {
+            val productDetailsParams = BillingFlowParams.ProductDetailsParams.newBuilder()
+                .setProductDetails(details)
+            if (!offerToken.isNullOrBlank()) {
+                productDetailsParams.setOfferToken(offerToken)
+            }
+            val flowParams = BillingFlowParams.newBuilder()
+                .setProductDetailsParamsList(listOf(productDetailsParams.build()))
+                .build()
+            val billingResult = billingClient.launchBillingFlow(act, flowParams)
+            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                PurchaseLaunchResult.Launched
+            } else {
+                Log.w(
+                    TAG,
+                    "launchBillingFlow(${plan.name}) returned ${billingResult.responseCode}: ${billingResult.debugMessage}",
                 )
-            )
-            .build()
-        val billingResult = billingClient.launchBillingFlow(act, flowParams)
-        if (billingResult.responseCode != BillingClient.BillingResponseCode.OK) {
-            Log.w(
-                TAG,
-                "launchBillingFlow(${plan.name}) returned ${billingResult.responseCode}: ${billingResult.debugMessage}",
-            )
+                PurchaseLaunchResult.Unavailable(PurchaseUnavailableReason.LAUNCH_FAILED)
+            }
         }
     }
 
@@ -213,35 +239,62 @@ class PlayBillingProStore(context: Context) : ProStore, Entitlements {
             connect()
             return
         }
-        val productTypes = listOf(BillingClient.ProductType.INAPP, BillingClient.ProductType.SUBS)
-        val owned = mutableListOf<Purchase>()
-        var remaining = productTypes.size
-        var failed = false
-        for (type in productTypes) {
-            val params = QueryPurchasesParams.newBuilder().setProductType(type).build()
-            billingClient.queryPurchasesAsync(params) { billingResult, purchases ->
-                if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                    owned.addAll(purchases)
-                } else {
-                    failed = true
+        // Both queries run inside one coroutine (serialized by queryMutex), so
+        // callbacks arriving on different binder threads never touch shared
+        // counters/lists: each result is a local value, combined once below.
+        scope.launch {
+            queryMutex.withLock {
+                if (!billingClient.isReady) {
+                    connect()
+                    return@withLock
                 }
-                remaining--
+                val inApp = async { queryPurchasesSuspended(BillingClient.ProductType.INAPP) }
+                val subs = async { queryPurchasesSuspended(BillingClient.ProductType.SUBS) }
+                val inAppPurchases = inApp.await()
+                val subsPurchases = subs.await()
                 // Apply only the complete picture; on any failure the cached
                 // entitlement stands until a later query succeeds.
-                if (remaining == 0 && !failed) {
-                    applyPurchases(owned)
+                if (inAppPurchases == null || subsPurchases == null) {
+                    Log.w(TAG, "queryPurchases failed for a product type; keeping cached entitlement")
+                    return@withLock
                 }
+                val cached = EntitlementState(_isPro.value, _pending.value)
+                val entitlement = combinePurchaseQueries(
+                    inApp = inAppPurchases.mapOwned(),
+                    subs = subsPurchases.mapOwned(),
+                    cached = cached,
+                )
+                applyPurchases(inAppPurchases + subsPurchases, entitlement)
             }
         }
     }
 
-    private fun applyPurchases(purchases: List<Purchase>) {
-        purchases.forEach { acknowledgeIfNeeded(it) }
-        val entitlement = entitlementState(
-            purchases.flatMap { purchase ->
-                purchase.products.map { OwnedPurchase(it, purchase.purchaseState) }
+    /** Callback query wrapped as a suspend call; null when the query failed. */
+    private suspend fun queryPurchasesSuspended(productType: String): List<Purchase>? =
+        suspendCancellableCoroutine { continuation ->
+            val params = QueryPurchasesParams.newBuilder().setProductType(productType).build()
+            try {
+                billingClient.queryPurchasesAsync(params) { billingResult, purchases ->
+                    if (!continuation.isActive) return@queryPurchasesAsync
+                    continuation.resume(
+                        if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                            purchases.orEmpty()
+                        } else {
+                            null
+                        }
+                    )
+                }
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "queryPurchasesAsync($productType) threw: ${e.message}")
+                if (continuation.isActive) continuation.resume(null)
             }
-        )
+        }
+
+    private fun List<Purchase>.mapOwned(): List<OwnedPurchase> =
+        flatMap { purchase -> purchase.products.map { OwnedPurchase(it, purchase.purchaseState) } }
+
+    private fun applyPurchases(purchases: List<Purchase>, entitlement: EntitlementState) {
+        purchases.forEach { acknowledgeIfNeeded(it) }
         _isPro.value = entitlement.isPro
         prefs.edit().putBoolean(KEY_IS_PRO, entitlement.isPro).apply()
         _pending.value = entitlement.pending
@@ -299,7 +352,7 @@ class PlayBillingProStore(context: Context) : ProStore, Entitlements {
                         val offer = details.oneTimePurchaseOfferDetailsList?.firstOrNull { it.rentalDetails == null }
                             ?: details.oneTimePurchaseOfferDetails
                         lifetimeDetails = details
-                        lifetimeOfferToken = offer?.offerToken
+                        lifetimeOfferToken = offer?.offerToken?.takeIf { it.isNotBlank() }
                         if (offer != null) {
                             offers += ProOffer(plan = ProPlan.LIFETIME, formattedPrice = offer.formattedPrice)
                         }
@@ -307,7 +360,7 @@ class PlayBillingProStore(context: Context) : ProStore, Entitlements {
                     YEARLY_PRODUCT_ID -> {
                         val (chosen, freeTrialDays) = chooseYearlyOffer(details)
                         yearlyDetails = details
-                        yearlyOfferToken = chosen?.offerToken
+                        yearlyOfferToken = chosen?.offerToken?.takeIf { it.isNotBlank() }
                         val price = chosen?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice
                         if (price != null) {
                             offers += ProOffer(

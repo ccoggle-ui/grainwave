@@ -13,6 +13,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +44,8 @@ import app.grainwave.livetv.pro.ProOffer
 import app.grainwave.livetv.pro.ProPlan
 import app.grainwave.livetv.pro.ProStore
 import app.grainwave.livetv.pro.ProStoreState
+import app.grainwave.livetv.pro.PurchaseLaunchResult
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /**
@@ -59,6 +65,8 @@ fun ProScreen(onDismiss: () -> Unit) {
     val supportUrl = proStore.supportUrl
     val activity = LocalContext.current.findActivity()
     val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var purchaseUnavailable by remember { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -117,6 +125,17 @@ fun ProScreen(onDismiss: () -> Unit) {
                     }
                 }
 
+                if (purchaseUnavailable) {
+                    item(key = "pro_purchase_unavailable") {
+                        LiveTvSection(title = null) {
+                            LiveTvProse(
+                                body = stringResource(R.string.livetv_pro_purchase_unavailable),
+                                showDivider = false,
+                            )
+                        }
+                    }
+                }
+
                 item(key = "pro_plans") {
                     LiveTvSection(
                         title = stringResource(R.string.livetv_pro_plans_header),
@@ -166,7 +185,17 @@ fun ProScreen(onDismiss: () -> Unit) {
                                             offer = offer,
                                             primary = index == 0,
                                             enabled = activity != null && !pending,
-                                            onBuy = { activity?.let { proStore.purchase(it, offer.plan) } },
+                                            onBuy = {
+                                                val act = activity
+                                                if (act != null) {
+                                                    purchaseUnavailable = false
+                                                    scope.launch {
+                                                        purchaseUnavailable =
+                                                            proStore.purchase(act, offer.plan) is
+                                                                PurchaseLaunchResult.Unavailable
+                                                    }
+                                                }
+                                            },
                                         )
                                     }
                                 }

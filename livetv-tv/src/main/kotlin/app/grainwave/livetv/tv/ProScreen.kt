@@ -31,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -57,6 +58,7 @@ import app.grainwave.livetv.pro.ProOffer
 import app.grainwave.livetv.pro.ProPlan
 import app.grainwave.livetv.pro.ProStore
 import app.grainwave.livetv.pro.ProStoreState
+import app.grainwave.livetv.pro.PurchaseLaunchResult
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
 import app.grainwave.livetv.tv.ui.LiveTvDialogButton
@@ -68,6 +70,7 @@ import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.tv.ui.liveTvDisplayUppercase
 import app.grainwave.livetv.tv.ui.liveTvInvertedRowBorder
 import app.grainwave.livetv.tv.ui.liveTvInvertedRowColors
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /**
@@ -88,6 +91,8 @@ fun ProScreen(onDismiss: () -> Unit) {
     val supportUrl = proStore.supportUrl
     val showPurchaseUi = supportUrl == null && !isPro
     val activity = LocalContext.current.findActivity()
+    val scope = rememberCoroutineScope()
+    var purchaseUnavailable by remember { mutableStateOf(false) }
 
     val readyOffers = if (showPurchaseUi) {
         (storeState as? ProStoreState.Ready)?.offers.orEmpty()
@@ -154,6 +159,14 @@ fun ProScreen(onDismiss: () -> Unit) {
                         }
                     }
 
+                    if (showPurchaseUi && purchaseUnavailable) {
+                        item(key = "purchase_unavailable") {
+                            ProTvInfoBox(
+                                text = stringResource(R.string.livetv_pro_purchase_unavailable)
+                            )
+                        }
+                    }
+
                     if (showPurchaseUi) {
                         when (storeState) {
                             ProStoreState.Loading -> {
@@ -194,7 +207,17 @@ fun ProScreen(onDismiss: () -> Unit) {
                                         ProTvOfferRow(
                                             offer = offer,
                                             enabled = activity != null && !pending,
-                                            onClick = { activity?.let { proStore.purchase(it, offer.plan) } },
+                                            onClick = {
+                                                val act = activity
+                                                if (act != null) {
+                                                    purchaseUnavailable = false
+                                                    scope.launch {
+                                                        purchaseUnavailable =
+                                                            proStore.purchase(act, offer.plan) is
+                                                                PurchaseLaunchResult.Unavailable
+                                                    }
+                                                }
+                                            },
                                             modifier = if (isInitial) {
                                                 Modifier
                                                     .focusRequester(initialFocus)

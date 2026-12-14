@@ -30,6 +30,7 @@
     <string name="livetv_pro_close">Close</string>
     <string name="livetv_pro_loading">Loading plans…</string>
     <string name="livetv_pro_unavailable">Google Play Billing is unavailable on this device.</string>
+    <string name="livetv_pro_purchase_unavailable">This plan can\'t be bought right now. Try again later.</string>
     <string name="livetv_pro_pending">Payment is pending approval. Pro unlocks automatically once Google Play completes it.</string>
     <string name="livetv_pro_account_note">Pro follows your Google account, so buy it on the phone and your TV unlocks when signed in with the same account.</string>
 

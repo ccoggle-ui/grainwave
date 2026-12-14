@@ -57,6 +57,65 @@ class ProEntitlementTest {
     }
 
     @Test
+    fun combineLifetimeOnlyGrantsPro() {
+        val state = combinePurchaseQueries(
+            inApp = listOf(OwnedPurchase(LIFETIME_PRODUCT_ID, Purchase.PurchaseState.PURCHASED)),
+            subs = emptyList(),
+            cached = EntitlementState(isPro = false, pending = false),
+        )
+        assertTrue(state.isPro)
+        assertFalse(state.pending)
+    }
+
+    @Test
+    fun combineSubOnlyGrantsPro() {
+        val state = combinePurchaseQueries(
+            inApp = emptyList(),
+            subs = listOf(OwnedPurchase(YEARLY_PRODUCT_ID, Purchase.PurchaseState.PURCHASED)),
+            cached = EntitlementState(isPro = false, pending = false),
+        )
+        assertTrue(state.isPro)
+        assertFalse(state.pending)
+    }
+
+    @Test
+    fun combineNeitherMeansNoPro() {
+        val state = combinePurchaseQueries(
+            inApp = emptyList(),
+            subs = emptyList(),
+            cached = EntitlementState(isPro = true, pending = false),
+        )
+        assertFalse(state.isPro)
+        assertFalse(state.pending)
+    }
+
+    @Test
+    fun combineOneQueryFailedKeepsCached() {
+        val cached = EntitlementState(isPro = true, pending = false)
+        val inAppFailed = combinePurchaseQueries(
+            inApp = null,
+            subs = listOf(OwnedPurchase(YEARLY_PRODUCT_ID, Purchase.PurchaseState.PURCHASED)),
+            cached = cached,
+        )
+        assertEquals(cached, inAppFailed)
+        val subsFailed = combinePurchaseQueries(
+            inApp = listOf(OwnedPurchase(LIFETIME_PRODUCT_ID, Purchase.PurchaseState.PURCHASED)),
+            subs = null,
+            cached = cached,
+        )
+        assertEquals(cached, subsFailed)
+        val cachedNotPro = EntitlementState(isPro = false, pending = true)
+        assertEquals(
+            cachedNotPro,
+            combinePurchaseQueries(
+                inApp = null,
+                subs = listOf(OwnedPurchase(YEARLY_PRODUCT_ID, Purchase.PurchaseState.PURCHASED)),
+                cached = cachedNotPro,
+            ),
+        )
+    }
+
+    @Test
     fun periodToDaysParsesDayAndWeekPeriods() {
         assertEquals(7, periodToDays("P7D"))
         assertEquals(7, periodToDays("P1W"))

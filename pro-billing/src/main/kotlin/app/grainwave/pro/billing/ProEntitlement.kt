@@ -27,6 +27,18 @@ internal fun entitlementState(owned: List<OwnedPurchase>): EntitlementState {
 }
 
 /**
+ * Combines the one-time (INAPP) and subscription (SUBS) purchase queries into
+ * one entitlement. A null list means that query failed: [cached] then stands
+ * unchanged, since half a picture must not revoke (or grant) Pro.
+ */
+internal fun combinePurchaseQueries(
+    inApp: List<OwnedPurchase>?,
+    subs: List<OwnedPurchase>?,
+    cached: EntitlementState,
+): EntitlementState =
+    if (inApp == null || subs == null) cached else entitlementState(inApp + subs)
+
+/**
  * Days in an ISO 8601 billing period for a free-trial phase (`P7D`, `P1W`).
  * Returns null for periods with no exact day count (`P1M`, `P1Y`) or garbage.
  */

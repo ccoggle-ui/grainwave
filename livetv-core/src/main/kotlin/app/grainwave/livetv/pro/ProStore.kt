@@ -23,6 +23,21 @@ sealed interface ProStoreState {
     data class Ready(val offers: List<ProOffer>) : ProStoreState
 }
 
+enum class PurchaseUnavailableReason {
+    BILLING_UNAVAILABLE,
+    INVALID_ACTIVITY,
+    PRODUCT_DETAILS_MISSING,
+    NO_OFFER,
+    LAUNCH_FAILED,
+}
+
+/** Outcome of asking [ProStore] to launch the purchase flow for a plan. */
+sealed interface PurchaseLaunchResult {
+    data object Launched : PurchaseLaunchResult
+
+    data class Unavailable(val reason: PurchaseUnavailableReason) : PurchaseLaunchResult
+}
+
 /**
  * What the paywall UI needs beyond [Entitlements]. The `play` flavor backs it with Play Billing;
  * the `foss` flavor has nothing to sell and exposes [supportUrl] instead.
@@ -39,7 +54,7 @@ interface ProStore {
     /** Non-null only in the `foss` flavor. The `play` flavor must never link outside Play Billing. */
     val supportUrl: String?
 
-    fun purchase(activity: Any, plan: ProPlan)
+    suspend fun purchase(activity: Any, plan: ProPlan): PurchaseLaunchResult
 
     /** Re-reads the account's purchases from Play. */
     fun restorePurchases()
@@ -51,7 +66,8 @@ class NoBillingProStore(override val supportUrl: String?) : ProStore {
         kotlinx.coroutines.flow.MutableStateFlow(ProStoreState.Unavailable)
     override val pending: StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)
 
-    override fun purchase(activity: Any, plan: ProPlan) = Unit
+    override suspend fun purchase(activity: Any, plan: ProPlan): PurchaseLaunchResult =
+        PurchaseLaunchResult.Unavailable(PurchaseUnavailableReason.BILLING_UNAVAILABLE)
 
     override fun restorePurchases() = Unit
 }
