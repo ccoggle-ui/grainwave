@@ -6,4 +6,15 @@
     <string name="multi_view_tile_no_decoder">Not enough decoders</string>
     <string name="multi_view_audio_on">Audio on</string>
     <string name="multi_view_audio_muted">Audio muted</string>
+    <string name="multi_view_tile_fallback_title">Tile %1$d</string>
+    <string name="multi_view_tile_actions_eyebrow">Multi-view</string>
+    <string name="multi_view_action_make_main">Make main</string>
+    <string name="multi_view_action_change_channel">Change channel</string>
+    <string name="multi_view_action_fullscreen">Fullscreen</string>
+    <string name="multi_view_action_remove_tile">Remove tile</string>
+    <string name="multi_view_layout_switch_one_large">Switch to 1 large + 3 small</string>
+    <string name="multi_view_layout_switch_grid">Switch to 2×2 grid</string>
+    <string name="multi_view_sports_preset_followed_live">Live games of teams I follow</string>
+    <string name="multi_view_sports_preset_loading">Loading live games...</string>
+    <string name="multi_view_sports_preset_no_channels">No available channels for live games of teams you follow.</string>
 </resources>

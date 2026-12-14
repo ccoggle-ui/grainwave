@@ -115,6 +115,16 @@ private val PROGRESS_BAR_SHAPE = RoundedCornerShape(2.dp)
 
 private fun systemClockMs(): Long = System.nanoTime() / 1_000_000L
 
+/** An extra action row shown at the bottom of [MiniGuideOverlay]. */
+data class MiniGuideAction(
+    val key: String,
+    val label: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit,
+    val enabled: Boolean = true,
+    val testTag: String? = null,
+)
+
 /**
  * In-player channel list for the current group, opened with OK on the player.
  */
@@ -133,6 +143,7 @@ fun MiniGuideOverlay(
     onOpenAudio: (() -> Unit)? = null,
     onOpenSubtitles: (() -> Unit)? = null,
     onOpenPicture: (() -> Unit)? = null,
+    extraActions: List<MiniGuideAction> = emptyList(),
     idleTimeoutMs: Long = MINI_GUIDE_IDLE_TIMEOUT_MS,
     clockMs: () -> Long = ::systemClockMs,
     nowUtcMs: Long? = null,
@@ -162,10 +173,12 @@ fun MiniGuideOverlay(
     val timeFormat = remember { DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()) }
     val nowMs = nowUtcMs ?: clockMs()
 
-    LaunchedEffect(selectedGroupId) {
+    LaunchedEffect(selectedGroupId, channels.isEmpty(), extraActions.isNotEmpty()) {
         if (channels.isNotEmpty()) {
             listState.scrollToItem(focusTargetIndex)
-            focusRequester.requestFocus()
+            runCatching { focusRequester.requestFocus() }
+        } else if (extraActions.isNotEmpty()) {
+            runCatching { focusRequester.requestFocus() }
         }
     }
 
@@ -300,6 +313,22 @@ fun MiniGuideOverlay(
                         enabled = target != null,
                         onClick = { target?.let(addToMultiView) },
                         modifier = Modifier.testTag(MiniGuideTestTags.ADD_TO_MULTI_VIEW),
+                    )
+                }
+                extraActions.forEachIndexed { index, action ->
+                    var actionModifier: Modifier = Modifier
+                    if (channels.isEmpty() && index == 0) {
+                        actionModifier = actionModifier.focusRequester(focusRequester)
+                    }
+                    action.testTag?.let { tag ->
+                        actionModifier = actionModifier.testTag(tag)
+                    }
+                    MiniGuideActionRow(
+                        label = action.label,
+                        icon = action.icon,
+                        enabled = action.enabled,
+                        onClick = action.onClick,
+                        modifier = actionModifier,
                     )
                 }
             }
