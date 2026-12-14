@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <!-- TV Backup and restore settings section, create backup dialog, and restore from code dialog. -->
+
+    <!-- Settings section -->
+    <string name="livetv_tv_backup_section_title">Backup and restore</string>
+    <string name="livetv_tv_backup_section_help">Backups are encrypted with a passphrase you choose. Creating a backup requires Grainwave Pro; restoring from a code is always free.</string>
+    <string name="livetv_tv_backup_create_row">Create backup</string>
+    <string name="livetv_tv_backup_restore_code_row">Restore from code</string>
+
+    <!-- Common dialog actions & labels -->
+    <string name="livetv_tv_backup_done">Done</string>
+    <string name="livetv_tv_backup_cancel">Cancel</string>
+    <string name="livetv_tv_backup_back">Back</string>
+    <string name="livetv_tv_backup_try_again">Try again</string>
+    <string name="livetv_tv_backup_qr_cd">QR code for backup code %1$s</string>
+
+    <!-- Create backup: configure -->
+    <string name="livetv_tv_backup_create_title">Create backup</string>
+    <string name="livetv_tv_backup_create_subtitle">Choose a passphrase to encrypt your Live TV server connection, preferences, hidden channels, favorites, channel order, and custom lists.</string>
+    <string name="livetv_tv_backup_passphrase_label">Backup passphrase</string>
+    <string name="livetv_tv_backup_passphrase_hint">Passphrase (at least 8 characters)</string>
+    <string name="livetv_tv_backup_passphrase_confirm_label">Confirm passphrase</string>
+    <string name="livetv_tv_backup_passphrase_confirm_hint">Re-enter passphrase</string>
+    <string name="livetv_tv_backup_passphrase_rule">Use at least 8 characters. Press Select to open the keyboard.</string>
+    <string name="livetv_tv_backup_strength_too_short">Too short — enter at least 8 characters.</string>
+    <string name="livetv_tv_backup_strength_weak">Strength: Weak — add length or mix letters, numbers, and symbols.</string>
+    <string name="livetv_tv_backup_strength_fair">Strength: Fair — a longer passphrase is stronger.</string>
+    <string name="livetv_tv_backup_strength_strong">Strength: Strong</string>
+    <string name="livetv_tv_backup_passphrase_mismatch">Passphrases do not match.</string>
+    <string name="livetv_tv_backup_passphrase_warning">Your passphrase cannot be recovered. Store it safely — if you forget it, this backup cannot be restored.</string>
+    <string name="livetv_tv_backup_include_sources">Include playlist sources</string>
+    <string name="livetv_tv_backup_include_sources_help">Direct Playlist (M3U) and EPG addresses often contain embedded logins or private tokens. Sign-in sessions, passwords, Live TV PIN, and local-file sources are never backed up.</string>
+    <string name="livetv_tv_backup_create_action">Create backup</string>
+    <string name="livetv_tv_backup_creating">Encrypting backup…</string>
+    <string name="livetv_tv_backup_uploading_relay">Creating temporary transfer code…</string>
+
+    <!-- Create backup: too large for relay (TV has no file picker) -->
+    <string name="livetv_tv_backup_too_large_title">Backup too large for code</string>
+    <string name="livetv_tv_backup_too_large_message">This backup is too large to send by code. Create it on your phone and save it as a file.</string>
+    <string name="livetv_tv_backup_summary_size">Encrypted size: %1$s</string>
+
+    <!-- Create backup: upload error -->
+    <string name="livetv_tv_backup_upload_error_title">Could not create backup code</string>
+
+    <!-- Create backup: relay code result -->
+    <string name="livetv_tv_backup_relay_title">Backup code ready</string>
+    <string name="livetv_tv_backup_relay_subtitle">Enter this code or scan the QR on another device, then enter your backup passphrase to restore it.</string>
+    <string name="livetv_tv_backup_relay_code_label">Backup code</string>
+    <string name="livetv_tv_backup_relay_expires_in">Expires in %1$s</string>
+    <string name="livetv_tv_backup_relay_expired">Expired</string>
+    <string name="livetv_tv_backup_relay_max_uses">Max uses: %1$d</string>
+    <plurals name="livetv_tv_backup_summary_sources">
+        <item quantity="one">Includes %1$d playlist source</item>
+        <item quantity="other">Includes %1$d playlist sources</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_skipped_local_files">
+        <item quantity="one">%1$d local-file source was skipped because device files cannot be backed up.</item>
+        <item quantity="other">%1$d local-file sources were skipped because device files cannot be backed up.</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_truncated_sources">
+        <item quantity="one">%1$d playlist source exceeded the backup limit and was omitted.</item>
+        <item quantity="other">%1$d playlist sources exceeded the backup limit and were omitted.</item>
+    </plurals>
+    <string name="livetv_tv_backup_skipped_gateway_order">Silo gateway channel order was not cached locally yet and was skipped.</string>
+    <string name="livetv_tv_backup_relay_note">Keep this code and your backup passphrase private until restore is complete.</string>
+    <string name="livetv_tv_backup_relay_revoke">Revoke code</string>
+    <string name="livetv_tv_backup_relay_revoking">Revoking…</string>
+    <string name="livetv_tv_backup_relay_revoked_message">Backup code revoked. It can no longer be used.</string>
+
+    <!-- Restore from code: Step 1 (Enter code) -->
+    <string name="livetv_tv_backup_restore_code_title">Restore from code</string>
+    <string name="livetv_tv_backup_restore_code_subtitle">Enter the 14- or 16-character backup code shown on your other device.</string>
+    <string name="livetv_tv_backup_code_label">Backup code</string>
+    <string name="livetv_tv_backup_code_hint" translatable="false">XXXX-XXXX-XXXX-XXXX</string>
+    <string name="livetv_tv_backup_code_help">Hyphens and letter case are optional. Press Select to open the keyboard.</string>
+    <string name="livetv_tv_backup_code_download_action">Download backup</string>
+    <string name="livetv_tv_backup_code_downloading">Downloading backup…</string>
+    <string name="livetv_tv_backup_use_different_code">Use a different code</string>
+
+    <!-- Restore from code: Step 2 (Enter passphrase) -->
+    <string name="livetv_tv_backup_unlock_title">Enter passphrase</string>
+    <string name="livetv_tv_backup_unlock_subtitle">Enter the passphrase that was used when this backup was created.</string>
+    <string name="livetv_tv_backup_unlock_code_label">Backup downloaded (%1$s)</string>
+    <string name="livetv_tv_backup_unlock_passphrase_label">Backup passphrase</string>
+    <string name="livetv_tv_backup_unlock_passphrase_hint">Backup passphrase</string>
+    <string name="livetv_tv_backup_unlock_passphrase_help">Press Select to open the keyboard.</string>
+    <string name="livetv_tv_backup_unlock_action">Decrypt backup</string>
+    <string name="livetv_tv_backup_unlocking">Decrypting backup…</string>
+
+    <!-- Restore from code: Step 3 (Preview & section toggles) -->
+    <string name="livetv_tv_backup_preview_title">Review backup</string>
+    <string name="livetv_tv_backup_preview_subtitle">Choose which sections to restore onto this TV.</string>
+    <string name="livetv_tv_backup_preview_created">Created %1$s</string>
+    <string name="livetv_tv_backup_preview_warnings_title">Security &amp; compatibility notices</string>
+    <string name="livetv_tv_backup_preview_server_header">Silo server</string>
+    <string name="livetv_tv_backup_preview_server_toggle">Restore Silo server</string>
+    <string name="livetv_tv_backup_preview_server_name">Display name: %1$s</string>
+    <string name="livetv_tv_backup_preview_server_existing">Current active server (%1$s) will be kept in your server list.</string>
+    <string name="livetv_tv_backup_preview_prefs_title">Live TV preferences</string>
+    <string name="livetv_tv_backup_preview_prefs_desc">Gateway override, LAN preference, buffer preset, sports scores, and reminder lead time.</string>
+    <plurals name="livetv_tv_backup_preview_sources_title">
+        <item quantity="one">%1$d playlist source</item>
+        <item quantity="other">%1$d playlist sources</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_preview_sources_duplicates">
+        <item quantity="one">%1$d already on this device (will be reused)</item>
+        <item quantity="other">%1$d already on this device (will be reused)</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_preview_hidden_title">
+        <item quantity="one">%1$d hidden channel or group</item>
+        <item quantity="other">%1$d hidden channels and groups</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_preview_favorites_title">
+        <item quantity="one">%1$d favorite channel</item>
+        <item quantity="other">%1$d favorite channels</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_preview_favorites_sources_desc">
+        <item quantity="one">Across %1$d source</item>
+        <item quantity="other">Across %1$d sources</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_preview_order_title">
+        <item quantity="one">Custom channel order (%1$d source)</item>
+        <item quantity="other">Custom channel order (%1$d sources)</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_preview_lists_title">
+        <item quantity="one">%1$d extra list or custom group</item>
+        <item quantity="other">%1$d extra lists and custom groups</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_preview_lists_items_desc">
+        <item quantity="one">%1$d channel entry</item>
+        <item quantity="other">%1$d channel entries</item>
+    </plurals>
+    <string name="livetv_tv_backup_preview_guide_title">Guide look customization</string>
+    <string name="livetv_tv_backup_preview_merge_note">Existing servers, sources, hidden items, and lists on this device are kept (additive merge). Existing Adult filter protection is preserved.</string>
+    <string name="livetv_tv_backup_preview_empty">This backup does not contain any sections to restore.</string>
+    <string name="livetv_tv_backup_preview_error_none_selected">Select at least one section to restore.</string>
+    <string name="livetv_tv_backup_restore_confirm_action">Restore backup</string>
+    <string name="livetv_tv_backup_restoring">Restoring backup…</string>
+
+    <!-- Restore from code: Step 4 (Summary) -->
+    <string name="livetv_tv_backup_restored_title">Backup restored</string>
+    <string name="livetv_tv_backup_restored_server">Saved Silo server: %1$s</string>
+    <string name="livetv_tv_backup_restored_prefs">Updated Live TV preferences.</string>
+    <plurals name="livetv_tv_backup_restored_sources">
+        <item quantity="one">Added %1$d playlist source (refreshing in background).</item>
+        <item quantity="other">Added %1$d playlist sources (refreshing in background).</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_restored_duplicates">
+        <item quantity="one">Reused %1$d playlist source already on this device.</item>
+        <item quantity="other">Reused %1$d playlist sources already on this device.</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_restored_adult_preserved">
+        <item quantity="one">Kept Adult filter protection enabled on %1$d restored source.</item>
+        <item quantity="other">Kept Adult filter protection enabled on %1$d restored sources.</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_restored_hidden">
+        <item quantity="one">Merged %1$d hidden channel or group.</item>
+        <item quantity="other">Merged %1$d hidden channels and groups.</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_restored_favorites">
+        <item quantity="one">Restored favorites for %1$d source.</item>
+        <item quantity="other">Restored favorites for %1$d sources.</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_restored_order">
+        <item quantity="one">Restored custom channel order for %1$d source.</item>
+        <item quantity="other">Restored custom channel order for %1$d sources.</item>
+    </plurals>
+    <plurals name="livetv_tv_backup_restored_lists">
+        <item quantity="one">Merged %1$d list or custom group (%2$d new entries).</item>
+        <item quantity="other">Merged %1$d lists and custom groups (%2$d new entries).</item>
+    </plurals>
+    <string name="livetv_tv_backup_restored_guide">Restored guide look customization.</string>
+    <string name="livetv_tv_backup_restored_no_changes">Your device is already up to date with the selected backup sections.</string>
+
+    <!-- Errors (typed, matching phone wording) -->
+    <string name="livetv_tv_backup_error_passphrase_short">Passphrase must be at least 8 characters.</string>
+    <string name="livetv_tv_backup_error_passphrase_mismatch">Passphrases do not match.</string>
+    <string name="livetv_tv_backup_error_wrong_passphrase">Incorrect passphrase. Check your passphrase and try again.</string>
+    <string name="livetv_tv_backup_error_unsupported_version">Unsupported backup version (v%1$d). Update Grainwave to restore this backup.</string>
+    <string name="livetv_tv_backup_error_corrupt">This backup is damaged or not a valid Grainwave backup file.</string>
+    <string name="livetv_tv_backup_error_validation">Backup validation failed: %1$s</string>
+    <string name="livetv_tv_backup_error_restore_failed">Could not restore backup on this device. Try again.</string>
+
+    <!-- Relay errors -->
+    <string name="livetv_tv_backup_relay_error_invalid_code">Enter a valid 14- or 16-character backup code.</string>
+    <string name="livetv_tv_backup_relay_error_not_found">Backup code not found, expired, or already used.</string>
+    <string name="livetv_tv_backup_relay_error_decrypt">Could not unlock backup code. Check the code and try again.</string>
+    <string name="livetv_tv_backup_relay_error_not_a_backup">This code does not contain a Grainwave backup. Use Import setup code for Device Setup Transfer codes.</string>
+    <string name="livetv_tv_backup_relay_error_collision">Could not reserve a unique backup code right now. Try again.</string>
+    <string name="livetv_tv_backup_relay_error_rate_limited">Too many requests. Wait a moment and try again.</string>
+    <string name="livetv_tv_backup_relay_error_rate_limited_seconds">Too many requests. Try again in %1$d seconds.</string>
+    <string name="livetv_tv_backup_relay_error_invalid_request">The transfer service rejected this backup (%1$d).</string>
+    <string name="livetv_tv_backup_relay_error_unavailable">The transfer service is temporarily unavailable. Try again later.</string>
+    <string name="livetv_tv_backup_relay_error_network">Network error. Check your internet connection and try again.</string>
+    <string name="livetv_tv_backup_relay_error_revoke_failed">Could not revoke backup code right now. Try again.</string>
+</resources>

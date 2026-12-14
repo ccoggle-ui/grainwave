@@ -121,6 +121,8 @@ import app.grainwave.livetv.tv.ui.effectiveTvDialogImeBottomDp
 import app.grainwave.livetv.tv.ui.liveTvDialogSurface
 import app.grainwave.livetv.tv.ui.liveTvDisplayUppercase
 import app.grainwave.livetv.tv.ui.liveTvImeAwareFieldContext
+import app.grainwave.livetv.backup.BackupRelay
+import app.grainwave.livetv.backup.BackupRepository
 import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.discovery.GatewayLocator
@@ -148,6 +150,8 @@ import app.grainwave.livetv.source.SourceRefreshRunner
 import app.grainwave.livetv.source.formatEpgOffsetMinutes
 import app.grainwave.livetv.sports.SportsSource
 import app.grainwave.livetv.transfer.ConfigTransferRepository
+import app.grainwave.livetv.tv.backup.TvCreateBackupDialog
+import app.grainwave.livetv.tv.backup.TvRestoreBackupFromCodeDialog
 import app.grainwave.livetv.tv.favorites.FavoriteListsTvScreen
 import app.grainwave.livetv.tv.guide.GuideLookSettingsSection
 import app.grainwave.livetv.tv.hidden.HiddenChannelsTvScreen
@@ -193,6 +197,8 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val refreshRunner: SourceRefreshRunner = koinInject()
     val guideWindowCache: GuideWindowCache = koinInject()
     val transferRepository: ConfigTransferRepository = koinInject()
+    val backupRepository: BackupRepository = koinInject()
+    val backupRelay: BackupRelay = koinInject()
     val entitlements: Entitlements = koinInject()
     val remoteShortcutResolver: RemoteShortcutResolver = koinInject()
     val guideCustomizationResolver: GuideCustomizationResolver = koinInject()
@@ -212,6 +218,9 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     }
     val hasGuideCustomization = remember(entitlements, isPro) {
         entitlements.has(ProFeature.GUIDE_CUSTOMIZATION)
+    }
+    val hasBackupRestore = remember(entitlements, isPro) {
+        entitlements.has(ProFeature.BACKUP_RESTORE)
     }
     val pinIsSet by liveTvPin.isSet.collectAsState()
     val hiddenSet by hiddenChannels.snapshot.collectAsState()
@@ -244,9 +253,15 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var hiddenChannelsRowHasFocus by remember { mutableStateOf(false) }
     val pinPrimaryRowFocus = remember { FocusRequester() }
     var pinPrimaryRowHasFocus by remember { mutableStateOf(false) }
+    val createBackupRowFocus = remember { FocusRequester() }
+    var createBackupRowHasFocus by remember { mutableStateOf(false) }
+    val restoreBackupRowFocus = remember { FocusRequester() }
+    var restoreBackupRowHasFocus by remember { mutableStateOf(false) }
     var restoreFavoriteListsRowFocusTick by remember { mutableIntStateOf(0) }
     var restoreHiddenRowFocusTick by remember { mutableIntStateOf(0) }
     var restorePinRowFocusTick by remember { mutableIntStateOf(0) }
+    var restoreCreateBackupRowFocusTick by remember { mutableIntStateOf(0) }
+    var restoreRestoreBackupRowFocusTick by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(liveTvPin) {
         runCatching { liveTvPin.refresh() }
@@ -276,6 +291,18 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
         }
     }
 
+    LaunchedEffect(restoreCreateBackupRowFocusTick) {
+        if (restoreCreateBackupRowFocusTick > 0) {
+            requestDialogInitialFocus(createBackupRowFocus) { createBackupRowHasFocus }
+        }
+    }
+
+    LaunchedEffect(restoreRestoreBackupRowFocusTick) {
+        if (restoreRestoreBackupRowFocusTick > 0) {
+            requestDialogInitialFocus(restoreBackupRowFocus) { restoreBackupRowHasFocus }
+        }
+    }
+
     // Null until the viewer types, so the field follows whatever the store holds (including a
     // debug broadcast write) until it is edited here.
     var draftOverride by remember { mutableStateOf<String?>(null) }
@@ -295,8 +322,11 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var showWizard by rememberSaveable { mutableStateOf(false) }
     var showExportTransferDialog by rememberSaveable { mutableStateOf(false) }
     var showImportTransferDialog by rememberSaveable { mutableStateOf(false) }
+    var showCreateBackupDialog by rememberSaveable { mutableStateOf(false) }
+    var showRestoreBackupDialog by rememberSaveable { mutableStateOf(false) }
     var showPro by rememberSaveable { mutableStateOf(false) }
     var restoreFavListsFocusAfterPro by rememberSaveable { mutableStateOf(false) }
+    var restoreCreateBackupFocusAfterPro by rememberSaveable { mutableStateOf(false) }
     var showFavoriteLists by rememberSaveable { mutableStateOf(false) }
     var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
     var activePinPrompt by remember { mutableStateOf<ActivePinPrompt?>(null) }
@@ -849,6 +879,39 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             )
                         }
 
+                        LiveTvSettingsGroup(title = stringResource(R.string.livetv_tv_backup_section_title)) {
+                            if (hasBackupRestore) {
+                                LiveTvSettingsActionRow(
+                                    label = stringResource(R.string.livetv_tv_backup_create_row),
+                                    leadingIcon = Icons.Outlined.Upload,
+                                    focusRequester = createBackupRowFocus,
+                                    onClick = { showCreateBackupDialog = true },
+                                    modifier = Modifier.onFocusChanged { createBackupRowHasFocus = it.hasFocus },
+                                )
+                            } else {
+                                LiveTvSettingsProLockedRow(
+                                    label = stringResource(R.string.livetv_tv_backup_create_row),
+                                    badgeText = stringResource(R.string.livetv_settings_pro_badge),
+                                    focusRequester = createBackupRowFocus,
+                                    onClick = {
+                                        restoreCreateBackupFocusAfterPro = true
+                                        showPro = true
+                                    },
+                                    modifier = Modifier.onFocusChanged { createBackupRowHasFocus = it.hasFocus },
+                                )
+                            }
+                            LiveTvSettingsActionRow(
+                                label = stringResource(R.string.livetv_tv_backup_restore_code_row),
+                                leadingIcon = Icons.Outlined.Download,
+                                focusRequester = restoreBackupRowFocus,
+                                onClick = { showRestoreBackupDialog = true },
+                                modifier = Modifier.onFocusChanged { restoreBackupRowHasFocus = it.hasFocus },
+                            )
+                            LiveTvSettingsFooterText(
+                                text = stringResource(R.string.livetv_tv_backup_section_help),
+                            )
+                        }
+
                         LiveTvSettingsGroup(title = stringResource(R.string.livetv_pro_title)) {
                             LiveTvSettingsValueRow(
                                 label = stringResource(R.string.livetv_pro_title),
@@ -978,6 +1041,59 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
         )
     }
 
+    if (showCreateBackupDialog) {
+        TvCreateBackupDialog(
+            repository = backupRepository,
+            relay = backupRelay,
+            onNeedsPro = {
+                showCreateBackupDialog = false
+                restoreCreateBackupFocusAfterPro = true
+                showPro = true
+            },
+            onDismiss = {
+                showCreateBackupDialog = false
+                restoreCreateBackupRowFocusTick++
+            },
+        )
+    }
+
+    if (showRestoreBackupDialog) {
+        TvRestoreBackupFromCodeDialog(
+            repository = backupRepository,
+            relay = backupRelay,
+            onRestored = { summary ->
+                reloadSourcesTick++
+                scope.launch {
+                    if (summary.appliedPrefs) {
+                        draftOverride = null
+                        try {
+                            gatewayLocator.refresh()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                        }
+                    }
+                    for (source in summary.insertedSources) {
+                        refreshingSourceId = source.id.value
+                        try {
+                            refreshRunner.refreshSource(source.id)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                        } finally {
+                            refreshingSourceId = null
+                            reloadSourcesTick++
+                        }
+                    }
+                }
+            },
+            onDismiss = {
+                showRestoreBackupDialog = false
+                restoreRestoreBackupRowFocusTick++
+            },
+        )
+    }
+
     if (showPro) {
         ProScreen(
             onDismiss = {
@@ -985,6 +1101,10 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                 if (restoreFavListsFocusAfterPro) {
                     restoreFavListsFocusAfterPro = false
                     restoreFavoriteListsRowFocusTick++
+                }
+                if (restoreCreateBackupFocusAfterPro) {
+                    restoreCreateBackupFocusAfterPro = false
+                    restoreCreateBackupRowFocusTick++
                 }
             },
         )

@@ -53,6 +53,10 @@ data class BackupPayload(
     val favoriteLists: List<BackupFavoriteList>? = null,
     val guide: JsonObject? = null,
 ) {
+    /** Whether the backup carries a guide look; lets UI modules check without the JSON types. */
+    val hasGuide: Boolean
+        get() = guide != null
+
     override fun toString(): String =
         "BackupPayload(backupVersion=$backupVersion, createdAtEpochMs=$createdAtEpochMs, " +
             "hasServer=${siloServer != null}, hasPrefs=${liveTvPrefs != null}, " +
