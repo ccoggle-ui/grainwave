@@ -38,18 +38,24 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -86,6 +92,7 @@ import app.grainwave.livetv.phone.ui.LiveTvSectionFooter
 import app.grainwave.livetv.phone.ui.LiveTvSwitchRow
 import app.grainwave.livetv.phone.ui.LiveTvTextField
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
+import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.security.CredentialVault
 import app.grainwave.livetv.security.RedactingUrlFormatter
 import app.grainwave.livetv.source.EPG_OFFSET_MAX_MINUTES
@@ -98,6 +105,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -122,9 +130,21 @@ fun SourceManagementPhoneScreen(
     val resolvedViewModel = viewModel ?: rememberPhoneSourceManagementViewModel(context, onSendToTv)
     val uiState by resolvedViewModel.state.collectAsState()
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     LaunchedEffect(resolvedViewModel) {
         resolvedViewModel.load()
+    }
+
+    DisposableEffect(lifecycleOwner, resolvedViewModel) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    resolvedViewModel.syncPinSession()
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val exportLauncher =
@@ -239,6 +259,8 @@ fun SourceManagementPhoneScreen(
     if (uiState.pinPromptSourceId != null) {
         AdultPinUnlockDialog(
             isError = uiState.pinError,
+            remainingAttempts = uiState.pinRemainingAttempts,
+            pauseUntilMs = uiState.pinPauseUntilMs,
             onSubmit = { pin -> scope.launch { resolvedViewModel.submitAdultPin(pin) } },
             onDismiss = resolvedViewModel::dismissAdultPinPrompt,
         )
@@ -253,6 +275,7 @@ private fun rememberPhoneSourceManagementViewModel(
     val database: LiveTvDatabase = koinInject()
     val preferences: LiveTvPreferences = koinInject()
     val credentialVault: CredentialVault = koinInject()
+    val liveTvPin: LiveTvPin = koinInject()
     val refreshRunner: SourceRefreshRunner = koinInject()
     val guideWindowCache: GuideWindowCache = koinInject()
     val appContext = context.applicationContext
@@ -263,13 +286,14 @@ private fun rememberPhoneSourceManagementViewModel(
             }.getOrNull().orEmpty().ifBlank { "unknown" }
         }
 
-    return remember(database, preferences, credentialVault, refreshRunner, guideWindowCache, appContext, onSendToTv) {
+    return remember(database, preferences, credentialVault, liveTvPin, refreshRunner, guideWindowCache, appContext, onSendToTv) {
         SourceManagementPhoneViewModel(
             sourceListReader = RoomSourceListReader(database),
             configUpdater = RoomSourceConfigUpdater(database),
             refreshTrigger = SourceRefreshTrigger { sourceId -> refreshRunner.refreshSource(sourceId) },
             sourceDeleter = RoomSourceDeleter(database),
             credentialVault = credentialVault,
+            liveTvPin = liveTvPin,
             diagnosticsWriter = DiagnosticsWriter { uriString, content ->
                 withContext(Dispatchers.IO) {
                     appContext.contentResolver.openOutputStream(Uri.parse(uriString))?.use { out ->
@@ -643,10 +667,25 @@ private fun EpgOffsetStepButton(
 @Composable
 private fun AdultPinUnlockDialog(
     isError: Boolean,
+    remainingAttempts: Int?,
+    pauseUntilMs: Long?,
     onSubmit: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var pinInput by remember { mutableStateOf("") }
+    var nowMs by remember(pauseUntilMs) { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(pauseUntilMs) {
+        val target = pauseUntilMs ?: return@LaunchedEffect
+        while (nowMs < target) {
+            delay(1_000L)
+            nowMs = System.currentTimeMillis()
+        }
+    }
+
+    val remainingPauseMs = pauseUntilMs?.let { (it - nowMs).coerceAtLeast(0L) } ?: 0L
+    val isPaused = remainingPauseMs > 0L
+
     LiveTvPhoneDialog(
         title = stringResource(R.string.livetv_manage_adult_pin_title),
         icon = Icons.Outlined.LockOpen,
@@ -656,6 +695,7 @@ private fun AdultPinUnlockDialog(
                 label = stringResource(R.string.livetv_manage_adult_pin_confirm),
                 onClick = { onSubmit(pinInput) },
                 style = LiveTvDialogActionStyle.Primary,
+                enabled = !isPaused && pinInput.length >= LiveTvPin.MIN_PIN_LENGTH,
             ),
             LiveTvDialogAction(
                 label = stringResource(R.string.livetv_manage_edit_cancel),
@@ -665,16 +705,36 @@ private fun AdultPinUnlockDialog(
     ) {
         LiveTvTextField(
             value = pinInput,
-            onValueChange = { raw -> pinInput = raw.filter { it.isDigit() }.take(4) },
+            onValueChange = { raw -> pinInput = raw.filter { it in '0'..'9' }.take(LiveTvPin.MAX_PIN_LENGTH) },
             placeholder = stringResource(R.string.livetv_manage_adult_pin_hint),
             icon = Icons.Outlined.Lock,
             isSecure = true,
             keyboardType = KeyboardType.NumberPassword,
             imeAction = ImeAction.Done,
-            isError = isError,
+            isError = isError || isPaused,
         )
-        if (isError) {
-            LiveTvErrorText(text = stringResource(R.string.livetv_manage_adult_pin_error))
+        if (isPaused) {
+            val remainingSeconds = ((remainingPauseMs + 999L) / 1000L).toInt().coerceAtLeast(1)
+            val duration =
+                if (remainingSeconds < 60) {
+                    pluralStringResource(R.plurals.livetv_manage_adult_pin_pause_seconds, remainingSeconds, remainingSeconds)
+                } else {
+                    val minutes = ((remainingSeconds + 59) / 60).coerceAtLeast(1)
+                    pluralStringResource(R.plurals.livetv_manage_adult_pin_pause_minutes, minutes, minutes)
+                }
+            LiveTvErrorText(text = stringResource(R.string.livetv_manage_adult_pin_paused, duration))
+        } else if (isError) {
+            val errorText =
+                if (remainingAttempts != null && remainingAttempts > 0) {
+                    pluralStringResource(
+                        R.plurals.livetv_manage_adult_pin_error_attempts,
+                        remainingAttempts,
+                        remainingAttempts,
+                    )
+                } else {
+                    stringResource(R.string.livetv_manage_adult_pin_error)
+                }
+            LiveTvErrorText(text = errorText)
         }
     }
 }

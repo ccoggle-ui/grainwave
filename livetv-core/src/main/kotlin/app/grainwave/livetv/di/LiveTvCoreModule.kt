@@ -36,7 +36,7 @@ private val LIVETV_DISCOVERY_SCOPE = named("livetv_discovery_scope")
  * on the JVM with no Android context, so `createEagerInstances()` has to instantiate nothing.
  */
 val liveTvCoreModule: Module = module {
-    includes(channelDataModule, guideModule, playerModule, recordingsModule, remindersModule, sportsModule, zapModule, sourceModule, transferModule)
+    includes(channelDataModule, guideModule, playerModule, recordingsModule, remindersModule, sportsModule, zapModule, sourceModule, transferModule, pinModule)
 
     single<HttpClient>(LIVETV_HTTP_CLIENT) { createLiveTvHttpClient() }
 

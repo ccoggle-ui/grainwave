@@ -89,6 +89,7 @@ dependencies {
     implementation(libs.koin.core)
     implementation(libs.koin.android)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.lifecycle.process)
 
     testImplementation(libs.junit4)
     testImplementation(libs.ktor.client.mock)
