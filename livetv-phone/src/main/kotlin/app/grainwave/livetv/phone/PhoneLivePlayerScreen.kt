@@ -1161,6 +1161,7 @@ private fun errorMessage(kind: LiveErrorKind): String = when (kind) {
     is LiveErrorKind.StreamLimit -> stringResource(R.string.livetv_phone_player_error_stream_limit)
     LiveErrorKind.StreamUnauthorized -> stringResource(R.string.livetv_phone_player_error_unauthorized)
     LiveErrorKind.NotEnabled -> stringResource(R.string.livetv_phone_player_error_not_enabled)
+    LiveErrorKind.ChannelHidden -> stringResource(R.string.livetv_phone_player_error_unavailable)
     LiveErrorKind.UpstreamUnavailable -> stringResource(R.string.livetv_phone_player_error_unavailable)
     is LiveErrorKind.Unexpected -> stringResource(R.string.livetv_phone_player_error_unexpected, kind.code)
 }

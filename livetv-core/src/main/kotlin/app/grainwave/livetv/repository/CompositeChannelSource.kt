@@ -4,12 +4,16 @@ package app.grainwave.livetv.repository
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.guide.GuideChannelSource
+import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.hidden.filterChannelsState
+import app.grainwave.livetv.hidden.filterGroupChannels
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.source.SourceId
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
@@ -45,6 +49,7 @@ class CompositeChannelSource(
     private val preferences: LiveTvPreferences,
     scope: CoroutineScope? = null,
     private val effectiveSourceResolver: EffectiveSourceResolver = EffectiveSourceResolver(),
+    private val hiddenChannels: HiddenChannels? = null,
     private val localFactory: (SourceId) -> GuideChannelSource,
 ) : GuideChannelSource {
 
@@ -72,7 +77,19 @@ class CompositeChannelSource(
             )
             .flatMapLatest { activeSourceId ->
                 latestEffectiveSourceId = activeSourceId
-                delegateFor(activeSourceId).state
+                val delegateState = delegateFor(activeSourceId).state
+                val hidden = hiddenChannels
+                if (hidden == null) {
+                    delegateState
+                } else {
+                    combine(delegateState, hidden.snapshot) { channelsState, hiddenSet ->
+                        filterChannelsState(
+                            state = channelsState,
+                            sourceId = activeSourceId,
+                            hidden = hiddenSet,
+                        )
+                    }.distinctUntilChanged()
+                }
             }
 
     /**
@@ -84,7 +101,14 @@ class CompositeChannelSource(
             latestEffectiveSourceId
                 ?: preferences.currentActiveSourceIdIfLoaded
                 ?: SourceId.GATEWAY.value
-        return delegateFor(activeSourceId).channelsForGroup(groupId)
+        val raw = delegateFor(activeSourceId).channelsForGroup(groupId)
+        val hidden = hiddenChannels?.snapshot?.value ?: return raw
+        return filterGroupChannels(
+            sourceId = activeSourceId,
+            groupId = groupId,
+            channels = raw,
+            hidden = hidden,
+        )
     }
 
     /** Replaces the active source's favorites through its own repository. */

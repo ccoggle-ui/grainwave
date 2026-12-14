@@ -34,6 +34,7 @@ import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.LiveTvApi
 import app.grainwave.livetv.api.LiveTvJson
 import app.grainwave.livetv.api.StreamRelayErrorDto
+import app.grainwave.livetv.hidden.HiddenChannelGate
 import java.io.EOFException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -938,6 +939,7 @@ class LivePlayerController(
     private val clock: LiveClock = SystemLiveClock,
     private val delay: LiveDelay = SystemLiveDelay,
     private val perf: LivePerf = LivePerf,
+    private val hiddenGate: HiddenChannelGate? = null,
 ) {
     private val _state = MutableStateFlow<LiveState>(LiveState.Idle)
 
@@ -1365,7 +1367,16 @@ class LivePlayerController(
         channel: LiveChannel,
         expected: Long,
     ) {
-        if (expected != generation) return
+        if (expected != generation || released) return
+        val gate = hiddenGate
+        if (gate != null && !gate.allows(channel)) {
+            if (expected != generation || released) return
+            current = null
+            history = LiveRetryHistory()
+            Log.i(TAG, "live tune refused (hidden): channel=${channel.id}")
+            _state.value = LiveState.Error(channel, LiveErrorKind.ChannelHidden)
+            return
+        }
         val issued =
             if (variant == StreamVariants.SOURCE) {
                 streamSource.issue(channel.id)

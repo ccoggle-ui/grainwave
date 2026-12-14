@@ -359,7 +359,7 @@ class ChannelRepository(
      * account, or the server URL when no account signal is available yet. Opaque on purpose — it
      * is only ever compared, never parsed.
      */
-    private suspend fun currentScope(): String =
+    internal suspend fun currentScope(): String =
         sessionProvider.sessionSignals.first()?.takeIf { it.isNotBlank() }
             ?: sessionProvider.currentServerUrl()?.let { "$NO_SESSION_PREFIX$it" }
             ?: NO_SESSION_SCOPE

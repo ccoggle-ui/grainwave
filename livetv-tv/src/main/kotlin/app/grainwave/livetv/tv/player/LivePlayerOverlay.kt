@@ -64,6 +64,7 @@ fun livePlayerOverlay(state: LiveState): LivePlayerOverlay =
                         ?: LivePlayerOverlay.Failed(channel = null, retryable = true)
 
                 LiveErrorKind.NotEnabled -> LivePlayerOverlay.Failed(state.channel, retryable = false)
+                LiveErrorKind.ChannelHidden -> LivePlayerOverlay.Failed(state.channel, retryable = false)
                 LiveErrorKind.StreamUnauthorized -> LivePlayerOverlay.Failed(state.channel, retryable = true)
                 is LiveErrorKind.Unexpected -> LivePlayerOverlay.Failed(state.channel, retryable = true)
             }

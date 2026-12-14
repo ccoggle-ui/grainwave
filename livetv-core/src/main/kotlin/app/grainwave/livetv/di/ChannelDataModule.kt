@@ -8,6 +8,10 @@ import app.grainwave.livetv.data.LocalChannelIdAllocator
 import app.grainwave.livetv.data.LocalIdTransactionRunner
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.guide.GuideChannelSource
+import app.grainwave.livetv.hidden.HiddenChannelGate
+import app.grainwave.livetv.hidden.HiddenChannelLookup
+import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.hidden.RoomHiddenChannelLookup
 import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.repository.CompositeChannelSource
 import app.grainwave.livetv.repository.EffectiveSourceResolver
@@ -45,6 +49,7 @@ private val LIVETV_CHANNEL_SCOPE = named("livetv_channel_scope")
 val channelDataModule: Module = module {
     single { LiveTvDatabase.build(androidContext()) }
     single { get<LiveTvDatabase>().liveCacheDao() }
+    single { get<LiveTvDatabase>().hiddenDao() }
     single<ChannelRepository> {
         ChannelRepository(
             dao = get(),
@@ -56,6 +61,30 @@ val channelDataModule: Module = module {
     single(LIVETV_CHANNEL_SCOPE) {
         // Foreground refreshes for local sources run here, off the caller's lifecycle.
         CoroutineScope(SupervisorJob() + Dispatchers.IO + liveTvScopeFailureHandler("channel"))
+    }
+
+    single {
+        HiddenChannels(
+            dao = get(),
+            scope = get(LIVETV_CHANNEL_SCOPE),
+        )
+    }
+
+    single<HiddenChannelLookup> {
+        val database: LiveTvDatabase = get()
+        val gatewayRepo: ChannelRepository = get()
+        RoomHiddenChannelLookup(
+            liveCacheDao = database.liveCacheDao(),
+            localChannelIdDao = database.localChannelIdDao(),
+            gatewayScopeProvider = { gatewayRepo.currentScope() },
+        )
+    }
+
+    single {
+        HiddenChannelGate(
+            hiddenChannels = get(),
+            lookup = get(),
+        )
     }
 
     single {
@@ -88,6 +117,7 @@ val channelDataModule: Module = module {
             preferences = get(),
             scope = channelScope,
             effectiveSourceResolver = get(),
+            hiddenChannels = get(),
             localFactory = { sourceId ->
                 LocalChannelRepository(
                     sourceId = sourceId,
@@ -124,11 +154,14 @@ val channelDataModule: Module = module {
 
     single {
         val api: LiveTvApi = get()
+        val gatewayRepo: ChannelRepository = get()
         LiveSearchRepository(
             gatewaySearch = api::search,
             preferences = get(),
             dao = get(),
             effectiveSourceResolver = get(),
+            hiddenChannels = get(),
+            gatewayScopeProvider = { gatewayRepo.currentScope() },
         )
     }
 }

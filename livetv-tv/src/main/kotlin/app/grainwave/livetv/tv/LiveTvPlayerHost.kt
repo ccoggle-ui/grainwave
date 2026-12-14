@@ -811,5 +811,6 @@ private fun liveCastErrorMessage(kind: LiveErrorKind): String = when (kind) {
     LiveErrorKind.StreamUnauthorized -> "Live TV stream authorization failed."
     LiveErrorKind.UpstreamUnavailable -> "This Live TV channel is unavailable."
     LiveErrorKind.NotEnabled -> "Live TV is not enabled for this profile."
+    LiveErrorKind.ChannelHidden -> "This Live TV channel is hidden."
     is LiveErrorKind.Unexpected -> "Live TV playback failed."
 }
