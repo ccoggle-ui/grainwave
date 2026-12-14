@@ -79,6 +79,7 @@ import app.grainwave.livetv.tv.guide.rememberGuideNowUtcMs
 import app.grainwave.livetv.tv.multiview.MultiViewTvScreen
 import app.grainwave.livetv.tv.multiview.initialMultiViewChannels
 import app.grainwave.livetv.tv.reminders.LiveReminderBannerHost
+import app.grainwave.livetv.tv.reminders.RemindersTvScreen
 import app.grainwave.livetv.tv.search.LiveSearchRoute
 import app.grainwave.livetv.tv.sports.GameDetailTvScreen
 import app.grainwave.livetv.tv.sports.SportsCalendarLoad
@@ -94,7 +95,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Which Live TV screen the root shows. Upstream navigation is not involved: this is local state. */
-internal enum class LiveTvScreen { Guide, Player, Search, Settings, MultiView, Sports, SportsGame, SportsCalendar, Recordings }
+internal enum class LiveTvScreen { Guide, Player, Search, Settings, MultiView, Sports, SportsGame, SportsCalendar, Recordings, Reminders }
 
 /**
  * Whether [screen] is a fullscreen Live TV playback surface that must hide the host TV top bar
@@ -304,11 +305,14 @@ private fun LiveTvHome(
     // Where Back from the fullscreen player goes: the sports hub or game detail when the player was
     // opened from one of them, the guide for every other source (guide, search, multi-view, links).
     var playerReturnTo by remember { mutableStateOf(LiveTvScreen.Guide) }
+    // Where Back from Reminders goes: Sports or Recordings when opened from one of them, else the guide.
+    var remindersReturnTo by remember { mutableStateOf(LiveTvScreen.Guide) }
 
     fun leave(next: LiveTvScreen) {
         // Gateway destinations stay unreachable on a local source.
         if (localActive && (next == LiveTvScreen.Sports || next == LiveTvScreen.SportsGame ||
-                next == LiveTvScreen.SportsCalendar || next == LiveTvScreen.Recordings)) return
+                next == LiveTvScreen.SportsCalendar || next == LiveTvScreen.Recordings ||
+                next == LiveTvScreen.Reminders)) return
         // The guide's preview target means nothing once the guide is gone.
         if (screen == LiveTvScreen.Guide && next != LiveTvScreen.Guide) viewModel.clearPreview()
         // Guide-only channel history is for the guide -> multi-view/player handoff; clear it
@@ -320,6 +324,10 @@ private fun LiveTvHome(
         if (next == LiveTvScreen.Player && screen != LiveTvScreen.Player) {
             playerReturnTo =
                 if (screen == LiveTvScreen.Sports || screen == LiveTvScreen.SportsGame) screen else LiveTvScreen.Guide
+        }
+        if (next == LiveTvScreen.Reminders && screen != LiveTvScreen.Reminders) {
+            remindersReturnTo =
+                if (screen == LiveTvScreen.Sports || screen == LiveTvScreen.Recordings) screen else LiveTvScreen.Guide
         }
         if (next != LiveTvScreen.Player) {
             activeCastLaunchId = null
@@ -356,6 +364,16 @@ private fun LiveTvHome(
         val origin = playerReturnTo
         if (origin == LiveTvScreen.Sports || origin == LiveTvScreen.SportsGame) {
             playback.cancelPending()
+            leave(origin)
+        } else {
+            showGuide()
+        }
+    }
+
+    /** Back in Reminders: the section it was opened from (Sports or Recordings), else the guide. */
+    fun closeReminders() {
+        val origin = remindersReturnTo
+        if (origin == LiveTvScreen.Sports || origin == LiveTvScreen.Recordings) {
             leave(origin)
         } else {
             showGuide()
@@ -574,22 +592,27 @@ private fun LiveTvHome(
         }
     }
 
-    // The guide draws its own tab row (with its actions); the sports hub and recordings use the row below.
+    // The guide draws its own tab row (with its actions); the sports hub, recordings and reminders use the row below.
     fun selectSection(section: LiveTvSection) {
-        if (localActive && (section == LiveTvSection.Sports || section == LiveTvSection.Recordings)) return
-        if (section == LiveTvSection.Sports) {
-            leave(LiveTvScreen.Sports)
-        } else if (section == LiveTvSection.Recordings) {
-            leave(LiveTvScreen.Recordings)
-        } else if (screen != LiveTvScreen.Guide) {
-            showGuide()
+        if (localActive && section != LiveTvSection.Guide) return
+        when (section) {
+            LiveTvSection.Guide -> if (screen != LiveTvScreen.Guide) showGuide()
+            LiveTvSection.Sports -> leave(LiveTvScreen.Sports)
+            LiveTvSection.Recordings -> leave(LiveTvScreen.Recordings)
+            LiveTvSection.Reminders -> leave(LiveTvScreen.Reminders)
         }
     }
 
     Column(modifier = modifier.fillMaxSize().background(LiveTvColors.Background)) {
-        if (screen == LiveTvScreen.Sports || screen == LiveTvScreen.Recordings) {
+        val activeSection = when (screen) {
+            LiveTvScreen.Sports -> LiveTvSection.Sports
+            LiveTvScreen.Recordings -> LiveTvSection.Recordings
+            LiveTvScreen.Reminders -> LiveTvSection.Reminders
+            else -> null
+        }
+        if (activeSection != null) {
             LiveTvSectionTabs(
-                selected = if (screen == LiveTvScreen.Sports) LiveTvSection.Sports else LiveTvSection.Recordings,
+                selected = activeSection,
                 onSelect = ::selectSection,
                 modifier = Modifier.padding(start = LiveTvDimens.SafeArea, top = contentTopInset, end = LiveTvDimens.SafeArea),
             )
@@ -665,6 +688,15 @@ private fun LiveTvHome(
                 RecordingsTvScreen(
                     viewModel = recordings,
                     onPlay = ::playRecording,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            LiveTvScreen.Reminders -> {
+                LiveTvBackHandler(enabled = true, reattachKey = null, onBack = ::closeReminders)
+                RemindersTvScreen(
+                    reminders = reminders,
+                    channelNameFor = { channelId -> guide.findChannel(channelId)?.name },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
