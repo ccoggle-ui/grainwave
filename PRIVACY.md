@@ -6,7 +6,7 @@ Grainwave is an Android phone and Android TV client for self-hosted Silo servers
 
 ## The short version
 
-Grainwave talks only to servers you choose. It keeps your sign-in on your device, sends nothing to the developer except diagnostics you choose to send and encrypted Device Setup Transfer payloads you choose to create, runs no ads, and sells no data. In the Play build, Google handles optional Grainwave Pro payments and purchase records; no purchase data goes to the developer. Diagnostic reports leave your device only when you review and send one.
+Grainwave talks only to servers you choose. It keeps your sign-in on your device, sends nothing to the developer except diagnostics you choose to send and encrypted Device Setup Transfer payloads and backup codes you choose to create, runs no ads, and sells no data. In the Play build, Google handles optional Grainwave Pro payments and purchase records; no purchase data goes to the developer. Diagnostic reports leave your device only when you review and send one.
 
 ## What Grainwave handles and why
 
@@ -44,6 +44,16 @@ Device Setup Transfer is off unless you start it yourself on the device that hol
 - Encrypted blobs are stored temporarily, from 15 minutes to 24 hours (default 1 hour). They are automatically hard-deleted as soon as they expire or reach their redemption limit: 1 use by default, up to 5 uses (capped at 2 uses when M3U sources are included). You can also delete a code early at any time with **Revoke code**.
 - Cloudflare and the transfer server process your IP address briefly for rate limiting and abuse prevention.
 
+## Backup and restore (optional, Pro)
+
+Grainwave makes a backup only when you choose **Create backup**. Restoring a backup never needs Pro.
+
+- A backup holds your Silo server address, Live TV preferences, favorites, channel order, hidden channels and groups, favorites lists and custom groups, and your guide look. Direct M3U playlist/EPG settings are included only if you leave **Include playlist sources** on; their addresses may contain logins.
+- A backup keeps the same exclusions as Device Setup Transfer: no Silo account tokens, passwords, local-file sources, TLS pins, the Live TV PIN, Keystore-vault credentials, or auth headers.
+- Grainwave encrypts the backup on your device with a passphrase you choose (`PBKDF2-HMAC-SHA256` + `AES-256-GCM`). The passphrase never leaves your device and cannot be recovered; without it the backup cannot be opened.
+- On phone you save the backup as a file wherever you pick with the system file picker. Grainwave does not upload it.
+- If you choose **Send to a TV with a code**, the already-encrypted backup goes through the same `https://codes.beaconops.io` relay as Device Setup Transfer, wrapped in a second code. The relay's limits, expiry and **Revoke code** apply as described above.
+
 ## What Grainwave does not do
 
 - No ads.
@@ -53,14 +63,14 @@ Device Setup Transfer is off unless you start it yourself on the device that hol
 
 ## Children
 
-Grainwave has no children's content of its own. In Live TV you can hide channels and channel groups so they do not appear or play, and set a Live TV PIN that protects the hidden-channel list and source settings. The hidden list stays on your device unless you send it with Device Setup Transfer. Only a salted hash of the PIN is stored, on your device, and the PIN is never transferred or sent anywhere. The PIN is a convenience, not a security boundary: clearing the app's data removes it. For stronger controls, use your server's profile restrictions and the Google Play family settings. Child profiles are excluded from the in-app diagnostics flow.
+Grainwave has no children's content of its own. In Live TV you can hide channels and channel groups so they do not appear or play, and set a Live TV PIN that protects the hidden-channel list and source settings. The hidden list stays on your device unless you send it with Device Setup Transfer or put it in a backup. Only a salted hash of the PIN is stored, on your device, and the PIN is never transferred or sent anywhere. The PIN is a convenience, not a security boundary: clearing the app's data removes it. For stronger controls, use your server's profile restrictions and the Google Play family settings. Child profiles are excluded from the in-app diagnostics flow.
 
 ## Retention and deletion
 
 - Your library data lives on your server. BeaconOps does not operate Grainwave user accounts and holds no user account data; there is no developer-hosted account to delete. Deleting your account or server-side data is done through your self-hosted Silo server operator, not through this app.
 - Uninstalling the app or clearing its data removes everything the app stored on the device: sign-in tokens, push registration, downloads, cached Pro state, and unsent diagnostic reports. A Play purchase itself stays on your Google account under Google's records.
 - Sent hosted diagnostic reports can be deleted from the diagnostics page, which also deletes the hosted copy.
-- Device Setup Transfer blobs at `https://codes.beaconops.io` are automatically hard-deleted when they expire or reach their redemption limit, and you can delete one early at any time with **Revoke code**.
+- Device Setup Transfer and backup-code blobs at `https://codes.beaconops.io` are automatically hard-deleted when they expire or reach their redemption limit, and you can delete one early at any time with **Revoke code**.
 
 ## Changes
 

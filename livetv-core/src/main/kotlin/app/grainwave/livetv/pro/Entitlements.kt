@@ -13,10 +13,10 @@ import kotlinx.coroutines.flow.StateFlow
  */
 enum class ProFeature(val shipped: Boolean) {
     MULTI_VIEW(shipped = true),
-    GUIDE_CUSTOMIZATION(shipped = false),
+    GUIDE_CUSTOMIZATION(shipped = true),
     FRAME_RATE_MATCHING(shipped = true),
     MULTIPLE_FAVORITES(shipped = true),
-    BACKUP_RESTORE(shipped = false),
+    BACKUP_RESTORE(shipped = true),
     REMOTE_SHORTCUTS(shipped = true),
 }
 
