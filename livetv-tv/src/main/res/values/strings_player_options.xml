@@ -4,4 +4,7 @@
     <string name="livetv_player_audio">Audio</string>
     <string name="livetv_player_audio_title">Audio track</string>
     <string name="livetv_player_audio_auto">Auto</string>
+    <string name="livetv_player_subtitles">Subtitles</string>
+    <string name="livetv_player_subtitles_title">Subtitles</string>
+    <string name="livetv_player_subtitles_off">Off</string>
 </resources>

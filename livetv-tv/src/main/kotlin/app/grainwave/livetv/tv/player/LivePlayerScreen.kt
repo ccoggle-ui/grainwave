@@ -147,7 +147,15 @@ fun LivePlayerScreen(
                 .then(keyModifier),
     ) {
         AndroidView(
-            factory = { context -> PlayerView(context).apply { useController = false } },
+            factory = { context ->
+                PlayerView(context).apply {
+                    useController = false
+                    subtitleView?.apply {
+                        setUserDefaultStyle()
+                        setUserDefaultTextSize()
+                    }
+                }
+            },
             update = { playerView -> playerView.player = session.player },
             modifier = Modifier.fillMaxSize(),
         )

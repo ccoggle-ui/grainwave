@@ -249,6 +249,12 @@ interface LivePlayerEngine {
     /** Clears any manual audio track override so selection returns to automatic. */
     fun selectAutoAudio() = Unit
 
+    /** Enables `C.TRACK_TYPE_TEXT` and applies a `TrackSelectionOverride` for text track [id]. */
+    fun selectTextTrack(id: String) = Unit
+
+    /** Disables `C.TRACK_TYPE_TEXT` and clears any manual text track override. */
+    fun subtitlesOff() = Unit
+
     /**
      * Routes a missing video decoder to [listener] instead of [Listener.onError].
      *
@@ -286,6 +292,9 @@ interface LivePlayerEngine {
 
         /** The stream's selectable audio tracks (or their selection flags) changed. */
         fun onAudioTracksChanged(tracks: List<LiveAudioTrack>) = Unit
+
+        /** The stream's selectable text/subtitle tracks (or their selection flags) changed. */
+        fun onTextTracksChanged(tracks: List<LiveTextTrack>) = Unit
     }
 
     /** The lowest-rate version this device was found to need, or `source`. Engines with no memory answer `source`. */
@@ -400,6 +409,8 @@ class ExoLivePlayerEngine(
     private var videoDecoderName: String? = null
 
     init {
+        // Live streams and multi-view tiles start with subtitles off unless the user picks one.
+        clearTextTrackSelection(exoPlayer)
         exoPlayer.addAnalyticsListener(
             object : AnalyticsListener {
                 override fun onVideoDecoderInitialized(
@@ -614,6 +625,7 @@ class ExoLivePlayerEngine(
 
             override fun onTracksChanged(tracks: Tracks) {
                 listener.onAudioTracksChanged(extractLiveAudioTracks(tracks))
+                listener.onTextTracksChanged(extractLiveTextTracks(tracks))
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -701,6 +713,14 @@ class ExoLivePlayerEngine(
 
     override fun selectAutoAudio() {
         clearAudioTrackSelection(exoPlayer)
+    }
+
+    override fun selectTextTrack(id: String) {
+        applyTextTrackSelection(exoPlayer, id)
+    }
+
+    override fun subtitlesOff() {
+        clearTextTrackSelection(exoPlayer)
     }
 
     override fun setDecoderFailureListener(listener: (() -> Unit)?) {
@@ -959,6 +979,11 @@ class LivePlayerController(
     /** True while audio selection is automatic (no manual track override). */
     val isAutoAudio: StateFlow<Boolean> = _isAutoAudio.asStateFlow()
 
+    private val _textTracks = MutableStateFlow<List<LiveTextTrack>>(emptyList())
+
+    /** Selectable text/subtitle tracks for the active stream, derived from `Player.Listener.onTracksChanged`. */
+    val textTracks: StateFlow<List<LiveTextTrack>> = _textTracks.asStateFlow()
+
     /** True from [playRecording] until the next [tune] or [stop]; live events are ignored while it holds. */
     private var recordingMode: Boolean = false
     private var recordingRefresh: (suspend () -> RecordingPlayTarget?)? = null
@@ -1018,6 +1043,11 @@ class LivePlayerController(
                 _audioTracks.value = tracks
             }
 
+            override fun onTextTracksChanged(tracks: List<LiveTextTrack>) {
+                if (recordingMode) return
+                _textTracks.value = tracks
+            }
+
             override fun onError(failure: LiveFailure) {
                 if (recordingMode) {
                     val isAuthFailure =
@@ -1056,6 +1086,8 @@ class LivePlayerController(
         _audioTracks.value = emptyList()
         _isAutoAudio.value = true
         engine.selectAutoAudio()
+        _textTracks.value = emptyList()
+        engine.subtitlesOff()
         val expected = beginSession(channel)
         _state.value = LiveState.Tuning(channel)
         perf.mark(LivePerf.TUNE_START, channel.id)
@@ -1131,6 +1163,8 @@ class LivePlayerController(
         _audioTracks.value = emptyList()
         _isAutoAudio.value = true
         engine.selectAutoAudio()
+        _textTracks.value = emptyList()
+        engine.subtitlesOff()
         engine.stop()
         engine.clearMediaItems()
         leaveRecordingMode()
@@ -1149,6 +1183,24 @@ class LivePlayerController(
         if (released) return
         _isAutoAudio.value = true
         engine.selectAutoAudio()
+    }
+
+    /** Enables subtitles and selects the text track with [id] (from [textTracks]). */
+    fun selectTextTrack(id: String) {
+        if (released || recordingMode) return
+        _textTracks.update { list ->
+            if (list.any { it.id == id }) list.map { it.copy(isSelected = it.id == id) } else list
+        }
+        engine.selectTextTrack(id)
+    }
+
+    /** Turns subtitles off by disabling `C.TRACK_TYPE_TEXT` and clearing any manual override. */
+    fun subtitlesOff() {
+        if (released) return
+        _textTracks.update { list ->
+            list.map { if (it.isSelected) it.copy(isSelected = false) else it }
+        }
+        engine.subtitlesOff()
     }
 
     /**
@@ -1183,6 +1235,8 @@ class LivePlayerController(
         _audioTracks.value = emptyList()
         _isAutoAudio.value = true
         engine.selectAutoAudio()
+        _textTracks.value = emptyList()
+        engine.subtitlesOff()
         engine.stop()
         engine.clearMediaItems()
         // Recordings are gateway relay URLs: they keep the generic client.

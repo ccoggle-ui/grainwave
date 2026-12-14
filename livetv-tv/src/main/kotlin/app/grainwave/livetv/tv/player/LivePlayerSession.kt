@@ -6,6 +6,7 @@ import app.grainwave.livetv.player.LiveAudioTrack
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.player.LiveTextTrack
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,9 @@ private val EmptyAudioTracks: StateFlow<List<LiveAudioTrack>> =
 
 private val DefaultAutoAudio: StateFlow<Boolean> =
     MutableStateFlow(true).asStateFlow()
+
+private val EmptyTextTracks: StateFlow<List<LiveTextTrack>> =
+    MutableStateFlow<List<LiveTextTrack>>(emptyList()).asStateFlow()
 
 /**
  * What the fullscreen player screen needs from a controller: its state, its Media3 player, a tune
@@ -36,6 +40,13 @@ interface LivePlayerSession {
     fun selectAudioTrack(id: String) = Unit
 
     fun selectAutoAudio() = Unit
+
+    val textTracks: StateFlow<List<LiveTextTrack>>
+        get() = EmptyTextTracks
+
+    fun selectTextTrack(id: String) = Unit
+
+    fun subtitlesOff() = Unit
 
     fun tune(channel: LiveChannel)
 
@@ -64,6 +75,17 @@ fun LivePlayerController.asLivePlayerSession(): LivePlayerSession =
 
         override fun selectAutoAudio() {
             this@asLivePlayerSession.selectAutoAudio()
+        }
+
+        override val textTracks: StateFlow<List<LiveTextTrack>>
+            get() = this@asLivePlayerSession.textTracks
+
+        override fun selectTextTrack(id: String) {
+            this@asLivePlayerSession.selectTextTrack(id)
+        }
+
+        override fun subtitlesOff() {
+            this@asLivePlayerSession.subtitlesOff()
         }
 
         override fun tune(channel: LiveChannel) {

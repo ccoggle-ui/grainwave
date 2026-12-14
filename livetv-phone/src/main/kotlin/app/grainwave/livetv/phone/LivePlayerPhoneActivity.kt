@@ -128,6 +128,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                 val recordingPlayback by controller.recording.collectAsState()
                 val audioTracks by controller.audioTracks.collectAsState()
                 val isAutoAudio by controller.isAutoAudio.collectAsState()
+                val textTracks by controller.textTracks.collectAsState()
                 LiveTvPhoneTheme {
                     val recording = recordingPlayback
                     if (recording != null) {
@@ -167,6 +168,9 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                         isAutoAudio = isAutoAudio,
                         onSelectAudioTrack = controller::selectAudioTrack,
                         onSelectAutoAudio = controller::selectAutoAudio,
+                        textTracks = textTracks,
+                        onSelectTextTrack = controller::selectTextTrack,
+                        onSubtitlesOff = controller::subtitlesOff,
                         liveCastUi = liveCastUi,
                         castHandoff = castHandoff,
                     )

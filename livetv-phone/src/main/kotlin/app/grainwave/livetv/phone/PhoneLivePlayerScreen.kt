@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -84,6 +85,7 @@ import app.grainwave.livetv.player.LiveAudioTrack
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.player.LiveTextTrack
 import app.grainwave.livetv.zap.ZapDirection
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -116,15 +118,20 @@ internal fun PhoneLivePlayerScreen(
     isAutoAudio: Boolean = true,
     onSelectAudioTrack: (String) -> Unit = {},
     onSelectAutoAudio: () -> Unit = {},
+    textTracks: List<LiveTextTrack> = emptyList(),
+    onSelectTextTrack: (String) -> Unit = {},
+    onSubtitlesOff: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
     var miniSheetVisible by remember { mutableStateOf(false) }
     var audioSheetVisible by remember { mutableStateOf(false) }
+    var subtitlesSheetVisible by remember { mutableStateOf(false) }
     var castPickerVisible by remember { mutableStateOf(false) }
     var interactionTick by remember { mutableIntStateOf(0) }
 
     val showAudioAction = audioTracks.size >= 2
+    val showSubtitlesAction = textTracks.isNotEmpty()
 
     val activeChannel = previewChannel ?: state.activeChannel()
     val canCastChannel = liveCastUi?.isAvailable == true &&
@@ -141,17 +148,25 @@ internal fun PhoneLivePlayerScreen(
             controlsVisible = false
             miniSheetVisible = false
             audioSheetVisible = false
+            subtitlesSheetVisible = false
             castPickerVisible = false
         }
     }
 
     LaunchedEffect(activeChannel?.id) {
         audioSheetVisible = false
+        subtitlesSheetVisible = false
     }
 
     LaunchedEffect(showAudioAction) {
         if (!showAudioAction) {
             audioSheetVisible = false
+        }
+    }
+
+    LaunchedEffect(showSubtitlesAction) {
+        if (!showSubtitlesAction) {
+            subtitlesSheetVisible = false
         }
     }
 
@@ -161,8 +176,8 @@ internal fun PhoneLivePlayerScreen(
         }
     }
 
-    LaunchedEffect(controlsVisible, interactionTick, miniSheetVisible, audioSheetVisible, castPickerVisible, inPipMode) {
-        if (controlsVisible && !miniSheetVisible && !audioSheetVisible && !castPickerVisible && !inPipMode) {
+    LaunchedEffect(controlsVisible, interactionTick, miniSheetVisible, audioSheetVisible, subtitlesSheetVisible, castPickerVisible, inPipMode) {
+        if (controlsVisible && !miniSheetVisible && !audioSheetVisible && !subtitlesSheetVisible && !castPickerVisible && !inPipMode) {
             delay(CONTROLS_AUTO_HIDE_MS)
             controlsVisible = false
         }
@@ -212,7 +227,13 @@ internal fun PhoneLivePlayerScreen(
     ) {
         AndroidView(
             factory = { context ->
-                PlayerView(context).apply { useController = false }
+                PlayerView(context).apply {
+                    useController = false
+                    subtitleView?.apply {
+                        setUserDefaultStyle()
+                        setUserDefaultTextSize()
+                    }
+                }
             },
             update = { playerView ->
                 playerView.player = player
@@ -229,7 +250,7 @@ internal fun PhoneLivePlayerScreen(
         }
 
         AnimatedVisibility(
-            visible = !inPipMode && controlsVisible && !miniSheetVisible && !audioSheetVisible,
+            visible = !inPipMode && controlsVisible && !miniSheetVisible && !audioSheetVisible && !subtitlesSheetVisible,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.fillMaxSize(),
@@ -242,6 +263,7 @@ internal fun PhoneLivePlayerScreen(
                 canCast = canCastChannel,
                 pipSupported = pipSupported,
                 showAudioAction = showAudioAction,
+                showSubtitlesAction = showSubtitlesAction,
                 onZapUp = {
                     onZap(ZapDirection.UP)
                     interactionTick++
@@ -252,6 +274,10 @@ internal fun PhoneLivePlayerScreen(
                 },
                 onOpenAudio = {
                     audioSheetVisible = true
+                    interactionTick++
+                },
+                onOpenSubtitles = {
+                    subtitlesSheetVisible = true
                     interactionTick++
                 },
                 onOpenChannels = {
@@ -319,6 +345,33 @@ internal fun PhoneLivePlayerScreen(
             )
         }
 
+        AnimatedVisibility(
+            visible = !inPipMode && subtitlesSheetVisible && showSubtitlesAction,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            SubtitleTrackSheetOverlay(
+                tracks = textTracks,
+                onSelectOff = {
+                    subtitlesSheetVisible = false
+                    controlsVisible = true
+                    interactionTick++
+                    onSubtitlesOff()
+                },
+                onSelectTrack = { trackId ->
+                    subtitlesSheetVisible = false
+                    controlsVisible = true
+                    interactionTick++
+                    onSelectTextTrack(trackId)
+                },
+                onDismiss = {
+                    subtitlesSheetVisible = false
+                    interactionTick++
+                },
+            )
+        }
+
         if (!inPipMode && castPickerVisible && canCastChannel && liveCastUi != null && activeChannel != null) {
             liveCastUi.TargetPicker(
                 channel = activeChannel,
@@ -341,9 +394,11 @@ private fun PlayerControlsOverlay(
     canCast: Boolean,
     pipSupported: Boolean,
     showAudioAction: Boolean,
+    showSubtitlesAction: Boolean,
     onZapUp: () -> Unit,
     onZapDown: () -> Unit,
     onOpenAudio: () -> Unit,
+    onOpenSubtitles: () -> Unit,
     onOpenChannels: () -> Unit,
     onOpenCast: () -> Unit,
     onEnterPip: () -> Unit,
@@ -487,6 +542,13 @@ private fun PlayerControlsOverlay(
                         label = stringResource(R.string.livetv_phone_player_audio),
                         icon = Icons.AutoMirrored.Rounded.VolumeUp,
                         onClick = onOpenAudio,
+                    )
+                }
+                if (showSubtitlesAction) {
+                    PlayerDiscPill(
+                        label = stringResource(R.string.livetv_phone_player_subtitles),
+                        icon = Icons.Rounded.Subtitles,
+                        onClick = onOpenSubtitles,
                     )
                 }
                 PlayerDiscPill(
@@ -790,11 +852,59 @@ private fun MiniChannelSheetOverlay(
     }
 }
 
+private data class TrackSheetOption(
+    val id: String,
+    val label: String,
+    val isSelected: Boolean,
+)
+
 @Composable
 private fun AudioTrackSheetOverlay(
     tracks: List<LiveAudioTrack>,
     isAutoSelected: Boolean,
     onSelectAuto: () -> Unit,
+    onSelectTrack: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    TrackSelectionSheetOverlay(
+        title = stringResource(R.string.livetv_phone_player_audio_title),
+        defaultKey = "audio_auto",
+        defaultLabel = stringResource(R.string.livetv_phone_player_audio_auto),
+        isDefaultSelected = isAutoSelected,
+        onSelectDefault = onSelectAuto,
+        tracks = tracks.map { TrackSheetOption(it.id, it.label, !isAutoSelected && it.isSelected) },
+        onSelectTrack = onSelectTrack,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun SubtitleTrackSheetOverlay(
+    tracks: List<LiveTextTrack>,
+    onSelectOff: () -> Unit,
+    onSelectTrack: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    TrackSelectionSheetOverlay(
+        title = stringResource(R.string.livetv_phone_player_subtitles_title),
+        defaultKey = "subtitles_off",
+        defaultLabel = stringResource(R.string.livetv_phone_player_subtitles_off),
+        isDefaultSelected = tracks.none { it.isSelected },
+        onSelectDefault = onSelectOff,
+        tracks = tracks.map { TrackSheetOption(it.id, it.label, it.isSelected) },
+        onSelectTrack = onSelectTrack,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun TrackSelectionSheetOverlay(
+    title: String,
+    defaultKey: String,
+    defaultLabel: String,
+    isDefaultSelected: Boolean,
+    onSelectDefault: () -> Unit,
+    tracks: List<TrackSheetOption>,
     onSelectTrack: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -833,7 +943,7 @@ private fun AudioTrackSheetOverlay(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = stringResource(R.string.livetv_phone_player_audio_title),
+                    text = title,
                     color = LiveTvPhoneColors.Paper,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -860,18 +970,18 @@ private fun AudioTrackSheetOverlay(
                     .background(LiveTvPhoneColors.PlayerGroupSeparator),
             )
             LazyColumn(modifier = Modifier.fillMaxSize()) {
-                item(key = "audio_auto") {
-                    AudioTrackSheetRow(
-                        label = stringResource(R.string.livetv_phone_player_audio_auto),
-                        isSelected = isAutoSelected,
+                item(key = defaultKey) {
+                    TrackSheetRow(
+                        label = defaultLabel,
+                        isSelected = isDefaultSelected,
                         showDivider = false,
-                        onClick = onSelectAuto,
+                        onClick = onSelectDefault,
                     )
                 }
                 items(tracks, key = { it.id }) { track ->
-                    AudioTrackSheetRow(
+                    TrackSheetRow(
                         label = track.label,
-                        isSelected = !isAutoSelected && track.isSelected,
+                        isSelected = track.isSelected,
                         showDivider = true,
                         onClick = { onSelectTrack(track.id) },
                     )
@@ -882,7 +992,7 @@ private fun AudioTrackSheetOverlay(
 }
 
 @Composable
-private fun AudioTrackSheetRow(
+private fun TrackSheetRow(
     label: String,
     isSelected: Boolean,
     showDivider: Boolean,

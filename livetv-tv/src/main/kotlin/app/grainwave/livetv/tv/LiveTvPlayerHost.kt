@@ -32,6 +32,7 @@ import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.player.LiveTextTrack
 import app.grainwave.livetv.player.RecordingPlayTarget
 import app.grainwave.livetv.player.RecordingPlayback
 import app.grainwave.livetv.tv.osd.MiniGuideOverlay
@@ -134,6 +135,17 @@ internal class LiveTvPlayback(
 
         override fun selectAutoAudio() {
             controller.selectAutoAudio()
+        }
+
+        override val textTracks: StateFlow<List<LiveTextTrack>>
+            get() = controller.textTracks
+
+        override fun selectTextTrack(id: String) {
+            controller.selectTextTrack(id)
+        }
+
+        override fun subtitlesOff() {
+            controller.subtitlesOff()
         }
 
         override fun tune(channel: LiveChannel) {
@@ -409,9 +421,11 @@ internal fun LiveTvPlayerHost(
     val state by session.state.collectAsState()
     val audioTracks by session.audioTracks.collectAsState()
     val isAutoAudio by session.isAutoAudio.collectAsState()
+    val textTracks by session.textTracks.collectAsState()
     val digits by playback.digits.collectAsState()
     var miniGuideOpen by remember { mutableStateOf(false) }
     var audioPickerOpen by remember { mutableStateOf(false) }
+    var subtitlePickerOpen by remember { mutableStateOf(false) }
     val hostFocus = remember { FocusRequester() }
     val latestGuide by rememberUpdatedState(guide)
     val latestOnBack by rememberUpdatedState(onBack)
@@ -488,19 +502,28 @@ internal fun LiveTvPlayerHost(
         audioPickerOpen = true
     }
     val onOpenAudio: (() -> Unit)? = if (recording == null && audioTracks.size >= 2) openAudioAction else null
+    val openSubtitlesAction: () -> Unit = {
+        miniGuideOpen = false
+        subtitlePickerOpen = true
+    }
+    val onOpenSubtitles: (() -> Unit)? = if (recording == null && textTracks.isNotEmpty()) openSubtitlesAction else null
 
     LaunchedEffect(state) { playback.recordOnScreen(state) }
     LaunchedEffect(audioTracks.size) {
         if (audioTracks.size < 2) audioPickerOpen = false
     }
-    LaunchedEffect(miniGuideOpen, audioPickerOpen) {
-        if (!miniGuideOpen && !audioPickerOpen) hostFocus.requestFocus()
+    LaunchedEffect(textTracks.isEmpty()) {
+        if (textTracks.isEmpty()) subtitlePickerOpen = false
+    }
+    LaunchedEffect(miniGuideOpen, audioPickerOpen, subtitlePickerOpen) {
+        if (!miniGuideOpen && !audioPickerOpen && !subtitlePickerOpen) hostFocus.requestFocus()
     }
 
     // The one Back path for the player. It runs from the dispatcher (targetSdk 36 routes Back there
     // before key events), so the key handler below only consumes the Back key.
-    LiveTvBackHandler(enabled = true, reattachKey = miniGuideOpen to audioPickerOpen) {
+    LiveTvBackHandler(enabled = true, reattachKey = Triple(miniGuideOpen, audioPickerOpen, subtitlePickerOpen)) {
         when {
+            subtitlePickerOpen -> { subtitlePickerOpen = false }
             audioPickerOpen -> { audioPickerOpen = false }
             miniGuideOpen -> { miniGuideOpen = false }
             digits.isNotEmpty() -> { playback.cancelNumber() }
@@ -522,7 +545,7 @@ internal fun LiveTvPlayerHost(
             }
             return true
         }
-        if (miniGuideOpen || audioPickerOpen) return false
+        if (miniGuideOpen || audioPickerOpen || subtitlePickerOpen) return false
         if (isLiveSearchKey(keyCode)) {
             onOpenSearch()
             return true
@@ -609,6 +632,7 @@ internal fun LiveTvPlayerHost(
                 onClose = { miniGuideOpen = false },
                 onAddToMultiView = addToMultiView,
                 onOpenAudio = onOpenAudio,
+                onOpenSubtitles = onOpenSubtitles,
                 clockMs = epochClockMs,
             )
         }
@@ -644,6 +668,40 @@ internal fun LiveTvPlayerHost(
                 title = stringResource(R.string.livetv_player_audio_title),
                 options = options,
                 onDismiss = { audioPickerOpen = false },
+            )
+        }
+        if (subtitlePickerOpen && textTracks.isNotEmpty()) {
+            val offLabel = stringResource(R.string.livetv_player_subtitles_off)
+            val options = buildList {
+                add(
+                    LiveTvDialogOption(
+                        key = "off",
+                        title = offLabel,
+                        selected = textTracks.none { it.isSelected },
+                        onClick = {
+                            session.subtitlesOff()
+                            subtitlePickerOpen = false
+                        },
+                    ),
+                )
+                textTracks.forEach { track ->
+                    add(
+                        LiveTvDialogOption(
+                            key = track.id,
+                            title = track.label,
+                            selected = track.isSelected,
+                            onClick = {
+                                session.selectTextTrack(track.id)
+                                subtitlePickerOpen = false
+                            },
+                        ),
+                    )
+                }
+            }
+            LiveTvOptionDialog(
+                title = stringResource(R.string.livetv_player_subtitles_title),
+                options = options,
+                onDismiss = { subtitlePickerOpen = false },
             )
         }
     }
