@@ -144,7 +144,8 @@ internal fun PhoneLivePlayerScreen(
     val activeChannel = previewChannel ?: state.activeChannel()
     val canCastChannel = liveCastUi?.isAvailable == true &&
         activeChannel != null &&
-        activeChannel.id >= 0
+        activeChannel.id >= 0 &&
+        (state as? LiveState.Error)?.kind != LiveErrorKind.ChannelHidden
     val channelEntity = activeChannel?.let { ch ->
         channels.firstOrNull { it.channelId == ch.id.toString() }
     }
@@ -753,13 +754,15 @@ private fun PlayerStatusOverlay(
                     color = LiveTvPhoneColors.Paper,
                     style = LiveTvPhoneText.Body.copy(fontSize = 15.sp),
                 )
-                LiveTvActionButton(
-                    text = stringResource(R.string.livetv_phone_player_retry),
-                    onClick = onRetry,
-                    kind = LiveTvButtonKind.Primary,
-                    fullWidth = false,
-                    compact = true,
-                )
+                if (state.kind != LiveErrorKind.ChannelHidden) {
+                    LiveTvActionButton(
+                        text = stringResource(R.string.livetv_phone_player_retry),
+                        onClick = onRetry,
+                        kind = LiveTvButtonKind.Primary,
+                        fullWidth = false,
+                        compact = true,
+                    )
+                }
             }
         }
         LiveState.Idle, is LiveState.Playing -> Unit
@@ -1161,7 +1164,7 @@ private fun errorMessage(kind: LiveErrorKind): String = when (kind) {
     is LiveErrorKind.StreamLimit -> stringResource(R.string.livetv_phone_player_error_stream_limit)
     LiveErrorKind.StreamUnauthorized -> stringResource(R.string.livetv_phone_player_error_unauthorized)
     LiveErrorKind.NotEnabled -> stringResource(R.string.livetv_phone_player_error_not_enabled)
-    LiveErrorKind.ChannelHidden -> stringResource(R.string.livetv_phone_player_error_unavailable)
+    LiveErrorKind.ChannelHidden -> stringResource(R.string.livetv_phone_player_error_hidden)
     LiveErrorKind.UpstreamUnavailable -> stringResource(R.string.livetv_phone_player_error_unavailable)
     is LiveErrorKind.Unexpected -> stringResource(R.string.livetv_phone_player_error_unexpected, kind.code)
 }

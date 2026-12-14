@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import app.grainwave.livetv.hidden.HiddenChannelGate
 
 /** How late a notification may still be posted after the programme has started. */
 const val REMINDER_NOTIFICATION_GRACE_MS: Long = 30L * 60L * 1000L
@@ -33,6 +34,9 @@ class ReminderNotificationWorker(
 
         val startMs = current.startMs() ?: return Result.success()
         if (deps.clockMs() > startMs + REMINDER_NOTIFICATION_GRACE_MS) return Result.success()
+        if (deps.hiddenGate != null && !deps.hiddenGate.allowsChannelId(current.channelId)) {
+            return Result.success()
+        }
 
         deps.notifications.post(current)
         return Result.success()
@@ -71,11 +75,12 @@ class ReminderNotificationWorker(
     }
 }
 
-/** The two collaborators a reminder worker run needs. */
+/** The collaborators a reminder worker run needs. */
 data class ReminderWorkerDependencySet(
     val mirror: ReminderMirror,
     val notifications: ReminderNotifications,
     val clockMs: () -> Long,
+    val hiddenGate: HiddenChannelGate? = null,
 )
 
 /**
@@ -97,11 +102,13 @@ object ReminderWorkerDeps {
         mirror: ReminderMirror,
         notifications: ReminderNotifications,
         clockMs: () -> Long = System::currentTimeMillis,
+        hiddenGate: HiddenChannelGate? = null,
     ) {
         dependencies = ReminderWorkerDependencySet(
             mirror = mirror,
             notifications = notifications,
             clockMs = clockMs,
+            hiddenGate = hiddenGate,
         )
     }
 

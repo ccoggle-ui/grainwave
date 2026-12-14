@@ -5,6 +5,7 @@ import app.grainwave.livetv.data.LiveCacheDao
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.data.LocalChannelIdDao
 import app.grainwave.livetv.player.LiveChannel
+import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.source.RoomSourceWriter
 import app.grainwave.livetv.source.SourceId
 import kotlinx.coroutines.CancellationException
@@ -115,4 +116,45 @@ class HiddenChannelGate(
         sourceId: String,
         entity: LiveChannelEntity,
     ): Boolean = !isChannelEntityHidden(sourceId, entity, hiddenChannels.snapshot.value)
+
+    /** Resolves string channel ids (e.g. `"42"` or `"boxd:42"`) through [allows]. */
+    suspend fun allowsChannelId(rawChannelId: String): Boolean {
+        val id = ChannelRepository.normalizeChannelId(rawChannelId).toIntOrNull() ?: return true
+        return allows(LiveChannel(id = id))
+    }
+}
+
+/**
+ * Batch-resolves `groupId` for gateway [channelIds] not already individually hidden, only when
+ * [hidden] has at least one hidden group for the gateway source. Returns an empty map otherwise.
+ */
+internal suspend fun resolveGatewayGroupIds(
+    channelIds: Collection<Int>,
+    hidden: HiddenSet,
+    dao: LiveCacheDao?,
+    gatewayScopeProvider: (suspend () -> String)?,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+): Map<Int, Int> {
+    val gatewayId = SourceId.GATEWAY.value
+    if (channelIds.isEmpty() || !hidden.hasHiddenGroupsForSource(gatewayId)) return emptyMap()
+    if (dao == null || gatewayScopeProvider == null) return emptyMap()
+    val unresolved =
+        channelIds
+            .asSequence()
+            .filter { !hidden.isChannelKeyHidden(gatewayId, it.toString()) }
+            .distinct()
+            .map { it.toString() }
+            .toList()
+    if (unresolved.isEmpty()) return emptyMap()
+    return withContext(ioDispatcher) {
+        val scope = gatewayScopeProvider()
+        val resolved = HashMap<Int, Int>(unresolved.size)
+        for (chunk in unresolved.chunked(500)) {
+            for (row in dao.getChannelsByIds(scope, chunk)) {
+                val id = row.channelId.toIntOrNull() ?: continue
+                resolved[id] = row.groupId
+            }
+        }
+        resolved
+    }
 }

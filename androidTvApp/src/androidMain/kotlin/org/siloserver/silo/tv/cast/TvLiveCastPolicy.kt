@@ -19,6 +19,7 @@ internal object TvLiveCastPolicy {
     const val ERROR_LIVETV_NOT_ENABLED = "livetv_not_enabled"
     const val ERROR_LIVETV_UNAVAILABLE = "livetv_unavailable"
     const val ERROR_CHANNEL_NOT_FOUND = "channel_not_found"
+    const val ERROR_CHANNEL_HIDDEN = "channel_hidden"
 
     data class ResolvedLiveChannel(
         val channelId: Int,
@@ -80,6 +81,22 @@ internal object TvLiveCastPolicy {
         code = ERROR_CHANNEL_NOT_FOUND,
         message = "That channel is not available on this TV.",
     )
+
+    fun channelHiddenError(): SiloCastError = SiloCastError(
+        code = ERROR_CHANNEL_HIDDEN,
+        message = "This channel is hidden.",
+    )
+
+    /** The hidden-channel error when the user has hidden [channel], else null. */
+    suspend fun hiddenChannelError(
+        gate: app.grainwave.livetv.hidden.HiddenChannelGate,
+        channel: ResolvedLiveChannel,
+    ): SiloCastError? =
+        if (gate.allows(app.grainwave.livetv.player.LiveChannel(id = channel.channelId, name = channel.name))) {
+            null
+        } else {
+            channelHiddenError()
+        }
 
     /**
      * Resolves a cast channel id against the active profile's gateway catalog.

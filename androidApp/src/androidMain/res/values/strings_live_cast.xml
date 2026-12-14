@@ -11,4 +11,5 @@
     <string name="live_cast_error_gateway_unsupported">This gateway cannot cast yet.</string>
     <string name="live_cast_error_stream_failed">Couldn\'t start the stream.</string>
     <string name="live_cast_error_tv_launch_failed">Couldn\'t start playback on this TV.</string>
+    <string name="live_cast_error_channel_hidden">This channel is hidden.</string>
 </resources>

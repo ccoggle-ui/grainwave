@@ -3,6 +3,7 @@ package app.grainwave.livetv.di
 
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.reminders.ReminderService
+import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.sports.FollowReminderSync
 import app.grainwave.livetv.sports.SportsHubViewModel
 import app.grainwave.livetv.sports.SportsPlaybackHelper
@@ -35,7 +36,16 @@ val sportsModule: Module =
             CoroutineScope(SupervisorJob() + Dispatchers.Default + liveTvScopeFailureHandler("sports"))
         }
 
-        single<SportsSource> { SportsRepository(api = get(), sessionProvider = get()) }
+        single<SportsSource> {
+            val gatewayRepo: ChannelRepository = get()
+            SportsRepository(
+                api = get(),
+                sessionProvider = get(),
+                hiddenChannels = get(),
+                dao = get(),
+                gatewayScopeProvider = { gatewayRepo.currentScope() },
+            )
+        }
 
         single { SportsPlaybackHelper() }
 

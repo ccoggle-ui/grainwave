@@ -9,12 +9,19 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import app.grainwave.livetv.hidden.HiddenChannelGate
+import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.player.LiveChannel
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Persistence for the channel that was playing before the current one. */
 interface LastChannelStore {
@@ -74,36 +81,108 @@ class PreferencesLastChannelStore(
  */
 class LastChannelTracker(
     private val store: LastChannelStore,
+    private val hiddenGate: HiddenChannelGate? = null,
+    hiddenChannels: HiddenChannels? = null,
+    scope: CoroutineScope? = null,
 ) {
     private val _previous = MutableStateFlow<String?>(null)
 
     /** The channel id to tune on a Last Channel press, or `null` before a second tune. */
     val previous: StateFlow<String?> = _previous.asStateFlow()
 
+    private val mutex = Mutex()
     private var current: String? = null
 
-    /** Loads the persisted previous channel; call once per process, before the first tune. */
-    suspend fun restore(): String? {
-        val stored = store.load()
-        _previous.value = stored
-        return stored
+    init {
+        if (hiddenChannels != null && scope != null) {
+            scope.launch {
+                hiddenChannels.snapshot.collect { snapshot ->
+                    if (!snapshot.isEmpty || current != null || _previous.value != null) {
+                        pruneHidden()
+                    }
+                }
+            }
+        }
     }
+
+    /** Loads the persisted previous channel; call once per process, before the first tune. */
+    suspend fun restore(): String? =
+        mutex.withLock {
+            val stored = store.load()
+            if (stored != null && !isAllowed(stored)) {
+                _previous.value = null
+                store.save(null)
+                return@withLock null
+            }
+            _previous.value = stored
+            stored
+        }
+
+    /** Returns [previous] only when it is not hidden, scrubbing it otherwise. */
+    suspend fun previousAllowed(): String? =
+        mutex.withLock {
+            val prev = _previous.value ?: return@withLock null
+            if (!isAllowed(prev)) {
+                _previous.value = null
+                store.save(null)
+                return@withLock null
+            }
+            prev
+        }
 
     /** Records that [channelId] is now playing; the channel being left becomes [previous]. */
     suspend fun record(channelId: String) {
         val next = channelId.trim()
-        if (next.isEmpty() || next == current) return
-        val leaving = current
-        current = next
-        if (leaving == null || leaving == _previous.value) return
-        _previous.value = leaving
-        store.save(leaving)
+        if (next.isEmpty()) return
+        mutex.withLock {
+            if (!isAllowed(next)) {
+                if (current == next) current = null
+                scrubHiddenPreviousLocked()
+                return@withLock
+            }
+            if (next == current) return@withLock
+            val leaving = current
+            current = next
+            if (leaving == null || leaving == _previous.value) return@withLock
+            if (!isAllowed(leaving)) {
+                scrubHiddenPreviousLocked()
+                return@withLock
+            }
+            _previous.value = leaving
+            store.save(leaving)
+        }
     }
 
     /** Forgets the last channel, e.g. after a Silo account switch. */
     suspend fun clear() {
-        current = null
-        _previous.value = null
-        store.save(null)
+        mutex.withLock {
+            current = null
+            _previous.value = null
+            store.save(null)
+        }
+    }
+
+    private suspend fun pruneHidden() {
+        mutex.withLock {
+            val cur = current
+            if (cur != null && !isAllowed(cur)) {
+                current = null
+            }
+            scrubHiddenPreviousLocked()
+        }
+    }
+
+    private suspend fun scrubHiddenPreviousLocked() {
+        val prev = _previous.value
+        if (prev != null && !isAllowed(prev)) {
+            _previous.value = null
+            store.save(null)
+        }
+    }
+
+    private suspend fun isAllowed(channelId: String): Boolean {
+        val gate = hiddenGate ?: return true
+        val id = channelId.toIntOrNull() ?: return true
+        return gate.allows(LiveChannel(id = id))
     }
 }

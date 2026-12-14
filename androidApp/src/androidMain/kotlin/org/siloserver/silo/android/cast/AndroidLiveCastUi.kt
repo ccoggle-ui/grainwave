@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.grainwave.livetv.api.LiveTvApi
+import app.grainwave.livetv.hidden.HiddenChannelGate
 import app.grainwave.livetv.phone.LiveCastHandoff
 import app.grainwave.livetv.phone.LiveCastUi
 import app.grainwave.livetv.player.LiveChannel
@@ -81,6 +82,7 @@ class AndroidLiveCastUi(
     private val serverRegistry: ServerRegistry,
     private val liveTvApi: LiveTvApi,
     private val channelRepository: ChannelRepository,
+    private val hiddenGate: HiddenChannelGate? = null,
 ) : LiveCastUi {
     // Silo LAN TV casting runs on NSD/TLS-PSK even on devices without Play Services;
     // Google Cast discovery is a safe no-op when Play Services is absent.
@@ -147,6 +149,7 @@ class AndroidLiveCastUi(
     }
 
     override suspend fun castChannel(channel: LiveChannel): Boolean = castMutex.withLock {
+        if (hiddenGate != null && !hiddenGate.allows(channel)) return@withLock false
         when (val target = armed) {
             null -> false
             is ArmedTarget.SiloTv -> launchOnSiloTv(target.target, channel)
@@ -257,6 +260,11 @@ class AndroidLiveCastUi(
                 return
             }
             coroutineScope.launch {
+                if (hiddenGate != null && !hiddenGate.allows(channel)) {
+                    busyRowKey = null
+                    errorText = SiloCastText.Res(R.string.live_cast_error_channel_hidden)
+                    return@launch
+                }
                 val launched = castMutex.withLock {
                     handoff?.beforeStream?.invoke()
                     launchOnSiloTv(target, channel)
@@ -285,6 +293,11 @@ class AndroidLiveCastUi(
                 return
             }
             coroutineScope.launch {
+                if (hiddenGate != null && !hiddenGate.allows(channel)) {
+                    busyRowKey = null
+                    errorText = SiloCastText.Res(R.string.live_cast_error_channel_hidden)
+                    return@launch
+                }
                 val outcome = castMutex.withLock {
                     handoff?.beforeStream?.invoke()
                     launchOnGoogleCast(route.id, channel)

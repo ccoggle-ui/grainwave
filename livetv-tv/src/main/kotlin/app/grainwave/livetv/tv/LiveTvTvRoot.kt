@@ -54,6 +54,7 @@ import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.reminders.Reminder
 import app.grainwave.livetv.reminders.ReminderKind
 import app.grainwave.livetv.reminders.ReminderService
@@ -246,6 +247,8 @@ private fun LiveTvHome(
     val lastChannels: LastChannelTracker = koinInject()
     val recordings: RecordingsViewModel = koinInject()
     val recordingsSource: RecordingsSource = koinInject()
+    val hiddenChannels: HiddenChannels = koinInject()
+    val hidden by hiddenChannels.snapshot.collectAsState()
     val guide by viewModel.state.collectAsState()
     val scope = rememberCoroutineScope()
     // Ticks every 30 s, so the now-line, the airing cell and the banner move with the clock.
@@ -720,6 +723,7 @@ private fun LiveTvHome(
                     onSetReminder = ::saveSportsReminder,
                     loadChannels = { gameId -> loadSportsChannels(gameId) },
                     modifier = Modifier.fillMaxSize(),
+                    hidden = hidden,
                 )
             }
 

@@ -109,6 +109,16 @@ fun LivePlayerErrorOverlay(
                     modifier = Modifier.testTag(LivePlayerErrorOverlayTags.FAILED),
                 )
             }
+
+            LivePlayerOverlay.ChannelHidden -> {
+                Text(
+                    text = stringResource(R.string.livetv_player_channel_hidden),
+                    style = LiveTvType.confirmTitle(),
+                    color = LiveTvColors.Paper,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag(LivePlayerErrorOverlayTags.FAILED),
+                )
+            }
         }
         if (onTryAgain != null && overlay.retriable()) {
             LiveTvDialogButton(

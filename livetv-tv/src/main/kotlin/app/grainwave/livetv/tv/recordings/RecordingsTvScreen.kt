@@ -47,6 +47,9 @@ import androidx.tv.material3.Text
 import app.grainwave.livetv.api.RecordingDto
 import app.grainwave.livetv.api.RecordingPlayResponse
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.hidden.HiddenSet
+import app.grainwave.livetv.hidden.filterRecordingsUiState
 import app.grainwave.livetv.recordings.RecordingsEvent
 import app.grainwave.livetv.recordings.RecordingsUiState
 import app.grainwave.livetv.recordings.RecordingsViewModel
@@ -64,6 +67,7 @@ import app.grainwave.livetv.tv.ui.liveTvDisplayUppercase
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.koin.compose.koinInject
 
 /**
  * The Live TV Recordings screen: the caller's recordings in Scheduled, In progress and Completed
@@ -75,6 +79,8 @@ fun RecordingsTvScreen(
     onPlay: (RecordingDto, RecordingPlayResponse) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val hiddenChannels: HiddenChannels = koinInject()
+    val hidden by hiddenChannels.snapshot.collectAsState()
     val state by viewModel.state.collectAsState()
     var noticeRes by remember { mutableStateOf<Int?>(null) }
     val currentOnPlay by rememberUpdatedState(onPlay)
@@ -98,6 +104,7 @@ fun RecordingsTvScreen(
         onDelete = viewModel::delete,
         onRetry = viewModel::refresh,
         modifier = modifier,
+        hidden = hidden,
     )
 }
 
@@ -113,7 +120,9 @@ internal fun RecordingsTvContent(
     onDelete: (String) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    hidden: HiddenSet = HiddenSet.EMPTY,
 ) {
+    val visibleState = remember(state, hidden) { filterRecordingsUiState(state, hidden) }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -133,7 +142,7 @@ internal fun RecordingsTvContent(
             )
         }
         when {
-            state.listFailed -> {
+            visibleState.listFailed -> {
                 LiveTvErrorView(
                     message = stringResource(R.string.livetv_recordings_load_failed),
                     retryLabel = stringResource(R.string.livetv_recordings_retry),
@@ -142,11 +151,11 @@ internal fun RecordingsTvContent(
                 )
             }
 
-            state.loading && state.isEmpty -> {
+            visibleState.loading && visibleState.isEmpty -> {
                 LiveTvLoadingView(modifier = Modifier.weight(1f).fillMaxWidth())
             }
 
-            state.isEmpty -> {
+            visibleState.isEmpty -> {
                 Box(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = Alignment.Center,
@@ -167,22 +176,22 @@ internal fun RecordingsTvContent(
                 ) {
                     recordingSection(
                         titleRes = R.string.livetv_recordings_section_scheduled,
-                        recordings = state.scheduled,
-                        pendingId = state.pendingId,
+                        recordings = visibleState.scheduled,
+                        pendingId = visibleState.pendingId,
                         onPlay = onPlay,
                         onDelete = onDelete,
                     )
                     recordingSection(
                         titleRes = R.string.livetv_recordings_section_in_progress,
-                        recordings = state.inProgress,
-                        pendingId = state.pendingId,
+                        recordings = visibleState.inProgress,
+                        pendingId = visibleState.pendingId,
                         onPlay = onPlay,
                         onDelete = onDelete,
                     )
                     recordingSection(
                         titleRes = R.string.livetv_recordings_section_completed,
-                        recordings = state.completed,
-                        pendingId = state.pendingId,
+                        recordings = visibleState.completed,
+                        pendingId = visibleState.pendingId,
                         onPlay = onPlay,
                         onDelete = onDelete,
                     )

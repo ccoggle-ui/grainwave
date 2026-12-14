@@ -13,5 +13,6 @@
     <string name="livetv_player_upstream_body">The source did not respond. Try again in a moment.</string>
     <string name="livetv_player_failed_title">This channel could not be played</string>
     <string name="livetv_player_not_enabled">Live TV is not enabled for your account.</string>
+    <string name="livetv_player_channel_hidden">This channel is hidden.</string>
     <string name="livetv_player_try_again">Try again</string>
 </resources>

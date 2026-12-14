@@ -6,12 +6,16 @@ import app.grainwave.livetv.zap.LastChannelTracker
 import app.grainwave.livetv.zap.PreferencesLastChannelStore
 import app.grainwave.livetv.zap.SystemZapScheduler
 import app.grainwave.livetv.zap.ZapScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 private val LIVETV_ZAP_DATA_STORE = named("livetv_zap_datastore")
+private val LIVETV_ZAP_SCOPE = named("livetv_zap_scope")
 
 /**
  * Koin definitions for the zapping engine.
@@ -28,7 +32,17 @@ private val LIVETV_ZAP_DATA_STORE = named("livetv_zap_datastore")
 val zapModule: Module =
     module {
         single(LIVETV_ZAP_DATA_STORE) { PreferencesLastChannelStore.createDataStore(androidContext()) }
+        single(LIVETV_ZAP_SCOPE) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO + liveTvScopeFailureHandler("zap"))
+        }
         single<LastChannelStore> { PreferencesLastChannelStore(get(LIVETV_ZAP_DATA_STORE)) }
-        single { LastChannelTracker(store = get()) }
+        single {
+            LastChannelTracker(
+                store = get(),
+                hiddenGate = get(),
+                hiddenChannels = get(),
+                scope = get(LIVETV_ZAP_SCOPE),
+            )
+        }
         single<ZapScheduler> { SystemZapScheduler }
     }

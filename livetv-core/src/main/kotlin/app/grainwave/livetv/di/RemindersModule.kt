@@ -3,6 +3,7 @@ package app.grainwave.livetv.di
 
 import androidx.work.WorkManager
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.hidden.HiddenChannelGate
 import app.grainwave.livetv.reminders.AndroidReminderNotifications
 import app.grainwave.livetv.reminders.GatewayReminderSource
 import app.grainwave.livetv.reminders.PreferencesReminderMirror
@@ -59,7 +60,8 @@ val remindersModule: Module = module {
         val mirror: ReminderMirror = get()
         val notifications: ReminderNotifications = get()
         val preferences: LiveTvPreferences = get()
-        ReminderWorkerDeps.install(mirror = mirror, notifications = notifications)
+        val hiddenGate: HiddenChannelGate = get()
+        ReminderWorkerDeps.install(mirror = mirror, notifications = notifications, hiddenGate = hiddenGate)
         ReminderService(
             source = get(),
             mirror = mirror,
@@ -71,6 +73,7 @@ val remindersModule: Module = module {
             // Read on every reconcile pass, so a lead time picked in Settings applies to the next
             // reminder without a restart; work already enqueued keeps the delay it was given.
             leadTimeMsProvider = { reminderLeadMs(preferences.state.first().reminderLeadMinutes) },
+            hiddenGate = hiddenGate,
         )
     }
 }

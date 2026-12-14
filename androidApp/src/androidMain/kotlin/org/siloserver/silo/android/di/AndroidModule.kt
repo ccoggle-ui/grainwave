@@ -381,6 +381,7 @@ val androidModule = module {
             serverRegistry = get(),
             liveTvApi = get(),
             channelRepository = get(),
+            hiddenGate = get(), // GRAINWAVE-SEAM: live tv cast refuses hidden channels
         )
     }
     single {

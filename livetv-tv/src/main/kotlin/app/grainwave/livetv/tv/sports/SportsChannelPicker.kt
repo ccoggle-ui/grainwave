@@ -42,6 +42,8 @@ import app.grainwave.livetv.api.DetailChannelDto
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.ScheduleTeamDto
 import app.grainwave.livetv.api.SportsContract
+import app.grainwave.livetv.hidden.HiddenSet
+import app.grainwave.livetv.hidden.filterDetailChannels
 import app.grainwave.livetv.sports.SportsPlaybackHelper
 import app.grainwave.livetv.sports.SportsTuneTarget
 import app.grainwave.livetv.sports.followKeyFor
@@ -74,16 +76,19 @@ internal fun SportsChannelPickerDialog(
     onOpenDetails: () -> Unit,
     onSetReminder: (channelId: String) -> Unit,
     onDismiss: () -> Unit,
+    hidden: HiddenSet = HiddenSet.EMPTY,
 ) {
     val playback = remember { SportsPlaybackHelper() }
     val ordered: List<DetailChannelDto>? =
-        remember(channels) {
-            channels?.sortedWith(
-                compareBy<DetailChannelDto>(
-                    { if (SportsContract.normalizeChannelSource(it.source) == SportsContract.CHANNEL_SOURCE_TEAMARR) 0 else 1 },
-                    { it.idx },
-                ),
-            )
+        remember(channels, hidden) {
+            channels
+                ?.let { filterDetailChannels(it, hidden) }
+                ?.sortedWith(
+                    compareBy<DetailChannelDto>(
+                        { if (SportsContract.normalizeChannelSource(it.source) == SportsContract.CHANNEL_SOURCE_TEAMARR) 0 else 1 },
+                        { it.idx },
+                    ),
+                )
         }
     val firstTarget = remember(ordered) { ordered?.firstNotNullOfOrNull { playback.target(it) } }
     val upcoming = SportsContract.normalizeGameState(game.state) == SportsContract.STATE_PRE

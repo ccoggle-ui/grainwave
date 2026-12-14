@@ -4,6 +4,7 @@ package app.grainwave.livetv.di
 import app.grainwave.livetv.recordings.RecordingsRepository
 import app.grainwave.livetv.recordings.RecordingsSource
 import app.grainwave.livetv.recordings.RecordingsViewModel
+import app.grainwave.livetv.repository.ChannelRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +31,13 @@ val recordingsModule: Module =
         single<RecordingsSource> { RecordingsRepository(api = get()) }
 
         single {
-            RecordingsViewModel(source = get(), scope = get(LIVETV_RECORDINGS_SCOPE))
+            val gatewayRepo: ChannelRepository = get()
+            RecordingsViewModel(
+                source = get(),
+                scope = get(LIVETV_RECORDINGS_SCOPE),
+                hiddenChannels = get(),
+                dao = get(),
+                gatewayScopeProvider = { gatewayRepo.currentScope() },
+            )
         }
     }

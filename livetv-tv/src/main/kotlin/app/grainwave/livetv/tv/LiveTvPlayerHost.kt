@@ -202,11 +202,13 @@ internal class LiveTvPlayback(
 
     /** Flips to the channel that was playing before this one. */
     fun flipToLastChannel() {
-        val previousId = lastChannels.previous.value ?: return
-        val name = source.channels().firstOrNull { it.channelId == previousId }?.name.orEmpty()
-        val channel = previousId.toIntOrNull()?.let { LiveChannel(id = it, name = name) } ?: return
-        navigator.cancel()
-        enter(channel)
+        scope.launch {
+            val previousId = lastChannels.previousAllowed() ?: return@launch
+            val name = source.channels().firstOrNull { it.channelId == previousId }?.name.orEmpty()
+            val channel = previousId.toIntOrNull()?.let { LiveChannel(id = it, name = name) } ?: return@launch
+            navigator.cancel()
+            enter(channel)
+        }
     }
 
     /** OK in the player: shows the banner for whatever is on screen. */
@@ -305,6 +307,7 @@ internal class LiveTvPlayback(
      * the channel the viewer left even when the zapped-to stream fails.
      */
     suspend fun recordOnScreen(state: LiveState) {
+        if (state is LiveState.Error && state.kind == LiveErrorKind.ChannelHidden) return
         liveStateChannel(state)?.let { channel -> lastChannels.record(channel.id.toString()) }
     }
 
@@ -437,18 +440,20 @@ internal fun LiveTvPlayerHost(
     val hostFocus = remember { FocusRequester() }
     val latestGuide by rememberUpdatedState(guide)
     val latestOnBack by rememberUpdatedState(onBack)
+    val channelHiddenMessage = stringResource(R.string.livetv_player_channel_hidden)
 
     if (castRegistrar != null && recording == null) {
         val launchId = castLaunchId
-        DisposableEffect(castRegistrar, playback, launchId) {
+        DisposableEffect(castRegistrar, playback, launchId, channelHiddenMessage) {
             val handle = object : LiveTvCastPlayerHandle {
                 override val castLaunchId: String? = launchId
 
                 override fun play() {
-                    val failedChannel = (playback.controller.state.value as? LiveState.Error)?.channel
+                    val errorState = playback.controller.state.value as? LiveState.Error
+                    val failedChannel = errorState?.channel?.takeUnless { errorState.kind == LiveErrorKind.ChannelHidden }
                     if (failedChannel != null) {
                         playback.enter(failedChannel)
-                    } else {
+                    } else if (errorState == null) {
                         playback.controller.player?.play()
                     }
                 }
@@ -486,6 +491,7 @@ internal fun LiveTvPlayerHost(
                         state = playback.controller.state.value,
                         mediaPlayer = playback.controller.player,
                         guide = latestGuide,
+                        channelHiddenMessage = channelHiddenMessage,
                     )
 
                 override fun onStaleCastLaunch() {
@@ -757,6 +763,7 @@ internal fun liveCastStateSnapshot(
     state: LiveState,
     mediaPlayer: Player?,
     guide: GuideUiState,
+    channelHiddenMessage: String = "This channel is hidden.",
 ): LiveTvCastStateSnapshot {
     val channel = liveStateChannel(state)
     val channelName = channel?.let { ch ->
@@ -801,16 +808,19 @@ internal fun liveCastStateSnapshot(
             isPlaying = false,
             isLoading = false,
             isBuffering = false,
-            error = liveCastErrorMessage(state.kind),
+            error = liveCastErrorMessage(state.kind, channelHiddenMessage),
         )
     }
 }
 
-private fun liveCastErrorMessage(kind: LiveErrorKind): String = when (kind) {
+private fun liveCastErrorMessage(
+    kind: LiveErrorKind,
+    channelHiddenMessage: String,
+): String = when (kind) {
     is LiveErrorKind.StreamLimit -> "All Live TV streams are currently in use."
     LiveErrorKind.StreamUnauthorized -> "Live TV stream authorization failed."
     LiveErrorKind.UpstreamUnavailable -> "This Live TV channel is unavailable."
     LiveErrorKind.NotEnabled -> "Live TV is not enabled for this profile."
-    LiveErrorKind.ChannelHidden -> "This Live TV channel is hidden."
+    LiveErrorKind.ChannelHidden -> channelHiddenMessage
     is LiveErrorKind.Unexpected -> "Live TV playback failed."
 }

@@ -68,6 +68,7 @@ import app.grainwave.livetv.api.DetailChannelDto
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.SportsContract
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.hidden.HiddenSet
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.sports.SportsHubEvent
 import app.grainwave.livetv.sports.SportsHubRowKind
@@ -187,6 +188,7 @@ fun SportsHubTvScreen(
     onSetReminder: (game: ScheduleGameDto, channelId: String) -> Unit,
     loadChannels: suspend (gameId: String) -> List<DetailChannelDto>,
     modifier: Modifier = Modifier,
+    hidden: HiddenSet = HiddenSet.EMPTY,
 ) {
     val state by viewModel.state.collectAsState()
     var notice by remember { mutableStateOf<Int?>(null) }
@@ -275,6 +277,7 @@ fun SportsHubTvScreen(
                 onSetReminder(current.game, channelId)
             },
             onDismiss = { picker = null },
+            hidden = hidden,
         )
     }
 }

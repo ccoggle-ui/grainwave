@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.hidden
 
+import app.grainwave.livetv.api.DetailChannelDto
+import app.grainwave.livetv.api.RecordingDto
 import app.grainwave.livetv.api.SearchResponse
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.recordings.RecordingsUiState
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelGroupView
 import app.grainwave.livetv.repository.ChannelsState
 import app.grainwave.livetv.source.SourceId
+import app.grainwave.livetv.sports.SportsPlaybackHelper
 
 /** True when [channel] or its group is hidden for [sourceId] in [hidden]. */
 fun isChannelEntityHidden(
@@ -157,5 +161,64 @@ fun filterGatewaySearchResponse(
     return response.copy(
         channels = visibleChannels,
         programmes = visibleProgrammes,
+    )
+}
+
+/**
+ * Pure filter removing hidden gateway channels (and channels inside hidden groups when
+ * [groupIdsByChannel] is supplied) from a sports [DetailChannelDto] list.
+ */
+fun filterDetailChannels(
+    channels: List<DetailChannelDto>,
+    hidden: HiddenSet,
+    groupIdsByChannel: Map<Int, Int> = emptyMap(),
+): List<DetailChannelDto> {
+    val gatewayId = SourceId.GATEWAY.value
+    if (hidden.isEmptyForSource(gatewayId) || channels.isEmpty()) return channels
+    return channels.filterNot { channel ->
+        val streamId = SportsPlaybackHelper.streamChannelId(channel.id) ?: return@filterNot false
+        hidden.isChannelHidden(
+            sourceId = gatewayId,
+            channelKey = streamId.toString(),
+            groupId = groupIdsByChannel[streamId],
+        )
+    }
+}
+
+/**
+ * Pure filter removing recordings on hidden gateway channels (and channels inside hidden groups
+ * when [groupIdsByChannel] is supplied).
+ */
+fun filterRecordings(
+    recordings: List<RecordingDto>,
+    hidden: HiddenSet,
+    groupIdsByChannel: Map<Int, Int> = emptyMap(),
+): List<RecordingDto> {
+    val gatewayId = SourceId.GATEWAY.value
+    if (hidden.isEmptyForSource(gatewayId) || recordings.isEmpty()) return recordings
+    return recordings.filterNot { recording ->
+        hidden.isChannelHidden(
+            sourceId = gatewayId,
+            channelKey = recording.channelId.toString(),
+            groupId = groupIdsByChannel[recording.channelId],
+        )
+    }
+}
+
+/**
+ * Pure filter removing recordings on hidden gateway channels from each section of
+ * [RecordingsUiState].
+ */
+fun filterRecordingsUiState(
+    state: RecordingsUiState,
+    hidden: HiddenSet,
+    groupIdsByChannel: Map<Int, Int> = emptyMap(),
+): RecordingsUiState {
+    val gatewayId = SourceId.GATEWAY.value
+    if (hidden.isEmptyForSource(gatewayId)) return state
+    return state.copy(
+        scheduled = filterRecordings(state.scheduled, hidden, groupIdsByChannel),
+        inProgress = filterRecordings(state.inProgress, hidden, groupIdsByChannel),
+        completed = filterRecordings(state.completed, hidden, groupIdsByChannel),
     )
 }
