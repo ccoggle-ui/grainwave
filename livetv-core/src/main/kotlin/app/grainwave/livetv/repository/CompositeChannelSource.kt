@@ -72,6 +72,19 @@ class CompositeChannelSource(
         delegateFor(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first()))
             .setFavorites(channelIds)
 
+    /** Replaces the active source's custom channel order through its own repository. */
+    override suspend fun setChannelOrder(channelIds: List<String>): Boolean =
+        setChannelOrder(
+            sourceId = effectiveSourceResolver.effectiveId(preferences.activeSourceId.first()),
+            channelIds = channelIds,
+        )
+
+    /** Replaces [sourceId]'s custom channel order through its own repository. */
+    suspend fun setChannelOrder(
+        sourceId: String,
+        channelIds: List<String>,
+    ): Boolean = delegateFor(sourceId).setChannelOrder(channelIds)
+
     /** Revalidates the active source's catalog through its own repository. */
     override suspend fun refresh(): ChannelsRefreshResult =
         delegateFor(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first())).refresh()

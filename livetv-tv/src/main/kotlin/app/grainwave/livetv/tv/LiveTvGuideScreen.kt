@@ -56,9 +56,9 @@ import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePerf
+import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelGroupView
-import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.tv.actions.ChannelActionsDialog
 import app.grainwave.livetv.tv.guide.GuideHeader
 import app.grainwave.livetv.tv.guide.GuidePreviewPane
@@ -134,7 +134,6 @@ internal fun LiveTvGuideScreen(
         LivePerf.mark("guide_open")
         onDispose { }
     }
-    val channelRepository: ChannelRepository = koinInject()
     val currentGuide by rememberUpdatedState(guide)
     val currentPlay by rememberUpdatedState(onPlay)
     val currentReminder by rememberUpdatedState(onRequestReminder)
@@ -407,11 +406,11 @@ private fun ChannelOrderOverlay(
     contentTopInset: Dp,
     onClose: () -> Unit,
 ) {
-    val channelRepository: ChannelRepository = koinInject()
+    val guideChannelSource: GuideChannelSource = koinInject()
     val focus = remember { FocusRequester() }
     val editor = remember(group.id) {
         ChannelOrderEditorState(committedIds = group.channels.map { it.channelId }) { ids ->
-            channelRepository.setChannelOrder(viewModel.fullCustomOrder(group.id, ids))
+            guideChannelSource.setChannelOrder(viewModel.fullCustomOrder(group.id, ids))
         }
     }
 

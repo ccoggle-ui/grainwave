@@ -189,7 +189,6 @@ private fun LiveTvPhoneGuide(
     onPlay: ((LiveChannel) -> Unit)?,
     modifier: Modifier,
 ) {
-    val repository: ChannelRepository = koinInject()
     val guideChannelSource: GuideChannelSource = koinInject()
     val windowCache: GuideWindowCache = koinInject()
     val windowLoader: GuideWindowLoader = koinInject()
@@ -390,7 +389,7 @@ private fun LiveTvPhoneGuide(
             state = state,
             reminders = reminders,
             recordings = recordings,
-            saveOrder = { groupId, ids -> repository.setChannelOrder(machine.fullCustomOrder(groupId, ids)) },
+            saveOrder = { groupId, ids -> guideChannelSource.setChannelOrder(machine.fullCustomOrder(groupId, ids)) },
             onTuneChannel = { channel -> tune(channel.id, channel.name) },
             onTuneProgramme = { hit ->
                 val name = state.channels.firstOrNull { it.channelId == hit.channelId.toString() }?.name.orEmpty()

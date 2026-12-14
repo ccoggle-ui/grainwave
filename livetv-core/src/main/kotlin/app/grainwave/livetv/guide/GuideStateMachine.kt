@@ -111,6 +111,9 @@ interface GuideChannelSource {
     /** Replaces the caller's favorites with [channelIds]; false when the gateway rejected it. */
     suspend fun setFavorites(channelIds: List<String>): Boolean
 
+    /** Replaces the caller's custom channel order with [channelIds]; false when the write failed. */
+    suspend fun setChannelOrder(channelIds: List<String>): Boolean = false
+
     /** Revalidates the channel catalog against the gateway. */
     suspend fun refresh(): ChannelsRefreshResult
 

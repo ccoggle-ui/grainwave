@@ -209,7 +209,7 @@ class ChannelRepository(
      * Returns false when the gateway rejected the write. A stale `If-Match` gets one
      * unconditional retry.
      */
-    suspend fun setChannelOrder(channelIds: List<String>): Boolean {
+    override suspend fun setChannelOrder(channelIds: List<String>): Boolean {
         val scope = currentScope()
         val meta = withContext(ioDispatcher) { dao.getMeta(scope) }
         val normalized = channelIds.map(::normalizeChannelId).distinct()
