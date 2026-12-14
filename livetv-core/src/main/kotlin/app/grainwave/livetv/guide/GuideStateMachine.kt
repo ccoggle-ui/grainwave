@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -191,6 +192,7 @@ class GuideStateMachine(
     private var lastWindowStartUtcMs: Long = _state.value.windowStartUtcMs
 
     private var windowLoadJob: Job? = null
+    private val configReloadJob: Job
 
     /**
      * True once a user move or the initial now move has placed focus. The initial now move runs only before
@@ -223,6 +225,25 @@ class GuideStateMachine(
             channelRepository.state.collect { channelsState ->
                 if (firstStateMarked.compareAndSet(false, true)) LivePerf.mark("guide_first_state")
                 onChannelsChanged(channelsState)
+            }
+        }
+        configReloadJob = scope.launch {
+            guideWindowCache.configVersion.drop(1).collect {
+                val current = _state.value
+                if (current.channels.isNotEmpty()) {
+                    _state.update {
+                        it.copy(
+                            programmesByChannel = emptyMap(),
+                            focusedProgramme = null,
+                            previewProgramme = null,
+                        )
+                    }
+                    reloadWindows(
+                        position = current.focusedPosition,
+                        anchorTimeMs = current.windowStartUtcMs,
+                        forceRefresh = false,
+                    )
+                }
             }
         }
     }
@@ -534,9 +555,10 @@ class GuideStateMachine(
         scope.launch { channelRepository.onGuideFirstPaint() }
     }
 
-    /** Stops the focus scheduler and the in-flight window load. Call when the host leaves. */
+    /** Stops the focus scheduler, config listener, and in-flight window load. Call when the host leaves. */
     fun close() {
         focusScheduler.cancel()
+        configReloadJob.cancel()
         windowLoadJob?.cancel()
     }
 
@@ -748,7 +770,11 @@ class GuideStateMachine(
             windowStartUtcMs = current.windowStartUtcMs,
         )
         val previewChannel = current.previewChannel ?: focusedChannel
-        val previewProgramme = current.previewProgramme ?: focusedProgramme
+        val previewProgramme = current.previewProgramme?.let { prev ->
+            previewChannel?.channelId?.toIntOrNull()?.let { channelId ->
+                merged[channelId]?.firstOrNull { it.id == prev.id }
+            }
+        } ?: focusedProgramme
 
         _state.update { state ->
             state.copy(

@@ -57,6 +57,7 @@ data class SourceConfig(
     val epgMatchedCount: Int = 0,
     val channelCount: Int,
     val createdAtMs: Long,
+    /** Per-source EPG time offset in minutes; offset changes must reschedule local reminders once they exist. */
     val epgOffsetMinutes: Int = 0,
 ) {
     override fun toString(): String =
@@ -203,4 +204,42 @@ interface SourceWriter {
         epgMatchedCount: Int?,
         channelCount: Int?,
     )
+}
+
+/** Minimum supported per-source EPG time offset in minutes (-12 hours). */
+const val EPG_OFFSET_MIN_MINUTES: Int = -12 * 60
+
+/** Maximum supported per-source EPG time offset in minutes (+12 hours). */
+const val EPG_OFFSET_MAX_MINUTES: Int = 12 * 60
+
+/** Step size in minutes for the per-source EPG time offset picker/stepper. */
+const val EPG_OFFSET_STEP_MINUTES: Int = 15
+
+/** Every selectable EPG time offset in minutes from -12 h to +12 h in 15-minute steps. */
+val EPG_OFFSET_OPTIONS: List<Int> =
+    (EPG_OFFSET_MIN_MINUTES..EPG_OFFSET_MAX_MINUTES step EPG_OFFSET_STEP_MINUTES).toList()
+
+/** Clamps [minutes] to `[EPG_OFFSET_MIN_MINUTES, EPG_OFFSET_MAX_MINUTES]`. */
+fun clampEpgOffsetMinutes(minutes: Int): Int =
+    minutes.coerceIn(EPG_OFFSET_MIN_MINUTES, EPG_OFFSET_MAX_MINUTES)
+
+/** Steps [currentMinutes] by [deltaSteps] * [EPG_OFFSET_STEP_MINUTES], snapped and clamped. */
+fun stepEpgOffsetMinutes(currentMinutes: Int, deltaSteps: Int): Int {
+    val snapped = (currentMinutes / EPG_OFFSET_STEP_MINUTES) * EPG_OFFSET_STEP_MINUTES
+    return clampEpgOffsetMinutes(snapped + deltaSteps * EPG_OFFSET_STEP_MINUTES)
+}
+
+/** Formats an EPG time offset in minutes as `"0 min"`, `"+30 min"`, `"-1 h"`, or `"-1 h 15 min"`. */
+fun formatEpgOffsetMinutes(minutes: Int): String {
+    val clamped = clampEpgOffsetMinutes(minutes)
+    if (clamped == 0) return "0 min"
+    val sign = if (clamped < 0) "-" else "+"
+    val absMinutes = kotlin.math.abs(clamped)
+    val hours = absMinutes / 60
+    val remainderMinutes = absMinutes % 60
+    return when {
+        hours == 0 -> "$sign$remainderMinutes min"
+        remainderMinutes == 0 -> "$sign$hours h"
+        else -> "$sign$hours h $remainderMinutes min"
+    }
 }

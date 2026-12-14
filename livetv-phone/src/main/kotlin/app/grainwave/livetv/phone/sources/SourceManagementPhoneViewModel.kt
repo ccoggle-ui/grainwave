@@ -10,7 +10,9 @@ import app.grainwave.livetv.source.DEFAULT_ADULT_KEYWORDS
 import app.grainwave.livetv.source.SourceCascadeDeleter
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
+import app.grainwave.livetv.source.clampEpgOffsetMinutes
 import app.grainwave.livetv.source.isAdultGroup
+import app.grainwave.livetv.source.stepEpgOffsetMinutes
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -161,6 +163,11 @@ interface SourceConfigUpdater {
         epgUrl: String?,
         headers: Map<String, String>,
     )
+
+    suspend fun updateEpgOffset(
+        sourceId: SourceId,
+        epgOffsetMinutes: Int,
+    ) {}
 }
 
 /**
@@ -203,6 +210,21 @@ class RoomSourceConfigUpdater(
                 if (epgUrl == null) stmt.bindNull(3) else stmt.bindString(3, epgUrl)
                 stmt.bindString(4, encodeStringMapJson(headers))
                 stmt.bindString(5, sourceId.value)
+                stmt.executeUpdateDelete()
+            }
+        }
+    }
+
+    override suspend fun updateEpgOffset(
+        sourceId: SourceId,
+        epgOffsetMinutes: Int,
+    ) {
+        require(sourceId != SourceId.GATEWAY) { "Cannot edit gateway row" }
+        withContext(ioDispatcher) {
+            val sql = "UPDATE livetv_sources SET epgOffsetMinutes = ? WHERE sourceId = ?"
+            database.openHelper.writableDatabase.compileStatement(sql).use { stmt ->
+                stmt.bindLong(1, clampEpgOffsetMinutes(epgOffsetMinutes).toLong())
+                stmt.bindString(2, sourceId.value)
                 stmt.executeUpdateDelete()
             }
         }
@@ -264,11 +286,14 @@ data class EditSourceState(
     val playlistUrl: String,
     val epgUrl: String,
     val headersText: String,
+    val isM3uSource: Boolean = true,
+    val epgOffsetMinutes: Int = 0,
     val error: EditSourceError? = null,
 ) {
     override fun toString(): String =
         "EditSourceState(sourceId=$sourceId, label=$label, useLocalFile=$useLocalFile, " +
-            "playlistUrl=***, epgUrl=***, headersText=***, error=$error)"
+            "playlistUrl=***, epgUrl=***, headersText=***, isM3uSource=$isM3uSource, " +
+            "epgOffsetMinutes=$epgOffsetMinutes, error=$error)"
 }
 
 enum class ExportStatus {
@@ -303,6 +328,7 @@ class SourceManagementPhoneViewModel(
     private val setActiveSourceId: suspend (String) -> Unit = {},
     private val appVersion: String = "unknown",
     private val nowMsProvider: () -> Long = { System.currentTimeMillis() },
+    private val onOffsetChanged: () -> Unit = {},
 ) {
     private val _state = MutableStateFlow(SourceManagementUiState())
     val state: StateFlow<SourceManagementUiState> = _state.asStateFlow()
@@ -342,6 +368,7 @@ class SourceManagementPhoneViewModel(
         if (entity.isGatewayRow()) return
         val useLocalFile = isLocalFileSource(entity)
         val headers = decodeStringMapJson(entity.headersJson)
+        val isM3u = entity.kind.equals(SourceKind.M3U.name, ignoreCase = true)
         val headersText =
             headers.entries.joinToString("\n") { (k, v) -> "$k: $v" }
         _state.update {
@@ -353,6 +380,8 @@ class SourceManagementPhoneViewModel(
                     playlistUrl = if (useLocalFile) "" else entity.playlistUrl.orEmpty(),
                     epgUrl = if (isContentUri(entity.epgUrl)) "" else entity.epgUrl.orEmpty(),
                     headersText = headersText,
+                    isM3uSource = isM3u,
+                    epgOffsetMinutes = if (isM3u) clampEpgOffsetMinutes(entity.epgOffsetMinutes) else 0,
                 ),
             )
         }
@@ -383,6 +412,32 @@ class SourceManagementPhoneViewModel(
         _state.update { current ->
             val editing = current.editingSource ?: return@update current
             current.copy(editingSource = editing.copy(headersText = text, error = null))
+        }
+    }
+
+    fun stepEditEpgOffsetMinutes(deltaSteps: Int) {
+        _state.update { current ->
+            val editing = current.editingSource ?: return@update current
+            if (!editing.isM3uSource) return@update current
+            current.copy(
+                editingSource = editing.copy(
+                    epgOffsetMinutes = stepEpgOffsetMinutes(editing.epgOffsetMinutes, deltaSteps),
+                    error = null,
+                ),
+            )
+        }
+    }
+
+    fun updateEditEpgOffsetMinutes(minutes: Int) {
+        _state.update { current ->
+            val editing = current.editingSource ?: return@update current
+            if (!editing.isM3uSource) return@update current
+            current.copy(
+                editingSource = editing.copy(
+                    epgOffsetMinutes = clampEpgOffsetMinutes(minutes),
+                    error = null,
+                ),
+            )
         }
     }
 
@@ -425,6 +480,12 @@ class SourceManagementPhoneViewModel(
             epgUrl = nextEpgUrl,
             headers = headers,
         )
+        val nextOffsetMinutes =
+            if (editing.isM3uSource) clampEpgOffsetMinutes(editing.epgOffsetMinutes) else existing.epgOffsetMinutes
+        if (editing.isM3uSource && nextOffsetMinutes != existing.epgOffsetMinutes) {
+            configUpdater.updateEpgOffset(editing.sourceId, nextOffsetMinutes)
+            onOffsetChanged()
+        }
         _state.update { it.copy(editingSource = null) }
         load()
     }

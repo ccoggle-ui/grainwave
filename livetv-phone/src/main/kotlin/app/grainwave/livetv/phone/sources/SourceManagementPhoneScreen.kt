@@ -5,14 +5,22 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -24,8 +32,11 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -34,19 +45,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.guide.GuideWindowCache
 import app.grainwave.livetv.phone.R
 import app.grainwave.livetv.phone.ui.ConfigureFullScreenDialogWindow
 import app.grainwave.livetv.phone.ui.LiveTvActionButton
@@ -71,9 +88,12 @@ import app.grainwave.livetv.phone.ui.LiveTvTextField
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
 import app.grainwave.livetv.security.CredentialVault
 import app.grainwave.livetv.security.RedactingUrlFormatter
+import app.grainwave.livetv.source.EPG_OFFSET_MAX_MINUTES
+import app.grainwave.livetv.source.EPG_OFFSET_MIN_MINUTES
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
 import app.grainwave.livetv.source.SourceRefreshRunner
+import app.grainwave.livetv.source.formatEpgOffsetMinutes
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -210,6 +230,7 @@ fun SourceManagementPhoneScreen(
             onPlaylistUrlChange = resolvedViewModel::updateEditPlaylistUrl,
             onEpgUrlChange = resolvedViewModel::updateEditEpgUrl,
             onHeadersChange = resolvedViewModel::updateEditHeadersText,
+            onOffsetStep = resolvedViewModel::stepEditEpgOffsetMinutes,
             onSave = { scope.launch { resolvedViewModel.saveEdit() } },
             onDismiss = resolvedViewModel::dismissEdit,
         )
@@ -233,6 +254,7 @@ private fun rememberPhoneSourceManagementViewModel(
     val preferences: LiveTvPreferences = koinInject()
     val credentialVault: CredentialVault = koinInject()
     val refreshRunner: SourceRefreshRunner = koinInject()
+    val guideWindowCache: GuideWindowCache = koinInject()
     val appContext = context.applicationContext
     val appVersion =
         remember(appContext) {
@@ -241,7 +263,7 @@ private fun rememberPhoneSourceManagementViewModel(
             }.getOrNull().orEmpty().ifBlank { "unknown" }
         }
 
-    return remember(database, preferences, credentialVault, refreshRunner, appContext, onSendToTv) {
+    return remember(database, preferences, credentialVault, refreshRunner, guideWindowCache, appContext, onSendToTv) {
         SourceManagementPhoneViewModel(
             sourceListReader = RoomSourceListReader(database),
             configUpdater = RoomSourceConfigUpdater(database),
@@ -261,6 +283,7 @@ private fun rememberPhoneSourceManagementViewModel(
             activeSourceIdProvider = { preferences.activeSourceId.first() },
             setActiveSourceId = preferences::setActiveSourceId,
             appVersion = appVersion,
+            onOffsetChanged = guideWindowCache::invalidateForSourceChange,
         )
     }
 }
@@ -457,6 +480,7 @@ private fun EditSourceDialog(
     onPlaylistUrlChange: (String) -> Unit,
     onEpgUrlChange: (String) -> Unit,
     onHeadersChange: (String) -> Unit,
+    onOffsetStep: (Int) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -518,6 +542,12 @@ private fun EditSourceDialog(
             maxLines = 4,
             imeAction = ImeAction.Default,
         )
+        if (state.isM3uSource) {
+            EpgOffsetStepperRow(
+                offsetMinutes = state.epgOffsetMinutes,
+                onStep = onOffsetStep,
+            )
+        }
         state.error?.let { err ->
             val msg =
                 when (err) {
@@ -528,6 +558,85 @@ private fun EditSourceDialog(
                 }
             LiveTvErrorText(text = msg)
         }
+    }
+}
+
+@Composable
+private fun EpgOffsetStepperRow(
+    offsetMinutes: Int,
+    onStep: (Int) -> Unit,
+) {
+    val shape = RoundedCornerShape(LiveTvPhoneDimens.FieldCorner)
+    val decreaseCd = stringResource(R.string.livetv_manage_edit_epg_offset_decrease_cd)
+    val increaseCd = stringResource(R.string.livetv_manage_edit_epg_offset_increase_cd)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(LiveTvPhoneColors.FieldFill)
+            .border(1.dp, LiveTvPhoneColors.FieldBorder, shape)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = stringResource(R.string.livetv_manage_edit_epg_offset_label),
+            style = LiveTvPhoneText.RowLabel,
+            color = LiveTvPhoneColors.OnSurface,
+            modifier = Modifier.weight(1f),
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            EpgOffsetStepButton(
+                icon = Icons.Outlined.Remove,
+                description = decreaseCd,
+                enabled = offsetMinutes > EPG_OFFSET_MIN_MINUTES,
+                onClick = { onStep(-1) },
+            )
+            Text(
+                text = formatEpgOffsetMinutes(offsetMinutes),
+                style = LiveTvPhoneText.RowLabel.copy(fontFeatureSettings = "tnum"),
+                color = LiveTvPhoneColors.OnSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(min = 84.dp),
+            )
+            EpgOffsetStepButton(
+                icon = Icons.Outlined.Add,
+                description = increaseCd,
+                enabled = offsetMinutes < EPG_OFFSET_MAX_MINUTES,
+                onClick = { onStep(1) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun EpgOffsetStepButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(LiveTvPhoneColors.ControlPillBg)
+            .border(1.dp, LiveTvPhoneColors.Outline, CircleShape)
+            .alpha(if (enabled) 1f else LiveTvPhoneDimens.DisabledAlpha)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = LiveTvPhoneColors.OnSurface,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 

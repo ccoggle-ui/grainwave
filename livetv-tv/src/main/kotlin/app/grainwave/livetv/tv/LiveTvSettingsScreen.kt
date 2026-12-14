@@ -96,12 +96,14 @@ import app.grainwave.livetv.tv.ui.LiveTvDialogButton
 import app.grainwave.livetv.tv.ui.LiveTvDimens
 import app.grainwave.livetv.tv.ui.LiveTvHeroActionPill
 import app.grainwave.livetv.tv.ui.LiveTvPaneHeader
+import app.grainwave.livetv.tv.ui.LiveTvPickerOption
 import app.grainwave.livetv.tv.ui.LiveTvPillVariant
 import app.grainwave.livetv.tv.ui.LiveTvSettingsActionRow
 import app.grainwave.livetv.tv.ui.LiveTvSettingsFooterText
 import app.grainwave.livetv.tv.ui.LiveTvSettingsGroup
 import app.grainwave.livetv.tv.ui.LiveTvSettingsInfoRow
 import app.grainwave.livetv.tv.ui.LiveTvSettingsNestedGroup
+import app.grainwave.livetv.tv.ui.LiveTvSettingsPickerSheet
 import app.grainwave.livetv.tv.ui.LiveTvSettingsToggleRow
 import app.grainwave.livetv.tv.ui.LiveTvSettingsValueRow
 import app.grainwave.livetv.tv.ui.LiveTvSelectToShowImeHost
@@ -119,14 +121,17 @@ import app.grainwave.livetv.discovery.GatewayLocator
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvGatewayPrefs
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.guide.GuideWindowCache
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.reminders.nextReminderLeadMinutes
 import app.grainwave.livetv.security.CredentialVault
+import app.grainwave.livetv.source.EPG_OFFSET_OPTIONS
 import app.grainwave.livetv.source.SourceCascadeDeleter
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
 import app.grainwave.livetv.source.SourceRefreshRunner
+import app.grainwave.livetv.source.formatEpgOffsetMinutes
 import app.grainwave.livetv.transfer.ConfigTransferRepository
 import app.grainwave.livetv.tv.sources.EditSourceTvError
 import app.grainwave.livetv.tv.sources.EditSourceTvState
@@ -165,6 +170,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val database: LiveTvDatabase = koinInject()
     val credentialVault: CredentialVault = koinInject()
     val refreshRunner: SourceRefreshRunner = koinInject()
+    val guideWindowCache: GuideWindowCache = koinInject()
     val transferRepository: ConfigTransferRepository = koinInject()
     val entitlements: Entitlements = koinInject()
     val isPro by entitlements.isPro.collectAsState()
@@ -174,12 +180,13 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
             appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName
         }.getOrNull().orEmpty().ifBlank { "unknown" }
     }
-    val sourceManagementViewModel = remember(database, credentialVault, appVersion) {
+    val sourceManagementViewModel = remember(database, credentialVault, guideWindowCache, appVersion) {
         SourceManagementTvViewModel(
             sourceListReader = RoomTvSourceListReader(database),
             configUpdater = RoomTvSourceConfigUpdater(database),
             credentialVault = credentialVault,
             appVersion = appVersion,
+            onOffsetChanged = guideWindowCache::invalidateForSourceChange,
         )
     }
     val sourceMgmtState by sourceManagementViewModel.state.collectAsState()
@@ -588,6 +595,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
             onPlaylistUrlChange = sourceManagementViewModel::updateEditPlaylistUrl,
             onEpgUrlChange = sourceManagementViewModel::updateEditEpgUrl,
             onHeadersTextChange = sourceManagementViewModel::updateEditHeadersText,
+            onEpgOffsetChange = sourceManagementViewModel::updateEditEpgOffsetMinutes,
             onSave = {
                 // Strip stray tabs already in the loaded text at save time; the dialog
                 // also filters them out of typed input.
@@ -808,6 +816,7 @@ private fun TvEditSourceDialog(
     onPlaylistUrlChange: (String) -> Unit,
     onEpgUrlChange: (String) -> Unit,
     onHeadersTextChange: (String) -> Unit,
+    onEpgOffsetChange: (Int) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -815,9 +824,11 @@ private fun TvEditSourceDialog(
     val playlistFocus = remember { FocusRequester() }
     val epgFocus = remember { FocusRequester() }
     val headersFocus = remember { FocusRequester() }
+    val offsetFocus = remember { FocusRequester() }
     val cancelFocus = remember { FocusRequester() }
     val saveFocus = remember { FocusRequester() }
     var firstFieldHasFocus by remember { mutableStateOf(false) }
+    var showOffsetPicker by remember { mutableStateOf(false) }
     LaunchedEffect(editing.sourceId) {
         requestDialogInitialFocus(labelFocus) { firstFieldHasFocus }
     }
@@ -826,6 +837,7 @@ private fun TvEditSourceDialog(
     val playlistTitle = stringResource(R.string.livetv_settings_source_edit_playlist_url)
     val epgTitle = stringResource(R.string.livetv_settings_source_edit_epg_url)
     val headersTitle = stringResource(R.string.livetv_settings_source_edit_headers)
+    val offsetTitle = stringResource(R.string.livetv_settings_source_edit_epg_offset)
     val saveText = stringResource(R.string.livetv_settings_source_edit_save)
     val saveCd = stringResource(R.string.livetv_settings_source_edit_save_cd)
     val cancelText = stringResource(R.string.livetv_settings_source_edit_cancel)
@@ -833,6 +845,9 @@ private fun TvEditSourceDialog(
 
     val labelDownFocus = if (editing.useLocalFile) epgFocus else playlistFocus
     val epgUpFocus = if (editing.useLocalFile) labelFocus else playlistFocus
+    val afterHeadersDownFocus = if (editing.isM3uSource) offsetFocus else saveFocus
+    val afterHeadersNextFocus = if (editing.isM3uSource) offsetFocus else cancelFocus
+    val actionsUpFocus = if (editing.isM3uSource) offsetFocus else headersFocus
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1000,13 +1015,40 @@ private fun TvEditSourceDialog(
                                 singleLine = false,
                                 maxLines = 3,
                                 imeAction = ImeAction.Done,
-                                onImeAction = { runCatching { saveFocus.requestFocus() } },
+                                onImeAction = { runCatching { afterHeadersDownFocus.requestFocus() } },
                                 focusRequester = headersFocus,
                                 upFocus = epgFocus,
-                                downFocus = saveFocus,
+                                downFocus = afterHeadersDownFocus,
                                 previousFocus = epgFocus,
-                                nextFocus = cancelFocus,
+                                nextFocus = afterHeadersNextFocus,
                             )
+                        }
+
+                        if (editing.isM3uSource) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = offsetTitle.liveTvDisplayUppercase(),
+                                    style = LiveTvType.groupHeader(),
+                                    color = LiveTvColors.SecondaryText,
+                                )
+                                LiveTvSettingsValueRow(
+                                    label = offsetTitle,
+                                    value = formatEpgOffsetMinutes(editing.epgOffsetMinutes),
+                                    onClick = { showOffsetPicker = true },
+                                    focusRequester = offsetFocus,
+                                    modifier = Modifier.focusProperties {
+                                        up = headersFocus
+                                        down = saveFocus
+                                        previous = headersFocus
+                                        next = cancelFocus
+                                    },
+                                )
+                            }
                         }
 
                         if (editing.error != null) {
@@ -1041,9 +1083,9 @@ private fun TvEditSourceDialog(
                                 modifier = Modifier
                                     .focusRequester(cancelFocus)
                                     .focusProperties {
-                                        up = headersFocus
+                                        up = actionsUpFocus
                                         right = saveFocus
-                                        previous = headersFocus
+                                        previous = actionsUpFocus
                                         next = saveFocus
                                     }
                                     .semantics { contentDescription = cancelCd },
@@ -1055,7 +1097,7 @@ private fun TvEditSourceDialog(
                                 modifier = Modifier
                                     .focusRequester(saveFocus)
                                     .focusProperties {
-                                        up = headersFocus
+                                        up = actionsUpFocus
                                         left = cancelFocus
                                         previous = cancelFocus
                                     }
@@ -1066,6 +1108,29 @@ private fun TvEditSourceDialog(
                 }
             }
         }
+    }
+
+    if (showOffsetPicker && editing.isM3uSource) {
+        val offsetOptions = remember {
+            EPG_OFFSET_OPTIONS.map { minutes ->
+                LiveTvPickerOption(
+                    id = minutes.toString(),
+                    label = formatEpgOffsetMinutes(minutes),
+                )
+            }
+        }
+        LiveTvSettingsPickerSheet(
+            title = offsetTitle,
+            chooseOptionText = stringResource(R.string.livetv_settings_picker_choose_option),
+            backToCloseText = stringResource(R.string.livetv_settings_picker_back_to_close),
+            options = offsetOptions,
+            selectedId = editing.epgOffsetMinutes.toString(),
+            onSelect = { selectedId ->
+                selectedId.toIntOrNull()?.let(onEpgOffsetChange)
+                showOffsetPicker = false
+            },
+            onDismiss = { showOffsetPicker = false },
+        )
     }
 }
 

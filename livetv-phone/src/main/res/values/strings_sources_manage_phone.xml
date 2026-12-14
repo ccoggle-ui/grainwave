@@ -43,6 +43,9 @@
     <string name="livetv_manage_edit_playlist_hint">Playlist URL</string>
     <string name="livetv_manage_edit_epg_hint">Guide URL (optional)</string>
     <string name="livetv_manage_edit_headers_hint">Custom headers (Name: Value, one per line)</string>
+    <string name="livetv_manage_edit_epg_offset_label">Guide time offset</string>
+    <string name="livetv_manage_edit_epg_offset_decrease_cd">Decrease guide time offset by 15 minutes</string>
+    <string name="livetv_manage_edit_epg_offset_increase_cd">Increase guide time offset by 15 minutes</string>
     <string name="livetv_manage_edit_local_file_note">Local file source (URL editing disabled).</string>
     <string name="livetv_manage_edit_error_label">Enter a name for this source.</string>
     <string name="livetv_manage_edit_error_playlist">Enter a playlist URL.</string>

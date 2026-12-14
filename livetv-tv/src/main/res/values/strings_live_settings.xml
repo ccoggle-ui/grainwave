@@ -82,6 +82,7 @@
     <string name="livetv_settings_source_edit_epg_hint">https://example.com/guide.xml</string>
     <string name="livetv_settings_source_edit_headers">Custom headers (Name: Value, one per line)</string>
     <string name="livetv_settings_source_edit_headers_hint">User-Agent: Grainwave</string>
+    <string name="livetv_settings_source_edit_epg_offset">Guide time offset</string>
     <string name="livetv_settings_source_edit_error_label">Enter a label for this source.</string>
     <string name="livetv_settings_source_edit_error_playlist">Enter a Playlist (M3U) URL.</string>
     <string name="livetv_settings_source_edit_save">Save</string>
