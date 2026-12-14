@@ -38,8 +38,8 @@ Grainwave ships no channels, playlists, or streams. You can add a live source yo
 
 Device Setup Transfer is off unless you start it yourself on the device that holds your setup.
 
-- When you explicitly choose **Transfer setup with code**, Grainwave encrypts your selected setup configuration on your device using a randomly generated split code (`PBKDF2-HMAC-SHA256` + `AES-256-GCM`). The selected configuration is your Silo server address and Live TV preferences. Direct M3U playlist/EPG settings are included only if you opt in to include them.
-- Grainwave never includes Silo account tokens, passwords, local-file sources, TLS pins, Adult PINs, Keystore-vault credentials, or auth headers (`Authorization`/`Cookie`) in a transfer code. Opting in to M3U transfer includes encrypted playlist/EPG URLs that may embed query tokens.
+- When you explicitly choose **Transfer setup with code**, Grainwave encrypts your selected setup configuration on your device using a randomly generated split code (`PBKDF2-HMAC-SHA256` + `AES-256-GCM`). The selected configuration is your Silo server address, Live TV preferences, and the list of channels and groups you have hidden. Direct M3U playlist/EPG settings are included only if you opt in to include them.
+- Grainwave never includes Silo account tokens, passwords, local-file sources, TLS pins, the Live TV PIN, Keystore-vault credentials, or auth headers (`Authorization`/`Cookie`) in a transfer code. Opting in to M3U transfer includes encrypted playlist/EPG URLs that may embed query tokens.
 - Only the short lookup ID, cryptographic salt, and opaque ciphertext are uploaded over HTTPS to `https://codes.beaconops.io`, operated by BeaconOps behind Cloudflare. BeaconOps cannot decrypt the payload and does not log lookup IDs or payloads.
 - Encrypted blobs are stored temporarily, from 15 minutes to 24 hours (default 1 hour). They are automatically hard-deleted as soon as they expire or reach their redemption limit: 1 use by default, up to 5 uses (capped at 2 uses when M3U sources are included). You can also delete a code early at any time with **Revoke code**.
 - Cloudflare and the transfer server process your IP address briefly for rate limiting and abuse prevention.
@@ -53,7 +53,7 @@ Device Setup Transfer is off unless you start it yourself on the device that hol
 
 ## Children
 
-Grainwave has no children's content of its own and no parental controls beyond what your server and the Google Play family settings provide. Child profiles are excluded from the in-app diagnostics flow.
+Grainwave has no children's content of its own. In Live TV you can hide channels and channel groups so they do not appear or play, and set a Live TV PIN that protects the hidden-channel list and source settings. The hidden list stays on your device unless you send it with Device Setup Transfer. Only a salted hash of the PIN is stored, on your device, and the PIN is never transferred or sent anywhere. The PIN is a convenience, not a security boundary: clearing the app's data removes it. For stronger controls, use your server's profile restrictions and the Google Play family settings. Child profiles are excluded from the in-app diagnostics flow.
 
 ## Retention and deletion
 
