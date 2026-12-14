@@ -7,7 +7,9 @@ import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.data.LocalChannelIdAllocator
 import app.grainwave.livetv.data.LocalIdTransactionRunner
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
+import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.guide.GuideChannelSource
+import app.grainwave.livetv.hidden.HiddenChannelCatalog
 import app.grainwave.livetv.hidden.HiddenChannelGate
 import app.grainwave.livetv.hidden.HiddenChannelLookup
 import app.grainwave.livetv.hidden.HiddenChannels
@@ -19,6 +21,7 @@ import app.grainwave.livetv.repository.EnabledLocalSourceProbe
 import app.grainwave.livetv.repository.LiveSearchRepository
 import app.grainwave.livetv.repository.LocalChannelRepository
 import app.grainwave.livetv.security.CredentialVault
+import app.grainwave.livetv.session.SiloSessionProvider
 import app.grainwave.livetv.source.EnabledSourcesReader
 import app.grainwave.livetv.source.RefreshCoordinator
 import app.grainwave.livetv.source.RoomSourceCatalogStore
@@ -28,6 +31,7 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
@@ -67,6 +71,21 @@ val channelDataModule: Module = module {
         HiddenChannels(
             dao = get(),
             scope = get(LIVETV_CHANNEL_SCOPE),
+        )
+    }
+
+    single {
+        val gatewayRepo: ChannelRepository = get()
+        val sessionProvider: SiloSessionProvider = get()
+        val preferences: LiveTvPreferences = get()
+        HiddenChannelCatalog(
+            dao = get(),
+            enabledSourcesReader = get(),
+            gatewayScopeProvider = { gatewayRepo.currentScope() },
+            hasGatewayServer = {
+                sessionProvider.currentServerUrl() != null ||
+                    !preferences.state.first().manualOverrideUrl.isNullOrBlank()
+            },
         )
     }
 

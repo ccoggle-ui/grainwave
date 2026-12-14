@@ -36,7 +36,14 @@ import app.grainwave.livetv.discovery.GatewayLocator
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvGatewayPrefs
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.phone.hidden.HiddenChannelsPhoneScreen
 import app.grainwave.livetv.phone.pairing.PhonePairingPushScreen
+import app.grainwave.livetv.phone.pin.LiveTvChangePinDialog
+import app.grainwave.livetv.phone.pin.LiveTvPinPromptDialog
+import app.grainwave.livetv.phone.pin.LiveTvSetPinDialog
+import app.grainwave.livetv.phone.pin.PinVerifyUiState
+import app.grainwave.livetv.phone.pin.withPinResult
 import app.grainwave.livetv.phone.sources.FirstRunNoticePhone
 import app.grainwave.livetv.phone.sources.RoomSourceListReader
 import app.grainwave.livetv.phone.sources.SourceDraft
@@ -62,6 +69,8 @@ import app.grainwave.livetv.phone.ui.LiveTvSection
 import app.grainwave.livetv.phone.ui.LiveTvSwitchRow
 import app.grainwave.livetv.phone.ui.LiveTvTextField
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
+import app.grainwave.livetv.pin.LiveTvPin
+import app.grainwave.livetv.pin.PinResult
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.reminders.REMINDER_LEAD_MINUTE_OPTIONS
@@ -91,7 +100,11 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val gatewayLocator: GatewayLocator = koinInject()
     val refreshRunner: SourceRefreshRunner = koinInject()
     val entitlements: Entitlements = koinInject()
+    val liveTvPin: LiveTvPin = koinInject()
+    val hiddenChannels: HiddenChannels = koinInject()
     val isPro by entitlements.isPro.collectAsState()
+    val isPinSet by liveTvPin.isSet.collectAsState()
+    val hiddenSet by hiddenChannels.snapshot.collectAsState()
     val sourceReader = remember(database) { RoomSourceListReader(database) }
     val prefs: LiveTvGatewayPrefs by remember { preferences.state }.collectAsState(initial = LiveTvGatewayPrefs())
     val scope = rememberCoroutineScope()
@@ -106,10 +119,18 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var showManagement by rememberSaveable { mutableStateOf(false) }
     var showWizard by rememberSaveable { mutableStateOf(false) }
     var showFirstRunNotice by rememberSaveable { mutableStateOf(false) }
+    var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
     var showExportSetupCode by rememberSaveable { mutableStateOf(false) }
     var showImportSetupCode by rememberSaveable { mutableStateOf(false) }
     var showPro by rememberSaveable { mutableStateOf(false) }
     var pendingSendToTvDraft by remember { mutableStateOf<SourceDraft?>(null) }
+    var pinDialog by remember { mutableStateOf<LiveTvPinSettingsDialog?>(null) }
+    var pinVerifyState by remember { mutableStateOf(PinVerifyUiState()) }
+    var isPinBusy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(liveTvPin) {
+        liveTvPin.refresh()
+    }
 
     LaunchedEffect(sourceReader, reloadSourcesTick, gatewayDefaultLabel) {
         val loaded = runCatching { sourceReader.readAll() }.getOrDefault(emptyList())
@@ -281,6 +302,69 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                 onAddSource = openWizardWithNoticeCheck,
             )
 
+            item(key = "hidden_channels") {
+                val hiddenCount =
+                    hiddenSet.groupsBySource.values.sumOf { it.size } +
+                        hiddenSet.channelsBySource.values.sumOf { it.size }
+                LiveTvSection(title = null) {
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_hidden_settings_row),
+                        description = stringResource(R.string.livetv_hidden_settings_row_desc),
+                        value = if (hiddenCount > 0) {
+                            stringResource(R.string.livetv_hidden_settings_count, hiddenCount)
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            scope.launch {
+                                val pinSet = liveTvPin.refresh()
+                                pinVerifyState = PinVerifyUiState()
+                                when {
+                                    !pinSet -> pinDialog = LiveTvPinSettingsDialog.SetPinForHiddenChannels
+                                    liveTvPin.isUnlocked() -> showHiddenChannels = true
+                                    else -> pinDialog = LiveTvPinSettingsDialog.UnlockHiddenChannels
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+
+            item(key = "live_tv_pin") {
+                LiveTvSection(
+                    title = stringResource(R.string.livetv_pin_section_title),
+                    footer = stringResource(R.string.livetv_pin_section_footer),
+                ) {
+                    if (!isPinSet) {
+                        LiveTvButtonRow(
+                            label = stringResource(R.string.livetv_pin_set_action),
+                            labelColor = LiveTvPhoneColors.OnSurface,
+                            onClick = {
+                                pinVerifyState = PinVerifyUiState()
+                                pinDialog = LiveTvPinSettingsDialog.SetPin
+                            },
+                        )
+                    } else {
+                        LiveTvButtonRow(
+                            label = stringResource(R.string.livetv_pin_change_action),
+                            labelColor = LiveTvPhoneColors.OnSurface,
+                            onClick = {
+                                pinVerifyState = PinVerifyUiState()
+                                pinDialog = LiveTvPinSettingsDialog.ChangePin
+                            },
+                        )
+                        LiveTvButtonRow(
+                            label = stringResource(R.string.livetv_pin_remove_action),
+                            labelColor = LiveTvPhoneColors.Destructive,
+                            onClick = {
+                                pinVerifyState = PinVerifyUiState()
+                                pinDialog = LiveTvPinSettingsDialog.RemovePin
+                            },
+                        )
+                    }
+                }
+            }
+
             item(key = "device_setup_transfer") {
                 LiveTvSection(
                     title = stringResource(R.string.livetv_transfer_section_title),
@@ -412,6 +496,168 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     if (showPro) {
         ProScreen(onDismiss = { showPro = false })
     }
+
+    if (showHiddenChannels) {
+        HiddenChannelsPhoneScreen(
+            onDismiss = { showHiddenChannels = false },
+        )
+    }
+
+    when (pinDialog) {
+        LiveTvPinSettingsDialog.SetPin -> {
+            LiveTvSetPinDialog(
+                isSubmitting = isPinBusy,
+                onConfirm = { newPin ->
+                    if (isPinBusy) return@LiveTvSetPinDialog
+                    scope.launch {
+                        isPinBusy = true
+                        try {
+                            liveTvPin.set(newPin)
+                            liveTvPin.verify(newPin)
+                            pinDialog = null
+                        } finally {
+                            isPinBusy = false
+                        }
+                    }
+                },
+                onDismiss = {
+                    if (!isPinBusy) pinDialog = null
+                },
+            )
+        }
+
+        LiveTvPinSettingsDialog.SetPinForHiddenChannels -> {
+            LiveTvSetPinDialog(
+                body = stringResource(R.string.livetv_pin_set_for_hidden_body),
+                isSubmitting = isPinBusy,
+                onConfirm = { newPin ->
+                    if (isPinBusy) return@LiveTvSetPinDialog
+                    scope.launch {
+                        isPinBusy = true
+                        try {
+                            liveTvPin.set(newPin)
+                            liveTvPin.verify(newPin)
+                            pinDialog = null
+                            showHiddenChannels = true
+                        } finally {
+                            isPinBusy = false
+                        }
+                    }
+                },
+                onDismiss = {
+                    if (!isPinBusy) pinDialog = null
+                },
+            )
+        }
+
+        LiveTvPinSettingsDialog.UnlockHiddenChannels -> {
+            LiveTvPinPromptDialog(
+                isError = pinVerifyState.isError,
+                remainingAttempts = pinVerifyState.remainingAttempts,
+                pauseUntilMs = pinVerifyState.pauseUntilMs,
+                isSubmitting = isPinBusy,
+                onSubmit = { pin ->
+                    if (isPinBusy) return@LiveTvPinPromptDialog
+                    scope.launch {
+                        isPinBusy = true
+                        try {
+                            val result = liveTvPin.verify(pin.trim())
+                            if (result is PinResult.Ok) {
+                                pinVerifyState = PinVerifyUiState()
+                                pinDialog = null
+                                showHiddenChannels = true
+                            } else {
+                                pinVerifyState = pinVerifyState.withPinResult(result)
+                            }
+                        } finally {
+                            isPinBusy = false
+                        }
+                    }
+                },
+                onDismiss = {
+                    if (!isPinBusy) {
+                        pinDialog = null
+                        pinVerifyState = PinVerifyUiState()
+                    }
+                },
+            )
+        }
+
+        LiveTvPinSettingsDialog.ChangePin -> {
+            LiveTvChangePinDialog(
+                verifyState = pinVerifyState,
+                isSubmitting = isPinBusy,
+                onSubmit = { currentPin, newPin ->
+                    if (isPinBusy) return@LiveTvChangePinDialog
+                    scope.launch {
+                        isPinBusy = true
+                        try {
+                            val result = liveTvPin.change(currentPin.trim(), newPin)
+                            if (result is PinResult.Ok) {
+                                pinVerifyState = PinVerifyUiState()
+                                pinDialog = null
+                            } else {
+                                pinVerifyState = pinVerifyState.withPinResult(result)
+                            }
+                        } finally {
+                            isPinBusy = false
+                        }
+                    }
+                },
+                onDismiss = {
+                    if (!isPinBusy) {
+                        pinDialog = null
+                        pinVerifyState = PinVerifyUiState()
+                    }
+                },
+            )
+        }
+
+        LiveTvPinSettingsDialog.RemovePin -> {
+            LiveTvPinPromptDialog(
+                title = stringResource(R.string.livetv_pin_remove_title),
+                body = stringResource(R.string.livetv_pin_remove_body),
+                confirmLabel = stringResource(R.string.livetv_pin_remove_confirm),
+                isError = pinVerifyState.isError,
+                remainingAttempts = pinVerifyState.remainingAttempts,
+                pauseUntilMs = pinVerifyState.pauseUntilMs,
+                isSubmitting = isPinBusy,
+                onSubmit = { pin ->
+                    if (isPinBusy) return@LiveTvPinPromptDialog
+                    scope.launch {
+                        isPinBusy = true
+                        try {
+                            val result = liveTvPin.clear(pin.trim())
+                            if (result is PinResult.Ok) {
+                                pinVerifyState = PinVerifyUiState()
+                                pinDialog = null
+                            } else {
+                                pinVerifyState = pinVerifyState.withPinResult(result)
+                            }
+                        } finally {
+                            isPinBusy = false
+                        }
+                    }
+                },
+                onDismiss = {
+                    if (!isPinBusy) {
+                        pinDialog = null
+                        pinVerifyState = PinVerifyUiState()
+                    }
+                },
+            )
+        }
+
+        null -> Unit
+    }
+}
+
+private enum class LiveTvPinSettingsDialog {
+    SetPin,
+    SetPinForHiddenChannels,
+    UnlockHiddenChannels,
+    ChangePin,
+    RemovePin,
 }
 
 private fun LazyListScope.phoneSourcesSections(
