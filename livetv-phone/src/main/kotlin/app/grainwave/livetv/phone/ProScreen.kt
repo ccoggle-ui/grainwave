@@ -259,7 +259,6 @@ private val ProFeature.titleRes: Int
         ProFeature.MULTI_VIEW -> R.string.livetv_pro_feature_multi_view_title
         ProFeature.GUIDE_CUSTOMIZATION -> R.string.livetv_pro_feature_guide_customization_title
         ProFeature.FRAME_RATE_MATCHING -> R.string.livetv_pro_feature_frame_rate_matching_title
-        ProFeature.EXTERNAL_PLAYER -> R.string.livetv_pro_feature_external_player_title
         ProFeature.MULTIPLE_FAVORITES -> R.string.livetv_pro_feature_multiple_favorites_title
         ProFeature.BACKUP_RESTORE -> R.string.livetv_pro_feature_backup_restore_title
     }
@@ -270,7 +269,6 @@ private val ProFeature.descRes: Int
         ProFeature.MULTI_VIEW -> R.string.livetv_pro_feature_multi_view_desc
         ProFeature.GUIDE_CUSTOMIZATION -> R.string.livetv_pro_feature_guide_customization_desc
         ProFeature.FRAME_RATE_MATCHING -> R.string.livetv_pro_feature_frame_rate_matching_desc
-        ProFeature.EXTERNAL_PLAYER -> R.string.livetv_pro_feature_external_player_desc
         ProFeature.MULTIPLE_FAVORITES -> R.string.livetv_pro_feature_multiple_favorites_desc
         ProFeature.BACKUP_RESTORE -> R.string.livetv_pro_feature_backup_restore_desc
     }

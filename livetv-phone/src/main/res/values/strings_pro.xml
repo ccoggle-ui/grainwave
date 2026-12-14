@@ -15,8 +15,6 @@
     <string name="livetv_pro_feature_guide_customization_desc">Customize channel groups and guide layout.</string>
     <string name="livetv_pro_feature_frame_rate_matching_title">Frame rate matching</string>
     <string name="livetv_pro_feature_frame_rate_matching_desc">Match display refresh rate to live streams.</string>
-    <string name="livetv_pro_feature_external_player_title">External player</string>
-    <string name="livetv_pro_feature_external_player_desc">Open live channels in an external video player.</string>
     <string name="livetv_pro_feature_multiple_favorites_title">Multiple favorites lists</string>
     <string name="livetv_pro_feature_multiple_favorites_desc">Organize channels into multiple favorites lists.</string>
     <string name="livetv_pro_feature_backup_restore_title">Backup and restore</string>
