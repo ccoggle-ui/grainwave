@@ -4,6 +4,7 @@ package app.grainwave.livetv.tv.sources
 import android.database.Cursor
 import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.data.LiveTvDatabase
+import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.security.CredentialVault
 import app.grainwave.livetv.security.RedactingUrlFormatter
 import app.grainwave.livetv.source.SourceId
@@ -178,6 +179,7 @@ class SourceManagementTvViewModel(
     private val appVersion: String = "unknown",
     private val nowMsProvider: () -> Long = { System.currentTimeMillis() },
     private val onOffsetChanged: () -> Unit = {},
+    private val pin: LiveTvPin? = null,
 ) {
     private val _state = MutableStateFlow(SourceManagementTvUiState())
     val state: StateFlow<SourceManagementTvUiState> = _state.asStateFlow()
@@ -188,6 +190,7 @@ class SourceManagementTvViewModel(
     }
 
     fun startEdit(sourceId: SourceId) {
+        if (pin != null && pin.isSet.value && !pin.isUnlocked()) return
         val entity = findSource(sourceId) ?: return
         if (entity.isGatewayRow()) return
         val useLocalFile = isContentUri(entity.playlistUrl)

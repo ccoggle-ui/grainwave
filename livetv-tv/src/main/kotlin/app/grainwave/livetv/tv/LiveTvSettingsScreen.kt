@@ -40,9 +40,12 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -71,6 +74,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -122,6 +126,8 @@ import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvGatewayPrefs
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.guide.GuideWindowCache
+import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.reminders.nextReminderLeadMinutes
@@ -133,6 +139,9 @@ import app.grainwave.livetv.source.SourceKind
 import app.grainwave.livetv.source.SourceRefreshRunner
 import app.grainwave.livetv.source.formatEpgOffsetMinutes
 import app.grainwave.livetv.transfer.ConfigTransferRepository
+import app.grainwave.livetv.tv.hidden.HiddenChannelsTvScreen
+import app.grainwave.livetv.tv.pin.LiveTvPinDialog
+import app.grainwave.livetv.tv.pin.LiveTvPinDialogMode
 import app.grainwave.livetv.tv.sources.EditSourceTvError
 import app.grainwave.livetv.tv.sources.EditSourceTvState
 import app.grainwave.livetv.tv.sources.FirstRunNoticeTv
@@ -143,6 +152,7 @@ import app.grainwave.livetv.tv.sources.SourceWizardTvScreen
 import app.grainwave.livetv.tv.transfer.TvExportSetupCodeDialog
 import app.grainwave.livetv.tv.transfer.TvImportSetupCodeDialog
 import java.net.URI
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -173,20 +183,25 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val guideWindowCache: GuideWindowCache = koinInject()
     val transferRepository: ConfigTransferRepository = koinInject()
     val entitlements: Entitlements = koinInject()
+    val liveTvPin: LiveTvPin = koinInject()
+    val hiddenChannels: HiddenChannels = koinInject()
     val isPro by entitlements.isPro.collectAsState()
+    val pinIsSet by liveTvPin.isSet.collectAsState()
+    val hiddenSet by hiddenChannels.snapshot.collectAsState()
     val appContext = LocalContext.current.applicationContext
     val appVersion = remember(appContext) {
         runCatching {
             appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName
         }.getOrNull().orEmpty().ifBlank { "unknown" }
     }
-    val sourceManagementViewModel = remember(database, credentialVault, guideWindowCache, appVersion) {
+    val sourceManagementViewModel = remember(database, credentialVault, guideWindowCache, appVersion, liveTvPin) {
         SourceManagementTvViewModel(
             sourceListReader = RoomTvSourceListReader(database),
             configUpdater = RoomTvSourceConfigUpdater(database),
             credentialVault = credentialVault,
             appVersion = appVersion,
             onOffsetChanged = guideWindowCache::invalidateForSourceChange,
+            pin = liveTvPin,
         )
     }
     val sourceMgmtState by sourceManagementViewModel.state.collectAsState()
@@ -195,11 +210,33 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val gatewayFieldFocus = remember { FocusRequester() }
     var gatewayFieldHasFocus by remember { mutableStateOf(false) }
+    val hiddenChannelsRowFocus = remember { FocusRequester() }
+    var hiddenChannelsRowHasFocus by remember { mutableStateOf(false) }
+    val pinPrimaryRowFocus = remember { FocusRequester() }
+    var pinPrimaryRowHasFocus by remember { mutableStateOf(false) }
+    var restoreHiddenRowFocusTick by remember { mutableIntStateOf(0) }
+    var restorePinRowFocusTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(liveTvPin) {
+        runCatching { liveTvPin.refresh() }
+    }
 
     // Land initial focus on the first focusable content row (the manual gateway address
     // field) instead of the header Close pill; Close stays reachable with Up from there.
     LaunchedEffect(Unit) {
         requestDialogInitialFocus(gatewayFieldFocus) { gatewayFieldHasFocus }
+    }
+
+    LaunchedEffect(restoreHiddenRowFocusTick) {
+        if (restoreHiddenRowFocusTick > 0) {
+            requestDialogInitialFocus(hiddenChannelsRowFocus) { hiddenChannelsRowHasFocus }
+        }
+    }
+
+    LaunchedEffect(restorePinRowFocusTick) {
+        if (restorePinRowFocusTick > 0) {
+            requestDialogInitialFocus(pinPrimaryRowFocus) { pinPrimaryRowHasFocus }
+        }
     }
 
     // Null until the viewer types, so the field follows whatever the store holds (including a
@@ -222,6 +259,50 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var showExportTransferDialog by rememberSaveable { mutableStateOf(false) }
     var showImportTransferDialog by rememberSaveable { mutableStateOf(false) }
     var showPro by rememberSaveable { mutableStateOf(false) }
+    var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
+    var activePinPrompt by remember { mutableStateOf<ActivePinPrompt?>(null) }
+
+    fun executePendingPinAction(action: PendingPinAction) {
+        when (action) {
+            PendingPinAction.OpenHiddenChannels -> showHiddenChannels = true
+            is PendingPinAction.EditSource -> sourceManagementViewModel.startEdit(action.sourceId)
+            is PendingPinAction.DeleteSource -> pendingDeleteSource = action.source
+            PendingPinAction.RestorePinRowFocus -> restorePinRowFocusTick++
+        }
+    }
+
+    fun runWithPinGate(
+        requirePinIfUnset: Boolean,
+        action: PendingPinAction,
+    ) {
+        scope.launch {
+            val hasPin = try {
+                liveTvPin.refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                pinIsSet
+            }
+            when {
+                !hasPin && requirePinIfUnset -> {
+                    activePinPrompt = ActivePinPrompt(
+                        mode = LiveTvPinDialogMode.SET,
+                        pendingAction = action,
+                        subtitleOverrideRes = R.string.livetv_pin_set_for_hidden_channels,
+                    )
+                }
+
+                hasPin && !liveTvPin.isUnlocked() -> {
+                    activePinPrompt = ActivePinPrompt(
+                        mode = LiveTvPinDialogMode.VERIFY,
+                        pendingAction = action,
+                    )
+                }
+
+                else -> executePendingPinAction(action)
+            }
+        }
+    }
 
     LaunchedEffect(database, reloadSourcesTick, gatewayDefaultLabel) {
         val loaded = runCatching { readTvSources(database) }.getOrDefault(emptyList())
@@ -498,14 +579,95 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                                     }
                                 }
                             },
-                            onRequestDelete = { source -> pendingDeleteSource = source },
+                            onRequestDelete = { source ->
+                                runWithPinGate(
+                                    requirePinIfUnset = false,
+                                    action = PendingPinAction.DeleteSource(source),
+                                )
+                            },
                             onEditSource = { source ->
-                                sourceManagementViewModel.startEdit(SourceId(source.sourceId))
+                                runWithPinGate(
+                                    requirePinIfUnset = false,
+                                    action = PendingPinAction.EditSource(SourceId(source.sourceId)),
+                                )
                             },
                             onExportDiagnostics = {
                                 scope.launch { sourceManagementViewModel.openDiagnostics() }
                             },
                         )
+
+                        LiveTvSettingsGroup(title = stringResource(R.string.livetv_settings_section_hidden_pin)) {
+                            val totalHiddenCount = remember(hiddenSet) {
+                                hiddenSet.groupsBySource.values.sumOf { it.size } +
+                                    hiddenSet.channelsBySource.values.sumOf { it.size }
+                            }
+                            val hiddenBadge = if (totalHiddenCount > 0) {
+                                pluralStringResource(
+                                    R.plurals.livetv_hidden_count_badge,
+                                    totalHiddenCount,
+                                    totalHiddenCount,
+                                )
+                            } else {
+                                null
+                            }
+                            val hiddenChannelsCd = stringResource(R.string.livetv_hidden_channels_row_cd)
+                            LiveTvSettingsActionRow(
+                                label = stringResource(R.string.livetv_hidden_channels_row),
+                                leadingIcon = Icons.Outlined.VisibilityOff,
+                                trailingText = hiddenBadge,
+                                focusRequester = hiddenChannelsRowFocus,
+                                onClick = {
+                                    runWithPinGate(
+                                        requirePinIfUnset = true,
+                                        action = PendingPinAction.OpenHiddenChannels,
+                                    )
+                                },
+                                modifier = Modifier
+                                    .onFocusChanged { hiddenChannelsRowHasFocus = it.hasFocus }
+                                    .semantics { contentDescription = hiddenChannelsCd },
+                            )
+                            if (pinIsSet) {
+                                LiveTvSettingsActionRow(
+                                    label = stringResource(R.string.livetv_pin_change_row),
+                                    leadingIcon = Icons.Outlined.Lock,
+                                    focusRequester = pinPrimaryRowFocus,
+                                    onClick = {
+                                        activePinPrompt = ActivePinPrompt(
+                                            mode = LiveTvPinDialogMode.CHANGE,
+                                            pendingAction = PendingPinAction.RestorePinRowFocus,
+                                        )
+                                    },
+                                    modifier = Modifier.onFocusChanged { pinPrimaryRowHasFocus = it.hasFocus },
+                                )
+                                LiveTvSettingsActionRow(
+                                    label = stringResource(R.string.livetv_pin_remove_row),
+                                    destructive = true,
+                                    leadingIcon = Icons.Outlined.LockOpen,
+                                    onClick = {
+                                        activePinPrompt = ActivePinPrompt(
+                                            mode = LiveTvPinDialogMode.REMOVE,
+                                            pendingAction = PendingPinAction.RestorePinRowFocus,
+                                        )
+                                    },
+                                )
+                            } else {
+                                LiveTvSettingsActionRow(
+                                    label = stringResource(R.string.livetv_pin_set_row),
+                                    leadingIcon = Icons.Outlined.Lock,
+                                    focusRequester = pinPrimaryRowFocus,
+                                    onClick = {
+                                        activePinPrompt = ActivePinPrompt(
+                                            mode = LiveTvPinDialogMode.SET,
+                                            pendingAction = PendingPinAction.RestorePinRowFocus,
+                                        )
+                                    },
+                                    modifier = Modifier.onFocusChanged { pinPrimaryRowHasFocus = it.hasFocus },
+                                )
+                            }
+                            LiveTvSettingsFooterText(
+                                text = stringResource(R.string.livetv_pin_supporting_text),
+                            )
+                        }
 
                         LiveTvSettingsGroup(title = stringResource(R.string.livetv_tv_transfer_section_title)) {
                             LiveTvSettingsActionRow(
@@ -655,7 +817,52 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     if (showPro) {
         ProScreen(onDismiss = { showPro = false })
     }
+
+    if (showHiddenChannels) {
+        HiddenChannelsTvScreen(
+            onDismiss = {
+                showHiddenChannels = false
+                restoreHiddenRowFocusTick++
+            },
+        )
+    }
+
+    activePinPrompt?.let { prompt ->
+        LiveTvPinDialog(
+            mode = prompt.mode,
+            liveTvPin = liveTvPin,
+            subtitleOverride = prompt.subtitleOverrideRes?.let { stringResource(it) },
+            onSuccess = {
+                activePinPrompt = null
+                executePendingPinAction(prompt.pendingAction)
+            },
+            onDismiss = {
+                activePinPrompt = null
+                when (prompt.pendingAction) {
+                    PendingPinAction.OpenHiddenChannels -> restoreHiddenRowFocusTick++
+                    PendingPinAction.RestorePinRowFocus -> restorePinRowFocusTick++
+                    is PendingPinAction.EditSource, is PendingPinAction.DeleteSource -> Unit
+                }
+            },
+        )
+    }
 }
+
+private sealed interface PendingPinAction {
+    data object OpenHiddenChannels : PendingPinAction
+
+    data class EditSource(val sourceId: SourceId) : PendingPinAction
+
+    data class DeleteSource(val source: LiveSourceEntity) : PendingPinAction
+
+    data object RestorePinRowFocus : PendingPinAction
+}
+
+private data class ActivePinPrompt(
+    val mode: LiveTvPinDialogMode,
+    val pendingAction: PendingPinAction,
+    @StringRes val subtitleOverrideRes: Int? = null,
+)
 
 @Composable
 private fun TvSourcesSection(
