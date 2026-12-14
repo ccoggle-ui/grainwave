@@ -39,6 +39,9 @@
     <string name="livetv_settings_start_buffer_balanced">Balanced (1.5 s)</string>
     <string name="livetv_settings_start_buffer_stable">Stable (3.0 s)</string>
     <string name="livetv_settings_start_buffer_options">Select cycles through Fast (1.0 s), Balanced (1.5 s, default), and Stable (3.0 s). Faster starts sooner after tuning; Stable buffers longer for uneven connections.</string>
+    <string name="livetv_settings_match_frame_rate">Match frame rate</string>
+    <string name="livetv_settings_match_frame_rate_help">Switches the TV\'s refresh rate to match the channel. The screen may go black for a moment.</string>
+    <string name="livetv_settings_pro_badge">Pro</string>
     <string name="livetv_settings_hide_scores">Hide sports scores</string>
     <string name="livetv_settings_hide_scores_help">Select turns this On or Off. On hides scores on Live TV sports screens; Off shows them where available.</string>
     <string name="livetv_settings_reminders_lead">Reminder lead time</string>

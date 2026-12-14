@@ -27,8 +27,13 @@ import androidx.media3.common.Player
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.pro.Entitlements
+import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.player.LiveAspectMode
 import app.grainwave.livetv.player.LiveAudioTrack
 import app.grainwave.livetv.player.LiveChannel
@@ -39,8 +44,10 @@ import app.grainwave.livetv.player.LiveTextTrack
 import app.grainwave.livetv.player.RecordingPlayTarget
 import app.grainwave.livetv.player.RecordingPlayback
 import app.grainwave.livetv.tv.osd.MiniGuideOverlay
+import app.grainwave.livetv.tv.player.FRAME_RATE_MATCH_DEBOUNCE_MS
 import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_BACK
 import app.grainwave.livetv.tv.player.LiveBannerContent
+import app.grainwave.livetv.tv.player.LiveFrameRateController
 import app.grainwave.livetv.tv.player.LivePlayerKeyOutcome
 import app.grainwave.livetv.tv.player.LivePlayerScreen
 import app.grainwave.livetv.tv.player.LivePlayerSession
@@ -51,6 +58,7 @@ import app.grainwave.livetv.tv.player.RecordingPlayerAction
 import app.grainwave.livetv.tv.player.liveBannerContent
 import app.grainwave.livetv.tv.player.livePlayerKeyOutcome
 import app.grainwave.livetv.tv.player.recordingPlayerAction
+import app.grainwave.livetv.tv.player.selectedVideoFrameRate
 import app.grainwave.livetv.tv.search.isLiveSearchKey
 import app.grainwave.livetv.tv.ui.LiveTvDialogOption
 import app.grainwave.livetv.tv.ui.LiveTvOptionDialog
@@ -62,6 +70,7 @@ import app.grainwave.livetv.zap.ZapChannelSource
 import app.grainwave.livetv.zap.ZapDirection
 import app.grainwave.livetv.zap.ZapTarget
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -426,9 +435,23 @@ internal fun LiveTvPlayerHost(
 ) {
     val session = playback.session
     val preferences: LiveTvPreferences = koinInject()
+    val entitlements: Entitlements = koinInject()
     val optionScope = rememberCoroutineScope()
     val state by session.state.collectAsState()
     val aspectMode by preferences.liveAspectMode.collectAsState(initial = preferences.current.liveAspectMode)
+    val matchFrameRatePref by preferences.matchFrameRate.collectAsState(initial = preferences.current.matchFrameRate)
+    val isPro by entitlements.isPro.collectAsState()
+    val hasFrameRateMatching = remember(entitlements, isPro) {
+        entitlements.has(ProFeature.FRAME_RATE_MATCHING)
+    }
+    val effectiveMatchFrameRate = recording == null && matchFrameRatePref && hasFrameRateMatching
+    val latestEffectiveMatchFrameRate by rememberUpdatedState(effectiveMatchFrameRate)
+    val context = LocalContext.current
+    val frameRateController = remember { LiveFrameRateController() }
+    val mediaPlayer = session.player
+    var videoFrameRate by remember(mediaPlayer) {
+        mutableStateOf(mediaPlayer?.currentTracks?.let(::selectedVideoFrameRate))
+    }
     val audioTracks by session.audioTracks.collectAsState()
     val isAutoAudio by session.isAutoAudio.collectAsState()
     val textTracks by session.textTracks.collectAsState()
@@ -526,6 +549,56 @@ internal fun LiveTvPlayerHost(
         picturePickerOpen = true
     }
     val onOpenPicture: (() -> Unit)? = if (recording == null) openPictureAction else null
+
+    DisposableEffect(context) {
+        frameRateController.attach(context)
+        onDispose { frameRateController.restore() }
+    }
+    DisposableEffect(mediaPlayer) {
+        val player = mediaPlayer ?: return@DisposableEffect onDispose {}
+        videoFrameRate = selectedVideoFrameRate(player.currentTracks)
+        val listener = object : Player.Listener {
+            override fun onTracksChanged(tracks: Tracks) {
+                videoFrameRate = selectedVideoFrameRate(tracks)
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                selectedVideoFrameRate(player.currentTracks)?.let { fps ->
+                    videoFrameRate = fps
+                }
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) {
+                    selectedVideoFrameRate(player.currentTracks)?.let { fps ->
+                        videoFrameRate = fps
+                    }
+                }
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+
+    val currentChannelId = if (recording == null) liveStateChannel(state)?.id else null
+    val playingChannelId = if (recording == null) (state as? LiveState.Playing)?.channel?.id else null
+
+    // If Pro ends while playing, keep the current stream uninterrupted and restore the original
+    // display mode on the next channel change (or when leaving live playback above).
+    LaunchedEffect(currentChannelId, recording) {
+        if (currentChannelId != null && !latestEffectiveMatchFrameRate) {
+            frameRateController.restore()
+        }
+    }
+
+    LaunchedEffect(playingChannelId, videoFrameRate, effectiveMatchFrameRate, recording) {
+        if (recording != null || playingChannelId == null || !effectiveMatchFrameRate) return@LaunchedEffect
+        val initialFps = videoFrameRate ?: return@LaunchedEffect
+        delay(FRAME_RATE_MATCH_DEBOUNCE_MS)
+        if (!latestEffectiveMatchFrameRate) return@LaunchedEffect
+        val latestFps = mediaPlayer?.currentTracks?.let(::selectedVideoFrameRate) ?: initialFps
+        frameRateController.applyForFrameRate(latestFps)
+    }
 
     LaunchedEffect(state) { playback.recordOnScreen(state) }
     LaunchedEffect(audioTracks.size) {

@@ -108,6 +108,7 @@ import app.grainwave.livetv.tv.ui.LiveTvSettingsGroup
 import app.grainwave.livetv.tv.ui.LiveTvSettingsInfoRow
 import app.grainwave.livetv.tv.ui.LiveTvSettingsNestedGroup
 import app.grainwave.livetv.tv.ui.LiveTvSettingsPickerSheet
+import app.grainwave.livetv.tv.ui.LiveTvSettingsProLockedRow
 import app.grainwave.livetv.tv.ui.LiveTvSettingsToggleRow
 import app.grainwave.livetv.tv.ui.LiveTvSettingsValueRow
 import app.grainwave.livetv.tv.ui.LiveTvSelectToShowImeHost
@@ -130,6 +131,7 @@ import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.pro.Entitlements
+import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.reminders.nextReminderLeadMinutes
 import app.grainwave.livetv.security.CredentialVault
 import app.grainwave.livetv.source.EPG_OFFSET_OPTIONS
@@ -186,6 +188,9 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val liveTvPin: LiveTvPin = koinInject()
     val hiddenChannels: HiddenChannels = koinInject()
     val isPro by entitlements.isPro.collectAsState()
+    val hasFrameRateMatching = remember(entitlements, isPro) {
+        entitlements.has(ProFeature.FRAME_RATE_MATCHING)
+    }
     val pinIsSet by liveTvPin.isSet.collectAsState()
     val hiddenSet by hiddenChannels.snapshot.collectAsState()
     val appContext = LocalContext.current.applicationContext
@@ -510,6 +515,22 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             },
                         )
                         LiveTvSettingsFooterText(text = stringResource(R.string.livetv_settings_start_buffer_options))
+                        if (hasFrameRateMatching) {
+                            LiveTvSettingsToggleRow(
+                                label = stringResource(R.string.livetv_settings_match_frame_rate),
+                                checked = prefs.matchFrameRate,
+                                onCheckedChange = { scope.launch { preferences.setMatchFrameRate(it) } },
+                                onText = onText,
+                                offText = offText,
+                            )
+                        } else {
+                            LiveTvSettingsProLockedRow(
+                                label = stringResource(R.string.livetv_settings_match_frame_rate),
+                                badgeText = stringResource(R.string.livetv_settings_pro_badge),
+                                onClick = { showPro = true },
+                            )
+                        }
+                        LiveTvSettingsFooterText(text = stringResource(R.string.livetv_settings_match_frame_rate_help))
                     }
 
                     LiveTvSettingsGroup(title = stringResource(R.string.livetv_settings_section_sports_reminders)) {

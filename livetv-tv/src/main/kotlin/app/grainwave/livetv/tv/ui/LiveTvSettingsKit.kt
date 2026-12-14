@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -303,6 +304,80 @@ internal fun LiveTvSettingsToggleRow(
                 style = LiveTvType.settingsRow(),
                 fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
                 color = foreground.copy(alpha = if (checked) 0.9f else 0.55f),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LiveTvSettingsProLockedRow(
+    label: String,
+    badgeText: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+    enabled: Boolean = true,
+    maxWidth: Dp = LiveTvDimens.RowMaxWidth,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val foreground = if (isFocused) LiveTvColors.DarkInk else Color.White
+
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(shape = LiveTvShapes.RowShape),
+        colors = liveTvInvertedRowColors(),
+        border = liveTvInvertedRowBorder(),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
+        modifier = modifier
+            .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+            .widthIn(max = maxWidth)
+            .fillMaxWidth()
+            .height(LiveTvDimens.RowHeight),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = label,
+                style = LiveTvType.settingsRow(),
+                color = foreground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Row(
+                modifier = Modifier
+                    .clip(LiveTvShapes.PillShape)
+                    .background(foreground.copy(alpha = 0.14f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Lock,
+                    contentDescription = null,
+                    tint = foreground.copy(alpha = 0.85f),
+                    modifier = Modifier.size(12.dp),
+                )
+                Text(
+                    text = badgeText,
+                    style = LiveTvType.eyebrow(),
+                    color = foreground.copy(alpha = 0.9f),
+                    maxLines = 1,
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = foreground.copy(alpha = 0.55f),
+                modifier = Modifier.size(16.dp),
             )
         }
     }
