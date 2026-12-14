@@ -24,10 +24,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -68,6 +71,7 @@ private val GUIDE_CELL_TEXT_PADDING_H = 10.dp
 internal val GUIDE_CELL_TEXT_PADDING_V = 6.dp
 private val GUIDE_CELL_SECONDARY_GAP = 6.dp
 private val GUIDE_CELL_FOCUS_BORDER = 2.dp
+private val GUIDE_CELL_FOCUS_GENRE_STRIPE = 4.dp
 private const val GUIDE_PAST_ALPHA = 0.5f
 
 /** The OK press in progress on one cell: its long-press timer, and whether that timer already fired. */
@@ -114,16 +118,16 @@ internal fun GuideGridCell(
     var focused by remember { mutableStateOf(false) }
     val airing = programme != null && nowUtcMs in cell.startMs until cell.endMs
     val past = programme != null && cell.endMs <= nowUtcMs
-    val sports = programme != null && guideIsSports(programme)
+    val genre = cell.genre
 
     val containerColor = when {
         focused -> LiveTvColors.CardFocusedFill
-        airing && sports -> LiveTvColors.CellSportsAiringFill
+        genre != null -> guideGenreFill(genre)
         airing -> LiveTvColors.CellAiringFill
         else -> LiveTvColors.CellDefaultFill
     }
     val restBorderColor = when {
-        airing && sports -> LiveTvColors.CellSportsAiringBorder
+        genre != null -> guideGenreBorder(genre, airing)
         airing -> LiveTvColors.CellAiringBorder
         else -> LiveTvColors.CellDefaultBorder
     }
@@ -217,14 +221,26 @@ internal fun GuideGridCell(
                     Modifier
                 },
             )
+            .alpha(if (past && !focused) GUIDE_PAST_ALPHA else 1f)
             .clip(shape)
             .background(containerColor, shape)
+            .drawBehind {
+                if (focused && genre != null) {
+                    val borderPx = GUIDE_CELL_FOCUS_BORDER.toPx()
+                    val stripePx = GUIDE_CELL_FOCUS_GENRE_STRIPE.toPx()
+                    val availableWidth = (size.width - borderPx).coerceAtLeast(0f)
+                    drawRect(
+                        color = guideGenreAccent(genre),
+                        topLeft = Offset(borderPx, 0f),
+                        size = Size(minOf(stripePx, availableWidth), size.height),
+                    )
+                }
+            }
             .border(
                 width = if (focused) GUIDE_CELL_FOCUS_BORDER else 1.dp,
                 color = if (focused) LiveTvColors.Paper else restBorderColor,
                 shape = shape,
-            )
-            .alpha(if (past && !focused) GUIDE_PAST_ALPHA else 1f),
+            ),
     ) {
         Column(
             modifier = Modifier

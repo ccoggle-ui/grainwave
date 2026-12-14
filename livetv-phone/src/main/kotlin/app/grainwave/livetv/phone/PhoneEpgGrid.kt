@@ -4,11 +4,15 @@
 package app.grainwave.livetv.phone
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -41,6 +45,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -48,14 +54,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.guide.GuideGenre
 import app.grainwave.livetv.guide.GuideUiState
+import app.grainwave.livetv.guide.guideGenreOf
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.phone.guide.LocalGuideGenrePalette
+import app.grainwave.livetv.phone.guide.guideCellStyle
+import app.grainwave.livetv.phone.guide.labelRes
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
 import app.grainwave.livetv.phone.ui.LiveTvPhoneDimens
 import app.grainwave.livetv.phone.ui.LiveTvPhoneText
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
 import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
 import java.util.Date
+import java.util.LinkedHashMap
 
 private const val MINUTE_MS: Long = 60_000L
 private const val HALF_HOUR_MINUTES: Int = 30
@@ -65,6 +77,8 @@ private const val EPG_DP_PER_MINUTE: Float = 3f
 private const val EPG_LABEL_WIDTH_FRACTION: Float = 0.18f
 private const val EPG_CELL_HORIZONTAL_PADDING_DP: Float = 2f
 private const val EPG_CELL_BORDER_DP: Float = 1f
+private const val EPG_GENRE_LABEL_MIN_WIDTH_DP: Float = 72f
+private const val GENRE_CACHE_MAX_ENTRIES: Int = 2048
 internal const val EPG_NOW_LINE_WIDTH_DP: Float = 2f
 internal const val EPG_NO_DATA_START_INSET_DP: Float = EPG_CELL_HORIZONTAL_PADDING_DP + 8f
 internal const val EPG_NO_DATA_TRAILING_MARGIN_DP: Float = 12f
@@ -73,6 +87,41 @@ internal const val EPG_NO_DATA_DEFAULT_CLEARANCE_DP: Float = 84f
 private val EPG_HEADER_HEIGHT: Dp = 32.dp
 private val EPG_ROW_HEIGHT: Dp = 64.dp
 private val EPG_NOW_LINE_WIDTH: Dp = EPG_NOW_LINE_WIDTH_DP.dp
+private val EPG_CELL_SHAPE: RoundedCornerShape = RoundedCornerShape(8.dp)
+
+/** Parsed timestamps and resolved genre for one programme, reused across window/tick updates. */
+private data class PreparedProgramme(
+    val programme: GuideProgrammeDto,
+    val startMs: Long,
+    val endMs: Long,
+    val genre: GuideGenre?,
+)
+
+/** Precomputed geometry, bounds, and genre for one visible cell in an EPG row. */
+private data class EpgCellModel(
+    val programme: GuideProgrammeDto,
+    val span: EpgSpan,
+    val startMs: Long,
+    val endMs: Long,
+    val genre: GuideGenre?,
+)
+
+private fun createGenreCache(): MutableMap<String, GuideGenre?> =
+    object : LinkedHashMap<String, GuideGenre?>(256, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, GuideGenre?>?,
+        ): Boolean = size > GENRE_CACHE_MAX_ENTRIES
+    }
+
+private fun resolveGenre(
+    programme: GuideProgrammeDto,
+    cache: MutableMap<String, GuideGenre?>,
+): GuideGenre? {
+    val id = programme.id
+    if (id.isEmpty()) return guideGenreOf(programme)
+    if (cache.containsKey(id)) return cache[id]
+    return guideGenreOf(programme).also { cache[id] = it }
+}
 
 /** Horizontal placement of one programme in the lane, in dp from the window start. */
 internal data class EpgSpan(
@@ -143,11 +192,14 @@ internal fun PhoneEpgGrid(
     onVisibleRow: (Int) -> Unit,
     modifier: Modifier = Modifier,
     onRowPlaced: () -> Unit = {},
+    selectedChannelId: String? = null,
+    selectedProgrammeId: String? = null,
 ) {
     val context = LocalContext.current
     val timeFormat = remember(context) { android.text.format.DateFormat.getTimeFormat(context) }
     val lanes = rememberScrollState()
     val listState = rememberLazyListState()
+    val genreCache = remember { createGenreCache() }
     ReportFirstVisibleRow(listState = listState, onVisibleRow = onVisibleRow)
     val bottomPadding = rememberLiveTvBottomContentPadding(8.dp)
 
@@ -219,6 +271,7 @@ internal fun PhoneEpgGrid(
                     EpgRow(
                         channel = channel,
                         programmes = state.programmesFor(channel),
+                        genreCache = genreCache,
                         windowStartMs = windowStart,
                         windowEndMs = windowEnd,
                         labelWidth = labelWidth,
@@ -227,6 +280,7 @@ internal fun PhoneEpgGrid(
                         avoidBorderOverlap = isWide,
                         lanes = lanes,
                         nowUtcMs = nowUtcMs,
+                        selectedProgrammeId = if (selectedChannelId == channel.channelId) selectedProgrammeId else null,
                         onProgramme = onProgramme,
                         onLongPress = onLongPress,
                         onRowPlaced = onRowPlaced,
@@ -241,6 +295,7 @@ internal fun PhoneEpgGrid(
 private fun EpgRow(
     channel: LiveChannelEntity,
     programmes: List<GuideProgrammeDto>,
+    genreCache: MutableMap<String, GuideGenre?>,
     windowStartMs: Long,
     windowEndMs: Long,
     labelWidth: Dp,
@@ -249,6 +304,7 @@ private fun EpgRow(
     avoidBorderOverlap: Boolean,
     lanes: ScrollState,
     nowUtcMs: Long,
+    selectedProgrammeId: String?,
     onProgramme: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
     onLongPress: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
     onRowPlaced: () -> Unit,
@@ -256,10 +312,36 @@ private fun EpgRow(
     val label = listOf(channel.displayNumber, channel.name)
         .filter { it.isNotEmpty() }
         .joinToString(separator = " ")
-    val cells = programmes.mapNotNull { programme ->
-        epgCellSpan(programme, windowStartMs, windowEndMs, dpPerMinute)?.let { span -> programme to span }
+    val preparedProgrammes = remember(programmes, genreCache) {
+        programmes.mapNotNull { programme ->
+            val startMs = parseGuideInstantMs(programme.start) ?: return@mapNotNull null
+            val endMs = parseGuideInstantMs(programme.end) ?: return@mapNotNull null
+            PreparedProgramme(
+                programme = programme,
+                startMs = startMs,
+                endMs = endMs,
+                genre = resolveGenre(programme, genreCache),
+            )
+        }
     }
-    val cellShape = RoundedCornerShape(8.dp)
+    val cells = remember(preparedProgrammes, windowStartMs, windowEndMs, dpPerMinute) {
+        preparedProgrammes.mapNotNull { prepared ->
+            val from = maxOf(prepared.startMs, windowStartMs)
+            val to = minOf(prepared.endMs, windowEndMs)
+            if (to <= from) return@mapNotNull null
+            EpgCellModel(
+                programme = prepared.programme,
+                span = EpgSpan(
+                    xDp = (from - windowStartMs).toFloat() / MINUTE_MS * dpPerMinute,
+                    widthDp = (to - from).toFloat() / MINUTE_MS * dpPerMinute,
+                ),
+                startMs = prepared.startMs,
+                endMs = prepared.endMs,
+                genre = prepared.genre,
+            )
+        }
+    }
+    val cellSpans = remember(cells) { cells.map { it.span } }
     val density = LocalDensity.current
     var noDataBadgeEndDp by remember { mutableFloatStateOf(0f) }
     val emptyLabelClearanceEndDp = maxOf(
@@ -309,9 +391,9 @@ private fun EpgRow(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(vertical = 3.dp, horizontal = 2.dp)
-                            .clip(cellShape)
+                            .clip(EPG_CELL_SHAPE)
                             .background(LiveTvPhoneColors.GroupedCell)
-                            .border(1.dp, LiveTvPhoneColors.EpgCellBorder, cellShape)
+                            .border(1.dp, LiveTvPhoneColors.EpgCellBorder, EPG_CELL_SHAPE)
                             .combinedClickable(
                                 onClick = { onProgramme(channel, null) },
                                 onLongClick = { onLongPress(channel, null) },
@@ -324,12 +406,12 @@ private fun EpgRow(
                         // instead of striking through it.
                     }
                 }
-                cells.forEach { (programme, span) ->
+                cells.forEach { cell ->
                     ProgrammeCell(
                         channel = channel,
-                        programme = programme,
-                        span = span,
+                        cell = cell,
                         nowUtcMs = nowUtcMs,
+                        selected = selectedProgrammeId != null && selectedProgrammeId == cell.programme.id,
                         onProgramme = onProgramme,
                         onLongPress = onLongPress,
                     )
@@ -338,7 +420,7 @@ private fun EpgRow(
                     val rawNowX = (nowUtcMs - windowStartMs).toFloat() / MINUTE_MS * dpPerMinute
                     val nowX = effectiveNowLineOffsetDp(
                         rawNowXDp = rawNowX,
-                        spans = cells.map { it.second },
+                        spans = cellSpans,
                         avoidBorderOverlap = avoidBorderOverlap,
                     )
                     val hideOverEmptyLabel = cells.isEmpty() && shouldHideNowLineOverEmptyLabel(
@@ -385,40 +467,75 @@ private fun EpgRow(
 @Composable
 private fun ProgrammeCell(
     channel: LiveChannelEntity,
-    programme: GuideProgrammeDto,
-    span: EpgSpan,
+    cell: EpgCellModel,
     nowUtcMs: Long,
+    selected: Boolean,
     onProgramme: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
     onLongPress: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
 ) {
-    val airing = airingAt(programme, nowUtcMs)
-    val cellShape = RoundedCornerShape(8.dp)
-    val bg = if (airing) LiveTvPhoneColors.EpgAiringCell else LiveTvPhoneColors.GroupedCell
-    val borderColor = if (airing) LiveTvPhoneColors.EpgAiringBorder else LiveTvPhoneColors.EpgCellBorder
+    val airing = nowUtcMs in cell.startMs until cell.endMs
+    val past = !airing && cell.endMs <= nowUtcMs
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val style = guideCellStyle(
+        genre = cell.genre,
+        airing = airing,
+        past = past,
+        pressed = pressed || selected,
+        palette = LocalGuideGenrePalette.current,
+    )
+    val genreLabel = cell.genre?.let { stringResource(it.labelRes()) }
+    val showGenreLabel = genreLabel != null && cell.span.widthDp >= EPG_GENRE_LABEL_MIN_WIDTH_DP
+    val narrowAccessibilityLabel = if (genreLabel != null && !showGenreLabel) {
+        "${cell.programme.title}, $genreLabel"
+    } else {
+        null
+    }
+
     Box(
         modifier = Modifier
-            .offset(x = span.xDp.dp)
-            .width(span.widthDp.dp)
+            .offset(x = cell.span.xDp.dp)
+            .width(cell.span.widthDp.dp)
             .fillMaxHeight()
             .padding(vertical = 3.dp, horizontal = 2.dp)
-            .clip(cellShape)
-            .background(bg)
-            .border(1.dp, borderColor, cellShape)
+            .clip(EPG_CELL_SHAPE)
+            .background(style.background)
+            .border(style.borderWidth, style.border, EPG_CELL_SHAPE)
             .combinedClickable(
-                onClick = { onProgramme(channel, programme) },
-                onLongClick = { onLongPress(channel, programme) },
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = { onProgramme(channel, cell.programme) },
+                onLongClick = { onLongPress(channel, cell.programme) },
+            )
+            .then(
+                if (narrowAccessibilityLabel != null) {
+                    Modifier.semantics { contentDescription = narrowAccessibilityLabel }
+                } else {
+                    Modifier
+                },
             )
             .padding(horizontal = 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(
-            text = programme.title,
-            style = LiveTvPhoneText.Caption.copy(
-                fontWeight = if (airing) FontWeight.SemiBold else FontWeight.Normal,
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = if (airing) LiveTvPhoneColors.OnSurface else LiveTvPhoneColors.SecondaryText,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                text = cell.programme.title,
+                style = LiveTvPhoneText.Caption.copy(
+                    fontWeight = if (airing) FontWeight.SemiBold else FontWeight.Normal,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = style.titleColor,
+            )
+            if (showGenreLabel && genreLabel != null) {
+                Text(
+                    text = genreLabel,
+                    style = LiveTvPhoneText.Small,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = style.genreLabelColor,
+                )
+            }
+        }
     }
 }

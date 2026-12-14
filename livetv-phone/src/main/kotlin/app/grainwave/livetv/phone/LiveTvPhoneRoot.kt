@@ -588,6 +588,7 @@ internal fun LiveTvPhoneContent(
                         state = state,
                         nowUtcMs = nowUtcMs,
                         gridVisible = gridVisible,
+                        selectedTarget = actionsTarget,
                         onSelectGroup = onSelectGroup,
                         onPlay = onPlay,
                         onActivateProgramme = onActivateProgramme,
@@ -630,6 +631,7 @@ private fun GuideBody(
     state: GuideUiState,
     nowUtcMs: Long,
     gridVisible: Boolean,
+    selectedTarget: ChannelActionsTarget?,
     onSelectGroup: (String) -> Unit,
     onPlay: (LiveChannelEntity) -> Unit,
     onActivateProgramme: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
@@ -682,6 +684,8 @@ private fun GuideBody(
                     onProgramme = onActivateProgramme,
                     onLongPress = onLongPress,
                     onVisibleRow = onVisibleRow,
+                    selectedChannelId = selectedTarget?.channel?.channelId,
+                    selectedProgrammeId = selectedTarget?.programme?.id,
                     onRowPlaced = {
                         if (!rowPlaced) {
                             rowPlaced = true

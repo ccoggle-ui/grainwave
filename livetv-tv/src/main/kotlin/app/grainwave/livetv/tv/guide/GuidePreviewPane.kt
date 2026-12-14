@@ -51,6 +51,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.guide.guideGenreOf
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.ui.LiveTvColors
@@ -153,6 +154,8 @@ fun GuidePreviewPane(
     } else {
         ""
     }
+    val genre = remember(programme) { programme?.let(::guideGenreOf) }
+    val genreLabel = genre?.let { stringResource(guideGenreLabelRes(it)) }
 
     val titleStyle = MaterialTheme.typography.headlineSmall.copy(
         fontSize = 20.sp,
@@ -318,6 +321,27 @@ fun GuidePreviewPane(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+                if (genre != null && genreLabel != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(LiveTvShapes.RowShape)
+                            .background(guideGenreFill(genre))
+                            .border(1.dp, guideGenreBorder(genre, airing = false), LiveTvShapes.RowShape)
+                            .padding(horizontal = 7.dp, vertical = 1.dp),
+                    ) {
+                        Text(
+                            text = genreLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 12.sp,
+                                lineHeight = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = LiveTvColors.Paper,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             Text(

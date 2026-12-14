@@ -4,6 +4,7 @@
 package app.grainwave.livetv.phone
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,10 +28,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,8 +43,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.guide.guideGenreOf
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.phone.guide.LocalGuideGenrePalette
+import app.grainwave.livetv.phone.guide.guideGenreFill
+import app.grainwave.livetv.phone.guide.labelRes
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneText
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
 import app.grainwave.livetv.source.SourceCapabilities
 
@@ -83,6 +91,15 @@ internal fun ChannelActionsSheet(
     val headerText = listOf(target.channel.displayNumber, target.channel.name)
         .filter { it.isNotBlank() }
         .joinToString(" · ")
+    val selectedProgramme = target.programme
+    val programmeGenre = remember(
+        selectedProgramme?.id,
+        selectedProgramme?.category,
+        selectedProgramme?.title,
+    ) {
+        selectedProgramme?.let(::guideGenreOf)
+    }
+    val palette = LocalGuideGenrePalette.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -111,16 +128,57 @@ internal fun ChannelActionsSheet(
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
         ) {
-            Text(
-                text = headerText,
-                color = LiveTvPhoneColors.OnSurface,
-                fontSize = 18.sp,
-                lineHeight = 24.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = headerText,
+                    color = LiveTvPhoneColors.OnSurface,
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (selectedProgramme != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = selectedProgramme.title,
+                            style = LiveTvPhoneText.Body,
+                            color = LiveTvPhoneColors.SecondaryText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (programmeGenre != null) {
+                            val badgeShape = RoundedCornerShape(6.dp)
+                            val badgeBg = guideGenreFill(programmeGenre, palette = palette)
+                                .compositeOver(LiveTvPhoneColors.DialogSurface)
+                            val badgeBorder = palette.baseColor(programmeGenre).copy(alpha = 0.60f)
+                            Box(
+                                modifier = Modifier
+                                    .clip(badgeShape)
+                                    .background(badgeBg)
+                                    .border(1.dp, badgeBorder, badgeShape)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(programmeGenre.labelRes()),
+                                    style = LiveTvPhoneText.Small.copy(fontWeight = FontWeight.Medium),
+                                    color = LiveTvPhoneColors.OnSurface,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             SheetActionRow(
                 icon = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
                 label = stringResource(

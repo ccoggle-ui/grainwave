@@ -59,4 +59,12 @@
     <string name="livetv_phone_settings_reminders_lead">Reminder lead time</string>
     <string name="livetv_phone_settings_reminders_lead_value">%1$d min</string>
     <string name="livetv_phone_settings_reminders_lead_help">Reminders fire 1, 2 or 5 minutes before a programme starts.</string>
+    <!-- EPG guide genre labels (non-color cue paired with genre cell tints). -->
+    <string name="livetv_phone_genre_movies">Movies</string>
+    <string name="livetv_phone_genre_sports">Sports</string>
+    <string name="livetv_phone_genre_news">News</string>
+    <string name="livetv_phone_genre_kids">Kids</string>
+    <string name="livetv_phone_genre_series">Series</string>
+    <string name="livetv_phone_genre_music">Music</string>
+    <string name="livetv_phone_genre_documentary">Documentary</string>
 </resources>

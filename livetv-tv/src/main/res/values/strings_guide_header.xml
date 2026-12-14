@@ -5,4 +5,11 @@
     <string name="livetv_guide_no_description">No description</string>
     <string name="livetv_guide_time_range">%1$s – %2$s</string>
     <string name="livetv_guide_preview_low_memory">Preview is off on this device</string>
+    <string name="livetv_guide_genre_movies">Movies</string>
+    <string name="livetv_guide_genre_sports">Sports</string>
+    <string name="livetv_guide_genre_news">News</string>
+    <string name="livetv_guide_genre_kids">Kids</string>
+    <string name="livetv_guide_genre_series">Series</string>
+    <string name="livetv_guide_genre_music">Music</string>
+    <string name="livetv_guide_genre_documentary">Documentary</string>
 </resources>
