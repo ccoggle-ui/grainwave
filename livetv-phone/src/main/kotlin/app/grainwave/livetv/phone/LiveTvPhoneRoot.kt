@@ -91,7 +91,6 @@ import app.grainwave.livetv.recordings.recordingRequestFor
 import app.grainwave.livetv.reminders.Reminder
 import app.grainwave.livetv.reminders.ReminderKind
 import app.grainwave.livetv.reminders.ReminderService
-import app.grainwave.livetv.repository.ChannelRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -776,13 +775,13 @@ private fun LiveTvDebugTuner(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val repository: ChannelRepository = koinInject()
+    val channelSource: GuideChannelSource = koinInject()
     val controller: LivePlayerController = koinInject()
     val state by controller.state.collectAsState()
     val tuningLabel = stringResource(R.string.livetv_debug_tuning)
 
     LaunchedEffect(initialChannelId) {
-        val channelId = initialChannelId ?: lowestNumberedChannelId(repository)
+        val channelId = initialChannelId ?: lowestNumberedChannelId(channelSource)
         if (channelId != null) controller.tune(channelId)
     }
     DisposableEffect(controller) {
@@ -813,11 +812,11 @@ private fun LiveTvDebugTuner(
 }
 
 /** The lowest-numbered channel of the cached catalog, refreshing once if the cache is empty. */
-private suspend fun lowestNumberedChannelId(repository: ChannelRepository): Int? {
-    var snapshot = repository.state.first()
+private suspend fun lowestNumberedChannelId(channelSource: GuideChannelSource): Int? {
+    var snapshot = channelSource.state.first()
     if (snapshot.channels.isEmpty()) {
-        repository.refresh()
-        snapshot = repository.state.first()
+        channelSource.refresh()
+        snapshot = channelSource.state.first()
     }
     val ordered = snapshot.channels.filter { it.number != null }.minByOrNull { it.number!! }
         ?: snapshot.channels.firstOrNull()

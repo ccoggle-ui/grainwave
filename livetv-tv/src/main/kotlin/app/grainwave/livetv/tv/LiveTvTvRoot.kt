@@ -52,11 +52,11 @@ import app.grainwave.livetv.player.MultiViewPlayerPool
 import app.grainwave.livetv.player.MultiViewPlayerPoolFactory
 import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.pro.ProFeature
-import app.grainwave.livetv.repository.ChannelRepository
+import app.grainwave.livetv.guide.GuideChannelSource
+import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.reminders.Reminder
 import app.grainwave.livetv.reminders.ReminderKind
 import app.grainwave.livetv.reminders.ReminderService
-import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.recordings.RecordingFailure
 import app.grainwave.livetv.recordings.RecordingPlaybackKind
 import app.grainwave.livetv.recordings.RecordingsEvent
@@ -241,7 +241,7 @@ private fun LiveTvHome(
 ) {
     val viewModel: LiveTvTvViewModel = koinViewModel()
     val controller: LivePlayerController = koinInject()
-    val channelRepository: ChannelRepository = koinInject()
+    val channelSource: GuideChannelSource = koinInject()
     val reminders: ReminderService = koinInject()
     val lastChannels: LastChannelTracker = koinInject()
     val recordings: RecordingsViewModel = koinInject()
@@ -252,8 +252,8 @@ private fun LiveTvHome(
     val tick = rememberGuideNowUtcMs()
     val nowUtcMs = remember(tick) { viewModel.nowUtcMs }
 
-    val source = remember(channelRepository) {
-        RepositoryZapChannelSource(channelRepository) { viewModel.state.value.selectedGroupId }
+    val source = remember(channelSource) {
+        RepositoryZapChannelSource(channelSource) { viewModel.state.value.selectedGroupId }
     }
     val playback = remember(controller) { LiveTvPlayback(scope, controller, source, lastChannels) }
     DisposableEffect(playback) {
@@ -341,12 +341,14 @@ private fun LiveTvHome(
 
     fun openPlayer(channel: LiveChannel) {
         activeCastLaunchId = null
+        viewModel.onGuideFirstPaint()
         leave(LiveTvScreen.Player)
         playback.enter(channel)
     }
 
     fun openCastPlayer(channel: LiveChannel, castLaunchId: String?) {
         activeCastLaunchId = castLaunchId
+        viewModel.onGuideFirstPaint()
         leave(LiveTvScreen.Player)
         playback.enter(channel)
     }
@@ -450,7 +452,7 @@ private fun LiveTvHome(
 
     fun tuneFirstChannel() {
         scope.launch {
-            val first = lowestNumberedChannel(channelRepository) ?: return@launch
+            val first = lowestNumberedChannel(channelSource) ?: return@launch
             first.channelId.toIntOrNull()?.let { id -> openPlayer(LiveChannel(id = id, name = first.name)) }
         }
     }
@@ -808,11 +810,11 @@ private fun SportsCalendarRoute(
 }
 
 /** The lowest-numbered channel of the cached catalog, refreshing once if the cache is empty. */
-private suspend fun lowestNumberedChannel(repository: ChannelRepository): LiveChannelEntity? {
-    var snapshot = repository.state.first()
+private suspend fun lowestNumberedChannel(channelSource: GuideChannelSource): LiveChannelEntity? {
+    var snapshot = channelSource.state.first()
     if (snapshot.channels.isEmpty()) {
-        repository.refresh()
-        snapshot = repository.state.first()
+        channelSource.refresh()
+        snapshot = channelSource.state.first()
     }
     return snapshot.channels.filter { it.number != null }.minByOrNull { it.number!! }
         ?: snapshot.channels.firstOrNull()

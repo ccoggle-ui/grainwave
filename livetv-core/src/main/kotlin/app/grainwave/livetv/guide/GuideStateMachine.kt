@@ -123,6 +123,12 @@ interface GuideChannelSource {
      * the gateway source ignores it. Default is a no-op so gateway behaviour is unchanged.
      */
     suspend fun onGuideFirstPaint() {}
+
+    /**
+     * The channels of [groupId] as of the most recent state emitted by [state], or an empty list
+     * before the first emission. Never suspends or queries disk.
+     */
+    fun channelsForGroup(groupId: String): List<LiveChannelEntity> = emptyList()
 }
 
 /**

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.repository
 
+import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.player.LivePerf
@@ -49,9 +50,13 @@ class CompositeChannelSource(
 
     private val locals = ConcurrentHashMap<String, GuideChannelSource>()
 
+    @Volatile
+    private var latestEffectiveSourceId: String? = null
+
     init {
         scope?.launch {
-            delegateFor(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first()))
+            val activeSourceId = activeEffectiveSourceId()
+            delegateFor(activeSourceId)
             LivePerf.mark("guide_active_source")
         }
     }
@@ -65,17 +70,31 @@ class CompositeChannelSource(
                     emitAll(preferences.activeSourceId)
                 }.distinctUntilChanged(),
             )
-            .flatMapLatest { activeSourceId -> delegateFor(activeSourceId).state }
+            .flatMapLatest { activeSourceId ->
+                latestEffectiveSourceId = activeSourceId
+                delegateFor(activeSourceId).state
+            }
+
+    /**
+     * The channels of [groupId] for the current effective source as of its most recent state
+     * emission, or an empty list before the first emission. Never suspends or queries Room.
+     */
+    override fun channelsForGroup(groupId: String): List<LiveChannelEntity> {
+        val activeSourceId =
+            latestEffectiveSourceId
+                ?: preferences.currentActiveSourceIdIfLoaded
+                ?: SourceId.GATEWAY.value
+        return delegateFor(activeSourceId).channelsForGroup(groupId)
+    }
 
     /** Replaces the active source's favorites through its own repository. */
     override suspend fun setFavorites(channelIds: List<String>): Boolean =
-        delegateFor(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first()))
-            .setFavorites(channelIds)
+        delegateFor(activeEffectiveSourceId()).setFavorites(channelIds)
 
     /** Replaces the active source's custom channel order through its own repository. */
     override suspend fun setChannelOrder(channelIds: List<String>): Boolean =
         setChannelOrder(
-            sourceId = effectiveSourceResolver.effectiveId(preferences.activeSourceId.first()),
+            sourceId = activeEffectiveSourceId(),
             channelIds = channelIds,
         )
 
@@ -87,13 +106,17 @@ class CompositeChannelSource(
 
     /** Revalidates the active source's catalog through its own repository. */
     override suspend fun refresh(): ChannelsRefreshResult =
-        delegateFor(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first())).refresh()
+        delegateFor(activeEffectiveSourceId()).refresh()
 
     /** Releases the active source's deferred full-catalog load (local sources only). */
     override suspend fun onGuideFirstPaint() {
-        delegateFor(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first()))
-            .onGuideFirstPaint()
+        delegateFor(activeEffectiveSourceId()).onGuideFirstPaint()
     }
+
+    private suspend fun activeEffectiveSourceId(): String =
+        effectiveSourceResolver
+            .effectiveId(preferences.activeSourceId.first())
+            .also { latestEffectiveSourceId = it }
 
     private fun delegateFor(activeSourceId: String): GuideChannelSource =
         if (activeSourceId == SourceId.GATEWAY.value) {

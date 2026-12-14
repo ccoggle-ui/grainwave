@@ -37,10 +37,10 @@ private val LIVETV_CHANNEL_SCOPE = named("livetv_channel_scope")
  * Registered next to [liveTvCoreModule], which supplies the gateway client and the Silo session
  * bridge this module resolves with `get()`.
  *
- * The concrete gateway [ChannelRepository] binding is unchanged (the phone and TV apps inject it
- * directly); only [GuideChannelSource] consumers get the [CompositeChannelSource], which routes
- * to the gateway repository while the gateway source is active and to a per-source
- * [LocalChannelRepository] otherwise. Nothing here is `createdAtStart`.
+ * The concrete gateway [ChannelRepository] binding is unchanged (gateway-only reminders and cast
+ * helpers inject it); [CompositeChannelSource] and [GuideChannelSource] resolve the same
+ * composite singleton, which routes to the gateway repository while the gateway source is active
+ * and to a per-source [LocalChannelRepository] otherwise. Nothing here is `createdAtStart`.
  */
 val channelDataModule: Module = module {
     single { LiveTvDatabase.build(androidContext()) }
@@ -58,7 +58,7 @@ val channelDataModule: Module = module {
         CoroutineScope(SupervisorJob() + Dispatchers.IO + liveTvScopeFailureHandler("channel"))
     }
 
-    single<GuideChannelSource> {
+    single {
         val database: LiveTvDatabase = get()
         val dao: LiveCacheDao = get()
         val writer =
@@ -101,6 +101,8 @@ val channelDataModule: Module = module {
             },
         )
     }
+
+    single<GuideChannelSource> { get<CompositeChannelSource>() }
 
     single { EnabledLocalSourceProbe(dao = get()) }
 

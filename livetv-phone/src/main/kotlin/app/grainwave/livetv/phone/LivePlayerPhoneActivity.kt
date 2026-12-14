@@ -27,6 +27,7 @@ import androidx.media3.common.util.UnstableApi
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.guide.GuideWindowCache
 import app.grainwave.livetv.phone.ui.LiveTvPhoneTheme
 import app.grainwave.livetv.player.LiveChannel
@@ -35,7 +36,6 @@ import app.grainwave.livetv.player.LiveState
 import app.grainwave.livetv.recordings.RecordingsSource
 import app.grainwave.livetv.recordings.toPlayTarget
 import app.grainwave.livetv.repository.ChannelGroupIds
-import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.zap.ChannelNavigator
 import app.grainwave.livetv.zap.ChannelZapDebouncer
 import app.grainwave.livetv.zap.LastChannelTracker
@@ -65,7 +65,7 @@ private const val PLAYER_NOW_TICK_MS: Long = 30_000L
  */
 class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private val controller: LivePlayerController by inject()
-    private val repository: ChannelRepository by inject()
+    private val channelSource: GuideChannelSource by inject()
     private val guideWindowCache: GuideWindowCache by inject()
     private val lastChannels: LastChannelTracker by inject()
     private val zapScheduler: ZapScheduler by inject()
@@ -86,7 +86,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private var programmesByChannel by mutableStateOf<Map<Int, List<GuideProgrammeDto>>>(emptyMap())
     private var nowUtcMs by mutableLongStateOf(System.currentTimeMillis())
 
-    private val zapSource = RepositoryZapChannelSource(repository) { currentGroupId }
+    private val zapSource = RepositoryZapChannelSource(channelSource) { currentGroupId }
     private val debouncer by lazy {
         ChannelZapDebouncer(scope = activityScope, scheduler = zapScheduler) { target ->
             target.toLiveChannel()?.let { channel ->
@@ -280,8 +280,11 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
 
     private fun observeRepository() {
         activityScope.launch {
-            repository.state.collect { snapshot ->
-                channels = repository.channelsForGroup(currentGroupId).ifEmpty { snapshot.channels }
+            channelSource.onGuideFirstPaint()
+        }
+        activityScope.launch {
+            channelSource.state.collect { snapshot ->
+                channels = channelSource.channelsForGroup(currentGroupId).ifEmpty { snapshot.channels }
                 refreshNowNextProgrammes()
             }
         }
@@ -319,10 +322,10 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     }
 
     private suspend fun lowestNumberedChannel(): LiveChannel? {
-        var snapshot = repository.state.first()
+        var snapshot = channelSource.state.first()
         if (snapshot.channels.isEmpty()) {
-            repository.refresh()
-            snapshot = repository.state.first()
+            channelSource.refresh()
+            snapshot = channelSource.state.first()
         }
         val entity = snapshot.channels.filter { it.number != null }.minByOrNull { it.number!! }
             ?: snapshot.channels.firstOrNull()

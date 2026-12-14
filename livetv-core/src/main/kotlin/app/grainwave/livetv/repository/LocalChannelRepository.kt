@@ -110,6 +110,10 @@ class LocalChannelRepository(
     private val fullCatalogGate = CompletableDeferred<Unit>()
 
     private val fullCatalogMarked = AtomicBoolean(false)
+    private val latest = MutableStateFlow(ChannelsState(capabilities = SourceCapabilities.LOCAL))
+
+    @Volatile
+    private var hasFullState: Boolean = false
 
     /**
      * The bounded first page's expensive reads, queried eagerly at construction on
@@ -156,6 +160,9 @@ class LocalChannelRepository(
     override val state: Flow<ChannelsState> =
         flow {
             val firstPage = buildFirstPaintState()
+            if (!hasFullState) {
+                latest.value = firstPage
+            }
             emit(firstPage)
             LivePerf.mark("guide_first_state_delivered")
             fullCatalogGate.await()
@@ -167,6 +174,13 @@ class LocalChannelRepository(
     override suspend fun onGuideFirstPaint() {
         fullCatalogGate.complete(Unit)
     }
+
+    /**
+     * The channels of [groupId] as of the most recent state emitted by [state], or an empty list
+     * before the first emission. Reads the in-memory snapshot and never blocks on Room.
+     */
+    override fun channelsForGroup(groupId: String): List<LiveChannelEntity> =
+        latest.value.channelsForGroup(groupId)
 
     /** The full catalog, rebuilt and re-emitted on every Room change for this source. */
     private val fullState: Flow<ChannelsState> =
@@ -185,6 +199,8 @@ class LocalChannelRepository(
                 refreshStatus = refreshStatus,
             )
         }.onEach { state ->
+            hasFullState = true
+            latest.value = state
             if (fullCatalogMarked.compareAndSet(false, true)) {
                 LivePerf.mark("guide_full_done rows=${state.channels.size}")
             }

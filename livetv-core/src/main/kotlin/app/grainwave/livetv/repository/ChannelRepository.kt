@@ -182,7 +182,7 @@ class ChannelRepository(
      * The channels of [groupId] as of the most recent state emitted by [state], or an empty list
      * before the first emission.
      */
-    fun channelsForGroup(groupId: String): List<LiveChannelEntity> = latest.value.channelsForGroup(groupId)
+    override fun channelsForGroup(groupId: String): List<LiveChannelEntity> = latest.value.channelsForGroup(groupId)
 
     /**
      * Replaces the caller's favorites with [channelIds] and mirrors them locally.
