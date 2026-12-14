@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.di
 
+import app.grainwave.livetv.remote.RemoteShortcutResolver
 import app.grainwave.livetv.zap.LastChannelStore
 import app.grainwave.livetv.zap.LastChannelTracker
 import app.grainwave.livetv.zap.PreferencesLastChannelStore
@@ -45,4 +46,5 @@ val zapModule: Module =
             )
         }
         single<ZapScheduler> { SystemZapScheduler }
+        single { RemoteShortcutResolver(preferences = get(), entitlements = get()) }
     }

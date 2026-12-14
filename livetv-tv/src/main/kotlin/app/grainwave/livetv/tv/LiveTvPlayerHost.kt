@@ -35,6 +35,9 @@ import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.pro.ProFeature
+import app.grainwave.livetv.remote.RemoteAction
+import app.grainwave.livetv.remote.RemoteShortcutResolver
+import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.player.LiveAspectMode
 import app.grainwave.livetv.player.LiveAudioTrack
 import app.grainwave.livetv.player.LiveChannel
@@ -67,6 +70,7 @@ import app.grainwave.livetv.tv.ui.LiveTvOptionDialog
 import app.grainwave.livetv.zap.ChannelNavigator
 import app.grainwave.livetv.zap.ChannelZapDebouncer
 import app.grainwave.livetv.zap.LastChannelTracker
+import app.grainwave.livetv.zap.LiveKeyMap
 import app.grainwave.livetv.zap.NumberEntryBuffer
 import app.grainwave.livetv.zap.ZapChannelSource
 import app.grainwave.livetv.zap.ZapDirection
@@ -211,12 +215,17 @@ internal class LiveTvPlayback(
     /** The channel named by the digits typed so far, for the entry overlay. */
     fun targetName(digits: String): String? = digits.toDoubleOrNull()?.let { navigator.jumpTo(it)?.name }
 
+    /** The channel that was playing before this one, or null when none is available. */
+    suspend fun previousChannel(): LiveChannel? {
+        val previousId = lastChannels.previousAllowed() ?: return null
+        val name = source.channels().firstOrNull { it.channelId == previousId }?.name.orEmpty()
+        return previousId.toIntOrNull()?.let { LiveChannel(id = it, name = name) }
+    }
+
     /** Flips to the channel that was playing before this one. */
     fun flipToLastChannel() {
         scope.launch {
-            val previousId = lastChannels.previousAllowed() ?: return@launch
-            val name = source.channels().firstOrNull { it.channelId == previousId }?.name.orEmpty()
-            val channel = previousId.toIntOrNull()?.let { LiveChannel(id = it, name = name) } ?: return@launch
+            val channel = previousChannel() ?: return@launch
             navigator.cancel()
             enter(channel)
         }
@@ -429,6 +438,8 @@ internal fun LiveTvPlayerHost(
     onSelectGroup: (String) -> Unit,
     onBack: () -> Unit,
     onAddToMultiView: ((LiveChannel) -> Unit)? = null,
+    onOpenRecordings: (() -> Unit)? = null,
+    onOpenSports: (() -> Unit)? = null,
     onOpenPro: (() -> Unit)? = null,
     /** The recording on the player, or null for live. A recording takes every key, so the channel keys stay off it. */
     recording: RecordingPlayback? = null,
@@ -439,10 +450,12 @@ internal fun LiveTvPlayerHost(
     val session = playback.session
     val preferences: LiveTvPreferences = koinInject()
     val entitlements: Entitlements = koinInject()
+    val remoteShortcutResolver: RemoteShortcutResolver = koinInject()
     val optionScope = rememberCoroutineScope()
     val state by session.state.collectAsState()
     val aspectMode by preferences.liveAspectMode.collectAsState(initial = preferences.current.liveAspectMode)
     val matchFrameRatePref by preferences.matchFrameRate.collectAsState(initial = preferences.current.matchFrameRate)
+    val savedShortcuts by preferences.remoteShortcuts.collectAsState(initial = preferences.current.remoteShortcuts)
     val isPro by entitlements.isPro.collectAsState()
     val hasFrameRateMatching = remember(entitlements, isPro) {
         entitlements.has(ProFeature.FRAME_RATE_MATCHING)
@@ -643,6 +656,62 @@ internal fun LiveTvPlayerHost(
         }
     }
 
+    val shortcutHandler = rememberRemoteShortcutKeyHandler(
+        resolver = remoteShortcutResolver,
+        savedAssignments = savedShortcuts,
+        onAction = { action ->
+            when (action) {
+                RemoteAction.FAVORITES -> {
+                    onSelectGroup(ChannelGroupIds.FAVORITES)
+                    miniGuideOpen = true
+                }
+                RemoteAction.RECORDINGS -> onOpenRecordings?.invoke()
+                RemoteAction.SPORTS -> onOpenSports?.invoke()
+                RemoteAction.MULTI_VIEW -> {
+                    if (!entitlements.has(ProFeature.MULTI_VIEW)) {
+                        if (onOpenPro != null) onOpenPro() else showProFallback = true
+                    } else {
+                        playback.currentChannel()?.let { channel -> onAddToMultiView?.invoke(channel) }
+                    }
+                }
+                RemoteAction.LAST_CHANNEL -> playback.flipToLastChannel()
+                RemoteAction.AUDIO_TRACK -> {
+                    if (session.audioTracks.value.size >= 2) {
+                        miniGuideOpen = false
+                        audioPickerOpen = true
+                    }
+                }
+                RemoteAction.DEFAULT, RemoteAction.NONE -> Unit
+            }
+        },
+        onShortDefaultFallback = { keyCode ->
+            if (keyCode == LiveKeyMap.KEYCODE_0 || keyCode == LiveKeyMap.KEYCODE_NUMPAD_0) {
+                playback.digit(0)
+            }
+        },
+    )
+
+    LaunchedEffect(
+        miniGuideOpen,
+        audioPickerOpen,
+        subtitlePickerOpen,
+        picturePickerOpen,
+        addToListChannel,
+        showProFallback,
+        recording,
+    ) {
+        if (miniGuideOpen ||
+            audioPickerOpen ||
+            subtitlePickerOpen ||
+            picturePickerOpen ||
+            addToListChannel != null ||
+            showProFallback ||
+            recording != null
+        ) {
+            shortcutHandler.cancel()
+        }
+    }
+
     // The one Back path for the player. It runs from the dispatcher (targetSdk 36 routes Back there
     // before key events), so the key handler below only consumes the Back key.
     LiveTvBackHandler(
@@ -669,12 +738,12 @@ internal fun LiveTvPlayerHost(
     }
 
     fun onKey(event: KeyEvent): Boolean {
-        if (event.type != KeyEventType.KeyDown) return false
         val keyCode = event.nativeKeyEvent.keyCode
         // Back is LiveTvBackHandler's: consuming the key here stops the mini-guide's and the
         // screen's own Back handling from running a second time for the same press.
-        if (keyCode == LIVE_PLAYER_KEYCODE_BACK) return true
+        if (event.type == KeyEventType.KeyDown && keyCode == LIVE_PLAYER_KEYCODE_BACK) return true
         if (recording != null) {
+            if (event.type != KeyEventType.KeyDown) return false
             when (val action = recordingPlayerAction(keyCode)) {
                 is RecordingPlayerAction.Seek -> playback.seekRecording(action.deltaMs)
                 RecordingPlayerAction.TogglePlayback -> playback.toggleRecording()
@@ -691,6 +760,10 @@ internal fun LiveTvPlayerHost(
         ) {
             return false
         }
+        if (shortcutHandler.onKeyEvent(event, allowLong0 = digits.isEmpty())) {
+            return true
+        }
+        if (event.type != KeyEventType.KeyDown) return false
         if (isLiveSearchKey(keyCode)) {
             onOpenSearch()
             return true

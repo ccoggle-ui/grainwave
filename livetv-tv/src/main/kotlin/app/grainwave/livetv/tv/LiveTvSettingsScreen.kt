@@ -135,6 +135,9 @@ import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.reminders.nextReminderLeadMinutes
+import app.grainwave.livetv.remote.RemoteAction
+import app.grainwave.livetv.remote.RemoteButton
+import app.grainwave.livetv.remote.RemoteShortcutResolver
 import app.grainwave.livetv.security.CredentialVault
 import app.grainwave.livetv.source.EPG_OFFSET_OPTIONS
 import app.grainwave.livetv.source.SourceCascadeDeleter
@@ -188,6 +191,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val guideWindowCache: GuideWindowCache = koinInject()
     val transferRepository: ConfigTransferRepository = koinInject()
     val entitlements: Entitlements = koinInject()
+    val remoteShortcutResolver: RemoteShortcutResolver = koinInject()
     val liveTvPin: LiveTvPin = koinInject()
     val hiddenChannels: HiddenChannels = koinInject()
     val favoriteListsRepository: FavoriteListsRepository = koinInject()
@@ -197,6 +201,9 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     }
     val hasMultipleFavorites = remember(entitlements, isPro) {
         entitlements.has(ProFeature.MULTIPLE_FAVORITES)
+    }
+    val hasRemoteShortcuts = remember(entitlements, isPro) {
+        entitlements.has(ProFeature.REMOTE_SHORTCUTS)
     }
     val pinIsSet by liveTvPin.isSet.collectAsState()
     val hiddenSet by hiddenChannels.snapshot.collectAsState()
@@ -285,6 +292,11 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var showFavoriteLists by rememberSaveable { mutableStateOf(false) }
     var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
     var activePinPrompt by remember { mutableStateOf<ActivePinPrompt?>(null) }
+    var editingShortcutButton by remember { mutableStateOf<RemoteButton?>(null) }
+
+    LaunchedEffect(hasRemoteShortcuts) {
+        if (!hasRemoteShortcuts) editingShortcutButton = null
+    }
 
     fun executePendingPinAction(action: PendingPinAction) {
         when (action) {
@@ -550,6 +562,51 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             )
                         }
                         LiveTvSettingsFooterText(text = stringResource(R.string.livetv_settings_match_frame_rate_help))
+                    }
+
+                    LiveTvSettingsGroup(title = stringResource(R.string.livetv_settings_section_remote_shortcuts)) {
+                        if (hasRemoteShortcuts) {
+                            RemoteButton.entries.forEach { button ->
+                                val assigned = prefs.remoteShortcuts[button] ?: RemoteAction.DEFAULT
+                                LiveTvSettingsValueRow(
+                                    label = stringResource(button.labelRes),
+                                    value = stringResource(assigned.labelRes),
+                                    onClick = { editingShortcutButton = button },
+                                )
+                            }
+                            LiveTvSettingsFooterText(
+                                text = stringResource(R.string.livetv_settings_remote_shortcuts_help),
+                            )
+                        } else {
+                            val savedShortcuts = remember(prefs.remoteShortcuts) {
+                                RemoteButton.entries.mapNotNull { button ->
+                                    val action = prefs.remoteShortcuts[button]
+                                    if (action != null && action != RemoteAction.DEFAULT) button to action else null
+                                }
+                            }
+                            LiveTvSettingsProLockedRow(
+                                label = stringResource(R.string.livetv_settings_section_remote_shortcuts),
+                                badgeText = stringResource(R.string.livetv_settings_pro_badge),
+                                onClick = { showPro = true },
+                            )
+                            if (savedShortcuts.isNotEmpty()) {
+                                LiveTvSettingsFooterText(
+                                    text = stringResource(R.string.livetv_settings_remote_shortcuts_pro_ended),
+                                )
+                                LiveTvSettingsNestedGroup(enabled = false) {
+                                    savedShortcuts.forEach { (button, action) ->
+                                        LiveTvSettingsInfoRow(
+                                            label = stringResource(button.labelRes),
+                                            value = stringResource(action.labelRes),
+                                        )
+                                    }
+                                }
+                            } else {
+                                LiveTvSettingsFooterText(
+                                    text = stringResource(R.string.livetv_settings_remote_shortcuts_help),
+                                )
+                            }
+                        }
                     }
 
                     LiveTvSettingsGroup(title = stringResource(R.string.livetv_settings_section_sports_reminders)) {
@@ -950,6 +1007,31 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                     is PendingPinAction.EditSource, is PendingPinAction.DeleteSource -> Unit
                 }
             },
+        )
+    }
+
+    editingShortcutButton?.let { button ->
+        val currentAction = prefs.remoteShortcuts[button] ?: RemoteAction.DEFAULT
+        val options = RemoteAction.entries.map { action ->
+            LiveTvPickerOption(
+                id = action.wireValue,
+                label = stringResource(action.labelRes),
+            )
+        }
+        LiveTvSettingsPickerSheet(
+            title = stringResource(button.labelRes),
+            chooseOptionText = stringResource(R.string.livetv_settings_picker_choose_option),
+            backToCloseText = stringResource(R.string.livetv_settings_picker_back_to_close),
+            options = options,
+            selectedId = currentAction.wireValue,
+            onSelect = { selectedId ->
+                val chosen = RemoteAction.fromWire(selectedId)
+                editingShortcutButton = null
+                scope.launch {
+                    remoteShortcutResolver.assign(button, chosen)
+                }
+            },
+            onDismiss = { editingShortcutButton = null },
         )
     }
 }
@@ -1851,3 +1933,30 @@ fun gatewayStatusKind(
     hasEnabledLocalSource && availability != LiveTvAvailability.Unknown -> GatewayStatusKind.NotUsed
     else -> GatewayStatusKind.Unavailable
 }
+
+@get:StringRes
+private val RemoteButton.labelRes: Int
+    get() = when (this) {
+        RemoteButton.RED -> R.string.livetv_remote_button_red
+        RemoteButton.GREEN -> R.string.livetv_remote_button_green
+        RemoteButton.YELLOW -> R.string.livetv_remote_button_yellow
+        RemoteButton.BLUE -> R.string.livetv_remote_button_blue
+        RemoteButton.LONG_RED -> R.string.livetv_remote_button_long_red
+        RemoteButton.LONG_GREEN -> R.string.livetv_remote_button_long_green
+        RemoteButton.LONG_YELLOW -> R.string.livetv_remote_button_long_yellow
+        RemoteButton.LONG_BLUE -> R.string.livetv_remote_button_long_blue
+        RemoteButton.LONG_0 -> R.string.livetv_remote_button_long_0
+    }
+
+@get:StringRes
+private val RemoteAction.labelRes: Int
+    get() = when (this) {
+        RemoteAction.DEFAULT -> R.string.livetv_remote_action_default
+        RemoteAction.FAVORITES -> R.string.livetv_remote_action_favorites
+        RemoteAction.RECORDINGS -> R.string.livetv_remote_action_recordings
+        RemoteAction.SPORTS -> R.string.livetv_remote_action_sports
+        RemoteAction.MULTI_VIEW -> R.string.livetv_remote_action_multi_view
+        RemoteAction.LAST_CHANNEL -> R.string.livetv_remote_action_last_channel
+        RemoteAction.AUDIO_TRACK -> R.string.livetv_remote_action_audio_track
+        RemoteAction.NONE -> R.string.livetv_remote_action_none
+    }

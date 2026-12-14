@@ -17,7 +17,7 @@ enum class ProFeature(val shipped: Boolean) {
     FRAME_RATE_MATCHING(shipped = true),
     MULTIPLE_FAVORITES(shipped = true),
     BACKUP_RESTORE(shipped = false),
-    REMOTE_SHORTCUTS(shipped = false),
+    REMOTE_SHORTCUTS(shipped = true),
 }
 
 interface Entitlements {

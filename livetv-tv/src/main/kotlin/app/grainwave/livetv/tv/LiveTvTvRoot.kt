@@ -703,6 +703,22 @@ private fun LiveTvHome(
         }
     }
 
+    fun openRecordingsFromPlayer() {
+        playback.cancelPending()
+        leave(LiveTvScreen.Recordings)
+    }
+
+    fun openSportsFromPlayer() {
+        playback.cancelPending()
+        leave(LiveTvScreen.Sports)
+    }
+
+    fun openLastChannelFromGuide() {
+        scope.launch {
+            playback.previousChannel()?.let(::openPlayer)
+        }
+    }
+
     Column(modifier = modifier.fillMaxSize().background(LiveTvColors.Background)) {
         val activeSection = when (screen) {
             LiveTvScreen.Sports -> LiveTvSection.Sports
@@ -741,6 +757,7 @@ private fun LiveTvHome(
                 contentTopInset = contentTopInset,
                 restoreFocusOnEntry = returnedToGuide,
                 onOpenMultiView = if (multiViewLimits.isAvailable) ::openMultiViewFromGuide else null,
+                onLastChannel = ::openLastChannelFromGuide,
                 onOpenPro = { showProScreen = true },
                 onRecord = if (localActive) null else ::recordChannel,
                 visibleSections = if (localActive) listOf(LiveTvSection.Guide) else LiveTvSection.entries,
@@ -756,6 +773,8 @@ private fun LiveTvHome(
                 onSelectGroup = { groupId -> viewModel.onAction(GuideAction.SelectGroup(groupId)) },
                 onBack = if (recordingPlayback != null) ::closeRecording else ::closePlayer,
                 onAddToMultiView = if (recordingPlayback == null && multiViewLimits.isAvailable) ::openMultiView else null,
+                onOpenRecordings = if (localActive) null else ::openRecordingsFromPlayer,
+                onOpenSports = if (localActive) null else ::openSportsFromPlayer,
                 onOpenPro = { showProScreen = true },
                 recording = recordingPlayback,
                 castRegistrar = castRegistrar,

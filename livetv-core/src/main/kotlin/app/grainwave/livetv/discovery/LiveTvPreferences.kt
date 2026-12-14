@@ -15,6 +15,10 @@ import app.grainwave.livetv.player.LiveAspectMode
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.reminders.REMINDER_LEAD_MINUTES_DEFAULT
 import app.grainwave.livetv.reminders.normalizeReminderLeadMinutes
+import app.grainwave.livetv.remote.RemoteAction
+import app.grainwave.livetv.remote.RemoteButton
+import app.grainwave.livetv.remote.decodeRemoteShortcuts
+import app.grainwave.livetv.remote.encodeRemoteShortcuts
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -74,6 +78,7 @@ data class LiveTvGatewayPrefs(
     val hasSeenSourceNotice: Boolean = false,
     val matchFrameRate: Boolean = false,
     val multiViewFourTileLayout: MultiViewFourTileLayout = MultiViewFourTileLayout.DEFAULT,
+    val remoteShortcuts: Map<RemoteButton, RemoteAction> = emptyMap(),
 )
 
 /**
@@ -129,6 +134,7 @@ class LiveTvPreferences(
                 hasSeenSourceNotice = prefs[KEY_HAS_SEEN_SOURCE_NOTICE] ?: false,
                 matchFrameRate = prefs[KEY_MATCH_FRAME_RATE] ?: false,
                 multiViewFourTileLayout = MultiViewFourTileLayout.fromWire(prefs[KEY_MULTI_VIEW_FOUR_TILE_LAYOUT]),
+                remoteShortcuts = decodeRemoteShortcuts(prefs[KEY_REMOTE_SHORTCUTS]),
             )
         }
         .onEach {
@@ -154,6 +160,10 @@ class LiveTvPreferences(
     /** The four-tile multi-view layout on TV (`2x2` grid or `1 large + 3 small`). */
     val multiViewFourTileLayout: Flow<MultiViewFourTileLayout> =
         state.map { it.multiViewFourTileLayout }.distinctUntilChanged()
+
+    /** Device-local TV remote button shortcut assignments (Pro). */
+    val remoteShortcuts: Flow<Map<RemoteButton, RemoteAction>> =
+        state.map { it.remoteShortcuts }.distinctUntilChanged()
 
     /** Persists the last resolved gateway base URL. */
     suspend fun setDiscoveredGatewayUrl(url: String?) {
@@ -252,6 +262,36 @@ class LiveTvPreferences(
         }
     }
 
+    /** Persists the action assigned to [button]; [RemoteAction.DEFAULT] clears that button's override. */
+    suspend fun setRemoteShortcut(button: RemoteButton, action: RemoteAction) {
+        dataStore.edit { prefs ->
+            val updated = LinkedHashMap(decodeRemoteShortcuts(prefs[KEY_REMOTE_SHORTCUTS]))
+            if (action == RemoteAction.DEFAULT) {
+                updated.remove(button)
+            } else {
+                updated[button] = action
+            }
+            val encoded = encodeRemoteShortcuts(updated)
+            if (encoded.isEmpty()) {
+                prefs.remove(KEY_REMOTE_SHORTCUTS)
+            } else {
+                prefs[KEY_REMOTE_SHORTCUTS] = encoded
+            }
+        }
+    }
+
+    /** Persists the full device-local remote shortcut assignment map. */
+    suspend fun setRemoteShortcuts(assignments: Map<RemoteButton, RemoteAction>) {
+        val encoded = encodeRemoteShortcuts(assignments)
+        dataStore.edit { prefs ->
+            if (encoded.isEmpty()) {
+                prefs.remove(KEY_REMOTE_SHORTCUTS)
+            } else {
+                prefs[KEY_REMOTE_SHORTCUTS] = encoded
+            }
+        }
+    }
+
     companion object {
         const val DATA_STORE_NAME: String = "livetv_prefs"
 
@@ -266,6 +306,7 @@ class LiveTvPreferences(
         private val KEY_HAS_SEEN_SOURCE_NOTICE = booleanPreferencesKey("has_seen_source_notice")
         private val KEY_MATCH_FRAME_RATE = booleanPreferencesKey("match_frame_rate")
         private val KEY_MULTI_VIEW_FOUR_TILE_LAYOUT = stringPreferencesKey("multi_view_four_tile_layout")
+        private val KEY_REMOTE_SHORTCUTS = stringPreferencesKey("remote_shortcuts")
 
         /** Creates the singleton `livetv_prefs` DataStore in [context]. */
         fun createDataStore(context: Context): DataStore<Preferences> =

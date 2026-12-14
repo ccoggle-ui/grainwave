@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ import app.grainwave.livetv.tv.ui.LiveTvPillVariant
 import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.guide.GuideChannelSource
@@ -62,6 +64,8 @@ import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.recordings.hasScheduledRecordingFor
 import app.grainwave.livetv.reminders.hasReminderFor
+import app.grainwave.livetv.remote.RemoteAction
+import app.grainwave.livetv.remote.RemoteShortcutResolver
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelGroupView
 import app.grainwave.livetv.tv.actions.ChannelActionsDialog
@@ -133,6 +137,7 @@ internal fun LiveTvGuideScreen(
     contentTopInset: Dp = 0.dp,
     restoreFocusOnEntry: Boolean = false,
     onOpenMultiView: ((LiveChannelEntity) -> Unit)? = null,
+    onLastChannel: (() -> Unit)? = null,
     onOpenPro: (() -> Unit)? = null,
     onRecord: ((LiveChannelEntity, GuideProgrammeDto?) -> Unit)? = null,
     visibleSections: List<LiveTvSection> = LiveTvSection.entries,
@@ -148,6 +153,9 @@ internal fun LiveTvGuideScreen(
     val currentReminder by rememberUpdatedState(onRequestReminder)
 
     val entitlements: Entitlements = koinInject()
+    val preferences: LiveTvPreferences = koinInject()
+    val remoteShortcutResolver: RemoteShortcutResolver = koinInject()
+    val savedShortcuts by preferences.remoteShortcuts.collectAsState(initial = preferences.current.remoteShortcuts)
     var railExpanded by remember { mutableStateOf(false) }
     var actionsTarget by remember { mutableStateOf<ChannelActionsTarget?>(null) }
     var addToListChannel by remember { mutableStateOf<LiveChannelEntity?>(null) }
@@ -177,7 +185,38 @@ internal fun LiveTvGuideScreen(
     }
 
     val editing = editingGroupId?.let { id -> guide.groups.firstOrNull { it.id == id } }
-    val focusActive = !railExpanded && actionsTarget == null && addToListChannel == null && !showProFallback && editing == null
+    val overlaysOpen = actionsTarget != null || addToListChannel != null || showProFallback || editing != null
+    val focusActive = !railExpanded && !overlaysOpen
+    val shortcutHandler = rememberRemoteShortcutKeyHandler(
+        resolver = remoteShortcutResolver,
+        savedAssignments = savedShortcuts,
+        onAction = { action ->
+            when (action) {
+                RemoteAction.FAVORITES -> {
+                    railExpanded = false
+                    viewModel.onAction(GuideAction.SelectGroup(ChannelGroupIds.FAVORITES))
+                }
+                RemoteAction.RECORDINGS -> onSelectSection(LiveTvSection.Recordings)
+                RemoteAction.SPORTS -> onSelectSection(LiveTvSection.Sports)
+                RemoteAction.MULTI_VIEW -> {
+                    if (!entitlements.has(ProFeature.MULTI_VIEW)) {
+                        if (onOpenPro != null) onOpenPro() else showProFallback = true
+                    } else {
+                        val targetChannel = currentGuide.focusedChannel
+                            ?: currentGuide.channels.getOrNull(currentGuide.focusedPosition.row)
+                            ?: currentGuide.previewChannel
+                            ?: currentGuide.channels.firstOrNull()
+                        targetChannel?.let { channel -> onOpenMultiView?.invoke(channel) }
+                    }
+                }
+                RemoteAction.LAST_CHANNEL -> onLastChannel?.invoke()
+                RemoteAction.AUDIO_TRACK, RemoteAction.DEFAULT, RemoteAction.NONE -> Unit
+            }
+        },
+    )
+    LaunchedEffect(overlaysOpen) {
+        if (overlaysOpen) shortcutHandler.cancel()
+    }
     LaunchedEffect(focusActive) { liveRailTrace { "guide focusActive=$focusActive railExpanded=$railExpanded" } }
     // The order editor owns Back, so the root must tell the shell to step aside while it is open.
     val currentOverlayOpenChange by rememberUpdatedState(onOverlayOpenChange)
@@ -207,6 +246,9 @@ internal fun LiveTvGuideScreen(
                 if (event.type == KeyEventType.KeyDown && event.key in GUIDE_DPAD_KEYS) {
                     if (!userNavigated) liveRailTrace { "guide userNavigated=true" }
                     userNavigated = true
+                }
+                if (!overlaysOpen && shortcutHandler.onKeyEvent(event, allowLong0 = true)) {
+                    return@onPreviewKeyEvent true
                 }
                 if (event.type == KeyEventType.KeyDown && isLiveSearchKey(event.nativeKeyEvent.keyCode)) {
                     onOpenSearch()
