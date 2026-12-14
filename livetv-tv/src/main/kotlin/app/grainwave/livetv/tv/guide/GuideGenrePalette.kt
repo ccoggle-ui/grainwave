@@ -2,6 +2,8 @@
 package app.grainwave.livetv.tv.guide
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import app.grainwave.livetv.guide.GuideGenre
 import app.grainwave.livetv.tv.R
 
@@ -9,10 +11,10 @@ import app.grainwave.livetv.tv.R
 internal const val GUIDE_GENRE_FILL_ALPHA = 0.35f
 
 /** Border opacity for a genre-colored cell at rest (not airing). */
-private const val GUIDE_GENRE_BORDER_ALPHA = 0.42f
+internal const val GUIDE_GENRE_BORDER_ALPHA = 0.42f
 
 /** Border opacity for a genre-colored cell that is airing now. */
-private const val GUIDE_GENRE_AIRING_BORDER_ALPHA = 0.68f
+internal const val GUIDE_GENRE_AIRING_BORDER_ALPHA = 0.68f
 
 /**
  * Default genre accent colors for the TV guide.
@@ -49,4 +51,15 @@ internal fun guideGenreLabelRes(genre: GuideGenre): Int = when (genre) {
     GuideGenre.SERIES -> R.string.livetv_guide_genre_series
     GuideGenre.MUSIC -> R.string.livetv_guide_genre_music
     GuideGenre.DOCUMENTARY -> R.string.livetv_guide_genre_documentary
+}
+
+/** Estimated compact badge width for [genre] used by [GuideGridCell] in `BADGE` style. */
+internal fun guideGenreBadgeWidth(genre: GuideGenre): Dp = when (genre) {
+    GuideGenre.KIDS -> 34.dp
+    GuideGenre.NEWS -> 40.dp
+    GuideGenre.MUSIC -> 42.dp
+    GuideGenre.SERIES -> 44.dp
+    GuideGenre.MOVIES -> 48.dp
+    GuideGenre.SPORTS -> 48.dp
+    GuideGenre.DOCUMENTARY -> 76.dp
 }

@@ -51,6 +51,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.guide.custom.HighlightRule
 import app.grainwave.livetv.guide.guideGenreOf
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.tv.R
@@ -93,6 +94,8 @@ fun GuidePreviewPane(
     hasReminder: Boolean = false,
     hasRecording: Boolean = false,
     deviceMemory: DeviceMemory = rememberDeviceMemory(),
+    guideLook: ResolvedGuideLook = ResolvedGuideLook.Default,
+    highlightRule: HighlightRule? = null,
 ) {
     val context = LocalContext.current
     val timeFormat = remember(context) { DateFormat.getTimeFormat(context) }
@@ -219,16 +222,18 @@ fun GuidePreviewPane(
     }
 
     val isVideoActive = previewEnabled && player != null
+    val theme = guideLook.theme
     val slotBackground = when {
         isVideoActive -> Color.Black
         channel == null -> Color.Transparent
-        else -> LiveTvColors.RowRest
+        else -> theme.channelLogoFill
     }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = PREVIEW_HEIGHT),
+            .heightIn(min = PREVIEW_HEIGHT)
+            .background(theme.previewBackground),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -240,7 +245,7 @@ fun GuidePreviewPane(
                 .background(slotBackground)
                 .then(
                     if (!isVideoActive && channel != null) {
-                        Modifier.border(1.dp, LiveTvColors.RowBorder, LiveTvShapes.CellShape)
+                        Modifier.border(1.dp, theme.channelLogoBorder, LiveTvShapes.CellShape)
                     } else {
                         Modifier
                     },
@@ -345,12 +350,22 @@ fun GuidePreviewPane(
                 if (showRepeat) GuideBadgePill(GuideBadgeKind.REPEAT, compact = false)
                 if (hasReminder) GuideReminderMarker()
                 if (hasRecording) GuideRecordingMarker()
+                if (highlightRule != null) {
+                    val anyTeamLabel = stringResource(R.string.livetv_guide_look_highlights_followed_team_badge)
+                    val highlightLabel = highlightRuleDisplayLabel(highlightRule, anyTeamLabel)
+                    if (highlightLabel.isNotBlank()) {
+                        GuideHighlightBadgePill(
+                            label = highlightLabel,
+                            accentColor = guideLook.highlightColorFor(highlightRule),
+                        )
+                    }
+                }
                 if (genre != null && genreLabel != null) {
                     Box(
                         modifier = Modifier
                             .clip(LiveTvShapes.RowShape)
-                            .background(guideGenreFill(genre))
-                            .border(1.dp, guideGenreBorder(genre, airing = false), LiveTvShapes.RowShape)
+                            .background(guideLook.genreFill(genre))
+                            .border(1.dp, guideLook.genreBorder(genre, airing = false), LiveTvShapes.RowShape)
                             .padding(horizontal = 7.dp, vertical = 1.dp),
                     ) {
                         Text(
@@ -370,6 +385,7 @@ fun GuidePreviewPane(
             if (airingProgress != null) {
                 GuideProgressBar(
                     progress = airingProgress,
+                    fillColor = theme.progressFillColor,
                     modifier = Modifier.padding(vertical = PREVIEW_PROGRESS_PADDING_V),
                 )
             }

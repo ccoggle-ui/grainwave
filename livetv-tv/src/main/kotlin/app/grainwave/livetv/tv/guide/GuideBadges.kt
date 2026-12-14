@@ -2,16 +2,23 @@
 package app.grainwave.livetv.tv.guide
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -23,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import app.grainwave.livetv.guide.GuideGenre
 import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvShapes
@@ -90,6 +98,77 @@ internal fun GuideBadgePill(
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Clip,
+        )
+    }
+}
+
+/** Compact genre text badge rendered inside a guide cell when style is `GuideGenreStyle.BADGE`. */
+@Composable
+internal fun GuideGenreBadgePill(
+    genre: GuideGenre,
+    fillColor: Color,
+    borderColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val baseStyle = MaterialTheme.typography.labelSmall
+    val textStyle = remember(baseStyle) {
+        baseStyle.copy(
+            fontSize = 10.sp,
+            lineHeight = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+    Box(
+        modifier = modifier
+            .clip(LiveTvShapes.RowShape)
+            .background(fillColor)
+            .border(1.dp, borderColor, LiveTvShapes.RowShape)
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    ) {
+        Text(
+            text = stringResource(guideGenreLabelRes(genre)),
+            style = textStyle,
+            color = LiveTvColors.Paper,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+        )
+    }
+}
+
+/** Small star + label pill shown in [GuidePreviewPane] when a programme matches a highlight rule. */
+@Composable
+internal fun GuideHighlightBadgePill(
+    label: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .widthIn(max = 160.dp)
+            .clip(LiveTvShapes.RowShape)
+            .background(accentColor.copy(alpha = 0.20f))
+            .border(1.dp, accentColor.copy(alpha = 0.65f), LiveTvShapes.RowShape)
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Star,
+            contentDescription = stringResource(R.string.livetv_guide_look_highlight_marker_cd),
+            tint = accentColor,
+            modifier = Modifier.size(12.dp),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = LiveTvColors.Paper,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

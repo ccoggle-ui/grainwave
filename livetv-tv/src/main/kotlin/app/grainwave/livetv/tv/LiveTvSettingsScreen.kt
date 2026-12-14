@@ -129,6 +129,7 @@ import app.grainwave.livetv.discovery.LiveTvGatewayPrefs
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.favorites.FavoriteListsRepository
 import app.grainwave.livetv.guide.GuideWindowCache
+import app.grainwave.livetv.guide.custom.GuideCustomizationResolver
 import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.player.LiveStartBufferPreset
@@ -145,8 +146,10 @@ import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
 import app.grainwave.livetv.source.SourceRefreshRunner
 import app.grainwave.livetv.source.formatEpgOffsetMinutes
+import app.grainwave.livetv.sports.SportsSource
 import app.grainwave.livetv.transfer.ConfigTransferRepository
 import app.grainwave.livetv.tv.favorites.FavoriteListsTvScreen
+import app.grainwave.livetv.tv.guide.GuideLookSettingsSection
 import app.grainwave.livetv.tv.hidden.HiddenChannelsTvScreen
 import app.grainwave.livetv.tv.pin.LiveTvPinDialog
 import app.grainwave.livetv.tv.pin.LiveTvPinDialogMode
@@ -192,6 +195,8 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val transferRepository: ConfigTransferRepository = koinInject()
     val entitlements: Entitlements = koinInject()
     val remoteShortcutResolver: RemoteShortcutResolver = koinInject()
+    val guideCustomizationResolver: GuideCustomizationResolver = koinInject()
+    val sportsSource: SportsSource = koinInject()
     val liveTvPin: LiveTvPin = koinInject()
     val hiddenChannels: HiddenChannels = koinInject()
     val favoriteListsRepository: FavoriteListsRepository = koinInject()
@@ -204,6 +209,9 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     }
     val hasRemoteShortcuts = remember(entitlements, isPro) {
         entitlements.has(ProFeature.REMOTE_SHORTCUTS)
+    }
+    val hasGuideCustomization = remember(entitlements, isPro) {
+        entitlements.has(ProFeature.GUIDE_CUSTOMIZATION)
     }
     val pinIsSet by liveTvPin.isSet.collectAsState()
     val hiddenSet by hiddenChannels.snapshot.collectAsState()
@@ -563,6 +571,16 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                         }
                         LiveTvSettingsFooterText(text = stringResource(R.string.livetv_settings_match_frame_rate_help))
                     }
+
+                    GuideLookSettingsSection(
+                        hasGuideCustomization = hasGuideCustomization,
+                        savedCustomization = prefs.guideCustomization,
+                        resolver = guideCustomizationResolver,
+                        sportsSource = sportsSource,
+                        onOpenPro = { showPro = true },
+                        onText = onText,
+                        offText = offText,
+                    )
 
                     LiveTvSettingsGroup(title = stringResource(R.string.livetv_settings_section_remote_shortcuts)) {
                         if (hasRemoteShortcuts) {

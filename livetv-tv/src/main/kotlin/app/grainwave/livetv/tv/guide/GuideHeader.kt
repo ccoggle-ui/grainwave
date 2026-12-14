@@ -58,6 +58,7 @@ fun GuideHeader(
     modifier: Modifier = Modifier,
     channelColumnWidth: Dp = 220.dp,
     nowUtcMs: Long = rememberGuideNowUtcMs(),
+    guideLook: ResolvedGuideLook = ResolvedGuideLook.Default,
 ) {
     val context = LocalContext.current
     val timeFormat = remember(context) { DateFormat.getTimeFormat(context) }
@@ -67,11 +68,13 @@ fun GuideHeader(
     val rulerWidth = GUIDE_DP_PER_MINUTE * (windowDurationMs / MS_PER_MINUTE).toFloat()
     val windowEndUtcMs = windowStartUtcMs + windowDurationMs
     val nowInWindow = nowUtcMs >= windowStartUtcMs && nowUtcMs < windowEndUtcMs
+    val theme = guideLook.theme
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(GUIDE_HEADER_HEIGHT),
+            .height(GUIDE_HEADER_HEIGHT)
+            .background(theme.headerBackground),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -106,7 +109,7 @@ fun GuideHeader(
                             modifier = Modifier
                                 .width(TICK_LINE_WIDTH)
                                 .fillMaxHeight()
-                                .background(LiveTvColors.Hairline),
+                                .background(theme.hairline),
                         )
                         Text(
                             text = timeFormat.format(Date(tickUtcMs)),
@@ -125,7 +128,7 @@ fun GuideHeader(
                     modifier = Modifier
                         .width(NOW_LINE_WIDTH)
                         .fillMaxHeight()
-                        .background(LiveTvColors.Paper)
+                        .background(theme.nowLineColor)
                         .offset {
                             val minutes = (nowUtcMs - windowStartUtcMs).toFloat() / MS_PER_MINUTE
                             IntOffset((GUIDE_DP_PER_MINUTE.toPx() * minutes).roundToInt() - scrollState.value, 0)

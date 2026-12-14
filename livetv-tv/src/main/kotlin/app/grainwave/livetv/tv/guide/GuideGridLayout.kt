@@ -2,6 +2,7 @@
 package app.grainwave.livetv.tv.guide
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.grainwave.livetv.api.GuideProgrammeDto
@@ -36,6 +37,8 @@ internal data class GuideCell(
     val offset: Dp,
     val width: Dp,
     val genre: GuideGenre? = null,
+    val matchesFilters: Boolean = true,
+    val highlightColor: Color = Color.Unspecified,
 )
 
 /** Lane width for a duration at the timeline scale. */

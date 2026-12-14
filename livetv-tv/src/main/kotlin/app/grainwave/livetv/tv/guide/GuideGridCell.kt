@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.guide.custom.GuideGenreStyle
 import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvShapes
@@ -68,9 +70,11 @@ internal fun guideCellTestTag(row: Int, column: Int): String = "guide-cell-$row-
 
 internal val GUIDE_CELL_VERTICAL_GAP = 4.dp
 private val GUIDE_CELL_TEXT_PADDING_H = 10.dp
+private val GUIDE_CELL_STRIPE_TEXT_PADDING_START = 12.dp
 internal val GUIDE_CELL_TEXT_PADDING_V = 6.dp
 private val GUIDE_CELL_HEADER_GAP = 4.dp
 private val GUIDE_CELL_FOCUS_BORDER = 2.dp
+private val GUIDE_CELL_HIGHLIGHT_BORDER = 1.5.dp
 private val GUIDE_CELL_FOCUS_GENRE_STRIPE = 4.dp
 private val GUIDE_CELL_MIN_TITLE_WIDTH = 44.dp
 private val GUIDE_CELL_MIN_MARKER_WIDTH = 56.dp
@@ -80,6 +84,7 @@ private val GUIDE_BADGE_WIDTH_NEW = 34.dp
 private val GUIDE_BADGE_WIDTH_REPEAT = 48.dp
 private val GUIDE_BADGE_WIDTH_PREMIERE = 56.dp
 private const val GUIDE_PAST_ALPHA = 0.5f
+private const val GUIDE_FILTERED_OUT_ALPHA = 0.25f
 
 /** The OK press in progress on one cell: its long-press timer, and whether that timer already fired. */
 private class CenterKeyPress {
@@ -113,6 +118,9 @@ internal fun GuideGridCell(
     hasReminder: Boolean = false,
     hasRecording: Boolean = false,
     entryFocusRequester: FocusRequester? = null,
+    guideLook: ResolvedGuideLook = ResolvedGuideLook.Default,
+    titleTextStyle: TextStyle = LiveTvType.optionRow(),
+    timeTextStyle: TextStyle = LiveTvType.time(),
 ) {
     val programme = cell.programme
     val ownFocusRequester = remember(cellKey) { FocusRequester() }
@@ -129,17 +137,38 @@ internal fun GuideGridCell(
     val past = programme != null && cell.endMs <= nowUtcMs
     val progress = if (airing) guideElapsedFraction(cell.startMs, cell.endMs, nowUtcMs) else null
     val genre = cell.genre
+    val theme = guideLook.theme
+    val densitySpec = guideLook.density
+    val style = guideLook.style
+    val highlightColor = cell.highlightColor
+    val isHighlighted = highlightColor != Color.Unspecified
 
     val containerColor = when {
-        focused -> LiveTvColors.CardFocusedFill
-        genre != null -> guideGenreFill(genre)
-        airing -> LiveTvColors.CellAiringFill
-        else -> LiveTvColors.CellDefaultFill
+        focused -> theme.cellFocusedFill
+        genre != null && style == GuideGenreStyle.FILL -> guideLook.genreFill(genre)
+        airing -> theme.cellAiringFill
+        else -> theme.cellDefaultFill
     }
     val restBorderColor = when {
-        genre != null -> guideGenreBorder(genre, airing)
-        airing -> LiveTvColors.CellAiringBorder
-        else -> LiveTvColors.CellDefaultBorder
+        genre != null && style == GuideGenreStyle.FILL -> guideLook.genreBorder(genre, airing)
+        airing -> theme.cellAiringBorder
+        else -> theme.cellDefaultBorder
+    }
+    val borderWidth = when {
+        focused -> GUIDE_CELL_FOCUS_BORDER
+        isHighlighted -> GUIDE_CELL_HIGHLIGHT_BORDER
+        else -> 1.dp
+    }
+    val borderColor = when {
+        focused -> theme.focusBorderColor
+        isHighlighted -> highlightColor
+        else -> restBorderColor
+    }
+    val cellAlpha = when {
+        focused -> 1f
+        !cell.matchesFilters -> GUIDE_FILTERED_OUT_ALPHA
+        past -> GUIDE_PAST_ALPHA
+        else -> 1f
     }
     val contentColor = when {
         focused || airing -> LiveTvColors.Paper
@@ -167,7 +196,7 @@ internal fun GuideGridCell(
 
     Box(
         modifier = modifier
-            .padding(vertical = GUIDE_CELL_VERTICAL_GAP)
+            .padding(vertical = densitySpec.cellVerticalGap)
             .testTag(guideCellTestTag(rowIndex, cell.column))
             .focusRequester(focusRequester)
             .onFocusChanged {
@@ -225,23 +254,45 @@ internal fun GuideGridCell(
             )
             .semantics { selected = focused }
             .then(
-                if (focused) {
-                    Modifier.shadow(elevation = 12.dp, shape = shape, ambientColor = LiveTvColors.CardShadow, spotColor = LiveTvColors.CardShadow)
-                } else {
-                    Modifier
+                when {
+                    focused && isHighlighted -> Modifier.shadow(
+                        elevation = 14.dp,
+                        shape = shape,
+                        ambientColor = highlightColor,
+                        spotColor = highlightColor,
+                    )
+                    focused -> Modifier.shadow(
+                        elevation = 12.dp,
+                        shape = shape,
+                        ambientColor = LiveTvColors.CardShadow,
+                        spotColor = LiveTvColors.CardShadow,
+                    )
+                    isHighlighted -> Modifier.shadow(
+                        elevation = 8.dp,
+                        shape = shape,
+                        ambientColor = highlightColor,
+                        spotColor = highlightColor,
+                    )
+                    else -> Modifier
                 },
             )
-            .alpha(if (past && !focused) GUIDE_PAST_ALPHA else 1f)
+            .alpha(cellAlpha)
             .clip(shape)
             .background(containerColor, shape)
             .drawBehind {
-                val borderPx = (if (focused) GUIDE_CELL_FOCUS_BORDER else 1.dp).toPx()
-                val hasStripe = focused && genre != null
+                val borderPx = borderWidth.toPx()
+                if (isHighlighted) {
+                    drawRect(
+                        color = highlightColor.copy(alpha = if (focused) 0.16f else 0.12f),
+                    )
+                }
+                val hasStripe = genre != null &&
+                    (style == GuideGenreStyle.EDGE_STRIPE || (style == GuideGenreStyle.FILL && focused))
                 val stripePx = if (hasStripe) GUIDE_CELL_FOCUS_GENRE_STRIPE.toPx() else 0f
                 if (hasStripe && genre != null) {
                     val availableWidth = (size.width - borderPx).coerceAtLeast(0f)
                     drawRect(
-                        color = guideGenreAccent(genre),
+                        color = guideLook.genreAccent(genre),
                         topLeft = Offset(borderPx, 0f),
                         size = Size(minOf(stripePx, availableWidth), size.height),
                     )
@@ -260,7 +311,7 @@ internal fun GuideGridCell(
                         val fillWidth = (barWidth * progress).coerceIn(0f, barWidth)
                         if (fillWidth > 0f) {
                             drawRect(
-                                color = LiveTvColors.Paper,
+                                color = theme.progressFillColor,
                                 topLeft = Offset(left, top),
                                 size = Size(fillWidth, barHeight),
                             )
@@ -269,8 +320,8 @@ internal fun GuideGridCell(
                 }
             }
             .border(
-                width = if (focused) GUIDE_CELL_FOCUS_BORDER else 1.dp,
-                color = if (focused) LiveTvColors.Paper else restBorderColor,
+                width = borderWidth,
+                color = borderColor,
                 shape = shape,
             ),
     ) {
@@ -278,10 +329,15 @@ internal fun GuideGridCell(
         val showReminderMarker = showMarkers && hasReminder
         val showRecordingMarker = showMarkers && hasRecording
         val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val textStartPadding = if (style == GuideGenreStyle.EDGE_STRIPE && genre != null) {
+            GUIDE_CELL_STRIPE_TEXT_PADDING_START
+        } else {
+            GUIDE_CELL_TEXT_PADDING_H
+        }
         val markersWidth =
             (if (showReminderMarker) GUIDE_CELL_MARKER_SLOT_WIDTH else 0.dp) +
                 (if (showRecordingMarker) GUIDE_CELL_MARKER_SLOT_WIDTH else 0.dp)
-        var badgeBudget = cell.width - GUIDE_CELL_TEXT_PADDING_H * 2 - GUIDE_CELL_MIN_TITLE_WIDTH - markersWidth
+        var badgeBudget = cell.width - textStartPadding - GUIDE_CELL_TEXT_PADDING_H - GUIDE_CELL_MIN_TITLE_WIDTH - markersWidth
 
         fun claimBadge(estimatedWidth: Dp): Boolean {
             val needed = estimatedWidth * fontScale
@@ -290,17 +346,23 @@ internal fun GuideGridCell(
             return true
         }
 
-        // Priority when space is tight: LIVE > PREMIERE > NEW > REPEAT. Never both NEW and REPEAT.
+        // Priority when space is tight: LIVE > PREMIERE > NEW > REPEAT (> GENRE in BADGE style). Never both NEW and REPEAT.
         val badgeLive = airing && programme != null && programme.isLive && claimBadge(GUIDE_BADGE_WIDTH_LIVE)
         val badgePremiere = programme != null && programme.isPremiere && claimBadge(GUIDE_BADGE_WIDTH_PREMIERE)
         val badgeNew = programme != null && programme.isNew && claimBadge(GUIDE_BADGE_WIDTH_NEW)
         val badgeRepeat = programme != null && programme.isRepeat && !programme.isNew &&
             claimBadge(GUIDE_BADGE_WIDTH_REPEAT)
+        val badgeGenre = style == GuideGenreStyle.BADGE && genre != null && claimBadge(guideGenreBadgeWidth(genre))
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = GUIDE_CELL_TEXT_PADDING_H, vertical = GUIDE_CELL_TEXT_PADDING_V),
+                .padding(
+                    start = textStartPadding,
+                    end = GUIDE_CELL_TEXT_PADDING_H,
+                    top = densitySpec.textPaddingV,
+                    bottom = densitySpec.textPaddingV,
+                ),
             verticalArrangement = Arrangement.Center,
         ) {
             Row(
@@ -310,7 +372,7 @@ internal fun GuideGridCell(
             ) {
                 Text(
                     text = programme?.title ?: stringResource(R.string.livetv_guide_grid_no_data),
-                    style = LiveTvType.optionRow(),
+                    style = titleTextStyle,
                     fontWeight = FontWeight.SemiBold,
                     color = contentColor,
                     maxLines = 1,
@@ -321,12 +383,19 @@ internal fun GuideGridCell(
                 if (badgePremiere) GuideBadgePill(GuideBadgeKind.PREMIERE, compact = true)
                 if (badgeNew) GuideBadgePill(GuideBadgeKind.NEW, compact = true)
                 if (badgeRepeat) GuideBadgePill(GuideBadgeKind.REPEAT, compact = true)
+                if (badgeGenre && genre != null) {
+                    GuideGenreBadgePill(
+                        genre = genre,
+                        fillColor = guideLook.genreBadgeFill(genre),
+                        borderColor = guideLook.genreBadgeBorder(genre),
+                    )
+                }
                 if (showReminderMarker) GuideReminderMarker()
                 if (showRecordingMarker) GuideRecordingMarker()
             }
             Text(
                 text = timeLabel,
-                style = LiveTvType.time(),
+                style = timeTextStyle,
                 color = secondaryColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

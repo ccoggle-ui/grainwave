@@ -59,6 +59,8 @@ import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.guide.GuideChannelSource
+import app.grainwave.livetv.guide.custom.GuideCustomizationResolver
+import app.grainwave.livetv.guide.custom.HighlightRuleKind
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.pro.ProFeature
@@ -68,11 +70,13 @@ import app.grainwave.livetv.remote.RemoteAction
 import app.grainwave.livetv.remote.RemoteShortcutResolver
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelGroupView
+import app.grainwave.livetv.sports.SportsSource
 import app.grainwave.livetv.tv.actions.ChannelActionsDialog
 import app.grainwave.livetv.tv.favorites.AddToListTvDialog
 import app.grainwave.livetv.tv.guide.GuideHeader
 import app.grainwave.livetv.tv.guide.GuidePreviewPane
 import app.grainwave.livetv.tv.guide.LiveTvGuideGrid
+import app.grainwave.livetv.tv.guide.ResolvedGuideLook
 import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.rail.ChannelOrderEditor
 import app.grainwave.livetv.tv.rail.ChannelOrderEditorState
@@ -155,7 +159,22 @@ internal fun LiveTvGuideScreen(
     val entitlements: Entitlements = koinInject()
     val preferences: LiveTvPreferences = koinInject()
     val remoteShortcutResolver: RemoteShortcutResolver = koinInject()
+    val guideCustomizationResolver: GuideCustomizationResolver = koinInject()
+    val sportsSource: SportsSource = koinInject()
     val savedShortcuts by preferences.remoteShortcuts.collectAsState(initial = preferences.current.remoteShortcuts)
+    val guideCustomization by guideCustomizationResolver.effective.collectAsState(
+        initial = guideCustomizationResolver.currentEffective(),
+    )
+    val guideLook = remember(guideCustomization) { ResolvedGuideLook.from(guideCustomization) }
+    val followedTeams by sportsSource.followedTeams.collectAsState()
+    val hasTeamHighlightRules = remember(guideCustomization.highlightRules) {
+        guideCustomization.highlightRules.any { it.kind == HighlightRuleKind.TEAM }
+    }
+    LaunchedEffect(hasTeamHighlightRules, visibleSections) {
+        if (hasTeamHighlightRules && LiveTvSection.Sports in visibleSections) {
+            runCatching { sportsSource.refreshFollowsIfDue() }
+        }
+    }
     var railExpanded by remember { mutableStateOf(false) }
     var actionsTarget by remember { mutableStateOf<ChannelActionsTarget?>(null) }
     var addToListChannel by remember { mutableStateOf<LiveChannelEntity?>(null) }
@@ -237,7 +256,7 @@ internal fun LiveTvGuideScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(LiveTvColors.Background)
+            .background(guideLook.theme.background)
             .onFocusChanged { focus ->
                 liveRailTrace { "guide hasFocus=${focus.hasFocus}" }
                 guideHasFocus = focus.hasFocus
@@ -364,6 +383,7 @@ internal fun LiveTvGuideScreen(
                         windowDurationMs = guide.windowDurationMs,
                         scrollState = lanesScroll,
                         nowUtcMs = nowUtcMs,
+                        guideLook = guideLook,
                     )
                     LiveTvGuideGrid(
                         state = guide,
@@ -388,8 +408,11 @@ internal fun LiveTvGuideScreen(
                         entryFocusAllowed = guideHasFocus && !userNavigated,
                         reminderKeys = reminderKeys,
                         scheduledRecordingKeys = scheduledRecordingKeys,
+                        guideLook = guideLook,
+                        followedTeams = followedTeams,
                     )
                     val previewChannelId = guide.previewChannel?.channelId
+                    val previewChannelName = guide.previewChannel?.name
                     val previewProgramme = guide.previewProgramme
                     val previewStartMs = remember(previewProgramme?.start) {
                         previewProgramme?.let { parseGuideInstantMs(it.start) }
@@ -403,6 +426,17 @@ internal fun LiveTvGuideScreen(
                     val previewHasRecording = previewChannelId != null && previewProgramme != null &&
                         previewStartMs != null && previewEndMs != null &&
                         scheduledRecordingKeys.hasScheduledRecordingFor(previewChannelId, previewStartMs, previewEndMs)
+                    val previewHighlightRule = remember(previewProgramme, previewChannelName, guideLook, followedTeams) {
+                        if (previewProgramme != null && guideLook.hasHighlights) {
+                            guideLook.compiled.highlightFor(
+                                programme = previewProgramme,
+                                channelName = previewChannelName,
+                                followedTeams = followedTeams,
+                            )
+                        } else {
+                            null
+                        }
+                    }
                     GuidePreviewPane(
                         channel = guide.previewChannel,
                         programme = guide.previewProgramme,
@@ -417,6 +451,8 @@ internal fun LiveTvGuideScreen(
                         onPreviewReleased = onPreviewRelease,
                         hasReminder = previewHasReminder,
                         hasRecording = previewHasRecording,
+                        guideLook = guideLook,
+                        highlightRule = previewHighlightRule,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = GUIDE_PREVIEW_RESERVED_HEIGHT),

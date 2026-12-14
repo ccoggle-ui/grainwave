@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -39,12 +40,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
@@ -52,6 +53,7 @@ import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.recordings.hasScheduledRecordingFor
 import app.grainwave.livetv.reminders.hasReminderFor
+import app.grainwave.livetv.sports.FollowedTeam
 import app.grainwave.livetv.tv.GuideUiState
 import app.grainwave.livetv.tv.alignToThirtyMinutesUtcMs
 import app.grainwave.livetv.tv.liveRailTrace
@@ -60,14 +62,14 @@ import app.grainwave.livetv.tv.ui.LiveTvShapes
 import app.grainwave.livetv.tv.ui.LiveTvType
 import coil3.compose.AsyncImage
 
-/** Minimum height of one channel row at default font scale. */
-private val GUIDE_ROW_MIN_HEIGHT: Dp = 60.dp
-
 /** Extra vertical headroom above measured 2-line cell text so scaled fonts do not clip. */
 private val GUIDE_ROW_TEXT_HEADROOM: Dp = 2.dp
 
 /** Space kept left of a focused cell when the shared lane scrolls to bring it into view. */
 private val GUIDE_LANE_LEAD: Dp = 24.dp
+
+/** Opacity for channel column chrome when sports-only is active and the channel has no sports in window. */
+private const val GUIDE_CHANNEL_DIMMED_ALPHA = 0.42f
 
 /** Frames to wait for a freshly composed cell to attach before giving up on focusing it. */
 private const val FOCUS_ATTACH_MAX_FRAMES = 120
@@ -119,6 +121,8 @@ fun LiveTvGuideGrid(
     entryFocusAllowed: Boolean = false,
     reminderKeys: Set<String> = emptySet(),
     scheduledRecordingKeys: Set<String> = emptySet(),
+    guideLook: ResolvedGuideLook = ResolvedGuideLook.Default,
+    followedTeams: List<FollowedTeam> = emptyList(),
 ) {
     val channels = state.channels
     val currentOnFirstPaint by rememberUpdatedState(onFirstPaint)
@@ -308,19 +312,33 @@ fun LiveTvGuideGrid(
 
     val laneWidth = guideDurationDp(state.windowDurationMs)
     val textMeasurer = rememberTextMeasurer()
-    val titleStyle = MaterialTheme.typography.titleSmall
-    val secondaryStyle = MaterialTheme.typography.labelSmall
-    val rowHeight = remember(textMeasurer, density, titleStyle, secondaryStyle) {
+    val densitySpec = guideLook.density
+    val baseTitleStyle = LiveTvType.optionRow()
+    val baseTimeStyle = LiveTvType.time()
+    val titleStyle = remember(baseTitleStyle, densitySpec) {
+        baseTitleStyle.copy(
+            fontSize = densitySpec.titleFontSize,
+            lineHeight = densitySpec.titleLineHeight,
+        )
+    }
+    val timeStyle = remember(baseTimeStyle, densitySpec) {
+        baseTimeStyle.copy(
+            fontSize = densitySpec.timeFontSize,
+            lineHeight = densitySpec.timeLineHeight,
+        )
+    }
+    val rowHeight = remember(textMeasurer, density, titleStyle, timeStyle, densitySpec) {
         val titleHeightPx = textMeasurer.measure("Ag", style = titleStyle, maxLines = 1).size.height
-        val secondaryHeightPx = textMeasurer.measure("Ag", style = secondaryStyle, maxLines = 1).size.height
+        val secondaryHeightPx = textMeasurer.measure("Ag", style = timeStyle, maxLines = 1).size.height
         val measuredTextDp = with(density) { (titleHeightPx + secondaryHeightPx).toDp() }
-        val cellChromeDp = (GUIDE_CELL_VERTICAL_GAP + GUIDE_CELL_TEXT_PADDING_V) * 2
-        maxOf(GUIDE_ROW_MIN_HEIGHT, measuredTextDp + cellChromeDp + GUIDE_ROW_TEXT_HEADROOM)
+        val cellChromeDp = (densitySpec.cellVerticalGap + densitySpec.textPaddingV) * 2
+        maxOf(densitySpec.minRowHeight, measuredTextDp + cellChromeDp + GUIDE_ROW_TEXT_HEADROOM)
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
+            .background(guideLook.theme.surface)
             .onSizeChanged { gridWidthPx = it.width }
             .onFocusChanged { gridHasFocus = it.hasFocus },
     ) {
@@ -353,6 +371,10 @@ fun LiveTvGuideGrid(
                     entryFocusRequester = entryFocusRequester,
                     reminderKeys = reminderKeys,
                     scheduledRecordingKeys = scheduledRecordingKeys,
+                    guideLook = guideLook,
+                    followedTeams = followedTeams,
+                    titleStyle = titleStyle,
+                    timeStyle = timeStyle,
                     onRowPlaced = {
                         if (paintMarked.compareAndSet(false, true)) {
                             LivePerf.mark("guide_first_paint")
@@ -388,17 +410,36 @@ private fun GuideGridRow(
     entryFocusRequester: FocusRequester?,
     reminderKeys: Set<String>,
     scheduledRecordingKeys: Set<String>,
+    guideLook: ResolvedGuideLook,
+    followedTeams: List<FollowedTeam>,
+    titleStyle: TextStyle,
+    timeStyle: TextStyle,
     onRowPlaced: () -> Unit,
 ) {
-    val cells = remember(programmes, windowStartUtcMs, windowEndUtcMs) {
+    val baseCells = remember(programmes, windowStartUtcMs, windowEndUtcMs) {
         buildGuideCells(programmes, windowStartUtcMs, windowEndUtcMs)
     }
+    val cells = remember(baseCells, channel.name, guideLook, followedTeams) {
+        applyGuideCustomization(baseCells, channel.name, guideLook, followedTeams)
+    }
     val keys = remember(channel.channelId, programmes) { guideCellKeys(channel.channelId, programmes) }
+    val dimChannelColumn = remember(cells, guideLook.customization.sportsOnly) {
+        guideLook.customization.sportsOnly &&
+            cells.any { it.programme != null } &&
+            cells.none { it.matchesFilters }
+    }
     // The leftmost cell the window draws. Its programme index is not always 0: programmes that end
     // before the window start are not drawn, so the first drawn cell can be any column.
     val leftmostColumn = cells.firstOrNull()?.column
     Row(modifier = Modifier.fillMaxWidth().height(rowHeight).onGloballyPositioned { onRowPlaced() }) {
-        GuideChannelColumn(channel, showLogo)
+        GuideChannelColumn(
+            channel = channel,
+            showLogo = showLogo,
+            guideLook = guideLook,
+            titleStyle = titleStyle,
+            timeStyle = timeStyle,
+            dimmed = dimChannelColumn,
+        )
         Box(modifier = Modifier.weight(1f).fillMaxHeight().horizontalScroll(lanesScroll)) {
             Box(modifier = Modifier.width(laneWidth).fillMaxHeight()) {
                 cells.forEach { cell ->
@@ -434,6 +475,9 @@ private fun GuideGridRow(
                             hasReminder = hasReminder,
                             hasRecording = hasRecording,
                             entryFocusRequester = entryFocusRequester.takeIf { cell.column == entryColumn },
+                            guideLook = guideLook,
+                            titleTextStyle = titleStyle,
+                            timeTextStyle = timeStyle,
                             modifier = Modifier
                                 .offset(x = cell.offset)
                                 .width(cell.width)
@@ -469,27 +513,35 @@ private fun GuideGridRow(
 }
 
 @Composable
-private fun GuideChannelColumn(channel: LiveChannelEntity, showLogo: Boolean) {
+private fun GuideChannelColumn(
+    channel: LiveChannelEntity,
+    showLogo: Boolean,
+    guideLook: ResolvedGuideLook,
+    titleStyle: TextStyle,
+    timeStyle: TextStyle,
+    dimmed: Boolean,
+) {
     Row(
         modifier = Modifier
             .width(GUIDE_CHANNEL_COLUMN_WIDTH)
             .fillMaxHeight()
+            .alpha(if (dimmed) GUIDE_CHANNEL_DIMMED_ALPHA else 1f)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = channel.displayNumber,
-            style = LiveTvType.time(),
+            style = timeStyle,
             color = LiveTvColors.SecondaryText,
             maxLines = 1,
             modifier = Modifier.width(40.dp),
         )
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(guideLook.density.logoSize)
                 .clip(LiveTvShapes.CellShape)
-                .background(LiveTvColors.RowRest)
-                .border(1.dp, LiveTvColors.RowBorder, LiveTvShapes.CellShape)
+                .background(guideLook.theme.channelLogoFill)
+                .border(1.dp, guideLook.theme.channelLogoBorder, LiveTvShapes.CellShape)
                 .padding(4.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -504,7 +556,7 @@ private fun GuideChannelColumn(channel: LiveChannelEntity, showLogo: Boolean) {
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = channel.name,
-            style = LiveTvType.optionRow(),
+            style = titleStyle,
             fontWeight = FontWeight.SemiBold,
             color = LiveTvColors.Paper,
             maxLines = 1,
