@@ -193,6 +193,9 @@ object BackupCodec {
         blob: ByteArray,
         passphrase: String,
     ): RawDecodeResult {
+        if (blob.size > MAX_UNCOMPRESSED_BYTES + HEADER_BYTES + GCM_TAG_BYTES + 65_536) {
+            return RawDecodeResult.Corrupt("backup blob is too large (${blob.size} bytes)")
+        }
         if (blob.size < HEADER_BYTES + GCM_TAG_BYTES) {
             return RawDecodeResult.Corrupt("backup blob is too short (${blob.size} bytes)")
         }

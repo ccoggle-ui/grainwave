@@ -39,6 +39,7 @@ internal suspend fun resolveFollowedLiveMultiViewChannels(
     sportsSource: SportsSource,
     playback: SportsPlaybackHelper,
     hidden: HiddenSet,
+    groupIdsByChannel: Map<Int, Int> = emptyMap(),
 ): List<LiveChannel> {
     val limit = maxTiles.coerceIn(0, MultiViewCapability.MAX_TILES)
     if (limit == 0 || games.isEmpty()) return emptyList()
@@ -49,7 +50,7 @@ internal suspend fun resolveFollowedLiveMultiViewChannels(
     for (game in games) {
         if (resolved.size >= limit) break
         val detail = sportsSource.gameDetail(game.id) as? GatewayResult.Success ?: continue
-        val visibleChannels = filterDetailChannels(detail.data.channels, hidden)
+        val visibleChannels = filterDetailChannels(detail.data.channels, hidden, groupIdsByChannel)
         val target = playback.tuneOrder(visibleChannels)
             .firstOrNull { it.streamId !in seenStreamIds }
             ?: continue

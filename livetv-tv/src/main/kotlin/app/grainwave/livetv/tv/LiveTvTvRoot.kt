@@ -623,6 +623,9 @@ private fun LiveTvHome(
                     sportsSource = sportsSource,
                     playback = sportsPlayback,
                     hidden = hiddenChannels.currentSnapshot(),
+                    groupIdsByChannel = guide.channels.mapNotNull { entity ->
+                        entity.channelId.substringAfterLast(':').toIntOrNull()?.let { it to entity.groupId }
+                    }.toMap(),
                 )
                 if (screen != LiveTvScreen.Sports) return@launch
                 if (resolved.isEmpty()) {
@@ -800,6 +803,9 @@ private fun LiveTvHome(
                         sportsSource = sportsSource,
                         playback = sportsPlayback,
                         hidden = hiddenChannels.currentSnapshot(),
+                        groupIdsByChannel = guide.channels.mapNotNull { entity ->
+                            entity.channelId.substringAfterLast(':').toIntOrNull()?.let { it to entity.groupId }
+                        }.toMap(),
                     )
                 }
                 MultiViewTvScreen(

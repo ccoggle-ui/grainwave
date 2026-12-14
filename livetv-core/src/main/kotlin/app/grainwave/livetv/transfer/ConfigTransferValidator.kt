@@ -4,6 +4,7 @@ package app.grainwave.livetv.transfer
 import app.grainwave.livetv.data.HiddenKind
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.reminders.normalizeReminderLeadMinutes
+import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.source.SourceId
 import java.net.URI
 import java.net.URISyntaxException
@@ -244,8 +245,16 @@ object ConfigTransferValidator {
         if (hasControlChars(source.label)) errors += "$field.label contains control characters"
 
         validateUrl(source.playlistUrl, "$field.playlistUrl", errors, warnings, required = true)
+        val playlistHost = hostOf(source.playlistUrl.trim())
+        if (playlistHost != null && isLoopbackLinkLocalOrUnspecified(playlistHost)) {
+            errors += "$field.playlistUrl host is loopback/link-local and cannot be transferred"
+        }
         source.epgUrl?.takeIf { it.isNotBlank() }?.let {
             validateUrl(it, "$field.epgUrl", errors, warnings)
+            val epgHost = hostOf(it.trim())
+            if (epgHost != null && isLoopbackLinkLocalOrUnspecified(epgHost)) {
+                errors += "$field.epgUrl host is loopback/link-local and cannot be transferred"
+            }
         }
 
         val normalizedHeaders = LinkedHashMap<String, String>()
@@ -330,7 +339,12 @@ object ConfigTransferValidator {
             errors += "$field.kind '$kind' must be CHANNEL or GROUP"
         }
 
-        val key = entry.key.trim()
+        val trimmedKey = entry.key.trim()
+        val key = if (sourceRef == SourceId.GATEWAY.value && kind == HiddenKind.CHANNEL.name) {
+            ChannelRepository.normalizeChannelId(trimmedKey)
+        } else {
+            trimmedKey
+        }
         if (key.isEmpty()) {
             errors += "$field.key is blank"
         }
