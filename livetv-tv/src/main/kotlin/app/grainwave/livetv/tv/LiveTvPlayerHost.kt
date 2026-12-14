@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.pro.ProFeature
@@ -43,6 +44,7 @@ import app.grainwave.livetv.player.LiveState
 import app.grainwave.livetv.player.LiveTextTrack
 import app.grainwave.livetv.player.RecordingPlayTarget
 import app.grainwave.livetv.player.RecordingPlayback
+import app.grainwave.livetv.tv.favorites.AddToListTvDialog
 import app.grainwave.livetv.tv.osd.MiniGuideOverlay
 import app.grainwave.livetv.tv.player.FRAME_RATE_MATCH_DEBOUNCE_MS
 import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_BACK
@@ -427,6 +429,7 @@ internal fun LiveTvPlayerHost(
     onSelectGroup: (String) -> Unit,
     onBack: () -> Unit,
     onAddToMultiView: ((LiveChannel) -> Unit)? = null,
+    onOpenPro: (() -> Unit)? = null,
     /** The recording on the player, or null for live. A recording takes every key, so the channel keys stay off it. */
     recording: RecordingPlayback? = null,
     castRegistrar: LiveTvCastPlayerRegistrar? = null,
@@ -460,6 +463,8 @@ internal fun LiveTvPlayerHost(
     var audioPickerOpen by remember { mutableStateOf(false) }
     var subtitlePickerOpen by remember { mutableStateOf(false) }
     var picturePickerOpen by remember { mutableStateOf(false) }
+    var addToListChannel by remember { mutableStateOf<LiveChannelEntity?>(null) }
+    var showProFallback by remember { mutableStateOf(false) }
     val hostFocus = remember { FocusRequester() }
     val latestGuide by rememberUpdatedState(guide)
     val latestOnBack by rememberUpdatedState(onBack)
@@ -534,6 +539,18 @@ internal fun LiveTvPlayerHost(
         if (id != null) add(LiveChannel(id = id, name = guide.findChannel(channelId)?.name.orEmpty()))
     }
     val addToMultiView: ((String) -> Unit)? = onAddToMultiView?.let { add -> addToMultiViewAction(add) }
+    val addToListAction: (String) -> Unit = { channelId ->
+        val target = guide.findChannel(channelId)
+        if (target != null) {
+            miniGuideOpen = false
+            if (!entitlements.has(ProFeature.MULTIPLE_FAVORITES)) {
+                if (onOpenPro != null) onOpenPro() else showProFallback = true
+            } else {
+                addToListChannel = target
+            }
+        }
+    }
+    val onAddToList: ((String) -> Unit)? = if (recording == null) addToListAction else null
     val openAudioAction: () -> Unit = {
         miniGuideOpen = false
         audioPickerOpen = true
@@ -607,17 +624,41 @@ internal fun LiveTvPlayerHost(
     LaunchedEffect(textTracks.isEmpty()) {
         if (textTracks.isEmpty()) subtitlePickerOpen = false
     }
-    LaunchedEffect(miniGuideOpen, audioPickerOpen, subtitlePickerOpen, picturePickerOpen) {
-        if (!miniGuideOpen && !audioPickerOpen && !subtitlePickerOpen && !picturePickerOpen) hostFocus.requestFocus()
+    LaunchedEffect(
+        miniGuideOpen,
+        audioPickerOpen,
+        subtitlePickerOpen,
+        picturePickerOpen,
+        addToListChannel,
+        showProFallback,
+    ) {
+        if (!miniGuideOpen &&
+            !audioPickerOpen &&
+            !subtitlePickerOpen &&
+            !picturePickerOpen &&
+            addToListChannel == null &&
+            !showProFallback
+        ) {
+            hostFocus.requestFocus()
+        }
     }
 
     // The one Back path for the player. It runs from the dispatcher (targetSdk 36 routes Back there
     // before key events), so the key handler below only consumes the Back key.
     LiveTvBackHandler(
         enabled = true,
-        reattachKey = listOf(miniGuideOpen, audioPickerOpen, subtitlePickerOpen, picturePickerOpen),
+        reattachKey = listOf(
+            miniGuideOpen,
+            audioPickerOpen,
+            subtitlePickerOpen,
+            picturePickerOpen,
+            addToListChannel != null,
+            showProFallback,
+        ),
     ) {
         when {
+            showProFallback -> { showProFallback = false }
+            addToListChannel != null -> { addToListChannel = null }
             picturePickerOpen -> { picturePickerOpen = false }
             subtitlePickerOpen -> { subtitlePickerOpen = false }
             audioPickerOpen -> { audioPickerOpen = false }
@@ -641,7 +682,15 @@ internal fun LiveTvPlayerHost(
             }
             return true
         }
-        if (miniGuideOpen || audioPickerOpen || subtitlePickerOpen || picturePickerOpen) return false
+        if (miniGuideOpen ||
+            audioPickerOpen ||
+            subtitlePickerOpen ||
+            picturePickerOpen ||
+            addToListChannel != null ||
+            showProFallback
+        ) {
+            return false
+        }
         if (isLiveSearchKey(keyCode)) {
             onOpenSearch()
             return true
@@ -727,6 +776,7 @@ internal fun LiveTvPlayerHost(
                 },
                 onSelectGroup = onSelectGroup,
                 onClose = { miniGuideOpen = false },
+                onAddToList = onAddToList,
                 onAddToMultiView = addToMultiView,
                 onOpenAudio = onOpenAudio,
                 onOpenSubtitles = onOpenSubtitles,
@@ -820,6 +870,19 @@ internal fun LiveTvPlayerHost(
                 options = options,
                 onDismiss = { picturePickerOpen = false },
             )
+        }
+        addToListChannel?.let { target ->
+            AddToListTvDialog(
+                channel = target,
+                onOpenPro = {
+                    addToListChannel = null
+                    if (onOpenPro != null) onOpenPro() else showProFallback = true
+                },
+                onDismiss = { addToListChannel = null },
+            )
+        }
+        if (showProFallback) {
+            ProScreen(onDismiss = { showProFallback = false })
         }
     }
 }

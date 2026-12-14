@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,7 +37,9 @@ import app.grainwave.livetv.discovery.GatewayLocator
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvGatewayPrefs
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.favorites.FavoriteListsRepository
 import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.phone.favorites.FavoriteListsPhoneScreen
 import app.grainwave.livetv.phone.hidden.HiddenChannelsPhoneScreen
 import app.grainwave.livetv.phone.pairing.PhonePairingPushScreen
 import app.grainwave.livetv.phone.pin.LiveTvChangePinDialog
@@ -102,9 +105,11 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val entitlements: Entitlements = koinInject()
     val liveTvPin: LiveTvPin = koinInject()
     val hiddenChannels: HiddenChannels = koinInject()
+    val favoriteLists: FavoriteListsRepository = koinInject()
     val isPro by entitlements.isPro.collectAsState()
     val isPinSet by liveTvPin.isSet.collectAsState()
     val hiddenSet by hiddenChannels.snapshot.collectAsState()
+    val channelLists by favoriteLists.channelLists.collectAsState(initial = emptyList())
     val sourceReader = remember(database) { RoomSourceListReader(database) }
     val prefs: LiveTvGatewayPrefs by remember { preferences.state }.collectAsState(initial = LiveTvGatewayPrefs())
     val scope = rememberCoroutineScope()
@@ -119,6 +124,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var showManagement by rememberSaveable { mutableStateOf(false) }
     var showWizard by rememberSaveable { mutableStateOf(false) }
     var showFirstRunNotice by rememberSaveable { mutableStateOf(false) }
+    var showFavoriteLists by rememberSaveable { mutableStateOf(false) }
     var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
     var showExportSetupCode by rememberSaveable { mutableStateOf(false) }
     var showImportSetupCode by rememberSaveable { mutableStateOf(false) }
@@ -301,6 +307,25 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                 onOpenManagement = { showManagement = true },
                 onAddSource = openWizardWithNoticeCheck,
             )
+
+            item(key = "favorite_lists") {
+                LiveTvSection(title = null) {
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_fav_lists_settings_row),
+                        description = stringResource(R.string.livetv_fav_lists_settings_row_desc),
+                        value = if (channelLists.isNotEmpty()) {
+                            pluralStringResource(
+                                R.plurals.livetv_fav_lists_settings_count,
+                                channelLists.size,
+                                channelLists.size,
+                            )
+                        } else {
+                            null
+                        },
+                        onClick = { showFavoriteLists = true },
+                    )
+                }
+            }
 
             item(key = "hidden_channels") {
                 val hiddenCount =
@@ -500,6 +525,12 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     if (showHiddenChannels) {
         HiddenChannelsPhoneScreen(
             onDismiss = { showHiddenChannels = false },
+        )
+    }
+
+    if (showFavoriteLists) {
+        FavoriteListsPhoneScreen(
+            onDismiss = { showFavoriteLists = false },
         )
     }
 

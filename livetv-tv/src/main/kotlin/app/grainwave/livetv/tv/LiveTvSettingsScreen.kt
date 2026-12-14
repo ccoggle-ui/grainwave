@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
@@ -126,6 +127,7 @@ import app.grainwave.livetv.discovery.GatewayLocator
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvGatewayPrefs
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.favorites.FavoriteListsRepository
 import app.grainwave.livetv.guide.GuideWindowCache
 import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.pin.LiveTvPin
@@ -141,6 +143,7 @@ import app.grainwave.livetv.source.SourceKind
 import app.grainwave.livetv.source.SourceRefreshRunner
 import app.grainwave.livetv.source.formatEpgOffsetMinutes
 import app.grainwave.livetv.transfer.ConfigTransferRepository
+import app.grainwave.livetv.tv.favorites.FavoriteListsTvScreen
 import app.grainwave.livetv.tv.hidden.HiddenChannelsTvScreen
 import app.grainwave.livetv.tv.pin.LiveTvPinDialog
 import app.grainwave.livetv.tv.pin.LiveTvPinDialogMode
@@ -187,12 +190,17 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val entitlements: Entitlements = koinInject()
     val liveTvPin: LiveTvPin = koinInject()
     val hiddenChannels: HiddenChannels = koinInject()
+    val favoriteListsRepository: FavoriteListsRepository = koinInject()
     val isPro by entitlements.isPro.collectAsState()
     val hasFrameRateMatching = remember(entitlements, isPro) {
         entitlements.has(ProFeature.FRAME_RATE_MATCHING)
     }
+    val hasMultipleFavorites = remember(entitlements, isPro) {
+        entitlements.has(ProFeature.MULTIPLE_FAVORITES)
+    }
     val pinIsSet by liveTvPin.isSet.collectAsState()
     val hiddenSet by hiddenChannels.snapshot.collectAsState()
+    val favoriteLists by favoriteListsRepository.channelLists.collectAsState(initial = emptyList())
     val appContext = LocalContext.current.applicationContext
     val appVersion = remember(appContext) {
         runCatching {
@@ -215,10 +223,13 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val gatewayFieldFocus = remember { FocusRequester() }
     var gatewayFieldHasFocus by remember { mutableStateOf(false) }
+    val favoriteListsRowFocus = remember { FocusRequester() }
+    var favoriteListsRowHasFocus by remember { mutableStateOf(false) }
     val hiddenChannelsRowFocus = remember { FocusRequester() }
     var hiddenChannelsRowHasFocus by remember { mutableStateOf(false) }
     val pinPrimaryRowFocus = remember { FocusRequester() }
     var pinPrimaryRowHasFocus by remember { mutableStateOf(false) }
+    var restoreFavoriteListsRowFocusTick by remember { mutableIntStateOf(0) }
     var restoreHiddenRowFocusTick by remember { mutableIntStateOf(0) }
     var restorePinRowFocusTick by remember { mutableIntStateOf(0) }
 
@@ -230,6 +241,12 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     // field) instead of the header Close pill; Close stays reachable with Up from there.
     LaunchedEffect(Unit) {
         requestDialogInitialFocus(gatewayFieldFocus) { gatewayFieldHasFocus }
+    }
+
+    LaunchedEffect(restoreFavoriteListsRowFocusTick) {
+        if (restoreFavoriteListsRowFocusTick > 0) {
+            requestDialogInitialFocus(favoriteListsRowFocus) { favoriteListsRowHasFocus }
+        }
     }
 
     LaunchedEffect(restoreHiddenRowFocusTick) {
@@ -264,6 +281,8 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var showExportTransferDialog by rememberSaveable { mutableStateOf(false) }
     var showImportTransferDialog by rememberSaveable { mutableStateOf(false) }
     var showPro by rememberSaveable { mutableStateOf(false) }
+    var restoreFavListsFocusAfterPro by rememberSaveable { mutableStateOf(false) }
+    var showFavoriteLists by rememberSaveable { mutableStateOf(false) }
     var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
     var activePinPrompt by remember { mutableStateOf<ActivePinPrompt?>(null) }
 
@@ -617,6 +636,55 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             },
                         )
 
+                        LiveTvSettingsGroup(title = stringResource(R.string.livetv_fav_lists_title)) {
+                            val listsCount = favoriteLists.size
+                            val listsBadge = when {
+                                listsCount > 0 && !hasMultipleFavorites -> stringResource(
+                                    R.string.livetv_fav_lists_detail_format,
+                                    pluralStringResource(
+                                        R.plurals.livetv_fav_lists_count_badge,
+                                        listsCount,
+                                        listsCount,
+                                    ),
+                                    stringResource(R.string.livetv_fav_lists_readonly_badge),
+                                )
+
+                                listsCount > 0 -> pluralStringResource(
+                                    R.plurals.livetv_fav_lists_count_badge,
+                                    listsCount,
+                                    listsCount,
+                                )
+
+                                else -> null
+                            }
+                            val favListsCd = stringResource(R.string.livetv_fav_lists_settings_row_cd)
+                            if (hasMultipleFavorites || listsCount > 0) {
+                                LiveTvSettingsActionRow(
+                                    label = stringResource(R.string.livetv_fav_lists_settings_row),
+                                    leadingIcon = Icons.AutoMirrored.Outlined.PlaylistPlay,
+                                    trailingText = listsBadge,
+                                    focusRequester = favoriteListsRowFocus,
+                                    onClick = { showFavoriteLists = true },
+                                    modifier = Modifier
+                                        .onFocusChanged { favoriteListsRowHasFocus = it.hasFocus }
+                                        .semantics { contentDescription = favListsCd },
+                                )
+                            } else {
+                                LiveTvSettingsProLockedRow(
+                                    label = stringResource(R.string.livetv_fav_lists_settings_row),
+                                    badgeText = stringResource(R.string.livetv_settings_pro_badge),
+                                    focusRequester = favoriteListsRowFocus,
+                                    onClick = {
+                                        restoreFavListsFocusAfterPro = true
+                                        showPro = true
+                                    },
+                                    modifier = Modifier
+                                        .onFocusChanged { favoriteListsRowHasFocus = it.hasFocus }
+                                        .semantics { contentDescription = favListsCd },
+                                )
+                            }
+                        }
+
                         LiveTvSettingsGroup(title = stringResource(R.string.livetv_settings_section_hidden_pin)) {
                             val totalHiddenCount = remember(hiddenSet) {
                                 hiddenSet.groupsBySource.values.sumOf { it.size } +
@@ -836,7 +904,24 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     }
 
     if (showPro) {
-        ProScreen(onDismiss = { showPro = false })
+        ProScreen(
+            onDismiss = {
+                showPro = false
+                if (restoreFavListsFocusAfterPro) {
+                    restoreFavListsFocusAfterPro = false
+                    restoreFavoriteListsRowFocusTick++
+                }
+            },
+        )
+    }
+
+    if (showFavoriteLists) {
+        FavoriteListsTvScreen(
+            onDismiss = {
+                showFavoriteLists = false
+                restoreFavoriteListsRowFocusTick++
+            },
+        )
     }
 
     if (showHiddenChannels) {

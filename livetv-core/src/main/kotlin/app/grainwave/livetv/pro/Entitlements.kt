@@ -15,7 +15,7 @@ enum class ProFeature(val shipped: Boolean) {
     MULTI_VIEW(shipped = true),
     GUIDE_CUSTOMIZATION(shipped = false),
     FRAME_RATE_MATCHING(shipped = true),
-    MULTIPLE_FAVORITES(shipped = false),
+    MULTIPLE_FAVORITES(shipped = true),
     BACKUP_RESTORE(shipped = false),
     REMOTE_SHORTCUTS(shipped = false),
 }

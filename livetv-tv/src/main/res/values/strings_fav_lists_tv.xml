@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <!-- Multiple favorites lists and custom groups (TV) -->
+    <string name="livetv_fav_lists_add_to_list">Add to list…</string>
+    <string name="livetv_fav_lists_settings_row">Lists and groups</string>
+    <string name="livetv_fav_lists_settings_row_cd">Manage favorites lists and custom groups</string>
+    <string name="livetv_fav_lists_readonly_badge">Read-only</string>
+    <plurals name="livetv_fav_lists_count_badge">
+        <item quantity="one">%1$d list</item>
+        <item quantity="other">%1$d lists</item>
+    </plurals>
+    <plurals name="livetv_fav_lists_channel_count">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
+    <string name="livetv_fav_lists_kind_favorites">Favorites list</string>
+    <string name="livetv_fav_lists_kind_group">Custom group</string>
+    <string name="livetv_fav_lists_detail_format">%1$s · %2$s</string>
+
+    <!-- Add-to-list picker dialog -->
+    <string name="livetv_fav_lists_picker_title">Add to list</string>
+    <string name="livetv_fav_lists_picker_empty">No lists or custom groups yet.</string>
+    <string name="livetv_fav_lists_picker_new_list">New list…</string>
+    <string name="livetv_fav_lists_picker_new_group">New group…</string>
+    <string name="livetv_fav_lists_picker_done">Done</string>
+
+    <!-- Name entry dialog (create / rename) -->
+    <string name="livetv_fav_lists_create_list_title">New favorites list</string>
+    <string name="livetv_fav_lists_create_group_title">New custom group</string>
+    <string name="livetv_fav_lists_rename_title">Rename %1$s</string>
+    <string name="livetv_fav_lists_name_label">Name</string>
+    <string name="livetv_fav_lists_name_hint_list">Sports, Kids, News…</string>
+    <string name="livetv_fav_lists_name_hint_group">Weekend Sports, Local News…</string>
+    <string name="livetv_fav_lists_name_error_blank">Enter a name.</string>
+    <string name="livetv_fav_lists_action_create">Create</string>
+    <string name="livetv_fav_lists_action_save">Save</string>
+    <string name="livetv_fav_lists_action_cancel">Cancel</string>
+
+    <!-- TV settings two-pane manager -->
+    <string name="livetv_fav_lists_title">Lists and groups</string>
+    <string name="livetv_fav_lists_blurb">Organize channels into extra favorites lists and custom groups in your guide.</string>
+    <string name="livetv_fav_lists_close">Close</string>
+    <string name="livetv_fav_lists_new_list">New list</string>
+    <string name="livetv_fav_lists_new_group">New group</string>
+    <string name="livetv_fav_lists_readonly_banner">Your lists are read-only without Pro. You can still watch from them.</string>
+    <string name="livetv_fav_lists_get_pro">Get Pro</string>
+    <string name="livetv_fav_lists_lists_header">Lists and groups</string>
+    <string name="livetv_fav_lists_empty">No lists or custom groups yet. Create one here or add channels from the guide.</string>
+    <string name="livetv_fav_lists_empty_readonly">No lists or custom groups yet. Get Pro to create extra favorites lists and custom groups.</string>
+    <string name="livetv_fav_lists_empty_channels">No channels in this list yet. Long-press a channel in the guide and choose Add to list…</string>
+    <string name="livetv_fav_lists_empty_channels_readonly">No channels in this list for the active source.</string>
+
+    <!-- List & channel management actions -->
+    <string name="livetv_fav_lists_action_rename">Rename</string>
+    <string name="livetv_fav_lists_action_move_up">Move up</string>
+    <string name="livetv_fav_lists_action_move_down">Move down</string>
+    <string name="livetv_fav_lists_action_delete">Delete</string>
+    <string name="livetv_fav_lists_action_remove">Remove</string>
+    <string name="livetv_fav_lists_delete_title">Delete %1$s?</string>
+    <string name="livetv_fav_lists_delete_body">This removes this list and its channel memberships from this device. Built-in Favorites stay untouched.</string>
+    <string name="livetv_fav_lists_delete_confirm">Delete</string>
+</resources>

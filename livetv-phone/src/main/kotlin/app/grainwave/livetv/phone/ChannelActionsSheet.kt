@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FiberManualRecord
@@ -89,6 +90,7 @@ internal fun ChannelActionsSheet(
     onRecord: ((LiveChannelEntity, GuideProgrammeDto?) -> Unit)? = null,
     detailsProgramme: GuideProgrammeDto? = target.programme,
     onShowDetails: ((LiveChannelEntity, GuideProgrammeDto) -> Unit)? = null,
+    onAddToList: ((LiveChannelEntity) -> Unit)? = null,
     capabilities: SourceCapabilities = capabilitiesForChannel(target.channel.channelId),
 ) {
     val headerText = listOf(target.channel.displayNumber, target.channel.name)
@@ -206,6 +208,16 @@ internal fun ChannelActionsSheet(
                     onDismiss()
                 },
             )
+            if (onAddToList != null) {
+                SheetActionRow(
+                    icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
+                    label = stringResource(R.string.livetv_fav_lists_action_add_to_list),
+                    onClick = {
+                        onDismiss()
+                        onAddToList(target.channel)
+                    },
+                )
+            }
             if (capabilities.canReminders) {
                 reminderProgramme?.let { programme ->
                     SheetActionRow(

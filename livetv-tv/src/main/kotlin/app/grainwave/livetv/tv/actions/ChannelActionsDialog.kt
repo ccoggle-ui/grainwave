@@ -3,6 +3,7 @@ package app.grainwave.livetv.tv.actions
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FiberManualRecord
@@ -56,6 +57,7 @@ fun ChannelActionsDialog(
     onSetReminder: (GuideProgrammeDto) -> Unit = {},
     onRecord: (() -> Unit)? = null,
     onOpenInMultiView: (() -> Unit)? = null,
+    onAddToList: (() -> Unit)? = null,
     viewModel: ChannelActionsViewModel = rememberChannelActionsViewModel(),
 ) {
     val state: ChannelActionsUiState by viewModel.state.collectAsState()
@@ -74,6 +76,7 @@ fun ChannelActionsDialog(
             R.string.livetv_channel_actions_favorite_add
         },
     )
+    val addToListLabel = stringResource(R.string.livetv_fav_lists_add_to_list)
     val moveLabel = stringResource(R.string.livetv_channel_actions_move)
     val reminderLabel = stringResource(R.string.livetv_channel_actions_reminder)
     val recordLabel = stringResource(R.string.livetv_channel_actions_record)
@@ -90,6 +93,16 @@ fun ChannelActionsDialog(
                 onClick = { viewModel.toggleFavorite(channel.channelId) },
             ),
         )
+        if (onAddToList != null) {
+            add(
+                LiveTvDialogOption(
+                    key = "add_to_list",
+                    title = addToListLabel,
+                    icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
+                    onClick = onAddToList,
+                ),
+            )
+        }
         add(
             LiveTvDialogOption(
                 key = "move",

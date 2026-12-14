@@ -61,12 +61,14 @@ import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvAvailability
+import app.grainwave.livetv.favorites.FavoriteListsRepository
 import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.guide.GuideStateMachine
 import app.grainwave.livetv.guide.GuideUiState
 import app.grainwave.livetv.guide.GuideWindowCache
 import app.grainwave.livetv.guide.GuideWindowLoader
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.phone.favorites.AddToListPhoneSheet
 import app.grainwave.livetv.phone.sports.PhoneSportsHost
 import app.grainwave.livetv.phone.ui.LiveTvControlPill
 import app.grainwave.livetv.phone.ui.LiveTvEmptyState
@@ -83,6 +85,8 @@ import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.pro.Entitlements
+import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.recordings.RecordingFailure
 import app.grainwave.livetv.recordings.RecordingPlaybackKind
 import app.grainwave.livetv.recordings.RecordingsEvent
@@ -201,6 +205,10 @@ private fun LiveTvPhoneGuide(
     val windowLoader: GuideWindowLoader = koinInject()
     val reminders: ReminderService = koinInject()
     val recordings: RecordingsViewModel = koinInject()
+    val favoriteLists: FavoriteListsRepository = koinInject()
+    val entitlements: Entitlements = koinInject()
+    val initialListsReadOnly = remember(entitlements) { !entitlements.has(ProFeature.MULTIPLE_FAVORITES) }
+    val listsReadOnly by favoriteLists.isReadOnly.collectAsState(initial = initialListsReadOnly)
     val scope = rememberCoroutineScope()
     val sink = remember { PhoneGuideEffects() }
     val machine = remember(guideChannelSource, windowCache, windowLoader) {
@@ -226,10 +234,12 @@ private fun LiveTvPhoneGuide(
     var selectedTab by rememberSaveable { mutableStateOf(LiveTvPhoneTab.GUIDE) }
     var gridVisible by rememberSaveable { mutableStateOf(false) }
     var actionsTarget by remember { mutableStateOf<ChannelActionsTarget?>(null) }
+    var listPickerChannel by remember { mutableStateOf<LiveChannelEntity?>(null) }
     var detailsTarget by remember { mutableStateOf<ProgrammeDetailsTarget?>(null) }
     var debugTuneId by rememberSaveable { mutableStateOf<Int?>(null) }
     var overlay by rememberSaveable { mutableStateOf<LiveTvPhoneOverlayScreen?>(null) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var showPro by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val reminderSaved = stringResource(R.string.livetv_phone_reminder_saved)
     val reminderFailed = stringResource(R.string.livetv_phone_reminder_failed)
@@ -452,6 +462,13 @@ private fun LiveTvPhoneGuide(
             onJumpToNow = { machine.jumpToNow() },
             onRefresh = { machine.refresh() },
             onToggleFavorite = { channelId -> machine.toggleFavorite(channelId) },
+            onAddToList = { channel ->
+                if (listsReadOnly) {
+                    showPro = true
+                } else {
+                    listPickerChannel = channel
+                }
+            },
             onSetReminder = { channel, programme -> machine.requestReminder(channel, programme) },
             onRemoveReminder = { programme ->
                 scope.launch {
@@ -511,6 +528,21 @@ private fun LiveTvPhoneGuide(
     if (settingsOpen) {
         LiveTvSettingsScreen(onDismiss = { settingsOpen = false })
     }
+    listPickerChannel?.let { channel ->
+        AddToListPhoneSheet(
+            channel = channel,
+            onRequirePro = {
+                listPickerChannel = null
+                showPro = true
+            },
+            onDismiss = { listPickerChannel = null },
+            favoriteLists = favoriteLists,
+            entitlements = entitlements,
+        )
+    }
+    if (showPro) {
+        ProScreen(onDismiss = { showPro = false })
+    }
 }
 
 /**
@@ -545,6 +577,7 @@ internal fun LiveTvPhoneContent(
     scheduledRecordingKeys: Set<String> = emptySet(),
     gatewayEnabled: Boolean = true,
     onShowProgrammeDetails: ((LiveChannelEntity, GuideProgrammeDto) -> Unit)? = null,
+    onAddToList: ((LiveChannelEntity) -> Unit)? = null,
     onRemoveReminder: ((GuideProgrammeDto) -> Unit)? = null,
     onDismissDetails: () -> Unit = {},
     menuActions: LiveTvPhoneMenuActions? = null,
@@ -688,6 +721,7 @@ internal fun LiveTvPhoneContent(
             onRecord = onRecord,
             detailsProgramme = target.programme ?: nowNext.now,
             onShowDetails = onShowProgrammeDetails,
+            onAddToList = onAddToList,
             capabilities = capabilities,
         )
     }

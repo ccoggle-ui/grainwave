@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.rounded.AspectRatio
@@ -79,6 +80,7 @@ object MiniGuideTestTags {
     const val AUDIO_OPTIONS: String = "mini_guide_audio_options"
     const val SUBTITLE_OPTIONS: String = "mini_guide_subtitle_options"
     const val PICTURE_OPTIONS: String = "mini_guide_picture_options"
+    const val ADD_TO_LIST: String = "mini_guide_add_to_list"
     const val ADD_TO_MULTI_VIEW: String = "mini_guide_add_to_multi_view"
 
     fun row(channelId: String): String = "mini_guide_row_$channelId"
@@ -139,6 +141,7 @@ fun MiniGuideOverlay(
     onSelectGroup: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddToList: ((channelId: String) -> Unit)? = null,
     onAddToMultiView: ((channelId: String) -> Unit)? = null,
     onOpenAudio: (() -> Unit)? = null,
     onOpenSubtitles: (() -> Unit)? = null,
@@ -303,6 +306,16 @@ fun MiniGuideOverlay(
                         icon = Icons.Rounded.AspectRatio,
                         onClick = openPicture,
                         modifier = Modifier.testTag(MiniGuideTestTags.PICTURE_OPTIONS),
+                    )
+                }
+                onAddToList?.let { addToList ->
+                    val target = highlightedChannelId
+                    MiniGuideActionRow(
+                        label = stringResource(R.string.livetv_fav_lists_add_to_list),
+                        icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
+                        enabled = target != null,
+                        onClick = { target?.let(addToList) },
+                        modifier = Modifier.testTag(MiniGuideTestTags.ADD_TO_LIST),
                     )
                 }
                 onAddToMultiView?.let { addToMultiView ->

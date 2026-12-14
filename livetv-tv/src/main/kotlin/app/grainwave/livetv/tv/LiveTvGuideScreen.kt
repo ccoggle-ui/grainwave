@@ -58,11 +58,14 @@ import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.pro.Entitlements
+import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.recordings.hasScheduledRecordingFor
 import app.grainwave.livetv.reminders.hasReminderFor
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelGroupView
 import app.grainwave.livetv.tv.actions.ChannelActionsDialog
+import app.grainwave.livetv.tv.favorites.AddToListTvDialog
 import app.grainwave.livetv.tv.guide.GuideHeader
 import app.grainwave.livetv.tv.guide.GuidePreviewPane
 import app.grainwave.livetv.tv.guide.LiveTvGuideGrid
@@ -130,6 +133,7 @@ internal fun LiveTvGuideScreen(
     contentTopInset: Dp = 0.dp,
     restoreFocusOnEntry: Boolean = false,
     onOpenMultiView: ((LiveChannelEntity) -> Unit)? = null,
+    onOpenPro: (() -> Unit)? = null,
     onRecord: ((LiveChannelEntity, GuideProgrammeDto?) -> Unit)? = null,
     visibleSections: List<LiveTvSection> = LiveTvSection.entries,
     reminderKeys: Set<String> = emptySet(),
@@ -143,8 +147,11 @@ internal fun LiveTvGuideScreen(
     val currentPlay by rememberUpdatedState(onPlay)
     val currentReminder by rememberUpdatedState(onRequestReminder)
 
+    val entitlements: Entitlements = koinInject()
     var railExpanded by remember { mutableStateOf(false) }
     var actionsTarget by remember { mutableStateOf<ChannelActionsTarget?>(null) }
+    var addToListChannel by remember { mutableStateOf<LiveChannelEntity?>(null) }
+    var showProFallback by remember { mutableStateOf(false) }
     var editingGroupId by remember { mutableStateOf<String?>(null) }
     val railFocus = remember { FocusRequester() }
     val guideFocus = remember { FocusRequester() }
@@ -170,7 +177,7 @@ internal fun LiveTvGuideScreen(
     }
 
     val editing = editingGroupId?.let { id -> guide.groups.firstOrNull { it.id == id } }
-    val focusActive = !railExpanded && actionsTarget == null && editing == null
+    val focusActive = !railExpanded && actionsTarget == null && addToListChannel == null && !showProFallback && editing == null
     LaunchedEffect(focusActive) { liveRailTrace { "guide focusActive=$focusActive railExpanded=$railExpanded" } }
     // The order editor owns Back, so the root must tell the shell to step aside while it is open.
     val currentOverlayOpenChange by rememberUpdatedState(onOverlayOpenChange)
@@ -388,6 +395,9 @@ internal fun LiveTvGuideScreen(
                 actionsTarget = null
                 record(target.channel, target.programme)
             }
+            val openProAction: () -> Unit = {
+                if (onOpenPro != null) onOpenPro() else showProFallback = true
+            }
             ChannelActionsDialog(
                 channel = target.channel,
                 onDismiss = { actionsTarget = null },
@@ -403,8 +413,31 @@ internal fun LiveTvGuideScreen(
                     viewModel.requestReminder(target.channel, programme)
                 },
                 onOpenInMultiView = onOpenMultiView?.let { open -> multiViewAction(open) },
+                onAddToList = {
+                    actionsTarget = null
+                    if (!entitlements.has(ProFeature.MULTIPLE_FAVORITES)) {
+                        openProAction()
+                    } else {
+                        addToListChannel = target.channel
+                    }
+                },
                 onRecord = onRecord?.let { record -> recordAction(record) },
             )
+        }
+
+        addToListChannel?.let { channel ->
+            AddToListTvDialog(
+                channel = channel,
+                onOpenPro = {
+                    addToListChannel = null
+                    if (onOpenPro != null) onOpenPro() else showProFallback = true
+                },
+                onDismiss = { addToListChannel = null },
+            )
+        }
+
+        if (showProFallback) {
+            ProScreen(onDismiss = { showProFallback = false })
         }
 
         editing?.let { group ->
