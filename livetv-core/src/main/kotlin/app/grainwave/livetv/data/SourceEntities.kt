@@ -68,6 +68,14 @@ data class LiveProgrammeEntity(
     val desc: String? = null,
     val categoryText: String,
     val iconUrl: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val isLive: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isNew: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isPremiere: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isRepeat: Boolean = false,
 )
 
 /**
@@ -89,6 +97,14 @@ data class LiveProgrammeStagingEntity(
     val desc: String? = null,
     val categoryText: String,
     val iconUrl: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val isLive: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isNew: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isPremiere: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isRepeat: Boolean = false,
 )
 
 /**

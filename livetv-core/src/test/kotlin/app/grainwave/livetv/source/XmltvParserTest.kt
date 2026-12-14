@@ -450,6 +450,60 @@ class XmltvParserTest {
         assertEquals(Instant.parse("2026-12-09T13:00:00Z").toEpochMilli(), programmes.single().endUtcMs)
     }
 
+    @Test
+    fun `programme live new premiere and repeat flags are extracted`() = runTest {
+        val xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <tv>
+              <channel id="bbc1"><display-name>BBC One</display-name></channel>
+              <programme start="20261209120000 +0000" stop="20261209130000 +0000" channel="bbc1">
+                <title>Live Match</title>
+                <live/>
+                <new/>
+              </programme>
+              <programme start="20261209130000 +0000" stop="20261209140000 +0000" channel="bbc1">
+                <title>Series Debut</title>
+                <premiere>Season Premiere</premiere>
+              </programme>
+              <programme start="20261209140000 +0000" stop="20261209150000 +0000" channel="bbc1">
+                <title>Classic Episode</title>
+                <previously-shown start="20200101000000 +0000" channel="bbc1"/>
+              </programme>
+              <programme start="20261209150000 +0000" stop="20261209160000 +0000" channel="bbc1">
+                <title>Plain Show</title>
+              </programme>
+            </tv>
+        """.trimIndent()
+
+        val (_, programmes) = parse(xml)
+
+        assertEquals(4, programmes.size)
+
+        val liveAndNew = programmes[0]
+        assertTrue(liveAndNew.isLive)
+        assertTrue(liveAndNew.isNew)
+        assertFalse(liveAndNew.isPremiere)
+        assertFalse(liveAndNew.isRepeat)
+
+        val premiere = programmes[1]
+        assertFalse(premiere.isLive)
+        assertFalse(premiere.isNew)
+        assertTrue(premiere.isPremiere)
+        assertFalse(premiere.isRepeat)
+
+        val repeat = programmes[2]
+        assertFalse(repeat.isLive)
+        assertFalse(repeat.isNew)
+        assertFalse(repeat.isPremiere)
+        assertTrue(repeat.isRepeat)
+
+        val plain = programmes[3]
+        assertFalse(plain.isLive)
+        assertFalse(plain.isNew)
+        assertFalse(plain.isPremiere)
+        assertFalse(plain.isRepeat)
+    }
+
     private suspend fun parse(xml: String): Pair<XmltvParseResult, List<ParsedProgramme>> {
         val programmes = mutableListOf<ParsedProgramme>()
         val result = parser.parse(

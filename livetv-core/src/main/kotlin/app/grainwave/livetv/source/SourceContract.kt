@@ -142,6 +142,10 @@ data class ParsedProgramme(
     val desc: String? = null,
     val category: List<String> = emptyList(),
     val iconUrl: String? = null,
+    val isLive: Boolean = false,
+    val isNew: Boolean = false,
+    val isPremiere: Boolean = false,
+    val isRepeat: Boolean = false,
 )
 
 sealed interface ImportOutcome {

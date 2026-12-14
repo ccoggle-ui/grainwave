@@ -148,6 +148,11 @@ class LocalGuideLoader(
             desc = desc,
             category =
                 if (categoryText.isEmpty()) emptyList() else categoryText.split('|'),
+            isLive = isLive,
+            isNew = isNew,
+            isPremiere = isPremiere,
+            isRepeat = isRepeat,
+            imageUrl = iconUrl,
         )
 
     private companion object {

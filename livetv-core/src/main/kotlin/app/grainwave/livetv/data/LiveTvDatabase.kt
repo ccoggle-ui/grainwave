@@ -31,7 +31,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * inserted, scanned by its `sourceId` primary-key prefix during the swap, and cleared, so
  * maintaining a secondary B-tree index on staging wasted flash I/O on every refresh. Version 6
  * adds the per-source `epgOffsetMinutes` column to `livetv_sources` (default `0`) and the
- * `livetv_hidden` table for stable cross-device hidden channels and groups.
+ * `livetv_hidden` table for stable cross-device hidden channels and groups. Version 7 adds
+ * `isLive`, `isNew`, `isPremiere`, and `isRepeat` (`INTEGER NOT NULL DEFAULT 0`) to both
+ * `livetv_programmes` and `livetv_programmes_staging`.
  */
 @Database(
     entities = [
@@ -46,7 +48,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LiveLocalIdEntity::class,
         LiveHiddenEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class LiveTvDatabase : RoomDatabase() {
@@ -241,12 +243,46 @@ abstract class LiveTvDatabase : RoomDatabase() {
                 }
             }
 
+        /**
+         * v6→v7: adds `isLive`, `isNew`, `isPremiere`, and `isRepeat` (`INTEGER NOT NULL DEFAULT 0`)
+         * to both `livetv_programmes` and `livetv_programmes_staging` in identical column order.
+         */
+        val MIGRATION_6_7 =
+            object : Migration(6, 7) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes` ADD COLUMN `isLive` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes` ADD COLUMN `isNew` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes` ADD COLUMN `isPremiere` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes` ADD COLUMN `isRepeat` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes_staging` ADD COLUMN `isLive` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes_staging` ADD COLUMN `isNew` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes_staging` ADD COLUMN `isPremiere` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes_staging` ADD COLUMN `isRepeat` INTEGER NOT NULL DEFAULT 0",
+                    )
+                }
+            }
+
         /** Builds the on-device database; the caller owns the instance and closes it. */
         fun build(context: Context): LiveTvDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 LiveTvDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
     }
 }

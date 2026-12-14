@@ -43,6 +43,11 @@ import org.junit.runner.RunWith
  * The v5 -> v6 step creates the v5 database from `schemas/.../5.json`, seeds a `livetv_sources`
  * row, migrates with [LiveTvDatabase.MIGRATION_5_6], and asserts `epgOffsetMinutes` defaults to `0`
  * and `livetv_hidden` accepts an insert.
+ *
+ * The v6 -> v7 step creates the v6 database from `schemas/.../6.json`, seeds a `livetv_programmes`
+ * row, migrates with [LiveTvDatabase.MIGRATION_6_7], and asserts the row survives with the four
+ * new flag columns (`isLive`, `isNew`, `isPremiere`, `isRepeat`) defaulted to `0` and
+ * `livetv_programmes_staging` has those columns too.
  */
 @RunWith(AndroidJUnit4::class)
 class LiveTvMigrationInstrumentedTest {
@@ -394,6 +399,64 @@ class LiveTvMigrationInstrumentedTest {
         }
     }
 
+    @Test
+    fun migration6To7AddsProgrammeFlagsAndStagingColumns() {
+        migrationHelper.createDatabase(MIGRATION_6_TO_7_DATABASE_NAME, 6).use { database ->
+            database.execSQL(
+                "INSERT INTO livetv_programmes (sourceId, channelExternalId, startUtcMs, endUtcMs, " +
+                    "title, desc, categoryText, iconUrl) VALUES " +
+                    "('$M3U_SOURCE_ID', 'ext-m', 1000, 2000, 'M3U Programme', 'Details', 'News', 'https://example.invalid/p.png')",
+            )
+        }
+
+        migrationHelper.runMigrationsAndValidate(
+            MIGRATION_6_TO_7_DATABASE_NAME,
+            7,
+            true,
+            LiveTvDatabase.MIGRATION_6_7,
+        ).use { database ->
+            database.query(
+                "SELECT title, desc, categoryText, iconUrl, isLive, isNew, isPremiere, isRepeat " +
+                    "FROM livetv_programmes WHERE sourceId = '$M3U_SOURCE_ID'",
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("M3U Programme", cursor.getString(0))
+                assertEquals("Details", cursor.getString(1))
+                assertEquals("News", cursor.getString(2))
+                assertEquals("https://example.invalid/p.png", cursor.getString(3))
+                assertEquals(0, cursor.getInt(4))
+                assertEquals(0, cursor.getInt(5))
+                assertEquals(0, cursor.getInt(6))
+                assertEquals(0, cursor.getInt(7))
+                assertFalse(cursor.moveToNext())
+            }
+            val stagingColumns = mutableListOf<String>()
+            database.query("PRAGMA table_info(`livetv_programmes_staging`)").use { cursor ->
+                val nameIndex = cursor.getColumnIndexOrThrow("name")
+                while (cursor.moveToNext()) {
+                    stagingColumns += cursor.getString(nameIndex)
+                }
+            }
+            assertEquals(
+                listOf(
+                    "sourceId",
+                    "channelExternalId",
+                    "startUtcMs",
+                    "endUtcMs",
+                    "title",
+                    "desc",
+                    "categoryText",
+                    "iconUrl",
+                    "isLive",
+                    "isNew",
+                    "isPremiere",
+                    "isRepeat",
+                ),
+                stagingColumns,
+            )
+        }
+    }
+
     private fun countRows(
         database: androidx.sqlite.db.SupportSQLiteDatabase,
         sql: String,
@@ -409,6 +472,7 @@ class LiveTvMigrationInstrumentedTest {
         const val MIGRATION_3_TO_4_DATABASE_NAME = "migration-3-to-4"
         const val MIGRATION_4_TO_5_DATABASE_NAME = "migration-4-to-5"
         const val MIGRATION_5_TO_6_DATABASE_NAME = "migration-5-to-6"
+        const val MIGRATION_6_TO_7_DATABASE_NAME = "migration-6-to-7"
         const val XTREAM_SOURCE_ID = "xtream-legacy"
         const val M3U_SOURCE_ID = "m3u-keep"
     }
