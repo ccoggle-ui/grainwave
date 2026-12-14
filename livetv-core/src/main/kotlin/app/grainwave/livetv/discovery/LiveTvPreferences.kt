@@ -11,6 +11,9 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import app.grainwave.livetv.guide.custom.GuideCustomization
+import app.grainwave.livetv.guide.custom.decodeGuideCustomization
+import app.grainwave.livetv.guide.custom.encodeGuideCustomization
 import app.grainwave.livetv.player.LiveAspectMode
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.reminders.REMINDER_LEAD_MINUTES_DEFAULT
@@ -79,6 +82,7 @@ data class LiveTvGatewayPrefs(
     val matchFrameRate: Boolean = false,
     val multiViewFourTileLayout: MultiViewFourTileLayout = MultiViewFourTileLayout.DEFAULT,
     val remoteShortcuts: Map<RemoteButton, RemoteAction> = emptyMap(),
+    val guideCustomization: GuideCustomization = GuideCustomization.DEFAULT,
 )
 
 /**
@@ -135,6 +139,7 @@ class LiveTvPreferences(
                 matchFrameRate = prefs[KEY_MATCH_FRAME_RATE] ?: false,
                 multiViewFourTileLayout = MultiViewFourTileLayout.fromWire(prefs[KEY_MULTI_VIEW_FOUR_TILE_LAYOUT]),
                 remoteShortcuts = decodeRemoteShortcuts(prefs[KEY_REMOTE_SHORTCUTS]),
+                guideCustomization = decodeGuideCustomization(prefs[KEY_GUIDE_CUSTOMIZATION]),
             )
         }
         .onEach {
@@ -164,6 +169,10 @@ class LiveTvPreferences(
     /** Device-local TV remote button shortcut assignments (Pro). */
     val remoteShortcuts: Flow<Map<RemoteButton, RemoteAction>> =
         state.map { it.remoteShortcuts }.distinctUntilChanged()
+
+    /** Device-local EPG guide customization settings (Pro). */
+    val guideCustomization: Flow<GuideCustomization> =
+        state.map { it.guideCustomization }.distinctUntilChanged()
 
     /** Persists the last resolved gateway base URL. */
     suspend fun setDiscoveredGatewayUrl(url: String?) {
@@ -292,6 +301,17 @@ class LiveTvPreferences(
         }
     }
 
+    /** Persists device-local EPG guide customization; [GuideCustomization.DEFAULT] clears the key. */
+    suspend fun setGuideCustomization(customization: GuideCustomization) {
+        dataStore.edit { prefs ->
+            if (customization.isDefault) {
+                prefs.remove(KEY_GUIDE_CUSTOMIZATION)
+            } else {
+                prefs[KEY_GUIDE_CUSTOMIZATION] = encodeGuideCustomization(customization)
+            }
+        }
+    }
+
     companion object {
         const val DATA_STORE_NAME: String = "livetv_prefs"
 
@@ -307,6 +327,7 @@ class LiveTvPreferences(
         private val KEY_MATCH_FRAME_RATE = booleanPreferencesKey("match_frame_rate")
         private val KEY_MULTI_VIEW_FOUR_TILE_LAYOUT = stringPreferencesKey("multi_view_four_tile_layout")
         private val KEY_REMOTE_SHORTCUTS = stringPreferencesKey("remote_shortcuts")
+        private val KEY_GUIDE_CUSTOMIZATION = stringPreferencesKey("guide_customization")
 
         /** Creates the singleton `livetv_prefs` DataStore in [context]. */
         fun createDataStore(context: Context): DataStore<Preferences> =

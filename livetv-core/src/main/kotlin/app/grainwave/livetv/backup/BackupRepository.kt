@@ -8,6 +8,8 @@ import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.favorites.normalizeFavoriteChannelKey
 import app.grainwave.livetv.favorites.parseFavoriteListKind
+import app.grainwave.livetv.guide.custom.decodeGuideCustomizationFromJsonObject
+import app.grainwave.livetv.guide.custom.encodeGuideCustomizationToJsonObject
 import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.hidden.HiddenSet
 import app.grainwave.livetv.player.LiveStartBufferPreset
@@ -143,6 +145,7 @@ data class RestoreOptions(
     val applyFavorites: Boolean = true,
     val applyChannelOrder: Boolean = true,
     val applyFavoriteLists: Boolean = true,
+    val applyGuideCustomization: Boolean = true,
     val allowWeakeningAdultFilter: Boolean = false,
     /**
      * When false, [BackupRepository.restore] still returns [RestoreSummary.appliedServerUrl] so
@@ -163,6 +166,7 @@ data class RestoreSummary(
     val appliedChannelOrderSourceCount: Int,
     val appliedFavoriteListCount: Int,
     val appliedFavoriteListItemCount: Int,
+    val appliedGuideCustomization: Boolean = false,
     val skippedUnmappedSourceRefs: Set<String> = emptySet(),
     val warnings: List<String> = emptyList(),
 )
@@ -510,6 +514,15 @@ class BackupRepository(
             appliedFavoriteListItemCount = mergeResult.itemCount
         }
 
+        var appliedGuideCustomization = false
+        if (options.applyGuideCustomization && payload.guide != null) {
+            val decodedGuide = decodeGuideCustomizationFromJsonObject(payload.guide)
+            if (decodedGuide != null && !decodedGuide.isDefault) {
+                preferences.setGuideCustomization(decodedGuide)
+                appliedGuideCustomization = true
+            }
+        }
+
         return RestoreOutcome.Success(
             RestoreSummary(
                 appliedServerUrl = appliedServerUrl,
@@ -522,6 +535,7 @@ class BackupRepository(
                 appliedChannelOrderSourceCount = appliedChannelOrderSourceCount,
                 appliedFavoriteListCount = appliedFavoriteListCount,
                 appliedFavoriteListItemCount = appliedFavoriteListItemCount,
+                appliedGuideCustomization = appliedGuideCustomization,
                 skippedUnmappedSourceRefs = skippedUnmappedRefs.toSet(),
                 warnings = decoded.warnings,
             ),
@@ -627,6 +641,10 @@ class BackupRepository(
             sourceIdToRef = sourceIdToRef,
         )
 
+        val guide = currentPrefs.guideCustomization
+            .takeUnless { it.isDefault }
+            ?.let(::encodeGuideCustomizationToJsonObject)
+
         return BuiltBackup(
             payload = BackupPayload(
                 backupVersion = BackupPayload.CURRENT_BACKUP_VERSION,
@@ -638,7 +656,7 @@ class BackupRepository(
                 favorites = favorites,
                 channelOrder = channelOrder,
                 favoriteLists = favoriteLists,
-                guide = null,
+                guide = guide,
             ),
             skippedLocalFileCount = skippedLocalFiles,
             truncatedSourceCount = truncatedSources,
