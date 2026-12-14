@@ -234,11 +234,13 @@ class GuideStateMachineTest {
                 }
                 val ioThread = ioThreads.single()
                 val callerThread = callerThreads.single()
-                assertTrue("expected at least one window fetch", fetcher.fetchThreads.isNotEmpty())
+                // Fetches may still be landing on the io thread; iterate a snapshot taken under the list's lock.
+                val fetchThreads = synchronized(fetcher.fetchThreads) { fetcher.fetchThreads.toList() }
+                assertTrue("expected at least one window fetch", fetchThreads.isNotEmpty())
                 assertTrue(
                     "window fetches must run only on the io thread, never the collecting thread",
-                    fetcher.fetchThreads.all { it === ioThread } &&
-                        fetcher.fetchThreads.none { it === callerThread },
+                    fetchThreads.all { it === ioThread } &&
+                        fetchThreads.none { it === callerThread },
                 )
             } finally {
                 machine.close()
