@@ -29,7 +29,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * drops the remaining `(sourceId, endUtcMs, startUtcMs)` secondary index from
  * `livetv_programmes_staging` only (keeping it on `livetv_programmes`): staging is only bulk-
  * inserted, scanned by its `sourceId` primary-key prefix during the swap, and cleared, so
- * maintaining a secondary B-tree index on staging wasted flash I/O on every refresh.
+ * maintaining a secondary B-tree index on staging wasted flash I/O on every refresh. Version 6
+ * adds the per-source `epgOffsetMinutes` column to `livetv_sources` (default `0`) and the
+ * `livetv_hidden` table for stable cross-device hidden channels and groups.
  */
 @Database(
     entities = [
@@ -42,8 +44,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LiveProgrammeEntity::class,
         LiveProgrammeStagingEntity::class,
         LiveLocalIdEntity::class,
+        LiveHiddenEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class LiveTvDatabase : RoomDatabase() {
@@ -52,6 +55,8 @@ abstract class LiveTvDatabase : RoomDatabase() {
     abstract fun programmeDao(): ProgrammeDao
 
     abstract fun localChannelIdDao(): LocalChannelIdDao
+
+    abstract fun hiddenDao(): HiddenDao
 
     companion object {
         const val DATABASE_NAME: String = "livetv.db"
@@ -218,12 +223,30 @@ abstract class LiveTvDatabase : RoomDatabase() {
                 }
             }
 
+        /**
+         * v5→v6: adds `epgOffsetMinutes` (default `0`) to `livetv_sources` and creates the
+         * `livetv_hidden` table for per-source hidden channels and groups.
+         */
+        val MIGRATION_5_6 =
+            object : Migration(5, 6) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "ALTER TABLE `livetv_sources` ADD COLUMN `epgOffsetMinutes` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `livetv_hidden` (`sourceId` TEXT NOT NULL, " +
+                            "`kind` TEXT NOT NULL, `key` TEXT NOT NULL, `createdAtMs` INTEGER NOT NULL, " +
+                            "PRIMARY KEY(`sourceId`, `kind`, `key`))",
+                    )
+                }
+            }
+
         /** Builds the on-device database; the caller owns the instance and closes it. */
         fun build(context: Context): LiveTvDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 LiveTvDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
     }
 }

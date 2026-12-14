@@ -1246,7 +1246,7 @@ private suspend fun readTvSources(database: LiveTvDatabase): List<LiveSourceEnti
             "SELECT sourceId, kind, label, playlistUrl, epgUrl, credentialRef, enabled, " +
                 "headersJson, hideAdultGroups, adultKeywordsJson, tlsPinSha256, " +
                 "selectedGroupsJson, lastRefreshMs, lastRefreshError, epgMatchedCount, " +
-                "channelCount, createdAtMs FROM livetv_sources " +
+                "channelCount, createdAtMs, epgOffsetMinutes FROM livetv_sources " +
                 "ORDER BY createdAtMs ASC, sourceId ASC"
         val rows = mutableListOf<LiveSourceEntity>()
         database.openHelper.readableDatabase
@@ -1272,6 +1272,7 @@ private suspend fun readTvSources(database: LiveTvDatabase): List<LiveSourceEnti
                             epgMatchedCount = cursor.getInt(14),
                             channelCount = cursor.getInt(15),
                             createdAtMs = cursor.getLong(16),
+                            epgOffsetMinutes = cursor.getInt(17),
                         ),
                     )
                 }

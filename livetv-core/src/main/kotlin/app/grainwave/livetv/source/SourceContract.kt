@@ -57,6 +57,7 @@ data class SourceConfig(
     val epgMatchedCount: Int = 0,
     val channelCount: Int,
     val createdAtMs: Long,
+    val epgOffsetMinutes: Int = 0,
 ) {
     override fun toString(): String =
         "SourceConfig(id=$id, kind=$kind, label=$label, " +
@@ -65,7 +66,8 @@ data class SourceConfig(
             "hideAdultGroups=$hideAdultGroups, adultKeywords=$adultKeywords, " +
             "tlsPinSha256=$tlsPinSha256, selectedGroups=$selectedGroups, " +
             "lastRefreshMs=$lastRefreshMs, lastRefreshError=${lastRefreshError?.let { "***" }}, " +
-            "epgMatchedCount=$epgMatchedCount, channelCount=$channelCount, createdAtMs=$createdAtMs)"
+            "epgMatchedCount=$epgMatchedCount, channelCount=$channelCount, createdAtMs=$createdAtMs, " +
+            "epgOffsetMinutes=$epgOffsetMinutes)"
 }
 
 /**

@@ -39,6 +39,10 @@ import org.junit.runner.RunWith
  * [LiveTvDatabase.MIGRATION_4_5], and asserts the rows survive (including the seeded
  * `('__counter', '', -3)` row in `livetv_local_ids`), the `(sourceId, endUtcMs, startUtcMs)`
  * index is gone from `livetv_programmes_staging` only, and it remains on `livetv_programmes`.
+ *
+ * The v5 -> v6 step creates the v5 database from `schemas/.../5.json`, seeds a `livetv_sources`
+ * row, migrates with [LiveTvDatabase.MIGRATION_5_6], and asserts `epgOffsetMinutes` defaults to `0`
+ * and `livetv_hidden` accepts an insert.
  */
 @RunWith(AndroidJUnit4::class)
 class LiveTvMigrationInstrumentedTest {
@@ -356,6 +360,40 @@ class LiveTvMigrationInstrumentedTest {
         }
     }
 
+    @Test
+    fun migration5To6AddsEpgOffsetAndHiddenTable() {
+        migrationHelper.createDatabase(MIGRATION_5_TO_6_DATABASE_NAME, 5).use { database ->
+            database.execSQL(
+                "INSERT INTO livetv_sources (sourceId, kind, label, enabled, headersJson, " +
+                    "hideAdultGroups, adultKeywordsJson, epgMatchedCount, channelCount, createdAtMs) VALUES " +
+                    "('$M3U_SOURCE_ID', 'M3U', 'Keep Me', 1, '{}', 0, '[]', 1, 2, 2000)",
+            )
+        }
+
+        migrationHelper.runMigrationsAndValidate(
+            MIGRATION_5_TO_6_DATABASE_NAME,
+            6,
+            true,
+            LiveTvDatabase.MIGRATION_5_6,
+        ).use { database ->
+            database.query(
+                "SELECT epgOffsetMinutes FROM livetv_sources WHERE sourceId = '$M3U_SOURCE_ID'",
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(0))
+                assertFalse(cursor.moveToNext())
+            }
+            database.execSQL(
+                "INSERT INTO livetv_hidden (sourceId, kind, `key`, createdAtMs) VALUES " +
+                    "('$M3U_SOURCE_ID', 'CHANNEL', 'ext-1', 3000)",
+            )
+            assertEquals(
+                1,
+                countRows(database, "SELECT COUNT(*) FROM livetv_hidden WHERE sourceId = '$M3U_SOURCE_ID'"),
+            )
+        }
+    }
+
     private fun countRows(
         database: androidx.sqlite.db.SupportSQLiteDatabase,
         sql: String,
@@ -370,6 +408,7 @@ class LiveTvMigrationInstrumentedTest {
         const val MIGRATION_2_TO_3_DATABASE_NAME = "migration-2-to-3"
         const val MIGRATION_3_TO_4_DATABASE_NAME = "migration-3-to-4"
         const val MIGRATION_4_TO_5_DATABASE_NAME = "migration-4-to-5"
+        const val MIGRATION_5_TO_6_DATABASE_NAME = "migration-5-to-6"
         const val XTREAM_SOURCE_ID = "xtream-legacy"
         const val M3U_SOURCE_ID = "m3u-keep"
     }

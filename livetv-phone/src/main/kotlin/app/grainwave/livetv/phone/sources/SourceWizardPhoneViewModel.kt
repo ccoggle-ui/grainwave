@@ -64,8 +64,8 @@ class RoomSourceRegistry(
                     "sourceId, kind, label, playlistUrl, epgUrl, credentialRef, enabled, " +
                     "headersJson, hideAdultGroups, adultKeywordsJson, tlsPinSha256, " +
                     "selectedGroupsJson, lastRefreshMs, lastRefreshError, epgMatchedCount, " +
-                    "channelCount, createdAtMs" +
-                    ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                    "channelCount, createdAtMs, epgOffsetMinutes" +
+                    ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             database.openHelper.writableDatabase.compileStatement(sql).use { stmt ->
                 stmt.bindString(1, config.id.value)
                 stmt.bindString(2, config.kind.name)
@@ -84,6 +84,7 @@ class RoomSourceRegistry(
                 stmt.bindLong(15, config.epgMatchedCount.toLong())
                 stmt.bindLong(16, config.channelCount.toLong())
                 stmt.bindLong(17, config.createdAtMs)
+                stmt.bindLong(18, config.epgOffsetMinutes.toLong())
                 stmt.executeInsert()
             }
         }

@@ -656,6 +656,7 @@ class ConfigTransferRepository(
         epgMatchedCount = epgMatchedCount,
         channelCount = channelCount,
         createdAtMs = createdAtMs,
+        epgOffsetMinutes = epgOffsetMinutes,
     )
 
     companion object {
@@ -727,6 +728,7 @@ class RoomConfigTransferSourceStore(
                 statement.bindLong(15, entity.epgMatchedCount.toLong())
                 statement.bindLong(16, entity.channelCount.toLong())
                 statement.bindLong(17, entity.createdAtMs)
+                statement.bindLong(18, entity.epgOffsetMinutes.toLong())
                 statement.executeInsert()
             }
         }
@@ -750,6 +752,7 @@ class RoomConfigTransferSourceStore(
         epgMatchedCount = getInt(14),
         channelCount = getInt(15),
         createdAtMs = getLong(16),
+        epgOffsetMinutes = getInt(17),
     )
 
     private fun Cursor.stringAt(index: Int): String? = if (isNull(index)) null else getString(index)
@@ -776,13 +779,14 @@ class RoomConfigTransferSourceStore(
         const val SELECT_ALL_SQL: String =
             "SELECT sourceId, kind, label, playlistUrl, epgUrl, credentialRef, enabled, " +
                 "headersJson, hideAdultGroups, adultKeywordsJson, tlsPinSha256, selectedGroupsJson, " +
-                "lastRefreshMs, lastRefreshError, epgMatchedCount, channelCount, createdAtMs " +
+                "lastRefreshMs, lastRefreshError, epgMatchedCount, channelCount, createdAtMs, " +
+                "epgOffsetMinutes " +
                 "FROM livetv_sources ORDER BY createdAtMs ASC, sourceId ASC"
 
         const val INSERT_SQL: String =
             "INSERT INTO livetv_sources (sourceId, kind, label, playlistUrl, epgUrl, credentialRef, " +
                 "enabled, headersJson, hideAdultGroups, adultKeywordsJson, tlsPinSha256, " +
                 "selectedGroupsJson, lastRefreshMs, lastRefreshError, epgMatchedCount, channelCount, " +
-                "createdAtMs) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                "createdAtMs, epgOffsetMinutes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     }
 }

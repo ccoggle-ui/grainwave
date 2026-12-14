@@ -486,6 +486,7 @@ internal fun LiveSourceEntity.toSourceConfigOrNull(): SourceConfig? {
         epgMatchedCount = epgMatchedCount,
         channelCount = channelCount,
         createdAtMs = createdAtMs,
+        epgOffsetMinutes = epgOffsetMinutes,
     )
 }
 

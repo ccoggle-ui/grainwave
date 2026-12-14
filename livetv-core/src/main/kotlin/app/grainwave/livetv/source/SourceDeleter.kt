@@ -75,6 +75,7 @@ class SourceCascadeDeleter(
             deleteChunked(SQL_DELETE_GROUPS_CHUNK, listOf(scope))
             deleteChunked(SQL_DELETE_CHANNEL_ORDER_CHUNK, listOf(scope))
             deleteChunked(SQL_DELETE_FAVORITES_CHUNK, listOf(scope))
+            deleteChunked(SQL_DELETE_HIDDEN_CHUNK, listOf(sourceId))
             deleteChunked(
                 SQL_DELETE_LOCAL_IDS_CHUNK,
                 listOf(sourceId, LOCAL_ID_COUNTER_SOURCE_ID),
@@ -146,6 +147,9 @@ class SourceCascadeDeleter(
         internal const val SQL_DELETE_FAVORITES_CHUNK =
             "DELETE FROM livetv_favorites WHERE rowid IN " +
                 "(SELECT rowid FROM livetv_favorites WHERE scope = ? LIMIT ?)"
+        internal const val SQL_DELETE_HIDDEN_CHUNK =
+            "DELETE FROM livetv_hidden WHERE rowid IN " +
+                "(SELECT rowid FROM livetv_hidden WHERE sourceId = ? LIMIT ?)"
         internal const val SQL_DELETE_LOCAL_IDS_CHUNK =
             "DELETE FROM livetv_local_ids WHERE rowid IN " +
                 "(SELECT rowid FROM livetv_local_ids WHERE sourceId = ? AND sourceId != ? LIMIT ?)"

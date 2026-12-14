@@ -48,7 +48,7 @@ class RoomEnabledSourcesReader(
                 "SELECT sourceId, kind, label, playlistUrl, epgUrl, credentialRef, enabled, " +
                     "headersJson, hideAdultGroups, adultKeywordsJson, tlsPinSha256, " +
                     "selectedGroupsJson, lastRefreshMs, lastRefreshError, epgMatchedCount, " +
-                    "channelCount, createdAtMs FROM livetv_sources " +
+                    "channelCount, createdAtMs, epgOffsetMinutes FROM livetv_sources " +
                     "WHERE enabled = ? AND sourceId != ? ORDER BY createdAtMs ASC, sourceId ASC"
             val configs = mutableListOf<SourceConfig>()
             database.openHelper.readableDatabase
@@ -86,6 +86,7 @@ class RoomEnabledSourcesReader(
             epgMatchedCount = cursor.getInt(14),
             channelCount = cursor.getInt(15),
             createdAtMs = cursor.getLong(16),
+            epgOffsetMinutes = cursor.getInt(17),
         )
     }
 
