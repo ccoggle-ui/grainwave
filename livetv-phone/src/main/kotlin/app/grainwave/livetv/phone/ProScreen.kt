@@ -261,6 +261,7 @@ private val ProFeature.titleRes: Int
         ProFeature.FRAME_RATE_MATCHING -> R.string.livetv_pro_feature_frame_rate_matching_title
         ProFeature.MULTIPLE_FAVORITES -> R.string.livetv_pro_feature_multiple_favorites_title
         ProFeature.BACKUP_RESTORE -> R.string.livetv_pro_feature_backup_restore_title
+        ProFeature.REMOTE_SHORTCUTS -> R.string.livetv_pro_feature_remote_shortcuts_title
     }
 
 @get:StringRes
@@ -271,4 +272,5 @@ private val ProFeature.descRes: Int
         ProFeature.FRAME_RATE_MATCHING -> R.string.livetv_pro_feature_frame_rate_matching_desc
         ProFeature.MULTIPLE_FAVORITES -> R.string.livetv_pro_feature_multiple_favorites_desc
         ProFeature.BACKUP_RESTORE -> R.string.livetv_pro_feature_backup_restore_desc
+        ProFeature.REMOTE_SHORTCUTS -> R.string.livetv_pro_feature_remote_shortcuts_desc
     }

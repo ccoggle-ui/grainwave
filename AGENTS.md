@@ -19,7 +19,7 @@ This repository contains only the Silo Android clients. Shared Kotlin logic live
 
 ## Grainwave Pro
 
-Grainwave Pro is the optional paid tier in the Play build. The only shipped Pro feature is multi-view (`ProFeature.MULTI_VIEW`, `shipped = true`). The planned features in `ProFeature` (`livetv-core/.../pro/Entitlements.kt`) are guide customization, frame-rate matching, multiple favorites, and backup/restore; they stay `shipped = false` until they ship. A new Pro feature must ship before it is sold as available.
+Grainwave Pro is the optional paid tier in the Play build. The only shipped Pro feature is multi-view (`ProFeature.MULTI_VIEW`, `shipped = true`). The planned features in `ProFeature` (`livetv-core/.../pro/Entitlements.kt`) are guide customization, frame-rate matching, multiple favorites, backup/restore, and remote shortcuts; they stay `shipped = false` until they ship. A new Pro feature must ship before it is sold as available.
 
 - Every Pro check goes through `Entitlements` (`app.grainwave.livetv.pro` in `:livetv-core`). Feature code never calls billing directly and never checks the build flavor.
 - Both apps have two `store` flavors. `play` is the Google Play build: Play Billing, entitlement checked client-side from the Google account's purchases, purchase options `pro_yearly` (yearly subscription with a 7-day free trial) and `pro_lifetime` (lifetime one-time purchase), either of which unlocks Pro. Prices come from Play Console; do not hardcode them. `foss` is the GitHub/sideload build: everything is unlocked, there is no billing dependency, and it shows the "Support development" link. That support link exists only in `foss`; the `play` build must never link or steer to payment outside Play Billing.

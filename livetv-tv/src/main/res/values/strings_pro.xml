@@ -18,6 +18,8 @@
     <string name="livetv_pro_feature_multiple_favorites_desc">Organize channels into multiple favorites lists.</string>
     <string name="livetv_pro_feature_backup_restore_title">Backup and restore</string>
     <string name="livetv_pro_feature_backup_restore_desc">Back up and restore your Live TV setup.</string>
+    <string name="livetv_pro_feature_remote_shortcuts_title">Remote shortcuts</string>
+    <string name="livetv_pro_feature_remote_shortcuts_desc">Put favorites, recordings, and multi-view on your remote\'s buttons.</string>
 
     <string name="livetv_pro_plan_yearly">Yearly</string>
     <string name="livetv_pro_plan_lifetime">Lifetime</string>
