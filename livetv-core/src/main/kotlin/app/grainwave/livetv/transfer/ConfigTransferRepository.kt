@@ -2,9 +2,13 @@
 package app.grainwave.livetv.transfer
 
 import android.database.Cursor
+import app.grainwave.livetv.data.HiddenKind
+import app.grainwave.livetv.data.LiveHiddenEntity
 import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.hidden.HiddenSet
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.reminders.normalizeReminderLeadMinutes
 import app.grainwave.livetv.source.DEFAULT_ADULT_KEYWORDS
@@ -61,6 +65,7 @@ data class ExportResult(
     val skippedLocalFileCount: Int,
     val includesM3u: Boolean,
     val truncatedSourceCount: Int = 0,
+    val droppedHiddenDueToSize: Boolean = false,
 ) {
     override fun toString(): String = "ExportResult([REDACTED])"
 }
@@ -101,6 +106,7 @@ data class ImportPreview(
     val duplicateSourceUrls: Set<String>,
     val remainingRedemptions: Int,
     val expiresAtEpochSeconds: Long,
+    val hiddenCount: Int = payload.hidden?.size ?: 0,
 )
 
 /** Sealed outcome of fetching and decrypting a code for preview. */
@@ -153,6 +159,7 @@ data class ApplySummary(
     val insertedSources: List<SourceConfig>,
     val skippedDuplicateCount: Int,
     val preservedAdultFilterCount: Int,
+    val appliedHiddenCount: Int = 0,
 )
 
 /**
@@ -183,6 +190,7 @@ class ConfigTransferRepository(
     private val serverRegistry: ServerRegistry,
     private val preferences: LiveTvPreferences,
     private val sourceStore: ConfigTransferSourceStore,
+    private val hiddenChannels: HiddenChannels? = null,
     private val kdfIterations: Int = ConfigTransferCrypto.DEFAULT_KDF_ITERATIONS,
     private val nowEpochMsProvider: () -> Long = { System.currentTimeMillis() },
 ) {
@@ -192,6 +200,7 @@ class ConfigTransferRepository(
         serverRegistry: ServerRegistry,
         preferences: LiveTvPreferences,
         database: LiveTvDatabase,
+        hiddenChannels: HiddenChannels? = null,
         kdfIterations: Int = ConfigTransferCrypto.DEFAULT_KDF_ITERATIONS,
         nowEpochMsProvider: () -> Long = { System.currentTimeMillis() },
     ) : this(
@@ -199,6 +208,7 @@ class ConfigTransferRepository(
         serverRegistry = serverRegistry,
         preferences = preferences,
         sourceStore = RoomConfigTransferSourceStore(database),
+        hiddenChannels = hiddenChannels,
         kdfIterations = kdfIterations,
         nowEpochMsProvider = nowEpochMsProvider,
     )
@@ -210,7 +220,17 @@ class ConfigTransferRepository(
      */
     suspend fun exportConfig(options: ExportOptions = ExportOptions()): ExportOutcome {
         val built = buildExportPayload(options)
-        val validation = ConfigTransferValidator.validate(built.payload)
+        var droppedHiddenDueToSize = false
+        var validation = ConfigTransferValidator.validate(built.payload)
+        if (!validation.isValid && built.payload.hidden != null) {
+            val encodedWithHidden = ConfigTransferJson
+                .encodeToString(ConfigTransferPayload.serializer(), built.payload)
+                .toByteArray(Charsets.UTF_8).size
+            if (encodedWithHidden > ConfigTransferValidator.MAX_PLAINTEXT_BYTES) {
+                droppedHiddenDueToSize = true
+                validation = ConfigTransferValidator.validate(built.payload.copy(hidden = null))
+            }
+        }
         if (!validation.isValid) {
             return ExportOutcome.ValidationFailed(validation.errors, validation.warnings)
         }
@@ -279,6 +299,7 @@ class ConfigTransferRepository(
                         skippedLocalFileCount = built.skippedLocalFileCount,
                         includesM3u = includesM3u,
                         truncatedSourceCount = built.truncatedSourceCount,
+                        droppedHiddenDueToSize = droppedHiddenDueToSize,
                     ),
                 )
 
@@ -404,6 +425,7 @@ class ConfigTransferRepository(
                 duplicateSourceUrls = duplicateUrls,
                 remainingRedemptions = redeemed.remainingRedemptions,
                 expiresAtEpochSeconds = redeemed.expiresAt,
+                hiddenCount = normalized.hidden?.size ?: 0,
             ),
         )
     }
@@ -456,6 +478,7 @@ class ConfigTransferRepository(
         val existingIds = existing.mapTo(mutableSetOf()) { it.sourceId }
 
         val inserted = mutableListOf<SourceConfig>()
+        val insertedRefToSourceId = LinkedHashMap<String, String>()
         var skippedDuplicates = 0
         var preservedAdultFilter = 0
         val preserveAdultFilter = preview.existingHideAdultActive && !selection.allowWeakeningAdultFilter
@@ -500,11 +523,36 @@ class ConfigTransferRepository(
             existingIds += config.id.value
             existingUrls += normalizedUrl
             inserted += config
+            insertedRefToSourceId[index.toString()] = config.id.value
             if (forcedAdultHidden) preservedAdultFilter++
         }
 
         if (appliedPrefs && payload.liveTvPrefs?.activeSourceMode == ACTIVE_SOURCE_MODE_LOCAL) {
             inserted.firstOrNull()?.let { preferences.setActiveSourceId(it.id.value) }
+        }
+
+        val includeGatewayHidden = (selection.applySiloServer && payload.siloServer != null) ||
+            (selection.applyLiveTvPrefs && payload.liveTvPrefs != null) ||
+            (payload.siloServer == null && payload.liveTvPrefs == null)
+        val hiddenNowMs = nowEpochMsProvider()
+        val hiddenRowsToMerge = payload.hidden.orEmpty().mapNotNull { entry ->
+            val targetSourceId = when (entry.sourceRef) {
+                SourceId.GATEWAY.value -> if (includeGatewayHidden) SourceId.GATEWAY.value else null
+                else -> insertedRefToSourceId[entry.sourceRef]
+            } ?: return@mapNotNull null
+            if (entry.key.isEmpty()) return@mapNotNull null
+            LiveHiddenEntity(
+                sourceId = targetSourceId,
+                kind = entry.kind,
+                key = entry.key,
+                createdAtMs = hiddenNowMs,
+            )
+        }
+        val appliedHiddenCount = if (hiddenChannels != null && hiddenRowsToMerge.isNotEmpty()) {
+            hiddenChannels.mergeAll(hiddenRowsToMerge)
+            hiddenRowsToMerge.size
+        } else {
+            0
         }
 
         return ApplySummary(
@@ -513,6 +561,7 @@ class ConfigTransferRepository(
             insertedSources = inserted,
             skippedDuplicateCount = skippedDuplicates,
             preservedAdultFilterCount = preservedAdultFilter,
+            appliedHiddenCount = appliedHiddenCount,
         )
     }
 
@@ -554,6 +603,7 @@ class ConfigTransferRepository(
 
         var skippedLocalFiles = 0
         var truncatedSources = 0
+        val sourceIdToRef = LinkedHashMap<String, String>()
         val sources = if (options.includeM3uSources) {
             val transferred = mutableListOf<TransferredM3uSource>()
             for (entity in sourceStore.listSources()) {
@@ -569,6 +619,7 @@ class ConfigTransferRepository(
                     truncatedSources++
                     continue
                 }
+                sourceIdToRef[entity.sourceId] = transferred.size.toString()
                 transferred += TransferredM3uSource(
                     label = entity.label.trim(),
                     playlistUrl = playlistUrl,
@@ -586,6 +637,12 @@ class ConfigTransferRepository(
             emptyList()
         }
 
+        val hidden = collectExportHidden(
+            snapshot = hiddenChannels?.currentSnapshot(),
+            includeGateway = options.includeSiloServer || options.includeLiveTvPrefs,
+            sourceIdToRef = sourceIdToRef,
+        )
+
         return BuiltPayload(
             payload = ConfigTransferPayload(
                 schemaVersion = ConfigTransferValidator.SCHEMA_VERSION,
@@ -593,10 +650,36 @@ class ConfigTransferRepository(
                 siloServer = server,
                 liveTvPrefs = prefs,
                 m3uSources = sources,
+                hidden = hidden,
             ),
             skippedLocalFileCount = skippedLocalFiles,
             truncatedSourceCount = truncatedSources,
         )
+    }
+
+    private fun collectExportHidden(
+        snapshot: HiddenSet?,
+        includeGateway: Boolean,
+        sourceIdToRef: Map<String, String>,
+    ): List<TransferredHidden>? {
+        if (snapshot == null || snapshot.isEmpty) return null
+        val result = mutableListOf<TransferredHidden>()
+        fun appendForKind(bySource: Map<String, Set<String>>, kind: String) {
+            for ((sourceId, keys) in bySource) {
+                val ref = when (sourceId) {
+                    SourceId.GATEWAY.value -> if (includeGateway) SourceId.GATEWAY.value else null
+                    else -> sourceIdToRef[sourceId]
+                } ?: continue
+                for (key in keys) {
+                    if (key.isEmpty()) continue
+                    result += TransferredHidden(sourceRef = ref, kind = kind, key = key)
+                }
+            }
+        }
+        appendForKind(snapshot.channelsBySource, HiddenKind.CHANNEL.name)
+        appendForKind(snapshot.groupsBySource, HiddenKind.GROUP.name)
+        if (result.isEmpty()) return null
+        return result.sortedWith(compareBy({ it.sourceRef }, { it.kind }, { it.key }))
     }
 
     private fun transferableHeaders(headersJson: String): Map<String, String> {

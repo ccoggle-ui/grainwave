@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.transfer
 
+import app.grainwave.livetv.data.HiddenKind
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.reminders.normalizeReminderLeadMinutes
+import app.grainwave.livetv.source.SourceId
 import java.net.URI
 import java.net.URISyntaxException
 import java.util.Locale
@@ -40,6 +42,7 @@ object ConfigTransferValidator {
     const val MAX_SELECTED_GROUP_CHARS: Int = 128
     const val MAX_ADULT_KEYWORDS: Int = 50
     const val MAX_ADULT_KEYWORD_CHARS: Int = 64
+    const val MAX_HIDDEN_KEY_CHARS: Int = 256
 
     const val SCHEMA_VERSION: Int = 1
 
@@ -144,6 +147,12 @@ object ConfigTransferValidator {
             validateSource(source, index, errors, warnings)
         }
 
+        val normalizedHidden = payload.hidden
+            ?.mapIndexed { index, entry ->
+                validateHidden(entry, index, normalizedSources.size, errors)
+            }
+            ?.takeIf { it.isNotEmpty() }
+
         val normalized = ConfigTransferPayload(
             schemaVersion = payload.schemaVersion,
             createdAtEpochMs = payload.createdAtEpochMs,
@@ -155,6 +164,7 @@ object ConfigTransferValidator {
             },
             liveTvPrefs = normalizedPrefs,
             m3uSources = normalizedSources,
+            hidden = normalizedHidden,
         )
         return ValidationResult(errors = errors, warnings = warnings, normalizedPayload = normalized)
     }
@@ -274,6 +284,48 @@ object ConfigTransferValidator {
             selectedGroups = normalizedGroups,
             hideAdultGroups = source.hideAdultGroups,
             adultKeywords = normalizedKeywords,
+        )
+    }
+
+    private fun validateHidden(
+        entry: TransferredHidden,
+        index: Int,
+        sourceCount: Int,
+        errors: MutableList<String>,
+    ): TransferredHidden {
+        val field = "hidden[$index]"
+        val sourceRef = entry.sourceRef.trim()
+        if (hasControlChars(entry.sourceRef)) {
+            errors += "$field.sourceRef contains control characters"
+        } else if (sourceRef != SourceId.GATEWAY.value) {
+            val sourceIndex = sourceRef.toIntOrNull()
+            if (sourceIndex == null || sourceIndex.toString() != sourceRef || sourceIndex !in 0 until sourceCount) {
+                errors += "$field.sourceRef '$sourceRef' does not reference gateway or a valid M3U source"
+            }
+        }
+
+        val kind = entry.kind.trim()
+        if (hasControlChars(entry.kind)) {
+            errors += "$field.kind contains control characters"
+        } else if (kind != HiddenKind.CHANNEL.name && kind != HiddenKind.GROUP.name) {
+            errors += "$field.kind '$kind' must be CHANNEL or GROUP"
+        }
+
+        val key = entry.key.trim()
+        if (key.isEmpty()) {
+            errors += "$field.key is blank"
+        }
+        if (key.length > MAX_HIDDEN_KEY_CHARS) {
+            errors += "$field.key exceeds $MAX_HIDDEN_KEY_CHARS chars"
+        }
+        if (hasControlChars(entry.key)) {
+            errors += "$field.key contains control characters"
+        }
+
+        return TransferredHidden(
+            sourceRef = sourceRef,
+            kind = kind,
+            key = key,
         )
     }
 

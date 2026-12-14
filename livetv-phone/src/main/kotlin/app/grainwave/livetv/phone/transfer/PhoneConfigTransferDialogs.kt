@@ -849,7 +849,10 @@ private fun ImportPreviewContent(
     onUseDifferentCode: () -> Unit,
 ) {
     val payload = preview.payload
-    val hasContent = payload.siloServer != null || payload.liveTvPrefs != null || payload.m3uSources.isNotEmpty()
+    val hasContent = payload.siloServer != null ||
+        payload.liveTvPrefs != null ||
+        payload.m3uSources.isNotEmpty() ||
+        preview.hiddenCount > 0
 
     Text(
         text = stringResource(R.string.livetv_transfer_preview_subtitle),
@@ -1038,6 +1041,17 @@ private fun ImportPreviewContent(
         }
     }
 
+    if (preview.hiddenCount > 0) {
+        TransferNoticeBanner(
+            text = pluralStringResource(
+                R.plurals.livetv_transfer_preview_hidden_count,
+                preview.hiddenCount,
+                preview.hiddenCount,
+            ),
+            isWarning = false,
+        )
+    }
+
     TransferNoticeBanner(
         text = stringResource(R.string.livetv_transfer_preview_merge_note),
         isWarning = false,
@@ -1045,7 +1059,8 @@ private fun ImportPreviewContent(
 
     val hasAnythingToApply = (applySiloServer && payload.siloServer != null) ||
         (applyLiveTvPrefs && payload.liveTvPrefs != null) ||
-        hasCheckedM3u
+        hasCheckedM3u ||
+        (payload.siloServer == null && payload.liveTvPrefs == null && payload.m3uSources.isEmpty() && preview.hiddenCount > 0)
     val canApply = hasAnythingToApply && (!hasCheckedM3u || lawfulSourceAcknowledged) && !isApplying
 
     if (!errorMessage.isNullOrBlank()) {

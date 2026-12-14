@@ -266,6 +266,24 @@ class HiddenChannels(
         _snapshot.update { it.withoutHiddenGroup(sourceId, key) }
     }
 
+    /** Merges [rows] into the hidden store without removing existing entries (for transfer import). */
+    suspend fun mergeAll(rows: List<LiveHiddenEntity>) {
+        if (rows.isEmpty()) return
+        dao.insertAll(rows)
+        _snapshot.update { current ->
+            var next = current
+            for (row in rows) {
+                if (row.key.isEmpty()) continue
+                next = when (row.kind) {
+                    HiddenKind.CHANNEL.name -> next.withHiddenChannel(row.sourceId, row.key)
+                    HiddenKind.GROUP.name -> next.withHiddenGroup(row.sourceId, row.key)
+                    else -> next
+                }
+            }
+            next
+        }
+    }
+
     /** Replaces all stored hidden rows atomically (for backup/transfer restore). */
     suspend fun replaceAll(rows: List<LiveHiddenEntity>) {
         dao.replaceAll(rows)

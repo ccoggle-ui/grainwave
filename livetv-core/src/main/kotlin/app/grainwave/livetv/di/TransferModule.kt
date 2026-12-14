@@ -41,6 +41,7 @@ val transferModule: Module = module {
             serverRegistry = get(),
             preferences = get(),
             sourceStore = get(),
+            hiddenChannels = get(),
         )
     }
 }
