@@ -111,6 +111,7 @@ fun filterGroupChannels(
     if (
         groupId != ChannelGroupIds.FAVORITES &&
         groupId != ChannelGroupIds.ALL &&
+        !ChannelGroupIds.isCustomList(groupId) &&
         hidden.isGroupHidden(sourceId, groupId)
     ) {
         return emptyList()

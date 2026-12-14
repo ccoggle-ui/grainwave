@@ -3,8 +3,11 @@ package app.grainwave.livetv.repository
 
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.favorites.FavoriteListsRepository
+import app.grainwave.livetv.favorites.mergeFavoriteListGroups
 import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.hidden.HiddenSet
 import app.grainwave.livetv.hidden.filterChannelsState
 import app.grainwave.livetv.hidden.filterGroupChannels
 import app.grainwave.livetv.player.LivePerf
@@ -19,6 +22,8 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 /**
@@ -50,6 +55,7 @@ class CompositeChannelSource(
     scope: CoroutineScope? = null,
     private val effectiveSourceResolver: EffectiveSourceResolver = EffectiveSourceResolver(),
     private val hiddenChannels: HiddenChannels? = null,
+    private val favoriteLists: FavoriteListsRepository? = null,
     private val localFactory: (SourceId) -> GuideChannelSource,
 ) : GuideChannelSource {
 
@@ -57,6 +63,9 @@ class CompositeChannelSource(
 
     @Volatile
     private var latestEffectiveSourceId: String? = null
+
+    @Volatile
+    private var latestCustomGroupChannels: Pair<String, Map<String, List<LiveChannelEntity>>>? = null
 
     init {
         scope?.launch {
@@ -79,16 +88,51 @@ class CompositeChannelSource(
                 latestEffectiveSourceId = activeSourceId
                 val delegateState = delegateFor(activeSourceId).state
                 val hidden = hiddenChannels
-                if (hidden == null) {
-                    delegateState
-                } else {
-                    combine(delegateState, hidden.snapshot) { channelsState, hiddenSet ->
-                        filterChannelsState(
-                            state = channelsState,
-                            sourceId = activeSourceId,
-                            hidden = hiddenSet,
-                        )
-                    }.distinctUntilChanged()
+                val lists = favoriteLists
+                when {
+                    hidden == null && lists == null -> delegateState
+                    lists == null ->
+                        combine(delegateState, hidden!!.snapshot) { channelsState, hiddenSet ->
+                            filterChannelsState(
+                                state = channelsState,
+                                sourceId = activeSourceId,
+                                hidden = hiddenSet,
+                            )
+                        }.distinctUntilChanged()
+
+                    else ->
+                        combine(
+                            delegateState,
+                            hidden?.snapshot ?: flowOf(HiddenSet.EMPTY),
+                            lists.observeListsForSource(activeSourceId),
+                            lists.isReadOnly,
+                        ) { channelsState, hiddenSet, listEntries, isReadOnly ->
+                            val filtered =
+                                if (hidden == null) {
+                                    channelsState
+                                } else {
+                                    filterChannelsState(
+                                        state = channelsState,
+                                        sourceId = activeSourceId,
+                                        hidden = hiddenSet,
+                                    )
+                                }
+                            mergeFavoriteListGroups(
+                                state = filtered,
+                                sourceId = activeSourceId,
+                                lists = listEntries,
+                                hidden = hiddenSet,
+                                isReadOnly = isReadOnly,
+                            )
+                        }.distinctUntilChanged().onEach { mergedState ->
+                            val customByGroupId = LinkedHashMap<String, List<LiveChannelEntity>>()
+                            for (group in mergedState.groups) {
+                                if (ChannelGroupIds.isCustomList(group.id)) {
+                                    customByGroupId[group.id] = group.channels
+                                }
+                            }
+                            latestCustomGroupChannels = activeSourceId to customByGroupId
+                        }
                 }
             }
 
@@ -101,7 +145,16 @@ class CompositeChannelSource(
             latestEffectiveSourceId
                 ?: preferences.currentActiveSourceIdIfLoaded
                 ?: SourceId.GATEWAY.value
-        val raw = delegateFor(activeSourceId).channelsForGroup(groupId)
+        val raw =
+            if (ChannelGroupIds.isCustomList(groupId)) {
+                latestCustomGroupChannels
+                    ?.takeIf { (cachedSourceId, _) -> cachedSourceId == activeSourceId }
+                    ?.second
+                    ?.get(groupId)
+                    .orEmpty()
+            } else {
+                delegateFor(activeSourceId).channelsForGroup(groupId)
+            }
         val hidden = hiddenChannels?.snapshot?.value ?: return raw
         return filterGroupChannels(
             sourceId = activeSourceId,

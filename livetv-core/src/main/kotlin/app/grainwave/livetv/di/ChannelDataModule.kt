@@ -8,6 +8,7 @@ import app.grainwave.livetv.data.LocalChannelIdAllocator
 import app.grainwave.livetv.data.LocalIdTransactionRunner
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.favorites.FavoriteListsRepository
 import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.hidden.HiddenChannelCatalog
 import app.grainwave.livetv.hidden.HiddenChannelGate
@@ -26,12 +27,16 @@ import app.grainwave.livetv.source.EnabledSourcesReader
 import app.grainwave.livetv.source.RefreshCoordinator
 import app.grainwave.livetv.source.RoomSourceCatalogStore
 import app.grainwave.livetv.source.RoomSourceWriter
+import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceImporter
 import androidx.room.withTransaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
@@ -54,6 +59,7 @@ val channelDataModule: Module = module {
     single { LiveTvDatabase.build(androidContext()) }
     single { get<LiveTvDatabase>().liveCacheDao() }
     single { get<LiveTvDatabase>().hiddenDao() }
+    single { get<LiveTvDatabase>().favoriteListsDao() }
     single<ChannelRepository> {
         ChannelRepository(
             dao = get(),
@@ -107,6 +113,33 @@ val channelDataModule: Module = module {
     }
 
     single {
+        val liveCacheDao: LiveCacheDao = get()
+        val gatewayRepo: ChannelRepository = get()
+        val preferences: LiveTvPreferences = get()
+        val effectiveSourceResolver: EffectiveSourceResolver = get()
+        val effectiveSourceFlow =
+            effectiveSourceResolver.effectiveIdFlow(
+                flow {
+                    preferences.currentActiveSourceIdIfLoaded?.let { emit(it) }
+                    emitAll(preferences.activeSourceId)
+                }.distinctUntilChanged(),
+            )
+        FavoriteListsRepository(
+            dao = get(),
+            entitlements = get(),
+            hiddenChannels = get(),
+            effectiveSourceId = effectiveSourceFlow,
+            channelsForSource = { sourceId ->
+                if (sourceId == SourceId.GATEWAY.value) {
+                    flow { emitAll(liveCacheDao.observeChannels(gatewayRepo.currentScope())) }
+                } else {
+                    liveCacheDao.observeChannels(RoomSourceWriter.scopeFor(SourceId(sourceId)))
+                }
+            },
+        )
+    }
+
+    single {
         val database: LiveTvDatabase = get()
         val dao: LiveCacheDao = get()
         val writer =
@@ -137,6 +170,7 @@ val channelDataModule: Module = module {
             scope = channelScope,
             effectiveSourceResolver = get(),
             hiddenChannels = get(),
+            favoriteLists = get(),
             localFactory = { sourceId ->
                 LocalChannelRepository(
                     sourceId = sourceId,

@@ -48,6 +48,11 @@ import org.junit.runner.RunWith
  * row, migrates with [LiveTvDatabase.MIGRATION_6_7], and asserts the row survives with the four
  * new flag columns (`isLive`, `isNew`, `isPremiere`, `isRepeat`) defaulted to `0` and
  * `livetv_programmes_staging` has those columns too.
+ *
+ * The v7 -> v8 step creates the v7 database from `schemas/.../7.json`, seeds a built-in
+ * `livetv_favorites` row, migrates with [LiveTvDatabase.MIGRATION_7_8], and asserts the built-in
+ * favorite survives, both new tables (`livetv_fav_lists`, `livetv_fav_list_items`) accept inserts,
+ * and deleting a parent list cascades to its child item rows.
  */
 @RunWith(AndroidJUnit4::class)
 class LiveTvMigrationInstrumentedTest {
@@ -457,6 +462,52 @@ class LiveTvMigrationInstrumentedTest {
         }
     }
 
+    @Test
+    fun migration7To8CreatesFavoriteListTablesAndCascadesDeletes() {
+        val gatewayScope = SourceId.GATEWAY.value
+        migrationHelper.createDatabase(MIGRATION_7_TO_8_DATABASE_NAME, 7).use { database ->
+            database.execSQL(
+                "INSERT INTO livetv_favorites (scope, channelId, position) VALUES " +
+                    "('$gatewayScope', '42', 0)",
+            )
+        }
+
+        migrationHelper.runMigrationsAndValidate(
+            MIGRATION_7_TO_8_DATABASE_NAME,
+            8,
+            true,
+            LiveTvDatabase.MIGRATION_7_8,
+        ).use { database ->
+            assertEquals(
+                1,
+                countRows(database, "SELECT COUNT(*) FROM livetv_favorites WHERE scope = '$gatewayScope' AND channelId = '42'"),
+            )
+            database.execSQL("PRAGMA foreign_keys = ON")
+            database.execSQL(
+                "INSERT INTO livetv_fav_lists (name, kind, position, createdAtMs) VALUES " +
+                    "('Sports', 'GROUP', 0, 1000)",
+            )
+            val listId =
+                database.query("SELECT id FROM livetv_fav_lists WHERE name = 'Sports'").use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    cursor.getLong(0)
+                }
+            database.execSQL(
+                "INSERT INTO livetv_fav_list_items (listId, sourceId, channelKey, position) VALUES " +
+                    "($listId, '$gatewayScope', '42', 0)",
+            )
+            assertEquals(
+                1,
+                countRows(database, "SELECT COUNT(*) FROM livetv_fav_list_items WHERE listId = $listId"),
+            )
+            database.execSQL("DELETE FROM livetv_fav_lists WHERE id = $listId")
+            assertEquals(
+                0,
+                countRows(database, "SELECT COUNT(*) FROM livetv_fav_list_items WHERE listId = $listId"),
+            )
+        }
+    }
+
     private fun countRows(
         database: androidx.sqlite.db.SupportSQLiteDatabase,
         sql: String,
@@ -473,6 +524,7 @@ class LiveTvMigrationInstrumentedTest {
         const val MIGRATION_4_TO_5_DATABASE_NAME = "migration-4-to-5"
         const val MIGRATION_5_TO_6_DATABASE_NAME = "migration-5-to-6"
         const val MIGRATION_6_TO_7_DATABASE_NAME = "migration-6-to-7"
+        const val MIGRATION_7_TO_8_DATABASE_NAME = "migration-7-to-8"
         const val XTREAM_SOURCE_ID = "xtream-legacy"
         const val M3U_SOURCE_ID = "m3u-keep"
     }

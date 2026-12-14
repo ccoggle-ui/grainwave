@@ -33,7 +33,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * adds the per-source `epgOffsetMinutes` column to `livetv_sources` (default `0`) and the
  * `livetv_hidden` table for stable cross-device hidden channels and groups. Version 7 adds
  * `isLive`, `isNew`, `isPremiere`, and `isRepeat` (`INTEGER NOT NULL DEFAULT 0`) to both
- * `livetv_programmes` and `livetv_programmes_staging`.
+ * `livetv_programmes` and `livetv_programmes_staging`. Version 8 adds `livetv_fav_lists` and
+ * `livetv_fav_list_items` (with `ON DELETE CASCADE` on `listId`) for device-local extra favorites
+ * lists and custom channel groups.
  */
 @Database(
     entities = [
@@ -47,8 +49,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LiveProgrammeStagingEntity::class,
         LiveLocalIdEntity::class,
         LiveHiddenEntity::class,
+        LiveFavListEntity::class,
+        LiveFavListItemEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class LiveTvDatabase : RoomDatabase() {
@@ -59,6 +63,8 @@ abstract class LiveTvDatabase : RoomDatabase() {
     abstract fun localChannelIdDao(): LocalChannelIdDao
 
     abstract fun hiddenDao(): HiddenDao
+
+    abstract fun favoriteListsDao(): FavoriteListsDao
 
     companion object {
         const val DATABASE_NAME: String = "livetv.db"
@@ -277,12 +283,34 @@ abstract class LiveTvDatabase : RoomDatabase() {
                 }
             }
 
+        /**
+         * v7→v8: adds `livetv_fav_lists` and `livetv_fav_list_items` (with `ON DELETE CASCADE`
+         * from items to their parent list) for device-local extra favorites lists and custom
+         * channel groups.
+         */
+        val MIGRATION_7_8 =
+            object : Migration(7, 8) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `livetv_fav_lists` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "`name` TEXT NOT NULL, `kind` TEXT NOT NULL, `position` INTEGER NOT NULL, " +
+                            "`createdAtMs` INTEGER NOT NULL)",
+                    )
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `livetv_fav_list_items` (`listId` INTEGER NOT NULL, " +
+                            "`sourceId` TEXT NOT NULL, `channelKey` TEXT NOT NULL, `position` INTEGER NOT NULL, " +
+                            "PRIMARY KEY(`listId`, `sourceId`, `channelKey`), " +
+                            "FOREIGN KEY(`listId`) REFERENCES `livetv_fav_lists`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                    )
+                }
+            }
+
         /** Builds the on-device database; the caller owns the instance and closes it. */
         fun build(context: Context): LiveTvDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 LiveTvDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build()
     }
 }
