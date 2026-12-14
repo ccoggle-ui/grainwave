@@ -41,11 +41,16 @@ import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvGatewayPrefs
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.favorites.FavoriteListsRepository
+import app.grainwave.livetv.guide.custom.GuideCustomizationResolver
 import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.phone.backup.PhoneCreateBackupDialog
 import app.grainwave.livetv.phone.backup.PhoneRestoreFromCodeDialog
 import app.grainwave.livetv.phone.backup.PhoneRestoreFromFileDialog
 import app.grainwave.livetv.phone.favorites.FavoriteListsPhoneScreen
+import app.grainwave.livetv.phone.guide.GuideLookPhoneScreen
+import app.grainwave.livetv.phone.guide.phoneGuideDensityLabelRes
+import app.grainwave.livetv.phone.guide.phoneGuideGenreStyleLabelRes
+import app.grainwave.livetv.phone.guide.phoneGuideThemeLabelRes
 import app.grainwave.livetv.phone.hidden.HiddenChannelsPhoneScreen
 import app.grainwave.livetv.phone.pairing.PhonePairingPushScreen
 import app.grainwave.livetv.phone.pin.LiveTvChangePinDialog
@@ -115,8 +120,19 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val liveTvPin: LiveTvPin = koinInject()
     val hiddenChannels: HiddenChannels = koinInject()
     val favoriteLists: FavoriteListsRepository = koinInject()
+    val guideCustomizationResolver: GuideCustomizationResolver = koinInject()
     val isPro by entitlements.isPro.collectAsState()
     val hasBackupPro = remember(isPro, entitlements) { entitlements.has(ProFeature.BACKUP_RESTORE) }
+    val hasGuideLookPro = remember(isPro, entitlements) { entitlements.has(ProFeature.GUIDE_CUSTOMIZATION) }
+    val initialEffectiveGuideLook = remember(guideCustomizationResolver) {
+        guideCustomizationResolver.currentEffective()
+    }
+    val effectiveGuideLook by guideCustomizationResolver.effective.collectAsState(
+        initial = initialEffectiveGuideLook,
+    )
+    val savedGuideLook by guideCustomizationResolver.saved.collectAsState(
+        initial = preferences.current.guideCustomization,
+    )
     val isPinSet by liveTvPin.isSet.collectAsState()
     val hiddenSet by hiddenChannels.snapshot.collectAsState()
     val channelLists by favoriteLists.channelLists.collectAsState(initial = emptyList())
@@ -135,6 +151,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var showWizard by rememberSaveable { mutableStateOf(false) }
     var showFirstRunNotice by rememberSaveable { mutableStateOf(false) }
     var showFavoriteLists by rememberSaveable { mutableStateOf(false) }
+    var showGuideLook by rememberSaveable { mutableStateOf(false) }
     var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
     var showExportSetupCode by rememberSaveable { mutableStateOf(false) }
     var showImportSetupCode by rememberSaveable { mutableStateOf(false) }
@@ -320,6 +337,49 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                 onOpenManagement = { showManagement = true },
                 onAddSource = openWizardWithNoticeCheck,
             )
+
+            item(key = "guide_look") {
+                val hasSavedCustomLook = !savedGuideLook.isDefault
+                val guideLookFooter = if (!hasGuideLookPro && hasSavedCustomLook) {
+                    stringResource(R.string.livetv_phone_guide_look_pro_ended)
+                } else {
+                    stringResource(R.string.livetv_phone_guide_look_help)
+                }
+                val guideLookSummary = if (hasGuideLookPro) {
+                    listOf(
+                        stringResource(phoneGuideGenreStyleLabelRes(effectiveGuideLook.style)),
+                        stringResource(phoneGuideDensityLabelRes(effectiveGuideLook.density)),
+                        stringResource(phoneGuideThemeLabelRes(effectiveGuideLook.theme)),
+                    ).joinToString(" · ")
+                } else {
+                    null
+                }
+                LiveTvSection(
+                    title = stringResource(R.string.livetv_phone_guide_look_title),
+                    footer = guideLookFooter,
+                ) {
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_phone_guide_look_title),
+                        description = if (hasGuideLookPro) {
+                            guideLookSummary
+                        } else {
+                            stringResource(R.string.livetv_phone_guide_look_locked_desc)
+                        },
+                        value = if (!hasGuideLookPro) {
+                            stringResource(R.string.livetv_phone_guide_look_pro_badge)
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            if (entitlements.has(ProFeature.GUIDE_CUSTOMIZATION)) {
+                                showGuideLook = true
+                            } else {
+                                showPro = true
+                            }
+                        },
+                    )
+                }
+            }
 
             item(key = "favorite_lists") {
                 LiveTvSection(title = null) {
@@ -630,6 +690,12 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     if (showFavoriteLists) {
         FavoriteListsPhoneScreen(
             onDismiss = { showFavoriteLists = false },
+        )
+    }
+
+    if (showGuideLook) {
+        GuideLookPhoneScreen(
+            onDismiss = { showGuideLook = false },
         )
     }
 

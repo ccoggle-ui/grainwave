@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,13 +48,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.guide.custom.HighlightRule
 import app.grainwave.livetv.guide.guideGenreOf
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.phone.guide.LocalGuideGenrePalette
+import app.grainwave.livetv.phone.guide.LocalPhoneGuideLook
 import app.grainwave.livetv.phone.guide.PhoneGuideBadgeKind
 import app.grainwave.livetv.phone.guide.PhoneGuideBadgePill
+import app.grainwave.livetv.phone.guide.PhoneGuideHighlightBadgePill
+import app.grainwave.livetv.phone.guide.PhoneGuideHighlightStarMarker
 import app.grainwave.livetv.phone.guide.guideGenreFill
 import app.grainwave.livetv.phone.guide.labelRes
+import app.grainwave.livetv.phone.guide.phoneHighlightRuleDisplayLabel
 import app.grainwave.livetv.phone.ui.LiveTvActionButton
 import app.grainwave.livetv.phone.ui.LiveTvButtonKind
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
@@ -90,6 +96,7 @@ internal fun ProgrammeDetailsSheet(
     onRecord: ((LiveChannelEntity, GuideProgrammeDto) -> Unit)?,
     onDismiss: () -> Unit,
     capabilities: SourceCapabilities = capabilitiesForChannel(target.channel.channelId),
+    highlightRule: HighlightRule? = null,
 ) {
     val channel = target.channel
     val programme = target.programme
@@ -121,7 +128,15 @@ internal fun ProgrammeDetailsSheet(
         guideGenreOf(programme)
     }
     val genreLabel = genre?.let { stringResource(it.labelRes()) }
+    val look = LocalPhoneGuideLook.current
     val palette = LocalGuideGenrePalette.current
+    val highlightColor = remember(highlightRule, look) {
+        highlightRule?.let(look::highlightColorFor)
+    }
+    val anyFollowedTeamBadge = stringResource(R.string.livetv_phone_guide_look_highlights_followed_team_badge)
+    val highlightLabel = highlightRule?.let { rule ->
+        phoneHighlightRuleDisplayLabel(rule, anyFollowedTeamBadge).takeIf { it.isNotBlank() }
+    }
     val extraCategories = remember(programme.category, genreLabel) {
         val seen = LinkedHashSet<String>()
         genreLabel?.lowercase(Locale.ROOT)?.let(seen::add)
@@ -136,6 +151,7 @@ internal fun ProgrammeDetailsSheet(
     val showNew = programme.isNew
     val showRepeat = programme.isRepeat && !programme.isNew
     val hasBadges = genre != null ||
+        highlightLabel != null ||
         showLive ||
         showPremiere ||
         showNew ||
@@ -208,13 +224,26 @@ internal fun ProgrammeDetailsSheet(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Text(
-                        text = programme.title,
-                        color = LiveTvPhoneColors.OnSurface,
-                        fontSize = 20.sp,
-                        lineHeight = 26.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (highlightColor != null) {
+                            PhoneGuideHighlightStarMarker(
+                                accentColor = highlightColor,
+                                size = 18.dp,
+                            )
+                        }
+                        Text(
+                            text = programme.title,
+                            color = LiveTvPhoneColors.OnSurface,
+                            fontSize = 20.sp,
+                            lineHeight = 26.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     if (subTitle != null) {
                         Text(
                             text = subTitle,
@@ -240,6 +269,12 @@ internal fun ProgrammeDetailsSheet(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
+                        if (highlightLabel != null && highlightColor != null) {
+                            PhoneGuideHighlightBadgePill(
+                                label = highlightLabel,
+                                accentColor = highlightColor,
+                            )
+                        }
                         if (genre != null && genreLabel != null) {
                             val badgeBg = guideGenreFill(genre, palette = palette)
                                 .compositeOver(LiveTvPhoneColors.DialogSurface)

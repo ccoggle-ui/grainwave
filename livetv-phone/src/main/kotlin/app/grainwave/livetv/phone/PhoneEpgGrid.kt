@@ -39,10 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -50,7 +52,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -59,18 +60,24 @@ import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.guide.GuideGenre
 import app.grainwave.livetv.guide.GuideUiState
+import app.grainwave.livetv.guide.custom.GuideGenreStyle
 import app.grainwave.livetv.guide.guideGenreOf
 import app.grainwave.livetv.guide.parseGuideInstantMs
-import app.grainwave.livetv.phone.guide.LocalGuideGenrePalette
+import app.grainwave.livetv.phone.guide.LocalPhoneGuideLook
+import app.grainwave.livetv.phone.guide.PHONE_GUIDE_EDGE_STRIPE_WIDTH
+import app.grainwave.livetv.phone.guide.PHONE_GUIDE_FILTERED_OUT_ALPHA
+import app.grainwave.livetv.phone.guide.PHONE_GUIDE_HIGHLIGHT_BORDER_WIDTH
 import app.grainwave.livetv.phone.guide.PHONE_GUIDE_PROGRESS_BAR_HEIGHT
 import app.grainwave.livetv.phone.guide.PHONE_GUIDE_PROGRESS_TRACK_COLOR
 import app.grainwave.livetv.phone.guide.PhoneGuideBadgeKind
 import app.grainwave.livetv.phone.guide.PhoneGuideBadgePill
+import app.grainwave.livetv.phone.guide.PhoneGuideGenreBadgePill
 import app.grainwave.livetv.phone.guide.PhoneGuideRecordingMarker
 import app.grainwave.livetv.phone.guide.PhoneGuideReminderMarker
-import app.grainwave.livetv.phone.guide.guideCellStyle
+import app.grainwave.livetv.phone.guide.ResolvedPhoneGuideLook
 import app.grainwave.livetv.phone.guide.labelRes
 import app.grainwave.livetv.phone.guide.phoneGuideElapsedFraction
+import app.grainwave.livetv.phone.guide.phoneGuideGenreBadgeWidthDp
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
 import app.grainwave.livetv.phone.ui.LiveTvPhoneDimens
 import app.grainwave.livetv.phone.ui.LiveTvPhoneText
@@ -78,6 +85,7 @@ import app.grainwave.livetv.phone.ui.liveTvRowDivider
 import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
 import app.grainwave.livetv.recordings.hasScheduledRecordingFor
 import app.grainwave.livetv.reminders.hasReminderFor
+import app.grainwave.livetv.sports.FollowedTeam
 import java.util.Date
 import java.util.LinkedHashMap
 
@@ -106,7 +114,6 @@ internal const val EPG_NO_DATA_TRAILING_MARGIN_DP: Float = 12f
 internal const val EPG_NO_DATA_DEFAULT_CLEARANCE_DP: Float = 84f
 
 private val EPG_HEADER_HEIGHT: Dp = 32.dp
-private val EPG_ROW_HEIGHT: Dp = 64.dp
 private val EPG_NOW_LINE_WIDTH: Dp = EPG_NOW_LINE_WIDTH_DP.dp
 private val EPG_CELL_HEADER_GAP: Dp = 4.dp
 private val EPG_CELL_BADGE_GAP: Dp = EPG_CELL_BADGE_GAP_DP.dp
@@ -219,7 +226,9 @@ internal fun PhoneEpgGrid(
     selectedProgrammeId: String? = null,
     reminderKeys: Set<String> = emptySet(),
     scheduledRecordingKeys: Set<String> = emptySet(),
+    followedTeams: List<FollowedTeam> = emptyList(),
 ) {
+    val look = LocalPhoneGuideLook.current
     val context = LocalContext.current
     val timeFormat = remember(context) { android.text.format.DateFormat.getTimeFormat(context) }
     val lanes = rememberScrollState()
@@ -256,7 +265,8 @@ internal fun PhoneEpgGrid(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(EPG_HEADER_HEIGHT),
+                    .height(EPG_HEADER_HEIGHT)
+                    .background(look.theme.headerBackground),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Spacer(modifier = Modifier.width(labelWidth))
@@ -308,6 +318,8 @@ internal fun PhoneEpgGrid(
                         selectedProgrammeId = if (selectedChannelId == channel.channelId) selectedProgrammeId else null,
                         reminderKeys = reminderKeys,
                         scheduledRecordingKeys = scheduledRecordingKeys,
+                        look = look,
+                        followedTeams = followedTeams,
                         onProgramme = onProgramme,
                         onLongPress = onLongPress,
                         onRowPlaced = onRowPlaced,
@@ -334,13 +346,17 @@ private fun EpgRow(
     selectedProgrammeId: String?,
     reminderKeys: Set<String>,
     scheduledRecordingKeys: Set<String>,
+    look: ResolvedPhoneGuideLook,
+    followedTeams: List<FollowedTeam>,
     onProgramme: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
     onLongPress: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
     onRowPlaced: () -> Unit,
 ) {
-    val label = listOf(channel.displayNumber, channel.name)
-        .filter { it.isNotEmpty() }
-        .joinToString(separator = " ")
+    val label = remember(channel.displayNumber, channel.name) {
+        listOf(channel.displayNumber, channel.name)
+            .filter { it.isNotEmpty() }
+            .joinToString(separator = " ")
+    }
     val preparedProgrammes = remember(programmes, genreCache) {
         programmes.mapNotNull { programme ->
             val startMs = parseGuideInstantMs(programme.start) ?: return@mapNotNull null
@@ -392,7 +408,34 @@ private fun EpgRow(
             }
         }
     }
+    val cellMatchesFilters = remember(cells, look) {
+        if (!look.hasFilters || cells.isEmpty()) {
+            null
+        } else {
+            BooleanArray(cells.size) { index ->
+                look.compiled.matchesFilters(cells[index].programme)
+            }
+        }
+    }
+    val cellHighlights = remember(cells, channel.name, look, followedTeams) {
+        if (!look.hasHighlights || cells.isEmpty()) {
+            null
+        } else {
+            Array(cells.size) { index ->
+                look.compiled.highlightFor(
+                    programme = cells[index].programme,
+                    channelName = channel.name,
+                    followedTeams = followedTeams,
+                )?.let(look::highlightColorFor) ?: Color.Unspecified
+            }
+        }
+    }
+    val dimRowForSportsOnly = remember(cells, cellMatchesFilters, look.customization.sportsOnly) {
+        look.customization.sportsOnly && (cells.isEmpty() || cellMatchesFilters?.none { it } == true)
+    }
     val density = LocalDensity.current
+    val densitySpec = look.density
+    val theme = look.theme
     var noDataBadgeEndDp by remember { mutableFloatStateOf(0f) }
     val emptyLabelClearanceEndDp = maxOf(
         EPG_NO_DATA_DEFAULT_CLEARANCE_DP,
@@ -402,14 +445,16 @@ private fun EpgRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(EPG_ROW_HEIGHT)
-            .liveTvRowDivider(show = true, startInset = 12.dp)
+            .height(densitySpec.gridRowHeight)
+            .liveTvRowDivider(show = true, startInset = 12.dp, color = theme.rowDivider)
             .onGloballyPositioned { onRowPlaced() },
     ) {
         Box(
             modifier = Modifier
                 .width(labelWidth)
                 .fillMaxHeight()
+                .background(theme.channelLabelBackground)
+                .then(if (dimRowForSportsOnly) Modifier.alpha(PHONE_GUIDE_FILTERED_OUT_ALPHA) else Modifier)
                 .combinedClickable(
                     onClick = { onProgramme(channel, null) },
                     onLongClick = { onLongPress(channel, null) },
@@ -419,11 +464,7 @@ private fun EpgRow(
         ) {
             Text(
                 text = label,
-                style = LiveTvPhoneText.Subheadline.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum",
-                ),
+                style = densitySpec.gridChannelLabelStyle,
                 color = LiveTvPhoneColors.OnSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -440,15 +481,16 @@ private fun EpgRow(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(vertical = 3.dp, horizontal = 2.dp)
+                            .then(if (dimRowForSportsOnly) Modifier.alpha(PHONE_GUIDE_FILTERED_OUT_ALPHA) else Modifier)
+                            .padding(vertical = densitySpec.gridCellOuterPaddingV, horizontal = 2.dp)
                             .clip(EPG_CELL_SHAPE)
-                            .background(LiveTvPhoneColors.GroupedCell)
-                            .border(1.dp, LiveTvPhoneColors.EpgCellBorder, EPG_CELL_SHAPE)
+                            .background(theme.cellDefault)
+                            .border(1.dp, theme.cellBorder, EPG_CELL_SHAPE)
                             .combinedClickable(
                                 onClick = { onProgramme(channel, null) },
                                 onLongClick = { onLongPress(channel, null) },
                             )
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .padding(horizontal = 8.dp, vertical = densitySpec.gridCellInnerPaddingV),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         // The "No data" label itself is drawn after the now line below, on top
@@ -464,6 +506,9 @@ private fun EpgRow(
                         selected = selectedProgrammeId != null && selectedProgrammeId == cell.programme.id,
                         hasReminder = cellReminders?.get(index) == true,
                         hasRecording = cellRecordings?.get(index) == true,
+                        matchesFilters = cellMatchesFilters?.get(index) ?: true,
+                        highlightColor = cellHighlights?.get(index) ?: Color.Unspecified,
+                        look = look,
                         onProgramme = onProgramme,
                         onLongPress = onLongPress,
                     )
@@ -485,7 +530,7 @@ private fun EpgRow(
                                 .offset(x = nowX.dp)
                                 .width(EPG_NOW_LINE_WIDTH)
                                 .fillMaxHeight()
-                                .background(LiveTvPhoneColors.Paper),
+                                .background(theme.nowLineColor),
                         )
                     }
                 }
@@ -493,8 +538,9 @@ private fun EpgRow(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(vertical = 3.dp, horizontal = 2.dp)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .then(if (dimRowForSportsOnly) Modifier.alpha(PHONE_GUIDE_FILTERED_OUT_ALPHA) else Modifier)
+                            .padding(vertical = densitySpec.gridCellOuterPaddingV, horizontal = 2.dp)
+                            .padding(horizontal = 8.dp, vertical = densitySpec.gridCellInnerPaddingV),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         Text(
@@ -502,7 +548,7 @@ private fun EpgRow(
                             style = LiveTvPhoneText.Caption,
                             color = LiveTvPhoneColors.SecondaryText,
                             modifier = Modifier
-                                .background(LiveTvPhoneColors.GroupedCell, RoundedCornerShape(4.dp))
+                                .background(theme.cellDefault, RoundedCornerShape(4.dp))
                                 .onSizeChanged { size ->
                                     noDataBadgeEndDp = EPG_NO_DATA_START_INSET_DP +
                                         with(density) { size.width.toDp().value }
@@ -524,6 +570,9 @@ private fun ProgrammeCell(
     selected: Boolean,
     hasReminder: Boolean,
     hasRecording: Boolean,
+    matchesFilters: Boolean,
+    highlightColor: Color,
+    look: ResolvedPhoneGuideLook,
     onProgramme: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
     onLongPress: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
 ) {
@@ -532,16 +581,34 @@ private fun ProgrammeCell(
     val progress = if (airing) phoneGuideElapsedFraction(cell.startMs, cell.endMs, nowUtcMs) else null
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val style = guideCellStyle(
+    val isSelectedOrPressed = pressed || selected
+    val style = look.cellStyle(
         genre = cell.genre,
         airing = airing,
         past = past,
-        pressed = pressed || selected,
-        palette = LocalGuideGenrePalette.current,
+        pressed = isSelectedOrPressed,
     )
+    val isHighlighted = highlightColor != Color.Unspecified
+    val effectiveBorderWidth = when {
+        isSelectedOrPressed -> style.borderWidth
+        isHighlighted -> PHONE_GUIDE_HIGHLIGHT_BORDER_WIDTH
+        else -> style.borderWidth
+    }
+    val effectiveBorderColor = when {
+        isSelectedOrPressed -> style.border
+        isHighlighted -> highlightColor
+        else -> style.border
+    }
+    val genre = cell.genre
+    val hasEdgeStripe = genre != null && look.style == GuideGenreStyle.EDGE_STRIPE
+    val textStartPaddingDp = if (hasEdgeStripe) {
+        EPG_CELL_TEXT_PADDING_H_DP + PHONE_GUIDE_EDGE_STRIPE_WIDTH.value
+    } else {
+        EPG_CELL_TEXT_PADDING_H_DP
+    }
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     val contentWidthDp = (
-        cell.span.widthDp - EPG_CELL_HORIZONTAL_PADDING_DP * 2f - EPG_CELL_TEXT_PADDING_H_DP * 2f
+        cell.span.widthDp - EPG_CELL_HORIZONTAL_PADDING_DP * 2f - textStartPaddingDp - EPG_CELL_TEXT_PADDING_H_DP
         ).coerceAtLeast(0f)
 
     var markerBudgetDp = contentWidthDp - EPG_CELL_MIN_TITLE_WIDTH_DP
@@ -557,55 +624,79 @@ private fun ProgrammeCell(
         return true
     }
 
-    // Priority when space is tight: LIVE > PREMIERE > NEW > REPEAT. Never both NEW and REPEAT.
+    // Priority when space is tight: LIVE > PREMIERE > NEW > REPEAT (> GENRE in BADGE style). Never both NEW and REPEAT.
     val badgeLive = airing && cell.programme.isLive && claimBadge(EPG_BADGE_WIDTH_LIVE_DP)
     val badgePremiere = cell.programme.isPremiere && claimBadge(EPG_BADGE_WIDTH_PREMIERE_DP)
     val badgeNew = cell.programme.isNew && claimBadge(EPG_BADGE_WIDTH_NEW_DP)
     val badgeRepeat = cell.programme.isRepeat && !cell.programme.isNew && claimBadge(EPG_BADGE_WIDTH_REPEAT_DP)
     val anyBadge = badgeLive || badgePremiere || badgeNew || badgeRepeat
 
-    val genreLabel = cell.genre?.let { stringResource(it.labelRes()) }
-    val showGenreLabel = genreLabel != null &&
+    val genreLabel = genre?.let { stringResource(it.labelRes()) }
+    val showGenreBadge = look.style == GuideGenreStyle.BADGE &&
+        genre != null &&
+        genreLabel != null &&
+        claimBadge(phoneGuideGenreBadgeWidthDp(genre))
+    val showGenreLabel = look.style != GuideGenreStyle.BADGE &&
+        genreLabel != null &&
         cell.span.widthDp >= EPG_GENRE_LABEL_MIN_WIDTH_DP &&
         (!anyBadge || badgeBudgetDp >= EPG_CELL_MIN_GENRE_WITH_BADGE_DP * fontScale)
-    val narrowAccessibilityLabel = if (genreLabel != null && !showGenreLabel) {
+    val narrowAccessibilityLabel = if (genreLabel != null && !showGenreLabel && !showGenreBadge) {
         "${cell.programme.title}, $genreLabel"
     } else {
         null
     }
+    val densitySpec = look.density
+    val progressFillColor = look.theme.progressFillColor
+    val stripeColor = if (hasEdgeStripe && genre != null) look.genreStripeColor(genre, past) else Color.Unspecified
 
     Box(
         modifier = Modifier
             .offset(x = cell.span.xDp.dp)
             .width(cell.span.widthDp.dp)
             .fillMaxHeight()
-            .padding(vertical = 3.dp, horizontal = EPG_CELL_HORIZONTAL_PADDING_DP.dp)
+            .then(if (!matchesFilters) Modifier.alpha(PHONE_GUIDE_FILTERED_OUT_ALPHA) else Modifier)
+            .padding(vertical = densitySpec.gridCellOuterPaddingV, horizontal = EPG_CELL_HORIZONTAL_PADDING_DP.dp)
             .clip(EPG_CELL_SHAPE)
             .background(style.background)
             .drawBehind {
+                val borderPx = effectiveBorderWidth.toPx()
+                if (isHighlighted) {
+                    drawRect(color = highlightColor.copy(alpha = 0.10f))
+                }
+                val stripePx = if (hasEdgeStripe) PHONE_GUIDE_EDGE_STRIPE_WIDTH.toPx() else 0f
+                if (hasEdgeStripe && stripeColor != Color.Unspecified) {
+                    val availableWidth = (size.width - borderPx).coerceAtLeast(0f)
+                    if (availableWidth > 0f) {
+                        drawRect(
+                            color = stripeColor,
+                            topLeft = Offset(borderPx, 0f),
+                            size = Size(minOf(stripePx, availableWidth), size.height),
+                        )
+                    }
+                }
                 if (progress != null) {
-                    val borderPx = style.borderWidth.toPx()
                     val barHeight = PHONE_GUIDE_PROGRESS_BAR_HEIGHT.toPx()
-                    val barWidth = (size.width - borderPx * 2f).coerceAtLeast(0f)
+                    val left = borderPx + stripePx
+                    val barWidth = (size.width - left - borderPx).coerceAtLeast(0f)
                     val top = (size.height - borderPx - barHeight).coerceAtLeast(0f)
                     if (barWidth > 0f && barHeight > 0f) {
                         drawRect(
                             color = PHONE_GUIDE_PROGRESS_TRACK_COLOR,
-                            topLeft = Offset(borderPx, top),
+                            topLeft = Offset(left, top),
                             size = Size(barWidth, barHeight),
                         )
                         val fillWidth = (barWidth * progress).coerceIn(0f, barWidth)
                         if (fillWidth > 0f) {
                             drawRect(
-                                color = LiveTvPhoneColors.Paper,
-                                topLeft = Offset(borderPx, top),
+                                color = progressFillColor,
+                                topLeft = Offset(left, top),
                                 size = Size(fillWidth, barHeight),
                             )
                         }
                     }
                 }
             }
-            .border(style.borderWidth, style.border, EPG_CELL_SHAPE)
+            .border(effectiveBorderWidth, effectiveBorderColor, EPG_CELL_SHAPE)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
@@ -619,7 +710,12 @@ private fun ProgrammeCell(
                     Modifier
                 },
             )
-            .padding(horizontal = EPG_CELL_TEXT_PADDING_H_DP.dp, vertical = 4.dp),
+            .padding(
+                start = textStartPaddingDp.dp,
+                end = EPG_CELL_TEXT_PADDING_H_DP.dp,
+                top = densitySpec.gridCellInnerPaddingV,
+                bottom = densitySpec.gridCellInnerPaddingV,
+            ),
         contentAlignment = Alignment.CenterStart,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -630,9 +726,7 @@ private fun ProgrammeCell(
             ) {
                 Text(
                     text = cell.programme.title,
-                    style = LiveTvPhoneText.Caption.copy(
-                        fontWeight = if (airing) FontWeight.SemiBold else FontWeight.Normal,
-                    ),
+                    style = if (airing) densitySpec.gridTitleAiringStyle else densitySpec.gridTitleStyle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = style.titleColor,
@@ -641,7 +735,7 @@ private fun ProgrammeCell(
                 if (showReminderMarker) PhoneGuideReminderMarker()
                 if (showRecordingMarker) PhoneGuideRecordingMarker()
             }
-            if (anyBadge || (showGenreLabel && genreLabel != null)) {
+            if (anyBadge || showGenreBadge || (showGenreLabel && genreLabel != null)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(EPG_CELL_BADGE_GAP),
@@ -651,10 +745,16 @@ private fun ProgrammeCell(
                     if (badgePremiere) PhoneGuideBadgePill(PhoneGuideBadgeKind.PREMIERE, compact = true)
                     if (badgeNew) PhoneGuideBadgePill(PhoneGuideBadgeKind.NEW, compact = true)
                     if (badgeRepeat) PhoneGuideBadgePill(PhoneGuideBadgeKind.REPEAT, compact = true)
-                    if (showGenreLabel && genreLabel != null) {
+                    if (showGenreBadge && genre != null && genreLabel != null) {
+                        PhoneGuideGenreBadgePill(
+                            label = genreLabel,
+                            fillColor = look.genreBadgeFill(genre),
+                            borderColor = look.genreBadgeBorder(genre),
+                        )
+                    } else if (showGenreLabel && genreLabel != null) {
                         Text(
                             text = genreLabel,
-                            style = LiveTvPhoneText.Small,
+                            style = densitySpec.gridGenreStyle,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             color = style.genreLabelColor,

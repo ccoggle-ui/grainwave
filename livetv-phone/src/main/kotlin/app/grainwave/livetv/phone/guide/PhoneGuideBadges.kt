@@ -3,16 +3,21 @@ package app.grainwave.livetv.phone.guide
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -138,4 +143,82 @@ internal fun PhoneGuideRecordingMarker(
         tint = LiveTvPhoneColors.Destructive,
         modifier = modifier.size(size),
     )
+}
+
+/** Compact genre text badge rendered inside a phone EPG cell when style is `GuideGenreStyle.BADGE`. */
+@Composable
+internal fun PhoneGuideGenreBadgePill(
+    label: String,
+    fillColor: Color,
+    borderColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(COMPACT_BADGE_SHAPE)
+            .background(fillColor)
+            .border(1.dp, borderColor, COMPACT_BADGE_SHAPE)
+            .padding(horizontal = 4.dp, vertical = 1.dp),
+    ) {
+        Text(
+            text = label,
+            style = LiveTvPhoneText.Small.copy(
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = LiveTvPhoneColors.OnSurface,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Small star marker indicating a programme matches a highlight rule. */
+@Composable
+internal fun PhoneGuideHighlightStarMarker(
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 12.dp,
+) {
+    Icon(
+        imageVector = Icons.Rounded.Star,
+        contentDescription = stringResource(R.string.livetv_phone_guide_look_highlight_marker_cd),
+        tint = accentColor,
+        modifier = modifier.size(size),
+    )
+}
+
+/** Small star + rule label pill shown in [app.grainwave.livetv.phone.ProgrammeDetailsSheet] for highlighted programmes. */
+@Composable
+internal fun PhoneGuideHighlightBadgePill(
+    label: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .widthIn(max = 200.dp)
+            .clip(DETAILS_BADGE_SHAPE)
+            .background(accentColor.copy(alpha = 0.20f))
+            .border(1.dp, accentColor.copy(alpha = 0.65f), DETAILS_BADGE_SHAPE)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Star,
+            contentDescription = stringResource(R.string.livetv_phone_guide_look_highlight_marker_cd),
+            tint = accentColor,
+            modifier = Modifier.size(12.dp),
+        )
+        Text(
+            text = label,
+            style = LiveTvPhoneText.Small.copy(fontWeight = FontWeight.SemiBold),
+            color = LiveTvPhoneColors.OnSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

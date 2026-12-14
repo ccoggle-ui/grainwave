@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.grainwave.livetv.phone.guide.LocalPhoneGuideLook
 import app.grainwave.livetv.phone.ui.LiveTvFilterChip
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelGroupView
@@ -26,6 +27,7 @@ internal fun GroupChips(
     onSelectGroup: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val look = LocalPhoneGuideLook.current
     LazyRow(
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
@@ -36,6 +38,8 @@ internal fun GroupChips(
                 label = groupLabel(group),
                 selected = group.id == selectedGroupId,
                 onClick = { onSelectGroup(group.id) },
+                selectedBackgroundColor = look.theme.chipSelectedBg,
+                selectedContentColor = look.theme.chipSelectedFg,
             )
         }
     }

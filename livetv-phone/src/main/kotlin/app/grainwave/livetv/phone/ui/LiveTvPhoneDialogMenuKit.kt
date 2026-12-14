@@ -673,9 +673,11 @@ internal fun LiveTvFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     role: Role = Role.RadioButton,
+    selectedBackgroundColor: Color = LiveTvPhoneColors.Paper,
+    selectedContentColor: Color = LiveTvPhoneColors.Ink,
 ) {
-    val bg = if (selected) LiveTvPhoneColors.Paper else LiveTvPhoneColors.ChipUnselectedBg
-    val fg = if (selected) LiveTvPhoneColors.Ink else LiveTvPhoneColors.SecondaryText
+    val bg = if (selected) selectedBackgroundColor else LiveTvPhoneColors.ChipUnselectedBg
+    val fg = if (selected) selectedContentColor else LiveTvPhoneColors.SecondaryText
     val borderColor = if (selected) Color.Transparent else LiveTvPhoneColors.Outline
     Box(
         modifier = modifier
