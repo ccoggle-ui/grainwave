@@ -31,6 +31,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.grainwave.livetv.backup.BackupRelay
+import app.grainwave.livetv.backup.BackupRepository
+import app.grainwave.livetv.backup.RestoreSummary
 import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.discovery.GatewayLocator
@@ -39,6 +42,9 @@ import app.grainwave.livetv.discovery.LiveTvGatewayPrefs
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.favorites.FavoriteListsRepository
 import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.phone.backup.PhoneCreateBackupDialog
+import app.grainwave.livetv.phone.backup.PhoneRestoreFromCodeDialog
+import app.grainwave.livetv.phone.backup.PhoneRestoreFromFileDialog
 import app.grainwave.livetv.phone.favorites.FavoriteListsPhoneScreen
 import app.grainwave.livetv.phone.hidden.HiddenChannelsPhoneScreen
 import app.grainwave.livetv.phone.pairing.PhonePairingPushScreen
@@ -76,6 +82,7 @@ import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.pin.PinResult
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.pro.Entitlements
+import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.reminders.REMINDER_LEAD_MINUTE_OPTIONS
 import app.grainwave.livetv.reminders.normalizeReminderLeadMinutes
 import app.grainwave.livetv.source.SourceRefreshRunner
@@ -100,6 +107,8 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val preferences: LiveTvPreferences = koinInject()
     val database: LiveTvDatabase = koinInject()
     val transferRepository: ConfigTransferRepository = koinInject()
+    val backupRepository: BackupRepository = koinInject()
+    val backupRelay: BackupRelay = koinInject()
     val gatewayLocator: GatewayLocator = koinInject()
     val refreshRunner: SourceRefreshRunner = koinInject()
     val entitlements: Entitlements = koinInject()
@@ -107,6 +116,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val hiddenChannels: HiddenChannels = koinInject()
     val favoriteLists: FavoriteListsRepository = koinInject()
     val isPro by entitlements.isPro.collectAsState()
+    val hasBackupPro = remember(isPro, entitlements) { entitlements.has(ProFeature.BACKUP_RESTORE) }
     val isPinSet by liveTvPin.isSet.collectAsState()
     val hiddenSet by hiddenChannels.snapshot.collectAsState()
     val channelLists by favoriteLists.channelLists.collectAsState(initial = emptyList())
@@ -128,6 +138,9 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
     var showExportSetupCode by rememberSaveable { mutableStateOf(false) }
     var showImportSetupCode by rememberSaveable { mutableStateOf(false) }
+    var showCreateBackup by rememberSaveable { mutableStateOf(false) }
+    var showRestoreFromFile by rememberSaveable { mutableStateOf(false) }
+    var showRestoreFromCode by rememberSaveable { mutableStateOf(false) }
     var showPro by rememberSaveable { mutableStateOf(false) }
     var pendingSendToTvDraft by remember { mutableStateOf<SourceDraft?>(null) }
     var pinDialog by remember { mutableStateOf<LiveTvPinSettingsDialog?>(null) }
@@ -408,6 +421,36 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                 }
             }
 
+            item(key = "backup_and_restore") {
+                LiveTvSection(
+                    title = stringResource(R.string.livetv_backup_section_title),
+                    footer = stringResource(R.string.livetv_backup_section_footer),
+                ) {
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_backup_create_row),
+                        description = stringResource(R.string.livetv_backup_create_row_desc),
+                        value = if (!hasBackupPro) stringResource(R.string.livetv_backup_pro_badge) else null,
+                        onClick = {
+                            if (entitlements.has(ProFeature.BACKUP_RESTORE)) {
+                                showCreateBackup = true
+                            } else {
+                                showPro = true
+                            }
+                        },
+                    )
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_backup_restore_file_row),
+                        description = stringResource(R.string.livetv_backup_restore_file_row_desc),
+                        onClick = { showRestoreFromFile = true },
+                    )
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_backup_restore_code_row),
+                        description = stringResource(R.string.livetv_backup_restore_code_row_desc),
+                        onClick = { showRestoreFromCode = true },
+                    )
+                }
+            }
+
             item(key = "pro") {
                 LiveTvSection(title = stringResource(R.string.livetv_pro_title)) {
                     LiveTvNavigationRow(
@@ -515,6 +558,62 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                 }
             },
             onDismiss = { showImportSetupCode = false },
+        )
+    }
+
+    val onBackupRestored: (RestoreSummary) -> Unit = { summary ->
+        reloadSourcesTick++
+        if (summary.appliedPrefs) {
+            scope.launch {
+                try {
+                    gatewayLocator.refresh()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                }
+            }
+        }
+        if (summary.insertedSources.isNotEmpty()) {
+            scope.launch {
+                summary.insertedSources.forEach { source ->
+                    try {
+                        refreshRunner.refreshSource(source.id)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                    }
+                }
+                reloadSourcesTick++
+            }
+        }
+    }
+
+    if (showCreateBackup) {
+        PhoneCreateBackupDialog(
+            repository = backupRepository,
+            relay = backupRelay,
+            onNeedsPro = {
+                showCreateBackup = false
+                showPro = true
+            },
+            onDismiss = { showCreateBackup = false },
+        )
+    }
+
+    if (showRestoreFromFile) {
+        PhoneRestoreFromFileDialog(
+            repository = backupRepository,
+            onRestored = onBackupRestored,
+            onDismiss = { showRestoreFromFile = false },
+        )
+    }
+
+    if (showRestoreFromCode) {
+        PhoneRestoreFromCodeDialog(
+            repository = backupRepository,
+            relay = backupRelay,
+            onRestored = onBackupRestored,
+            onDismiss = { showRestoreFromCode = false },
         )
     }
 

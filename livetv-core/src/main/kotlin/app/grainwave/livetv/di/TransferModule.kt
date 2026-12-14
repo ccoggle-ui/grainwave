@@ -3,6 +3,7 @@ package app.grainwave.livetv.di
 
 import androidx.room.withTransaction
 import app.grainwave.livetv.backup.BackupChannelStateStore
+import app.grainwave.livetv.backup.BackupRelay
 import app.grainwave.livetv.backup.BackupRepository
 import app.grainwave.livetv.backup.RoomBackupChannelStateStore
 import app.grainwave.livetv.data.LiveTvDatabase
@@ -81,5 +82,9 @@ val transferModule: Module = module {
             hiddenChannels = get(),
             favoriteListsDao = get(),
         )
+    }
+
+    single {
+        BackupRelay(api = get())
     }
 }
