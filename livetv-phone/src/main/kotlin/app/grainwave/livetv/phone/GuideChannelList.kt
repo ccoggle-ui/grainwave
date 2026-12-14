@@ -6,6 +6,7 @@ package app.grainwave.livetv.phone
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -51,10 +52,17 @@ import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.guide.GuideUiState
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.phone.guide.PhoneGuideBadgeKind
+import app.grainwave.livetv.phone.guide.PhoneGuideBadgePill
+import app.grainwave.livetv.phone.guide.PhoneGuideRecordingMarker
+import app.grainwave.livetv.phone.guide.PhoneGuideReminderMarker
+import app.grainwave.livetv.phone.guide.phoneGuideElapsedFraction
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
 import app.grainwave.livetv.phone.ui.LiveTvPhoneText
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
 import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
+import app.grainwave.livetv.recordings.hasScheduledRecordingFor
+import app.grainwave.livetv.reminders.hasReminderFor
 import coil3.compose.AsyncImage
 
 /** The current and the following programme of one channel at a given instant. */
@@ -102,6 +110,8 @@ internal fun GuideChannelList(
     onVisibleRow: (Int) -> Unit,
     modifier: Modifier = Modifier,
     onRowPlaced: () -> Unit = {},
+    reminderKeys: Set<String> = emptySet(),
+    scheduledRecordingKeys: Set<String> = emptySet(),
 ) {
     val listState = rememberLazyListState()
     ReportFirstVisibleRow(listState = listState, onVisibleRow = onVisibleRow)
@@ -117,6 +127,8 @@ internal fun GuideChannelList(
                 programmes = state.programmesFor(channel),
                 nowUtcMs = nowUtcMs,
                 showDivider = index > 0,
+                reminderKeys = reminderKeys,
+                scheduledRecordingKeys = scheduledRecordingKeys,
                 onPlay = { onPlay(channel) },
                 onLongPress = { onLongPress(channel) },
                 onRowPlaced = onRowPlaced,
@@ -195,16 +207,57 @@ private fun ChannelRow(
     programmes: List<GuideProgrammeDto>,
     nowUtcMs: Long,
     showDivider: Boolean,
+    reminderKeys: Set<String>,
+    scheduledRecordingKeys: Set<String>,
     onPlay: () -> Unit,
     onLongPress: () -> Unit,
     onRowPlaced: () -> Unit,
 ) {
-    val nowNext = nowNextFor(programmes, nowUtcMs)
+    val nowNext = remember(programmes, nowUtcMs) { nowNextFor(programmes, nowUtcMs) }
     val now = nowNext.now
     val next = nowNext.next
+    val isLocalChannel = remember(channel.channelId) { isLocalChannelId(channel.channelId) }
+    val nowStartMs = remember(now?.start) { now?.let { parseGuideInstantMs(it.start) } }
+    val nowEndMs = remember(now?.end) { now?.let { parseGuideInstantMs(it.end) } }
+    val nowProgress = remember(nowStartMs, nowEndMs, nowUtcMs) {
+        if (nowStartMs != null && nowEndMs != null) {
+            phoneGuideElapsedFraction(nowStartMs, nowEndMs, nowUtcMs) ?: 0f
+        } else {
+            0f
+        }
+    }
+    val nowHasReminder = remember(reminderKeys, isLocalChannel, channel.channelId, now?.id, nowStartMs) {
+        !isLocalChannel && now != null && nowStartMs != null &&
+            reminderKeys.hasReminderFor(channel.channelId, now.id, nowStartMs)
+    }
+    val nowHasRecording = remember(scheduledRecordingKeys, isLocalChannel, channel.channelId, nowStartMs, nowEndMs) {
+        !isLocalChannel && nowStartMs != null && nowEndMs != null &&
+            scheduledRecordingKeys.hasScheduledRecordingFor(channel.channelId, nowStartMs, nowEndMs)
+    }
+    val nextStartMs = remember(next?.start) { next?.let { parseGuideInstantMs(it.start) } }
+    val nextEndMs = remember(next?.end) { next?.let { parseGuideInstantMs(it.end) } }
+    val nextHasReminder = remember(reminderKeys, isLocalChannel, channel.channelId, next?.id, nextStartMs) {
+        !isLocalChannel && next != null && nextStartMs != null &&
+            reminderKeys.hasReminderFor(channel.channelId, next.id, nextStartMs)
+    }
+    val nextHasRecording = remember(scheduledRecordingKeys, isLocalChannel, channel.channelId, nextStartMs, nextEndMs) {
+        !isLocalChannel && nextStartMs != null && nextEndMs != null &&
+            scheduledRecordingKeys.hasScheduledRecordingFor(channel.channelId, nextStartMs, nextEndMs)
+    }
     val numberAndName = listOf(channel.displayNumber, channel.name)
         .filter { it.isNotEmpty() }
         .joinToString(separator = " ")
+
+    // Cap list-row status badges at 2 in priority order (LIVE > PREMIERE > NEW > REPEAT) so the
+    // Now title keeps room on narrow screens; never show NEW and REPEAT together.
+    var remainingBadges = 2
+    val showNowLive = now != null && now.isLive && remainingBadges > 0
+    if (showNowLive) remainingBadges--
+    val showNowPremiere = now != null && now.isPremiere && remainingBadges > 0
+    if (showNowPremiere) remainingBadges--
+    val showNowNew = now != null && now.isNew && remainingBadges > 0
+    if (showNowNew) remainingBadges--
+    val showNowRepeat = now != null && now.isRepeat && !now.isNew && remainingBadges > 0
 
     Row(
         modifier = Modifier
@@ -230,33 +283,55 @@ private fun ChannelRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = if (now != null) {
-                    stringResource(R.string.livetv_phone_now, now.title)
-                } else {
-                    stringResource(R.string.livetv_phone_no_data)
-                },
-                style = LiveTvPhoneText.Body,
-                color = LiveTvPhoneColors.SecondaryText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (now != null) {
+                        stringResource(R.string.livetv_phone_now, now.title)
+                    } else {
+                        stringResource(R.string.livetv_phone_no_data)
+                    },
+                    style = LiveTvPhoneText.Body,
+                    color = LiveTvPhoneColors.SecondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (showNowLive) PhoneGuideBadgePill(PhoneGuideBadgeKind.LIVE, compact = true)
+                if (showNowPremiere) PhoneGuideBadgePill(PhoneGuideBadgeKind.PREMIERE, compact = true)
+                if (showNowNew) PhoneGuideBadgePill(PhoneGuideBadgeKind.NEW, compact = true)
+                if (showNowRepeat) PhoneGuideBadgePill(PhoneGuideBadgeKind.REPEAT, compact = true)
+                if (nowHasReminder) PhoneGuideReminderMarker()
+                if (nowHasRecording) PhoneGuideRecordingMarker()
+            }
             if (now != null) {
                 ChannelProgressBar(
-                    fraction = progressOf(now, nowUtcMs),
+                    fraction = nowProgress,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 5.dp),
                 )
             }
             if (next != null) {
-                Text(
-                    text = stringResource(R.string.livetv_phone_next, next.title),
-                    style = LiveTvPhoneText.Caption,
-                    color = LiveTvPhoneColors.SecondaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.livetv_phone_next, next.title),
+                        style = LiveTvPhoneText.Caption,
+                        color = LiveTvPhoneColors.SecondaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (nextHasReminder) PhoneGuideReminderMarker(size = 11.dp)
+                    if (nextHasRecording) PhoneGuideRecordingMarker(size = 9.dp)
+                }
             }
         }
     }

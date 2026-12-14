@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FiberManualRecord
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -86,6 +87,8 @@ internal fun ChannelActionsSheet(
     onSetReminder: (LiveChannelEntity, GuideProgrammeDto) -> Unit,
     onDismiss: () -> Unit,
     onRecord: ((LiveChannelEntity, GuideProgrammeDto?) -> Unit)? = null,
+    detailsProgramme: GuideProgrammeDto? = target.programme,
+    onShowDetails: ((LiveChannelEntity, GuideProgrammeDto) -> Unit)? = null,
     capabilities: SourceCapabilities = capabilitiesForChannel(target.channel.channelId),
 ) {
     val headerText = listOf(target.channel.displayNumber, target.channel.name)
@@ -178,6 +181,16 @@ internal fun ChannelActionsSheet(
                         }
                     }
                 }
+            }
+            if (detailsProgramme != null && onShowDetails != null) {
+                SheetActionRow(
+                    icon = Icons.Outlined.Info,
+                    label = stringResource(R.string.livetv_phone_action_details),
+                    onClick = {
+                        onDismiss()
+                        onShowDetails(target.channel, detailsProgramme)
+                    },
+                )
             }
             SheetActionRow(
                 icon = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,

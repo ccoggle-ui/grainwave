@@ -87,12 +87,20 @@ import app.grainwave.livetv.recordings.RecordingFailure
 import app.grainwave.livetv.recordings.RecordingPlaybackKind
 import app.grainwave.livetv.recordings.RecordingsEvent
 import app.grainwave.livetv.recordings.RecordingsViewModel
+import app.grainwave.livetv.recordings.hasScheduledRecordingFor
 import app.grainwave.livetv.recordings.recordingRequestFor
+import app.grainwave.livetv.recordings.scheduledRecordingKeys
+import app.grainwave.livetv.recordings.scheduledRecordingKeysOf
 import app.grainwave.livetv.reminders.Reminder
 import app.grainwave.livetv.reminders.ReminderKind
 import app.grainwave.livetv.reminders.ReminderService
+import app.grainwave.livetv.reminders.hasReminderFor
+import app.grainwave.livetv.reminders.reminderKeys
+import app.grainwave.livetv.reminders.reminderKeysOf
+import app.grainwave.livetv.source.SourceCapabilities
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
@@ -218,12 +226,28 @@ private fun LiveTvPhoneGuide(
     var selectedTab by rememberSaveable { mutableStateOf(LiveTvPhoneTab.GUIDE) }
     var gridVisible by rememberSaveable { mutableStateOf(false) }
     var actionsTarget by remember { mutableStateOf<ChannelActionsTarget?>(null) }
+    var detailsTarget by remember { mutableStateOf<ProgrammeDetailsTarget?>(null) }
     var debugTuneId by rememberSaveable { mutableStateOf<Int?>(null) }
     var overlay by rememberSaveable { mutableStateOf<LiveTvPhoneOverlayScreen?>(null) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val reminderSaved = stringResource(R.string.livetv_phone_reminder_saved)
     val reminderFailed = stringResource(R.string.livetv_phone_reminder_failed)
+    val reminderRemoveFailed = stringResource(R.string.livetv_phone_reminder_remove_failed)
+    val localActive = enabled == null
+    val reminderKeys by remember(reminders, localActive) {
+        if (localActive) flowOf(emptySet<String>()) else reminders.reminderKeys
+    }.collectAsState(
+        initial = if (localActive) emptySet() else reminderKeysOf(reminders.reminders.value),
+    )
+    val scheduledRecordingKeys by remember(recordings, localActive) {
+        if (localActive) flowOf(emptySet<String>()) else recordings.scheduledRecordingKeys
+    }.collectAsState(
+        initial = if (localActive) emptySet() else scheduledRecordingKeysOf(recordings.state.value),
+    )
+    LaunchedEffect(recordings, localActive) {
+        if (!localActive) recordings.refresh()
+    }
 
     val context = LocalContext.current
     val deepLinkChannelId = rememberLiveTvTuneChannelId()
@@ -406,12 +430,22 @@ private fun LiveTvPhoneGuide(
             selectedTab = selectedTab,
             gridVisible = gridVisible,
             actionsTarget = actionsTarget,
+            detailsTarget = detailsTarget,
+            reminderKeys = reminderKeys,
+            scheduledRecordingKeys = scheduledRecordingKeys,
+            gatewayEnabled = enabled != null,
             snackbarHostState = snackbarHostState,
             onSelectTab = { selectedTab = it },
             onToggleGrid = { gridVisible = !gridVisible },
             onSelectGroup = { groupId -> machine.selectGroup(groupId) },
             onPlay = play,
-            onActivateProgramme = { channel, programme -> machine.activateProgramme(channel, programme) },
+            onActivateProgramme = { channel, programme ->
+                if (programme != null && !airingAt(programme, nowMs)) {
+                    detailsTarget = ProgrammeDetailsTarget(channel = channel, programme = programme)
+                } else {
+                    machine.activateProgramme(channel, programme)
+                }
+            },
             onLongPress = { channel, programme -> machine.onLongPress(channel, programme) },
             onVisibleRow = { row -> machine.moveFocus(row, 0) },
             onShiftWindow = { deltaMs -> machine.shiftWindow(deltaMs) },
@@ -419,21 +453,36 @@ private fun LiveTvPhoneGuide(
             onRefresh = { machine.refresh() },
             onToggleFavorite = { channelId -> machine.toggleFavorite(channelId) },
             onSetReminder = { channel, programme -> machine.requestReminder(channel, programme) },
-            onRecord = { channel, programme ->
-                channel.channelId.toIntOrNull()?.let { id ->
-                    val request = recordingRequestFor(
-                        channelId = id,
-                        programme = programme,
-                        programmesOnChannel = state.programmesFor(channel),
-                        nowMs = System.currentTimeMillis(),
-                    )
-                    if (request == null) {
-                        scope.launch { snackbarHostState.showSnackbar(recordingNothing) }
-                    } else {
-                        recordings.schedule(request)
+            onRemoveReminder = { programme ->
+                scope.launch {
+                    if (!reminders.removeReminder(ReminderKind.PROGRAMME, programme.id)) {
+                        snackbarHostState.showSnackbar(reminderRemoveFailed)
                     }
                 }
             },
+            onRecord = if (enabled != null) {
+                { channel, programme ->
+                    channel.channelId.toIntOrNull()?.let { id ->
+                        val request = recordingRequestFor(
+                            channelId = id,
+                            programme = programme,
+                            programmesOnChannel = state.programmesFor(channel),
+                            nowMs = System.currentTimeMillis(),
+                        )
+                        if (request == null) {
+                            scope.launch { snackbarHostState.showSnackbar(recordingNothing) }
+                        } else {
+                            recordings.schedule(request)
+                        }
+                    }
+                }
+            } else {
+                null
+            },
+            onShowProgrammeDetails = { channel, programme ->
+                detailsTarget = ProgrammeDetailsTarget(channel = channel, programme = programme)
+            },
+            onDismissDetails = { detailsTarget = null },
             onDismissActions = { actionsTarget = null },
             menuActions = LiveTvPhoneMenuActions(
                 onSearch = { overlay = LiveTvPhoneOverlayScreen.SEARCH },
@@ -491,6 +540,13 @@ internal fun LiveTvPhoneContent(
     onToggleFavorite: (String) -> Unit,
     onSetReminder: (LiveChannelEntity, GuideProgrammeDto) -> Unit,
     onDismissActions: () -> Unit,
+    detailsTarget: ProgrammeDetailsTarget? = null,
+    reminderKeys: Set<String> = emptySet(),
+    scheduledRecordingKeys: Set<String> = emptySet(),
+    gatewayEnabled: Boolean = true,
+    onShowProgrammeDetails: ((LiveChannelEntity, GuideProgrammeDto) -> Unit)? = null,
+    onRemoveReminder: ((GuideProgrammeDto) -> Unit)? = null,
+    onDismissDetails: () -> Unit = {},
     menuActions: LiveTvPhoneMenuActions? = null,
     onRecord: ((LiveChannelEntity, GuideProgrammeDto?) -> Unit)? = null,
     sportsContent: @Composable () -> Unit = {},
@@ -588,7 +644,10 @@ internal fun LiveTvPhoneContent(
                         state = state,
                         nowUtcMs = nowUtcMs,
                         gridVisible = gridVisible,
-                        selectedTarget = actionsTarget,
+                        selectedChannelId = actionsTarget?.channel?.channelId ?: detailsTarget?.channel?.channelId,
+                        selectedProgrammeId = actionsTarget?.programme?.id ?: detailsTarget?.programme?.id,
+                        reminderKeys = reminderKeys,
+                        scheduledRecordingKeys = scheduledRecordingKeys,
                         onSelectGroup = onSelectGroup,
                         onPlay = onPlay,
                         onActivateProgramme = onActivateProgramme,
@@ -610,17 +669,63 @@ internal fun LiveTvPhoneContent(
     }
 
     actionsTarget?.let { target ->
+        val nowNext = nowNextFor(state.programmesFor(target.channel), nowUtcMs)
+        val capabilities = if (gatewayEnabled) {
+            capabilitiesForChannel(target.channel.channelId)
+        } else {
+            SourceCapabilities.LOCAL
+        }
         ChannelActionsSheet(
             target = target,
             isFavorite = state.isFavorite(target.channel.channelId),
             reminderProgramme = reminderProgrammeFor(
-                programme = target.programme ?: nowNextFor(state.programmesFor(target.channel), nowUtcMs).next,
+                programme = target.programme ?: nowNext.next,
                 nowUtcMs = nowUtcMs,
             ),
             onToggleFavorite = onToggleFavorite,
             onSetReminder = onSetReminder,
             onDismiss = onDismissActions,
             onRecord = onRecord,
+            detailsProgramme = target.programme ?: nowNext.now,
+            onShowDetails = onShowProgrammeDetails,
+            capabilities = capabilities,
+        )
+    }
+
+    detailsTarget?.let { target ->
+        val capabilities = if (gatewayEnabled) {
+            capabilitiesForChannel(target.channel.channelId)
+        } else {
+            SourceCapabilities.LOCAL
+        }
+        val startMs = parseGuideInstantMs(target.programme.start)
+        val endMs = parseGuideInstantMs(target.programme.end)
+        val isReminded = capabilities.canReminders &&
+            startMs != null &&
+            reminderKeys.hasReminderFor(
+                channelId = target.channel.channelId,
+                programmeId = target.programme.id,
+                startMs = startMs,
+            )
+        val isRecordingScheduled = capabilities.canRecord &&
+            startMs != null &&
+            endMs != null &&
+            scheduledRecordingKeys.hasScheduledRecordingFor(
+                channelId = target.channel.channelId,
+                startMs = startMs,
+                endMs = endMs,
+            )
+        ProgrammeDetailsSheet(
+            target = target,
+            nowUtcMs = nowUtcMs,
+            isReminded = isReminded,
+            isRecordingScheduled = isRecordingScheduled,
+            onWatch = onPlay,
+            onSetReminder = onSetReminder,
+            onRemoveReminder = onRemoveReminder,
+            onRecord = onRecord?.let { record -> { ch, prog -> record(ch, prog) } },
+            onDismiss = onDismissDetails,
+            capabilities = capabilities,
         )
     }
 }
@@ -631,7 +736,10 @@ private fun GuideBody(
     state: GuideUiState,
     nowUtcMs: Long,
     gridVisible: Boolean,
-    selectedTarget: ChannelActionsTarget?,
+    selectedChannelId: String?,
+    selectedProgrammeId: String?,
+    reminderKeys: Set<String>,
+    scheduledRecordingKeys: Set<String>,
     onSelectGroup: (String) -> Unit,
     onPlay: (LiveChannelEntity) -> Unit,
     onActivateProgramme: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
@@ -684,8 +792,10 @@ private fun GuideBody(
                     onProgramme = onActivateProgramme,
                     onLongPress = onLongPress,
                     onVisibleRow = onVisibleRow,
-                    selectedChannelId = selectedTarget?.channel?.channelId,
-                    selectedProgrammeId = selectedTarget?.programme?.id,
+                    selectedChannelId = selectedChannelId,
+                    selectedProgrammeId = selectedProgrammeId,
+                    reminderKeys = reminderKeys,
+                    scheduledRecordingKeys = scheduledRecordingKeys,
                     onRowPlaced = {
                         if (!rowPlaced) {
                             rowPlaced = true
@@ -701,6 +811,8 @@ private fun GuideBody(
                     onPlay = onPlay,
                     onLongPress = { channel -> onLongPress(channel, null) },
                     onVisibleRow = onVisibleRow,
+                    reminderKeys = reminderKeys,
+                    scheduledRecordingKeys = scheduledRecordingKeys,
                     onRowPlaced = {
                         if (!rowPlaced) {
                             rowPlaced = true
