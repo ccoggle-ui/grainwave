@@ -659,6 +659,7 @@ internal fun LiveTvPlayerHost(
                 onOpenSubtitles = onOpenSubtitles,
                 onOpenPicture = onOpenPicture,
                 clockMs = epochClockMs,
+                nowUtcMs = nowUtcMs,
             )
         }
         if (audioPickerOpen && audioTracks.size >= 2) {

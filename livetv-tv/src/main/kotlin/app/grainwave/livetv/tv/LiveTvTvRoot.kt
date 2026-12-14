@@ -58,12 +58,16 @@ import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.reminders.Reminder
 import app.grainwave.livetv.reminders.ReminderKind
 import app.grainwave.livetv.reminders.ReminderService
+import app.grainwave.livetv.reminders.reminderKeys
+import app.grainwave.livetv.reminders.reminderKeysOf
 import app.grainwave.livetv.recordings.RecordingFailure
 import app.grainwave.livetv.recordings.RecordingPlaybackKind
 import app.grainwave.livetv.recordings.RecordingsEvent
 import app.grainwave.livetv.recordings.RecordingsSource
 import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.recordings.recordingRequestFor
+import app.grainwave.livetv.recordings.scheduledRecordingKeys
+import app.grainwave.livetv.recordings.scheduledRecordingKeysOf
 import app.grainwave.livetv.recordings.toPlayTarget
 import app.grainwave.livetv.tv.recordings.RecordingsTvScreen
 import app.grainwave.livetv.api.DetailChannelDto
@@ -91,6 +95,7 @@ import app.grainwave.livetv.tv.sports.SportsHubTvScreen
 import app.grainwave.livetv.zap.LastChannelTracker
 import app.grainwave.livetv.zap.RepositoryZapChannelSource
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -250,6 +255,19 @@ private fun LiveTvHome(
     val hiddenChannels: HiddenChannels = koinInject()
     val hidden by hiddenChannels.snapshot.collectAsState()
     val guide by viewModel.state.collectAsState()
+    val reminderKeys by remember(reminders, localActive) {
+        if (localActive) flowOf(emptySet<String>()) else reminders.reminderKeys
+    }.collectAsState(
+        initial = if (localActive) emptySet() else reminderKeysOf(reminders.reminders.value),
+    )
+    val scheduledRecordingKeys by remember(recordings, localActive) {
+        if (localActive) flowOf(emptySet<String>()) else recordings.scheduledRecordingKeys
+    }.collectAsState(
+        initial = if (localActive) emptySet() else scheduledRecordingKeysOf(recordings.state.value),
+    )
+    LaunchedEffect(recordings, localActive) {
+        if (!localActive) recordings.refresh()
+    }
     val scope = rememberCoroutineScope()
     // Ticks every 30 s, so the now-line, the airing cell and the banner move with the clock.
     val tick = rememberGuideNowUtcMs()
@@ -648,6 +666,8 @@ private fun LiveTvHome(
                 onOpenMultiView = if (multiViewLimits.isAvailable) ::openMultiViewFromGuide else null,
                 onRecord = if (localActive) null else ::recordChannel,
                 visibleSections = if (localActive) listOf(LiveTvSection.Guide) else LiveTvSection.entries,
+                reminderKeys = reminderKeys,
+                scheduledRecordingKeys = scheduledRecordingKeys,
             )
 
             LiveTvScreen.Player -> LiveTvPlayerHost(

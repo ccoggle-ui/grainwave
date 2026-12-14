@@ -50,6 +50,8 @@ import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.player.LivePerf
+import app.grainwave.livetv.recordings.hasScheduledRecordingFor
+import app.grainwave.livetv.reminders.hasReminderFor
 import app.grainwave.livetv.tv.GuideUiState
 import app.grainwave.livetv.tv.alignToThirtyMinutesUtcMs
 import app.grainwave.livetv.tv.liveRailTrace
@@ -115,6 +117,8 @@ fun LiveTvGuideGrid(
     railFocusRequester: FocusRequester = FocusRequester.Default,
     entryFocusRequester: FocusRequester? = null,
     entryFocusAllowed: Boolean = false,
+    reminderKeys: Set<String> = emptySet(),
+    scheduledRecordingKeys: Set<String> = emptySet(),
 ) {
     val channels = state.channels
     val currentOnFirstPaint by rememberUpdatedState(onFirstPaint)
@@ -347,6 +351,8 @@ fun LiveTvGuideGrid(
                     railFocusRequester = railFocusRequester,
                     entryColumn = if (row == entryRow) entryColumn else null,
                     entryFocusRequester = entryFocusRequester,
+                    reminderKeys = reminderKeys,
+                    scheduledRecordingKeys = scheduledRecordingKeys,
                     onRowPlaced = {
                         if (paintMarked.compareAndSet(false, true)) {
                             LivePerf.mark("guide_first_paint")
@@ -380,6 +386,8 @@ private fun GuideGridRow(
     railFocusRequester: FocusRequester,
     entryColumn: Int?,
     entryFocusRequester: FocusRequester?,
+    reminderKeys: Set<String>,
+    scheduledRecordingKeys: Set<String>,
     onRowPlaced: () -> Unit,
 ) {
     val cells = remember(programmes, windowStartUtcMs, windowEndUtcMs) {
@@ -403,6 +411,19 @@ private fun GuideGridRow(
                     // Keyed by programme, not by drawn position: a window merge that inserts an earlier programme
                     // shifts every later cell's column, and focus must stay on the same programme's node.
                     key(cellKey) {
+                        val cellProgramme = cell.programme
+                        val hasReminder = remember(reminderKeys, cellKey) {
+                            cellProgramme != null &&
+                                reminderKeys.hasReminderFor(channel.channelId, cellProgramme.id, cell.startMs)
+                        }
+                        val hasRecording = remember(scheduledRecordingKeys, cellKey) {
+                            cellProgramme != null &&
+                                scheduledRecordingKeys.hasScheduledRecordingFor(
+                                    channel.channelId,
+                                    cell.startMs,
+                                    cell.endMs,
+                                )
+                        }
                         GuideGridCell(
                             rowIndex = rowIndex,
                             channel = channel,
@@ -410,6 +431,8 @@ private fun GuideGridRow(
                             cellKey = cellKey,
                             nowUtcMs = nowUtcMs,
                             requesters = requesters,
+                            hasReminder = hasReminder,
+                            hasRecording = hasRecording,
                             entryFocusRequester = entryFocusRequester.takeIf { cell.column == entryColumn },
                             modifier = Modifier
                                 .offset(x = cell.offset)

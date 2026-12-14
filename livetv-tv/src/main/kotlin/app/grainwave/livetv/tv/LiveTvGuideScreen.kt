@@ -57,6 +57,9 @@ import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.guide.GuideChannelSource
+import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.recordings.hasScheduledRecordingFor
+import app.grainwave.livetv.reminders.hasReminderFor
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelGroupView
 import app.grainwave.livetv.tv.actions.ChannelActionsDialog
@@ -129,6 +132,8 @@ internal fun LiveTvGuideScreen(
     onOpenMultiView: ((LiveChannelEntity) -> Unit)? = null,
     onRecord: ((LiveChannelEntity, GuideProgrammeDto?) -> Unit)? = null,
     visibleSections: List<LiveTvSection> = LiveTvSection.entries,
+    reminderKeys: Set<String> = emptySet(),
+    scheduledRecordingKeys: Set<String> = emptySet(),
 ) {
     DisposableEffect(Unit) {
         LivePerf.mark("guide_open")
@@ -332,7 +337,23 @@ internal fun LiveTvGuideScreen(
                         entryFocusRequester = guideEntryFocus,
                         // Focus is inside the guide but not the grid (the toolbar), and the user has not moved it.
                         entryFocusAllowed = guideHasFocus && !userNavigated,
+                        reminderKeys = reminderKeys,
+                        scheduledRecordingKeys = scheduledRecordingKeys,
                     )
+                    val previewChannelId = guide.previewChannel?.channelId
+                    val previewProgramme = guide.previewProgramme
+                    val previewStartMs = remember(previewProgramme?.start) {
+                        previewProgramme?.let { parseGuideInstantMs(it.start) }
+                    }
+                    val previewEndMs = remember(previewProgramme?.end) {
+                        previewProgramme?.let { parseGuideInstantMs(it.end) }
+                    }
+                    val previewHasReminder = previewChannelId != null && previewProgramme != null &&
+                        previewStartMs != null &&
+                        reminderKeys.hasReminderFor(previewChannelId, previewProgramme.id, previewStartMs)
+                    val previewHasRecording = previewChannelId != null && previewProgramme != null &&
+                        previewStartMs != null && previewEndMs != null &&
+                        scheduledRecordingKeys.hasScheduledRecordingFor(previewChannelId, previewStartMs, previewEndMs)
                     GuidePreviewPane(
                         channel = guide.previewChannel,
                         programme = guide.previewProgramme,
@@ -345,6 +366,8 @@ internal fun LiveTvGuideScreen(
                             }
                         },
                         onPreviewReleased = onPreviewRelease,
+                        hasReminder = previewHasReminder,
+                        hasRecording = previewHasRecording,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = GUIDE_PREVIEW_RESERVED_HEIGHT),

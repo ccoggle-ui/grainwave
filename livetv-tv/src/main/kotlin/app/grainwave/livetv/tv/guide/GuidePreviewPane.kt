@@ -67,6 +67,7 @@ private val PREVIEW_HEIGHT = 76.dp
 private val FALLBACK_LOGO_SIZE = 44.dp
 private val LOW_MEMORY_LOGO_SIZE = 28.dp
 private val LINE_GAP = 1.dp
+private val PREVIEW_PROGRESS_PADDING_V = 2.dp
 
 /**
  * The focused programme's details beside a small live preview of its channel.
@@ -89,6 +90,8 @@ fun GuidePreviewPane(
     onPreviewRequested: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
     onPreviewReleased: () -> Unit,
     modifier: Modifier = Modifier,
+    hasReminder: Boolean = false,
+    hasRecording: Boolean = false,
     deviceMemory: DeviceMemory = rememberDeviceMemory(),
 ) {
     val context = LocalContext.current
@@ -145,6 +148,15 @@ fun GuidePreviewPane(
     }.orEmpty()
     val startMs = programme?.let { parseGuideInstantMs(it.start) }
     val endMs = programme?.let { parseGuideInstantMs(it.end) }
+    val airingProgress = if (startMs != null && endMs != null) {
+        guideElapsedFraction(startMs, endMs, nowUtcMs)
+    } else {
+        null
+    }
+    val showLive = airing && (programme?.isLive == true)
+    val showPremiere = programme?.isPremiere == true
+    val showNew = programme?.isNew == true
+    val showRepeat = programme?.isRepeat == true && !showNew
     val timeText = if (startMs != null && endMs != null) {
         stringResource(
             R.string.livetv_guide_time_range,
@@ -191,7 +203,12 @@ fun GuidePreviewPane(
         }
     }
 
-    val remainingForSynopsis = PREVIEW_HEIGHT - titleLineDp - supportingLineDp - (LINE_GAP * 2)
+    val progressReserve = if (airingProgress != null) {
+        GUIDE_PROGRESS_BAR_HEIGHT + PREVIEW_PROGRESS_PADDING_V * 2 + LINE_GAP
+    } else {
+        0.dp
+    }
+    val remainingForSynopsis = PREVIEW_HEIGHT - titleLineDp - supportingLineDp - (LINE_GAP * 2) - progressReserve
     val synopsisMaxLines = if (density.fontScale > 1.05f) {
         // At larger font scales, let the strip grow to fit text before dropping context.
         1
@@ -300,7 +317,7 @@ fun GuidePreviewPane(
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (channelLabel.isNotEmpty()) {
@@ -322,6 +339,12 @@ fun GuidePreviewPane(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (showLive) GuideBadgePill(GuideBadgeKind.LIVE, compact = false)
+                if (showPremiere) GuideBadgePill(GuideBadgeKind.PREMIERE, compact = false)
+                if (showNew) GuideBadgePill(GuideBadgeKind.NEW, compact = false)
+                if (showRepeat) GuideBadgePill(GuideBadgeKind.REPEAT, compact = false)
+                if (hasReminder) GuideReminderMarker()
+                if (hasRecording) GuideRecordingMarker()
                 if (genre != null && genreLabel != null) {
                     Box(
                         modifier = Modifier
@@ -343,6 +366,12 @@ fun GuidePreviewPane(
                         )
                     }
                 }
+            }
+            if (airingProgress != null) {
+                GuideProgressBar(
+                    progress = airingProgress,
+                    modifier = Modifier.padding(vertical = PREVIEW_PROGRESS_PADDING_V),
+                )
             }
             Text(
                 text = description,

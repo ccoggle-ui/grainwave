@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.GridView
@@ -110,6 +111,7 @@ private val PANEL_WIDTH = 440.dp
 private val PANEL_PADDING = 20.dp
 private val ROW_SPACING = 6.dp
 private val NUMBER_WIDTH = 56.dp
+private val PROGRESS_BAR_SHAPE = RoundedCornerShape(2.dp)
 
 private fun systemClockMs(): Long = System.nanoTime() / 1_000_000L
 
@@ -133,6 +135,7 @@ fun MiniGuideOverlay(
     onOpenPicture: (() -> Unit)? = null,
     idleTimeoutMs: Long = MINI_GUIDE_IDLE_TIMEOUT_MS,
     clockMs: () -> Long = ::systemClockMs,
+    nowUtcMs: Long? = null,
 ) {
     val currentOnClose by rememberUpdatedState(onClose)
     val idleTimer = remember(idleTimeoutMs, clockMs) { MiniGuideIdleTimer(idleTimeoutMs, clockMs) }
@@ -157,7 +160,7 @@ fun MiniGuideOverlay(
     val focusTargetIndex = channels.indexOfFirst { it.channelId == currentChannelId }.coerceAtLeast(0)
     var highlightedChannelId by remember { mutableStateOf(currentChannelId) }
     val timeFormat = remember { DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()) }
-    val nowMs = clockMs()
+    val nowMs = nowUtcMs ?: clockMs()
 
     LaunchedEffect(selectedGroupId) {
         if (channels.isNotEmpty()) {
@@ -236,13 +239,23 @@ fun MiniGuideOverlay(
                         verticalArrangement = Arrangement.spacedBy(ROW_SPACING),
                     ) {
                         itemsIndexed(channels, key = { _, channel -> channel.channelId }) { index, channel ->
+                            val nowNext = nowAndNext(
+                                channel.channelId.toIntOrNull()?.let { programmesByChannel[it] }.orEmpty(),
+                                nowMs,
+                            )
+                            val nowProgress = nowNext.now?.let { slot ->
+                                val durationMs = slot.endMs - slot.startMs
+                                if (durationMs > 0L) {
+                                    ((nowMs - slot.startMs).toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                                } else {
+                                    null
+                                }
+                            }
                             MiniGuideRow(
                                 channel = channel,
                                 isPlaying = channel.channelId == currentChannelId,
-                                nowNext = nowAndNext(
-                                    channel.channelId.toIntOrNull()?.let { programmesByChannel[it] }.orEmpty(),
-                                    nowMs,
-                                ),
+                                nowNext = nowNext,
+                                nowProgress = nowProgress,
                                 timeFormat = timeFormat,
                                 onFocused = { highlightedChannelId = channel.channelId },
                                 onTune = { onTune(channel) },
@@ -363,6 +376,7 @@ private fun MiniGuideRow(
     channel: LiveChannelEntity,
     isPlaying: Boolean,
     nowNext: MiniGuideNowNext,
+    nowProgress: Float?,
     timeFormat: DateFormat,
     onFocused: () -> Unit,
     onTune: () -> Unit,
@@ -457,6 +471,24 @@ private fun MiniGuideRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (nowProgress != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp)
+                        .height(3.dp)
+                        .clip(PROGRESS_BAR_SHAPE)
+                        .background(foreground.copy(alpha = 0.20f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(nowProgress)
+                            .height(3.dp)
+                            .clip(PROGRESS_BAR_SHAPE)
+                            .background(foreground),
+                    )
+                }
+            }
             nowNext.next?.let { nextSlot ->
                 Text(
                     text = "${stringResource(R.string.mini_guide_next)} - " +
