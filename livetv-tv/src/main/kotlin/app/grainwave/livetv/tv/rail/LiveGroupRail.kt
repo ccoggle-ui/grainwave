@@ -103,6 +103,7 @@ fun LiveGroupRail(
     railFocusRequester: FocusRequester,
     guideFocusRequester: FocusRequester,
     modifier: Modifier = Modifier,
+    backgroundColor: Color = LiveTvColors.Background,
 ) {
     val entryFocusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
@@ -147,7 +148,7 @@ fun LiveGroupRail(
             modifier
                 .width(if (expanded) LIVE_GROUP_RAIL_WIDTH else LIVE_GROUP_RAIL_COLLAPSED_WIDTH)
                 .fillMaxHeight()
-                .background(LiveTvColors.Background)
+                .background(backgroundColor)
                 .testTag(LIVE_GROUP_RAIL_TAG)
                 .onFocusChanged { focus ->
                     liveRailTrace {

@@ -376,6 +376,7 @@ internal fun LiveTvGuideScreen(
                     onSelectGroup = { groupId -> viewModel.onAction(GuideAction.SelectGroup(groupId)) },
                     railFocusRequester = railFocus,
                     guideFocusRequester = guideFocus,
+                    backgroundColor = guideLook.theme.background,
                 )
                 Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     GuideHeader(
