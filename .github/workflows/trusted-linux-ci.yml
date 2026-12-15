@@ -67,8 +67,9 @@ jobs:
         with:
           node-version: "22"
 
+      # GRAINWAVE-SEAM: branded translation catalogs
       - name: Check generated translations match the catalog
-        run: ./scripts/check-translations
+        run: python3 ./scripts/check-translations-grainwave
 
       - name: Select validation jobs
         id: route
