@@ -384,7 +384,8 @@ fun FavoriteListsTvScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (!isReadOnly) {
+                            // The empty state carries its own create buttons; skip the duplicate D-pad stops.
+                            if (!isReadOnly && lists.isNotEmpty()) {
                                 LiveTvHeroActionPill(
                                     label = stringResource(R.string.livetv_fav_lists_new_list),
                                     icon = Icons.Outlined.Add,
