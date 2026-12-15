@@ -8,4 +8,6 @@
     <string name="livetv_guide_grid_reminder_marker">Reminder set</string>
     <string name="livetv_guide_grid_recording_marker">Recording</string>
     <string name="livetv_guide_grid_no_data">No data</string>
+    <!-- Spoken state of a programme airing now; the elapsed-time bar is visual only. -->
+    <string name="livetv_guide_grid_airing_now">Airing now</string>
 </resources>

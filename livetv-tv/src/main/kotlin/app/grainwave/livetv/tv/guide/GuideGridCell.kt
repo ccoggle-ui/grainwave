@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -136,6 +137,7 @@ internal fun GuideGridCell(
     val airing = programme != null && nowUtcMs in cell.startMs until cell.endMs
     val past = programme != null && cell.endMs <= nowUtcMs
     val progress = if (airing) guideElapsedFraction(cell.startMs, cell.endMs, nowUtcMs) else null
+    val airingNowLabel = stringResource(R.string.livetv_guide_grid_airing_now)
     val genre = cell.genre
     val theme = guideLook.theme
     val densitySpec = guideLook.density
@@ -252,7 +254,10 @@ internal fun GuideGridCell(
                 onClick = { activate() },
                 onLongClick = onLongPress,
             )
-            .semantics { selected = focused }
+            .semantics {
+                selected = focused
+                if (airing) stateDescription = airingNowLabel
+            }
             .then(
                 when {
                     focused && isHighlighted -> Modifier.shadow(
