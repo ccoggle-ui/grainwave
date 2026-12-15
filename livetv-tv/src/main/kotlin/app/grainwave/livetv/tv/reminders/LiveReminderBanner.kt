@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,8 @@ import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
 import app.grainwave.livetv.tv.ui.LiveTvDialogButton
 import app.grainwave.livetv.tv.ui.LiveTvDimens
 import app.grainwave.livetv.tv.ui.LiveTvType
+import app.grainwave.livetv.hidden.HiddenChannelGate
+import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.reminders.ReminderEvent
 import app.grainwave.livetv.reminders.ReminderService
 import app.grainwave.livetv.repository.ChannelRepository
@@ -113,6 +116,9 @@ private fun LiveReminderBannerOverlay(modifier: Modifier) {
     val reminders: ReminderService = koinInject()
     val channelRepository: ChannelRepository = koinInject()
     val followSync: FollowReminderSync = koinInject()
+    val hiddenGate: HiddenChannelGate = koinInject()
+    val hiddenChannels: HiddenChannels = koinInject()
+    val hiddenSnapshot by hiddenChannels.snapshot.collectAsState()
     val context = LocalContext.current
     var current by remember { mutableStateOf<ReminderEvent?>(null) }
     var channelName by remember { mutableStateOf<String?>(null) }
@@ -139,10 +145,21 @@ private fun LiveReminderBannerOverlay(modifier: Modifier) {
         }
     }
     LaunchedEffect(followSync) { followSync.start() }
-    LaunchedEffect(reminders) { reminders.events.collect { current = it } }
+    LaunchedEffect(reminders, hiddenGate) {
+        reminders.events.collect { incoming ->
+            if (hiddenGate.allowsChannelId(incoming.channelId)) {
+                current = incoming
+            }
+        }
+    }
 
     val event = current
-    LaunchedEffect(event) {
+    LaunchedEffect(event, hiddenSnapshot) {
+        if (event != null && !hiddenGate.allowsChannelId(event.channelId)) {
+            current = null
+            channelName = null
+            return@LaunchedEffect
+        }
         channelName = null
         if (event != null) {
             channelName = channelRepository.state.first().channels

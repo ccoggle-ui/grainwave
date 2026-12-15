@@ -4,13 +4,17 @@ package app.grainwave.livetv.phone.sources
 import android.database.Cursor
 import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.data.LiveTvDatabase
+import app.grainwave.livetv.pin.LiveTvPin
+import app.grainwave.livetv.pin.PinResult
 import app.grainwave.livetv.security.CredentialVault
 import app.grainwave.livetv.security.RedactingUrlFormatter
 import app.grainwave.livetv.source.DEFAULT_ADULT_KEYWORDS
 import app.grainwave.livetv.source.SourceCascadeDeleter
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
+import app.grainwave.livetv.source.clampEpgOffsetMinutes
 import app.grainwave.livetv.source.isAdultGroup
+import app.grainwave.livetv.source.stepEpgOffsetMinutes
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -107,7 +111,7 @@ class RoomSourceListReader(
                 "SELECT sourceId, kind, label, playlistUrl, epgUrl, credentialRef, enabled, " +
                     "headersJson, hideAdultGroups, adultKeywordsJson, tlsPinSha256, " +
                     "selectedGroupsJson, lastRefreshMs, lastRefreshError, epgMatchedCount, " +
-                    "channelCount, createdAtMs FROM livetv_sources " +
+                    "channelCount, createdAtMs, epgOffsetMinutes FROM livetv_sources " +
                     "ORDER BY createdAtMs ASC, sourceId ASC"
             val rows = mutableListOf<LiveSourceEntity>()
             database.openHelper.readableDatabase
@@ -139,6 +143,7 @@ class RoomSourceListReader(
             epgMatchedCount = getInt(14),
             channelCount = getInt(15),
             createdAtMs = getLong(16),
+            epgOffsetMinutes = getInt(17),
         )
 
     private fun Cursor.stringAt(index: Int): String? = if (isNull(index)) null else getString(index)
@@ -160,6 +165,11 @@ interface SourceConfigUpdater {
         epgUrl: String?,
         headers: Map<String, String>,
     )
+
+    suspend fun updateEpgOffset(
+        sourceId: SourceId,
+        epgOffsetMinutes: Int,
+    ) {}
 }
 
 /**
@@ -202,6 +212,21 @@ class RoomSourceConfigUpdater(
                 if (epgUrl == null) stmt.bindNull(3) else stmt.bindString(3, epgUrl)
                 stmt.bindString(4, encodeStringMapJson(headers))
                 stmt.bindString(5, sourceId.value)
+                stmt.executeUpdateDelete()
+            }
+        }
+    }
+
+    override suspend fun updateEpgOffset(
+        sourceId: SourceId,
+        epgOffsetMinutes: Int,
+    ) {
+        require(sourceId != SourceId.GATEWAY) { "Cannot edit gateway row" }
+        withContext(ioDispatcher) {
+            val sql = "UPDATE livetv_sources SET epgOffsetMinutes = ? WHERE sourceId = ?"
+            database.openHelper.writableDatabase.compileStatement(sql).use { stmt ->
+                stmt.bindLong(1, clampEpgOffsetMinutes(epgOffsetMinutes).toLong())
+                stmt.bindString(2, sourceId.value)
                 stmt.executeUpdateDelete()
             }
         }
@@ -263,11 +288,14 @@ data class EditSourceState(
     val playlistUrl: String,
     val epgUrl: String,
     val headersText: String,
+    val isM3uSource: Boolean = true,
+    val epgOffsetMinutes: Int = 0,
     val error: EditSourceError? = null,
 ) {
     override fun toString(): String =
         "EditSourceState(sourceId=$sourceId, label=$label, useLocalFile=$useLocalFile, " +
-            "playlistUrl=***, epgUrl=***, headersText=***, error=$error)"
+            "playlistUrl=***, epgUrl=***, headersText=***, isM3uSource=$isM3uSource, " +
+            "epgOffsetMinutes=$epgOffsetMinutes, error=$error)"
 }
 
 enum class ExportStatus {
@@ -276,14 +304,29 @@ enum class ExportStatus {
     FAILED,
 }
 
+sealed interface PendingPinAction {
+    data class UnlockAdultGroups(val sourceId: SourceId) : PendingPinAction
+
+    data class EditSource(val sourceId: SourceId) : PendingPinAction
+
+    data class DeleteSource(val sourceId: SourceId) : PendingPinAction
+
+    data object OpenGatewaySettings : PendingPinAction
+}
+
 data class SourceManagementUiState(
     val sources: List<LiveSourceEntity> = emptyList(),
     val refreshingSourceId: SourceId? = null,
     val pendingDelete: LiveSourceEntity? = null,
     val editingSource: EditSourceState? = null,
     val pinPromptSourceId: SourceId? = null,
+    val pendingPinAction: PendingPinAction? = null,
     val pinError: Boolean = false,
+    val pinRemainingAttempts: Int? = null,
+    val pinPauseUntilMs: Long? = null,
+    val isPinSubmitting: Boolean = false,
     val unlockedAdultSources: Set<SourceId> = emptySet(),
+    val isPinSessionUnlocked: Boolean = false,
     val exportStatus: ExportStatus = ExportStatus.IDLE,
 )
 
@@ -302,13 +345,31 @@ class SourceManagementPhoneViewModel(
     private val setActiveSourceId: suspend (String) -> Unit = {},
     private val appVersion: String = "unknown",
     private val nowMsProvider: () -> Long = { System.currentTimeMillis() },
+    private val onOffsetChanged: () -> Unit = {},
+    private val liveTvPin: LiveTvPin = LiveTvPin(credentialVault = credentialVault, nowMsProvider = nowMsProvider),
+    private val onOpenGatewaySettings: () -> Unit = {},
 ) {
     private val _state = MutableStateFlow(SourceManagementUiState())
     val state: StateFlow<SourceManagementUiState> = _state.asStateFlow()
 
     suspend fun load() {
         val loaded = SourceSettingsEntryState.ensureGatewayPinned(sourceListReader.readAll())
-        _state.update { it.copy(sources = loaded) }
+        liveTvPin.refresh()
+        _state.update {
+            it.copy(
+                sources = loaded,
+                isPinSessionUnlocked = liveTvPin.isUnlocked(),
+            )
+        }
+    }
+
+    /** Re-checks the in-memory PIN session unlock state (e.g. after returning to foreground). */
+    fun syncPinSession() {
+        val unlocked = liveTvPin.isUnlocked()
+        _state.update { current ->
+            if (current.isPinSessionUnlocked == unlocked) current
+            else current.copy(isPinSessionUnlocked = unlocked)
+        }
     }
 
     suspend fun setEnabled(
@@ -339,8 +400,20 @@ class SourceManagementPhoneViewModel(
     fun startEdit(sourceId: SourceId) {
         val entity = findSource(sourceId) ?: return
         if (entity.isGatewayRow()) return
+        if (needsPinUnlock()) {
+            promptPinFor(PendingPinAction.EditSource(sourceId), sourceId)
+            return
+        }
+        openEditUnlocked(entity, sourceId)
+    }
+
+    private fun openEditUnlocked(
+        entity: LiveSourceEntity,
+        sourceId: SourceId,
+    ) {
         val useLocalFile = isLocalFileSource(entity)
         val headers = decodeStringMapJson(entity.headersJson)
+        val isM3u = entity.kind.equals(SourceKind.M3U.name, ignoreCase = true)
         val headersText =
             headers.entries.joinToString("\n") { (k, v) -> "$k: $v" }
         _state.update {
@@ -352,6 +425,8 @@ class SourceManagementPhoneViewModel(
                     playlistUrl = if (useLocalFile) "" else entity.playlistUrl.orEmpty(),
                     epgUrl = if (isContentUri(entity.epgUrl)) "" else entity.epgUrl.orEmpty(),
                     headersText = headersText,
+                    isM3uSource = isM3u,
+                    epgOffsetMinutes = if (isM3u) clampEpgOffsetMinutes(entity.epgOffsetMinutes) else 0,
                 ),
             )
         }
@@ -382,6 +457,32 @@ class SourceManagementPhoneViewModel(
         _state.update { current ->
             val editing = current.editingSource ?: return@update current
             current.copy(editingSource = editing.copy(headersText = text, error = null))
+        }
+    }
+
+    fun stepEditEpgOffsetMinutes(deltaSteps: Int) {
+        _state.update { current ->
+            val editing = current.editingSource ?: return@update current
+            if (!editing.isM3uSource) return@update current
+            current.copy(
+                editingSource = editing.copy(
+                    epgOffsetMinutes = stepEpgOffsetMinutes(editing.epgOffsetMinutes, deltaSteps),
+                    error = null,
+                ),
+            )
+        }
+    }
+
+    fun updateEditEpgOffsetMinutes(minutes: Int) {
+        _state.update { current ->
+            val editing = current.editingSource ?: return@update current
+            if (!editing.isM3uSource) return@update current
+            current.copy(
+                editingSource = editing.copy(
+                    epgOffsetMinutes = clampEpgOffsetMinutes(minutes),
+                    error = null,
+                ),
+            )
         }
     }
 
@@ -424,6 +525,12 @@ class SourceManagementPhoneViewModel(
             epgUrl = nextEpgUrl,
             headers = headers,
         )
+        val nextOffsetMinutes =
+            if (editing.isM3uSource) clampEpgOffsetMinutes(editing.epgOffsetMinutes) else existing.epgOffsetMinutes
+        if (editing.isM3uSource && nextOffsetMinutes != existing.epgOffsetMinutes) {
+            configUpdater.updateEpgOffset(editing.sourceId, nextOffsetMinutes)
+            onOffsetChanged()
+        }
         _state.update { it.copy(editingSource = null) }
         load()
     }
@@ -431,7 +538,19 @@ class SourceManagementPhoneViewModel(
     fun requestDelete(sourceId: SourceId) {
         val entity = findSource(sourceId) ?: return
         if (entity.isGatewayRow()) return
+        if (needsPinUnlock()) {
+            promptPinFor(PendingPinAction.DeleteSource(sourceId), sourceId)
+            return
+        }
         _state.update { it.copy(pendingDelete = entity) }
+    }
+
+    fun requestOpenGatewaySettings() {
+        if (needsPinUnlock()) {
+            promptPinFor(PendingPinAction.OpenGatewaySettings, SourceId.GATEWAY)
+            return
+        }
+        onOpenGatewaySettings()
     }
 
     fun dismissDelete() {
@@ -449,7 +568,6 @@ class SourceManagementPhoneViewModel(
         target.credentialRef?.takeIf { it.isNotBlank() }?.let { ref ->
             credentialVault.delete(ref)
         }
-        credentialVault.delete(adultPinVaultRef(sourceId))
         if (activeSourceIdProvider() == sourceId.value) {
             setActiveSourceId(SourceId.GATEWAY.value)
         }
@@ -491,33 +609,133 @@ class SourceManagementPhoneViewModel(
     fun requestUnlockAdultGroups(sourceId: SourceId) {
         val entity = findSource(sourceId) ?: return
         if (!entity.hideAdultGroups || entity.isGatewayRow()) return
-        _state.update { it.copy(pinPromptSourceId = sourceId, pinError = false) }
-    }
-
-    fun dismissAdultPinPrompt() {
-        _state.update { it.copy(pinPromptSourceId = null, pinError = false) }
-    }
-
-    suspend fun submitAdultPin(pin: String) {
-        val sourceId = _state.value.pinPromptSourceId ?: return
-        val trimmed = pin.trim()
-        val storedPin = credentialVault.get(adultPinVaultRef(sourceId))?.get(ADULT_PIN_VAULT_KEY)
-        if (storedPin != null && trimmed == storedPin) {
+        if (!needsPinUnlock()) {
             _state.update {
                 it.copy(
                     pinPromptSourceId = null,
+                    pendingPinAction = null,
                     pinError = false,
+                    pinRemainingAttempts = null,
+                    pinPauseUntilMs = null,
                     unlockedAdultSources = it.unlockedAdultSources + sourceId,
+                    isPinSessionUnlocked = liveTvPin.isUnlocked(),
                 )
             }
-        } else {
-            _state.update { it.copy(pinError = true) }
+            return
+        }
+        promptPinFor(PendingPinAction.UnlockAdultGroups(sourceId), sourceId)
+    }
+
+    fun dismissAdultPinPrompt() = dismissPinPrompt()
+
+    fun dismissPinPrompt() {
+        _state.update {
+            it.copy(
+                pinPromptSourceId = null,
+                pendingPinAction = null,
+                pinError = false,
+                pinRemainingAttempts = null,
+                pinPauseUntilMs = null,
+                isPinSubmitting = false,
+            )
+        }
+    }
+
+    suspend fun submitAdultPin(pin: String) = submitPin(pin)
+
+    suspend fun submitPin(pin: String) {
+        val currentState = _state.value
+        if (currentState.isPinSubmitting) return
+        val action =
+            currentState.pendingPinAction
+                ?: currentState.pinPromptSourceId?.let { PendingPinAction.UnlockAdultGroups(it) }
+                ?: return
+        _state.update { it.copy(isPinSubmitting = true) }
+        val result =
+            try {
+                liveTvPin.verify(pin.trim())
+            } finally {
+                _state.update { it.copy(isPinSubmitting = false) }
+            }
+        when (result) {
+            PinResult.Ok -> {
+                _state.update {
+                    it.copy(
+                        pinPromptSourceId = null,
+                        pendingPinAction = null,
+                        pinError = false,
+                        pinRemainingAttempts = null,
+                        pinPauseUntilMs = null,
+                        isPinSessionUnlocked = liveTvPin.isUnlocked(),
+                    )
+                }
+                when (action) {
+                    is PendingPinAction.UnlockAdultGroups -> {
+                        _state.update {
+                            it.copy(unlockedAdultSources = it.unlockedAdultSources + action.sourceId)
+                        }
+                    }
+
+                    is PendingPinAction.EditSource -> {
+                        findSource(action.sourceId)?.takeIf { !it.isGatewayRow() }?.let { entity ->
+                            openEditUnlocked(entity, action.sourceId)
+                        }
+                    }
+
+                    is PendingPinAction.DeleteSource -> {
+                        findSource(action.sourceId)?.takeIf { !it.isGatewayRow() }?.let { entity ->
+                            _state.update { it.copy(pendingDelete = entity) }
+                        }
+                    }
+
+                    PendingPinAction.OpenGatewaySettings -> {
+                        onOpenGatewaySettings()
+                    }
+                }
+            }
+
+            is PinResult.Wrong -> {
+                _state.update {
+                    it.copy(
+                        pinError = true,
+                        pinRemainingAttempts = result.remainingBeforePause,
+                        pinPauseUntilMs = null,
+                    )
+                }
+            }
+
+            is PinResult.Paused -> {
+                _state.update {
+                    it.copy(
+                        pinError = true,
+                        pinRemainingAttempts = null,
+                        pinPauseUntilMs = result.untilEpochMs,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun needsPinUnlock(): Boolean = liveTvPin.isSet.value && !liveTvPin.isUnlocked()
+
+    private fun promptPinFor(
+        action: PendingPinAction,
+        sourceId: SourceId,
+    ) {
+        _state.update {
+            it.copy(
+                pinPromptSourceId = sourceId,
+                pendingPinAction = action,
+                pinError = false,
+                pinRemainingAttempts = null,
+                pinPauseUntilMs = null,
+            )
         }
     }
 
     fun visibleGroupsFor(entity: LiveSourceEntity): List<String> {
         val groups = decodeStringListJson(entity.selectedGroupsJson)
-        if (!entity.hideAdultGroups || SourceId(entity.sourceId) in _state.value.unlockedAdultSources) {
+        if (isAdultUnlockedFor(entity)) {
             return groups
         }
         val keywords = decodeStringListJson(entity.adultKeywordsJson).ifEmpty { DEFAULT_ADULT_KEYWORDS }
@@ -533,12 +751,18 @@ class SourceManagementPhoneViewModel(
         !entity.isGatewayRow() && !isLocalFileSource(entity)
 
     fun hasHiddenAdultGroups(entity: LiveSourceEntity): Boolean {
-        if (!entity.hideAdultGroups || SourceId(entity.sourceId) in _state.value.unlockedAdultSources) {
+        if (isAdultUnlockedFor(entity)) {
             return false
         }
         val groups = decodeStringListJson(entity.selectedGroupsJson)
         val keywords = decodeStringListJson(entity.adultKeywordsJson).ifEmpty { DEFAULT_ADULT_KEYWORDS }
         return groups.any { isAdultGroup(it, keywords) }
+    }
+
+    private fun isAdultUnlockedFor(entity: LiveSourceEntity): Boolean {
+        if (!entity.hideAdultGroups) return true
+        if (liveTvPin.isUnlocked()) return true
+        return !liveTvPin.isSet.value && SourceId(entity.sourceId) in _state.value.unlockedAdultSources
     }
 
     suspend fun buildDiagnosticsText(): String {
@@ -613,11 +837,6 @@ class SourceManagementPhoneViewModel(
                 }
             source.credentialRef?.takeIf { it.isNotBlank() }?.let { ref ->
                 credentialVault.get(ref)?.values
-                    ?.filter { it.isNotBlank() }
-                    ?.forEach { secrets.add(it) }
-            }
-            if (!source.isGatewayRow()) {
-                credentialVault.get(adultPinVaultRef(SourceId(source.sourceId)))?.values
                     ?.filter { it.isNotBlank() }
                     ?.forEach { secrets.add(it) }
             }

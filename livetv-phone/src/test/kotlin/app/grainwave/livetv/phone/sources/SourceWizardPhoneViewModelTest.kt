@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.phone.sources
 
+import app.grainwave.livetv.pin.LiveTvPin
+import app.grainwave.livetv.pin.PinResult
 import app.grainwave.livetv.security.CredentialVault
 import app.grainwave.livetv.session.SiloSessionProvider
 import app.grainwave.livetv.source.FetchResponse
@@ -223,7 +225,7 @@ class SourceWizardPhoneViewModelTest {
         assertEquals(2, done.channelCount)
         assertEquals(2, done.groupCount)
         assertEquals(listOf(fixedSourceId.value), activeIds)
-        assertEquals(mapOf(ADULT_PIN_VAULT_KEY to "2468"), vault.get(adultPinVaultRef(fixedSourceId)))
+        assertTrue(vault.entries.containsKey(LiveTvPin.APP_PIN_VAULT_REF))
         assertEquals(1, registry.inserted.size)
         assertEquals(fixedSourceId, registry.inserted.single().id)
         assertEquals(2, writer.replacedChannels.size)
@@ -371,7 +373,7 @@ class SourceWizardPhoneViewModelTest {
             importerFactory = { config -> SourceImporter(fetcher = fetcherFactory(config), nowMsProvider = { 1000L }) },
             sourceWriter = sourceWriter,
             sourceRegistry = sourceRegistry,
-            credentialVault = credentialVault,
+            liveTvPin = LiveTvPin(credentialVault = credentialVault),
             setActiveSourceId = setActiveSourceId,
             documentStreamOpener = documentStreamOpener,
             nowMsProvider = { 1000L },

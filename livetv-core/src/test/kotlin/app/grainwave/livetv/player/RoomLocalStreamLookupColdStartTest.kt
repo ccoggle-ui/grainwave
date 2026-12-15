@@ -2,6 +2,7 @@
 package app.grainwave.livetv.player
 
 import androidx.room.InvalidationTracker
+import app.grainwave.livetv.data.HiddenDao
 import app.grainwave.livetv.data.LiveCacheDao
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.data.LiveLocalIdEntity
@@ -148,6 +149,9 @@ class RoomLocalStreamLookupColdStartTest {
         override fun programmeDao(): ProgrammeDao = error("unused in this test")
 
         override fun localChannelIdDao(): LocalChannelIdDao = error("unused in this test")
+
+        override fun hiddenDao(): HiddenDao = error("unused in this test")
+        override fun favoriteListsDao(): app.grainwave.livetv.data.FavoriteListsDao = error("unused in this test")
 
         override fun createInvalidationTracker(): InvalidationTracker = error("unused in this test")
 

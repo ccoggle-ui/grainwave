@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.transfer
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -22,6 +24,7 @@ val ConfigTransferJson: Json = Json {
  * device applies the server URL as a fresh server to sign in to, and any M3U source as a new
  * credential-less source.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ConfigTransferPayload(
     val schemaVersion: Int = 1,
@@ -29,6 +32,23 @@ data class ConfigTransferPayload(
     val siloServer: TransferredSiloServer? = null,
     val liveTvPrefs: TransferredLiveTvPrefs? = null,
     val m3uSources: List<TransferredM3uSource> = emptyList(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val hidden: List<TransferredHidden>? = null,
+)
+
+/**
+ * One hidden channel or channel-group entry carried inside [ConfigTransferPayload.hidden].
+ *
+ * [sourceRef] is `"gateway"` for gateway rows, or the decimal index (`"0"`, `"1"`, …) into
+ * [ConfigTransferPayload.m3uSources] for a transferred local M3U source. [kind] is `"CHANNEL"`
+ * or `"GROUP"`, and [key] is the cross-device stable identifier (gateway channel id, local
+ * channel `externalId`, or decimal `stableGroupId`).
+ */
+@Serializable
+data class TransferredHidden(
+    val sourceRef: String,
+    val kind: String,
+    val key: String,
 )
 
 /** The last-known Silo server to offer the receiving device. No tokens or account identity. */

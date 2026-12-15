@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import app.grainwave.livetv.api.ChannelDto
 import app.grainwave.livetv.api.SearchProgrammeHitDto
 import app.grainwave.livetv.guide.GuideUiState
+import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.phone.ui.LiveTvDropdownMenu
 import app.grainwave.livetv.phone.ui.LiveTvMenuItem
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
@@ -180,6 +181,8 @@ private fun RecordingsOverlay(
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
+    val hiddenChannels: HiddenChannels = koinInject()
+    val hidden by hiddenChannels.snapshot.collectAsState()
     val state by recordings.state.collectAsState()
     LaunchedEffect(recordings) { recordings.refresh() }
     RecordingsPhoneScreen(
@@ -189,6 +192,7 @@ private fun RecordingsOverlay(
         onRetry = recordings::refresh,
         onBack = onBack,
         modifier = modifier,
+        hidden = hidden,
     )
 }
 

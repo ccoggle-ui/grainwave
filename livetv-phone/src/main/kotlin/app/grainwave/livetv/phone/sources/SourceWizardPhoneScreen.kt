@@ -96,7 +96,7 @@ import app.grainwave.livetv.phone.ui.LiveTvSwitchRow
 import app.grainwave.livetv.phone.ui.LiveTvTextField
 import app.grainwave.livetv.phone.ui.LiveTvTopBar
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
-import app.grainwave.livetv.security.CredentialVault
+import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.security.RedactingUrlFormatter
 import app.grainwave.livetv.session.SiloSessionProvider
 import app.grainwave.livetv.source.M3uParser
@@ -253,13 +253,16 @@ fun SourceWizardPhoneScreen(
                         onSelectAll = resolvedViewModel::selectAllGroups,
                         onClearAll = resolvedViewModel::clearGroupSelection,
                         onManualGroupsChange = resolvedViewModel::setManualGroupsInput,
-                        onContinue = resolvedViewModel::confirmGroups,
+                        onContinue = { scope.launch { resolvedViewModel.confirmGroups() } },
                     )
 
                     is WizardStep.AdultPin -> {
-                        SecureScreenEffect()
+                        if (step.requiresPinSetup) {
+                            SecureScreenEffect()
+                        }
                         AdultPinContent(
                             draft = uiState.draft,
+                            requiresPinSetup = step.requiresPinSetup,
                             error = step.error,
                             onToggleHideAdult = resolvedViewModel::setHideAdultGroups,
                             onPinChange = resolvedViewModel::setAdultPin,
@@ -296,7 +299,7 @@ private fun rememberPhoneWizardViewModel(context: Context): SourceWizardPhoneVie
     val preferences: LiveTvPreferences = koinInject()
     val database: LiveTvDatabase = koinInject()
     val sourceWriter: SourceWriter = koinInject()
-    val credentialVault: CredentialVault = koinInject()
+    val liveTvPin: LiveTvPin = koinInject()
     val fetcherFactory: (SourceConfig) -> SourceFetcher = koinInject()
     val appContext = context.applicationContext
 
@@ -305,7 +308,7 @@ private fun rememberPhoneWizardViewModel(context: Context): SourceWizardPhoneVie
         preferences,
         database,
         sourceWriter,
-        credentialVault,
+        liveTvPin,
         fetcherFactory,
         appContext,
     ) {
@@ -315,7 +318,7 @@ private fun rememberPhoneWizardViewModel(context: Context): SourceWizardPhoneVie
             importerFactory = { config -> SourceImporter(fetcher = fetcherFactory(config)) },
             sourceWriter = sourceWriter,
             sourceRegistry = RoomSourceRegistry(database),
-            credentialVault = credentialVault,
+            liveTvPin = liveTvPin,
             setActiveSourceId = preferences::setActiveSourceId,
             documentStreamOpener = DocumentStreamOpener { uriString ->
                 appContext.contentResolver.openInputStream(Uri.parse(uriString))
@@ -991,6 +994,7 @@ private fun GroupsContent(
 @Composable
 private fun AdultPinContent(
     draft: SourceDraft,
+    requiresPinSetup: Boolean,
     error: PinError?,
     onToggleHideAdult: (Boolean) -> Unit,
     onPinChange: (String) -> Unit,
@@ -1006,7 +1010,13 @@ private fun AdultPinContent(
     ) {
         LiveTvSection(
             title = stringResource(R.string.livetv_source_adult_title),
-            footer = stringResource(R.string.livetv_source_adult_desc),
+            footer = stringResource(
+                if (requiresPinSetup) {
+                    R.string.livetv_source_adult_desc
+                } else {
+                    R.string.livetv_source_adult_desc_pin_set
+                },
+            ),
         ) {
             LiveTvSwitchRow(
                 label = stringResource(R.string.livetv_source_adult_toggle),
@@ -1015,7 +1025,7 @@ private fun AdultPinContent(
             )
         }
 
-        if (draft.hideAdultGroups) {
+        if (draft.hideAdultGroups && requiresPinSetup) {
             LiveTvFieldGroup(isError = error != null) {
                 LiveTvTextField(
                     value = draft.adultPin,

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="livetv_player_audio">Audio</string>
+    <string name="livetv_player_audio_title">Audio track</string>
+    <string name="livetv_player_audio_auto">Auto</string>
+    <string name="livetv_player_subtitles">Subtitles</string>
+    <string name="livetv_player_subtitles_title">Subtitles</string>
+    <string name="livetv_player_subtitles_off">Off</string>
+    <string name="livetv_player_picture">Picture</string>
+    <string name="livetv_player_picture_title">Picture</string>
+    <string name="livetv_player_picture_fit">Fit</string>
+    <string name="livetv_player_picture_fill">Fill</string>
+    <string name="livetv_player_picture_stretch">Stretch</string>
+    <string name="livetv_player_picture_16_9">16:9</string>
+    <string name="livetv_player_picture_4_3">4:3</string>
+</resources>

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,6 +22,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.grainwave.livetv.api.RecordingDto
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.hidden.HiddenSet
+import app.grainwave.livetv.hidden.filterRecordingsUiState
 import app.grainwave.livetv.phone.ui.LiveTvActionButton
 import app.grainwave.livetv.phone.ui.LiveTvButtonKind
 import app.grainwave.livetv.phone.ui.LiveTvControlPill
@@ -48,7 +51,9 @@ internal fun RecordingsPhoneScreen(
     onRetry: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    hidden: HiddenSet = HiddenSet.EMPTY,
 ) {
+    val visibleState = remember(state, hidden) { filterRecordingsUiState(state, hidden) }
     val bottomExtra = rememberLiveTvBottomContentPadding()
     LiveTvPageScaffold(
         title = stringResource(R.string.livetv_phone_recordings_title),
@@ -57,13 +62,13 @@ internal fun RecordingsPhoneScreen(
         modifier = modifier,
         bottomExtraPadding = bottomExtra,
     ) {
-        if (state.loading && state.isEmpty) {
+        if (visibleState.loading && visibleState.isEmpty) {
             item(key = "loading") {
                 Box(modifier = Modifier.fillParentMaxSize().padding(bottom = bottomExtra)) {
                     LiveTvLoadingState()
                 }
             }
-        } else if (state.listFailed) {
+        } else if (visibleState.listFailed) {
             item(key = "load-failed") {
                 Box(modifier = Modifier.fillParentMaxSize().padding(bottom = bottomExtra)) {
                     LiveTvErrorState(
@@ -73,7 +78,7 @@ internal fun RecordingsPhoneScreen(
                     )
                 }
             }
-        } else if (state.isEmpty) {
+        } else if (visibleState.isEmpty) {
             item(key = "empty") {
                 Box(modifier = Modifier.fillParentMaxSize().padding(bottom = bottomExtra)) {
                     LiveTvEmptyState(
@@ -85,22 +90,22 @@ internal fun RecordingsPhoneScreen(
         }
         recordingSection(
             titleRes = R.string.livetv_phone_recordings_section_scheduled,
-            recordings = state.scheduled,
-            pendingId = state.pendingId,
+            recordings = visibleState.scheduled,
+            pendingId = visibleState.pendingId,
             onPlay = onPlay,
             onDelete = onDelete,
         )
         recordingSection(
             titleRes = R.string.livetv_phone_recordings_section_in_progress,
-            recordings = state.inProgress,
-            pendingId = state.pendingId,
+            recordings = visibleState.inProgress,
+            pendingId = visibleState.pendingId,
             onPlay = onPlay,
             onDelete = onDelete,
         )
         recordingSection(
             titleRes = R.string.livetv_phone_recordings_section_completed,
-            recordings = state.completed,
-            pendingId = state.pendingId,
+            recordings = visibleState.completed,
+            pendingId = visibleState.pendingId,
             onPlay = onPlay,
             onDelete = onDelete,
         )

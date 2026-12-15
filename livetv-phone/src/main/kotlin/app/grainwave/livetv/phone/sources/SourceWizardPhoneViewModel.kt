@@ -2,7 +2,7 @@
 package app.grainwave.livetv.phone.sources
 
 import app.grainwave.livetv.data.LiveTvDatabase
-import app.grainwave.livetv.security.CredentialVault
+import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.session.SiloSessionProvider
 import app.grainwave.livetv.source.DEFAULT_ADULT_KEYWORDS
 import app.grainwave.livetv.source.ImportOutcome
@@ -35,12 +35,6 @@ import org.json.JSONObject
  */
 private const val FAILED_IMPORT_UNEXPECTED: String = "Import could not be completed"
 
-/** Vault key used for the 4-digit adult-group PIN stored under [adultPinVaultRef]. */
-const val ADULT_PIN_VAULT_KEY: String = "pin"
-
-/** Deterministic [CredentialVault] ref for a source's adult-group PIN. */
-fun adultPinVaultRef(sourceId: SourceId): String = "adult-pin-${sourceId.value}"
-
 /** Generates a `[a-z0-9-]+` [SourceId] for a newly added M3U source. */
 fun generateSourceId(): SourceId =
     SourceId("m3u-${UUID.randomUUID().toString().lowercase(Locale.ROOT).replace("-", "").take(12)}")
@@ -64,8 +58,8 @@ class RoomSourceRegistry(
                     "sourceId, kind, label, playlistUrl, epgUrl, credentialRef, enabled, " +
                     "headersJson, hideAdultGroups, adultKeywordsJson, tlsPinSha256, " +
                     "selectedGroupsJson, lastRefreshMs, lastRefreshError, epgMatchedCount, " +
-                    "channelCount, createdAtMs" +
-                    ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                    "channelCount, createdAtMs, epgOffsetMinutes" +
+                    ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             database.openHelper.writableDatabase.compileStatement(sql).use { stmt ->
                 stmt.bindString(1, config.id.value)
                 stmt.bindString(2, config.kind.name)
@@ -84,6 +78,7 @@ class RoomSourceRegistry(
                 stmt.bindLong(15, config.epgMatchedCount.toLong())
                 stmt.bindLong(16, config.channelCount.toLong())
                 stmt.bindLong(17, config.createdAtMs)
+                stmt.bindLong(18, config.epgOffsetMinutes.toLong())
                 stmt.executeInsert()
             }
         }
@@ -190,7 +185,10 @@ sealed interface WizardStep {
         val error: GroupsError? = null,
     ) : WizardStep
 
-    data class AdultPin(val error: PinError? = null) : WizardStep
+    data class AdultPin(
+        val error: PinError? = null,
+        val requiresPinSetup: Boolean = true,
+    ) : WizardStep
 
     data class Importing(val importedCount: Int = 0) : WizardStep
 
@@ -216,10 +214,10 @@ data class WizardUiState(
  * Pure state-machine ViewModel for the phone direct-source setup wizard.
  *
  * Enforces the Silo session gate ([SiloSessionProvider]), runs [SourcePreflight.probe]
- * (or SAF stream probe for local files), drives group selection, validates and stores
- * the optional 4-digit adult PIN in [CredentialVault], inserts the `livetv_sources` row,
- * imports channels/EPG via [SourceImporter], and activates the new source via
- * [setActiveSourceId].
+ * (or SAF stream probe for local files), drives group selection, optionally prompts to
+ * set the app-wide Live TV PIN via [LiveTvPin] when adult-group hiding is enabled and no
+ * PIN is set yet, inserts the `livetv_sources` row, imports channels/EPG via
+ * [SourceImporter], and activates the new source via [setActiveSourceId].
  */
 class SourceWizardPhoneViewModel(
     private val sessionProvider: SiloSessionProvider,
@@ -229,7 +227,7 @@ class SourceWizardPhoneViewModel(
     private val importerFactory: (SourceConfig) -> SourceImporter,
     private val sourceWriter: SourceWriter,
     private val sourceRegistry: SourceRegistry,
-    private val credentialVault: CredentialVault,
+    private val liveTvPin: LiveTvPin,
     private val setActiveSourceId: suspend (String) -> Unit,
     private val documentStreamOpener: DocumentStreamOpener = DocumentStreamOpener { null },
     private val nowMsProvider: () -> Long = { System.currentTimeMillis() },
@@ -348,13 +346,13 @@ class SourceWizardPhoneViewModel(
     }
 
     fun setAdultPin(pin: String) {
-        val filtered = pin.filter { it.isDigit() }.take(4)
+        val filtered = pin.filter { it in '0'..'9' }.take(LiveTvPin.MAX_PIN_LENGTH)
         updateDraft { it.copy(adultPin = filtered) }
         clearPinError()
     }
 
     fun setAdultPinConfirm(pin: String) {
-        val filtered = pin.filter { it.isDigit() }.take(4)
+        val filtered = pin.filter { it in '0'..'9' }.take(LiveTvPin.MAX_PIN_LENGTH)
         updateDraft { it.copy(adultPinConfirm = filtered) }
         clearPinError()
     }
@@ -454,7 +452,7 @@ class SourceWizardPhoneViewModel(
         runPreflight()
     }
 
-    fun confirmGroups() {
+    suspend fun confirmGroups() {
         val current = _state.value
         val groupsStep = current.step as? WizardStep.Groups ?: return
         val draft = current.draft
@@ -470,23 +468,30 @@ class SourceWizardPhoneViewModel(
             _state.update { it.copy(step = groupsStep.copy(error = GroupsError.OVER_CAP)) }
             return
         }
-        _state.update { it.copy(step = WizardStep.AdultPin()) }
+        val isPinSet = liveTvPin.refresh()
+        _state.update { it.copy(step = WizardStep.AdultPin(requiresPinSetup = !isPinSet)) }
     }
 
     /**
-     * Validates the adult filter step. When [SourceDraft.hideAdultGroups] is enabled,
-     * requires a 4-digit numeric PIN and matching confirmation; otherwise stays on
-     * [WizardStep.AdultPin] with [PinError].
+     * Validates the adult filter step. When [SourceDraft.hideAdultGroups] is enabled and no
+     * app-wide PIN is set yet, requires a 4–8 digit numeric PIN and matching confirmation;
+     * otherwise stays on [WizardStep.AdultPin] with [PinError].
      */
     fun confirmAdultSettings(): Boolean {
-        val draft = _state.value.draft
-        if (draft.hideAdultGroups) {
-            if (draft.adultPin.length != 4 || !draft.adultPin.all { it.isDigit() }) {
-                _state.update { it.copy(step = WizardStep.AdultPin(error = PinError.INVALID_FORMAT)) }
+        val current = _state.value
+        val draft = current.draft
+        val requiresPinSetup = (current.step as? WizardStep.AdultPin)?.requiresPinSetup ?: !liveTvPin.isSet.value
+        if (draft.hideAdultGroups && requiresPinSetup) {
+            if (!LiveTvPin.isValidPin(draft.adultPin)) {
+                _state.update {
+                    it.copy(step = WizardStep.AdultPin(error = PinError.INVALID_FORMAT, requiresPinSetup = true))
+                }
                 return false
             }
             if (draft.adultPin != draft.adultPinConfirm) {
-                _state.update { it.copy(step = WizardStep.AdultPin(error = PinError.MISMATCH)) }
+                _state.update {
+                    it.copy(step = WizardStep.AdultPin(error = PinError.MISMATCH, requiresPinSetup = true))
+                }
                 return false
             }
         }
@@ -529,11 +534,8 @@ class SourceWizardPhoneViewModel(
             )
 
         try {
-            if (draft.hideAdultGroups) {
-                credentialVault.put(
-                    ref = adultPinVaultRef(sourceId),
-                    values = mapOf(ADULT_PIN_VAULT_KEY to draft.adultPin),
-                )
+            if (draft.hideAdultGroups && !liveTvPin.refresh()) {
+                liveTvPin.set(draft.adultPin)
             }
 
             sourceRegistry.insertSource(config)
@@ -643,7 +645,7 @@ class SourceWizardPhoneViewModel(
                 is WizardStep.Preflight -> WizardStep.Details()
                 is WizardStep.Groups -> WizardStep.Details()
                 is WizardStep.AdultPin -> WizardStep.Groups()
-                is WizardStep.ImportFailed -> WizardStep.AdultPin()
+                is WizardStep.ImportFailed -> WizardStep.AdultPin(requiresPinSetup = !liveTvPin.isSet.value)
                 WizardStep.SignInRequired,
                 WizardStep.Choice,
                 is WizardStep.Importing,

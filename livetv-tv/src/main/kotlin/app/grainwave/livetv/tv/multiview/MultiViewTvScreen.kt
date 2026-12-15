@@ -10,13 +10,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +42,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -40,23 +53,34 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
-import app.grainwave.livetv.tv.ui.LiveTvColors
-import app.grainwave.livetv.tv.ui.LiveTvShapes
-import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.discovery.MultiViewFourTileLayout
 import app.grainwave.livetv.player.LiveChannel
+import app.grainwave.livetv.player.MultiViewCapability
 import app.grainwave.livetv.player.MultiViewPlayerPool
 import app.grainwave.livetv.player.MultiViewTileState
 import app.grainwave.livetv.repository.ChannelGroupView
 import app.grainwave.livetv.tv.LiveTvBackHandler
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.osd.MiniGuideAction
 import app.grainwave.livetv.tv.osd.MiniGuideOverlay
 import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_BACK
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvDialogOption
+import app.grainwave.livetv.tv.ui.LiveTvOptionDialog
+import app.grainwave.livetv.tv.ui.LiveTvShapes
+import app.grainwave.livetv.tv.ui.LiveTvType
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Test tags the Compose UI test uses to find nodes in [MultiViewTvScreen]. */
 object MultiViewTestTags {
     const val ROOT: String = "multi_view_root"
+    const val ACTION_MAKE_MAIN: String = "multi_view_action_make_main"
+    const val ACTION_LAYOUT_TOGGLE: String = "multi_view_action_layout_toggle"
+    const val ACTION_FOLLOWED_LIVE: String = "multi_view_action_followed_live"
 
     fun tile(slot: Int): String = "multi_view_tile_$slot"
 }
@@ -65,6 +89,19 @@ private val TILE_GAP = 4.dp
 private val FOCUS_BORDER_WIDTH = 3.dp
 private val LABEL_PADDING = 12.dp
 private val CENTER_KEYS: Set<Key> = setOf(Key.DirectionCenter, Key.Enter)
+private const val NOTICE_DURATION_MS: Long = 4_000L
+
+/** Press state for OK on a tile: short press opens the mini-guide, long press opens tile actions. */
+private class CenterKeyPress {
+    var job: Job? = null
+    var longPressed: Boolean = false
+
+    fun cancel() {
+        job?.cancel()
+        job = null
+        longPressed = false
+    }
+}
 
 /**
  * The channels a new multi-view opens with: the channel on screen first, then the one picked, with
@@ -77,16 +114,17 @@ internal fun initialMultiViewChannels(playing: LiveChannel?, picked: LiveChannel
 /**
  * The multi-view screen: up to four live tiles over one [MultiViewPlayerPool].
  *
- * Tiles are the pool's slots that hold a state other than [MultiViewTileState.Idle], so removing a
- * tile through the pool relays the remaining tiles out with no extra bookkeeping. The pool owns
- * focus and audio: the focused tile is the only one with sound.
+ * Tiles are the pool's slots that hold a state other than [MultiViewTileState.Idle], arranged in
+ * presentation order so swapping a small tile into the main frame moves its [PlayerView] in place
+ * without re-tuning any player. The pool owns focus and audio: the focused tile is the only one
+ * with sound.
  *
- * Keys, while the mini-guide is closed:
+ * Keys, while overlays are closed:
  * - D-pad: move focus to the neighbouring tile.
- * - OK (press and release): open the mini-guide. Tuning from it replaces the focused tile's channel.
- * - OK held (long press): remove the focused tile. Removing the last tile leaves multi-view.
+ * - OK (press and release): open the mini-guide (replace channel, add tile, layout toggle, presets).
+ * - OK held (long press) or Menu: open the tile actions menu (make main, layout, preset, remove).
  * - Play / Pause: fullscreen the focused tile ([onFullscreen]).
- * - Back: close the mini-guide first, then [onExit] (the caller releases every tile).
+ * - Back: close the open overlay first, then [onExit] (the caller releases every tile).
  *
  * The pool is owned by the caller, which releases it on exit. This screen never releases it.
  */
@@ -101,33 +139,70 @@ internal fun MultiViewTvScreen(
     onFullscreen: (slot: Int) -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
+    fourTileLayout: MultiViewFourTileLayout = MultiViewFourTileLayout.DEFAULT,
+    onToggleFourTileLayout: (() -> Unit)? = null,
+    onLoadFollowedLivePreset: (suspend (maxTiles: Int) -> List<LiveChannel>)? = null,
 ) {
     val tileStates by pool.tileStates.collectAsState(
         initial = List<MultiViewTileState>(pool.tileCount) { MultiViewTileState.Idle },
     )
     val focused by pool.focusedIndex.collectAsState()
     var miniGuideOpen by remember { mutableStateOf(false) }
-    var longPressHandled by remember { mutableStateOf(false) }
+    var tileActionsOpen by remember { mutableStateOf(false) }
+    var tileOrder by remember(pool) { mutableStateOf<List<Int>>(emptyList()) }
+    var presetLoading by remember { mutableStateOf(false) }
+    var noticeRes by remember { mutableStateOf<Int?>(null) }
+    val press = remember { CenterKeyPress() }
+    val scope = rememberCoroutineScope()
+    val longPressTimeoutMs = LocalViewConfiguration.current.longPressTimeoutMillis
     val rootFocus = remember { FocusRequester() }
 
     // A tile is on screen while its slot holds anything but Idle; a removed or never-tuned slot is Idle.
     val shown: List<Int> = tileStates.indices.filter { tileStates[it] != MultiViewTileState.Idle }
-    val frameBySlot: Map<Int, MultiViewFrame> = shown.zip(multiViewFrames(shown.size)).toMap()
+    val orderedShown: List<Int> = remember(shown, tileOrder) {
+        reconcileTileOrder(currentOrder = tileOrder, activeSlots = shown)
+    }
+    val frameBySlot: Map<Int, MultiViewFrame> =
+        orderedShown.zip(multiViewFrames(orderedShown.size, fourTileLayout)).toMap()
+    val mainSlot: Int? = orderedShown.firstOrNull()
+    val canMakeMain: Boolean =
+        hasMainTileLayout(orderedShown.size, fourTileLayout) &&
+            mainSlot != null &&
+            focused != mainSlot &&
+            focused in orderedShown
+    val canToggleFourTileLayout: Boolean =
+        orderedShown.size == MultiViewCapability.MAX_TILES && onToggleFourTileLayout != null
+    val firstIdleSlot: Int? = tileStates.indices.firstOrNull { tileStates[it] == MultiViewTileState.Idle }
 
+    DisposableEffect(Unit) {
+        onDispose { press.cancel() }
+    }
     LaunchedEffect(Unit) { rootFocus.requestFocus() }
-    LaunchedEffect(miniGuideOpen) {
-        if (!miniGuideOpen) rootFocus.requestFocus()
+    LaunchedEffect(miniGuideOpen, tileActionsOpen) {
+        if (miniGuideOpen || tileActionsOpen) {
+            press.cancel()
+        } else {
+            runCatching { rootFocus.requestFocus() }
+            withFrameNanos { }
+            runCatching { rootFocus.requestFocus() }
+        }
     }
     // Removing the focused tile leaves focus on an empty slot, so move it to a tile that is on screen.
-    LaunchedEffect(shown, focused) {
-        if (shown.isNotEmpty() && focused !in shown) pool.focus(shown.first())
+    LaunchedEffect(orderedShown, focused) {
+        if (orderedShown.isNotEmpty() && focused !in orderedShown) pool.focus(orderedShown.first())
+    }
+    LaunchedEffect(noticeRes) {
+        if (noticeRes != null) {
+            delay(NOTICE_DURATION_MS)
+            noticeRes = null
+        }
     }
 
-    LiveTvBackHandler(enabled = true, reattachKey = miniGuideOpen) {
-        if (miniGuideOpen) {
-            miniGuideOpen = false
-        } else {
-            onExit()
+    LiveTvBackHandler(enabled = true, reattachKey = listOf(miniGuideOpen, tileActionsOpen)) {
+        when {
+            tileActionsOpen -> tileActionsOpen = false
+            miniGuideOpen -> miniGuideOpen = false
+            else -> onExit()
         }
     }
 
@@ -135,32 +210,92 @@ internal fun MultiViewTvScreen(
         multiViewNeighbor(frameBySlot, focused, direction)?.let(pool::focus)
     }
 
+    fun makeFocusedTileMain() {
+        if (!canMakeMain) return
+        tileOrder = swapTileWithMain(orderedShown, focused)
+        // Focus (and therefore audio + full track profile) stays on the promoted tile without re-tuning.
+        pool.focus(focused)
+    }
+
     fun removeTile(slot: Int) {
-        val others = shown.filter { it != slot }
+        val others = orderedShown.filter { it != slot }
         if (others.isEmpty()) {
             onExit()
             return
         }
+        tileOrder = others
         pool.remove(slot)
         if (focused == slot) pool.focus(others.first())
+    }
+
+    fun applyFollowedLivePreset() {
+        val loader = onLoadFollowedLivePreset ?: return
+        if (presetLoading) return
+        miniGuideOpen = false
+        tileActionsOpen = false
+        noticeRes = null
+        presetLoading = true
+        scope.launch {
+            try {
+                val resolved = loader(pool.tileCount).take(pool.tileCount)
+                if (resolved.isEmpty()) {
+                    noticeRes = R.string.multi_view_sports_preset_no_channels
+                    return@launch
+                }
+                for (slot in 0 until pool.tileCount) {
+                    if (slot < resolved.size) {
+                        val target = resolved[slot]
+                        val current = pool.state(slot).value
+                        val alreadyTuned =
+                            (current is MultiViewTileState.Playing ||
+                                current is MultiViewTileState.Tuning ||
+                                current is MultiViewTileState.Retrying) &&
+                                current.channelOrNull()?.id == target.id
+                        if (!alreadyTuned) {
+                            pool.tune(slot, target)
+                        }
+                    } else if (pool.state(slot).value != MultiViewTileState.Idle) {
+                        pool.remove(slot)
+                    }
+                }
+                tileOrder = resolved.indices.toList()
+                pool.focus(0)
+            } finally {
+                presetLoading = false
+            }
+        }
     }
 
     fun onKey(event: KeyEvent): Boolean {
         // Back is LiveTvBackHandler's. Consuming the key here stops the same press from running twice.
         if (event.nativeKeyEvent.keyCode == LIVE_PLAYER_KEYCODE_BACK) return true
-        // The mini-guide is a child of this box and handles its own keys.
-        if (miniGuideOpen) return false
+        // The mini-guide and tile-actions dialog handle their own keys.
+        if (miniGuideOpen || tileActionsOpen) return false
         if (event.key in CENTER_KEYS) {
             when (event.type) {
                 KeyEventType.KeyDown -> {
-                    if (event.nativeKeyEvent.isLongPress) {
-                        longPressHandled = true
-                        removeTile(focused)
+                    val native = event.nativeKeyEvent
+                    if (native.repeatCount == 0 && !native.isLongPress) {
+                        press.job?.cancel()
+                        press.longPressed = false
+                        press.job =
+                            scope.launch {
+                                delay(longPressTimeoutMs)
+                                press.longPressed = true
+                                tileActionsOpen = true
+                            }
+                    } else if (!press.longPressed) {
+                        press.job?.cancel()
+                        press.job = null
+                        press.longPressed = true
+                        tileActionsOpen = true
                     }
                 }
                 KeyEventType.KeyUp -> {
-                    if (longPressHandled) {
-                        longPressHandled = false
+                    press.job?.cancel()
+                    press.job = null
+                    if (press.longPressed) {
+                        press.longPressed = false
                     } else {
                         miniGuideOpen = true
                     }
@@ -176,12 +311,80 @@ internal fun MultiViewTvScreen(
             Key.DirectionUp -> move(MultiViewDirection.Up)
             Key.DirectionDown -> move(MultiViewDirection.Down)
             Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> onFullscreen(focused)
+            Key.Menu -> tileActionsOpen = true
             else -> return false
         }
         return true
     }
 
-    val focusedChannelId = tileStates.getOrNull(focused)?.channelOrNull()?.id?.toString()
+    val focusedChannel = tileStates.getOrNull(focused)?.channelOrNull()
+    val focusedChannelId = focusedChannel?.id?.toString()
+    val layoutToggleLabel = stringResource(
+        if (fourTileLayout == MultiViewFourTileLayout.GRID_2X2) {
+            R.string.multi_view_layout_switch_one_large
+        } else {
+            R.string.multi_view_layout_switch_grid
+        },
+    )
+    val layoutToggleIcon =
+        if (fourTileLayout == MultiViewFourTileLayout.GRID_2X2) Icons.Outlined.Dashboard else Icons.Outlined.GridView
+    val makeMainLabel = stringResource(R.string.multi_view_action_make_main)
+    val followedLiveLabel = stringResource(
+        if (presetLoading) R.string.multi_view_sports_preset_loading else R.string.multi_view_sports_preset_followed_live,
+    )
+
+    fun addChannelAction(slot: Int): (String) -> Unit = { channelId ->
+        channelId.toIntOrNull()?.let { id ->
+            val name = channels.firstOrNull { it.channelId == channelId }?.name.orEmpty()
+            pool.tune(slot, LiveChannel(id = id, name = name))
+            pool.focus(slot)
+        }
+        miniGuideOpen = false
+    }
+    val onAddToMultiView: ((String) -> Unit)? = firstIdleSlot?.let { slot -> addChannelAction(slot) }
+
+    val miniGuideExtraActions = buildList {
+        if (canMakeMain) {
+            add(
+                MiniGuideAction(
+                    key = "make_main",
+                    label = makeMainLabel,
+                    icon = Icons.Outlined.SwapHoriz,
+                    testTag = MultiViewTestTags.ACTION_MAKE_MAIN,
+                    onClick = {
+                        makeFocusedTileMain()
+                        miniGuideOpen = false
+                    },
+                ),
+            )
+        }
+        if (canToggleFourTileLayout) {
+            add(
+                MiniGuideAction(
+                    key = "layout_toggle",
+                    label = layoutToggleLabel,
+                    icon = layoutToggleIcon,
+                    testTag = MultiViewTestTags.ACTION_LAYOUT_TOGGLE,
+                    onClick = {
+                        onToggleFourTileLayout?.invoke()
+                        miniGuideOpen = false
+                    },
+                ),
+            )
+        }
+        if (onLoadFollowedLivePreset != null) {
+            add(
+                MiniGuideAction(
+                    key = "followed_live_preset",
+                    label = followedLiveLabel,
+                    icon = Icons.Filled.Star,
+                    enabled = !presetLoading,
+                    testTag = MultiViewTestTags.ACTION_FOLLOWED_LIVE,
+                    onClick = ::applyFollowedLivePreset,
+                ),
+            )
+        }
+    }
 
     Box(
         modifier = modifier
@@ -194,21 +397,45 @@ internal fun MultiViewTvScreen(
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             for (slot in shown) {
-                val frame = frameBySlot.getValue(slot)
-                Box(
-                    modifier = Modifier
-                        .offset(x = maxWidth * frame.left, y = maxHeight * frame.top)
-                        .size(width = maxWidth * frame.width, height = maxHeight * frame.height)
-                        .padding(TILE_GAP),
-                ) {
-                    MultiViewTile(
-                        slot = slot,
-                        state = tileStates[slot],
-                        player = pool.player(slot),
-                        focused = slot == focused,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                key(slot) {
+                    val frame = frameBySlot.getValue(slot)
+                    Box(
+                        modifier = Modifier
+                            .offset(x = maxWidth * frame.left, y = maxHeight * frame.top)
+                            .size(width = maxWidth * frame.width, height = maxHeight * frame.height)
+                            .padding(TILE_GAP),
+                    ) {
+                        MultiViewTile(
+                            slot = slot,
+                            state = tileStates[slot],
+                            player = pool.player(slot),
+                            focused = slot == focused,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
+            }
+        }
+        val statusNotice = when {
+            presetLoading -> stringResource(R.string.multi_view_sports_preset_loading)
+            noticeRes != null -> stringResource(noticeRes!!)
+            else -> null
+        }
+        if (statusNotice != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 24.dp)
+                    .clip(LiveTvShapes.PillShape)
+                    .background(LiveTvColors.Smoke)
+                    .border(1.dp, LiveTvColors.PanelStroke, LiveTvShapes.PillShape)
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    text = statusNotice,
+                    style = LiveTvType.optionRow(),
+                    color = LiveTvColors.Paper,
+                )
             }
         }
         if (miniGuideOpen) {
@@ -226,6 +453,96 @@ internal fun MultiViewTvScreen(
                 },
                 onSelectGroup = onSelectGroup,
                 onClose = { miniGuideOpen = false },
+                onAddToMultiView = onAddToMultiView,
+                extraActions = miniGuideExtraActions,
+            )
+        }
+        if (tileActionsOpen) {
+            val tileTitle = focusedChannel?.name?.takeIf { it.isNotBlank() }
+                ?: stringResource(R.string.multi_view_tile_fallback_title, focused + 1)
+            val changeChannelLabel = stringResource(R.string.multi_view_action_change_channel)
+            val fullscreenLabel = stringResource(R.string.multi_view_action_fullscreen)
+            val removeTileLabel = stringResource(R.string.multi_view_action_remove_tile)
+            val options = buildList {
+                if (canMakeMain) {
+                    add(
+                        LiveTvDialogOption(
+                            key = "make_main",
+                            title = makeMainLabel,
+                            icon = Icons.Outlined.SwapHoriz,
+                            testTag = MultiViewTestTags.ACTION_MAKE_MAIN,
+                            onClick = {
+                                makeFocusedTileMain()
+                                tileActionsOpen = false
+                            },
+                        ),
+                    )
+                }
+                if (canToggleFourTileLayout) {
+                    add(
+                        LiveTvDialogOption(
+                            key = "layout_toggle",
+                            title = layoutToggleLabel,
+                            icon = layoutToggleIcon,
+                            testTag = MultiViewTestTags.ACTION_LAYOUT_TOGGLE,
+                            onClick = {
+                                onToggleFourTileLayout?.invoke()
+                                tileActionsOpen = false
+                            },
+                        ),
+                    )
+                }
+                if (onLoadFollowedLivePreset != null) {
+                    add(
+                        LiveTvDialogOption(
+                            key = "followed_live_preset",
+                            title = followedLiveLabel,
+                            icon = Icons.Filled.Star,
+                            enabled = !presetLoading,
+                            testTag = MultiViewTestTags.ACTION_FOLLOWED_LIVE,
+                            onClick = ::applyFollowedLivePreset,
+                        ),
+                    )
+                }
+                add(
+                    LiveTvDialogOption(
+                        key = "change_channel",
+                        title = changeChannelLabel,
+                        icon = Icons.Outlined.Tv,
+                        onClick = {
+                            tileActionsOpen = false
+                            miniGuideOpen = true
+                        },
+                    ),
+                )
+                add(
+                    LiveTvDialogOption(
+                        key = "fullscreen",
+                        title = fullscreenLabel,
+                        icon = Icons.Outlined.Fullscreen,
+                        onClick = {
+                            tileActionsOpen = false
+                            onFullscreen(focused)
+                        },
+                    ),
+                )
+                add(
+                    LiveTvDialogOption(
+                        key = "remove_tile",
+                        title = removeTileLabel,
+                        icon = Icons.Outlined.Close,
+                        onClick = {
+                            tileActionsOpen = false
+                            removeTile(focused)
+                        },
+                    ),
+                )
+            }
+            LiveTvOptionDialog(
+                title = tileTitle,
+                eyebrow = stringResource(R.string.multi_view_tile_actions_eyebrow),
+                options = options,
+                onDismiss = { tileActionsOpen = false },
             )
         }
     }

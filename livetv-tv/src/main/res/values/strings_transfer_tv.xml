@@ -82,6 +82,8 @@
     <string name="livetv_tv_transfer_preview_m3u_adult_preserved">This TV hides adult groups; imported sources will keep adult groups hidden.</string>
     <string name="livetv_tv_transfer_preview_lawful_confirm">I confirm these playlist sources are lawful to use</string>
     <string name="livetv_tv_transfer_preview_lawful_help">Grainwave ships no channels or streams. Only import Playlist (M3U) sources you own or have the right to use.</string>
+    <string name="livetv_tv_transfer_preview_hidden_one">Includes 1 hidden channel</string>
+    <string name="livetv_tv_transfer_preview_hidden_many">Includes %1$d hidden channels</string>
     <string name="livetv_tv_transfer_preview_empty">No transferable items were included in this code.</string>
     <string name="livetv_tv_transfer_preview_applying">Applying setup…</string>
     <string name="livetv_tv_transfer_preview_apply">Apply setup</string>

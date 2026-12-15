@@ -386,6 +386,7 @@ internal fun LiveTvTextField(
                     Modifier.heightIn(min = LiveTvPhoneDimens.FieldHeight)
                 },
             )
+            .alpha(if (enabled) 1f else 0.5f)
             .then(
                 if (grouped) {
                     if (isError) Modifier.background(LiveTvPhoneColors.Destructive.copy(alpha = 0.08f)) else Modifier
@@ -410,7 +411,6 @@ internal fun LiveTvTextField(
                         )
                 },
             )
-            .alpha(if (enabled) 1f else 0.5f)
             .padding(horizontal = 16.dp, vertical = if (singleLine) 0.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -540,6 +540,9 @@ internal fun LiveTvActionButton(
             .minimumInteractiveComponentSize()
             .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
             .height(height)
+            // Before the background, so a disabled or pressed button dims its fill too, not
+            // only its label.
+            .alpha(if (!enabled) 0.45f else if (pressed) 0.7f else 1f)
             .clip(CircleShape)
             .then(
                 when (kind) {
@@ -560,7 +563,6 @@ internal fun LiveTvActionButton(
                 indication = LocalIndication.current,
                 onClick = onClick,
             )
-            .alpha(if (!enabled) 0.45f else if (pressed) 0.7f else 1f)
             .padding(horizontal = if (compact) 16.dp else LiveTvPhoneDimens.ButtonPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -673,9 +675,11 @@ internal fun LiveTvFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     role: Role = Role.RadioButton,
+    selectedBackgroundColor: Color = LiveTvPhoneColors.Paper,
+    selectedContentColor: Color = LiveTvPhoneColors.Ink,
 ) {
-    val bg = if (selected) LiveTvPhoneColors.Paper else LiveTvPhoneColors.ChipUnselectedBg
-    val fg = if (selected) LiveTvPhoneColors.Ink else LiveTvPhoneColors.SecondaryText
+    val bg = if (selected) selectedBackgroundColor else LiveTvPhoneColors.ChipUnselectedBg
+    val fg = if (selected) selectedContentColor else LiveTvPhoneColors.SecondaryText
     val borderColor = if (selected) Color.Transparent else LiveTvPhoneColors.Outline
     Box(
         modifier = modifier

@@ -13,7 +13,7 @@ logs.mkdir(parents=True, exist_ok=True)
 probes = [
     (
         "sibling-manifest",
-        ":androidApp:testDebugUnitTest",
+        ":androidApp:testPlayDebugUnitTest",
         "org.siloserver.silo.android.auth.NativeSignInManifestTest",
         "tvNeverClaimsTheAppRedirect",
         root / "androidTvApp/src/androidMain/AndroidManifest.xml",
@@ -36,7 +36,9 @@ for name, task, test, method, source, mutate in probes:
         "--build-cache", "--max-workers=2", "--console=plain",
         '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8',
     ]
-    report = root / task.split(":")[1] / "build/test-results/testDebugUnitTest" / f"TEST-{test}.xml"
+    # The results directory is named after the task: testPlayDebugUnitTest for
+    # the flavored app modules, testDebugUnitTest for the plain ones.
+    report = root / task.split(":")[1] / "build/test-results" / task.split(":")[2] / f"TEST-{test}.xml"
 
     def run(label):
         result = subprocess.run(command, cwd=root, capture_output=True, text=True)

@@ -33,6 +33,7 @@ internal enum class LiveTvSection(
     Guide(R.string.livetv_section_guide),
     Sports(R.string.livetv_sports_tab),
     Recordings(R.string.livetv_recordings_tab),
+    Reminders(R.string.livetv_reminders_tab),
 }
 
 /**

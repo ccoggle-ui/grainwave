@@ -543,6 +543,7 @@ fun TvAppNavigation(
     val liveTvAvailabilityHolder: app.grainwave.livetv.discovery.LiveTvAvailabilityHolder = koinInject()
     val liveTvGatewayLocator: app.grainwave.livetv.discovery.GatewayLocator = koinInject()
     val liveTvChannelRepository: app.grainwave.livetv.repository.ChannelRepository = koinInject()
+    val liveTvHiddenGate: app.grainwave.livetv.hidden.HiddenChannelGate = koinInject() // GRAINWAVE-SEAM: live tv cast
     val watchPartyRepository: WatchTogetherRepository = koinInject()
     val diagnosticsViewModel = koinViewModel<TvDiagnosticsViewModel>()
     val diagnosticsState by diagnosticsViewModel.state.collectAsState()
@@ -762,6 +763,10 @@ fun TvAppNavigation(
                     siloCastReceiver.rejectLaunch(launch.id, error.code, error.message)
                     return@collect
                 }
+            }
+            org.siloserver.silo.tv.cast.TvLiveCastPolicy.hiddenChannelError(liveTvHiddenGate, resolved)?.let {
+                siloCastReceiver.rejectLaunch(launch.id, it.code, it.message)
+                return@collect
             }
             if (!siloCastReceiver.confirmLaunch(launch.id)) return@collect
             app.grainwave.livetv.tv.LiveTvLaunch.offerChannel(

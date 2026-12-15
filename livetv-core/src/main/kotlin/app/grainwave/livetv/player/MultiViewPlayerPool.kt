@@ -2,6 +2,7 @@
 package app.grainwave.livetv.player
 
 import androidx.media3.common.Player
+import app.grainwave.livetv.hidden.HiddenChannelGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -59,7 +60,12 @@ internal fun multiViewTileState(state: LiveState): MultiViewTileState =
         is LiveState.Tuning -> MultiViewTileState.Tuning(state.channel)
         is LiveState.Playing -> MultiViewTileState.Playing(state.channel)
         is LiveState.Retrying -> MultiViewTileState.Retrying(state.channel, state.attempt, state.maxAttempts)
-        is LiveState.Error -> MultiViewTileState.Failed(state.channel, state.kind)
+        is LiveState.Error ->
+            if (state.kind == LiveErrorKind.ChannelHidden) {
+                MultiViewTileState.Idle
+            } else {
+                MultiViewTileState.Failed(state.channel, state.kind)
+            }
     }
 
 /**
@@ -93,6 +99,7 @@ class MultiViewPlayerPool(
     private val engineFactory: () -> LivePlayerEngine,
     private val controllerFactory: (LivePlayerEngine) -> LivePlayerController,
     private val scope: CoroutineScope,
+    private val hiddenGate: HiddenChannelGate? = null,
 ) {
     init {
         require(maxTiles >= 1) { "a multi-view pool needs at least one tile, got $maxTiles" }
@@ -130,8 +137,33 @@ class MultiViewPlayerPool(
         // controller does: a screen tearing down must not crash on a race.
         if (closed) return
         val tile = tiles[index]
+        val gate = hiddenGate
+        if (gate == null) {
+            startAndTuneTile(tile, channel)
+            return
+        }
+        tile.cancelPendingGate()
+        tile.gateJob =
+            scope.launch {
+                val allowed = gate.allows(channel)
+                if (closed) return@launch
+                if (!allowed) {
+                    if (!tile.retired) {
+                        tile.controller?.stop()
+                        tile.state.value = MultiViewTileState.Idle
+                    }
+                    return@launch
+                }
+                startAndTuneTile(tile, channel)
+            }
+    }
+
+    private fun startAndTuneTile(
+        tile: Tile,
+        channel: LiveChannel,
+    ) {
         if (tile.retired) tile.start()
-        LivePerf.mark("multiview_tile_tune slot=$index", channel.id)
+        LivePerf.mark("multiview_tile_tune slot=${tile.index}", channel.id)
         tile.controller?.tune(channel)
     }
 
@@ -233,6 +265,13 @@ class MultiViewPlayerPool(
 
         private var mirror: Job? = null
 
+        var gateJob: Job? = null
+
+        fun cancelPendingGate() {
+            gateJob?.cancel()
+            gateJob = null
+        }
+
         /**
          * True once the tile gave its player up — removed, released, handed back through
          * [leave], or out of decoders. A retired tile has no player and accepts a [start].
@@ -276,6 +315,7 @@ class MultiViewPlayerPool(
 
         /** Releases the player and leaves the slot empty. */
         fun retire() {
+            cancelPendingGate()
             retired = true
             detachPlayer()?.release()
             state.value = MultiViewTileState.Idle
@@ -297,6 +337,7 @@ class MultiViewPlayerPool(
 
         /** Stops mirroring: the caller owns the controller from here. */
         fun handOff() {
+            cancelPendingGate()
             mirror?.cancel()
             mirror = null
         }

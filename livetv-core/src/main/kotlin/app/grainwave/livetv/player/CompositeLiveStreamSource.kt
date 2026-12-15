@@ -79,7 +79,7 @@ class RoomLocalStreamLookup(
                 "SELECT sourceId, kind, label, playlistUrl, epgUrl, credentialRef, enabled, " +
                     "headersJson, hideAdultGroups, adultKeywordsJson, tlsPinSha256, " +
                     "selectedGroupsJson, lastRefreshMs, lastRefreshError, epgMatchedCount, " +
-                    "channelCount, createdAtMs FROM livetv_sources WHERE sourceId = ?"
+                    "channelCount, createdAtMs, epgOffsetMinutes FROM livetv_sources WHERE sourceId = ?"
             database.openHelper.readableDatabase.query(sql, arrayOf<Any?>(sourceId)).use { cursor ->
                 if (!cursor.moveToFirst()) {
                     null
@@ -109,6 +109,7 @@ class RoomLocalStreamLookup(
                             epgMatchedCount = cursor.getInt(14),
                             channelCount = cursor.getInt(15),
                             createdAtMs = cursor.getLong(16),
+                            epgOffsetMinutes = cursor.getInt(17),
                         )
                     }
                 }

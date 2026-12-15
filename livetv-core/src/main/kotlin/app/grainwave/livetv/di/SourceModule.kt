@@ -6,6 +6,7 @@ import androidx.work.WorkManager
 import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.data.LocalChannelIdAllocator
 import app.grainwave.livetv.data.LocalIdTransactionRunner
+import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.player.LocalStreamLookup
 import app.grainwave.livetv.player.RoomLocalStreamLookup
 import app.grainwave.livetv.security.CredentialVault
@@ -124,9 +125,10 @@ val sourceModule: Module = module {
     single<LiveSourceSnapshotReader> { RoomLiveSourceSnapshotReader(get()) }
 
     single {
-        // The vault is resolved lazily (first orphan delete), never at definition
-        // time: with no orphans the keyset is not loaded at all.
+        // The vault is resolved lazily (first orphan delete or legacy PIN migration), never at
+        // definition time: with no orphans or legacy PINs the keyset is not loaded at all.
         val credentialVault: CredentialVault by lazy { get<CredentialVault>() }
+        val appPin: LiveTvPin? by lazy { getOrNull<LiveTvPin>() }
         val credentialsDir = File(androidContext().filesDir, KeystoreTinkCredentialVault.CREDENTIALS_DIR)
         SourceStartupReconciler(
             liveSources = get(),
@@ -139,6 +141,8 @@ val sourceModule: Module = module {
                 }
             },
             deleteCredentialRef = { ref -> credentialVault.delete(ref) },
+            readCredentialRef = { ref -> credentialVault.get(ref) },
+            appPinProvider = { appPin },
         )
     }
 

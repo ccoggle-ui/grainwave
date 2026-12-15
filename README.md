@@ -17,7 +17,7 @@ Live TV appears as a tab once the app finds a gateway your account can use. The 
 - **Sports.** A sports hub, game detail screens, and a multi-day calendar work on both TV and phone.
 - **Reminders and team follows.** You can set programme reminders and follow teams. TV shows a "starting now" banner.
 - **DVR recordings.** You can schedule a recording from the guide or from a programme, then watch the scheduled, in-progress and completed recordings. Playback can seek. Each user sees only their own recordings.
-- **Multi-view on TV.** You can watch 2 to 4 channels at once. The number depends on the device's hardware decoders and your stream limit.
+- **Multi-view on TV (Pro in the Play build).** You can watch 2 to 4 channels at once. The number depends on the device's hardware decoders and your stream limit.
 - **Picture-in-picture on phone.** The live player can shrink into a picture-in-picture window.
 - **Synced favorites and order.** Favorites, channel order, follows and reminders sync through the gateway, so they match across phone and TV.
 - **Per-user access.** Each Silo user gets their own Dispatcharr user, stream limit and API key, managed from the gateway's admin page.
@@ -59,16 +59,22 @@ Obtainium may ask which APK to use. Choose the phone build.
 You need JDK 21 and the Android SDK. Each command runs from the repo root:
 
 ```sh
-./gradlew :androidApp:assembleDebug      # phone APK
-./gradlew :androidTvApp:assembleDebug    # TV APK
-./gradlew :androidApp:installDebug       # install phone build on a connected device
-./gradlew :androidTvApp:installDebug     # install TV build on a connected device
-./gradlew test                           # unit tests
+./gradlew :androidApp:assemblePlayDebug      # phone APK (Play flavor)
+./gradlew :androidApp:assembleFossDebug      # phone APK (GitHub/sideload flavor)
+./gradlew :androidTvApp:assemblePlayDebug    # TV APK (Play flavor)
+./gradlew :androidTvApp:assembleFossDebug    # TV APK (GitHub/sideload flavor)
+./gradlew :androidApp:installPlayDebug       # install Play phone build on a connected device
+./gradlew :androidTvApp:installPlayDebug     # install Play TV build on a connected device
+./gradlew test                               # unit tests
 ```
+
+Run heavy Gradle builds through `remote-pytest route -- ./gradlew ...` from the repo root; it picks the build host. See [AGENTS.md](AGENTS.md).
 
 ## Privacy
 
-Grainwave connects only to Silo servers you choose. It is free, with no in-app purchases and no ads, and no developer-operated analytics or crash reporting. The full policy is in [PRIVACY.md](PRIVACY.md), published at <https://github.com/ccoggle-ui/grainwave/blob/main/PRIVACY.md>.
+Grainwave connects only to Silo servers you choose. It has no ads and no developer-operated analytics or crash reporting. The free tier keeps everything the app ships today except multi-view, which is part of the optional paid tier, Grainwave Pro. Pro is a yearly subscription with a 7-day free trial (`pro_yearly`) or a lifetime one-time purchase (`pro_lifetime`); either one unlocks Pro on phone and TV for the same Google account, because phone and TV share one Play listing. Prices are set in Play Console.
+
+The GitHub (`foss`) build is different: everything is unlocked, there is no billing library, and the app shows a "Support development" link instead. All of the code, including Pro, is AGPL-3.0-or-later in this public repository, with no obfuscation, no accounts, and no entitlement server, so anyone can rebuild it without the paywall. In the Play build, Google Play Billing handles payment and purchase records under Google's policies; the app stores a local cached Pro state and sends no purchase data to the developer. The full policy is in [PRIVACY.md](PRIVACY.md), published at <https://github.com/ccoggle-ui/grainwave/blob/main/PRIVACY.md>.
 
 ## Docs
 

@@ -72,6 +72,10 @@ class ProgrammeSwapper(
             // categoryText is pipe-joined; strip '|' from items so the join stays unambiguous.
             categoryText = category.joinToString("|") { it.replace("|", "") },
             iconUrl = iconUrl,
+            isLive = isLive,
+            isNew = isNew,
+            isPremiere = isPremiere,
+            isRepeat = isRepeat,
         )
 
     private companion object {

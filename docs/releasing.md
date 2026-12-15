@@ -9,13 +9,32 @@ by manifest feature filtering). The Gradle `namespace` values and the Kotlin
 package root stay `org.siloserver.silo`. A Grainwave install does not upgrade
 the stock Silo app in place; the two packages install side by side.
 
+## Build flavors
+
+Both apps have two `store` flavors, `play` and `foss`. They do not change the
+published asset names below.
+
+- **`play`** — Google Play. Play bundles are `bundlePlayRelease` (for example
+  `./gradlew :androidApp:bundlePlayRelease`). This flavor carries Google Play
+  Billing and checks Grainwave Pro entitlement client-side from the Google
+  account's purchases. The phone bundle is
+  `androidApp/build/outputs/bundle/playRelease/androidApp-play-release.aab`.
+- **`foss`** — GitHub and sideload. GitHub APKs are `assembleFossRelease`
+  (for example `./gradlew :androidApp:assembleFossRelease`). Everything is
+  unlocked, there is no billing library, and the build shows the "Support
+  development" link instead. The phone APK is
+  `androidApp/build/outputs/apk/foss/release/androidApp-foss-universal-release.apk`.
+
+Run heavy release builds via `remote-pytest route -- ./gradlew ...` from the
+repo root; it picks the build host. See `AGENTS.md`.
+
 ## Tester build
 
 Actions → **Release** → Run workflow, leaving `bump` on `build`.
 
-The run tags the commit `v1.0.0-beta.23`, uploads both apps to the selected
-Google Play track (`alpha` by default) as `1.0.0 (23)`, and publishes one APK
-per app on a GitHub prerelease (`grainwave-1.0.0-23.apk`,
+The run tags the commit `v1.0.0-beta.23`, uploads both `play` bundles to the
+selected Google Play track (`alpha` by default) as `1.0.0 (23)`, and publishes
+one `foss` APK per app on a GitHub prerelease (`grainwave-1.0.0-23.apk`,
 `grainwave-tv-1.0.0-23.apk`). Its
 notes list the pull requests merged since the previous build, grouped by label.
 
@@ -77,8 +96,8 @@ Keep an offline, encrypted backup of the release keystore.
    `v1.0.0-beta.23`, and leave `from_track` on `alpha` (Closed Testing, the
    default; `beta` and `internal` are also supported). Play's selected track
    only holds the newest one. Nothing is rebuilt: Play gets a production
-   draft of that exact build, and GitHub gets a draft release `v1.0.0` with
-   its APKs.
+   draft of that exact `play` build, and GitHub gets a draft release
+   `v1.0.0` with its `foss` APKs.
 2. In Play Console → Production, review the draft release and send it for
    review.
 3. On GitHub → Releases, edit the `v1.0.0` draft notes.

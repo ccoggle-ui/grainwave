@@ -106,6 +106,10 @@ data class GuideProgrammeDto(
     val desc: String? = null,
     val category: List<String> = emptyList(),
     val isLive: Boolean = false,
+    val isNew: Boolean = false,
+    val isPremiere: Boolean = false,
+    val isRepeat: Boolean = false,
+    val imageUrl: String? = null,
 )
 
 /** Windowed EPG response from `GET /livetv/api/v1/guide`. */

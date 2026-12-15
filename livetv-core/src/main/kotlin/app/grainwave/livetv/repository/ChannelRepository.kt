@@ -182,7 +182,7 @@ class ChannelRepository(
      * The channels of [groupId] as of the most recent state emitted by [state], or an empty list
      * before the first emission.
      */
-    fun channelsForGroup(groupId: String): List<LiveChannelEntity> = latest.value.channelsForGroup(groupId)
+    override fun channelsForGroup(groupId: String): List<LiveChannelEntity> = latest.value.channelsForGroup(groupId)
 
     /**
      * Replaces the caller's favorites with [channelIds] and mirrors them locally.
@@ -209,7 +209,7 @@ class ChannelRepository(
      * Returns false when the gateway rejected the write. A stale `If-Match` gets one
      * unconditional retry.
      */
-    suspend fun setChannelOrder(channelIds: List<String>): Boolean {
+    override suspend fun setChannelOrder(channelIds: List<String>): Boolean {
         val scope = currentScope()
         val meta = withContext(ioDispatcher) { dao.getMeta(scope) }
         val normalized = channelIds.map(::normalizeChannelId).distinct()
@@ -359,7 +359,7 @@ class ChannelRepository(
      * account, or the server URL when no account signal is available yet. Opaque on purpose — it
      * is only ever compared, never parsed.
      */
-    private suspend fun currentScope(): String =
+    internal suspend fun currentScope(): String =
         sessionProvider.sessionSignals.first()?.takeIf { it.isNotBlank() }
             ?: sessionProvider.currentServerUrl()?.let { "$NO_SESSION_PREFIX$it" }
             ?: NO_SESSION_SCOPE

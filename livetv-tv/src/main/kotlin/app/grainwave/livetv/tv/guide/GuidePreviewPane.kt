@@ -51,6 +51,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.guide.custom.HighlightRule
+import app.grainwave.livetv.guide.guideGenreOf
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.ui.LiveTvColors
@@ -66,6 +68,7 @@ private val PREVIEW_HEIGHT = 76.dp
 private val FALLBACK_LOGO_SIZE = 44.dp
 private val LOW_MEMORY_LOGO_SIZE = 28.dp
 private val LINE_GAP = 1.dp
+private val PREVIEW_PROGRESS_PADDING_V = 2.dp
 
 /**
  * The focused programme's details beside a small live preview of its channel.
@@ -88,7 +91,11 @@ fun GuidePreviewPane(
     onPreviewRequested: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
     onPreviewReleased: () -> Unit,
     modifier: Modifier = Modifier,
+    hasReminder: Boolean = false,
+    hasRecording: Boolean = false,
     deviceMemory: DeviceMemory = rememberDeviceMemory(),
+    guideLook: ResolvedGuideLook = ResolvedGuideLook.Default,
+    highlightRule: HighlightRule? = null,
 ) {
     val context = LocalContext.current
     val timeFormat = remember(context) { DateFormat.getTimeFormat(context) }
@@ -144,6 +151,15 @@ fun GuidePreviewPane(
     }.orEmpty()
     val startMs = programme?.let { parseGuideInstantMs(it.start) }
     val endMs = programme?.let { parseGuideInstantMs(it.end) }
+    val airingProgress = if (startMs != null && endMs != null) {
+        guideElapsedFraction(startMs, endMs, nowUtcMs)
+    } else {
+        null
+    }
+    val showLive = airing && (programme?.isLive == true)
+    val showPremiere = programme?.isPremiere == true
+    val showNew = programme?.isNew == true
+    val showRepeat = programme?.isRepeat == true && !showNew
     val timeText = if (startMs != null && endMs != null) {
         stringResource(
             R.string.livetv_guide_time_range,
@@ -153,6 +169,8 @@ fun GuidePreviewPane(
     } else {
         ""
     }
+    val genre = remember(programme) { programme?.let(::guideGenreOf) }
+    val genreLabel = genre?.let { stringResource(guideGenreLabelRes(it)) }
 
     val titleStyle = MaterialTheme.typography.headlineSmall.copy(
         fontSize = 20.sp,
@@ -188,7 +206,12 @@ fun GuidePreviewPane(
         }
     }
 
-    val remainingForSynopsis = PREVIEW_HEIGHT - titleLineDp - supportingLineDp - (LINE_GAP * 2)
+    val progressReserve = if (airingProgress != null) {
+        GUIDE_PROGRESS_BAR_HEIGHT + PREVIEW_PROGRESS_PADDING_V * 2 + LINE_GAP
+    } else {
+        0.dp
+    }
+    val remainingForSynopsis = PREVIEW_HEIGHT - titleLineDp - supportingLineDp - (LINE_GAP * 2) - progressReserve
     val synopsisMaxLines = if (density.fontScale > 1.05f) {
         // At larger font scales, let the strip grow to fit text before dropping context.
         1
@@ -199,16 +222,18 @@ fun GuidePreviewPane(
     }
 
     val isVideoActive = previewEnabled && player != null
+    val theme = guideLook.theme
     val slotBackground = when {
         isVideoActive -> Color.Black
         channel == null -> Color.Transparent
-        else -> LiveTvColors.RowRest
+        else -> theme.channelLogoFill
     }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = PREVIEW_HEIGHT),
+            .heightIn(min = PREVIEW_HEIGHT)
+            .background(theme.previewBackground),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -220,7 +245,7 @@ fun GuidePreviewPane(
                 .background(slotBackground)
                 .then(
                     if (!isVideoActive && channel != null) {
-                        Modifier.border(1.dp, LiveTvColors.RowBorder, LiveTvShapes.CellShape)
+                        Modifier.border(1.dp, theme.channelLogoBorder, LiveTvShapes.CellShape)
                     } else {
                         Modifier
                     },
@@ -297,7 +322,7 @@ fun GuidePreviewPane(
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (channelLabel.isNotEmpty()) {
@@ -319,6 +344,50 @@ fun GuidePreviewPane(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (showLive) GuideBadgePill(GuideBadgeKind.LIVE, compact = false)
+                if (showPremiere) GuideBadgePill(GuideBadgeKind.PREMIERE, compact = false)
+                if (showNew) GuideBadgePill(GuideBadgeKind.NEW, compact = false)
+                if (showRepeat) GuideBadgePill(GuideBadgeKind.REPEAT, compact = false)
+                if (hasReminder) GuideReminderMarker()
+                if (hasRecording) GuideRecordingMarker()
+                if (highlightRule != null) {
+                    val anyTeamLabel = stringResource(R.string.livetv_guide_look_highlights_followed_team_badge)
+                    val highlightLabel = highlightRuleDisplayLabel(highlightRule, anyTeamLabel)
+                    if (highlightLabel.isNotBlank()) {
+                        GuideHighlightBadgePill(
+                            label = highlightLabel,
+                            accentColor = guideLook.highlightColorFor(highlightRule),
+                        )
+                    }
+                }
+                if (genre != null && genreLabel != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(LiveTvShapes.RowShape)
+                            .background(guideLook.genreFill(genre))
+                            .border(1.dp, guideLook.genreBorder(genre, airing = false), LiveTvShapes.RowShape)
+                            .padding(horizontal = 7.dp, vertical = 1.dp),
+                    ) {
+                        Text(
+                            text = genreLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 12.sp,
+                                lineHeight = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = LiveTvColors.Paper,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            if (airingProgress != null) {
+                GuideProgressBar(
+                    progress = airingProgress,
+                    fillColor = theme.progressFillColor,
+                    modifier = Modifier.padding(vertical = PREVIEW_PROGRESS_PADDING_V),
+                )
             }
             Text(
                 text = description,

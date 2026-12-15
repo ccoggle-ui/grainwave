@@ -76,13 +76,14 @@
     </plurals>
     <string name="livetv_source_groups_error_none">Select at least one group to import.</string>
 
-    <!-- Step 5: Adult PIN -->
+    <!-- Step 5: Adult filter & Live TV PIN -->
     <string name="livetv_source_adult_title">Adult content filter</string>
     <string name="livetv_source_adult_toggle">Hide adult groups</string>
-    <string name="livetv_source_adult_desc">Groups matching adult keywords are hidden from the guide. Set a 4-digit PIN to protect unhiding them later.</string>
-    <string name="livetv_source_adult_pin_hint">4-digit PIN</string>
-    <string name="livetv_source_adult_pin_confirm_hint">Confirm 4-digit PIN</string>
-    <string name="livetv_source_adult_pin_error_format">Enter a 4-digit numeric PIN.</string>
+    <string name="livetv_source_adult_desc">Groups matching adult keywords are hidden from the guide. Set a 4–8 digit Live TV PIN to protect unhiding them later.</string>
+    <string name="livetv_source_adult_desc_pin_set">Groups matching adult keywords are hidden from the guide. Your Live TV PIN protects unhiding them later.</string>
+    <string name="livetv_source_adult_pin_hint">Live TV PIN (4–8 digits)</string>
+    <string name="livetv_source_adult_pin_confirm_hint">Confirm Live TV PIN</string>
+    <string name="livetv_source_adult_pin_error_format">Enter a 4–8 digit numeric PIN.</string>
     <string name="livetv_source_adult_pin_error_mismatch">PINs do not match.</string>
     <string name="livetv_source_import_action">Import source</string>
 

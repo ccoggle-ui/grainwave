@@ -2,7 +2,7 @@
 package app.grainwave.livetv.zap
 
 import app.grainwave.livetv.data.LiveChannelEntity
-import app.grainwave.livetv.repository.ChannelRepository
+import app.grainwave.livetv.guide.GuideChannelSource
 
 /** The way a channel up/down press moves through the group. */
 enum class ZapDirection {
@@ -51,13 +51,13 @@ fun interface ZapChannelSource {
 }
 
 /**
- * [ZapChannelSource] over [ChannelRepository], for the group the caller is currently watching.
+ * [ZapChannelSource] over a [GuideChannelSource], for the group the caller is currently watching.
  *
  * [groupId] is a supplier so switching the guide rail's group needs no new navigator; it is called
- * on every step and returns one of `ChannelGroupIds` or a gateway group id.
+ * on every step and returns one of `ChannelGroupIds` or a source group id.
  */
 class RepositoryZapChannelSource(
-    private val repository: ChannelRepository,
+    private val repository: GuideChannelSource,
     private val groupId: () -> String,
 ) : ZapChannelSource {
     override fun channels(): List<LiveChannelEntity> = repository.channelsForGroup(groupId())

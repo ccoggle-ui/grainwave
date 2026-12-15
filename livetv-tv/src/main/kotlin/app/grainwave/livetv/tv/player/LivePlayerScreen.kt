@@ -6,6 +6,7 @@ package app.grainwave.livetv.tv.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -28,7 +29,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import app.grainwave.livetv.player.LiveAspectMode
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveState
 import app.grainwave.livetv.zap.ZapDirection
@@ -68,6 +71,7 @@ fun LivePlayerScreen(
     onLastChannel: () -> Unit,
     onOpenMiniGuide: () -> Unit,
     onBack: () -> Unit,
+    aspectMode: LiveAspectMode = LiveAspectMode.DEFAULT,
     modifier: Modifier = Modifier,
 ) {
     val state by session.state.collectAsState()
@@ -146,11 +150,38 @@ fun LivePlayerScreen(
                 .focusable()
                 .then(keyModifier),
     ) {
-        AndroidView(
-            factory = { context -> PlayerView(context).apply { useController = false } },
-            update = { playerView -> playerView.player = session.player },
+        val videoContainerModifier = when (aspectMode) {
+            LiveAspectMode.RATIO_16_9 -> Modifier.aspectRatio(16f / 9f)
+            LiveAspectMode.RATIO_4_3 -> Modifier.aspectRatio(4f / 3f)
+            LiveAspectMode.FIT, LiveAspectMode.FILL, LiveAspectMode.STRETCH -> Modifier.fillMaxSize()
+        }
+        Box(
             modifier = Modifier.fillMaxSize(),
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(modifier = videoContainerModifier) {
+                AndroidView(
+                    factory = { context ->
+                        PlayerView(context).apply {
+                            useController = false
+                            resizeMode = aspectMode.toMedia3ResizeMode()
+                            subtitleView?.apply {
+                                setUserDefaultStyle()
+                                setUserDefaultTextSize()
+                            }
+                        }
+                    },
+                    update = { playerView ->
+                        playerView.player = session.player
+                        val targetResizeMode = aspectMode.toMedia3ResizeMode()
+                        if (playerView.resizeMode != targetResizeMode) {
+                            playerView.resizeMode = targetResizeMode
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
         bannerChannel?.let { channel ->
             LiveChannelBanner(
                 content = bannerContentFor(channel),
@@ -179,3 +210,11 @@ private fun LiveState.liveChannel(): LiveChannel? =
         is LiveState.Retrying -> channel
         is LiveState.Error -> channel
     }
+
+private fun LiveAspectMode.toMedia3ResizeMode(): Int = when (this) {
+    LiveAspectMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+    LiveAspectMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+    LiveAspectMode.STRETCH,
+    LiveAspectMode.RATIO_16_9,
+    LiveAspectMode.RATIO_4_3 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+}

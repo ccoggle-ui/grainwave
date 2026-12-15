@@ -89,6 +89,9 @@ dependencies {
     // The debug tuning surface renders LivePlayerController's player in a PlayerView.
     implementation(libs.media3.ui)
     implementation(libs.media3.common)
+    // Frame-rate matching reads decoded frame timestamps through ExoPlayer's
+    // VideoFrameMetadataListener; livetv-core already ships this artifact.
+    implementation(libs.media3.exoplayer)
 
     // Channel logos and programme artwork. The app installs the singleton
     // ImageLoader, so only the composables are needed here.

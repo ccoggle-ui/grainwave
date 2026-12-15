@@ -47,6 +47,9 @@ sealed interface LivePlayerOverlay {
         val channel: LiveChannel?,
         val retryable: Boolean,
     ) : LivePlayerOverlay
+
+    /** The target channel (or its group) is hidden; no retry is offered. */
+    data object ChannelHidden : LivePlayerOverlay
 }
 
 /** Maps a controller state to the overlay a viewer should see. Pure, so the mapping is tested on the JVM. */
@@ -64,6 +67,7 @@ fun livePlayerOverlay(state: LiveState): LivePlayerOverlay =
                         ?: LivePlayerOverlay.Failed(channel = null, retryable = true)
 
                 LiveErrorKind.NotEnabled -> LivePlayerOverlay.Failed(state.channel, retryable = false)
+                LiveErrorKind.ChannelHidden -> LivePlayerOverlay.ChannelHidden
                 LiveErrorKind.StreamUnauthorized -> LivePlayerOverlay.Failed(state.channel, retryable = true)
                 is LiveErrorKind.Unexpected -> LivePlayerOverlay.Failed(state.channel, retryable = true)
             }

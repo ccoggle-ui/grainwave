@@ -3,6 +3,7 @@ package app.grainwave.livetv.repository
 
 import app.grainwave.livetv.data.LiveCacheDao
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.data.LiveChannelOrderEntity
 import app.grainwave.livetv.data.LiveFavoriteEntity
 import app.grainwave.livetv.data.LiveGroupEntity
 import app.grainwave.livetv.data.LiveSourceEntity
@@ -109,6 +110,10 @@ class LocalChannelRepository(
     private val fullCatalogGate = CompletableDeferred<Unit>()
 
     private val fullCatalogMarked = AtomicBoolean(false)
+    private val latest = MutableStateFlow(ChannelsState(capabilities = SourceCapabilities.LOCAL))
+
+    @Volatile
+    private var hasFullState: Boolean = false
 
     /**
      * The bounded first page's expensive reads, queried eagerly at construction on
@@ -155,6 +160,9 @@ class LocalChannelRepository(
     override val state: Flow<ChannelsState> =
         flow {
             val firstPage = buildFirstPaintState()
+            if (!hasFullState) {
+                latest.value = firstPage
+            }
             emit(firstPage)
             LivePerf.mark("guide_first_state_delivered")
             fullCatalogGate.await()
@@ -167,16 +175,32 @@ class LocalChannelRepository(
         fullCatalogGate.complete(Unit)
     }
 
+    /**
+     * The channels of [groupId] as of the most recent state emitted by [state], or an empty list
+     * before the first emission. Reads the in-memory snapshot and never blocks on Room.
+     */
+    override fun channelsForGroup(groupId: String): List<LiveChannelEntity> =
+        latest.value.channelsForGroup(groupId)
+
     /** The full catalog, rebuilt and re-emitted on every Room change for this source. */
     private val fullState: Flow<ChannelsState> =
         combine(
             dao.observeGroups(cacheScope),
             dao.observeChannels(cacheScope),
             dao.observeFavorites(cacheScope),
+            dao.observeChannelOrder(cacheScope),
             status,
-        ) { groups, channels, favorites, refreshStatus ->
-            buildState(groups = groups, channels = channels, favorites = favorites, refreshStatus = refreshStatus)
+        ) { groups, channels, favorites, channelOrder, refreshStatus ->
+            buildState(
+                groups = groups,
+                channels = channels,
+                favorites = favorites,
+                channelOrder = channelOrder,
+                refreshStatus = refreshStatus,
+            )
         }.onEach { state ->
+            hasFullState = true
+            latest.value = state
             if (fullCatalogMarked.compareAndSet(false, true)) {
                 LivePerf.mark("guide_full_done rows=${state.channels.size}")
             }
@@ -192,6 +216,27 @@ class LocalChannelRepository(
                     favorites =
                         normalized.mapIndexed { index, id ->
                             LiveFavoriteEntity(scope = cacheScope, channelId = id, position = index)
+                        },
+                )
+            }
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            false
+        }
+    }
+
+    /** Replaces this source's custom channel order locally; never touches any other scope or the gateway. */
+    override suspend fun setChannelOrder(channelIds: List<String>): Boolean {
+        val normalized = channelIds.map { ChannelRepository.normalizeChannelId(it) }.distinct()
+        return try {
+            withContext(ioDispatcher) {
+                dao.replaceChannelOrder(
+                    scope = cacheScope,
+                    order =
+                        normalized.mapIndexed { index, id ->
+                            LiveChannelOrderEntity(scope = cacheScope, channelId = id, position = index)
                         },
                 )
             }
@@ -277,7 +322,7 @@ class LocalChannelRepository(
         val groupsDeferred = async {
             dao.getGroups(cacheScope).also { LivePerf.mark("guide_first_page_groups groups=${it.size}") }
         }
-        val firstPageDeferred = async { dao.getFirstChannels(cacheScope, FIRST_PAINT_CHANNEL_LIMIT) }
+        val firstPageDeferred = async { loadFirstPageChannels() }
         val countsDeferred = async {
             val counts = dao.getGroupChannelCounts(cacheScope)
             val total = dao.getChannelCount(cacheScope)
@@ -293,6 +338,49 @@ class LocalChannelRepository(
             countsByGroupId = countsByGroupId,
             totalCount = totalCount,
         )
+    }
+
+    /**
+     * The first [FIRST_PAINT_CHANNEL_LIMIT] channels of [cacheScope] in display order: custom-ordered
+     * rows first by `position`, then remaining rows in [LOCAL_ORDER].
+     */
+    private suspend fun loadFirstPageChannels(): List<LiveChannelEntity> {
+        val channelOrder = dao.getChannelOrder(cacheScope)
+        if (channelOrder.isEmpty()) {
+            return dao.getFirstChannels(cacheScope, FIRST_PAINT_CHANNEL_LIMIT)
+        }
+        val orderedChannels = mutableListOf<LiveChannelEntity>()
+        val orderedIds = HashSet<String>()
+        var offset = 0
+        while (offset < channelOrder.size && orderedChannels.size < FIRST_PAINT_CHANNEL_LIMIT) {
+            val end = minOf(offset + FIRST_PAINT_CHANNEL_LIMIT, channelOrder.size)
+            val normalizedBatch =
+                channelOrder.subList(offset, end).map { ChannelRepository.normalizeChannelId(it.channelId) }
+            val byId =
+                dao.getChannelsByIds(
+                    scope = cacheScope,
+                    channelIds = normalizedBatch.distinct(),
+                ).associateBy { it.channelId }
+            for (channelId in normalizedBatch) {
+                val entity = byId[channelId] ?: continue
+                if (orderedIds.add(entity.channelId)) {
+                    orderedChannels.add(entity)
+                    if (orderedChannels.size >= FIRST_PAINT_CHANNEL_LIMIT) break
+                }
+            }
+            offset = end
+        }
+        if (orderedChannels.size >= FIRST_PAINT_CHANNEL_LIMIT) {
+            return orderedChannels
+        }
+        val fallbackRows = dao.getFirstChannels(cacheScope, FIRST_PAINT_CHANNEL_LIMIT + orderedChannels.size)
+        for (entity in fallbackRows) {
+            if (entity.channelId !in orderedIds) {
+                orderedChannels.add(entity)
+                if (orderedChannels.size >= FIRST_PAINT_CHANNEL_LIMIT) break
+            }
+        }
+        return orderedChannels
     }
 
     /** The favorites' channels, bounded by the favorites list itself. Callers run this on [ioDispatcher]. */
@@ -377,6 +465,7 @@ class LocalChannelRepository(
         groups: List<app.grainwave.livetv.data.LiveGroupEntity>,
         channels: List<LiveChannelEntity>,
         favorites: List<LiveFavoriteEntity>,
+        channelOrder: List<LiveChannelOrderEntity>,
         refreshStatus: RefreshStatus,
     ): ChannelsState {
         val favoriteChannels =
@@ -386,7 +475,9 @@ class LocalChannelRepository(
                 val byId = channels.associateBy { it.channelId }
                 favorites.mapNotNull { favorite -> byId[ChannelRepository.normalizeChannelId(favorite.channelId)] }
             }
-        val ordered = channels.sortedWith(LOCAL_ORDER)
+        val positions =
+            channelOrder.associate { ChannelRepository.normalizeChannelId(it.channelId) to it.position }
+        val ordered = orderChannels(channels = channels, positions = positions)
         // One grouping pass: filtering the whole catalog once per group is 40 scans of 20k rows.
         val channelsByGroupId = ordered.groupBy { it.groupId }
         val groupViews =
@@ -434,6 +525,20 @@ class LocalChannelRepository(
             capabilities = SourceCapabilities.LOCAL,
         )
     }
+
+    private fun orderChannels(
+        channels: List<LiveChannelEntity>,
+        positions: Map<String, Int>,
+    ): List<LiveChannelEntity> =
+        if (positions.isEmpty()) {
+            channels.sortedWith(LOCAL_ORDER)
+        } else {
+            channels.sortedWith(
+                compareBy(nullsLast<Int>()) { channel: LiveChannelEntity ->
+                    positions[ChannelRepository.normalizeChannelId(channel.channelId)]
+                }.then(LOCAL_ORDER),
+            )
+        }
 
     companion object {
         private const val ALL_NAME: String = "All"
@@ -486,6 +591,7 @@ internal fun LiveSourceEntity.toSourceConfigOrNull(): SourceConfig? {
         epgMatchedCount = epgMatchedCount,
         channelCount = channelCount,
         createdAtMs = createdAtMs,
+        epgOffsetMinutes = epgOffsetMinutes,
     )
 }
 

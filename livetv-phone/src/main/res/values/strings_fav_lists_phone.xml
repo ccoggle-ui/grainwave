@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <!-- Phone multiple favorites lists and custom channel groups (Pro). -->
+    <string name="livetv_fav_lists_action_add_to_list">Add to list…</string>
+    <string name="livetv_fav_lists_picker_title">Add to list</string>
+    <string name="livetv_fav_lists_picker_empty">No extra lists or custom groups yet.</string>
+    <string name="livetv_fav_lists_picker_new_list">New list…</string>
+    <string name="livetv_fav_lists_picker_new_group">New group…</string>
+    <string name="livetv_fav_lists_picker_done">Done</string>
+
+    <string name="livetv_fav_lists_settings_row">Lists and groups</string>
+    <string name="livetv_fav_lists_settings_row_desc">Organize channels into extra favorites lists and custom groups.</string>
+    <plurals name="livetv_fav_lists_settings_count">
+        <item quantity="one">%1$d list</item>
+        <item quantity="other">%1$d lists</item>
+    </plurals>
+
+    <string name="livetv_fav_lists_title">Lists and groups</string>
+    <string name="livetv_fav_lists_back">Back</string>
+    <string name="livetv_fav_lists_readonly_banner">Your lists are read-only without Pro. You can still watch from them.</string>
+    <string name="livetv_fav_lists_get_pro">Get Pro</string>
+
+    <string name="livetv_fav_lists_kind_favorites">Favorites list</string>
+    <string name="livetv_fav_lists_kind_group">Custom group</string>
+    <plurals name="livetv_fav_lists_channel_count">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
+    <string name="livetv_fav_lists_summary">%1$s · %2$s</string>
+
+    <string name="livetv_fav_lists_new_list">New list</string>
+    <string name="livetv_fav_lists_new_group">New group</string>
+    <string name="livetv_fav_lists_empty">No extra lists or custom groups yet. Create one here or from a channel\'s actions menu.</string>
+
+    <string name="livetv_fav_lists_action_rename">Rename</string>
+    <string name="livetv_fav_lists_action_delete">Delete</string>
+    <string name="livetv_fav_lists_move_up_cd">Move %1$s up</string>
+    <string name="livetv_fav_lists_move_down_cd">Move %1$s down</string>
+    <string name="livetv_fav_lists_remove_channel_cd">Remove %1$s</string>
+
+    <string name="livetv_fav_lists_create_list_title">New favorites list</string>
+    <string name="livetv_fav_lists_create_group_title">New custom group</string>
+    <string name="livetv_fav_lists_rename_list_title">Rename favorites list</string>
+    <string name="livetv_fav_lists_rename_group_title">Rename custom group</string>
+    <string name="livetv_fav_lists_name_hint">Name</string>
+    <string name="livetv_fav_lists_name_error_blank">Enter a name.</string>
+    <string name="livetv_fav_lists_create_confirm">Create</string>
+    <string name="livetv_fav_lists_save_confirm">Save</string>
+    <string name="livetv_fav_lists_cancel">Cancel</string>
+
+    <string name="livetv_fav_lists_delete_title">Delete \"%1$s\"?</string>
+    <string name="livetv_fav_lists_delete_body">This removes the list and its channel memberships from this device. Your channels are not deleted.</string>
+    <string name="livetv_fav_lists_delete_confirm">Delete</string>
+
+    <string name="livetv_fav_lists_detail_empty">No channels in this list yet. Long-press a channel in the guide to add it.</string>
+</resources>

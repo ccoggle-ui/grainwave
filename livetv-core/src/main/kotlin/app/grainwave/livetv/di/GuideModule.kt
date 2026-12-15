@@ -12,6 +12,8 @@ import app.grainwave.livetv.guide.GuideWindowFetcher
 import app.grainwave.livetv.guide.GuideWindowLoader
 import app.grainwave.livetv.guide.LocalGuideLoader
 import app.grainwave.livetv.guide.LocalGuideWindowFetcher
+import app.grainwave.livetv.guide.custom.GuideCustomizationResolver
+import app.grainwave.livetv.guide.epgOffsetMinutesFrom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,6 +48,7 @@ val guideModule: Module =
             LocalGuideLoader(
                 localIdDao = get<LiveTvDatabase>().localChannelIdDao(),
                 programmeDao = get<LiveTvDatabase>().programmeDao(),
+                offsetMinutesProvider = epgOffsetMinutesFrom(get<LiveTvDatabase>().liveCacheDao()),
             )
         }
 
@@ -72,6 +75,8 @@ val guideModule: Module =
                     ),
             )
         }
+
+        single { GuideCustomizationResolver(preferences = get(), entitlements = get()) }
     }
 
 /** [GuideWindowFetcher] over [LiveTvApi.guide], the only gateway call the guide cache makes. */

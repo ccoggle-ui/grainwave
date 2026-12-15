@@ -490,6 +490,40 @@ class ConfigTransferValidatorTest {
     }
 
     @Test
+    fun `rejects loopback and link-local playlist and epg URLs but allows LAN`() {
+        val loopbackPlaylist = ConfigTransferValidator.validate(
+            validPayload(
+                m3uSources = listOf(
+                    TransferredM3uSource(label = "P", playlistUrl = "http://127.0.0.1/list.m3u"),
+                ),
+            ),
+        )
+        assertTrue(loopbackPlaylist.errors.any { it.contains("playlistUrl") && it.contains("loopback") })
+
+        val linkLocalEpg = ConfigTransferValidator.validate(
+            validPayload(
+                m3uSources = listOf(
+                    TransferredM3uSource(
+                        label = "P",
+                        playlistUrl = "https://provider.example.com/list.m3u8",
+                        epgUrl = "http://169.254.1.1/epg.xml",
+                    ),
+                ),
+            ),
+        )
+        assertTrue(linkLocalEpg.errors.any { it.contains("epgUrl") && it.contains("loopback") })
+
+        val lanPlaylist = ConfigTransferValidator.validate(
+            validPayload(
+                m3uSources = listOf(
+                    TransferredM3uSource(label = "P", playlistUrl = "http://192.168.1.10/list.m3u"),
+                ),
+            ),
+        )
+        assertTrue(lanPlaylist.isValid)
+    }
+
+    @Test
     fun `normalizeUrl unifies default ports and trailing slashes for duplicate detection`() {
         assertEquals(
             ConfigTransferValidator.normalizeUrl("https://EXAMPLE.com:443/list.m3u8?token=abc"),

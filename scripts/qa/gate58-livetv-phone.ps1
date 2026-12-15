@@ -107,6 +107,37 @@ function Find-Node($Xml, [string]$Pattern) {
     }
     return $null
 }
+# Airing cells carry no visible text marker (LIVE shows only on programmes flagged live), so a
+# cell is airing when its "h:mm – h:mm AM/PM" range covers the emulator's local clock.
+$GuideTimeRangePattern = '(\d{1,2}):(\d{2})\s*(AM|PM)?\s*[–-]\s*(\d{1,2}):(\d{2})\s*(AM|PM)'
+function Get-DeviceNowMinutes([string]$Device = $Serial) {
+    if ($script:deviceNowDevice -eq $Device -and $script:deviceNowAt -and ((Get-Date) - $script:deviceNowAt).TotalSeconds -lt 30) { return $script:deviceNowMinutes }
+    try { $out = Adb 'shell date +%H:%M' $Device } catch { return $script:deviceNowMinutes }
+    if ($out -match '(\d{1,2}):(\d{2})') { $script:deviceNowMinutes = [int]$Matches[1] * 60 + [int]$Matches[2]; $script:deviceNowAt = Get-Date; $script:deviceNowDevice = $Device }
+    return $script:deviceNowMinutes
+}
+function Test-AiringText([string]$Text, [string]$Device = $Serial) {
+    if (-not $Text -or $Text -notmatch $GuideTimeRangePattern) { return $false }
+    $toMinutes = { param([int]$h, [int]$m, [string]$ampm) (($h % 12) + $(if ($ampm -eq 'PM') { 12 } else { 0 })) * 60 + $m }
+    $endAmPm = $Matches[6]
+    $startAmPm = if ($Matches[3]) { $Matches[3] } else { $endAmPm }
+    $start = & $toMinutes ([int]$Matches[1]) ([int]$Matches[2]) $startAmPm
+    $end = & $toMinutes ([int]$Matches[4]) ([int]$Matches[5]) $endAmPm
+    if (-not $Matches[3] -and $start -gt $end) { $start = & $toMinutes ([int]$Matches[1]) ([int]$Matches[2]) $(if ($endAmPm -eq 'PM') { 'AM' } else { 'PM' }) }
+    if ($end -le $start) { $end += 1440 }
+    $now = Get-DeviceNowMinutes $Device
+    if ($null -eq $now) { return $false }
+    if ($now -lt $start) { $now += 1440 }
+    return ($now -ge $start -and $now -lt $end)
+}
+function Test-AiringNode($Node, [string]$Device = $Serial) {
+    if (-not $Node -or $Node -isnot [System.Xml.XmlElement]) { return $false }
+    $texts = [System.Collections.Generic.List[string]]::new()
+    $texts.Add($Node.GetAttribute('text')); $texts.Add($Node.GetAttribute('content-desc'))
+    foreach ($d in $Node.SelectNodes('.//node')) { $texts.Add($d.GetAttribute('text')); $texts.Add($d.GetAttribute('content-desc')) }
+    foreach ($t in $texts) { if (Test-AiringText $t $Device) { return $true } }
+    return $false
+}
 function Wait-Node([string]$Pattern, [string]$Name, [int]$Seconds = $TimeoutSeconds) {
     $deadline = (Get-Date).AddSeconds($Seconds)
     $last = $null
@@ -402,7 +433,7 @@ try {
                 while ((Get-Date) -lt $deadline) {
                     $tv = Dump $tvDevice
                     $focused = if ($tv) { @($tv.SelectNodes('//node[@focused="true"]')) | Select-Object -Last 1 } else { $null }
-                    if ($focused -and (Find-Node $focused '^LIVE$')) { $cellFocused = $true; break }
+                    if ($focused -and (Test-AiringNode $focused $tvDevice)) { $cellFocused = $true; break }
                     if ($focused -and (Find-Node $focused '^(Search|Live TV settings)$')) {
                         $null = Adb 'shell input keyevent KEYCODE_DPAD_DOWN' $tvDevice
                     }
@@ -421,7 +452,7 @@ try {
                             $focused.GetAttribute('bounds') -match '^\[(\d+),\d+\]\[(\d+),\d+\]$' -and
                             $screenWidth -gt 0 -and [int]$Matches[2] -le ($screenWidth * 0.35) -and
                             (Find-Node $focused '^\d+$')) { $railFocused = $true; break }
-                        if ($focused -and (Find-Node $focused '^LIVE$')) { break }
+                        if ($focused -and (Test-AiringNode $focused $tvDevice)) { break }
                     }
                     if ($railFocused) { break }
                 }

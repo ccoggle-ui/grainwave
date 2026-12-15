@@ -33,6 +33,9 @@ android {
         minSdk = 28
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // GRAINWAVE-SEAM: :androidTvApp now has a `store` flavor dimension;
+        // profile its `play` variant.
+        missingDimensionStrategy("store", "play")
     }
 
     compileOptions {

@@ -21,8 +21,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +43,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -71,6 +77,10 @@ import kotlinx.coroutines.delay
 /** Test tags the Compose UI test uses to find nodes in [MiniGuideOverlay]. */
 object MiniGuideTestTags {
     const val ROOT: String = "mini_guide_root"
+    const val AUDIO_OPTIONS: String = "mini_guide_audio_options"
+    const val SUBTITLE_OPTIONS: String = "mini_guide_subtitle_options"
+    const val PICTURE_OPTIONS: String = "mini_guide_picture_options"
+    const val ADD_TO_LIST: String = "mini_guide_add_to_list"
     const val ADD_TO_MULTI_VIEW: String = "mini_guide_add_to_multi_view"
 
     fun row(channelId: String): String = "mini_guide_row_$channelId"
@@ -103,8 +113,19 @@ private val PANEL_WIDTH = 440.dp
 private val PANEL_PADDING = 20.dp
 private val ROW_SPACING = 6.dp
 private val NUMBER_WIDTH = 56.dp
+private val PROGRESS_BAR_SHAPE = RoundedCornerShape(2.dp)
 
 private fun systemClockMs(): Long = System.nanoTime() / 1_000_000L
+
+/** An extra action row shown at the bottom of [MiniGuideOverlay]. */
+data class MiniGuideAction(
+    val key: String,
+    val label: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit,
+    val enabled: Boolean = true,
+    val testTag: String? = null,
+)
 
 /**
  * In-player channel list for the current group, opened with OK on the player.
@@ -120,9 +141,15 @@ fun MiniGuideOverlay(
     onSelectGroup: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddToList: ((channelId: String) -> Unit)? = null,
     onAddToMultiView: ((channelId: String) -> Unit)? = null,
+    onOpenAudio: (() -> Unit)? = null,
+    onOpenSubtitles: (() -> Unit)? = null,
+    onOpenPicture: (() -> Unit)? = null,
+    extraActions: List<MiniGuideAction> = emptyList(),
     idleTimeoutMs: Long = MINI_GUIDE_IDLE_TIMEOUT_MS,
     clockMs: () -> Long = ::systemClockMs,
+    nowUtcMs: Long? = null,
 ) {
     val currentOnClose by rememberUpdatedState(onClose)
     val idleTimer = remember(idleTimeoutMs, clockMs) { MiniGuideIdleTimer(idleTimeoutMs, clockMs) }
@@ -147,12 +174,14 @@ fun MiniGuideOverlay(
     val focusTargetIndex = channels.indexOfFirst { it.channelId == currentChannelId }.coerceAtLeast(0)
     var highlightedChannelId by remember { mutableStateOf(currentChannelId) }
     val timeFormat = remember { DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()) }
-    val nowMs = clockMs()
+    val nowMs = nowUtcMs ?: clockMs()
 
-    LaunchedEffect(selectedGroupId) {
+    LaunchedEffect(selectedGroupId, channels.isEmpty(), extraActions.isNotEmpty()) {
         if (channels.isNotEmpty()) {
             listState.scrollToItem(focusTargetIndex)
-            focusRequester.requestFocus()
+            runCatching { focusRequester.requestFocus() }
+        } else if (extraActions.isNotEmpty()) {
+            runCatching { focusRequester.requestFocus() }
         }
     }
 
@@ -226,13 +255,23 @@ fun MiniGuideOverlay(
                         verticalArrangement = Arrangement.spacedBy(ROW_SPACING),
                     ) {
                         itemsIndexed(channels, key = { _, channel -> channel.channelId }) { index, channel ->
+                            val nowNext = nowAndNext(
+                                channel.channelId.toIntOrNull()?.let { programmesByChannel[it] }.orEmpty(),
+                                nowMs,
+                            )
+                            val nowProgress = nowNext.now?.let { slot ->
+                                val durationMs = slot.endMs - slot.startMs
+                                if (durationMs > 0L) {
+                                    ((nowMs - slot.startMs).toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                                } else {
+                                    null
+                                }
+                            }
                             MiniGuideRow(
                                 channel = channel,
                                 isPlaying = channel.channelId == currentChannelId,
-                                nowNext = nowAndNext(
-                                    channel.channelId.toIntOrNull()?.let { programmesByChannel[it] }.orEmpty(),
-                                    nowMs,
-                                ),
+                                nowNext = nowNext,
+                                nowProgress = nowProgress,
                                 timeFormat = timeFormat,
                                 onFocused = { highlightedChannelId = channel.channelId },
                                 onTune = { onTune(channel) },
@@ -245,58 +284,65 @@ fun MiniGuideOverlay(
                         }
                     }
                 }
+                onOpenAudio?.let { openAudio ->
+                    MiniGuideActionRow(
+                        label = stringResource(R.string.livetv_player_audio),
+                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                        onClick = openAudio,
+                        modifier = Modifier.testTag(MiniGuideTestTags.AUDIO_OPTIONS),
+                    )
+                }
+                onOpenSubtitles?.let { openSubtitles ->
+                    MiniGuideActionRow(
+                        label = stringResource(R.string.livetv_player_subtitles),
+                        icon = Icons.Rounded.Subtitles,
+                        onClick = openSubtitles,
+                        modifier = Modifier.testTag(MiniGuideTestTags.SUBTITLE_OPTIONS),
+                    )
+                }
+                onOpenPicture?.let { openPicture ->
+                    MiniGuideActionRow(
+                        label = stringResource(R.string.livetv_player_picture),
+                        icon = Icons.Rounded.AspectRatio,
+                        onClick = openPicture,
+                        modifier = Modifier.testTag(MiniGuideTestTags.PICTURE_OPTIONS),
+                    )
+                }
+                onAddToList?.let { addToList ->
+                    val target = highlightedChannelId
+                    MiniGuideActionRow(
+                        label = stringResource(R.string.livetv_fav_lists_add_to_list),
+                        icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
+                        enabled = target != null,
+                        onClick = { target?.let(addToList) },
+                        modifier = Modifier.testTag(MiniGuideTestTags.ADD_TO_LIST),
+                    )
+                }
                 onAddToMultiView?.let { addToMultiView ->
                     val target = highlightedChannelId
-                    val actionInteraction = remember { MutableInteractionSource() }
-                    val actionFocused by actionInteraction.collectIsFocusedAsState()
-                    val actionContent = if (actionFocused) LiveTvColors.Ink else LiveTvColors.Paper
-                    Surface(
-                        onClick = { target?.let(addToMultiView) },
+                    MiniGuideActionRow(
+                        label = stringResource(R.string.mini_guide_add_to_multi_view),
+                        icon = Icons.Outlined.GridView,
                         enabled = target != null,
-                        interactionSource = actionInteraction,
-                        shape = ClickableSurfaceDefaults.shape(LiveTvShapes.OptionRowShape),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = LiveTvColors.RowRest,
-                            contentColor = LiveTvColors.Paper,
-                            focusedContainerColor = LiveTvColors.Paper,
-                            focusedContentColor = LiveTvColors.Ink,
-                            pressedContainerColor = LiveTvColors.Paper,
-                            pressedContentColor = LiveTvColors.Ink,
-                            disabledContainerColor = LiveTvColors.RowRest.copy(alpha = 0.5f),
-                            disabledContentColor = LiveTvColors.Faint,
-                        ),
-                        border = ClickableSurfaceDefaults.border(
-                            border = Border(BorderStroke(1.dp, LiveTvColors.RowBorder), shape = LiveTvShapes.OptionRowShape),
-                            focusedBorder = Border.None,
-                            pressedBorder = Border.None,
-                        ),
-                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-                        modifier = Modifier
-                            .testTag(MiniGuideTestTags.ADD_TO_MULTI_VIEW)
-                            .fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.GridView,
-                                contentDescription = null,
-                                tint = actionContent,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = stringResource(R.string.mini_guide_add_to_multi_view),
-                                style = LiveTvType.optionRow(),
-                                color = actionContent,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        onClick = { target?.let(addToMultiView) },
+                        modifier = Modifier.testTag(MiniGuideTestTags.ADD_TO_MULTI_VIEW),
+                    )
+                }
+                extraActions.forEachIndexed { index, action ->
+                    var actionModifier: Modifier = Modifier
+                    if (channels.isEmpty() && index == 0) {
+                        actionModifier = actionModifier.focusRequester(focusRequester)
                     }
+                    action.testTag?.let { tag ->
+                        actionModifier = actionModifier.testTag(tag)
+                    }
+                    MiniGuideActionRow(
+                        label = action.label,
+                        icon = action.icon,
+                        enabled = action.enabled,
+                        onClick = action.onClick,
+                        modifier = actionModifier,
+                    )
                 }
             }
             Box(
@@ -310,10 +356,69 @@ fun MiniGuideOverlay(
 }
 
 @Composable
+private fun MiniGuideActionRow(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val actionInteraction = remember { MutableInteractionSource() }
+    val actionFocused by actionInteraction.collectIsFocusedAsState()
+    val actionContent = if (actionFocused) LiveTvColors.Ink else LiveTvColors.Paper
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = actionInteraction,
+        shape = ClickableSurfaceDefaults.shape(LiveTvShapes.OptionRowShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = LiveTvColors.RowRest,
+            contentColor = LiveTvColors.Paper,
+            focusedContainerColor = LiveTvColors.Paper,
+            focusedContentColor = LiveTvColors.Ink,
+            pressedContainerColor = LiveTvColors.Paper,
+            pressedContentColor = LiveTvColors.Ink,
+            disabledContainerColor = LiveTvColors.RowRest.copy(alpha = 0.5f),
+            disabledContentColor = LiveTvColors.Faint,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, LiveTvColors.RowBorder), shape = LiveTvShapes.OptionRowShape),
+            focusedBorder = Border.None,
+            pressedBorder = Border.None,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = actionContent,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = label,
+                style = LiveTvType.optionRow(),
+                color = actionContent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
 private fun MiniGuideRow(
     channel: LiveChannelEntity,
     isPlaying: Boolean,
     nowNext: MiniGuideNowNext,
+    nowProgress: Float?,
     timeFormat: DateFormat,
     onFocused: () -> Unit,
     onTune: () -> Unit,
@@ -408,6 +513,24 @@ private fun MiniGuideRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (nowProgress != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp)
+                        .height(3.dp)
+                        .clip(PROGRESS_BAR_SHAPE)
+                        .background(foreground.copy(alpha = 0.20f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(nowProgress)
+                            .height(3.dp)
+                            .clip(PROGRESS_BAR_SHAPE)
+                            .background(foreground),
+                    )
+                }
+            }
             nowNext.next?.let { nextSlot ->
                 Text(
                     text = "${stringResource(R.string.mini_guide_next)} - " +

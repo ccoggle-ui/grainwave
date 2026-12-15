@@ -11,15 +11,58 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import app.grainwave.livetv.guide.custom.GuideCustomization
+import app.grainwave.livetv.guide.custom.decodeGuideCustomization
+import app.grainwave.livetv.guide.custom.encodeGuideCustomization
+import app.grainwave.livetv.player.LiveAspectMode
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.reminders.REMINDER_LEAD_MINUTES_DEFAULT
 import app.grainwave.livetv.reminders.normalizeReminderLeadMinutes
+import app.grainwave.livetv.remote.RemoteAction
+import app.grainwave.livetv.remote.RemoteButton
+import app.grainwave.livetv.remote.decodeRemoteShortcuts
+import app.grainwave.livetv.remote.encodeRemoteShortcuts
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+
+/**
+ * Four-tile multi-view layout choice on TV.
+ *
+ * Persisted by [wireValue] in `livetv_prefs` (`multi_view_four_tile_layout`), so renaming or
+ * reordering entries never invalidates an existing choice. [GRID_2X2] is the default.
+ */
+enum class MultiViewFourTileLayout(
+    val wireValue: String,
+) {
+    /** Four equal tiles in a 2x2 grid. */
+    GRID_2X2("grid_2x2"),
+
+    /** One large main tile (~2/3 width) on the left with three small tiles stacked on the right. */
+    ONE_LARGE_THREE_SMALL("one_large_three_small"),
+    ;
+
+    /** The other four-tile layout. */
+    fun toggled(): MultiViewFourTileLayout =
+        when (this) {
+            GRID_2X2 -> ONE_LARGE_THREE_SMALL
+            ONE_LARGE_THREE_SMALL -> GRID_2X2
+        }
+
+    companion object {
+        /** The layout in force when the viewer has not chosen one. */
+        val DEFAULT: MultiViewFourTileLayout = GRID_2X2
+
+        /** The layout [raw] names, or [DEFAULT] when the stored value is absent or unknown. */
+        fun fromWire(raw: String?): MultiViewFourTileLayout {
+            val value = raw?.trim()?.lowercase() ?: return DEFAULT
+            return entries.firstOrNull { it.wireValue == value } ?: DEFAULT
+        }
+    }
+}
 
 /**
  * Persisted Live TV preferences: gateway discovery, the playback start buffer, whether sports
@@ -31,10 +74,15 @@ data class LiveTvGatewayPrefs(
     val manualOverrideUrl: String? = null,
     val preferLan: Boolean = true,
     val startBufferPreset: LiveStartBufferPreset = LiveStartBufferPreset.DEFAULT,
+    val liveAspectMode: LiveAspectMode = LiveAspectMode.DEFAULT,
     val hideSportsScores: Boolean = true,
     val reminderLeadMinutes: Int = REMINDER_LEAD_MINUTES_DEFAULT,
     val activeSourceId: String = "gateway",
     val hasSeenSourceNotice: Boolean = false,
+    val matchFrameRate: Boolean = false,
+    val multiViewFourTileLayout: MultiViewFourTileLayout = MultiViewFourTileLayout.DEFAULT,
+    val remoteShortcuts: Map<RemoteButton, RemoteAction> = emptyMap(),
+    val guideCustomization: GuideCustomization = GuideCustomization.DEFAULT,
 )
 
 /**
@@ -81,18 +129,26 @@ class LiveTvPreferences(
                 manualOverrideUrl = prefs[KEY_MANUAL_OVERRIDE_URL]?.takeIf { it.isNotBlank() },
                 preferLan = prefs[KEY_PREFER_LAN] ?: true,
                 startBufferPreset = LiveStartBufferPreset.fromWire(prefs[KEY_START_BUFFER_PRESET]),
+                liveAspectMode = LiveAspectMode.fromWire(prefs[KEY_LIVE_ASPECT_MODE]),
                 hideSportsScores = prefs[KEY_HIDE_SPORTS_SCORES] ?: true,
                 reminderLeadMinutes = normalizeReminderLeadMinutes(
                     prefs[KEY_REMINDER_LEAD_MINUTES] ?: REMINDER_LEAD_MINUTES_DEFAULT,
                 ),
                 activeSourceId = prefs[KEY_ACTIVE_SOURCE_ID]?.takeIf { it.isNotBlank() } ?: "gateway",
                 hasSeenSourceNotice = prefs[KEY_HAS_SEEN_SOURCE_NOTICE] ?: false,
+                matchFrameRate = prefs[KEY_MATCH_FRAME_RATE] ?: false,
+                multiViewFourTileLayout = MultiViewFourTileLayout.fromWire(prefs[KEY_MULTI_VIEW_FOUR_TILE_LAYOUT]),
+                remoteShortcuts = decodeRemoteShortcuts(prefs[KEY_REMOTE_SHORTCUTS]),
+                guideCustomization = decodeGuideCustomization(prefs[KEY_GUIDE_CUSTOMIZATION]),
             )
         }
         .onEach {
             snapshot = it
             snapshotLoaded = true
         }
+
+    /** The picture aspect/scaling mode used by the fullscreen live player. */
+    val liveAspectMode: Flow<LiveAspectMode> = state.map { it.liveAspectMode }.distinctUntilChanged()
 
     /** Whether sports scores stay hidden across Live TV; the sports screens follow this. */
     val hideSportsScores: Flow<Boolean> = state.map { it.hideSportsScores }.distinctUntilChanged()
@@ -102,6 +158,21 @@ class LiveTvPreferences(
 
     /** Whether the first-run direct-source notice has already been shown. */
     val hasSeenSourceNotice: Flow<Boolean> = state.map { it.hasSeenSourceNotice }.distinctUntilChanged()
+
+    /** Whether TV live playback matches the display's refresh rate to the channel's frame rate (Pro). */
+    val matchFrameRate: Flow<Boolean> = state.map { it.matchFrameRate }.distinctUntilChanged()
+
+    /** The four-tile multi-view layout on TV (`2x2` grid or `1 large + 3 small`). */
+    val multiViewFourTileLayout: Flow<MultiViewFourTileLayout> =
+        state.map { it.multiViewFourTileLayout }.distinctUntilChanged()
+
+    /** Device-local TV remote button shortcut assignments (Pro). */
+    val remoteShortcuts: Flow<Map<RemoteButton, RemoteAction>> =
+        state.map { it.remoteShortcuts }.distinctUntilChanged()
+
+    /** Device-local EPG guide customization settings (Pro). */
+    val guideCustomization: Flow<GuideCustomization> =
+        state.map { it.guideCustomization }.distinctUntilChanged()
 
     /** Persists the last resolved gateway base URL. */
     suspend fun setDiscoveredGatewayUrl(url: String?) {
@@ -138,6 +209,13 @@ class LiveTvPreferences(
     suspend fun setStartBufferPreset(preset: LiveStartBufferPreset) {
         dataStore.edit { prefs ->
             prefs[KEY_START_BUFFER_PRESET] = preset.wireValue
+        }
+    }
+
+    /** Persists the fullscreen live player's picture aspect/scaling mode. */
+    suspend fun setLiveAspectMode(mode: LiveAspectMode) {
+        dataStore.edit { prefs ->
+            prefs[KEY_LIVE_ASPECT_MODE] = mode.wireValue
         }
     }
 
@@ -179,6 +257,61 @@ class LiveTvPreferences(
         }
     }
 
+    /** Persists whether TV live playback switches the display refresh rate to match the channel. */
+    suspend fun setMatchFrameRate(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_MATCH_FRAME_RATE] = enabled
+        }
+    }
+
+    /** Persists the four-tile multi-view layout choice. */
+    suspend fun setMultiViewFourTileLayout(layout: MultiViewFourTileLayout) {
+        dataStore.edit { prefs ->
+            prefs[KEY_MULTI_VIEW_FOUR_TILE_LAYOUT] = layout.wireValue
+        }
+    }
+
+    /** Persists the action assigned to [button]; [RemoteAction.DEFAULT] clears that button's override. */
+    suspend fun setRemoteShortcut(button: RemoteButton, action: RemoteAction) {
+        dataStore.edit { prefs ->
+            val updated = LinkedHashMap(decodeRemoteShortcuts(prefs[KEY_REMOTE_SHORTCUTS]))
+            if (action == RemoteAction.DEFAULT) {
+                updated.remove(button)
+            } else {
+                updated[button] = action
+            }
+            val encoded = encodeRemoteShortcuts(updated)
+            if (encoded.isEmpty()) {
+                prefs.remove(KEY_REMOTE_SHORTCUTS)
+            } else {
+                prefs[KEY_REMOTE_SHORTCUTS] = encoded
+            }
+        }
+    }
+
+    /** Persists the full device-local remote shortcut assignment map. */
+    suspend fun setRemoteShortcuts(assignments: Map<RemoteButton, RemoteAction>) {
+        val encoded = encodeRemoteShortcuts(assignments)
+        dataStore.edit { prefs ->
+            if (encoded.isEmpty()) {
+                prefs.remove(KEY_REMOTE_SHORTCUTS)
+            } else {
+                prefs[KEY_REMOTE_SHORTCUTS] = encoded
+            }
+        }
+    }
+
+    /** Persists device-local EPG guide customization; [GuideCustomization.DEFAULT] clears the key. */
+    suspend fun setGuideCustomization(customization: GuideCustomization) {
+        dataStore.edit { prefs ->
+            if (customization.isDefault) {
+                prefs.remove(KEY_GUIDE_CUSTOMIZATION)
+            } else {
+                prefs[KEY_GUIDE_CUSTOMIZATION] = encodeGuideCustomization(customization)
+            }
+        }
+    }
+
     companion object {
         const val DATA_STORE_NAME: String = "livetv_prefs"
 
@@ -186,10 +319,15 @@ class LiveTvPreferences(
         private val KEY_MANUAL_OVERRIDE_URL = stringPreferencesKey("manual_override_url")
         private val KEY_PREFER_LAN = booleanPreferencesKey("prefer_lan")
         private val KEY_START_BUFFER_PRESET = stringPreferencesKey("start_buffer_preset")
+        private val KEY_LIVE_ASPECT_MODE = stringPreferencesKey("live_aspect_mode")
         private val KEY_HIDE_SPORTS_SCORES = booleanPreferencesKey("hide_sports_scores")
         private val KEY_REMINDER_LEAD_MINUTES = intPreferencesKey("reminder_lead_minutes")
         private val KEY_ACTIVE_SOURCE_ID = stringPreferencesKey("active_source_id")
         private val KEY_HAS_SEEN_SOURCE_NOTICE = booleanPreferencesKey("has_seen_source_notice")
+        private val KEY_MATCH_FRAME_RATE = booleanPreferencesKey("match_frame_rate")
+        private val KEY_MULTI_VIEW_FOUR_TILE_LAYOUT = stringPreferencesKey("multi_view_four_tile_layout")
+        private val KEY_REMOTE_SHORTCUTS = stringPreferencesKey("remote_shortcuts")
+        private val KEY_GUIDE_CUSTOMIZATION = stringPreferencesKey("guide_customization")
 
         /** Creates the singleton `livetv_prefs` DataStore in [context]. */
         fun createDataStore(context: Context): DataStore<Preferences> =

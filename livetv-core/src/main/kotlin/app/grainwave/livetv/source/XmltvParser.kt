@@ -50,7 +50,8 @@ data class XmltvParseResult(
  *   non-tag token, so a `DOCDECL` token is skipped safely.
  *
  * `<channel id><display-name>` records the id → first display-name mapping. Programmes
- * carry start/stop/channel attributes plus title/sub-title/desc/category/icon; title and
+ * carry start/stop/channel attributes plus title/sub-title/desc/category/icon and presence
+ * flags (`live`, `new`, `premiere`, `previously-shown`); title and
  * sub-title are clamped to 256 chars (a non-blank sub-title is folded into the title as
  * `"<title>: <sub-title>"` because [ParsedProgramme] has no sub-title field), desc to
  * 2048. Programmes with a blank channel count as malformed; programmes whose start or
@@ -139,6 +140,10 @@ class XmltvParser(
         var desc: String? = null
         val categories = mutableListOf<String>()
         var iconUrl: String? = null
+        var isLive = false
+        var isNew = false
+        var isPremiere = false
+        var isRepeat = false
 
         var skipProgrammeDepth = 0
         var textElement: String? = null
@@ -192,6 +197,10 @@ class XmltvParser(
                                     desc = null
                                     categories.clear()
                                     iconUrl = null
+                                    isLive = false
+                                    isNew = false
+                                    isPremiere = false
+                                    isRepeat = false
                                 }
                                 inProgramme && name.equals(TAG_TITLE, ignoreCase = true) -> {
                                     textElement = TAG_TITLE
@@ -212,6 +221,18 @@ class XmltvParser(
                                 inProgramme && iconUrl == null && name.equals(TAG_ICON, ignoreCase = true) -> {
                                     iconUrl = parser.getAttributeValue(null, "src")
                                         ?.trim()?.takeIf { it.isNotEmpty() }
+                                }
+                                inProgramme && name.equals(TAG_LIVE, ignoreCase = true) -> {
+                                    isLive = true
+                                }
+                                inProgramme && name.equals(TAG_NEW, ignoreCase = true) -> {
+                                    isNew = true
+                                }
+                                inProgramme && name.equals(TAG_PREMIERE, ignoreCase = true) -> {
+                                    isPremiere = true
+                                }
+                                inProgramme && name.equals(TAG_PREVIOUSLY_SHOWN, ignoreCase = true) -> {
+                                    isRepeat = true
                                 }
                             }
                         }
@@ -302,6 +323,10 @@ class XmltvParser(
                                                     desc = desc,
                                                     category = if (categories.isEmpty()) emptyList() else categories.toList(),
                                                     iconUrl = iconUrl,
+                                                    isLive = isLive,
+                                                    isNew = isNew,
+                                                    isPremiere = isPremiere,
+                                                    isRepeat = isRepeat,
                                                 ),
                                             )
                                         }
@@ -315,6 +340,10 @@ class XmltvParser(
                                     desc = null
                                     categories.clear()
                                     iconUrl = null
+                                    isLive = false
+                                    isNew = false
+                                    isPremiere = false
+                                    isRepeat = false
                                 }
                             }
                         }
@@ -506,6 +535,10 @@ class XmltvParser(
         private const val TAG_DESC = "desc"
         private const val TAG_CATEGORY = "category"
         private const val TAG_ICON = "icon"
+        private const val TAG_LIVE = "live"
+        private const val TAG_NEW = "new"
+        private const val TAG_PREMIERE = "premiere"
+        private const val TAG_PREVIOUSLY_SHOWN = "previously-shown"
     }
 }
 

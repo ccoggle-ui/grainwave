@@ -54,6 +54,7 @@ object M3uParser {
         val tvgId: String?,
         val groupTitle: String,
         val logoUrl: String?,
+        val number: Double? = null,
         val headers: MutableMap<String, String> = mutableMapOf(),
     )
 
@@ -176,7 +177,7 @@ object M3uParser {
                 groupTitle = done.entry.groupTitle,
                 logoUrl = done.entry.logoUrl,
                 streamRef = done.streamRef,
-                number = null,
+                number = done.entry.number ?: (emitted + 1).toDouble(),
                 headers = done.entry.headers.toMap(),
             )
             emitted++
@@ -301,7 +302,13 @@ object M3uParser {
             tvgId = clampedOrNull(attrs["tvg-id"]),
             groupTitle = clampedOrNull(attrs["group-title"]) ?: fallbackGroup.orEmpty(),
             logoUrl = attrs["tvg-logo"]?.trim()?.takeIf { it.isNotEmpty() },
+            number = parseChannelNumber(attrs["tvg-chno"]),
         )
+    }
+
+    private fun parseChannelNumber(value: String?): Double? {
+        val trimmed = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return trimmed.toDoubleOrNull()?.takeIf { it.isFinite() }
     }
 
     private fun clampedOrNull(value: String?): String? {

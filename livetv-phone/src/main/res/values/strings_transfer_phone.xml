@@ -99,6 +99,10 @@
     <string name="livetv_transfer_preview_source_epg">Includes EPG guide URL</string>
     <string name="livetv_transfer_preview_source_adult_preserved">Adult filter protection on this device will remain enabled</string>
     <string name="livetv_transfer_preview_lawful_ack">I confirm I have lawful rights to access the selected playlists and only import sources from devices I trust.</string>
+    <plurals name="livetv_transfer_preview_hidden_count">
+        <item quantity="one">Includes %1$d hidden channel</item>
+        <item quantity="other">Includes %1$d hidden channels</item>
+    </plurals>
     <string name="livetv_transfer_preview_merge_note">Existing servers and sources on this device are kept (additive merge). Existing Adult filter protection is preserved.</string>
     <string name="livetv_transfer_preview_apply">Apply setup</string>
     <string name="livetv_transfer_preview_applying">Applying setup…</string>

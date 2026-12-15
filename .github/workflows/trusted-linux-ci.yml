@@ -199,11 +199,11 @@ jobs:
           ./gradlew \
             -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
             -Pandroid.r8.maxWorkers=1 \
-            :androidApp:bundleRelease :androidTvApp:bundleRelease \
+            :androidApp:bundlePlayRelease :androidTvApp:bundlePlayRelease \
             "${SILO_CI_CACHE_FLAG}" "${SILO_CI_PARALLEL_FLAG}" "${SILO_CI_CONFIGURATION_FLAG}" \
             --max-workers=2
-          test -s androidApp/build/outputs/bundle/release/androidApp-release.aab
-          test -s androidTvApp/build/outputs/bundle/release/androidTvApp-release.aab
+          test -s androidApp/build/outputs/bundle/playRelease/androidApp-play-release.aab
+          test -s androidTvApp/build/outputs/bundle/playRelease/androidTvApp-play-release.aab
 
   unit-tests:
     name: Unit tests
@@ -270,9 +270,12 @@ jobs:
 
           # CI exercises debug variants; release.yml runs the release variant's
           # host tests (release behavior and BuildConfig values) before Play.
+          # The app modules carry the `store` flavor dimension, so their debug
+          # unit-test task is testPlayDebugUnitTest; the plain modules keep
+          # testDebugUnitTest. Both names are needed here.
           ./gradlew \
             -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
-            testDebugUnitTest \
+            testPlayDebugUnitTest testDebugUnitTest \
             "${SILO_CI_CACHE_FLAG}" "${SILO_CI_PARALLEL_FLAG}" "${SILO_CI_CONFIGURATION_FLAG}" \
             --max-workers=2
 
@@ -280,7 +283,7 @@ jobs:
           import json
           from pathlib import Path
           import xml.etree.ElementTree as ET
-          reports = sorted(Path('.').glob('*/build/test-results/testDebugUnitTest/TEST-*.xml'))
+          reports = sorted(Path('.').glob('*/build/test-results/test*DebugUnitTest/TEST-*.xml'))
           totals = dict.fromkeys(('tests', 'failures', 'errors', 'skipped'), 0)
           if not reports:
               raise SystemExit('No JUnit reports were produced')
@@ -347,7 +350,7 @@ jobs:
           set -euo pipefail
           ./gradlew \
             -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
-            :androidApp:assembleDebug :androidTvApp:assembleDebug \
+            :androidApp:assemblePlayDebug :androidTvApp:assemblePlayDebug \
             "${SILO_CI_CACHE_FLAG}" "${SILO_CI_PARALLEL_FLAG}" "${SILO_CI_CONFIGURATION_FLAG}" \
             --max-workers=2
 
@@ -367,7 +370,7 @@ jobs:
           # release lint. The final Android CI gate requires that job too.
           ./gradlew \
             -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
-            :android-shared:lintDebug :androidApp:lintDebug :androidTvApp:lintDebug \
+            :android-shared:lintDebug :androidApp:lintPlayDebug :androidTvApp:lintPlayDebug \
             "${SILO_CI_CACHE_FLAG}" "${SILO_CI_PARALLEL_FLAG}" "${SILO_CI_CONFIGURATION_FLAG}" \
             --max-workers=2
 

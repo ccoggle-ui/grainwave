@@ -12,7 +12,12 @@ import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.SportsCalendarResponse
 import app.grainwave.livetv.api.SportsLiveResponse
 import app.grainwave.livetv.api.SportsScheduleResponse
+import app.grainwave.livetv.data.LiveCacheDao
+import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.hidden.filterDetailChannels
+import app.grainwave.livetv.hidden.resolveGatewayGroupIds
 import app.grainwave.livetv.session.SiloSessionProvider
+import app.grainwave.livetv.source.SourceId
 import java.util.TimeZone
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -88,6 +93,9 @@ class SportsRepository(
     private val sessionProvider: SiloSessionProvider,
     private val clockMs: () -> Long = System::currentTimeMillis,
     private val tzProvider: () -> String = { TimeZone.getDefault().id },
+    private val hiddenChannels: HiddenChannels? = null,
+    private val dao: LiveCacheDao? = null,
+    private val gatewayScopeProvider: (suspend () -> String)? = null,
 ) : SportsSource {
     private val mutex = Mutex()
 
@@ -175,8 +183,25 @@ class SportsRepository(
             result
         }
 
-    override suspend fun gameDetail(gameId: String): GatewayResult<GameDetailResponse> =
-        api.sportsGame(gameId = gameId, tz = deviceTimeZone())
+    override suspend fun gameDetail(gameId: String): GatewayResult<GameDetailResponse> {
+        val result = api.sportsGame(gameId = gameId, tz = deviceTimeZone())
+        val success = result as? GatewayResult.Success ?: return result
+        val hiddenSource = hiddenChannels ?: return result
+        val hidden = hiddenSource.currentSnapshot()
+        if (hidden.isEmptyForSource(SourceId.GATEWAY.value) || success.data.channels.isEmpty()) {
+            return result
+        }
+        val streamIds = success.data.channels.mapNotNull { SportsPlaybackHelper.streamChannelId(it.id) }
+        val groupIds = resolveGatewayGroupIds(
+            channelIds = streamIds,
+            hidden = hidden,
+            dao = dao,
+            gatewayScopeProvider = gatewayScopeProvider,
+        )
+        val filteredChannels = filterDetailChannels(success.data.channels, hidden, groupIds)
+        if (filteredChannels.size == success.data.channels.size) return result
+        return success.copy(data = success.data.copy(channels = filteredChannels))
+    }
 
     override suspend fun gameEnrichment(gameId: String): GatewayResult<GameEnrichmentResponse> =
         api.sportsGameEnrichment(gameId = gameId)

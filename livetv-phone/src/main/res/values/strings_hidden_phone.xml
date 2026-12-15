@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phone Live TV hidden-channel manager and app-wide PIN dialogs. Names are `livetv_`-prefixed. -->
+
+    <string name="livetv_hidden_settings_row">Hidden channels</string>
+    <string name="livetv_hidden_settings_row_desc">Hide channels and groups from the guide and search.</string>
+    <string name="livetv_hidden_settings_count">%1$d hidden</string>
+
+    <string name="livetv_pin_section_title">Live TV PIN</string>
+    <string name="livetv_pin_section_footer">Protects hidden channels and source settings. Clearing the app\'s data removes the PIN.</string>
+    <string name="livetv_pin_set_action">Set PIN</string>
+    <string name="livetv_pin_change_action">Change PIN</string>
+    <string name="livetv_pin_remove_action">Remove PIN</string>
+
+    <string name="livetv_pin_enter_title">Enter Live TV PIN</string>
+    <string name="livetv_pin_enter_hint">Live TV PIN (4–8 digits)</string>
+    <string name="livetv_pin_unlock_confirm">Unlock</string>
+    <string name="livetv_pin_cancel">Cancel</string>
+
+    <string name="livetv_pin_set_title">Set Live TV PIN</string>
+    <string name="livetv_pin_set_body">Protects hidden channels and source settings. Clearing the app\'s data removes the PIN.</string>
+    <string name="livetv_pin_set_for_hidden_body">Set a 4–8 digit PIN before hiding channels. Clearing the app\'s data removes the PIN.</string>
+    <string name="livetv_pin_new_hint">New PIN (4–8 digits)</string>
+    <string name="livetv_pin_confirm_hint">Confirm PIN</string>
+    <string name="livetv_pin_set_confirm">Set PIN</string>
+
+    <string name="livetv_pin_change_title">Change Live TV PIN</string>
+    <string name="livetv_pin_current_hint">Current PIN</string>
+    <string name="livetv_pin_change_confirm">Change PIN</string>
+
+    <string name="livetv_pin_remove_title">Remove Live TV PIN</string>
+    <string name="livetv_pin_remove_body">Enter your current PIN to remove it.</string>
+    <string name="livetv_pin_remove_confirm">Remove PIN</string>
+
+    <string name="livetv_pin_error_format">Enter a 4–8 digit numeric PIN.</string>
+    <string name="livetv_pin_error_mismatch">PINs do not match.</string>
+    <string name="livetv_pin_error_wrong">Incorrect PIN. Try again.</string>
+    <plurals name="livetv_pin_error_attempts">
+        <item quantity="one">Incorrect PIN. %1$d attempt remaining.</item>
+        <item quantity="other">Incorrect PIN. %1$d attempts remaining.</item>
+    </plurals>
+    <string name="livetv_pin_paused">Too many wrong PINs. Try again in %1$s.</string>
+    <string name="livetv_pin_pause_seconds">%1$d s</string>
+    <string name="livetv_pin_pause_minutes">%1$d min</string>
+
+    <string name="livetv_hidden_title">Hidden channels</string>
+    <string name="livetv_hidden_back">Back</string>
+    <string name="livetv_hidden_search_hint">Filter by channel name</string>
+    <string name="livetv_hidden_ungrouped">Ungrouped</string>
+    <string name="livetv_hidden_loading">Loading channels…</string>
+    <string name="livetv_hidden_empty_sources">No Live TV sources available.</string>
+    <string name="livetv_hidden_empty_channels">No cached channels for this source yet. Open the Live TV guide to load channels.</string>
+    <string name="livetv_hidden_empty_search">No matching channels.</string>
+    <string name="livetv_hidden_status_hidden">Hidden</string>
+    <string name="livetv_hidden_status_hidden_by_group">Hidden by group</string>
+    <plurals name="livetv_hidden_group_channels_count">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
+    <string name="livetv_hidden_group_summary_hidden">%1$s · Hidden</string>
+    <string name="livetv_hidden_group_summary_partial">%1$s · %2$d hidden</string>
+    <string name="livetv_hidden_group_switch_cd">Hide group %1$s</string>
+    <string name="livetv_hidden_channel_switch_cd">Hide channel %1$s</string>
+    <string name="livetv_hidden_group_expand_cd">Expand %1$s</string>
+    <string name="livetv_hidden_group_collapse_cd">Collapse %1$s</string>
+</resources>

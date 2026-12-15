@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Live TV hidden channels & app-wide PIN (TV) -->
+    <string name="livetv_settings_section_hidden_pin">Hidden channels &amp; PIN</string>
+    <string name="livetv_hidden_channels_row">Hidden channels</string>
+    <string name="livetv_hidden_channels_row_cd">Manage hidden channels and groups</string>
+    <plurals name="livetv_hidden_count_badge">
+        <item quantity="one">%1$d hidden</item>
+        <item quantity="other">%1$d hidden</item>
+    </plurals>
+
+    <string name="livetv_pin_set_row">Set PIN</string>
+    <string name="livetv_pin_change_row">Change PIN</string>
+    <string name="livetv_pin_remove_row">Remove PIN</string>
+    <string name="livetv_pin_supporting_text">Protects hidden channels and source settings. Clearing the app\'s data removes the PIN.</string>
+
+    <!-- PIN dialog -->
+    <string name="livetv_pin_verify_title">Enter PIN</string>
+    <string name="livetv_pin_verify_subtitle">Enter your Live TV PIN to continue.</string>
+    <string name="livetv_pin_set_title">Set PIN</string>
+    <string name="livetv_pin_set_subtitle">Enter a 4–8 digit PIN.</string>
+    <string name="livetv_pin_set_for_hidden_channels">Set a 4–8 digit PIN to protect hidden channels and source settings.</string>
+    <string name="livetv_pin_confirm_title">Confirm PIN</string>
+    <string name="livetv_pin_confirm_subtitle">Re-enter your new PIN.</string>
+    <string name="livetv_pin_change_title">Change PIN</string>
+    <string name="livetv_pin_change_current_subtitle">Enter your current PIN.</string>
+    <string name="livetv_pin_change_new_title">New PIN</string>
+    <string name="livetv_pin_change_new_subtitle">Enter a new 4–8 digit PIN.</string>
+    <string name="livetv_pin_change_confirm_title">Confirm new PIN</string>
+    <string name="livetv_pin_remove_title">Remove PIN</string>
+    <string name="livetv_pin_remove_subtitle">Enter your current PIN to remove it.</string>
+
+    <string name="livetv_pin_error_too_short">Enter 4 to 8 digits.</string>
+    <string name="livetv_pin_error_mismatch">PINs don\'t match. Try again.</string>
+    <plurals name="livetv_pin_error_wrong">
+        <item quantity="one">Wrong PIN. %1$d try left before a pause.</item>
+        <item quantity="other">Wrong PIN. %1$d tries left before a pause.</item>
+    </plurals>
+    <string name="livetv_pin_error_paused_seconds">Too many wrong PINs. Try again in %1$d s.</string>
+    <string name="livetv_pin_error_paused_minutes">Too many wrong PINs. Try again in %1$d min.</string>
+
+    <string name="livetv_pin_key_backspace_cd">Delete digit</string>
+    <string name="livetv_pin_key_ok">OK</string>
+    <string name="livetv_pin_key_ok_cd">Confirm PIN</string>
+    <string name="livetv_pin_cancel">Cancel</string>
+    <string name="livetv_pin_dots_cd">%1$d digits entered</string>
+
+    <!-- TV hidden-channel manager -->
+    <string name="livetv_hidden_title">Hidden channels</string>
+    <string name="livetv_hidden_sources_blurb">Choose a source to hide or show its groups and channels.</string>
+    <string name="livetv_hidden_manager_blurb">Hidden channels and groups disappear from the guide, search, and playback.</string>
+    <string name="livetv_hidden_manager_source_blurb">%1$s — Hidden channels and groups disappear from the guide, search, and playback.</string>
+    <string name="livetv_hidden_back_to_sources">Sources</string>
+    <string name="livetv_hidden_close">Close</string>
+    <string name="livetv_hidden_sources_header">Sources</string>
+    <string name="livetv_hidden_groups_header">Groups</string>
+    <string name="livetv_hidden_ungrouped">Ungrouped</string>
+    <string name="livetv_hidden_group_toggle_label">Hide entire group</string>
+    <string name="livetv_hidden_state_hidden">Hidden</string>
+    <string name="livetv_hidden_state_visible">Visible</string>
+    <string name="livetv_hidden_state_hidden_with_group">Hidden with group</string>
+    <string name="livetv_hidden_empty_sources">No Live TV sources are available yet. Connect a gateway or add a source first.</string>
+    <string name="livetv_hidden_empty_groups">No channels are cached for this source yet.</string>
+    <string name="livetv_hidden_empty_channels">No channels in this group.</string>
+    <plurals name="livetv_hidden_channel_count">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
+</resources>

@@ -7,7 +7,14 @@ import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.data.LocalChannelIdAllocator
 import app.grainwave.livetv.data.LocalIdTransactionRunner
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
+import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.favorites.FavoriteListsRepository
 import app.grainwave.livetv.guide.GuideChannelSource
+import app.grainwave.livetv.hidden.HiddenChannelCatalog
+import app.grainwave.livetv.hidden.HiddenChannelGate
+import app.grainwave.livetv.hidden.HiddenChannelLookup
+import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.hidden.RoomHiddenChannelLookup
 import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.repository.CompositeChannelSource
 import app.grainwave.livetv.repository.EffectiveSourceResolver
@@ -15,15 +22,21 @@ import app.grainwave.livetv.repository.EnabledLocalSourceProbe
 import app.grainwave.livetv.repository.LiveSearchRepository
 import app.grainwave.livetv.repository.LocalChannelRepository
 import app.grainwave.livetv.security.CredentialVault
+import app.grainwave.livetv.session.SiloSessionProvider
 import app.grainwave.livetv.source.EnabledSourcesReader
 import app.grainwave.livetv.source.RefreshCoordinator
 import app.grainwave.livetv.source.RoomSourceCatalogStore
 import app.grainwave.livetv.source.RoomSourceWriter
+import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceImporter
 import androidx.room.withTransaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
@@ -37,14 +50,16 @@ private val LIVETV_CHANNEL_SCOPE = named("livetv_channel_scope")
  * Registered next to [liveTvCoreModule], which supplies the gateway client and the Silo session
  * bridge this module resolves with `get()`.
  *
- * The concrete gateway [ChannelRepository] binding is unchanged (the phone and TV apps inject it
- * directly); only [GuideChannelSource] consumers get the [CompositeChannelSource], which routes
- * to the gateway repository while the gateway source is active and to a per-source
- * [LocalChannelRepository] otherwise. Nothing here is `createdAtStart`.
+ * The concrete gateway [ChannelRepository] binding is unchanged (gateway-only reminders and cast
+ * helpers inject it); [CompositeChannelSource] and [GuideChannelSource] resolve the same
+ * composite singleton, which routes to the gateway repository while the gateway source is active
+ * and to a per-source [LocalChannelRepository] otherwise. Nothing here is `createdAtStart`.
  */
 val channelDataModule: Module = module {
     single { LiveTvDatabase.build(androidContext()) }
     single { get<LiveTvDatabase>().liveCacheDao() }
+    single { get<LiveTvDatabase>().hiddenDao() }
+    single { get<LiveTvDatabase>().favoriteListsDao() }
     single<ChannelRepository> {
         ChannelRepository(
             dao = get(),
@@ -58,7 +73,73 @@ val channelDataModule: Module = module {
         CoroutineScope(SupervisorJob() + Dispatchers.IO + liveTvScopeFailureHandler("channel"))
     }
 
-    single<GuideChannelSource> {
+    single {
+        HiddenChannels(
+            dao = get(),
+            scope = get(LIVETV_CHANNEL_SCOPE),
+        )
+    }
+
+    single {
+        val gatewayRepo: ChannelRepository = get()
+        val sessionProvider: SiloSessionProvider = get()
+        val preferences: LiveTvPreferences = get()
+        HiddenChannelCatalog(
+            dao = get(),
+            enabledSourcesReader = get(),
+            gatewayScopeProvider = { gatewayRepo.currentScope() },
+            hasGatewayServer = {
+                sessionProvider.currentServerUrl() != null ||
+                    !preferences.state.first().manualOverrideUrl.isNullOrBlank()
+            },
+        )
+    }
+
+    single<HiddenChannelLookup> {
+        val database: LiveTvDatabase = get()
+        val gatewayRepo: ChannelRepository = get()
+        RoomHiddenChannelLookup(
+            liveCacheDao = database.liveCacheDao(),
+            localChannelIdDao = database.localChannelIdDao(),
+            gatewayScopeProvider = { gatewayRepo.currentScope() },
+        )
+    }
+
+    single {
+        HiddenChannelGate(
+            hiddenChannels = get(),
+            lookup = get(),
+        )
+    }
+
+    single {
+        val liveCacheDao: LiveCacheDao = get()
+        val gatewayRepo: ChannelRepository = get()
+        val preferences: LiveTvPreferences = get()
+        val effectiveSourceResolver: EffectiveSourceResolver = get()
+        val effectiveSourceFlow =
+            effectiveSourceResolver.effectiveIdFlow(
+                flow {
+                    preferences.currentActiveSourceIdIfLoaded?.let { emit(it) }
+                    emitAll(preferences.activeSourceId)
+                }.distinctUntilChanged(),
+            )
+        FavoriteListsRepository(
+            dao = get(),
+            entitlements = get(),
+            hiddenChannels = get(),
+            effectiveSourceId = effectiveSourceFlow,
+            channelsForSource = { sourceId ->
+                if (sourceId == SourceId.GATEWAY.value) {
+                    flow { emitAll(liveCacheDao.observeChannels(gatewayRepo.currentScope())) }
+                } else {
+                    liveCacheDao.observeChannels(RoomSourceWriter.scopeFor(SourceId(sourceId)))
+                }
+            },
+        )
+    }
+
+    single {
         val database: LiveTvDatabase = get()
         val dao: LiveCacheDao = get()
         val writer =
@@ -88,6 +169,8 @@ val channelDataModule: Module = module {
             preferences = get(),
             scope = channelScope,
             effectiveSourceResolver = get(),
+            hiddenChannels = get(),
+            favoriteLists = get(),
             localFactory = { sourceId ->
                 LocalChannelRepository(
                     sourceId = sourceId,
@@ -101,6 +184,8 @@ val channelDataModule: Module = module {
             },
         )
     }
+
+    single<GuideChannelSource> { get<CompositeChannelSource>() }
 
     single { EnabledLocalSourceProbe(dao = get()) }
 
@@ -122,11 +207,14 @@ val channelDataModule: Module = module {
 
     single {
         val api: LiveTvApi = get()
+        val gatewayRepo: ChannelRepository = get()
         LiveSearchRepository(
             gatewaySearch = api::search,
             preferences = get(),
             dao = get(),
             effectiveSourceResolver = get(),
+            hiddenChannels = get(),
+            gatewayScopeProvider = { gatewayRepo.currentScope() },
         )
     }
 }

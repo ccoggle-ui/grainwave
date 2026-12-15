@@ -21,14 +21,20 @@
     -WhatIf prints the exact remote command line and the Gradle argument vector
     without writing files, queueing a job, or touching the build host.
 .PARAMETER Variant
-    debug    assembleDebug tasks (default)
-    release  assembleRelease tasks; requires the signing environment on the build host
+    debug    assemble<Store>Debug tasks (default)
+    release  assemble<Store>Release tasks; requires the signing environment on the build host
+.PARAMETER Store
+    The `store` product flavor of the app modules: play (default) or foss.
+    Only affects the default assemble tasks and the app modules' unit-test
+    tasks; modules without that flavor dimension keep their plain debug tasks.
 .PARAMETER Tasks
-    Gradle tasks to run. Defaults to :androidApp:assembleDebug and
-    :androidTvApp:assembleDebug (or the Release equivalents).
+    Gradle tasks to run. Defaults to :androidApp:assemblePlayDebug and
+    :androidTvApp:assemblePlayDebug (or the Release equivalents, or the Foss
+    equivalents with -Store foss).
 .PARAMETER Tests
     Fully qualified JUnit class names. Each class is located in a module's test
-    source set and passed to that module's test<Debug>UnitTest task as --tests.
+    source set and passed to that module's test<Store>DebugUnitTest task as --tests
+    (testDebugUnitTest for modules without the `store` flavor).
 .PARAMETER SignEnvPath
     The signing file on the build host. Point it at a nonexistent path with -WhatIf to
     simulate a missing signing environment.
@@ -44,6 +50,9 @@ param(
     [Parameter(Mandatory = $true)]
     [ValidateSet('debug', 'release')]
     [string]$Variant,
+
+    [ValidateSet('play', 'foss')]
+    [string]$Store = 'play',
 
     [string[]]$Tasks,
 
@@ -69,6 +78,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Gradle task names capitalize the flavor: assemblePlayDebug, testFossDebugUnitTest.
+$storeTaskInfix = if ($Store -eq 'foss') { 'Foss' } else { 'Play' }
+
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $remoteHost = if ($env:GRAINWAVE_BUILD_HOST) { $env:GRAINWAVE_BUILD_HOST } else { '<ssh-user>@192.0.2.20' }
 
@@ -89,14 +101,14 @@ $Tests = Split-List $Tests
 
 if ($Tasks.Count -eq 0) {
     if ($Variant -eq 'release') {
-        $Tasks = @(':androidApp:assembleRelease', ':androidTvApp:assembleRelease')
+        $Tasks = @(":androidApp:assemble${storeTaskInfix}Release", ":androidTvApp:assemble${storeTaskInfix}Release")
     } else {
-        $Tasks = @(':androidApp:assembleDebug', ':androidTvApp:assembleDebug')
+        $Tasks = @(":androidApp:assemble${storeTaskInfix}Debug", ":androidTvApp:assemble${storeTaskInfix}Debug")
     }
 }
 foreach ($task in $Tasks) {
     if ($task -notmatch '^:[\w.-]+(:[\w.-]+)+$') {
-        Fail "unexpected Gradle task '$task' (expected a path such as :androidApp:assembleDebug)"
+        Fail "unexpected Gradle task '$task' (expected a path such as :androidApp:assemblePlayDebug)"
     }
 }
 
@@ -143,7 +155,13 @@ function Resolve-TestTasks([string[]]$ClassNames) {
             Fail ("test class '$className' exists in more than one module: " + (($hits | ForEach-Object { $_.File }) -join ', '))
         }
 
-        $testTask = ':' + $hitModules[0] + ':testDebugUnitTest'
+        # The app modules carry the `store` flavor, so their unit-test task is
+        # test<Store>DebugUnitTest; other modules keep testDebugUnitTest.
+        if ($hitModules[0] -in @('androidApp', 'androidTvApp')) {
+            $testTask = ':' + $hitModules[0] + ":test${storeTaskInfix}DebugUnitTest"
+        } else {
+            $testTask = ':' + $hitModules[0] + ':testDebugUnitTest'
+        }
         if (-not $map.Contains($testTask)) { $map[$testTask] = @() }
         $map[$testTask] += $className
     }
@@ -215,10 +233,12 @@ $remoteArgs = @(
     $Outbox
     '-Variant'
     $Variant
+    '-Store'
+    $Store
 )
 $remoteCommand = $remoteArgs -join ' '
 
-Write-Output "build-remote: $Variant $versionName on build host via remote-pytest"
+Write-Output "build-remote: $Variant/$Store $versionName on build host via remote-pytest"
 Write-Output 'build-remote: remote command line:'
 Write-Output "  $remoteCommand"
 Write-Output 'build-remote: gradle argument vector (scripts/remote/run-gradle.args):'

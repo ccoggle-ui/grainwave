@@ -13,8 +13,8 @@ default_platform(:android)
 # GRAINWAVE-SEAM: fork Play package name; matches the apps' applicationId.
 PACKAGE_NAME = "us.beaconops.grainwave"
 BUNDLES = %w[
-  androidApp/build/outputs/bundle/release/androidApp-release.aab
-  androidTvApp/build/outputs/bundle/release/androidTvApp-release.aab
+  androidApp/build/outputs/bundle/playRelease/androidApp-play-release.aab
+  androidTvApp/build/outputs/bundle/playRelease/androidTvApp-play-release.aab
 ].map { |path| File.expand_path("../#{path}", __dir__) }
 # Play's "What's new", written by the workflow from the release notes.
 CHANGELOG = File.expand_path("metadata/android/en-US/changelogs/default.txt", __dir__)

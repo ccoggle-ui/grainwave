@@ -1,0 +1,498 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+@file:OptIn(ExperimentalTvMaterial3Api::class)
+
+package app.grainwave.livetv.tv
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import app.grainwave.livetv.pro.Entitlements
+import app.grainwave.livetv.pro.ProFeature
+import app.grainwave.livetv.pro.ProOffer
+import app.grainwave.livetv.pro.ProPlan
+import app.grainwave.livetv.pro.ProStore
+import app.grainwave.livetv.pro.ProStoreState
+import app.grainwave.livetv.pro.PurchaseLaunchResult
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
+import app.grainwave.livetv.tv.ui.LiveTvDialogButton
+import app.grainwave.livetv.tv.ui.LiveTvDialogCard
+import app.grainwave.livetv.tv.ui.LiveTvDimens
+import app.grainwave.livetv.tv.ui.LiveTvShapes
+import app.grainwave.livetv.tv.ui.LiveTvSpinner
+import app.grainwave.livetv.tv.ui.LiveTvType
+import app.grainwave.livetv.tv.ui.liveTvDisplayUppercase
+import app.grainwave.livetv.tv.ui.liveTvInvertedRowBorder
+import app.grainwave.livetv.tv.ui.liveTvInvertedRowColors
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+
+/**
+ * Grainwave Pro screen for Android TV, opened from TV Settings, Live TV settings, or the
+ * multi-view Pro gate.
+ *
+ * Uses [LiveTvDialogCard] over the standard dialog scrim with D-pad initial focus on the first
+ * actionable button, focusable rows for scrolling through features, and Back to close. FOSS builds
+ * render [ProStore.supportUrl] as plain text rather than a browser link.
+ */
+@Composable
+fun ProScreen(onDismiss: () -> Unit) {
+    val entitlements: Entitlements = koinInject()
+    val proStore: ProStore = koinInject()
+    val isPro by entitlements.isPro.collectAsState()
+    val storeState by proStore.state.collectAsState()
+    val pending by proStore.pending.collectAsState()
+    val supportUrl = proStore.supportUrl
+    val showPurchaseUi = supportUrl == null && !isPro
+    val activity = LocalContext.current.findActivity()
+    val scope = rememberCoroutineScope()
+    var purchaseUnavailable by remember { mutableStateOf(false) }
+
+    val readyOffers = if (showPurchaseUi) {
+        (storeState as? ProStoreState.Ready)?.offers.orEmpty()
+    } else {
+        emptyList()
+    }
+    val canBuyOffers = readyOffers.isNotEmpty() && activity != null && !pending
+    val initialFocusKey = when {
+        canBuyOffers -> "offer_0"
+        showPurchaseUi -> "restore"
+        else -> "close"
+    }
+
+    val initialFocus = remember { FocusRequester() }
+    var initialTargetHasFocus by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialFocusKey) {
+        initialTargetHasFocus = false
+        repeat(12) {
+            withFrameNanos { }
+            if (initialTargetHasFocus) return@LaunchedEffect
+            runCatching { initialFocus.requestFocus() }
+        }
+    }
+
+    val comingSoon = stringResource(R.string.livetv_pro_coming_soon)
+
+    BackHandler(onBack = onDismiss)
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(LiveTvColors.DialogScrim)
+                .safeDrawingPadding()
+                .padding(horizontal = LiveTvDimens.SafeAreaX, vertical = LiveTvDimens.SafeAreaVertical),
+            contentAlignment = Alignment.Center,
+        ) {
+            LiveTvDialogCard(
+                title = stringResource(R.string.livetv_pro_title),
+                message = when {
+                    isPro -> stringResource(R.string.livetv_pro_active_heading)
+                    showPurchaseUi -> stringResource(R.string.livetv_pro_account_note)
+                    else -> null
+                },
+                actions = emptyList(),
+                width = 640.dp,
+            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 330.dp),
+                    contentPadding = PaddingValues(vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (showPurchaseUi && pending) {
+                        item(key = "pending") {
+                            ProTvInfoBox(text = stringResource(R.string.livetv_pro_pending))
+                        }
+                    }
+
+                    if (showPurchaseUi && purchaseUnavailable) {
+                        item(key = "purchase_unavailable") {
+                            ProTvInfoBox(
+                                text = stringResource(R.string.livetv_pro_purchase_unavailable)
+                            )
+                        }
+                    }
+
+                    if (showPurchaseUi) {
+                        when (storeState) {
+                            ProStoreState.Loading -> {
+                                item(key = "loading") {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        LiveTvSpinner(size = 20.dp, strokeWidth = 2.dp)
+                                        Text(
+                                            text = stringResource(R.string.livetv_pro_loading),
+                                            style = LiveTvType.dialogBody(),
+                                        )
+                                    }
+                                }
+                            }
+
+                            ProStoreState.Unavailable -> {
+                                item(key = "unavailable") {
+                                    ProTvInfoBox(text = stringResource(R.string.livetv_pro_unavailable))
+                                }
+                            }
+
+                            is ProStoreState.Ready -> {
+                                if (readyOffers.isEmpty()) {
+                                    item(key = "unavailable_empty") {
+                                        ProTvInfoBox(text = stringResource(R.string.livetv_pro_unavailable))
+                                    }
+                                } else {
+                                    itemsIndexed(
+                                        items = readyOffers,
+                                        key = { _, offer -> "offer_${offer.plan.name}" },
+                                    ) { index, offer ->
+                                        val isInitial = initialFocusKey == "offer_0" && index == 0
+                                        ProTvOfferRow(
+                                            offer = offer,
+                                            enabled = activity != null && !pending,
+                                            onClick = {
+                                                val act = activity
+                                                if (act != null) {
+                                                    purchaseUnavailable = false
+                                                    scope.launch {
+                                                        purchaseUnavailable =
+                                                            proStore.purchase(act, offer.plan) is
+                                                                PurchaseLaunchResult.Unavailable
+                                                    }
+                                                }
+                                            },
+                                            modifier = if (isInitial) {
+                                                Modifier
+                                                    .focusRequester(initialFocus)
+                                                    .onFocusChanged { initialTargetHasFocus = it.hasFocus }
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item(key = "actions") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (showPurchaseUi) {
+                                val restoreIsInitial = initialFocusKey == "restore"
+                                LiveTvDialogButton(
+                                    label = stringResource(R.string.livetv_pro_restore),
+                                    onClick = { proStore.restorePurchases() },
+                                    style = LiveTvDialogActionStyle.Default,
+                                    modifier = if (restoreIsInitial) {
+                                        Modifier
+                                            .focusRequester(initialFocus)
+                                            .onFocusChanged { initialTargetHasFocus = it.hasFocus }
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                            }
+                            val closeIsInitial = initialFocusKey == "close"
+                            LiveTvDialogButton(
+                                label = stringResource(R.string.livetv_pro_close),
+                                onClick = onDismiss,
+                                style = if (showPurchaseUi) {
+                                    LiveTvDialogActionStyle.Default
+                                } else {
+                                    LiveTvDialogActionStyle.Primary
+                                },
+                                modifier = if (closeIsInitial) {
+                                    Modifier
+                                        .focusRequester(initialFocus)
+                                        .onFocusChanged { initialTargetHasFocus = it.hasFocus }
+                                } else {
+                                    Modifier
+                                },
+                            )
+                        }
+                    }
+
+                    if (supportUrl != null) {
+                        item(key = "support_url") {
+                            ProTvInfoBox(
+                                text = stringResource(R.string.livetv_pro_support_development, supportUrl),
+                            )
+                        }
+                    }
+
+                    item(key = "features_header") {
+                        Text(
+                            text = stringResource(R.string.livetv_pro_features_header).liveTvDisplayUppercase(),
+                            style = LiveTvType.groupHeader(),
+                            color = LiveTvColors.SecondaryText,
+                            modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+                        )
+                    }
+
+                    items(
+                        items = ProFeature.entries,
+                        key = { "feature_${it.name}" },
+                    ) { feature ->
+                        ProTvFeatureRow(
+                            title = stringResource(feature.titleRes),
+                            description = stringResource(feature.descRes),
+                            badge = if (feature.shipped) null else comingSoon,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProTvOfferRow(
+    offer: ProOffer,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val foreground = if (isFocused) LiveTvColors.DarkInk else Color.White
+
+    val planTitle = when (offer.plan) {
+        ProPlan.YEARLY -> stringResource(R.string.livetv_pro_plan_yearly)
+        ProPlan.LIFETIME -> stringResource(R.string.livetv_pro_plan_lifetime)
+    }
+    val planDetail = when (offer.plan) {
+        ProPlan.YEARLY -> offer.freeTrialDays?.let { days ->
+            stringResource(R.string.livetv_pro_free_trial, days)
+        }
+        ProPlan.LIFETIME -> stringResource(R.string.livetv_pro_plan_lifetime_desc)
+    }
+
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(shape = LiveTvShapes.RowShape),
+        colors = liveTvInvertedRowColors(containerColor = LiveTvColors.SelectedRest),
+        border = liveTvInvertedRowBorder(),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = planTitle,
+                    style = LiveTvType.settingsRow(),
+                    fontWeight = FontWeight.SemiBold,
+                    color = foreground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!planDetail.isNullOrBlank()) {
+                    Text(
+                        text = planDetail,
+                        style = LiveTvType.rowDetail(),
+                        color = foreground.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Text(
+                text = offer.formattedPrice,
+                style = LiveTvType.settingsRow(),
+                fontWeight = FontWeight.SemiBold,
+                color = foreground,
+                maxLines = 1,
+            )
+            Text(
+                text = stringResource(R.string.livetv_pro_buy),
+                style = LiveTvType.dialogButton(),
+                color = foreground,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProTvFeatureRow(
+    title: String,
+    description: String,
+    badge: String?,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val foreground = if (isFocused) LiveTvColors.DarkInk else Color.White
+
+    Surface(
+        onClick = {},
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(shape = LiveTvShapes.RowShape),
+        colors = liveTvInvertedRowColors(),
+        border = liveTvInvertedRowBorder(),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = LiveTvType.settingsRow(),
+                    fontWeight = FontWeight.Medium,
+                    color = foreground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = description,
+                    style = LiveTvType.rowDetail(),
+                    color = foreground.copy(alpha = 0.72f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!badge.isNullOrBlank()) {
+                Text(
+                    text = badge,
+                    style = LiveTvType.rowDetail(),
+                    color = foreground.copy(alpha = 0.65f),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProTvInfoBox(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(LiveTvShapes.RowShape)
+            .background(LiveTvColors.RowRest)
+            .border(1.dp, LiveTvColors.RowBorder, LiveTvShapes.RowShape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Text(
+            text = text,
+            style = LiveTvType.dialogBody(),
+            color = LiveTvColors.Paper,
+        )
+    }
+}
+
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return current as? Activity
+}
+
+@get:StringRes
+private val ProFeature.titleRes: Int
+    get() = when (this) {
+        ProFeature.MULTI_VIEW -> R.string.livetv_pro_feature_multi_view_title
+        ProFeature.GUIDE_CUSTOMIZATION -> R.string.livetv_pro_feature_guide_customization_title
+        ProFeature.FRAME_RATE_MATCHING -> R.string.livetv_pro_feature_frame_rate_matching_title
+        ProFeature.MULTIPLE_FAVORITES -> R.string.livetv_pro_feature_multiple_favorites_title
+        ProFeature.BACKUP_RESTORE -> R.string.livetv_pro_feature_backup_restore_title
+        ProFeature.REMOTE_SHORTCUTS -> R.string.livetv_pro_feature_remote_shortcuts_title
+    }
+
+@get:StringRes
+private val ProFeature.descRes: Int
+    get() = when (this) {
+        ProFeature.MULTI_VIEW -> R.string.livetv_pro_feature_multi_view_desc
+        ProFeature.GUIDE_CUSTOMIZATION -> R.string.livetv_pro_feature_guide_customization_desc
+        ProFeature.FRAME_RATE_MATCHING -> R.string.livetv_pro_feature_frame_rate_matching_desc
+        ProFeature.MULTIPLE_FAVORITES -> R.string.livetv_pro_feature_multiple_favorites_desc
+        ProFeature.BACKUP_RESTORE -> R.string.livetv_pro_feature_backup_restore_desc
+        ProFeature.REMOTE_SHORTCUTS -> R.string.livetv_pro_feature_remote_shortcuts_desc
+    }

@@ -33,3 +33,5 @@ include(":baselineprofile-tv")
 include(":livetv-core")
 include(":livetv-tv")
 include(":livetv-phone")
+// GRAINWAVE-SEAM: Play Billing backing for Pro; only the `play` flavor of each app depends on it.
+include(":pro-billing")

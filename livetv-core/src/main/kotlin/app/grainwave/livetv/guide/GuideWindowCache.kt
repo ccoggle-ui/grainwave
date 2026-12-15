@@ -6,6 +6,9 @@ import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.GuideResponse
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -70,10 +73,14 @@ class GuideWindowCache(
     // Access order: iteration starts at the least recently used entry.
     private val entries = LinkedHashMap<Key, GuideWindowEntry>(maxEntries + 1, 0.75f, true)
     private var _generation = 0L
+    private val _configVersion = MutableStateFlow(0L)
 
     /** Incremented whenever every entry is dropped, so a reader knows to rebuild its grid. */
     @get:Synchronized
     val generation: Long get() = _generation
+
+    /** Incremented when a source configuration change requires reloading cached guide windows. */
+    val configVersion: StateFlow<Long> = _configVersion.asStateFlow()
 
     /** The number of cached windows, expired ones included; `:livetv-core` keeps at most 12. */
     @Synchronized
@@ -161,6 +168,12 @@ class GuideWindowCache(
         if (entries.isEmpty()) return
         entries.clear()
         _generation++
+    }
+
+    /** Drops cached windows and notifies open guides to reload windows without refreshing sources. */
+    fun invalidateForSourceChange() {
+        invalidateAll()
+        _configVersion.value = _configVersion.value + 1L
     }
 
     /** A point-in-time copy of every cached window, oldest first. */

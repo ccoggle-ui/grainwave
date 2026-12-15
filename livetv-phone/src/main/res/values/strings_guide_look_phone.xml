@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <!-- Phone guide customization ("Guide look", Pro). -->
+    <string name="livetv_phone_guide_look_title">Guide look</string>
+    <string name="livetv_phone_guide_look_help">Customize genre colors, cell style, density, theme, filters, and highlights.</string>
+    <string name="livetv_phone_guide_look_locked_desc">Customize colors, style, density, theme, filters, and highlights.</string>
+    <string name="livetv_phone_guide_look_pro_badge">Pro</string>
+    <string name="livetv_phone_guide_look_pro_ended">Your guide look is saved and returns with Pro.</string>
+    <string name="livetv_phone_guide_look_get_pro">Get Pro</string>
+
+    <!-- Live preview -->
+    <string name="livetv_phone_guide_look_preview_title">Preview</string>
+    <string name="livetv_phone_guide_look_preview_sample_sports">Championship Game</string>
+    <string name="livetv_phone_guide_look_preview_sample_movies">Late Night Cinema</string>
+    <string name="livetv_phone_guide_look_preview_sample_news">Evening News</string>
+
+    <!-- Appearance section -->
+    <string name="livetv_phone_guide_look_appearance_section">Appearance</string>
+
+    <!-- Style -->
+    <string name="livetv_phone_guide_look_style_label">Style</string>
+    <string name="livetv_phone_guide_look_style_fill">Fill</string>
+    <string name="livetv_phone_guide_look_style_fill_detail">Tinted genre background on each cell</string>
+    <string name="livetv_phone_guide_look_style_edge_stripe">Edge stripe</string>
+    <string name="livetv_phone_guide_look_style_edge_stripe_detail">Color bar on the left edge, no cell fill</string>
+    <string name="livetv_phone_guide_look_style_badge">Badge</string>
+    <string name="livetv_phone_guide_look_style_badge_detail">Small genre label, no cell fill</string>
+
+    <!-- Density -->
+    <string name="livetv_phone_guide_look_density_label">Density</string>
+    <string name="livetv_phone_guide_look_density_compact">Compact</string>
+    <string name="livetv_phone_guide_look_density_compact_detail">Shorter rows to show more channels</string>
+    <string name="livetv_phone_guide_look_density_standard">Standard</string>
+    <string name="livetv_phone_guide_look_density_standard_detail">Balanced row height and text size</string>
+    <string name="livetv_phone_guide_look_density_large">Large</string>
+    <string name="livetv_phone_guide_look_density_large_detail">Taller rows with larger text</string>
+
+    <!-- Theme -->
+    <string name="livetv_phone_guide_look_theme_label">Theme</string>
+    <string name="livetv_phone_guide_look_theme_default">Default</string>
+    <string name="livetv_phone_guide_look_theme_oled_black">OLED black</string>
+    <string name="livetv_phone_guide_look_theme_slate">Slate</string>
+    <string name="livetv_phone_guide_look_theme_midnight">Midnight</string>
+
+    <!-- Accent & swatches -->
+    <string name="livetv_phone_guide_look_accent_label">Accent color</string>
+    <string name="livetv_phone_guide_look_accent_desc">Selection outline, now line, and progress bar</string>
+    <string name="livetv_phone_guide_look_swatch_default">Default</string>
+    <string name="livetv_phone_guide_look_swatch_custom">Custom</string>
+    <string name="livetv_phone_guide_look_swatch_blue">Blue</string>
+    <string name="livetv_phone_guide_look_swatch_cyan">Cyan</string>
+    <string name="livetv_phone_guide_look_swatch_green">Green</string>
+    <string name="livetv_phone_guide_look_swatch_gold">Gold</string>
+    <string name="livetv_phone_guide_look_swatch_orange">Orange</string>
+    <string name="livetv_phone_guide_look_swatch_red">Red</string>
+    <string name="livetv_phone_guide_look_swatch_pink">Pink</string>
+    <string name="livetv_phone_guide_look_swatch_purple">Purple</string>
+    <string name="livetv_phone_guide_look_choose_color">Choose a color</string>
+    <string name="livetv_phone_guide_look_close">Close</string>
+
+    <!-- Genre colors -->
+    <string name="livetv_phone_guide_look_genre_colors_section">Genre colors</string>
+    <string name="livetv_phone_guide_look_genre_colors_footer">Pick a swatch for each genre or reset back to defaults.</string>
+    <string name="livetv_phone_guide_look_genre_colors_reset">Reset genre colors</string>
+
+    <!-- Filters & sports only -->
+    <string name="livetv_phone_guide_look_filters_section">Filters</string>
+    <string name="livetv_phone_guide_look_sports_only_label">Sports only</string>
+    <string name="livetv_phone_guide_look_sports_only_desc">Dims non-sports programmes in the grid and hides non-sports channels in the list.</string>
+    <string name="livetv_phone_guide_look_sports_only_empty">No sports programmes in this time window</string>
+    <string name="livetv_phone_guide_look_genre_chips_all">All</string>
+    <string name="livetv_phone_guide_look_genre_chips_reset_row">Show all genres</string>
+    <plurals name="livetv_phone_guide_look_hidden_genres_count">
+        <item quantity="one">%1$d genre dimmed</item>
+        <item quantity="other">%1$d genres dimmed</item>
+    </plurals>
+
+    <!-- Highlight rules -->
+    <string name="livetv_phone_guide_look_highlights_section">Highlight rules</string>
+    <string name="livetv_phone_guide_look_highlights_footer">Matching programmes get a colored outline in the guide and a star in details.</string>
+    <string name="livetv_phone_guide_look_highlights_empty">No highlight rules yet. Add a keyword or followed team.</string>
+    <string name="livetv_phone_guide_look_highlights_add_keyword">Add keyword rule</string>
+    <string name="livetv_phone_guide_look_highlights_add_team">Add team rule</string>
+    <string name="livetv_phone_guide_look_highlights_kind_keyword">Keyword</string>
+    <string name="livetv_phone_guide_look_highlights_kind_team">Team</string>
+    <string name="livetv_phone_guide_look_highlights_any_followed_team">Any followed team</string>
+    <string name="livetv_phone_guide_look_highlights_any_followed_team_desc">Matches any team you follow in Sports</string>
+    <string name="livetv_phone_guide_look_highlights_followed_team_badge">Followed team</string>
+    <string name="livetv_phone_guide_look_highlights_no_followed_teams">No followed teams yet. Follow teams in the Sports tab, or choose Any followed team above.</string>
+    <string name="livetv_phone_guide_look_highlights_keyword_title">Add keyword rule</string>
+    <string name="livetv_phone_guide_look_highlights_keyword_placeholder">e.g. Finals, Playoffs, Breaking</string>
+    <string name="livetv_phone_guide_look_highlights_keyword_error_blank">Enter a keyword to highlight.</string>
+    <string name="livetv_phone_guide_look_highlights_team_title">Add team rule</string>
+    <string name="livetv_phone_guide_look_highlights_color_label">Outline color</string>
+    <string name="livetv_phone_guide_look_highlights_action_add">Add</string>
+    <string name="livetv_phone_guide_look_highlights_action_cancel">Cancel</string>
+    <string name="livetv_phone_guide_look_highlights_rule_remove">Remove rule</string>
+    <string name="livetv_phone_guide_look_highlight_marker_cd">Highlighted programme</string>
+
+    <!-- Reset -->
+    <string name="livetv_phone_guide_look_reset_label">Reset to defaults</string>
+    <string name="livetv_phone_guide_look_reset_confirm_title">Reset guide look?</string>
+    <string name="livetv_phone_guide_look_reset_confirm_body">This restores the default genre colors, style, density, theme, filters, and highlight rules.</string>
+    <string name="livetv_phone_guide_look_reset_confirm_action">Reset</string>
+</resources>

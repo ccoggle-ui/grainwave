@@ -1,19 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.repository
 
+import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.favorites.FavoriteListsRepository
+import app.grainwave.livetv.favorites.mergeFavoriteListGroups
 import app.grainwave.livetv.guide.GuideChannelSource
+import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.hidden.HiddenSet
+import app.grainwave.livetv.hidden.filterChannelsState
+import app.grainwave.livetv.hidden.filterGroupChannels
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.source.SourceId
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 /**
@@ -44,14 +54,23 @@ class CompositeChannelSource(
     private val preferences: LiveTvPreferences,
     scope: CoroutineScope? = null,
     private val effectiveSourceResolver: EffectiveSourceResolver = EffectiveSourceResolver(),
+    private val hiddenChannels: HiddenChannels? = null,
+    private val favoriteLists: FavoriteListsRepository? = null,
     private val localFactory: (SourceId) -> GuideChannelSource,
 ) : GuideChannelSource {
 
     private val locals = ConcurrentHashMap<String, GuideChannelSource>()
 
+    @Volatile
+    private var latestEffectiveSourceId: String? = null
+
+    @Volatile
+    private var latestCustomGroupChannels: Pair<String, Map<String, List<LiveChannelEntity>>>? = null
+
     init {
         scope?.launch {
-            delegateFor(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first()))
+            val activeSourceId = activeEffectiveSourceId()
+            delegateFor(activeSourceId)
             LivePerf.mark("guide_active_source")
         }
     }
@@ -65,22 +84,116 @@ class CompositeChannelSource(
                     emitAll(preferences.activeSourceId)
                 }.distinctUntilChanged(),
             )
-            .flatMapLatest { activeSourceId -> delegateFor(activeSourceId).state }
+            .flatMapLatest { activeSourceId ->
+                latestEffectiveSourceId = activeSourceId
+                val delegateState = delegateFor(activeSourceId).state
+                val hidden = hiddenChannels
+                val lists = favoriteLists
+                when {
+                    hidden == null && lists == null -> delegateState
+                    lists == null ->
+                        combine(delegateState, hidden!!.snapshot) { channelsState, hiddenSet ->
+                            filterChannelsState(
+                                state = channelsState,
+                                sourceId = activeSourceId,
+                                hidden = hiddenSet,
+                            )
+                        }.distinctUntilChanged()
+
+                    else ->
+                        combine(
+                            delegateState,
+                            hidden?.snapshot ?: flowOf(HiddenSet.EMPTY),
+                            lists.observeListsForSource(activeSourceId),
+                            lists.isReadOnly,
+                        ) { channelsState, hiddenSet, listEntries, isReadOnly ->
+                            val filtered =
+                                if (hidden == null) {
+                                    channelsState
+                                } else {
+                                    filterChannelsState(
+                                        state = channelsState,
+                                        sourceId = activeSourceId,
+                                        hidden = hiddenSet,
+                                    )
+                                }
+                            mergeFavoriteListGroups(
+                                state = filtered,
+                                sourceId = activeSourceId,
+                                lists = listEntries,
+                                hidden = hiddenSet,
+                                isReadOnly = isReadOnly,
+                            )
+                        }.distinctUntilChanged().onEach { mergedState ->
+                            val customByGroupId = LinkedHashMap<String, List<LiveChannelEntity>>()
+                            for (group in mergedState.groups) {
+                                if (ChannelGroupIds.isCustomList(group.id)) {
+                                    customByGroupId[group.id] = group.channels
+                                }
+                            }
+                            latestCustomGroupChannels = activeSourceId to customByGroupId
+                        }
+                }
+            }
+
+    /**
+     * The channels of [groupId] for the current effective source as of its most recent state
+     * emission, or an empty list before the first emission. Never suspends or queries Room.
+     */
+    override fun channelsForGroup(groupId: String): List<LiveChannelEntity> {
+        val activeSourceId =
+            latestEffectiveSourceId
+                ?: preferences.currentActiveSourceIdIfLoaded
+                ?: SourceId.GATEWAY.value
+        val raw =
+            if (ChannelGroupIds.isCustomList(groupId)) {
+                latestCustomGroupChannels
+                    ?.takeIf { (cachedSourceId, _) -> cachedSourceId == activeSourceId }
+                    ?.second
+                    ?.get(groupId)
+                    .orEmpty()
+            } else {
+                delegateFor(activeSourceId).channelsForGroup(groupId)
+            }
+        val hidden = hiddenChannels?.snapshot?.value ?: return raw
+        return filterGroupChannels(
+            sourceId = activeSourceId,
+            groupId = groupId,
+            channels = raw,
+            hidden = hidden,
+        )
+    }
 
     /** Replaces the active source's favorites through its own repository. */
     override suspend fun setFavorites(channelIds: List<String>): Boolean =
-        delegateFor(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first()))
-            .setFavorites(channelIds)
+        delegateFor(activeEffectiveSourceId()).setFavorites(channelIds)
+
+    /** Replaces the active source's custom channel order through its own repository. */
+    override suspend fun setChannelOrder(channelIds: List<String>): Boolean =
+        setChannelOrder(
+            sourceId = activeEffectiveSourceId(),
+            channelIds = channelIds,
+        )
+
+    /** Replaces [sourceId]'s custom channel order through its own repository. */
+    suspend fun setChannelOrder(
+        sourceId: String,
+        channelIds: List<String>,
+    ): Boolean = delegateFor(sourceId).setChannelOrder(channelIds)
 
     /** Revalidates the active source's catalog through its own repository. */
     override suspend fun refresh(): ChannelsRefreshResult =
-        delegateFor(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first())).refresh()
+        delegateFor(activeEffectiveSourceId()).refresh()
 
     /** Releases the active source's deferred full-catalog load (local sources only). */
     override suspend fun onGuideFirstPaint() {
-        delegateFor(effectiveSourceResolver.effectiveId(preferences.activeSourceId.first()))
-            .onGuideFirstPaint()
+        delegateFor(activeEffectiveSourceId()).onGuideFirstPaint()
     }
+
+    private suspend fun activeEffectiveSourceId(): String =
+        effectiveSourceResolver
+            .effectiveId(preferences.activeSourceId.first())
+            .also { latestEffectiveSourceId = it }
 
     private fun delegateFor(activeSourceId: String): GuideChannelSource =
         if (activeSourceId == SourceId.GATEWAY.value) {

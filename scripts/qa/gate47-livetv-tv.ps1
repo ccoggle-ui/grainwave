@@ -693,7 +693,7 @@ function Test-RailRowFocused {
     <#
     .SYNOPSIS
         True when the focused node is a group rail row: its text is a group label followed by a
-        count badge ("All | 2339"), it is not a 'LIVE |' programme cell, and it sits in the rail
+        count badge ("All | 2339"), it is not an airing programme cell, and it sits in the rail
         column (left of the guide, measured against the screen width).
     #>
     param([xml]$Xml)
@@ -701,7 +701,7 @@ function Test-RailRowFocused {
     $focused = Get-FocusedNode -Xml $Xml
     if (-not $focused) { return $false }
     $text = Get-NodeSubtreeText -Node $focused
-    if ($text -cmatch '^LIVE \|') { return $false }
+    if (Test-AiringText $text) { return $false }
     if ($text -notmatch '\| \d+$') { return $false }
     $rect = Get-BoundsRect -Bounds $focused.GetAttribute('bounds')
     $screen = Get-BoundsRect -Bounds ($Xml.SelectSingleNode('/hierarchy/node').GetAttribute('bounds'))
@@ -1291,11 +1291,45 @@ function Start-AppWithGateway {
     }
 }
 
+# Airing cells carry no visible text marker (LIVE shows only on programmes flagged live), so a
+# cell is airing when its "h:mm – h:mm AM/PM" range covers the emulator's local clock.
+$GuideTimeRangePattern = '(\d{1,2}):(\d{2})\s*(AM|PM)?\s*[–-]\s*(\d{1,2}):(\d{2})\s*(AM|PM)'
+
+function Get-DeviceNowMinutes {
+    if ($script:deviceNowAt -and ((Get-Date) - $script:deviceNowAt).TotalSeconds -lt 30) {
+        return $script:deviceNowMinutes
+    }
+    $out = (Invoke-BoxBAdb -AdbArgs 'shell date +%H:%M' -AllowFailure) -join "`n"
+    if ($out -match '(\d{1,2}):(\d{2})') {
+        $script:deviceNowMinutes = [int]$Matches[1] * 60 + [int]$Matches[2]
+        $script:deviceNowAt = Get-Date
+    }
+    return $script:deviceNowMinutes
+}
+
+function Test-AiringText {
+    param([string]$Text)
+    if (-not $Text -or $Text -notmatch $GuideTimeRangePattern) { return $false }
+    $toMinutes = { param([int]$h, [int]$m, [string]$ampm) (($h % 12) + $(if ($ampm -eq 'PM') { 12 } else { 0 })) * 60 + $m }
+    $endAmPm = $Matches[6]
+    $startAmPm = if ($Matches[3]) { $Matches[3] } else { $endAmPm }
+    $start = & $toMinutes ([int]$Matches[1]) ([int]$Matches[2]) $startAmPm
+    $end = & $toMinutes ([int]$Matches[4]) ([int]$Matches[5]) $endAmPm
+    if (-not $Matches[3] -and $start -gt $end) {
+        $start = & $toMinutes ([int]$Matches[1]) ([int]$Matches[2]) $(if ($endAmPm -eq 'PM') { 'AM' } else { 'PM' })
+    }
+    if ($end -le $start) { $end += 1440 }
+    $now = Get-DeviceNowMinutes
+    if ($null -eq $now) { return $false }
+    if ($now -lt $start) { $now += 1440 }
+    return ($now -ge $start -and $now -lt $end)
+}
+
 function Open-LiveTvGuideFromHome {
     <#
     .SYNOPSIS
         Navigates with the D-pad from Home to the Live TV tab, opens it, waits for the
-        guide toolbar and programmes, and optionally waits for initial focus on a 'LIVE |' cell.
+        guide toolbar and programmes, and optionally waits for initial focus on an airing cell.
     #>
     param([switch]$WaitForNowFocus)
 
@@ -1357,13 +1391,13 @@ function Open-LiveTvGuideFromHome {
     $nowFocusedXml = $null
     $nowFocusPath = 'none'
     if ($guideXml -and $WaitForNowFocus) {
-        if ((Get-FocusedText -Xml $guideXml) -cmatch '^LIVE \|') {
+        if (Test-AiringText (Get-FocusedText -Xml $guideXml)) {
             $nowFocusedXml = $guideXml
             $nowFocusPath = 'auto focus'
         }
         else {
-            $nowFocusedXml = Wait-UiConditionOrNull -TimeoutSeconds 15 -PollMs 500 -Description 'freshly focused LIVE now cell' -Condition {
-                param($x) (Get-FocusedText -Xml $x) -cmatch '^LIVE \|'
+            $nowFocusedXml = Wait-UiConditionOrNull -TimeoutSeconds 15 -PollMs 500 -Description 'freshly focused airing now cell' -Condition {
+                param($x) Test-AiringText (Get-FocusedText -Xml $x)
             }
             if ($nowFocusedXml) {
                 $nowFocusPath = 'auto focus'
@@ -1375,8 +1409,8 @@ function Open-LiveTvGuideFromHome {
                 if ($toolbarFocused -cmatch '^(Search|Live TV settings)$') {
                     Add-StepLog "Auto focus stopped on toolbar '$toolbarFocused'; pressing DPAD_DOWN once to reach the now cell."
                     Send-KeyEvent -KeyCode $KEYCODE_DPAD_DOWN -SettleMs 500
-                    $nowFocusedXml = Wait-UiConditionOrNull -TimeoutSeconds 8 -PollMs 500 -Description 'LIVE now cell after DPAD_DOWN' -Condition {
-                        param($x) (Get-FocusedText -Xml $x) -cmatch '^LIVE \|'
+                    $nowFocusedXml = Wait-UiConditionOrNull -TimeoutSeconds 8 -PollMs 500 -Description 'airing now cell after DPAD_DOWN' -Condition {
+                        param($x) Test-AiringText (Get-FocusedText -Xml $x)
                     }
                     if ($nowFocusedXml) { $nowFocusPath = 'after Down' }
                 }
@@ -1402,7 +1436,7 @@ function Open-FreshLiveTvGuide {
     <#
     .SYNOPSIS
         Reopens the Live TV guide cleanly from a fresh process launch so the grid starts
-        with the airing 'LIVE |' now cell focused.
+        with the airing now cell focused.
     #>
     param(
         [switch]$ClearLogcat,
@@ -1486,12 +1520,12 @@ function Return-ToGuideGrid {
 function Find-AndFocusAiringCell {
     <#
     .SYNOPSIS
-        Puts real focus on the programme cell airing now: a grid cell whose subtree starts with
-        the grid's "LIVE" label. Works from any starting focus. The open rail is closed first
+        Puts real focus on the programme cell airing now: a grid cell whose "h:mm – h:mm AM/PM"
+        range covers the emulator clock (LIVE shows only on programmes flagged live, so it is
+        not an airing marker). Works from any starting focus. The open rail is closed first
         (Right returns to the grid), the toolbar steps down into the grid, and inside the grid
-        focus moves Left or Right along its row towards the LIVE label, or Up or Down towards
-        the row that holds it. The match is case-sensitive, so toolbar labels such as "Live TV"
-        never count as a LIVE cell.
+        focus moves Left or Right along its row towards the airing cell, or Up or Down towards
+        the row that holds it.
     #>
     param([int]$MaxSteps = 40)
 
@@ -1505,7 +1539,7 @@ function Find-AndFocusAiringCell {
         }
         $focused = Get-FocusedNode -Xml $xml
         $focusedText = if ($focused) { Get-NodeSubtreeText -Node $focused } else { '' }
-        if ($focusedText -cmatch '^LIVE\b') { return $xml }
+        if (Test-AiringText $focusedText) { return $xml }
         if ($focusedText -match $toolbarPattern) {
             Send-KeyEvent -KeyCode $KEYCODE_DPAD_DOWN -SettleMs 350
             continue
@@ -1519,14 +1553,14 @@ function Find-AndFocusAiringCell {
         $focusedY = ($focusedRect.Y1 + $focusedRect.Y2) / 2
         $focusedX = ($focusedRect.X1 + $focusedRect.X2) / 2
 
-        # A LIVE label whose centre lies inside the focused cell's band is on the same row.
-        # Otherwise the nearest LIVE label decides the vertical direction. With no LIVE label on
+        # An airing time range whose centre lies inside the focused cell's band is on the same row.
+        # Otherwise the nearest airing range decides the vertical direction. With no airing range on
         # screen the airing row is most likely above (the guide scrolls down), so go up.
         $sameRow = $null
         $direction = $KEYCODE_DPAD_UP
         $nearestDy = [double]::MaxValue
-        foreach ($n in @(Get-NodesMatching -Xml $xml -Pattern '^LIVE$')) {
-            if ($n.GetAttribute('text') -cne 'LIVE') { continue }
+        foreach ($n in @(Get-NodesMatching -Xml $xml -Pattern $GuideTimeRangePattern)) {
+            if (-not (Test-AiringText $n.GetAttribute('text'))) { continue }
             $r = Get-BoundsRect -Bounds $n.GetAttribute('bounds')
             if (-not $r) { continue }
             $liveY = ($r.Y1 + $r.Y2) / 2
@@ -1834,17 +1868,17 @@ try {
         $j3FallbackXml = if ($j3Open.GuideXml) { $j3Open.GuideXml } else { Get-UiDumpXml }
         if ($j3FallbackXml) { Get-FocusedText -Xml $j3FallbackXml } else { '' }
     }
-    $j3OnLiveCell = [bool]($j3FocusedText -cmatch '^LIVE \|')
+    $j3OnAiringCell = [bool](Test-AiringText $j3FocusedText)
     Add-StepLog "J3 now-cell focus path: $($j3Open.NowFocusPath)"
 
     $railXml = $null
     $railFailDetail = 'the rail never expanded (no Favorites/All rows in the dump)'
-    if (-not $j3OnLiveCell) {
+    if (-not $j3OnAiringCell) {
         $railFailDetail = if ($j3Open.FailureReason) {
             "$($j3Open.FailureReason) (focused='$j3FocusedText')"
         }
         else {
-            "fresh guide did not focus a 'LIVE |' now cell (focused='$j3FocusedText')"
+            "fresh guide did not focus an airing now cell (focused='$j3FocusedText')"
         }
     }
     else {
@@ -1967,7 +2001,7 @@ try {
         $j4FallbackXml = if ($j4Open.GuideXml) { $j4Open.GuideXml } else { Get-UiDumpXml }
         if ($j4FallbackXml) { Get-FocusedText -Xml $j4FallbackXml } else { '' }
     }
-    $onAiringCell = [bool]($airingFocused -cmatch '^LIVE \|')
+    $onAiringCell = [bool](Test-AiringText $airingFocused)
     Add-StepLog "Airing cell focus: $airingFocused (path: $($j4Open.NowFocusPath))"
 
     $tuneStarted = $false

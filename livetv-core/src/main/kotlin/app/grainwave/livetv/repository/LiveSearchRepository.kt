@@ -6,6 +6,10 @@ import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.SearchResponse
 import app.grainwave.livetv.data.LiveCacheDao
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.hidden.HiddenSet
+import app.grainwave.livetv.hidden.filterGatewaySearchResponse
+import app.grainwave.livetv.hidden.isChannelEntityHidden
 import app.grainwave.livetv.source.RoomSourceWriter
 import app.grainwave.livetv.source.SourceId
 import kotlinx.coroutines.flow.first
@@ -30,6 +34,8 @@ class LiveSearchRepository(
     private val preferences: LiveTvPreferences,
     private val dao: LiveCacheDao,
     private val effectiveSourceResolver: EffectiveSourceResolver = EffectiveSourceResolver(),
+    private val hiddenChannels: HiddenChannels? = null,
+    private val gatewayScopeProvider: (suspend () -> String)? = null,
 ) {
     /** Searches channels matching [query], returning at most [limit] of them. */
     suspend fun search(query: String, limit: Int = 25): GatewayResult<SearchResponse> {
@@ -39,17 +45,20 @@ class LiveSearchRepository(
         }
         val activeSourceId = effectiveSourceResolver.effectiveId(preferences.activeSourceId.first())
         if (activeSourceId == SourceId.GATEWAY.value) {
-            return gatewaySearch(query, limit)
+            return filterGatewayResult(gatewaySearch(query, limit))
         }
         if (limit <= 0) {
             return GatewayResult.Success(SearchResponse())
         }
+        val hidden = hiddenChannels?.currentSnapshot() ?: HiddenSet.EMPTY
         val scope = RoomSourceWriter.scopeFor(SourceId(activeSourceId))
         val channels =
             dao.getChannels(scope)
+                .asSequence()
                 .filter { channel ->
-                    channel.name.contains(trimmed, ignoreCase = true) ||
-                        channel.displayNumber.contains(trimmed, ignoreCase = true)
+                    !isChannelEntityHidden(activeSourceId, channel, hidden) &&
+                        (channel.name.contains(trimmed, ignoreCase = true) ||
+                            channel.displayNumber.contains(trimmed, ignoreCase = true))
                 }
                 .mapNotNull { channel ->
                     val id = channel.channelId.toIntOrNull() ?: return@mapNotNull null
@@ -63,6 +72,51 @@ class LiveSearchRepository(
                     )
                 }
                 .take(limit)
+                .toList()
         return GatewayResult.Success(SearchResponse(channels = channels))
+    }
+
+    private suspend fun filterGatewayResult(
+        result: GatewayResult<SearchResponse>,
+    ): GatewayResult<SearchResponse> {
+        val success = result as? GatewayResult.Success ?: return result
+        val hiddenSource = hiddenChannels ?: return result
+        val hidden = hiddenSource.currentSnapshot()
+        val gatewayId = SourceId.GATEWAY.value
+        if (hidden.isEmptyForSource(gatewayId)) return result
+        val extraGroupIds = resolveExtraProgrammeGroupIds(success.data, hidden)
+        val filtered = filterGatewaySearchResponse(success.data, hidden, extraGroupIds)
+        if (filtered === success.data) return result
+        return success.copy(data = filtered)
+    }
+
+    private suspend fun resolveExtraProgrammeGroupIds(
+        response: SearchResponse,
+        hidden: HiddenSet,
+    ): Map<Int, Int> {
+        val gatewayId = SourceId.GATEWAY.value
+        if (response.programmes.isEmpty() || !hidden.hasHiddenGroupsForSource(gatewayId)) {
+            return emptyMap()
+        }
+        val scopeProvider = gatewayScopeProvider ?: return emptyMap()
+        val knownIds = response.channels.mapTo(HashSet()) { it.id }
+        val unresolvedIds =
+            response.programmes
+                .asSequence()
+                .map { it.channelId }
+                .filter { it !in knownIds && !hidden.isChannelKeyHidden(gatewayId, it.toString()) }
+                .distinct()
+                .map { it.toString() }
+                .toList()
+        if (unresolvedIds.isEmpty()) return emptyMap()
+        val scope = scopeProvider()
+        val rows = dao.getChannelsByIds(scope, unresolvedIds)
+        if (rows.isEmpty()) return emptyMap()
+        val resolved = HashMap<Int, Int>(rows.size)
+        for (row in rows) {
+            val id = row.channelId.toIntOrNull() ?: continue
+            resolved[id] = row.groupId
+        }
+        return resolved
     }
 }

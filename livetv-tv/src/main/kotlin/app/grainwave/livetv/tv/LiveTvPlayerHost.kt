@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.tv
 
+import android.media.MediaFormat
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -15,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -22,19 +27,45 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.media3.common.Format
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DecoderCounters
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener
+import java.util.concurrent.atomic.AtomicReference
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.pro.Entitlements
+import app.grainwave.livetv.pro.ProFeature
+import app.grainwave.livetv.remote.RemoteAction
+import app.grainwave.livetv.remote.RemoteShortcutResolver
+import app.grainwave.livetv.repository.ChannelGroupIds
+import app.grainwave.livetv.player.LiveAspectMode
+import app.grainwave.livetv.player.LiveAudioTrack
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.player.LiveTextTrack
 import app.grainwave.livetv.player.RecordingPlayTarget
 import app.grainwave.livetv.player.RecordingPlayback
+import app.grainwave.livetv.tv.favorites.AddToListTvDialog
 import app.grainwave.livetv.tv.osd.MiniGuideOverlay
+import app.grainwave.livetv.tv.player.FRAME_RATE_MATCH_DEBOUNCE_MS
+import app.grainwave.livetv.tv.player.FrameRateTimestampSampler
+import app.grainwave.livetv.tv.player.LIVE_FRAME_RATE_LOG_TAG
 import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_BACK
 import app.grainwave.livetv.tv.player.LiveBannerContent
+import app.grainwave.livetv.tv.player.LiveFrameRateController
 import app.grainwave.livetv.tv.player.LivePlayerKeyOutcome
 import app.grainwave.livetv.tv.player.LivePlayerScreen
 import app.grainwave.livetv.tv.player.LivePlayerSession
@@ -42,20 +73,27 @@ import app.grainwave.livetv.tv.player.LiveZapPreview
 import app.grainwave.livetv.tv.player.NumberEntryDisplay
 import app.grainwave.livetv.tv.player.RecordingPlaybackOverlay
 import app.grainwave.livetv.tv.player.RecordingPlayerAction
+import app.grainwave.livetv.tv.player.estimateFrameRateFromSample
 import app.grainwave.livetv.tv.player.liveBannerContent
 import app.grainwave.livetv.tv.player.livePlayerKeyOutcome
 import app.grainwave.livetv.tv.player.recordingPlayerAction
+import app.grainwave.livetv.tv.player.selectedVideoFrameRate
 import app.grainwave.livetv.tv.search.isLiveSearchKey
+import app.grainwave.livetv.tv.ui.LiveTvDialogOption
+import app.grainwave.livetv.tv.ui.LiveTvOptionDialog
 import app.grainwave.livetv.zap.ChannelNavigator
 import app.grainwave.livetv.zap.ChannelZapDebouncer
 import app.grainwave.livetv.zap.LastChannelTracker
+import app.grainwave.livetv.zap.LiveKeyMap
 import app.grainwave.livetv.zap.NumberEntryBuffer
 import app.grainwave.livetv.zap.ZapChannelSource
 import app.grainwave.livetv.zap.ZapDirection
 import app.grainwave.livetv.zap.ZapTarget
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 /** Wall-clock source for the mini-guide's now-and-next. A stable reference, so its idle timer is not restarted. */
 private val epochClockMs: () -> Long = System::currentTimeMillis
@@ -118,6 +156,31 @@ internal class LiveTvPlayback(
         override val player: Player?
             get() = controller.player
 
+        override val audioTracks: StateFlow<List<LiveAudioTrack>>
+            get() = controller.audioTracks
+
+        override val isAutoAudio: StateFlow<Boolean>
+            get() = controller.isAutoAudio
+
+        override fun selectAudioTrack(id: String) {
+            controller.selectAudioTrack(id)
+        }
+
+        override fun selectAutoAudio() {
+            controller.selectAutoAudio()
+        }
+
+        override val textTracks: StateFlow<List<LiveTextTrack>>
+            get() = controller.textTracks
+
+        override fun selectTextTrack(id: String) {
+            controller.selectTextTrack(id)
+        }
+
+        override fun subtitlesOff() {
+            controller.subtitlesOff()
+        }
+
         override fun tune(channel: LiveChannel) {
             recordActiveChannel(channel)
             controller.tune(channel)
@@ -166,13 +229,20 @@ internal class LiveTvPlayback(
     /** The channel named by the digits typed so far, for the entry overlay. */
     fun targetName(digits: String): String? = digits.toDoubleOrNull()?.let { navigator.jumpTo(it)?.name }
 
+    /** The channel that was playing before this one, or null when none is available. */
+    suspend fun previousChannel(): LiveChannel? {
+        val previousId = lastChannels.previousAllowed() ?: return null
+        val name = source.channels().firstOrNull { it.channelId == previousId }?.name.orEmpty()
+        return previousId.toIntOrNull()?.let { LiveChannel(id = it, name = name) }
+    }
+
     /** Flips to the channel that was playing before this one. */
     fun flipToLastChannel() {
-        val previousId = lastChannels.previous.value ?: return
-        val name = source.channels().firstOrNull { it.channelId == previousId }?.name.orEmpty()
-        val channel = previousId.toIntOrNull()?.let { LiveChannel(id = it, name = name) } ?: return
-        navigator.cancel()
-        enter(channel)
+        scope.launch {
+            val channel = previousChannel() ?: return@launch
+            navigator.cancel()
+            enter(channel)
+        }
     }
 
     /** OK in the player: shows the banner for whatever is on screen. */
@@ -271,6 +341,7 @@ internal class LiveTvPlayback(
      * the channel the viewer left even when the zapped-to stream fails.
      */
     suspend fun recordOnScreen(state: LiveState) {
+        if (state is LiveState.Error && state.kind == LiveErrorKind.ChannelHidden) return
         liveStateChannel(state)?.let { channel -> lastChannels.record(channel.id.toString()) }
     }
 
@@ -373,6 +444,8 @@ internal fun bannerContentFor(channel: LiveChannel, guide: GuideUiState, nowMs: 
  * still reach the player after it closes: the screen requests focus only once, on entry.
  */
 @Composable
+@OptIn(UnstableApi::class)
+@Suppress("DEPRECATION")
 internal fun LiveTvPlayerHost(
     playback: LiveTvPlayback,
     guide: GuideUiState,
@@ -381,6 +454,9 @@ internal fun LiveTvPlayerHost(
     onSelectGroup: (String) -> Unit,
     onBack: () -> Unit,
     onAddToMultiView: ((LiveChannel) -> Unit)? = null,
+    onOpenRecordings: (() -> Unit)? = null,
+    onOpenSports: (() -> Unit)? = null,
+    onOpenPro: (() -> Unit)? = null,
     /** The recording on the player, or null for live. A recording takes every key, so the channel keys stay off it. */
     recording: RecordingPlayback? = null,
     castRegistrar: LiveTvCastPlayerRegistrar? = null,
@@ -388,24 +464,62 @@ internal fun LiveTvPlayerHost(
     modifier: Modifier = Modifier,
 ) {
     val session = playback.session
+    val preferences: LiveTvPreferences = koinInject()
+    val entitlements: Entitlements = koinInject()
+    val remoteShortcutResolver: RemoteShortcutResolver = koinInject()
+    val optionScope = rememberCoroutineScope()
     val state by session.state.collectAsState()
+    val aspectMode by preferences.liveAspectMode.collectAsState(initial = preferences.current.liveAspectMode)
+    val matchFrameRatePref by preferences.matchFrameRate.collectAsState(initial = preferences.current.matchFrameRate)
+    val savedShortcuts by preferences.remoteShortcuts.collectAsState(initial = preferences.current.remoteShortcuts)
+    val isPro by entitlements.isPro.collectAsState()
+    val hasFrameRateMatching = remember(entitlements, isPro) {
+        entitlements.has(ProFeature.FRAME_RATE_MATCHING)
+    }
+    val effectiveMatchFrameRate = recording == null && matchFrameRatePref && hasFrameRateMatching
+    val latestEffectiveMatchFrameRate by rememberUpdatedState(effectiveMatchFrameRate)
+    val context = LocalContext.current
+    val frameRateController = remember { LiveFrameRateController() }
+    val mediaPlayer = session.player
+    var videoFrameRate by remember(mediaPlayer) {
+        mutableStateOf(mediaPlayer?.currentTracks?.let(::selectedVideoFrameRate))
+    }
+    // Measured-rate sampling for streams that declare no frame rate (most live MPEG-TS): the frame
+    // metadata listener runs on the playback thread into this sampler, and the single completed
+    // sample is handed to the main thread through the handler below.
+    val frameRateSampler = remember { FrameRateTimestampSampler() }
+    val frameRateMeasurementHandler = remember { Handler(Looper.getMainLooper()) }
+    var frameRateMeasurementFailedForChannelId by remember { mutableStateOf<Int?>(null) }
+    // Kept apart from the declared videoFrameRate, which track changes overwrite with null for
+    // live MPEG-TS: a measured rate holds for its channel until the channel changes.
+    var measuredFrameRate by remember(mediaPlayer) { mutableStateOf<Pair<Int, Float>?>(null) }
+    val audioTracks by session.audioTracks.collectAsState()
+    val isAutoAudio by session.isAutoAudio.collectAsState()
+    val textTracks by session.textTracks.collectAsState()
     val digits by playback.digits.collectAsState()
     var miniGuideOpen by remember { mutableStateOf(false) }
+    var audioPickerOpen by remember { mutableStateOf(false) }
+    var subtitlePickerOpen by remember { mutableStateOf(false) }
+    var picturePickerOpen by remember { mutableStateOf(false) }
+    var addToListChannel by remember { mutableStateOf<LiveChannelEntity?>(null) }
+    var showProFallback by remember { mutableStateOf(false) }
     val hostFocus = remember { FocusRequester() }
     val latestGuide by rememberUpdatedState(guide)
     val latestOnBack by rememberUpdatedState(onBack)
+    val channelHiddenMessage = stringResource(R.string.livetv_player_channel_hidden)
 
     if (castRegistrar != null && recording == null) {
         val launchId = castLaunchId
-        DisposableEffect(castRegistrar, playback, launchId) {
+        DisposableEffect(castRegistrar, playback, launchId, channelHiddenMessage) {
             val handle = object : LiveTvCastPlayerHandle {
                 override val castLaunchId: String? = launchId
 
                 override fun play() {
-                    val failedChannel = (playback.controller.state.value as? LiveState.Error)?.channel
+                    val errorState = playback.controller.state.value as? LiveState.Error
+                    val failedChannel = errorState?.channel?.takeUnless { errorState.kind == LiveErrorKind.ChannelHidden }
                     if (failedChannel != null) {
                         playback.enter(failedChannel)
-                    } else {
+                    } else if (errorState == null) {
                         playback.controller.player?.play()
                     }
                 }
@@ -443,6 +557,7 @@ internal fun LiveTvPlayerHost(
                         state = playback.controller.state.value,
                         mediaPlayer = playback.controller.player,
                         guide = latestGuide,
+                        channelHiddenMessage = channelHiddenMessage,
                     )
 
                 override fun onStaleCastLaunch() {
@@ -462,16 +577,271 @@ internal fun LiveTvPlayerHost(
         if (id != null) add(LiveChannel(id = id, name = guide.findChannel(channelId)?.name.orEmpty()))
     }
     val addToMultiView: ((String) -> Unit)? = onAddToMultiView?.let { add -> addToMultiViewAction(add) }
+    val addToListAction: (String) -> Unit = { channelId ->
+        val target = guide.findChannel(channelId)
+        if (target != null) {
+            miniGuideOpen = false
+            if (!entitlements.has(ProFeature.MULTIPLE_FAVORITES)) {
+                if (onOpenPro != null) onOpenPro() else showProFallback = true
+            } else {
+                addToListChannel = target
+            }
+        }
+    }
+    val onAddToList: ((String) -> Unit)? = if (recording == null) addToListAction else null
+    val openAudioAction: () -> Unit = {
+        miniGuideOpen = false
+        audioPickerOpen = true
+    }
+    val onOpenAudio: (() -> Unit)? = if (recording == null && audioTracks.size >= 2) openAudioAction else null
+    val openSubtitlesAction: () -> Unit = {
+        miniGuideOpen = false
+        subtitlePickerOpen = true
+    }
+    val onOpenSubtitles: (() -> Unit)? = if (recording == null && textTracks.isNotEmpty()) openSubtitlesAction else null
+    val openPictureAction: () -> Unit = {
+        miniGuideOpen = false
+        picturePickerOpen = true
+    }
+    val onOpenPicture: (() -> Unit)? = if (recording == null) openPictureAction else null
+
+    DisposableEffect(context) {
+        frameRateController.attach(context)
+        onDispose { frameRateController.restore() }
+    }
+    DisposableEffect(mediaPlayer) {
+        val player = mediaPlayer ?: return@DisposableEffect onDispose {}
+        videoFrameRate = selectedVideoFrameRate(player.currentTracks)
+        val listener = object : Player.Listener {
+            override fun onTracksChanged(tracks: Tracks) {
+                videoFrameRate = selectedVideoFrameRate(tracks)
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                selectedVideoFrameRate(player.currentTracks)?.let { fps ->
+                    videoFrameRate = fps
+                }
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) {
+                    selectedVideoFrameRate(player.currentTracks)?.let { fps ->
+                        videoFrameRate = fps
+                    }
+                }
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+
+    val currentChannelId = if (recording == null) liveStateChannel(state)?.id else null
+    val playingChannelId = if (recording == null) (state as? LiveState.Playing)?.channel?.id else null
+    val latestPlayingChannelId by rememberUpdatedState(playingChannelId)
+
+    // A failed measurement is retried when the channel is tuned again.
+    LaunchedEffect(playingChannelId) { frameRateMeasurementFailedForChannelId = null }
+    val measuredForPlayingChannel = measuredFrameRate?.takeIf { it.first == playingChannelId }?.second
+    val effectiveFrameRate = videoFrameRate ?: measuredForPlayingChannel
+
+    // When match-frame-rate is effective but the selected track declares no frame rate (the norm
+    // for live MPEG-TS), measure it once per channel from decoded frames. The listener runs on the
+    // playback thread and only buffers each rendered frame's timestamp with the decoder's output
+    // frame count; the completed sample is posted to the main thread, which computes the snapped
+    // rate. A declared rate always wins.
+    DisposableEffect(
+        mediaPlayer,
+        playingChannelId,
+        effectiveMatchFrameRate,
+        recording,
+        videoFrameRate == null,
+        measuredForPlayingChannel == null,
+    ) {
+        if (recording != null || playingChannelId == null || !effectiveMatchFrameRate ||
+            videoFrameRate != null || measuredForPlayingChannel != null ||
+            frameRateMeasurementFailedForChannelId == playingChannelId
+        ) {
+            return@DisposableEffect onDispose {}
+        }
+        val exoPlayer = mediaPlayer as? ExoPlayer ?: return@DisposableEffect onDispose {}
+        val channelId = playingChannelId
+        // ExoPlayer may only be called on the main thread, so the decoder counters object is
+        // captured here and on each video renderer enable; its fields are updated on the playback
+        // thread, where the frame listener below reads them.
+        val decoderCounters = AtomicReference<DecoderCounters?>(exoPlayer.videoDecoderCounters)
+        val analyticsListener = object : AnalyticsListener {
+            override fun onVideoEnabled(eventTime: AnalyticsListener.EventTime, counters: DecoderCounters) {
+                decoderCounters.set(counters)
+            }
+        }
+        var metadataListener: VideoFrameMetadataListener? = null
+        val listener = object : VideoFrameMetadataListener {
+            override fun onVideoFrameAboutToBeRendered(
+                presentationTimeUs: Long,
+                releaseTimeNs: Long,
+                format: Format,
+                mediaFormat: MediaFormat?,
+            ) {
+                val counters = decoderCounters.get() ?: return
+                counters.ensureUpdated()
+                val outputFrames = counters.renderedOutputBufferCount.toLong() +
+                    counters.skippedOutputBufferCount + counters.droppedBufferCount
+                val sample = frameRateSampler.offer(presentationTimeUs, outputFrames) ?: return
+                frameRateMeasurementHandler.post {
+                    metadataListener?.let { exoPlayer.clearVideoFrameMetadataListener(it) }
+                    if (latestPlayingChannelId != channelId) return@post
+                    val measuredFps = estimateFrameRateFromSample(sample)
+                    if (measuredFps != null) {
+                        measuredFrameRate = channelId to measuredFps
+                        Log.i(LIVE_FRAME_RATE_LOG_TAG, "Channel $channelId: measured $measuredFps fps from decoded frames")
+                    } else {
+                        frameRateMeasurementFailedForChannelId = channelId
+                    }
+                }
+            }
+        }
+        metadataListener = listener
+        frameRateSampler.reset()
+        exoPlayer.addAnalyticsListener(analyticsListener)
+        exoPlayer.setVideoFrameMetadataListener(listener)
+        onDispose {
+            exoPlayer.clearVideoFrameMetadataListener(listener)
+            exoPlayer.removeAnalyticsListener(analyticsListener)
+        }
+    }
+
+    // If Pro ends while playing, keep the current stream uninterrupted and restore the original
+    // display mode on the next channel change (or when leaving live playback above).
+    LaunchedEffect(currentChannelId, recording) {
+        if (currentChannelId != null && !latestEffectiveMatchFrameRate) {
+            frameRateController.restore()
+        }
+    }
+
+    LaunchedEffect(
+        playingChannelId,
+        effectiveFrameRate,
+        effectiveMatchFrameRate,
+        recording,
+        frameRateMeasurementFailedForChannelId,
+    ) {
+        if (recording != null || playingChannelId == null || !effectiveMatchFrameRate) return@LaunchedEffect
+        val initialFps = effectiveFrameRate
+        if (initialFps == null) {
+            // No declared rate yet: stay silent while measurement is still sampling, and only
+            // report unknown once that measurement has completed without a usable value.
+            if (frameRateMeasurementFailedForChannelId == playingChannelId) {
+                Log.i(LIVE_FRAME_RATE_LOG_TAG, "Channel $playingChannelId: stream frame rate unknown, not matching")
+            }
+            return@LaunchedEffect
+        }
+        delay(FRAME_RATE_MATCH_DEBOUNCE_MS)
+        if (!latestEffectiveMatchFrameRate) return@LaunchedEffect
+        val latestFps = mediaPlayer?.currentTracks?.let(::selectedVideoFrameRate) ?: initialFps
+        frameRateController.applyForFrameRate(latestFps)
+    }
 
     LaunchedEffect(state) { playback.recordOnScreen(state) }
-    LaunchedEffect(miniGuideOpen) {
-        if (!miniGuideOpen) hostFocus.requestFocus()
+    LaunchedEffect(audioTracks.size) {
+        if (audioTracks.size < 2) audioPickerOpen = false
+    }
+    LaunchedEffect(textTracks.isEmpty()) {
+        if (textTracks.isEmpty()) subtitlePickerOpen = false
+    }
+    LaunchedEffect(
+        miniGuideOpen,
+        audioPickerOpen,
+        subtitlePickerOpen,
+        picturePickerOpen,
+        addToListChannel,
+        showProFallback,
+    ) {
+        if (!miniGuideOpen &&
+            !audioPickerOpen &&
+            !subtitlePickerOpen &&
+            !picturePickerOpen &&
+            addToListChannel == null &&
+            !showProFallback
+        ) {
+            hostFocus.requestFocus()
+        }
+    }
+
+    val shortcutHandler = rememberRemoteShortcutKeyHandler(
+        resolver = remoteShortcutResolver,
+        savedAssignments = savedShortcuts,
+        onAction = { action ->
+            when (action) {
+                RemoteAction.FAVORITES -> {
+                    onSelectGroup(ChannelGroupIds.FAVORITES)
+                    miniGuideOpen = true
+                }
+                RemoteAction.RECORDINGS -> onOpenRecordings?.invoke()
+                RemoteAction.SPORTS -> onOpenSports?.invoke()
+                RemoteAction.MULTI_VIEW -> {
+                    if (!entitlements.has(ProFeature.MULTI_VIEW)) {
+                        if (onOpenPro != null) onOpenPro() else showProFallback = true
+                    } else {
+                        playback.currentChannel()?.let { channel -> onAddToMultiView?.invoke(channel) }
+                    }
+                }
+                RemoteAction.LAST_CHANNEL -> playback.flipToLastChannel()
+                RemoteAction.AUDIO_TRACK -> {
+                    if (session.audioTracks.value.size >= 2) {
+                        miniGuideOpen = false
+                        audioPickerOpen = true
+                    }
+                }
+                RemoteAction.DEFAULT, RemoteAction.NONE -> Unit
+            }
+        },
+        onShortDefaultFallback = { keyCode ->
+            if (keyCode == LiveKeyMap.KEYCODE_0 || keyCode == LiveKeyMap.KEYCODE_NUMPAD_0) {
+                playback.digit(0)
+            }
+        },
+    )
+
+    LaunchedEffect(
+        miniGuideOpen,
+        audioPickerOpen,
+        subtitlePickerOpen,
+        picturePickerOpen,
+        addToListChannel,
+        showProFallback,
+        recording,
+    ) {
+        if (miniGuideOpen ||
+            audioPickerOpen ||
+            subtitlePickerOpen ||
+            picturePickerOpen ||
+            addToListChannel != null ||
+            showProFallback ||
+            recording != null
+        ) {
+            shortcutHandler.cancel()
+        }
     }
 
     // The one Back path for the player. It runs from the dispatcher (targetSdk 36 routes Back there
     // before key events), so the key handler below only consumes the Back key.
-    LiveTvBackHandler(enabled = true, reattachKey = miniGuideOpen) {
+    LiveTvBackHandler(
+        enabled = true,
+        reattachKey = listOf(
+            miniGuideOpen,
+            audioPickerOpen,
+            subtitlePickerOpen,
+            picturePickerOpen,
+            addToListChannel != null,
+            showProFallback,
+        ),
+    ) {
         when {
+            showProFallback -> { showProFallback = false }
+            addToListChannel != null -> { addToListChannel = null }
+            picturePickerOpen -> { picturePickerOpen = false }
+            subtitlePickerOpen -> { subtitlePickerOpen = false }
+            audioPickerOpen -> { audioPickerOpen = false }
             miniGuideOpen -> { miniGuideOpen = false }
             digits.isNotEmpty() -> { playback.cancelNumber() }
             else -> { onBack() }
@@ -479,12 +849,12 @@ internal fun LiveTvPlayerHost(
     }
 
     fun onKey(event: KeyEvent): Boolean {
-        if (event.type != KeyEventType.KeyDown) return false
         val keyCode = event.nativeKeyEvent.keyCode
         // Back is LiveTvBackHandler's: consuming the key here stops the mini-guide's and the
         // screen's own Back handling from running a second time for the same press.
-        if (keyCode == LIVE_PLAYER_KEYCODE_BACK) return true
+        if (event.type == KeyEventType.KeyDown && keyCode == LIVE_PLAYER_KEYCODE_BACK) return true
         if (recording != null) {
+            if (event.type != KeyEventType.KeyDown) return false
             when (val action = recordingPlayerAction(keyCode)) {
                 is RecordingPlayerAction.Seek -> playback.seekRecording(action.deltaMs)
                 RecordingPlayerAction.TogglePlayback -> playback.toggleRecording()
@@ -492,7 +862,19 @@ internal fun LiveTvPlayerHost(
             }
             return true
         }
-        if (miniGuideOpen) return false
+        if (miniGuideOpen ||
+            audioPickerOpen ||
+            subtitlePickerOpen ||
+            picturePickerOpen ||
+            addToListChannel != null ||
+            showProFallback
+        ) {
+            return false
+        }
+        if (shortcutHandler.onKeyEvent(event, allowLong0 = digits.isEmpty())) {
+            return true
+        }
+        if (event.type != KeyEventType.KeyDown) return false
         if (isLiveSearchKey(keyCode)) {
             onOpenSearch()
             return true
@@ -554,6 +936,7 @@ internal fun LiveTvPlayerHost(
             onLastChannel = playback::flipToLastChannel,
             onOpenMiniGuide = { miniGuideOpen = true },
             onBack = onBack,
+            aspectMode = if (recording == null) aspectMode else LiveAspectMode.FIT,
             modifier = Modifier.fillMaxSize(),
         )
         if (recording != null) {
@@ -577,17 +960,131 @@ internal fun LiveTvPlayerHost(
                 },
                 onSelectGroup = onSelectGroup,
                 onClose = { miniGuideOpen = false },
+                onAddToList = onAddToList,
                 onAddToMultiView = addToMultiView,
+                onOpenAudio = onOpenAudio,
+                onOpenSubtitles = onOpenSubtitles,
+                onOpenPicture = onOpenPicture,
                 clockMs = epochClockMs,
+                nowUtcMs = nowUtcMs,
             )
+        }
+        if (audioPickerOpen && audioTracks.size >= 2) {
+            val autoLabel = stringResource(R.string.livetv_player_audio_auto)
+            val options = buildList {
+                add(
+                    LiveTvDialogOption(
+                        key = "auto",
+                        title = autoLabel,
+                        selected = isAutoAudio,
+                        onClick = {
+                            session.selectAutoAudio()
+                            audioPickerOpen = false
+                        },
+                    ),
+                )
+                audioTracks.forEach { track ->
+                    add(
+                        LiveTvDialogOption(
+                            key = track.id,
+                            title = track.label,
+                            selected = !isAutoAudio && track.isSelected,
+                            onClick = {
+                                session.selectAudioTrack(track.id)
+                                audioPickerOpen = false
+                            },
+                        ),
+                    )
+                }
+            }
+            LiveTvOptionDialog(
+                title = stringResource(R.string.livetv_player_audio_title),
+                options = options,
+                onDismiss = { audioPickerOpen = false },
+            )
+        }
+        if (subtitlePickerOpen && textTracks.isNotEmpty()) {
+            val offLabel = stringResource(R.string.livetv_player_subtitles_off)
+            val options = buildList {
+                add(
+                    LiveTvDialogOption(
+                        key = "off",
+                        title = offLabel,
+                        selected = textTracks.none { it.isSelected },
+                        onClick = {
+                            session.subtitlesOff()
+                            subtitlePickerOpen = false
+                        },
+                    ),
+                )
+                textTracks.forEach { track ->
+                    add(
+                        LiveTvDialogOption(
+                            key = track.id,
+                            title = track.label,
+                            selected = track.isSelected,
+                            onClick = {
+                                session.selectTextTrack(track.id)
+                                subtitlePickerOpen = false
+                            },
+                        ),
+                    )
+                }
+            }
+            LiveTvOptionDialog(
+                title = stringResource(R.string.livetv_player_subtitles_title),
+                options = options,
+                onDismiss = { subtitlePickerOpen = false },
+            )
+        }
+        if (picturePickerOpen) {
+            val options = LiveAspectMode.entries.map { mode ->
+                LiveTvDialogOption(
+                    key = mode.wireValue,
+                    title = stringResource(mode.labelRes),
+                    selected = aspectMode == mode,
+                    onClick = {
+                        optionScope.launch { preferences.setLiveAspectMode(mode) }
+                        picturePickerOpen = false
+                    },
+                )
+            }
+            LiveTvOptionDialog(
+                title = stringResource(R.string.livetv_player_picture_title),
+                options = options,
+                onDismiss = { picturePickerOpen = false },
+            )
+        }
+        addToListChannel?.let { target ->
+            AddToListTvDialog(
+                channel = target,
+                onOpenPro = {
+                    addToListChannel = null
+                    if (onOpenPro != null) onOpenPro() else showProFallback = true
+                },
+                onDismiss = { addToListChannel = null },
+            )
+        }
+        if (showProFallback) {
+            ProScreen(onDismiss = { showProFallback = false })
         }
     }
 }
+
+private val LiveAspectMode.labelRes: Int
+    get() = when (this) {
+        LiveAspectMode.FIT -> R.string.livetv_player_picture_fit
+        LiveAspectMode.FILL -> R.string.livetv_player_picture_fill
+        LiveAspectMode.STRETCH -> R.string.livetv_player_picture_stretch
+        LiveAspectMode.RATIO_16_9 -> R.string.livetv_player_picture_16_9
+        LiveAspectMode.RATIO_4_3 -> R.string.livetv_player_picture_4_3
+    }
 
 internal fun liveCastStateSnapshot(
     state: LiveState,
     mediaPlayer: Player?,
     guide: GuideUiState,
+    channelHiddenMessage: String = "This channel is hidden.",
 ): LiveTvCastStateSnapshot {
     val channel = liveStateChannel(state)
     val channelName = channel?.let { ch ->
@@ -632,15 +1129,19 @@ internal fun liveCastStateSnapshot(
             isPlaying = false,
             isLoading = false,
             isBuffering = false,
-            error = liveCastErrorMessage(state.kind),
+            error = liveCastErrorMessage(state.kind, channelHiddenMessage),
         )
     }
 }
 
-private fun liveCastErrorMessage(kind: LiveErrorKind): String = when (kind) {
+private fun liveCastErrorMessage(
+    kind: LiveErrorKind,
+    channelHiddenMessage: String,
+): String = when (kind) {
     is LiveErrorKind.StreamLimit -> "All Live TV streams are currently in use."
     LiveErrorKind.StreamUnauthorized -> "Live TV stream authorization failed."
     LiveErrorKind.UpstreamUnavailable -> "This Live TV channel is unavailable."
     LiveErrorKind.NotEnabled -> "Live TV is not enabled for this profile."
+    LiveErrorKind.ChannelHidden -> channelHiddenMessage
     is LiveErrorKind.Unexpected -> "Live TV playback failed."
 }

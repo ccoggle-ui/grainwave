@@ -6,7 +6,11 @@ import app.grainwave.livetv.api.GatewayProblemCodes
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.RecordingDto
 import app.grainwave.livetv.api.RecordingPlayResponse
+import app.grainwave.livetv.data.LiveCacheDao
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.hidden.filterRecordings
+import app.grainwave.livetv.hidden.resolveGatewayGroupIds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +20,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Why a DVR call did not go through, in the terms the recordings screens explain. */
 enum class RecordingFailure {
@@ -76,7 +82,11 @@ sealed interface RecordingsEvent {
 class RecordingsViewModel(
     private val source: RecordingsSource,
     private val scope: CoroutineScope,
+    private val hiddenChannels: HiddenChannels? = null,
+    private val dao: LiveCacheDao? = null,
+    private val gatewayScopeProvider: (suspend () -> String)? = null,
 ) {
+    private val stateLock = Mutex()
     private var all: List<RecordingDto> = emptyList()
 
     private val _state = MutableStateFlow(RecordingsUiState())
@@ -89,17 +99,29 @@ class RecordingsViewModel(
     /** One-shot outcomes. A collector must attach before the call it waits for. */
     val events: SharedFlow<RecordingsEvent> = _events.asSharedFlow()
 
+    init {
+        if (hiddenChannels != null) {
+            scope.launch {
+                hiddenChannels.snapshot.collect {
+                    stateLock.withLock {
+                        if (all.isNotEmpty()) publishLocked()
+                    }
+                }
+            }
+        }
+    }
+
     /** Re-reads the caller's recordings and replaces the sections with the answer. */
     fun refresh() {
         scope.launch {
             _state.update { it.copy(loading = true) }
             when (val result = source.list()) {
-                is GatewayResult.Success -> {
+                is GatewayResult.Success -> stateLock.withLock {
                     all = result.data.recordings
-                    publish(loading = false, listFailed = false)
+                    publishLocked(loading = false, listFailed = false)
                 }
 
-                else -> publish(loading = false, listFailed = true)
+                else -> stateLock.withLock { publishLocked(loading = false, listFailed = true) }
             }
         }
     }
@@ -109,8 +131,10 @@ class RecordingsViewModel(
         scope.launch {
             when (val result = source.create(request)) {
                 is GatewayResult.Success -> {
-                    all = all.filterNot { it.id == result.data.id } + result.data
-                    publish()
+                    stateLock.withLock {
+                        all = all.filterNot { it.id == result.data.id } + result.data
+                        publishLocked()
+                    }
                     _events.tryEmit(RecordingsEvent.Scheduled(result.data))
                 }
 
@@ -122,16 +146,18 @@ class RecordingsViewModel(
     /** Deletes the recording [recordingId]; on success it leaves its section at once. */
     fun delete(recordingId: String) {
         scope.launch {
-            publish(pendingId = recordingId)
+            stateLock.withLock { publishLocked(pendingId = recordingId) }
             when (source.delete(recordingId)) {
                 is GatewayResult.Success -> {
-                    all = all.filterNot { it.id == recordingId }
-                    publish(pendingId = null)
+                    stateLock.withLock {
+                        all = all.filterNot { it.id == recordingId }
+                        publishLocked(pendingId = null)
+                    }
                     _events.tryEmit(RecordingsEvent.Deleted(recordingId))
                 }
 
                 else -> {
-                    publish(pendingId = null)
+                    stateLock.withLock { publishLocked(pendingId = null) }
                     _events.tryEmit(RecordingsEvent.DeleteFailed(recordingId))
                 }
             }
@@ -141,10 +167,12 @@ class RecordingsViewModel(
     /** Asks the gateway for a signed playback URL for [recordingId]. */
     fun play(recordingId: String) {
         scope.launch {
-            publish(pendingId = recordingId)
+            stateLock.withLock { publishLocked(pendingId = recordingId) }
             val result = source.play(recordingId)
-            publish(pendingId = null)
-            val recording = all.firstOrNull { it.id == recordingId }
+            val recording = stateLock.withLock {
+                publishLocked(pendingId = null)
+                all.firstOrNull { it.id == recordingId }
+            }
             when {
                 result is GatewayResult.Success && recording != null ->
                     _events.tryEmit(RecordingsEvent.Ready(recording, result.data))
@@ -154,12 +182,25 @@ class RecordingsViewModel(
         }
     }
 
-    private fun publish(
+    private suspend fun publishLocked(
         loading: Boolean = _state.value.loading,
         listFailed: Boolean = _state.value.listFailed,
         pendingId: String? = _state.value.pendingId,
     ) {
-        _state.value = sectionRecordings(all).copy(
+        val visible =
+            if (hiddenChannels == null || all.isEmpty()) {
+                all
+            } else {
+                val hidden = hiddenChannels.currentSnapshot()
+                val groupIds = resolveGatewayGroupIds(
+                    channelIds = all.map { it.channelId },
+                    hidden = hidden,
+                    dao = dao,
+                    gatewayScopeProvider = gatewayScopeProvider,
+                )
+                filterRecordings(all, hidden, groupIds)
+            }
+        _state.value = sectionRecordings(visible).copy(
             loading = loading,
             listFailed = listFailed,
             pendingId = pendingId,

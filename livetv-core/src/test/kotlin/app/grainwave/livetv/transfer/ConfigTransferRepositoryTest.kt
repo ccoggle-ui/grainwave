@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.transfer
 
+import app.grainwave.livetv.data.HiddenDao
+import app.grainwave.livetv.data.LiveHiddenEntity
 import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.source.DEFAULT_ADULT_KEYWORDS
 import app.grainwave.livetv.testing.InMemoryPreferencesDataStore
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -156,16 +160,60 @@ class ConfigTransferRepositoryTest {
         }
     }
 
+    private class FakeHiddenDao(
+        initial: List<LiveHiddenEntity> = emptyList(),
+    ) : HiddenDao {
+        private val rows = MutableStateFlow(initial)
+
+        override fun observeAll(): Flow<List<LiveHiddenEntity>> = rows
+
+        override suspend fun getAll(): List<LiveHiddenEntity> = rows.value
+
+        override suspend fun getForSource(sourceId: String): List<LiveHiddenEntity> =
+            rows.value.filter { it.sourceId == sourceId }
+
+        override suspend fun insert(row: LiveHiddenEntity) {
+            val exists = rows.value.any { it.sourceId == row.sourceId && it.kind == row.kind && it.key == row.key }
+            if (!exists) rows.value = rows.value + row
+        }
+
+        override suspend fun insertAll(rows: List<LiveHiddenEntity>) {
+            for (row in rows) insert(row)
+        }
+
+        override suspend fun delete(
+            sourceId: String,
+            kind: String,
+            key: String,
+        ) {
+            this.rows.value = this.rows.value.filterNot { it.sourceId == sourceId && it.kind == kind && it.key == key }
+        }
+
+        override suspend fun deleteForSource(sourceId: String) {
+            rows.value = rows.value.filterNot { it.sourceId == sourceId }
+        }
+
+        override suspend fun deleteAll() {
+            rows.value = emptyList()
+        }
+
+        override suspend fun replaceAll(rows: List<LiveHiddenEntity>) {
+            this.rows.value = rows.toList()
+        }
+    }
+
     private fun repository(
         api: FakeConfigTransferApi,
         registry: FakeServerRegistry,
         preferences: LiveTvPreferences,
         store: FakeSourceStore,
+        hiddenChannels: HiddenChannels? = null,
     ): ConfigTransferRepository = ConfigTransferRepository(
         api = api,
         serverRegistry = registry,
         preferences = preferences,
         sourceStore = store,
+        hiddenChannels = hiddenChannels,
         kdfIterations = TEST_ITERATIONS,
         nowEpochMsProvider = { NOW_MS },
     )
@@ -216,6 +264,7 @@ class ConfigTransferRepositoryTest {
         api: FakeConfigTransferApi,
         store: FakeSourceStore,
         preferences: LiveTvPreferences = LiveTvPreferences(InMemoryPreferencesDataStore()),
+        hiddenChannels: HiddenChannels? = null,
     ): ConfigTransferRepository = repository(
         api = api,
         registry = FakeServerRegistry(
@@ -223,6 +272,7 @@ class ConfigTransferRepositoryTest {
         ),
         preferences = preferences,
         store = store,
+        hiddenChannels = hiddenChannels,
     )
 
     @Test
@@ -804,6 +854,154 @@ class ConfigTransferRepositoryTest {
             assertTrue(text.contains("[REDACTED]"))
             assertFalse(text.contains("SECRET"))
         }
+    }
+
+    @Test
+    fun `v1 payload JSON without hidden decodes and imports with no hidden rows`() = runTest {
+        val api = FakeConfigTransferApi()
+        val legacyJson =
+            """{"schemaVersion":1,"createdAtEpochMs":1700000000000,""" +
+                """"siloServer":{"serverUrl":"https://silo.example.com","displayName":"Legacy"},""" +
+                """"liveTvPrefs":{"activeSourceMode":"gateway","manualOverrideUrl":null,""" +
+                """"preferLan":true,"startBufferPreset":"BALANCED","hideSportsScores":true,""" +
+                """"reminderLeadMinutes":2},"m3uSources":[]}"""
+        val code = ConfigTransferCrypto.generateSplitCode(includeM3u = false)
+        val blob = ConfigTransferCrypto.encrypt(
+            legacyJson.toByteArray(Charsets.UTF_8),
+            code.lookupId,
+            code.secret,
+            TEST_ITERATIONS,
+        )
+        api.store[code.lookupId] = FakeConfigTransferApi.Stored(
+            saltBase64 = ConfigTransferCrypto.encodeBase64(blob.salt),
+            ciphertextBase64 = ConfigTransferCrypto.encodeBase64(blob.ciphertext),
+            kdfIterations = TEST_ITERATIONS,
+            schemaVersion = 1,
+            remainingRedemptions = 1,
+        )
+
+        val receiverHidden = HiddenChannels(dao = FakeHiddenDao(), scope = backgroundScope)
+        val receiver = repository(
+            api = api,
+            registry = FakeServerRegistry(null),
+            preferences = LiveTvPreferences(InMemoryPreferencesDataStore()),
+            store = FakeSourceStore(),
+            hiddenChannels = receiverHidden,
+        )
+        val previewOutcome = receiver.previewImport(code.formattedCode)
+        assertTrue(previewOutcome is ImportPreviewOutcome.Success)
+        val preview = (previewOutcome as ImportPreviewOutcome.Success).preview
+        assertNull(preview.payload.hidden)
+        assertEquals(0, preview.hiddenCount)
+
+        val summary = receiver.applyImport(
+            preview,
+            ImportSelection(
+                applySiloServer = true,
+                applyLiveTvPrefs = true,
+                selectedSourceIndices = emptySet(),
+            ),
+        )
+        assertEquals(0, summary.appliedHiddenCount)
+        assertTrue(receiverHidden.currentSnapshot().isEmpty)
+    }
+
+    @Test
+    fun `round trip with hidden rows maps local sourceRef to the new source id`() = runTest {
+        val api = FakeConfigTransferApi()
+        val exporterStore = FakeSourceStore(
+            listOf(
+                entity(
+                    sourceId = "m3u-old-1",
+                    label = "Main Provider",
+                    playlistUrl = "https://provider.example.com/list.m3u8",
+                    createdAtMs = NOW_MS - 2_000L,
+                ),
+                entity(
+                    sourceId = "m3u-file",
+                    label = "Local File",
+                    playlistUrl = null,
+                    createdAtMs = NOW_MS - 1_000L,
+                ),
+                entity(
+                    sourceId = "m3u-disabled",
+                    label = "Disabled",
+                    playlistUrl = "https://disabled.example.com/list.m3u8",
+                    enabled = false,
+                    createdAtMs = NOW_MS,
+                ),
+            ),
+        )
+        val exporterHidden = HiddenChannels(
+            dao = FakeHiddenDao(
+                listOf(
+                    LiveHiddenEntity("gateway", "CHANNEL", "gw-ch-1", NOW_MS),
+                    LiveHiddenEntity("gateway", "GROUP", "42", NOW_MS),
+                    LiveHiddenEntity("m3u-old-1", "CHANNEL", "ext-ch-1", NOW_MS),
+                    LiveHiddenEntity("m3u-old-1", "GROUP", "-99", NOW_MS),
+                    LiveHiddenEntity("m3u-file", "CHANNEL", "file-ch", NOW_MS),
+                    LiveHiddenEntity("m3u-disabled", "CHANNEL", "dis-ch", NOW_MS),
+                ),
+            ),
+            scope = backgroundScope,
+        )
+        val exporter = exporterRepository(api, exporterStore, hiddenChannels = exporterHidden)
+
+        val outcome = exporter.exportConfig(
+            ExportOptions(includeSiloServer = true, includeLiveTvPrefs = true, includeM3uSources = true),
+        )
+        assertTrue(outcome is ExportOutcome.Success)
+        val exported = (outcome as ExportOutcome.Success).result
+        assertFalse(exported.droppedHiddenDueToSize)
+
+        val parsed = ConfigTransferCrypto.parseSplitCode(exported.formattedCode)!!
+        val stored = api.store.getValue(exported.lookupId)
+        val plaintext = ConfigTransferCrypto.decrypt(
+            salt = ConfigTransferCrypto.decodeBase64(stored.saltBase64),
+            ciphertext = ConfigTransferCrypto.decodeBase64(stored.ciphertextBase64),
+            lookupId = exported.lookupId,
+            secret = parsed.secret,
+            iterations = stored.kdfIterations,
+        ).decodeToString()
+        assertFalse(plaintext.contains("file-ch"))
+        assertFalse(plaintext.contains("dis-ch"))
+        assertFalse(plaintext.contains("m3u-old-1"))
+
+        val receiverHidden = HiddenChannels(
+            dao = FakeHiddenDao(
+                listOf(LiveHiddenEntity("m3u-existing", "CHANNEL", "keep-me", NOW_MS)),
+            ),
+            scope = backgroundScope,
+        )
+        val receiver = repository(
+            api = api,
+            registry = FakeServerRegistry(null),
+            preferences = LiveTvPreferences(InMemoryPreferencesDataStore()),
+            store = FakeSourceStore(),
+            hiddenChannels = receiverHidden,
+        )
+        val preview = (receiver.previewImport(exported.formattedCode) as ImportPreviewOutcome.Success).preview
+        assertEquals(4, preview.hiddenCount)
+
+        val summary = receiver.applyImport(
+            preview,
+            ImportSelection(
+                applySiloServer = true,
+                applyLiveTvPrefs = true,
+                selectedSourceIndices = setOf(0),
+            ),
+        )
+        val newSourceId = summary.insertedSources.single().id.value
+        assertNotEquals("m3u-old-1", newSourceId)
+        assertEquals(4, summary.appliedHiddenCount)
+
+        val merged = receiverHidden.currentSnapshot()
+        assertTrue(merged.isChannelKeyHidden("gateway", "gw-ch-1"))
+        assertTrue(merged.isGroupHidden("gateway", "42"))
+        assertTrue(merged.isChannelKeyHidden(newSourceId, "ext-ch-1"))
+        assertTrue(merged.isGroupHidden(newSourceId, "-99"))
+        assertFalse(merged.isChannelKeyHidden("m3u-old-1", "ext-ch-1"))
+        assertTrue(merged.isChannelKeyHidden("m3u-existing", "keep-me"))
     }
 
     private companion object {

@@ -2,10 +2,23 @@
 package app.grainwave.livetv.tv.player
 
 import androidx.media3.common.Player
+import app.grainwave.livetv.player.LiveAudioTrack
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.player.LiveTextTrack
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+private val EmptyAudioTracks: StateFlow<List<LiveAudioTrack>> =
+    MutableStateFlow<List<LiveAudioTrack>>(emptyList()).asStateFlow()
+
+private val DefaultAutoAudio: StateFlow<Boolean> =
+    MutableStateFlow(true).asStateFlow()
+
+private val EmptyTextTracks: StateFlow<List<LiveTextTrack>> =
+    MutableStateFlow<List<LiveTextTrack>>(emptyList()).asStateFlow()
 
 /**
  * What the fullscreen player screen needs from a controller: its state, its Media3 player, a tune
@@ -17,6 +30,23 @@ interface LivePlayerSession {
 
     /** The Media3 player for a `PlayerView`, or null once released. */
     val player: Player?
+
+    val audioTracks: StateFlow<List<LiveAudioTrack>>
+        get() = EmptyAudioTracks
+
+    val isAutoAudio: StateFlow<Boolean>
+        get() = DefaultAutoAudio
+
+    fun selectAudioTrack(id: String) = Unit
+
+    fun selectAutoAudio() = Unit
+
+    val textTracks: StateFlow<List<LiveTextTrack>>
+        get() = EmptyTextTracks
+
+    fun selectTextTrack(id: String) = Unit
+
+    fun subtitlesOff() = Unit
 
     fun tune(channel: LiveChannel)
 
@@ -32,6 +62,31 @@ fun LivePlayerController.asLivePlayerSession(): LivePlayerSession =
 
         override val player: Player?
             get() = this@asLivePlayerSession.player
+
+        override val audioTracks: StateFlow<List<LiveAudioTrack>>
+            get() = this@asLivePlayerSession.audioTracks
+
+        override val isAutoAudio: StateFlow<Boolean>
+            get() = this@asLivePlayerSession.isAutoAudio
+
+        override fun selectAudioTrack(id: String) {
+            this@asLivePlayerSession.selectAudioTrack(id)
+        }
+
+        override fun selectAutoAudio() {
+            this@asLivePlayerSession.selectAutoAudio()
+        }
+
+        override val textTracks: StateFlow<List<LiveTextTrack>>
+            get() = this@asLivePlayerSession.textTracks
+
+        override fun selectTextTrack(id: String) {
+            this@asLivePlayerSession.selectTextTrack(id)
+        }
+
+        override fun subtitlesOff() {
+            this@asLivePlayerSession.subtitlesOff()
+        }
 
         override fun tune(channel: LiveChannel) {
             this@asLivePlayerSession.tune(channel)

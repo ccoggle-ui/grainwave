@@ -2,28 +2,50 @@
 // Ported from JellyLive (owner-authored, relicensed by the author).
 package app.grainwave.livetv.repository
 
+import app.grainwave.livetv.data.FavoriteListKind
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.source.SourceCapabilities
 
-/** IDs of the two virtual groups that exist on top of the gateway's own groups. */
+/** IDs of the virtual groups that exist on top of the source's own groups. */
 object ChannelGroupIds {
-    /** The caller's favorites, ordered by the order stored on the gateway. */
+    /** The caller's built-in favorites, ordered by the order stored on the gateway or local source. */
     const val FAVORITES: String = "favorites"
 
     /** Every channel of the backend, ordered by channel number. */
     const val ALL: String = "all"
+
+    /** Prefix for device-local extra favorites lists and custom groups (`"list:<id>"`). */
+    const val LIST_PREFIX: String = "list:"
+
+    /** Virtual group id for the device-local list with database [listId]. */
+    fun forList(listId: Long): String = "$LIST_PREFIX$listId"
+
+    /** Parses the database list id from a [forList] virtual group id, or `null` for other ids. */
+    fun listIdOrNull(groupId: String): Long? =
+        if (groupId.startsWith(LIST_PREFIX)) {
+            groupId.removePrefix(LIST_PREFIX).toLongOrNull()
+        } else {
+            null
+        }
+
+    /** True when [groupId] identifies a device-local extra favorites list or custom group. */
+    fun isCustomList(groupId: String): Boolean = listIdOrNull(groupId) != null
 }
 
 /**
  * One selectable group in the channel rail.
  *
  * [channels] is already ordered for display, so a UI only has to render it. [order] is the
- * position of the group in [ChannelsState.groups]: favorites first, then all channels, then the
- * gateway's groups by their own order. [gatewayGroupId] is the raw `/channels` group id for
- * callers that need to match it against programme data.
+ * position of the group in [ChannelsState.groups]: built-in favorites first, then any device-local
+ * extra favorites lists and custom groups by their own order, then all channels, then the source's
+ * groups by their own order. [gatewayGroupId] is the raw `/channels` group id for callers that
+ * need to match it against programme data.
  *
  * [totalCount] carries the full group size when [channels] is only a bounded first page (the
  * local catalog's first-paint emission); it stays null when [channels] is the whole group.
+ * [listId], [listKind], and [isReadOnly] are populated for device-local extra favorites lists and
+ * custom groups; [isReadOnly] is true when Pro is inactive so UIs can keep the group tunable while
+ * gating edits behind the paywall.
  */
 data class ChannelGroupView(
     val id: String,
@@ -33,6 +55,9 @@ data class ChannelGroupView(
     val gatewayGroupId: Int? = null,
     val isVirtual: Boolean = false,
     val totalCount: Int? = null,
+    val listId: Long? = null,
+    val listKind: FavoriteListKind? = null,
+    val isReadOnly: Boolean = false,
 ) {
     val count: Int get() = totalCount ?: channels.size
 }

@@ -29,7 +29,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * drops the remaining `(sourceId, endUtcMs, startUtcMs)` secondary index from
  * `livetv_programmes_staging` only (keeping it on `livetv_programmes`): staging is only bulk-
  * inserted, scanned by its `sourceId` primary-key prefix during the swap, and cleared, so
- * maintaining a secondary B-tree index on staging wasted flash I/O on every refresh.
+ * maintaining a secondary B-tree index on staging wasted flash I/O on every refresh. Version 6
+ * adds the per-source `epgOffsetMinutes` column to `livetv_sources` (default `0`) and the
+ * `livetv_hidden` table for stable cross-device hidden channels and groups. Version 7 adds
+ * `isLive`, `isNew`, `isPremiere`, and `isRepeat` (`INTEGER NOT NULL DEFAULT 0`) to both
+ * `livetv_programmes` and `livetv_programmes_staging`. Version 8 adds `livetv_fav_lists` and
+ * `livetv_fav_list_items` (with `ON DELETE CASCADE` on `listId`) for device-local extra favorites
+ * lists and custom channel groups.
  */
 @Database(
     entities = [
@@ -42,8 +48,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LiveProgrammeEntity::class,
         LiveProgrammeStagingEntity::class,
         LiveLocalIdEntity::class,
+        LiveHiddenEntity::class,
+        LiveFavListEntity::class,
+        LiveFavListItemEntity::class,
     ],
-    version = 5,
+    version = 8,
     exportSchema = true,
 )
 abstract class LiveTvDatabase : RoomDatabase() {
@@ -52,6 +61,10 @@ abstract class LiveTvDatabase : RoomDatabase() {
     abstract fun programmeDao(): ProgrammeDao
 
     abstract fun localChannelIdDao(): LocalChannelIdDao
+
+    abstract fun hiddenDao(): HiddenDao
+
+    abstract fun favoriteListsDao(): FavoriteListsDao
 
     companion object {
         const val DATABASE_NAME: String = "livetv.db"
@@ -218,12 +231,86 @@ abstract class LiveTvDatabase : RoomDatabase() {
                 }
             }
 
+        /**
+         * v5→v6: adds `epgOffsetMinutes` (default `0`) to `livetv_sources` and creates the
+         * `livetv_hidden` table for per-source hidden channels and groups.
+         */
+        val MIGRATION_5_6 =
+            object : Migration(5, 6) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "ALTER TABLE `livetv_sources` ADD COLUMN `epgOffsetMinutes` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `livetv_hidden` (`sourceId` TEXT NOT NULL, " +
+                            "`kind` TEXT NOT NULL, `key` TEXT NOT NULL, `createdAtMs` INTEGER NOT NULL, " +
+                            "PRIMARY KEY(`sourceId`, `kind`, `key`))",
+                    )
+                }
+            }
+
+        /**
+         * v6→v7: adds `isLive`, `isNew`, `isPremiere`, and `isRepeat` (`INTEGER NOT NULL DEFAULT 0`)
+         * to both `livetv_programmes` and `livetv_programmes_staging` in identical column order.
+         */
+        val MIGRATION_6_7 =
+            object : Migration(6, 7) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes` ADD COLUMN `isLive` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes` ADD COLUMN `isNew` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes` ADD COLUMN `isPremiere` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes` ADD COLUMN `isRepeat` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes_staging` ADD COLUMN `isLive` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes_staging` ADD COLUMN `isNew` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes_staging` ADD COLUMN `isPremiere` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_programmes_staging` ADD COLUMN `isRepeat` INTEGER NOT NULL DEFAULT 0",
+                    )
+                }
+            }
+
+        /**
+         * v7→v8: adds `livetv_fav_lists` and `livetv_fav_list_items` (with `ON DELETE CASCADE`
+         * from items to their parent list) for device-local extra favorites lists and custom
+         * channel groups.
+         */
+        val MIGRATION_7_8 =
+            object : Migration(7, 8) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `livetv_fav_lists` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "`name` TEXT NOT NULL, `kind` TEXT NOT NULL, `position` INTEGER NOT NULL, " +
+                            "`createdAtMs` INTEGER NOT NULL)",
+                    )
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `livetv_fav_list_items` (`listId` INTEGER NOT NULL, " +
+                            "`sourceId` TEXT NOT NULL, `channelKey` TEXT NOT NULL, `position` INTEGER NOT NULL, " +
+                            "PRIMARY KEY(`listId`, `sourceId`, `channelKey`), " +
+                            "FOREIGN KEY(`listId`) REFERENCES `livetv_fav_lists`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                    )
+                }
+            }
+
         /** Builds the on-device database; the caller owns the instance and closes it. */
         fun build(context: Context): LiveTvDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 LiveTvDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build()
     }
 }

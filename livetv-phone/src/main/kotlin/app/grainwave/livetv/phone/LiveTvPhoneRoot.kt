@@ -61,12 +61,22 @@ import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvAvailability
+import app.grainwave.livetv.favorites.FavoriteListsRepository
 import app.grainwave.livetv.guide.GuideChannelSource
+import app.grainwave.livetv.guide.GuideGenre
 import app.grainwave.livetv.guide.GuideStateMachine
 import app.grainwave.livetv.guide.GuideUiState
 import app.grainwave.livetv.guide.GuideWindowCache
 import app.grainwave.livetv.guide.GuideWindowLoader
+import app.grainwave.livetv.guide.custom.GuideCustomizationResolver
+import app.grainwave.livetv.guide.custom.GuideCustomizationResult
+import app.grainwave.livetv.guide.custom.HighlightRuleKind
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.phone.favorites.AddToListPhoneSheet
+import app.grainwave.livetv.phone.guide.LocalGuideGenrePalette
+import app.grainwave.livetv.phone.guide.LocalPhoneGuideLook
+import app.grainwave.livetv.phone.guide.PhoneGuideGenreChips
+import app.grainwave.livetv.phone.guide.ResolvedPhoneGuideLook
 import app.grainwave.livetv.phone.sports.PhoneSportsHost
 import app.grainwave.livetv.phone.ui.LiveTvControlPill
 import app.grainwave.livetv.phone.ui.LiveTvEmptyState
@@ -83,17 +93,28 @@ import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.pro.Entitlements
+import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.recordings.RecordingFailure
 import app.grainwave.livetv.recordings.RecordingPlaybackKind
 import app.grainwave.livetv.recordings.RecordingsEvent
 import app.grainwave.livetv.recordings.RecordingsViewModel
+import app.grainwave.livetv.recordings.hasScheduledRecordingFor
 import app.grainwave.livetv.recordings.recordingRequestFor
+import app.grainwave.livetv.recordings.scheduledRecordingKeys
+import app.grainwave.livetv.recordings.scheduledRecordingKeysOf
 import app.grainwave.livetv.reminders.Reminder
 import app.grainwave.livetv.reminders.ReminderKind
 import app.grainwave.livetv.reminders.ReminderService
-import app.grainwave.livetv.repository.ChannelRepository
+import app.grainwave.livetv.reminders.hasReminderFor
+import app.grainwave.livetv.reminders.reminderKeys
+import app.grainwave.livetv.reminders.reminderKeysOf
+import app.grainwave.livetv.source.SourceCapabilities
+import app.grainwave.livetv.sports.FollowedTeam
+import app.grainwave.livetv.sports.SportsSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
@@ -189,12 +210,48 @@ private fun LiveTvPhoneGuide(
     onPlay: ((LiveChannel) -> Unit)?,
     modifier: Modifier,
 ) {
-    val repository: ChannelRepository = koinInject()
     val guideChannelSource: GuideChannelSource = koinInject()
     val windowCache: GuideWindowCache = koinInject()
     val windowLoader: GuideWindowLoader = koinInject()
     val reminders: ReminderService = koinInject()
     val recordings: RecordingsViewModel = koinInject()
+    val favoriteLists: FavoriteListsRepository = koinInject()
+    val entitlements: Entitlements = koinInject()
+    val guideCustomizationResolver: GuideCustomizationResolver = koinInject()
+    val koin = getKoin()
+    val sportsSource = remember(koin) { koin.getOrNull<SportsSource>() }
+    val isPro by entitlements.isPro.collectAsState()
+    val hasGuideCustomizationPro = remember(isPro, entitlements) {
+        entitlements.has(ProFeature.GUIDE_CUSTOMIZATION)
+    }
+    val initialGuideCustomization = remember(guideCustomizationResolver) {
+        guideCustomizationResolver.currentEffective()
+    }
+    val effectiveGuideCustomization by guideCustomizationResolver.effective.collectAsState(
+        initial = initialGuideCustomization,
+    )
+    val guideLook = remember(effectiveGuideCustomization) {
+        ResolvedPhoneGuideLook.from(effectiveGuideCustomization)
+    }
+    val followedTeams by remember(sportsSource, enabled) {
+        if (enabled != null && sportsSource != null) {
+            sportsSource.followedTeams
+        } else {
+            flowOf(emptyList())
+        }
+    }.collectAsState(
+        initial = if (enabled != null && sportsSource != null) sportsSource.followedTeams.value else emptyList(),
+    )
+    val hasTeamHighlightRule = remember(effectiveGuideCustomization.highlightRules) {
+        effectiveGuideCustomization.highlightRules.any { it.kind == HighlightRuleKind.TEAM }
+    }
+    LaunchedEffect(sportsSource, enabled, hasTeamHighlightRule) {
+        if (enabled != null && sportsSource != null && hasTeamHighlightRule) {
+            sportsSource.refreshFollowsIfDue()
+        }
+    }
+    val initialListsReadOnly = remember(entitlements) { !entitlements.has(ProFeature.MULTIPLE_FAVORITES) }
+    val listsReadOnly by favoriteLists.isReadOnly.collectAsState(initial = initialListsReadOnly)
     val scope = rememberCoroutineScope()
     val sink = remember { PhoneGuideEffects() }
     val machine = remember(guideChannelSource, windowCache, windowLoader) {
@@ -220,12 +277,30 @@ private fun LiveTvPhoneGuide(
     var selectedTab by rememberSaveable { mutableStateOf(LiveTvPhoneTab.GUIDE) }
     var gridVisible by rememberSaveable { mutableStateOf(false) }
     var actionsTarget by remember { mutableStateOf<ChannelActionsTarget?>(null) }
+    var listPickerChannel by remember { mutableStateOf<LiveChannelEntity?>(null) }
+    var detailsTarget by remember { mutableStateOf<ProgrammeDetailsTarget?>(null) }
     var debugTuneId by rememberSaveable { mutableStateOf<Int?>(null) }
     var overlay by rememberSaveable { mutableStateOf<LiveTvPhoneOverlayScreen?>(null) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var showPro by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val reminderSaved = stringResource(R.string.livetv_phone_reminder_saved)
     val reminderFailed = stringResource(R.string.livetv_phone_reminder_failed)
+    val reminderRemoveFailed = stringResource(R.string.livetv_phone_reminder_remove_failed)
+    val localActive = enabled == null
+    val reminderKeys by remember(reminders, localActive) {
+        if (localActive) flowOf(emptySet<String>()) else reminders.reminderKeys
+    }.collectAsState(
+        initial = if (localActive) emptySet() else reminderKeysOf(reminders.reminders.value),
+    )
+    val scheduledRecordingKeys by remember(recordings, localActive) {
+        if (localActive) flowOf(emptySet<String>()) else recordings.scheduledRecordingKeys
+    }.collectAsState(
+        initial = if (localActive) emptySet() else scheduledRecordingKeysOf(recordings.state.value),
+    )
+    LaunchedEffect(recordings, localActive) {
+        if (!localActive) recordings.refresh()
+    }
 
     val context = LocalContext.current
     val deepLinkChannelId = rememberLiveTvTuneChannelId()
@@ -241,7 +316,6 @@ private fun LiveTvPhoneGuide(
     }
 
     val currentOnPlay by rememberUpdatedState(onPlay)
-    val koin = getKoin()
     val liveCastUi = remember(koin) { koin.getOrNull<LiveCastUi>() }
     var castPickerOpen by remember { mutableStateOf(false) }
     val castFailed = stringResource(R.string.livetv_phone_cast_failed)
@@ -390,7 +464,7 @@ private fun LiveTvPhoneGuide(
             state = state,
             reminders = reminders,
             recordings = recordings,
-            saveOrder = { groupId, ids -> repository.setChannelOrder(machine.fullCustomOrder(groupId, ids)) },
+            saveOrder = { groupId, ids -> guideChannelSource.setChannelOrder(machine.fullCustomOrder(groupId, ids)) },
             onTuneChannel = { channel -> tune(channel.id, channel.name) },
             onTuneProgramme = { hit ->
                 val name = state.channels.firstOrNull { it.channelId == hit.channelId.toString() }?.name.orEmpty()
@@ -408,34 +482,66 @@ private fun LiveTvPhoneGuide(
             selectedTab = selectedTab,
             gridVisible = gridVisible,
             actionsTarget = actionsTarget,
+            detailsTarget = detailsTarget,
+            reminderKeys = reminderKeys,
+            scheduledRecordingKeys = scheduledRecordingKeys,
+            gatewayEnabled = enabled != null,
             snackbarHostState = snackbarHostState,
             onSelectTab = { selectedTab = it },
             onToggleGrid = { gridVisible = !gridVisible },
             onSelectGroup = { groupId -> machine.selectGroup(groupId) },
             onPlay = play,
-            onActivateProgramme = { channel, programme -> machine.activateProgramme(channel, programme) },
+            onActivateProgramme = { channel, programme ->
+                if (programme != null && !airingAt(programme, nowMs)) {
+                    detailsTarget = ProgrammeDetailsTarget(channel = channel, programme = programme)
+                } else {
+                    machine.activateProgramme(channel, programme)
+                }
+            },
             onLongPress = { channel, programme -> machine.onLongPress(channel, programme) },
             onVisibleRow = { row -> machine.moveFocus(row, 0) },
             onShiftWindow = { deltaMs -> machine.shiftWindow(deltaMs) },
             onJumpToNow = { machine.jumpToNow() },
             onRefresh = { machine.refresh() },
             onToggleFavorite = { channelId -> machine.toggleFavorite(channelId) },
+            onAddToList = { channel ->
+                if (listsReadOnly) {
+                    showPro = true
+                } else {
+                    listPickerChannel = channel
+                }
+            },
             onSetReminder = { channel, programme -> machine.requestReminder(channel, programme) },
-            onRecord = { channel, programme ->
-                channel.channelId.toIntOrNull()?.let { id ->
-                    val request = recordingRequestFor(
-                        channelId = id,
-                        programme = programme,
-                        programmesOnChannel = state.programmesFor(channel),
-                        nowMs = System.currentTimeMillis(),
-                    )
-                    if (request == null) {
-                        scope.launch { snackbarHostState.showSnackbar(recordingNothing) }
-                    } else {
-                        recordings.schedule(request)
+            onRemoveReminder = { programme ->
+                scope.launch {
+                    if (!reminders.removeReminder(ReminderKind.PROGRAMME, programme.id)) {
+                        snackbarHostState.showSnackbar(reminderRemoveFailed)
                     }
                 }
             },
+            onRecord = if (enabled != null) {
+                { channel, programme ->
+                    channel.channelId.toIntOrNull()?.let { id ->
+                        val request = recordingRequestFor(
+                            channelId = id,
+                            programme = programme,
+                            programmesOnChannel = state.programmesFor(channel),
+                            nowMs = System.currentTimeMillis(),
+                        )
+                        if (request == null) {
+                            scope.launch { snackbarHostState.showSnackbar(recordingNothing) }
+                        } else {
+                            recordings.schedule(request)
+                        }
+                    }
+                }
+            } else {
+                null
+            },
+            onShowProgrammeDetails = { channel, programme ->
+                detailsTarget = ProgrammeDetailsTarget(channel = channel, programme = programme)
+            },
+            onDismissDetails = { detailsTarget = null },
             onDismissActions = { actionsTarget = null },
             menuActions = LiveTvPhoneMenuActions(
                 onSearch = { overlay = LiveTvPhoneOverlayScreen.SEARCH },
@@ -455,6 +561,34 @@ private fun LiveTvPhoneGuide(
             sportsContent = sportsContent,
             castUi = liveCastUi,
             onOpenCast = { castPickerOpen = true },
+            guideLook = guideLook,
+            followedTeams = followedTeams,
+            showGenreFilterChips = hasGuideCustomizationPro,
+            onToggleGenreFilter = { genre ->
+                scope.launch {
+                    val result = guideCustomizationResolver.update { current ->
+                        val updated = if (genre in current.hiddenGenres) {
+                            current.hiddenGenres - genre
+                        } else {
+                            current.hiddenGenres + genre
+                        }
+                        current.copy(hiddenGenres = updated)
+                    }
+                    if (result is GuideCustomizationResult.NeedsPro) {
+                        showPro = true
+                    }
+                }
+            },
+            onClearGenreFilters = {
+                scope.launch {
+                    val result = guideCustomizationResolver.update { current ->
+                        current.copy(hiddenGenres = emptySet())
+                    }
+                    if (result is GuideCustomizationResult.NeedsPro) {
+                        showPro = true
+                    }
+                }
+            },
             modifier = modifier,
         )
     }
@@ -463,6 +597,21 @@ private fun LiveTvPhoneGuide(
     }
     if (settingsOpen) {
         LiveTvSettingsScreen(onDismiss = { settingsOpen = false })
+    }
+    listPickerChannel?.let { channel ->
+        AddToListPhoneSheet(
+            channel = channel,
+            onRequirePro = {
+                listPickerChannel = null
+                showPro = true
+            },
+            onDismiss = { listPickerChannel = null },
+            favoriteLists = favoriteLists,
+            entitlements = entitlements,
+        )
+    }
+    if (showPro) {
+        ProScreen(onDismiss = { showPro = false })
     }
 }
 
@@ -493,145 +642,257 @@ internal fun LiveTvPhoneContent(
     onToggleFavorite: (String) -> Unit,
     onSetReminder: (LiveChannelEntity, GuideProgrammeDto) -> Unit,
     onDismissActions: () -> Unit,
+    detailsTarget: ProgrammeDetailsTarget? = null,
+    reminderKeys: Set<String> = emptySet(),
+    scheduledRecordingKeys: Set<String> = emptySet(),
+    gatewayEnabled: Boolean = true,
+    onShowProgrammeDetails: ((LiveChannelEntity, GuideProgrammeDto) -> Unit)? = null,
+    onAddToList: ((LiveChannelEntity) -> Unit)? = null,
+    onRemoveReminder: ((GuideProgrammeDto) -> Unit)? = null,
+    onDismissDetails: () -> Unit = {},
     menuActions: LiveTvPhoneMenuActions? = null,
     onRecord: ((LiveChannelEntity, GuideProgrammeDto?) -> Unit)? = null,
     sportsContent: @Composable () -> Unit = {},
     castUi: LiveCastUi? = null,
     onOpenCast: () -> Unit = {},
+    guideLook: ResolvedPhoneGuideLook = ResolvedPhoneGuideLook.Default,
+    followedTeams: List<FollowedTeam> = emptyList(),
+    showGenreFilterChips: Boolean = false,
+    onToggleGenreFilter: (GuideGenre) -> Unit = {},
+    onClearGenreFilters: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val activeTab = if (selectedTab in tabs) selectedTab else LiveTvPhoneTab.GUIDE
     val bottomClearance = rememberLiveTvBottomContentPadding()
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .liveTvPageBackdrop(),
+    CompositionLocalProvider(
+        LocalPhoneGuideLook provides guideLook,
+        LocalGuideGenrePalette provides guideLook.palette,
     ) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets.safeDrawing.only(
-                WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-            ),
-            topBar = {
-                LiveTvTopBar(
-                    title = stringResource(R.string.livetv_nav_title),
-                    onBackClick = null,
-                    containerColor = Color.Transparent,
-                    centerTitle = false,
-                    actions = {
-                        if (castUi?.isAvailable == true) {
-                            val castLabel = stringResource(R.string.livetv_phone_player_cast)
-                            IconButton(
-                                onClick = onOpenCast,
-                                modifier = Modifier.semantics { contentDescription = castLabel },
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Cast,
-                                    contentDescription = null,
-                                    tint = if (castUi.activeTargetName != null) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        LiveTvPhoneColors.OnSurface
-                                    },
-                                )
+        val backdropModifier = if (activeTab == LiveTvPhoneTab.GUIDE && !guideLook.theme.useDefaultBackdrop) {
+            Modifier.background(guideLook.theme.pageBackground)
+        } else {
+            Modifier.liveTvPageBackdrop()
+        }
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .then(backdropModifier),
+        ) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                ),
+                topBar = {
+                    LiveTvTopBar(
+                        title = stringResource(R.string.livetv_nav_title),
+                        onBackClick = null,
+                        containerColor = Color.Transparent,
+                        centerTitle = false,
+                        actions = {
+                            if (castUi?.isAvailable == true) {
+                                val castLabel = stringResource(R.string.livetv_phone_player_cast)
+                                IconButton(
+                                    onClick = onOpenCast,
+                                    modifier = Modifier.semantics { contentDescription = castLabel },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Cast,
+                                        contentDescription = null,
+                                        tint = if (castUi.activeTargetName != null) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            LiveTvPhoneColors.OnSurface
+                                        },
+                                    )
+                                }
                             }
-                        }
-                        if (activeTab == LiveTvPhoneTab.GUIDE) {
-                            val toggleLabel = stringResource(
-                                if (gridVisible) R.string.livetv_phone_list_show else R.string.livetv_phone_grid_show,
-                            )
-                            IconButton(
-                                onClick = onToggleGrid,
-                                modifier = Modifier.semantics { contentDescription = toggleLabel },
-                            ) {
-                                Icon(
-                                    imageVector = if (gridVisible) {
-                                        Icons.AutoMirrored.Filled.ViewList
-                                    } else {
-                                        Icons.Outlined.GridView
-                                    },
-                                    contentDescription = null,
-                                    tint = LiveTvPhoneColors.OnSurface,
+                            if (activeTab == LiveTvPhoneTab.GUIDE) {
+                                val toggleLabel = stringResource(
+                                    if (gridVisible) R.string.livetv_phone_list_show else R.string.livetv_phone_grid_show,
                                 )
+                                IconButton(
+                                    onClick = onToggleGrid,
+                                    modifier = Modifier.semantics { contentDescription = toggleLabel },
+                                ) {
+                                    Icon(
+                                        imageVector = if (gridVisible) {
+                                            Icons.AutoMirrored.Filled.ViewList
+                                        } else {
+                                            Icons.Outlined.GridView
+                                        },
+                                        contentDescription = null,
+                                        tint = LiveTvPhoneColors.OnSurface,
+                                    )
+                                }
+                                menuActions?.let { GuideTopBarActions(actions = it) }
                             }
-                            menuActions?.let { GuideTopBarActions(actions = it) }
-                        }
-                    },
-                )
-            },
-            snackbarHost = {
-                SnackbarHost(
-                    hostState = snackbarHostState,
-                    modifier = Modifier.padding(bottom = bottomClearance),
-                )
-            },
-        ) { innerPadding ->
-            Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-                castUi?.StatusBar(modifier = Modifier)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    tabs.forEach { tab ->
-                        LiveTvFilterChip(
-                            label = stringResource(tab.labelRes),
-                            selected = tab == activeTab,
-                            onClick = { onSelectTab(tab) },
-                            role = Role.Tab,
-                        )
-                    }
-                }
-                when (activeTab) {
-                    LiveTvPhoneTab.GUIDE -> GuideBody(
-                        state = state,
-                        nowUtcMs = nowUtcMs,
-                        gridVisible = gridVisible,
-                        onSelectGroup = onSelectGroup,
-                        onPlay = onPlay,
-                        onActivateProgramme = onActivateProgramme,
-                        onLongPress = onLongPress,
-                        onVisibleRow = onVisibleRow,
-                        onShiftWindow = onShiftWindow,
-                        onJumpToNow = onJumpToNow,
-                        onRefresh = onRefresh,
-                        modifier = Modifier.weight(1f),
+                        },
                     )
-                    LiveTvPhoneTab.SPORTS -> Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        sportsContent()
+                },
+                snackbarHost = {
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.padding(bottom = bottomClearance),
+                    )
+                },
+            ) { innerPadding ->
+                Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+                    castUi?.StatusBar(modifier = Modifier)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val chipSelectedBg = if (activeTab == LiveTvPhoneTab.GUIDE) {
+                            guideLook.theme.chipSelectedBg
+                        } else {
+                            LiveTvPhoneColors.Paper
+                        }
+                        val chipSelectedFg = if (activeTab == LiveTvPhoneTab.GUIDE) {
+                            guideLook.theme.chipSelectedFg
+                        } else {
+                            LiveTvPhoneColors.Ink
+                        }
+                        tabs.forEach { tab ->
+                            LiveTvFilterChip(
+                                label = stringResource(tab.labelRes),
+                                selected = tab == activeTab,
+                                onClick = { onSelectTab(tab) },
+                                role = Role.Tab,
+                                selectedBackgroundColor = chipSelectedBg,
+                                selectedContentColor = chipSelectedFg,
+                            )
+                        }
                     }
-                    // Recordings (todo 60) and Multi-view are hidden by LiveTvPhoneTabFlags, so no tab selects them.
-                    LiveTvPhoneTab.RECORDINGS, LiveTvPhoneTab.MULTI_VIEW -> Unit
+                    when (activeTab) {
+                        LiveTvPhoneTab.GUIDE -> GuideBody(
+                            state = state,
+                            nowUtcMs = nowUtcMs,
+                            gridVisible = gridVisible,
+                            selectedChannelId = actionsTarget?.channel?.channelId ?: detailsTarget?.channel?.channelId,
+                            selectedProgrammeId = actionsTarget?.programme?.id ?: detailsTarget?.programme?.id,
+                            reminderKeys = reminderKeys,
+                            scheduledRecordingKeys = scheduledRecordingKeys,
+                            guideLook = guideLook,
+                            followedTeams = followedTeams,
+                            showGenreFilterChips = showGenreFilterChips,
+                            onToggleGenreFilter = onToggleGenreFilter,
+                            onClearGenreFilters = onClearGenreFilters,
+                            onSelectGroup = onSelectGroup,
+                            onPlay = onPlay,
+                            onActivateProgramme = onActivateProgramme,
+                            onLongPress = onLongPress,
+                            onVisibleRow = onVisibleRow,
+                            onShiftWindow = onShiftWindow,
+                            onJumpToNow = onJumpToNow,
+                            onRefresh = onRefresh,
+                            modifier = Modifier.weight(1f),
+                        )
+                        LiveTvPhoneTab.SPORTS -> Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            sportsContent()
+                        }
+                        // Recordings (todo 60) and Multi-view are hidden by LiveTvPhoneTabFlags, so no tab selects them.
+                        LiveTvPhoneTab.RECORDINGS, LiveTvPhoneTab.MULTI_VIEW -> Unit
+                    }
                 }
             }
         }
-    }
 
-    actionsTarget?.let { target ->
-        ChannelActionsSheet(
-            target = target,
-            isFavorite = state.isFavorite(target.channel.channelId),
-            reminderProgramme = reminderProgrammeFor(
-                programme = target.programme ?: nowNextFor(state.programmesFor(target.channel), nowUtcMs).next,
+        actionsTarget?.let { target ->
+            val nowNext = nowNextFor(state.programmesFor(target.channel), nowUtcMs)
+            val capabilities = if (gatewayEnabled) {
+                capabilitiesForChannel(target.channel.channelId)
+            } else {
+                SourceCapabilities.LOCAL
+            }
+            ChannelActionsSheet(
+                target = target,
+                isFavorite = state.isFavorite(target.channel.channelId),
+                reminderProgramme = reminderProgrammeFor(
+                    programme = target.programme ?: nowNext.next,
+                    nowUtcMs = nowUtcMs,
+                ),
+                onToggleFavorite = onToggleFavorite,
+                onSetReminder = onSetReminder,
+                onDismiss = onDismissActions,
+                onRecord = onRecord,
+                detailsProgramme = target.programme ?: nowNext.now,
+                onShowDetails = onShowProgrammeDetails,
+                onAddToList = onAddToList,
+                capabilities = capabilities,
+            )
+        }
+
+        detailsTarget?.let { target ->
+            val capabilities = if (gatewayEnabled) {
+                capabilitiesForChannel(target.channel.channelId)
+            } else {
+                SourceCapabilities.LOCAL
+            }
+            val startMs = parseGuideInstantMs(target.programme.start)
+            val endMs = parseGuideInstantMs(target.programme.end)
+            val isReminded = capabilities.canReminders &&
+                startMs != null &&
+                reminderKeys.hasReminderFor(
+                    channelId = target.channel.channelId,
+                    programmeId = target.programme.id,
+                    startMs = startMs,
+                )
+            val isRecordingScheduled = capabilities.canRecord &&
+                startMs != null &&
+                endMs != null &&
+                scheduledRecordingKeys.hasScheduledRecordingFor(
+                    channelId = target.channel.channelId,
+                    startMs = startMs,
+                    endMs = endMs,
+                )
+            val highlightRule = remember(target.programme, target.channel.name, guideLook, followedTeams) {
+                if (!guideLook.hasHighlights) {
+                    null
+                } else {
+                    guideLook.compiled.highlightFor(
+                        programme = target.programme,
+                        channelName = target.channel.name,
+                        followedTeams = followedTeams,
+                    )
+                }
+            }
+            ProgrammeDetailsSheet(
+                target = target,
                 nowUtcMs = nowUtcMs,
-            ),
-            onToggleFavorite = onToggleFavorite,
-            onSetReminder = onSetReminder,
-            onDismiss = onDismissActions,
-            onRecord = onRecord,
-        )
+                isReminded = isReminded,
+                isRecordingScheduled = isRecordingScheduled,
+                onWatch = onPlay,
+                onSetReminder = onSetReminder,
+                onRemoveReminder = onRemoveReminder,
+                onRecord = onRecord?.let { record -> { ch, prog -> record(ch, prog) } },
+                onDismiss = onDismissDetails,
+                capabilities = capabilities,
+                highlightRule = highlightRule,
+            )
+        }
     }
 }
 
-/** The guide body: group chips, the grid window controls when the grid is shown, then the list or grid. */
+/** The guide body: group chips, optional Pro genre chips, grid window controls, then the list or grid. */
 @Composable
 private fun GuideBody(
     state: GuideUiState,
     nowUtcMs: Long,
     gridVisible: Boolean,
+    selectedChannelId: String?,
+    selectedProgrammeId: String?,
+    reminderKeys: Set<String>,
+    scheduledRecordingKeys: Set<String>,
+    guideLook: ResolvedPhoneGuideLook,
+    followedTeams: List<FollowedTeam>,
+    showGenreFilterChips: Boolean,
+    onToggleGenreFilter: (GuideGenre) -> Unit,
+    onClearGenreFilters: () -> Unit,
     onSelectGroup: (String) -> Unit,
     onPlay: (LiveChannelEntity) -> Unit,
     onActivateProgramme: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
@@ -661,6 +922,13 @@ private fun GuideBody(
             selectedGroupId = state.selectedGroupId,
             onSelectGroup = onSelectGroup,
         )
+        if (showGenreFilterChips) {
+            PhoneGuideGenreChips(
+                look = guideLook,
+                onToggleGenre = onToggleGenreFilter,
+                onClearHidden = onClearGenreFilters,
+            )
+        }
         if (gridVisible) {
             GridWindowBar(
                 onEarlier = { onShiftWindow(-state.windowDurationMs) },
@@ -684,6 +952,11 @@ private fun GuideBody(
                     onProgramme = onActivateProgramme,
                     onLongPress = onLongPress,
                     onVisibleRow = onVisibleRow,
+                    selectedChannelId = selectedChannelId,
+                    selectedProgrammeId = selectedProgrammeId,
+                    reminderKeys = reminderKeys,
+                    scheduledRecordingKeys = scheduledRecordingKeys,
+                    followedTeams = followedTeams,
                     onRowPlaced = {
                         if (!rowPlaced) {
                             rowPlaced = true
@@ -699,6 +972,9 @@ private fun GuideBody(
                     onPlay = onPlay,
                     onLongPress = { channel -> onLongPress(channel, null) },
                     onVisibleRow = onVisibleRow,
+                    reminderKeys = reminderKeys,
+                    scheduledRecordingKeys = scheduledRecordingKeys,
+                    followedTeams = followedTeams,
                     onRowPlaced = {
                         if (!rowPlaced) {
                             rowPlaced = true
@@ -777,13 +1053,13 @@ private fun LiveTvDebugTuner(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val repository: ChannelRepository = koinInject()
+    val channelSource: GuideChannelSource = koinInject()
     val controller: LivePlayerController = koinInject()
     val state by controller.state.collectAsState()
     val tuningLabel = stringResource(R.string.livetv_debug_tuning)
 
     LaunchedEffect(initialChannelId) {
-        val channelId = initialChannelId ?: lowestNumberedChannelId(repository)
+        val channelId = initialChannelId ?: lowestNumberedChannelId(channelSource)
         if (channelId != null) controller.tune(channelId)
     }
     DisposableEffect(controller) {
@@ -814,11 +1090,11 @@ private fun LiveTvDebugTuner(
 }
 
 /** The lowest-numbered channel of the cached catalog, refreshing once if the cache is empty. */
-private suspend fun lowestNumberedChannelId(repository: ChannelRepository): Int? {
-    var snapshot = repository.state.first()
+private suspend fun lowestNumberedChannelId(channelSource: GuideChannelSource): Int? {
+    var snapshot = channelSource.state.first()
     if (snapshot.channels.isEmpty()) {
-        repository.refresh()
-        snapshot = repository.state.first()
+        channelSource.refresh()
+        snapshot = channelSource.state.first()
     }
     val ordered = snapshot.channels.filter { it.number != null }.minByOrNull { it.number!! }
         ?: snapshot.channels.firstOrNull()

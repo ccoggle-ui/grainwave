@@ -2,9 +2,12 @@
 package app.grainwave.livetv.tv.guide
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.grainwave.livetv.api.GuideProgrammeDto
+import app.grainwave.livetv.guide.GuideGenre
+import app.grainwave.livetv.guide.guideGenreOf
 import app.grainwave.livetv.guide.parseGuideInstantMs
 
 /** Milliseconds in one timeline minute. */
@@ -22,7 +25,8 @@ internal val GUIDE_CHANNEL_COLUMN_WIDTH: Dp = 220.dp
  * [column] indexes the channel's full programme list, which is the column the ViewModel stores as
  * focus. [programme] is null for the "No data" placeholder of a channel with no programmes.
  * [startMs] and [endMs] are the unclipped airtime, used for focus anchoring and past/live checks;
- * [offset] and [width] are the clipped on-screen placement inside the lane.
+ * [offset] and [width] are the clipped on-screen placement inside the lane. [genre] is resolved
+ * once here so cells never re-classify categories during recomposition.
  */
 @Immutable
 internal data class GuideCell(
@@ -32,6 +36,9 @@ internal data class GuideCell(
     val endMs: Long,
     val offset: Dp,
     val width: Dp,
+    val genre: GuideGenre? = null,
+    val matchesFilters: Boolean = true,
+    val highlightColor: Color = Color.Unspecified,
 )
 
 /** Lane width for a duration at the timeline scale. */
@@ -74,6 +81,7 @@ internal fun buildGuideCells(
             endMs = end,
             offset = guideDurationDp(visibleStart - windowStartMs),
             width = maxOf(GUIDE_MIN_CELL_WIDTH, guideDurationDp(visibleEnd - visibleStart)),
+            genre = guideGenreOf(programme),
         )
     }
     return cells
@@ -105,10 +113,6 @@ internal fun guideColumnForTime(programmes: List<GuideProgrammeDto>, timeMs: Lon
     }
     return if (next >= 0) next else programmes.lastIndex
 }
-
-/** Sports programmes get their own tint. The match is on category text, case-insensitive. */
-internal fun guideIsSports(programme: GuideProgrammeDto): Boolean =
-    programme.category.any { it.contains("sport", ignoreCase = true) }
 
 /**
  * Stable item keys for one channel row, one per index of its full programme list. A key is channel,

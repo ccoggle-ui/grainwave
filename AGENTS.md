@@ -17,13 +17,26 @@ This repository contains only the Silo Android clients. Shared Kotlin logic live
 - Requests is live on phone and TV, server-gated by `requests_enabled` (phone and TV: profile menu + search, matching Apple and Roku). Request administration (approve, decline, retry, limits, auto-approve) is web-admin only: the Requests screens offer users request, cancel of their own pending request, and status, and never moderation (a source guard test enforces this). Other admin surfaces are not exposed in the Android clients — no STATS dashboard, and none of the richer admin screens (users/sessions/logs/scans). Session management (seeing where you are signed in and signing other devices out) is not exposed either; device pairing stays. This is a deliberate divergence from Apple, which does surface the STATS dashboard. Do not add any of it back to menus without an explicit product decision.
 - Watch Party (synchronized playback) is experimental on phone and TV. Its entry points (profile menu, the detail page's party action, and phone `silo://watch-party` invitations) appear only while Settings → Experimental → Watch Party is on, a device-local toggle that defaults on in debug builds and off in release builds, and it works only when the server advertises the room and playback capabilities. Keep it behind the toggle until the qualification matrix in `docs/watch-party-implementation-plan.md` passes.
 
+## Grainwave Pro
+
+Grainwave Pro is the optional paid tier in the Play build. The shipped Pro features are multi-view (`ProFeature.MULTI_VIEW`), live frame-rate matching on Android TV (`ProFeature.FRAME_RATE_MATCHING`), multiple favorites lists and custom groups (`ProFeature.MULTIPLE_FAVORITES`), remote shortcuts on Android TV (`ProFeature.REMOTE_SHORTCUTS`), guide customization (`ProFeature.GUIDE_CUSTOMIZATION`), and backup/restore (`ProFeature.BACKUP_RESTORE`). Every `ProFeature` entry is shipped; a new one starts as `shipped = false` and stays so until it ships. A new Pro feature must ship before it is sold as available.
+
+- Every Pro check goes through `Entitlements` (`app.grainwave.livetv.pro` in `:livetv-core`). Feature code never calls billing directly and never checks the build flavor.
+- Both apps have two `store` flavors. `play` is the Google Play build: Play Billing, entitlement checked client-side from the Google account's purchases, purchase options `pro_yearly` (yearly subscription with a 7-day free trial) and `pro_lifetime` (lifetime one-time purchase), either of which unlocks Pro. Prices come from Play Console; do not hardcode them. `foss` is the GitHub/sideload build: everything is unlocked, there is no billing dependency, and it shows the "Support development" link. That support link exists only in `foss`; the `play` build must never link or steer to payment outside Play Billing.
+- Billing code lives in `:pro-billing` and is only on the `play` classpath.
+- Pro is client-side only: no obfuscation, no accounts, and no entitlement server. One Play listing covers phone and TV, so one purchase on a Google account unlocks both, and Pro follows the Google account. All code, including Pro, is AGPL-3.0-or-later in the public repo; anyone may rebuild the `foss` build without the paywall.
+
 ## Build, Test, and Development Commands
 
-- `./gradlew :androidApp:assembleDebug` builds the Android phone APK.
-- `./gradlew :androidTvApp:assembleDebug` builds the Android TV APK.
-- `./gradlew :androidApp:installDebug` installs the phone app on a connected emulator or device.
-- `./gradlew :androidTvApp:installDebug` installs the TV app on a connected emulator or device.
+- `./gradlew :androidApp:assemblePlayDebug` builds the Android phone APK (Play flavor).
+- `./gradlew :androidApp:assembleFossDebug` builds the Android phone APK (GitHub/sideload flavor).
+- `./gradlew :androidTvApp:assemblePlayDebug` builds the Android TV APK (Play flavor).
+- `./gradlew :androidTvApp:assembleFossDebug` builds the Android TV APK (GitHub/sideload flavor).
+- `./gradlew :androidApp:installPlayDebug` installs the Play phone app on a connected emulator or device.
+- `./gradlew :androidTvApp:installPlayDebug` installs the Play TV app on a connected emulator or device.
 - `./gradlew test` runs available Kotlin/JUnit tests.
+
+Run heavy builds and test suites via `remote-pytest route -- ./gradlew ...` from the repo root; it picks the build host and prints why. See `docs/releasing.md` for release builds.
 
 ## Coding Style & Naming Conventions
 

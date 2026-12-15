@@ -5,7 +5,7 @@
 # Defaults:
 #   host: none; set SHIELD_HOST or pass --host
 #   port: 5555
-#   variant: debug universal APK
+#   variant: play debug universal APK
 #
 # Usage:
 #   SHIELD_HOST=192.0.2.10 bash scripts/build-push-shield.sh
@@ -24,8 +24,8 @@ HOST="$DEFAULT_HOST"
 PORT="$DEFAULT_PORT"
 SKIP_BUILD=0
 
-APK_PATH="$REPO_ROOT/androidTvApp/build/outputs/apk/debug/androidTvApp-universal-debug.apk"
-GRADLE_TASK=":androidTvApp:assembleDebug"
+APK_PATH="$REPO_ROOT/androidTvApp/build/outputs/apk/play/debug/androidTvApp-play-universal-debug.apk"
+GRADLE_TASK=":androidTvApp:assemblePlayDebug"
 APP_ID="org.siloserver.silo"
 
 log() { printf "\n\033[1;34m[build-push-shield]\033[0m %s\n" "$*"; }
@@ -35,7 +35,7 @@ usage() {
     cat <<EOF
 Usage: $(basename "$0") [options]
 
-Build the Android TV debug APK and install it on an Nvidia Shield over ADB.
+Build the Android TV play debug APK and install it on an Nvidia Shield over ADB.
 
 Options:
   --host IP         Shield IP address (default: ${DEFAULT_HOST:-none})

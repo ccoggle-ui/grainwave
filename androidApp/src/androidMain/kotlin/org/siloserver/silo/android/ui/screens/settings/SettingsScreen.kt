@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.SwitchAccount
 import androidx.compose.material3.Scaffold
@@ -115,6 +116,7 @@ fun SettingsScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     var showLiveTvSettings by rememberSaveable { mutableStateOf(false) } // GRAINWAVE-SEAM: live tv
+    var showProScreen by rememberSaveable { mutableStateOf(false) } // GRAINWAVE-SEAM: pro
     var showLegalNotices by rememberSaveable { mutableStateOf(false) } // GRAINWAVE-SEAM: legal notices
     val listState = rememberLazyListState()
     // The large title scrolls away and the bar takes the title over, the way
@@ -126,6 +128,9 @@ fun SettingsScreen(
     val profileLaunchPreferences: org.siloserver.silo.common.profiles.ProfileLaunchPreferences =
         org.koin.compose.koinInject()
     val profileLaunchState by profileLaunchPreferences.state.collectAsState()
+    // GRAINWAVE-SEAM: pro
+    val entitlements: app.grainwave.livetv.pro.Entitlements = org.koin.compose.koinInject()
+    val isPro by entitlements.isPro.collectAsState()
 
     LaunchedEffect(state.loggedOut) {
         if (state.loggedOut) {
@@ -156,12 +161,20 @@ fun SettingsScreen(
     val matchesSignIn = signInState.visible &&
         search.matches(*searchTerms(CommonR.string.settings_search_terms_signIn, "sign-in", "sign in", "account", "provider", "connect", "disconnect", "sso"))
     val matchesExperimental = search.matches(*searchTerms(CommonR.string.settings_search_terms_experimental, "experimental", "beta", "testing", "audiobooks", "navigation", "watch party", "party"))
+    // GRAINWAVE-SEAM: pro
+    val proStatusLabel = stringResource(
+        if (isPro) CommonR.string.grainwave_pro_status_active else CommonR.string.grainwave_pro_status_free,
+    )
+    val matchesPro = search.matches(
+        *searchTerms(R.string.grainwave_pro_search_terms, "pro", "grainwave pro", "upgrade", "purchase", "subscription", "lifetime", "multi-view", "billing", "restore"),
+        proStatusLabel,
+    )
     val matchesAbout = search.matches(*searchTerms(CommonR.string.settings_search_terms_about, "about", "version", "privacy", "policy", "information", "legal", "license", "agpl", "open source", "notices", "warranty"), versionLabel)
     val matchesSignOut = search.matches(*searchTerms(CommonR.string.settings_search_terms_signOut, "sign out", "account"))
 
     val hasResults = matchesInterface || matchesNotifications || matchesProfileSelection || matchesPlayback || matchesSubtitles ||
         matchesDownloads || matchesWatchlist || matchesFavorites || matchesHistory || matchesCollections ||
-        showDiagnostics || matchesServer || matchesPairDevice || matchesExperimental ||
+        showDiagnostics || matchesServer || matchesPairDevice || matchesExperimental || matchesPro ||
         matchesAbout || matchesSignOut || matchesSignIn
 
     Scaffold(
@@ -394,6 +407,20 @@ fun SettingsScreen(
                 }
             }
 
+            // GRAINWAVE-SEAM: pro
+            if (matchesPro) {
+                item(key = "pro") {
+                    SettingsSection(title = stringResource(CommonR.string.grainwave_pro_title)) {
+                        SettingsNavigationRow(
+                            label = stringResource(CommonR.string.grainwave_pro_title),
+                            icon = Icons.Filled.Star,
+                            value = proStatusLabel,
+                            onClick = { showProScreen = true },
+                        )
+                    }
+                }
+            }
+
             if (matchesAbout) {
                 item(key = "about") {
                     // GRAINWAVE-SEAM: Grainwave attribution footer and repository links
@@ -438,6 +465,9 @@ fun SettingsScreen(
 
     // GRAINWAVE-SEAM: live tv
     if (showLiveTvSettings) app.grainwave.livetv.phone.LiveTvSettingsScreen(onDismiss = { showLiveTvSettings = false })
+
+    // GRAINWAVE-SEAM: pro
+    if (showProScreen) app.grainwave.livetv.phone.ProScreen(onDismiss = { showProScreen = false })
 
     // GRAINWAVE-SEAM: legal notices
     if (showLegalNotices) LegalNoticesDialog(onDismiss = { showLegalNotices = false })

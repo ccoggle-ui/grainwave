@@ -43,6 +43,9 @@ sealed interface LiveErrorKind {
     /** Live TV is not enabled for this account (`403 livetv_not_enabled`). */
     data object NotEnabled : LiveErrorKind
 
+    /** The channel or its group is hidden and cannot be tuned. */
+    data object ChannelHidden : LiveErrorKind
+
     /** Anything the player cannot classify; [code] is a gateway problem code or `http_<status>`. */
     data class Unexpected(
         val code: String,

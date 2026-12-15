@@ -2,6 +2,7 @@
 package app.grainwave.livetv.phone.sources
 
 import app.grainwave.livetv.data.LiveSourceEntity
+import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.security.CredentialVault
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
@@ -19,7 +20,6 @@ class SourceManagementPhoneViewModelTest {
         val store = FakeScopedStore()
         val vault = FakeVault()
         vault.put("cred-src-a", mapOf("token" to "secret-token-a"))
-        vault.put(adultPinVaultRef(SourceId("src-a")), mapOf(ADULT_PIN_VAULT_KEY to "1234"))
         vault.put("cred-src-b", mapOf("token" to "secret-token-b"))
 
         var activeId = "src-a"
@@ -47,7 +47,6 @@ class SourceManagementPhoneViewModelTest {
 
         // vault entries for src-a are deleted
         assertNull(vault.get("cred-src-a"))
-        assertNull(vault.get(adultPinVaultRef(SourceId("src-a"))))
 
         // active source resets to gateway
         assertEquals("gateway", activeId)
@@ -108,11 +107,12 @@ class SourceManagementPhoneViewModelTest {
                 headersJson = "{\"Authorization\":\"Bearer header-secret-xyz\"}",
                 lastRefreshError =
                     "Failed https://userA:passA@provider.example/live/alice/s3cret/list.m3u?token=tok999 " +
-                        "with header-secret-xyz and vault-secret-789 and pin 4321",
+                        "with header-secret-xyz and vault-secret-789",
             )
         val vault = FakeVault()
         vault.put("cred-src-a", mapOf("password" to "vault-secret-789"))
-        vault.put(adultPinVaultRef(SourceId("src-a")), mapOf(ADULT_PIN_VAULT_KEY to "4321"))
+        val pin = LiveTvPin(credentialVault = vault)
+        pin.set("4321")
 
         var writtenUri: String? = null
         var writtenContent: String? = null
@@ -120,6 +120,7 @@ class SourceManagementPhoneViewModelTest {
             createViewModel(
                 store = store,
                 vault = vault,
+                liveTvPin = pin,
                 diagnosticsWriter = DiagnosticsWriter { uri, content ->
                     writtenUri = uri
                     writtenContent = content
@@ -295,9 +296,10 @@ class SourceManagementPhoneViewModelTest {
     fun adultGroupsRemainHiddenUntilCorrectPinIsEntered() = runTest {
         val store = FakeScopedStore()
         val vault = FakeVault()
-        vault.put(adultPinVaultRef(SourceId("src-a")), mapOf(ADULT_PIN_VAULT_KEY to "9876"))
+        val pin = LiveTvPin(credentialVault = vault)
+        pin.set("9876")
 
-        val vm = createViewModel(store = store, vault = vault)
+        val vm = createViewModel(store = store, vault = vault, liveTvPin = pin)
         vm.load()
 
         val sourceA = vm.state.value.sources.first { it.sourceId == "src-a" }
@@ -435,6 +437,7 @@ class SourceManagementPhoneViewModelTest {
     private fun createViewModel(
         store: FakeScopedStore,
         vault: FakeVault = FakeVault(),
+        liveTvPin: LiveTvPin = LiveTvPin(credentialVault = vault),
         diagnosticsWriter: DiagnosticsWriter = DiagnosticsWriter { _, _ -> true },
         onSendToTv: (SourceDraft) -> Unit = {},
         refreshTrigger: SourceRefreshTrigger = SourceRefreshTrigger { },
@@ -448,6 +451,7 @@ class SourceManagementPhoneViewModelTest {
             refreshTrigger = refreshTrigger,
             sourceDeleter = store,
             credentialVault = vault,
+            liveTvPin = liveTvPin,
             diagnosticsWriter = diagnosticsWriter,
             onSendToTv = onSendToTv,
             activeSourceIdProvider = activeSourceIdProvider,

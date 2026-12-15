@@ -2,5 +2,12 @@
 <resources>
     <!-- Guide grid cell labels. The livetv_ prefix keeps them clear of the app and other modules. -->
     <string name="livetv_guide_grid_live">LIVE</string>
+    <string name="livetv_guide_grid_premiere">PREMIERE</string>
+    <string name="livetv_guide_grid_new">NEW</string>
+    <string name="livetv_guide_grid_repeat">REPEAT</string>
+    <string name="livetv_guide_grid_reminder_marker">Reminder set</string>
+    <string name="livetv_guide_grid_recording_marker">Recording</string>
     <string name="livetv_guide_grid_no_data">No data</string>
+    <!-- Spoken state of a programme airing now; the elapsed-time bar is visual only. -->
+    <string name="livetv_guide_grid_airing_now">Airing now</string>
 </resources>

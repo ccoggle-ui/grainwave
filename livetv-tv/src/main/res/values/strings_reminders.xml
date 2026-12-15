@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Live TV reminders list. Names carry the `livetv_reminders_` prefix so they cannot collide with other Live TV strings. -->
+    <string name="livetv_reminders_tab">Reminders</string>
+    <string name="livetv_reminders_title">Reminders</string>
+    <string name="livetv_reminders_empty">No reminders are set.</string>
+    <string name="livetv_reminders_remove">Remove</string>
+</resources>

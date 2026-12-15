@@ -6,6 +6,7 @@ package app.grainwave.livetv.phone
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,23 +39,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.guide.GuideUiState
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.phone.guide.LocalPhoneGuideLook
+import app.grainwave.livetv.phone.guide.PHONE_GUIDE_FILTERED_OUT_ALPHA
+import app.grainwave.livetv.phone.guide.PhoneGuideBadgeKind
+import app.grainwave.livetv.phone.guide.PhoneGuideBadgePill
+import app.grainwave.livetv.phone.guide.PhoneGuideHighlightStarMarker
+import app.grainwave.livetv.phone.guide.PhoneGuideRecordingMarker
+import app.grainwave.livetv.phone.guide.PhoneGuideReminderMarker
+import app.grainwave.livetv.phone.guide.ResolvedPhoneGuideLook
+import app.grainwave.livetv.phone.guide.isSportsGuideProgramme
+import app.grainwave.livetv.phone.guide.phoneGuideElapsedFraction
+import app.grainwave.livetv.phone.ui.LiveTvEmptyState
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
-import app.grainwave.livetv.phone.ui.LiveTvPhoneText
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
 import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
+import app.grainwave.livetv.recordings.hasScheduledRecordingFor
+import app.grainwave.livetv.reminders.hasReminderFor
+import app.grainwave.livetv.sports.FollowedTeam
 import coil3.compose.AsyncImage
 
 /** The current and the following programme of one channel at a given instant. */
@@ -102,21 +116,57 @@ internal fun GuideChannelList(
     onVisibleRow: (Int) -> Unit,
     modifier: Modifier = Modifier,
     onRowPlaced: () -> Unit = {},
+    reminderKeys: Set<String> = emptySet(),
+    scheduledRecordingKeys: Set<String> = emptySet(),
+    followedTeams: List<FollowedTeam> = emptyList(),
 ) {
+    val look = LocalPhoneGuideLook.current
+    val sportsOnly = look.customization.sportsOnly
+    val visibleChannels = remember(channels, state.programmesByChannel, sportsOnly) {
+        if (!sportsOnly || state.programmesByChannel.isEmpty()) {
+            channels
+        } else {
+            channels.filter { channel ->
+                state.programmesFor(channel).any(::isSportsGuideProgramme)
+            }
+        }
+    }
     val listState = rememberLazyListState()
     ReportFirstVisibleRow(listState = listState, onVisibleRow = onVisibleRow)
     val bottomPadding = rememberLiveTvBottomContentPadding(8.dp)
+    if (sportsOnly && state.programmesByChannel.isNotEmpty() && visibleChannels.isEmpty()) {
+        LazyColumn(modifier = modifier) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillParentMaxSize()
+                        .padding(bottom = bottomPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LiveTvEmptyState(
+                        title = stringResource(R.string.livetv_phone_guide_look_sports_only_empty),
+                        icon = Icons.Outlined.LiveTv,
+                    )
+                }
+            }
+        }
+        return
+    }
     LazyColumn(
         modifier = modifier,
         state = listState,
         contentPadding = PaddingValues(bottom = bottomPadding),
     ) {
-        itemsIndexed(channels, key = { _, ch -> ch.channelId }) { index, channel ->
+        itemsIndexed(visibleChannels, key = { _, ch -> ch.channelId }) { index, channel ->
             ChannelRow(
                 channel = channel,
                 programmes = state.programmesFor(channel),
                 nowUtcMs = nowUtcMs,
                 showDivider = index > 0,
+                reminderKeys = reminderKeys,
+                scheduledRecordingKeys = scheduledRecordingKeys,
+                look = look,
+                followedTeams = followedTeams,
                 onPlay = { onPlay(channel) },
                 onLongPress = { onLongPress(channel) },
                 onRowPlaced = onRowPlaced,
@@ -148,6 +198,8 @@ internal fun ReportFirstVisibleRow(
 internal fun ChannelLogoTile(
     logoUrl: String?,
     modifier: Modifier = Modifier,
+    size: Dp = 48.dp,
+    backgroundColor: Color = LiveTvPhoneColors.GroupedCell,
 ) {
     val normalizedUrl = logoUrl?.trim()?.takeIf { it.isNotEmpty() }
     var logoLoaded by remember(normalizedUrl) { mutableStateOf(false) }
@@ -155,9 +207,9 @@ internal fun ChannelLogoTile(
 
     Box(
         modifier = modifier
-            .size(48.dp)
+            .size(size)
             .clip(RoundedCornerShape(10.dp))
-            .background(LiveTvPhoneColors.GroupedCell)
+            .background(backgroundColor)
             .padding(4.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -195,68 +247,177 @@ private fun ChannelRow(
     programmes: List<GuideProgrammeDto>,
     nowUtcMs: Long,
     showDivider: Boolean,
+    reminderKeys: Set<String>,
+    scheduledRecordingKeys: Set<String>,
+    look: ResolvedPhoneGuideLook,
+    followedTeams: List<FollowedTeam>,
     onPlay: () -> Unit,
     onLongPress: () -> Unit,
     onRowPlaced: () -> Unit,
 ) {
-    val nowNext = nowNextFor(programmes, nowUtcMs)
+    val nowNext = remember(programmes, nowUtcMs) { nowNextFor(programmes, nowUtcMs) }
     val now = nowNext.now
     val next = nowNext.next
-    val numberAndName = listOf(channel.displayNumber, channel.name)
-        .filter { it.isNotEmpty() }
-        .joinToString(separator = " ")
+    val isLocalChannel = remember(channel.channelId) { isLocalChannelId(channel.channelId) }
+    val nowStartMs = remember(now?.start) { now?.let { parseGuideInstantMs(it.start) } }
+    val nowEndMs = remember(now?.end) { now?.let { parseGuideInstantMs(it.end) } }
+    val nowProgress = remember(nowStartMs, nowEndMs, nowUtcMs) {
+        if (nowStartMs != null && nowEndMs != null) {
+            phoneGuideElapsedFraction(nowStartMs, nowEndMs, nowUtcMs) ?: 0f
+        } else {
+            0f
+        }
+    }
+    val nowHasReminder = remember(reminderKeys, isLocalChannel, channel.channelId, now?.id, nowStartMs) {
+        !isLocalChannel && now != null && nowStartMs != null &&
+            reminderKeys.hasReminderFor(channel.channelId, now.id, nowStartMs)
+    }
+    val nowHasRecording = remember(scheduledRecordingKeys, isLocalChannel, channel.channelId, nowStartMs, nowEndMs) {
+        !isLocalChannel && nowStartMs != null && nowEndMs != null &&
+            scheduledRecordingKeys.hasScheduledRecordingFor(channel.channelId, nowStartMs, nowEndMs)
+    }
+    val nextStartMs = remember(next?.start) { next?.let { parseGuideInstantMs(it.start) } }
+    val nextEndMs = remember(next?.end) { next?.let { parseGuideInstantMs(it.end) } }
+    val nextHasReminder = remember(reminderKeys, isLocalChannel, channel.channelId, next?.id, nextStartMs) {
+        !isLocalChannel && next != null && nextStartMs != null &&
+            reminderKeys.hasReminderFor(channel.channelId, next.id, nextStartMs)
+    }
+    val nextHasRecording = remember(scheduledRecordingKeys, isLocalChannel, channel.channelId, nextStartMs, nextEndMs) {
+        !isLocalChannel && nextStartMs != null && nextEndMs != null &&
+            scheduledRecordingKeys.hasScheduledRecordingFor(channel.channelId, nextStartMs, nextEndMs)
+    }
+    val nowMatches = remember(now, look) {
+        if (!look.hasFilters) {
+            true
+        } else if (now != null) {
+            look.compiled.matchesFilters(now)
+        } else {
+            !look.customization.sportsOnly
+        }
+    }
+    val nextMatches = remember(next, look) {
+        if (!look.hasFilters || next == null) {
+            true
+        } else {
+            look.compiled.matchesFilters(next)
+        }
+    }
+    val nowHighlightColor = remember(now, channel.name, look, followedTeams) {
+        if (!look.hasHighlights || now == null) {
+            Color.Unspecified
+        } else {
+            look.compiled.highlightFor(
+                programme = now,
+                channelName = channel.name,
+                followedTeams = followedTeams,
+            )?.let(look::highlightColorFor) ?: Color.Unspecified
+        }
+    }
+    val numberAndName = remember(channel.displayNumber, channel.name) {
+        listOf(channel.displayNumber, channel.name)
+            .filter { it.isNotEmpty() }
+            .joinToString(separator = " ")
+    }
+    val densitySpec = look.density
+    val theme = look.theme
+
+    // Cap list-row status badges at 2 in priority order (LIVE > PREMIERE > NEW > REPEAT) so the
+    // Now title keeps room on narrow screens; never show NEW and REPEAT together.
+    var remainingBadges = 2
+    val showNowLive = now != null && now.isLive && remainingBadges > 0
+    if (showNowLive) remainingBadges--
+    val showNowPremiere = now != null && now.isPremiere && remainingBadges > 0
+    if (showNowPremiere) remainingBadges--
+    val showNowNew = now != null && now.isNew && remainingBadges > 0
+    if (showNowNew) remainingBadges--
+    val showNowRepeat = now != null && now.isRepeat && !now.isNew && remainingBadges > 0
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .liveTvRowDivider(show = showDivider, startInset = 76.dp)
+            .heightIn(min = densitySpec.listRowMinHeight)
+            .liveTvRowDivider(
+                show = showDivider,
+                startInset = densitySpec.listLogoSize + 28.dp,
+                color = theme.rowDivider,
+            )
             .onGloballyPositioned { onRowPlaced() }
             .combinedClickable(onClick = onPlay, onLongClick = onLongPress)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = densitySpec.listRowPaddingV),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ChannelLogoTile(logoUrl = channel.logoUrl)
+        ChannelLogoTile(
+            logoUrl = channel.logoUrl,
+            size = densitySpec.listLogoSize,
+            backgroundColor = theme.logoTileBackground,
+        )
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = numberAndName,
-                style = LiveTvPhoneText.Headline.copy(
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum",
-                ),
+                style = densitySpec.listChannelStyle,
                 color = LiveTvPhoneColors.OnSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = if (now != null) {
-                    stringResource(R.string.livetv_phone_now, now.title)
-                } else {
-                    stringResource(R.string.livetv_phone_no_data)
-                },
-                style = LiveTvPhoneText.Body,
-                color = LiveTvPhoneColors.SecondaryText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (!nowMatches) Modifier.alpha(PHONE_GUIDE_FILTERED_OUT_ALPHA) else Modifier),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (now != null) {
+                        stringResource(R.string.livetv_phone_now, now.title)
+                    } else {
+                        stringResource(R.string.livetv_phone_no_data)
+                    },
+                    style = densitySpec.listNowStyle,
+                    color = LiveTvPhoneColors.SecondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (nowHighlightColor != Color.Unspecified) {
+                    PhoneGuideHighlightStarMarker(accentColor = nowHighlightColor)
+                }
+                if (showNowLive) PhoneGuideBadgePill(PhoneGuideBadgeKind.LIVE, compact = true)
+                if (showNowPremiere) PhoneGuideBadgePill(PhoneGuideBadgeKind.PREMIERE, compact = true)
+                if (showNowNew) PhoneGuideBadgePill(PhoneGuideBadgeKind.NEW, compact = true)
+                if (showNowRepeat) PhoneGuideBadgePill(PhoneGuideBadgeKind.REPEAT, compact = true)
+                if (nowHasReminder) PhoneGuideReminderMarker()
+                if (nowHasRecording) PhoneGuideRecordingMarker()
+            }
             if (now != null) {
                 ChannelProgressBar(
-                    fraction = progressOf(now, nowUtcMs),
+                    fraction = nowProgress,
+                    fillColor = theme.progressFillColor,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (!nowMatches) Modifier.alpha(PHONE_GUIDE_FILTERED_OUT_ALPHA) else Modifier)
                         .padding(vertical = 5.dp),
                 )
             }
             if (next != null) {
-                Text(
-                    text = stringResource(R.string.livetv_phone_next, next.title),
-                    style = LiveTvPhoneText.Caption,
-                    color = LiveTvPhoneColors.SecondaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (!nextMatches) Modifier.alpha(PHONE_GUIDE_FILTERED_OUT_ALPHA) else Modifier),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.livetv_phone_next, next.title),
+                        style = densitySpec.listNextStyle,
+                        color = LiveTvPhoneColors.SecondaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (nextHasReminder) PhoneGuideReminderMarker(size = 11.dp)
+                    if (nextHasRecording) PhoneGuideRecordingMarker(size = 9.dp)
+                }
             }
         }
     }
@@ -266,6 +427,7 @@ private fun ChannelRow(
 private fun ChannelProgressBar(
     fraction: Float,
     modifier: Modifier = Modifier,
+    fillColor: Color = LiveTvPhoneColors.Paper,
 ) {
     val clamped = fraction.coerceIn(0f, 1f)
     Box(
@@ -280,7 +442,7 @@ private fun ChannelProgressBar(
                     .fillMaxWidth(clamped)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(2.dp))
-                    .background(LiveTvPhoneColors.Paper),
+                    .background(fillColor),
             )
         }
     }

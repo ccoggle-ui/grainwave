@@ -39,6 +39,9 @@
     <string name="livetv_settings_start_buffer_balanced">Balanced (1.5 s)</string>
     <string name="livetv_settings_start_buffer_stable">Stable (3.0 s)</string>
     <string name="livetv_settings_start_buffer_options">Select cycles through Fast (1.0 s), Balanced (1.5 s, default), and Stable (3.0 s). Faster starts sooner after tuning; Stable buffers longer for uneven connections.</string>
+    <string name="livetv_settings_match_frame_rate">Match frame rate</string>
+    <string name="livetv_settings_match_frame_rate_help">Switches the TV\'s refresh rate to match the channel. The screen may go black for a moment.</string>
+    <string name="livetv_settings_pro_badge">Pro</string>
     <string name="livetv_settings_hide_scores">Hide sports scores</string>
     <string name="livetv_settings_hide_scores_help">Select turns this On or Off. On hides scores on Live TV sports screens; Off shows them where available.</string>
     <string name="livetv_settings_reminders_lead">Reminder lead time</string>
@@ -82,6 +85,7 @@
     <string name="livetv_settings_source_edit_epg_hint">https://example.com/guide.xml</string>
     <string name="livetv_settings_source_edit_headers">Custom headers (Name: Value, one per line)</string>
     <string name="livetv_settings_source_edit_headers_hint">User-Agent: Grainwave</string>
+    <string name="livetv_settings_source_edit_epg_offset">Guide time offset</string>
     <string name="livetv_settings_source_edit_error_label">Enter a label for this source.</string>
     <string name="livetv_settings_source_edit_error_playlist">Enter a Playlist (M3U) URL.</string>
     <string name="livetv_settings_source_edit_save">Save</string>
@@ -97,4 +101,26 @@
     <string name="livetv_settings_diagnostics_close_cd">Close diagnostics</string>
     <string name="livetv_settings_picker_choose_option">Choose an option</string>
     <string name="livetv_settings_picker_back_to_close">Back to close</string>
+
+    <!-- Remote shortcuts (Pro) -->
+    <string name="livetv_settings_section_remote_shortcuts">Remote shortcuts</string>
+    <string name="livetv_settings_remote_shortcuts_help">Assign actions to colored buttons and long-presses on this device.</string>
+    <string name="livetv_settings_remote_shortcuts_pro_ended">Back to defaults without Pro. Your saved shortcuts are kept if you renew.</string>
+    <string name="livetv_remote_button_red">Red button</string>
+    <string name="livetv_remote_button_green">Green button</string>
+    <string name="livetv_remote_button_yellow">Yellow button</string>
+    <string name="livetv_remote_button_blue">Blue button</string>
+    <string name="livetv_remote_button_long_red">Hold Red</string>
+    <string name="livetv_remote_button_long_green">Hold Green</string>
+    <string name="livetv_remote_button_long_yellow">Hold Yellow</string>
+    <string name="livetv_remote_button_long_blue">Hold Blue</string>
+    <string name="livetv_remote_button_long_0">Hold 0</string>
+    <string name="livetv_remote_action_default">Default</string>
+    <string name="livetv_remote_action_favorites">Favorites</string>
+    <string name="livetv_remote_action_recordings">Recordings</string>
+    <string name="livetv_remote_action_sports">Sports</string>
+    <string name="livetv_remote_action_multi_view">Multi-view</string>
+    <string name="livetv_remote_action_last_channel">Last channel</string>
+    <string name="livetv_remote_action_audio_track">Audio track</string>
+    <string name="livetv_remote_action_none">Do nothing</string>
 </resources>

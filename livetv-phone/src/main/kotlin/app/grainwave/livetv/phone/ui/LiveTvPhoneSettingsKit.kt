@@ -192,6 +192,7 @@ internal fun LiveTvPageScaffold(
 internal fun Modifier.liveTvRowDivider(
     show: Boolean,
     startInset: Dp = LiveTvPhoneDimens.DividerStartInset,
+    color: Color = LiveTvPhoneColors.GroupedSeparator,
 ): Modifier =
     if (!show) {
         this
@@ -200,7 +201,7 @@ internal fun Modifier.liveTvRowDivider(
             val start = startInset.toPx()
             val end = LiveTvPhoneDimens.DividerEndInset.toPx()
             drawRect(
-                color = LiveTvPhoneColors.GroupedSeparator,
+                color = color,
                 topLeft = Offset(start, 0f),
                 size = Size((size.width - start - end).coerceAtLeast(0f), LiveTvPhoneDimens.SeparatorThickness.toPx()),
             )

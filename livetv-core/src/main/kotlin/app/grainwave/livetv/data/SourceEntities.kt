@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import java.security.MessageDigest
@@ -31,6 +32,8 @@ data class LiveSourceEntity(
     val epgMatchedCount: Int = 0,
     val channelCount: Int,
     val createdAtMs: Long,
+    @ColumnInfo(defaultValue = "0")
+    val epgOffsetMinutes: Int = 0,
 ) {
     override fun toString(): String =
         "LiveSourceEntity(sourceId=$sourceId, kind=$kind, label=$label, " +
@@ -39,7 +42,8 @@ data class LiveSourceEntity(
             "hideAdultGroups=$hideAdultGroups, adultKeywordsJson=$adultKeywordsJson, " +
             "tlsPinSha256=$tlsPinSha256, selectedGroupsJson=$selectedGroupsJson, " +
             "lastRefreshMs=$lastRefreshMs, lastRefreshError=${lastRefreshError?.let { "***" }}, " +
-            "epgMatchedCount=$epgMatchedCount, channelCount=$channelCount, createdAtMs=$createdAtMs)"
+            "epgMatchedCount=$epgMatchedCount, channelCount=$channelCount, createdAtMs=$createdAtMs, " +
+            "epgOffsetMinutes=$epgOffsetMinutes)"
 }
 
 /**
@@ -64,6 +68,14 @@ data class LiveProgrammeEntity(
     val desc: String? = null,
     val categoryText: String,
     val iconUrl: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val isLive: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isNew: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isPremiere: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isRepeat: Boolean = false,
 )
 
 /**
@@ -85,6 +97,14 @@ data class LiveProgrammeStagingEntity(
     val desc: String? = null,
     val categoryText: String,
     val iconUrl: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val isLive: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isNew: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isPremiere: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isRepeat: Boolean = false,
 )
 
 /**

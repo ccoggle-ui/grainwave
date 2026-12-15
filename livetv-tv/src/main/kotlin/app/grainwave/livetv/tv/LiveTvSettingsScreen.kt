@@ -34,15 +34,19 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -71,6 +75,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -96,12 +101,15 @@ import app.grainwave.livetv.tv.ui.LiveTvDialogButton
 import app.grainwave.livetv.tv.ui.LiveTvDimens
 import app.grainwave.livetv.tv.ui.LiveTvHeroActionPill
 import app.grainwave.livetv.tv.ui.LiveTvPaneHeader
+import app.grainwave.livetv.tv.ui.LiveTvPickerOption
 import app.grainwave.livetv.tv.ui.LiveTvPillVariant
 import app.grainwave.livetv.tv.ui.LiveTvSettingsActionRow
 import app.grainwave.livetv.tv.ui.LiveTvSettingsFooterText
 import app.grainwave.livetv.tv.ui.LiveTvSettingsGroup
 import app.grainwave.livetv.tv.ui.LiveTvSettingsInfoRow
 import app.grainwave.livetv.tv.ui.LiveTvSettingsNestedGroup
+import app.grainwave.livetv.tv.ui.LiveTvSettingsPickerSheet
+import app.grainwave.livetv.tv.ui.LiveTvSettingsProLockedRow
 import app.grainwave.livetv.tv.ui.LiveTvSettingsToggleRow
 import app.grainwave.livetv.tv.ui.LiveTvSettingsValueRow
 import app.grainwave.livetv.tv.ui.LiveTvSelectToShowImeHost
@@ -113,20 +121,42 @@ import app.grainwave.livetv.tv.ui.effectiveTvDialogImeBottomDp
 import app.grainwave.livetv.tv.ui.liveTvDialogSurface
 import app.grainwave.livetv.tv.ui.liveTvDisplayUppercase
 import app.grainwave.livetv.tv.ui.liveTvImeAwareFieldContext
+import app.grainwave.livetv.backup.BackupRelay
+import app.grainwave.livetv.backup.BackupRepository
 import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.discovery.GatewayLocator
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvGatewayPrefs
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.favorites.FavoriteListsRepository
+import app.grainwave.livetv.guide.GuideWindowCache
+import app.grainwave.livetv.guide.custom.GuideCustomizationResolver
+import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.player.LiveStartBufferPreset
+import app.grainwave.livetv.pro.Entitlements
+import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.reminders.nextReminderLeadMinutes
+import app.grainwave.livetv.remote.RemoteAction
+import app.grainwave.livetv.remote.RemoteButton
+import app.grainwave.livetv.remote.RemoteShortcutResolver
 import app.grainwave.livetv.security.CredentialVault
+import app.grainwave.livetv.source.EPG_OFFSET_OPTIONS
 import app.grainwave.livetv.source.SourceCascadeDeleter
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
 import app.grainwave.livetv.source.SourceRefreshRunner
+import app.grainwave.livetv.source.formatEpgOffsetMinutes
+import app.grainwave.livetv.sports.SportsSource
 import app.grainwave.livetv.transfer.ConfigTransferRepository
+import app.grainwave.livetv.tv.backup.TvCreateBackupDialog
+import app.grainwave.livetv.tv.backup.TvRestoreBackupFromCodeDialog
+import app.grainwave.livetv.tv.favorites.FavoriteListsTvScreen
+import app.grainwave.livetv.tv.guide.GuideLookSettingsSection
+import app.grainwave.livetv.tv.hidden.HiddenChannelsTvScreen
+import app.grainwave.livetv.tv.pin.LiveTvPinDialog
+import app.grainwave.livetv.tv.pin.LiveTvPinDialogMode
 import app.grainwave.livetv.tv.sources.EditSourceTvError
 import app.grainwave.livetv.tv.sources.EditSourceTvState
 import app.grainwave.livetv.tv.sources.FirstRunNoticeTv
@@ -137,6 +167,7 @@ import app.grainwave.livetv.tv.sources.SourceWizardTvScreen
 import app.grainwave.livetv.tv.transfer.TvExportSetupCodeDialog
 import app.grainwave.livetv.tv.transfer.TvImportSetupCodeDialog
 import java.net.URI
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -164,19 +195,50 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val database: LiveTvDatabase = koinInject()
     val credentialVault: CredentialVault = koinInject()
     val refreshRunner: SourceRefreshRunner = koinInject()
+    val guideWindowCache: GuideWindowCache = koinInject()
     val transferRepository: ConfigTransferRepository = koinInject()
+    val backupRepository: BackupRepository = koinInject()
+    val backupRelay: BackupRelay = koinInject()
+    val entitlements: Entitlements = koinInject()
+    val remoteShortcutResolver: RemoteShortcutResolver = koinInject()
+    val guideCustomizationResolver: GuideCustomizationResolver = koinInject()
+    val sportsSource: SportsSource = koinInject()
+    val liveTvPin: LiveTvPin = koinInject()
+    val hiddenChannels: HiddenChannels = koinInject()
+    val favoriteListsRepository: FavoriteListsRepository = koinInject()
+    val isPro by entitlements.isPro.collectAsState()
+    val hasFrameRateMatching = remember(entitlements, isPro) {
+        entitlements.has(ProFeature.FRAME_RATE_MATCHING)
+    }
+    val hasMultipleFavorites = remember(entitlements, isPro) {
+        entitlements.has(ProFeature.MULTIPLE_FAVORITES)
+    }
+    val hasRemoteShortcuts = remember(entitlements, isPro) {
+        entitlements.has(ProFeature.REMOTE_SHORTCUTS)
+    }
+    val hasGuideCustomization = remember(entitlements, isPro) {
+        entitlements.has(ProFeature.GUIDE_CUSTOMIZATION)
+    }
+    val hasBackupRestore = remember(entitlements, isPro) {
+        entitlements.has(ProFeature.BACKUP_RESTORE)
+    }
+    val pinIsSet by liveTvPin.isSet.collectAsState()
+    val hiddenSet by hiddenChannels.snapshot.collectAsState()
+    val favoriteLists by favoriteListsRepository.channelLists.collectAsState(initial = emptyList())
     val appContext = LocalContext.current.applicationContext
     val appVersion = remember(appContext) {
         runCatching {
             appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName
         }.getOrNull().orEmpty().ifBlank { "unknown" }
     }
-    val sourceManagementViewModel = remember(database, credentialVault, appVersion) {
+    val sourceManagementViewModel = remember(database, credentialVault, guideWindowCache, appVersion, liveTvPin) {
         SourceManagementTvViewModel(
             sourceListReader = RoomTvSourceListReader(database),
             configUpdater = RoomTvSourceConfigUpdater(database),
             credentialVault = credentialVault,
             appVersion = appVersion,
+            onOffsetChanged = guideWindowCache::invalidateForSourceChange,
+            pin = liveTvPin,
         )
     }
     val sourceMgmtState by sourceManagementViewModel.state.collectAsState()
@@ -185,11 +247,60 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val gatewayFieldFocus = remember { FocusRequester() }
     var gatewayFieldHasFocus by remember { mutableStateOf(false) }
+    val favoriteListsRowFocus = remember { FocusRequester() }
+    var favoriteListsRowHasFocus by remember { mutableStateOf(false) }
+    val hiddenChannelsRowFocus = remember { FocusRequester() }
+    var hiddenChannelsRowHasFocus by remember { mutableStateOf(false) }
+    val pinPrimaryRowFocus = remember { FocusRequester() }
+    var pinPrimaryRowHasFocus by remember { mutableStateOf(false) }
+    val createBackupRowFocus = remember { FocusRequester() }
+    var createBackupRowHasFocus by remember { mutableStateOf(false) }
+    val restoreBackupRowFocus = remember { FocusRequester() }
+    var restoreBackupRowHasFocus by remember { mutableStateOf(false) }
+    var restoreFavoriteListsRowFocusTick by remember { mutableIntStateOf(0) }
+    var restoreHiddenRowFocusTick by remember { mutableIntStateOf(0) }
+    var restorePinRowFocusTick by remember { mutableIntStateOf(0) }
+    var restoreCreateBackupRowFocusTick by remember { mutableIntStateOf(0) }
+    var restoreRestoreBackupRowFocusTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(liveTvPin) {
+        runCatching { liveTvPin.refresh() }
+    }
 
     // Land initial focus on the first focusable content row (the manual gateway address
     // field) instead of the header Close pill; Close stays reachable with Up from there.
     LaunchedEffect(Unit) {
         requestDialogInitialFocus(gatewayFieldFocus) { gatewayFieldHasFocus }
+    }
+
+    LaunchedEffect(restoreFavoriteListsRowFocusTick) {
+        if (restoreFavoriteListsRowFocusTick > 0) {
+            requestDialogInitialFocus(favoriteListsRowFocus) { favoriteListsRowHasFocus }
+        }
+    }
+
+    LaunchedEffect(restoreHiddenRowFocusTick) {
+        if (restoreHiddenRowFocusTick > 0) {
+            requestDialogInitialFocus(hiddenChannelsRowFocus) { hiddenChannelsRowHasFocus }
+        }
+    }
+
+    LaunchedEffect(restorePinRowFocusTick) {
+        if (restorePinRowFocusTick > 0) {
+            requestDialogInitialFocus(pinPrimaryRowFocus) { pinPrimaryRowHasFocus }
+        }
+    }
+
+    LaunchedEffect(restoreCreateBackupRowFocusTick) {
+        if (restoreCreateBackupRowFocusTick > 0) {
+            requestDialogInitialFocus(createBackupRowFocus) { createBackupRowHasFocus }
+        }
+    }
+
+    LaunchedEffect(restoreRestoreBackupRowFocusTick) {
+        if (restoreRestoreBackupRowFocusTick > 0) {
+            requestDialogInitialFocus(restoreBackupRowFocus) { restoreBackupRowHasFocus }
+        }
     }
 
     // Null until the viewer types, so the field follows whatever the store holds (including a
@@ -211,6 +322,61 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var showWizard by rememberSaveable { mutableStateOf(false) }
     var showExportTransferDialog by rememberSaveable { mutableStateOf(false) }
     var showImportTransferDialog by rememberSaveable { mutableStateOf(false) }
+    var showCreateBackupDialog by rememberSaveable { mutableStateOf(false) }
+    var showRestoreBackupDialog by rememberSaveable { mutableStateOf(false) }
+    var showPro by rememberSaveable { mutableStateOf(false) }
+    var restoreFavListsFocusAfterPro by rememberSaveable { mutableStateOf(false) }
+    var restoreCreateBackupFocusAfterPro by rememberSaveable { mutableStateOf(false) }
+    var showFavoriteLists by rememberSaveable { mutableStateOf(false) }
+    var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
+    var activePinPrompt by remember { mutableStateOf<ActivePinPrompt?>(null) }
+    var editingShortcutButton by remember { mutableStateOf<RemoteButton?>(null) }
+
+    LaunchedEffect(hasRemoteShortcuts) {
+        if (!hasRemoteShortcuts) editingShortcutButton = null
+    }
+
+    fun executePendingPinAction(action: PendingPinAction) {
+        when (action) {
+            PendingPinAction.OpenHiddenChannels -> showHiddenChannels = true
+            is PendingPinAction.EditSource -> sourceManagementViewModel.startEdit(action.sourceId)
+            is PendingPinAction.DeleteSource -> pendingDeleteSource = action.source
+            PendingPinAction.RestorePinRowFocus -> restorePinRowFocusTick++
+        }
+    }
+
+    fun runWithPinGate(
+        requirePinIfUnset: Boolean,
+        action: PendingPinAction,
+    ) {
+        scope.launch {
+            val hasPin = try {
+                liveTvPin.refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                pinIsSet
+            }
+            when {
+                !hasPin && requirePinIfUnset -> {
+                    activePinPrompt = ActivePinPrompt(
+                        mode = LiveTvPinDialogMode.SET,
+                        pendingAction = action,
+                        subtitleOverrideRes = R.string.livetv_pin_set_for_hidden_channels,
+                    )
+                }
+
+                hasPin && !liveTvPin.isUnlocked() -> {
+                    activePinPrompt = ActivePinPrompt(
+                        mode = LiveTvPinDialogMode.VERIFY,
+                        pendingAction = action,
+                    )
+                }
+
+                else -> executePendingPinAction(action)
+            }
+        }
+    }
 
     LaunchedEffect(database, reloadSourcesTick, gatewayDefaultLabel) {
         val loaded = runCatching { readTvSources(database) }.getOrDefault(emptyList())
@@ -418,6 +584,77 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             },
                         )
                         LiveTvSettingsFooterText(text = stringResource(R.string.livetv_settings_start_buffer_options))
+                        if (hasFrameRateMatching) {
+                            LiveTvSettingsToggleRow(
+                                label = stringResource(R.string.livetv_settings_match_frame_rate),
+                                checked = prefs.matchFrameRate,
+                                onCheckedChange = { scope.launch { preferences.setMatchFrameRate(it) } },
+                                onText = onText,
+                                offText = offText,
+                            )
+                        } else {
+                            LiveTvSettingsProLockedRow(
+                                label = stringResource(R.string.livetv_settings_match_frame_rate),
+                                badgeText = stringResource(R.string.livetv_settings_pro_badge),
+                                onClick = { showPro = true },
+                            )
+                        }
+                        LiveTvSettingsFooterText(text = stringResource(R.string.livetv_settings_match_frame_rate_help))
+                    }
+
+                    GuideLookSettingsSection(
+                        hasGuideCustomization = hasGuideCustomization,
+                        savedCustomization = prefs.guideCustomization,
+                        resolver = guideCustomizationResolver,
+                        sportsSource = sportsSource,
+                        onOpenPro = { showPro = true },
+                        onText = onText,
+                        offText = offText,
+                    )
+
+                    LiveTvSettingsGroup(title = stringResource(R.string.livetv_settings_section_remote_shortcuts)) {
+                        if (hasRemoteShortcuts) {
+                            RemoteButton.entries.forEach { button ->
+                                val assigned = prefs.remoteShortcuts[button] ?: RemoteAction.DEFAULT
+                                LiveTvSettingsValueRow(
+                                    label = stringResource(button.labelRes),
+                                    value = stringResource(assigned.labelRes),
+                                    onClick = { editingShortcutButton = button },
+                                )
+                            }
+                            LiveTvSettingsFooterText(
+                                text = stringResource(R.string.livetv_settings_remote_shortcuts_help),
+                            )
+                        } else {
+                            val savedShortcuts = remember(prefs.remoteShortcuts) {
+                                RemoteButton.entries.mapNotNull { button ->
+                                    val action = prefs.remoteShortcuts[button]
+                                    if (action != null && action != RemoteAction.DEFAULT) button to action else null
+                                }
+                            }
+                            LiveTvSettingsProLockedRow(
+                                label = stringResource(R.string.livetv_settings_section_remote_shortcuts),
+                                badgeText = stringResource(R.string.livetv_settings_pro_badge),
+                                onClick = { showPro = true },
+                            )
+                            if (savedShortcuts.isNotEmpty()) {
+                                LiveTvSettingsFooterText(
+                                    text = stringResource(R.string.livetv_settings_remote_shortcuts_pro_ended),
+                                )
+                                LiveTvSettingsNestedGroup(enabled = false) {
+                                    savedShortcuts.forEach { (button, action) ->
+                                        LiveTvSettingsInfoRow(
+                                            label = stringResource(button.labelRes),
+                                            value = stringResource(action.labelRes),
+                                        )
+                                    }
+                                }
+                            } else {
+                                LiveTvSettingsFooterText(
+                                    text = stringResource(R.string.livetv_settings_remote_shortcuts_help),
+                                )
+                            }
+                        }
                     }
 
                     LiveTvSettingsGroup(title = stringResource(R.string.livetv_settings_section_sports_reminders)) {
@@ -487,14 +724,144 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                                     }
                                 }
                             },
-                            onRequestDelete = { source -> pendingDeleteSource = source },
+                            onRequestDelete = { source ->
+                                runWithPinGate(
+                                    requirePinIfUnset = false,
+                                    action = PendingPinAction.DeleteSource(source),
+                                )
+                            },
                             onEditSource = { source ->
-                                sourceManagementViewModel.startEdit(SourceId(source.sourceId))
+                                runWithPinGate(
+                                    requirePinIfUnset = false,
+                                    action = PendingPinAction.EditSource(SourceId(source.sourceId)),
+                                )
                             },
                             onExportDiagnostics = {
                                 scope.launch { sourceManagementViewModel.openDiagnostics() }
                             },
                         )
+
+                        LiveTvSettingsGroup(title = stringResource(R.string.livetv_fav_lists_title)) {
+                            val listsCount = favoriteLists.size
+                            val listsBadge = when {
+                                listsCount > 0 && !hasMultipleFavorites -> stringResource(
+                                    R.string.livetv_fav_lists_detail_format,
+                                    pluralStringResource(
+                                        R.plurals.livetv_fav_lists_count_badge,
+                                        listsCount,
+                                        listsCount,
+                                    ),
+                                    stringResource(R.string.livetv_fav_lists_readonly_badge),
+                                )
+
+                                listsCount > 0 -> pluralStringResource(
+                                    R.plurals.livetv_fav_lists_count_badge,
+                                    listsCount,
+                                    listsCount,
+                                )
+
+                                else -> null
+                            }
+                            val favListsCd = stringResource(R.string.livetv_fav_lists_settings_row_cd)
+                            if (hasMultipleFavorites || listsCount > 0) {
+                                LiveTvSettingsActionRow(
+                                    label = stringResource(R.string.livetv_fav_lists_settings_row),
+                                    leadingIcon = Icons.AutoMirrored.Outlined.PlaylistPlay,
+                                    trailingText = listsBadge,
+                                    focusRequester = favoriteListsRowFocus,
+                                    onClick = { showFavoriteLists = true },
+                                    modifier = Modifier
+                                        .onFocusChanged { favoriteListsRowHasFocus = it.hasFocus }
+                                        .semantics { contentDescription = favListsCd },
+                                )
+                            } else {
+                                LiveTvSettingsProLockedRow(
+                                    label = stringResource(R.string.livetv_fav_lists_settings_row),
+                                    badgeText = stringResource(R.string.livetv_settings_pro_badge),
+                                    focusRequester = favoriteListsRowFocus,
+                                    onClick = {
+                                        restoreFavListsFocusAfterPro = true
+                                        showPro = true
+                                    },
+                                    modifier = Modifier
+                                        .onFocusChanged { favoriteListsRowHasFocus = it.hasFocus }
+                                        .semantics { contentDescription = favListsCd },
+                                )
+                            }
+                        }
+
+                        LiveTvSettingsGroup(title = stringResource(R.string.livetv_settings_section_hidden_pin)) {
+                            val totalHiddenCount = remember(hiddenSet) {
+                                hiddenSet.groupsBySource.values.sumOf { it.size } +
+                                    hiddenSet.channelsBySource.values.sumOf { it.size }
+                            }
+                            val hiddenBadge = if (totalHiddenCount > 0) {
+                                pluralStringResource(
+                                    R.plurals.livetv_hidden_count_badge,
+                                    totalHiddenCount,
+                                    totalHiddenCount,
+                                )
+                            } else {
+                                null
+                            }
+                            val hiddenChannelsCd = stringResource(R.string.livetv_hidden_channels_row_cd)
+                            LiveTvSettingsActionRow(
+                                label = stringResource(R.string.livetv_hidden_channels_row),
+                                leadingIcon = Icons.Outlined.VisibilityOff,
+                                trailingText = hiddenBadge,
+                                focusRequester = hiddenChannelsRowFocus,
+                                onClick = {
+                                    runWithPinGate(
+                                        requirePinIfUnset = true,
+                                        action = PendingPinAction.OpenHiddenChannels,
+                                    )
+                                },
+                                modifier = Modifier
+                                    .onFocusChanged { hiddenChannelsRowHasFocus = it.hasFocus }
+                                    .semantics { contentDescription = hiddenChannelsCd },
+                            )
+                            if (pinIsSet) {
+                                LiveTvSettingsActionRow(
+                                    label = stringResource(R.string.livetv_pin_change_row),
+                                    leadingIcon = Icons.Outlined.Lock,
+                                    focusRequester = pinPrimaryRowFocus,
+                                    onClick = {
+                                        activePinPrompt = ActivePinPrompt(
+                                            mode = LiveTvPinDialogMode.CHANGE,
+                                            pendingAction = PendingPinAction.RestorePinRowFocus,
+                                        )
+                                    },
+                                    modifier = Modifier.onFocusChanged { pinPrimaryRowHasFocus = it.hasFocus },
+                                )
+                                LiveTvSettingsActionRow(
+                                    label = stringResource(R.string.livetv_pin_remove_row),
+                                    destructive = true,
+                                    leadingIcon = Icons.Outlined.LockOpen,
+                                    onClick = {
+                                        activePinPrompt = ActivePinPrompt(
+                                            mode = LiveTvPinDialogMode.REMOVE,
+                                            pendingAction = PendingPinAction.RestorePinRowFocus,
+                                        )
+                                    },
+                                )
+                            } else {
+                                LiveTvSettingsActionRow(
+                                    label = stringResource(R.string.livetv_pin_set_row),
+                                    leadingIcon = Icons.Outlined.Lock,
+                                    focusRequester = pinPrimaryRowFocus,
+                                    onClick = {
+                                        activePinPrompt = ActivePinPrompt(
+                                            mode = LiveTvPinDialogMode.SET,
+                                            pendingAction = PendingPinAction.RestorePinRowFocus,
+                                        )
+                                    },
+                                    modifier = Modifier.onFocusChanged { pinPrimaryRowHasFocus = it.hasFocus },
+                                )
+                            }
+                            LiveTvSettingsFooterText(
+                                text = stringResource(R.string.livetv_pin_supporting_text),
+                            )
+                        }
 
                         LiveTvSettingsGroup(title = stringResource(R.string.livetv_tv_transfer_section_title)) {
                             LiveTvSettingsActionRow(
@@ -509,6 +876,49 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             )
                             LiveTvSettingsFooterText(
                                 text = stringResource(R.string.livetv_tv_transfer_section_help),
+                            )
+                        }
+
+                        LiveTvSettingsGroup(title = stringResource(R.string.livetv_tv_backup_section_title)) {
+                            if (hasBackupRestore) {
+                                LiveTvSettingsActionRow(
+                                    label = stringResource(R.string.livetv_tv_backup_create_row),
+                                    leadingIcon = Icons.Outlined.Upload,
+                                    focusRequester = createBackupRowFocus,
+                                    onClick = { showCreateBackupDialog = true },
+                                    modifier = Modifier.onFocusChanged { createBackupRowHasFocus = it.hasFocus },
+                                )
+                            } else {
+                                LiveTvSettingsProLockedRow(
+                                    label = stringResource(R.string.livetv_tv_backup_create_row),
+                                    badgeText = stringResource(R.string.livetv_settings_pro_badge),
+                                    focusRequester = createBackupRowFocus,
+                                    onClick = {
+                                        restoreCreateBackupFocusAfterPro = true
+                                        showPro = true
+                                    },
+                                    modifier = Modifier.onFocusChanged { createBackupRowHasFocus = it.hasFocus },
+                                )
+                            }
+                            LiveTvSettingsActionRow(
+                                label = stringResource(R.string.livetv_tv_backup_restore_code_row),
+                                leadingIcon = Icons.Outlined.Download,
+                                focusRequester = restoreBackupRowFocus,
+                                onClick = { showRestoreBackupDialog = true },
+                                modifier = Modifier.onFocusChanged { restoreBackupRowHasFocus = it.hasFocus },
+                            )
+                            LiveTvSettingsFooterText(
+                                text = stringResource(R.string.livetv_tv_backup_section_help),
+                            )
+                        }
+
+                        LiveTvSettingsGroup(title = stringResource(R.string.livetv_pro_title)) {
+                            LiveTvSettingsValueRow(
+                                label = stringResource(R.string.livetv_pro_title),
+                                value = stringResource(
+                                    if (isPro) R.string.livetv_pro_status_active else R.string.livetv_pro_status_free,
+                                ),
+                                onClick = { showPro = true },
                             )
                         }
                 }
@@ -574,6 +984,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
             onPlaylistUrlChange = sourceManagementViewModel::updateEditPlaylistUrl,
             onEpgUrlChange = sourceManagementViewModel::updateEditEpgUrl,
             onHeadersTextChange = sourceManagementViewModel::updateEditHeadersText,
+            onEpgOffsetChange = sourceManagementViewModel::updateEditEpgOffsetMinutes,
             onSave = {
                 // Strip stray tabs already in the loaded text at save time; the dialog
                 // also filters them out of typed input.
@@ -629,7 +1040,155 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
             onDismiss = { showImportTransferDialog = false },
         )
     }
+
+    if (showCreateBackupDialog) {
+        TvCreateBackupDialog(
+            repository = backupRepository,
+            relay = backupRelay,
+            onNeedsPro = {
+                showCreateBackupDialog = false
+                restoreCreateBackupFocusAfterPro = true
+                showPro = true
+            },
+            onDismiss = {
+                showCreateBackupDialog = false
+                restoreCreateBackupRowFocusTick++
+            },
+        )
+    }
+
+    if (showRestoreBackupDialog) {
+        TvRestoreBackupFromCodeDialog(
+            repository = backupRepository,
+            relay = backupRelay,
+            onRestored = { summary ->
+                reloadSourcesTick++
+                scope.launch {
+                    if (summary.appliedPrefs) {
+                        draftOverride = null
+                        try {
+                            gatewayLocator.refresh()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                        }
+                    }
+                    for (source in summary.insertedSources) {
+                        refreshingSourceId = source.id.value
+                        try {
+                            refreshRunner.refreshSource(source.id)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                        } finally {
+                            refreshingSourceId = null
+                            reloadSourcesTick++
+                        }
+                    }
+                }
+            },
+            onDismiss = {
+                showRestoreBackupDialog = false
+                restoreRestoreBackupRowFocusTick++
+            },
+        )
+    }
+
+    if (showPro) {
+        ProScreen(
+            onDismiss = {
+                showPro = false
+                if (restoreFavListsFocusAfterPro) {
+                    restoreFavListsFocusAfterPro = false
+                    restoreFavoriteListsRowFocusTick++
+                }
+                if (restoreCreateBackupFocusAfterPro) {
+                    restoreCreateBackupFocusAfterPro = false
+                    restoreCreateBackupRowFocusTick++
+                }
+            },
+        )
+    }
+
+    if (showFavoriteLists) {
+        FavoriteListsTvScreen(
+            onDismiss = {
+                showFavoriteLists = false
+                restoreFavoriteListsRowFocusTick++
+            },
+        )
+    }
+
+    if (showHiddenChannels) {
+        HiddenChannelsTvScreen(
+            onDismiss = {
+                showHiddenChannels = false
+                restoreHiddenRowFocusTick++
+            },
+        )
+    }
+
+    activePinPrompt?.let { prompt ->
+        LiveTvPinDialog(
+            mode = prompt.mode,
+            liveTvPin = liveTvPin,
+            subtitleOverride = prompt.subtitleOverrideRes?.let { stringResource(it) },
+            onSuccess = {
+                activePinPrompt = null
+                executePendingPinAction(prompt.pendingAction)
+            },
+            onDismiss = {
+                activePinPrompt = null
+                when (prompt.pendingAction) {
+                    PendingPinAction.OpenHiddenChannels -> restoreHiddenRowFocusTick++
+                    PendingPinAction.RestorePinRowFocus -> restorePinRowFocusTick++
+                    is PendingPinAction.EditSource, is PendingPinAction.DeleteSource -> Unit
+                }
+            },
+        )
+    }
+
+    editingShortcutButton?.let { button ->
+        val currentAction = prefs.remoteShortcuts[button] ?: RemoteAction.DEFAULT
+        val options = RemoteAction.entries.map { action ->
+            LiveTvPickerOption(
+                id = action.wireValue,
+                label = stringResource(action.labelRes),
+            )
+        }
+        LiveTvSettingsPickerSheet(
+            title = stringResource(button.labelRes),
+            chooseOptionText = stringResource(R.string.livetv_settings_picker_choose_option),
+            backToCloseText = stringResource(R.string.livetv_settings_picker_back_to_close),
+            options = options,
+            selectedId = currentAction.wireValue,
+            onSelect = { selectedId ->
+                val chosen = RemoteAction.fromWire(selectedId)
+                editingShortcutButton = null
+                scope.launch {
+                    remoteShortcutResolver.assign(button, chosen)
+                }
+            },
+            onDismiss = { editingShortcutButton = null },
+        )
+    }
 }
+
+private sealed interface PendingPinAction {
+    data object OpenHiddenChannels : PendingPinAction
+
+    data class EditSource(val sourceId: SourceId) : PendingPinAction
+
+    data class DeleteSource(val source: LiveSourceEntity) : PendingPinAction
+
+    data object RestorePinRowFocus : PendingPinAction
+}
+
+private data class ActivePinPrompt(
+    val mode: LiveTvPinDialogMode,
+    val pendingAction: PendingPinAction,
+    @StringRes val subtitleOverrideRes: Int? = null,
+)
 
 @Composable
 private fun TvSourcesSection(
@@ -790,6 +1349,7 @@ private fun TvEditSourceDialog(
     onPlaylistUrlChange: (String) -> Unit,
     onEpgUrlChange: (String) -> Unit,
     onHeadersTextChange: (String) -> Unit,
+    onEpgOffsetChange: (Int) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -797,9 +1357,11 @@ private fun TvEditSourceDialog(
     val playlistFocus = remember { FocusRequester() }
     val epgFocus = remember { FocusRequester() }
     val headersFocus = remember { FocusRequester() }
+    val offsetFocus = remember { FocusRequester() }
     val cancelFocus = remember { FocusRequester() }
     val saveFocus = remember { FocusRequester() }
     var firstFieldHasFocus by remember { mutableStateOf(false) }
+    var showOffsetPicker by remember { mutableStateOf(false) }
     LaunchedEffect(editing.sourceId) {
         requestDialogInitialFocus(labelFocus) { firstFieldHasFocus }
     }
@@ -808,6 +1370,7 @@ private fun TvEditSourceDialog(
     val playlistTitle = stringResource(R.string.livetv_settings_source_edit_playlist_url)
     val epgTitle = stringResource(R.string.livetv_settings_source_edit_epg_url)
     val headersTitle = stringResource(R.string.livetv_settings_source_edit_headers)
+    val offsetTitle = stringResource(R.string.livetv_settings_source_edit_epg_offset)
     val saveText = stringResource(R.string.livetv_settings_source_edit_save)
     val saveCd = stringResource(R.string.livetv_settings_source_edit_save_cd)
     val cancelText = stringResource(R.string.livetv_settings_source_edit_cancel)
@@ -815,6 +1378,9 @@ private fun TvEditSourceDialog(
 
     val labelDownFocus = if (editing.useLocalFile) epgFocus else playlistFocus
     val epgUpFocus = if (editing.useLocalFile) labelFocus else playlistFocus
+    val afterHeadersDownFocus = if (editing.isM3uSource) offsetFocus else saveFocus
+    val afterHeadersNextFocus = if (editing.isM3uSource) offsetFocus else cancelFocus
+    val actionsUpFocus = if (editing.isM3uSource) offsetFocus else headersFocus
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -982,13 +1548,40 @@ private fun TvEditSourceDialog(
                                 singleLine = false,
                                 maxLines = 3,
                                 imeAction = ImeAction.Done,
-                                onImeAction = { runCatching { saveFocus.requestFocus() } },
+                                onImeAction = { runCatching { afterHeadersDownFocus.requestFocus() } },
                                 focusRequester = headersFocus,
                                 upFocus = epgFocus,
-                                downFocus = saveFocus,
+                                downFocus = afterHeadersDownFocus,
                                 previousFocus = epgFocus,
-                                nextFocus = cancelFocus,
+                                nextFocus = afterHeadersNextFocus,
                             )
+                        }
+
+                        if (editing.isM3uSource) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = offsetTitle.liveTvDisplayUppercase(),
+                                    style = LiveTvType.groupHeader(),
+                                    color = LiveTvColors.SecondaryText,
+                                )
+                                LiveTvSettingsValueRow(
+                                    label = offsetTitle,
+                                    value = formatEpgOffsetMinutes(editing.epgOffsetMinutes),
+                                    onClick = { showOffsetPicker = true },
+                                    focusRequester = offsetFocus,
+                                    modifier = Modifier.focusProperties {
+                                        up = headersFocus
+                                        down = saveFocus
+                                        previous = headersFocus
+                                        next = cancelFocus
+                                    },
+                                )
+                            }
                         }
 
                         if (editing.error != null) {
@@ -1023,9 +1616,9 @@ private fun TvEditSourceDialog(
                                 modifier = Modifier
                                     .focusRequester(cancelFocus)
                                     .focusProperties {
-                                        up = headersFocus
+                                        up = actionsUpFocus
                                         right = saveFocus
-                                        previous = headersFocus
+                                        previous = actionsUpFocus
                                         next = saveFocus
                                     }
                                     .semantics { contentDescription = cancelCd },
@@ -1037,7 +1630,7 @@ private fun TvEditSourceDialog(
                                 modifier = Modifier
                                     .focusRequester(saveFocus)
                                     .focusProperties {
-                                        up = headersFocus
+                                        up = actionsUpFocus
                                         left = cancelFocus
                                         previous = cancelFocus
                                     }
@@ -1048,6 +1641,29 @@ private fun TvEditSourceDialog(
                 }
             }
         }
+    }
+
+    if (showOffsetPicker && editing.isM3uSource) {
+        val offsetOptions = remember {
+            EPG_OFFSET_OPTIONS.map { minutes ->
+                LiveTvPickerOption(
+                    id = minutes.toString(),
+                    label = formatEpgOffsetMinutes(minutes),
+                )
+            }
+        }
+        LiveTvSettingsPickerSheet(
+            title = offsetTitle,
+            chooseOptionText = stringResource(R.string.livetv_settings_picker_choose_option),
+            backToCloseText = stringResource(R.string.livetv_settings_picker_back_to_close),
+            options = offsetOptions,
+            selectedId = editing.epgOffsetMinutes.toString(),
+            onSelect = { selectedId ->
+                selectedId.toIntOrNull()?.let(onEpgOffsetChange)
+                showOffsetPicker = false
+            },
+            onDismiss = { showOffsetPicker = false },
+        )
     }
 }
 
@@ -1228,7 +1844,7 @@ private suspend fun readTvSources(database: LiveTvDatabase): List<LiveSourceEnti
             "SELECT sourceId, kind, label, playlistUrl, epgUrl, credentialRef, enabled, " +
                 "headersJson, hideAdultGroups, adultKeywordsJson, tlsPinSha256, " +
                 "selectedGroupsJson, lastRefreshMs, lastRefreshError, epgMatchedCount, " +
-                "channelCount, createdAtMs FROM livetv_sources " +
+                "channelCount, createdAtMs, epgOffsetMinutes FROM livetv_sources " +
                 "ORDER BY createdAtMs ASC, sourceId ASC"
         val rows = mutableListOf<LiveSourceEntity>()
         database.openHelper.readableDatabase
@@ -1254,6 +1870,7 @@ private suspend fun readTvSources(database: LiveTvDatabase): List<LiveSourceEnti
                             epgMatchedCount = cursor.getInt(14),
                             channelCount = cursor.getInt(15),
                             createdAtMs = cursor.getLong(16),
+                            epgOffsetMinutes = cursor.getInt(17),
                         ),
                     )
                 }
@@ -1454,3 +2071,30 @@ fun gatewayStatusKind(
     hasEnabledLocalSource && availability != LiveTvAvailability.Unknown -> GatewayStatusKind.NotUsed
     else -> GatewayStatusKind.Unavailable
 }
+
+@get:StringRes
+private val RemoteButton.labelRes: Int
+    get() = when (this) {
+        RemoteButton.RED -> R.string.livetv_remote_button_red
+        RemoteButton.GREEN -> R.string.livetv_remote_button_green
+        RemoteButton.YELLOW -> R.string.livetv_remote_button_yellow
+        RemoteButton.BLUE -> R.string.livetv_remote_button_blue
+        RemoteButton.LONG_RED -> R.string.livetv_remote_button_long_red
+        RemoteButton.LONG_GREEN -> R.string.livetv_remote_button_long_green
+        RemoteButton.LONG_YELLOW -> R.string.livetv_remote_button_long_yellow
+        RemoteButton.LONG_BLUE -> R.string.livetv_remote_button_long_blue
+        RemoteButton.LONG_0 -> R.string.livetv_remote_button_long_0
+    }
+
+@get:StringRes
+private val RemoteAction.labelRes: Int
+    get() = when (this) {
+        RemoteAction.DEFAULT -> R.string.livetv_remote_action_default
+        RemoteAction.FAVORITES -> R.string.livetv_remote_action_favorites
+        RemoteAction.RECORDINGS -> R.string.livetv_remote_action_recordings
+        RemoteAction.SPORTS -> R.string.livetv_remote_action_sports
+        RemoteAction.MULTI_VIEW -> R.string.livetv_remote_action_multi_view
+        RemoteAction.LAST_CHANNEL -> R.string.livetv_remote_action_last_channel
+        RemoteAction.AUDIO_TRACK -> R.string.livetv_remote_action_audio_track
+        RemoteAction.NONE -> R.string.livetv_remote_action_none
+    }

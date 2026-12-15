@@ -45,8 +45,8 @@ end
 
 REPO = File.expand_path("..", __dir__)
 BUNDLES = %w[
-  androidApp/build/outputs/bundle/release/androidApp-release.aab
-  androidTvApp/build/outputs/bundle/release/androidTvApp-release.aab
+  androidApp/build/outputs/bundle/playRelease/androidApp-play-release.aab
+  androidTvApp/build/outputs/bundle/playRelease/androidTvApp-play-release.aab
 ].freeze
 CHANGELOG = "fastlane/metadata/android/en-US/changelogs/default.txt"
 SETTINGS = %w[PLAY_SERVICE_ACCOUNT_JSON PLAY_TRACK PLAY_RELEASE_NAME PLAY_PROMOTE_TO PLAY_VERSION_CODE].freeze

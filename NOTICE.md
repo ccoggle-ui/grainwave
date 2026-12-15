@@ -54,6 +54,10 @@ another author made before this file was added is covered once that
 author agrees to it.
 ```
 
+## Grainwave fork additions: Platform Library Exception
+
+The Grainwave fork owner grants the Platform Library Exception in [PLATFORM-EXCEPTION.md](PLATFORM-EXCEPTION.md) for the code he holds copyright in. That grant includes linking Google's Play Billing Library in the `play` flavor. Silo Media L.L.C.'s grant above covers the upstream code it holds copyright in.
+
 ## ultra-tv (MIT)
 
 - Source: <https://github.com/vantaflow/ultra-tv>, commit `837b94e7`.
@@ -116,7 +120,7 @@ SOFTWARE.
 
 ## JellyLive and W-Live TV (owner code)
 
-Several Live TV files are ported from the author's own JellyLive app and W-Live TV Jellyfin plugin. The author, Cody Coggle, relicensed that code under `AGPL-3.0-or-later` for this project. Those files carry a header such as `Ported from JellyLive (owner-authored, relicensed by the author)` or `Ported from W-Live TV (owner-authored)`.
+Several Live TV files are ported from the author's own JellyLive app and W-Live TV Jellyfin plugin. The author relicensed that code under `AGPL-3.0-or-later` for this project. Those files carry a header such as `Ported from JellyLive (owner-authored, relicensed by the author)` or `Ported from W-Live TV (owner-authored)`.
 
 ## Reference only: AerioTV and OwnTV
 

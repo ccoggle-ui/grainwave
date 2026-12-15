@@ -4,10 +4,13 @@ package app.grainwave.livetv.tv.sources
 import android.database.Cursor
 import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.data.LiveTvDatabase
+import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.security.CredentialVault
 import app.grainwave.livetv.security.RedactingUrlFormatter
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
+import app.grainwave.livetv.source.clampEpgOffsetMinutes
+import app.grainwave.livetv.source.stepEpgOffsetMinutes
 import java.util.Locale
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +38,7 @@ class RoomTvSourceListReader(
                 "SELECT sourceId, kind, label, playlistUrl, epgUrl, credentialRef, enabled, " +
                     "headersJson, hideAdultGroups, adultKeywordsJson, tlsPinSha256, " +
                     "selectedGroupsJson, lastRefreshMs, lastRefreshError, epgMatchedCount, " +
-                    "channelCount, createdAtMs FROM livetv_sources " +
+                    "channelCount, createdAtMs, epgOffsetMinutes FROM livetv_sources " +
                     "ORDER BY createdAtMs ASC, sourceId ASC"
             val rows = mutableListOf<LiveSourceEntity>()
             database.openHelper.readableDatabase
@@ -67,6 +70,7 @@ class RoomTvSourceListReader(
             epgMatchedCount = getInt(14),
             channelCount = getInt(15),
             createdAtMs = getLong(16),
+            epgOffsetMinutes = getInt(17),
         )
 
     private fun Cursor.stringAt(index: Int): String? = if (isNull(index)) null else getString(index)
@@ -83,6 +87,11 @@ fun interface TvSourceConfigUpdater {
         epgUrl: String?,
         headers: Map<String, String>,
     )
+
+    suspend fun updateEpgOffset(
+        sourceId: SourceId,
+        epgOffsetMinutes: Int,
+    ) {}
 }
 
 /** Production [TvSourceConfigUpdater] over [LiveTvDatabase] using bound-arg raw SQL. */
@@ -112,6 +121,21 @@ class RoomTvSourceConfigUpdater(
             }
         }
     }
+
+    override suspend fun updateEpgOffset(
+        sourceId: SourceId,
+        epgOffsetMinutes: Int,
+    ) {
+        require(sourceId != SourceId.GATEWAY) { "Cannot edit gateway row" }
+        withContext(ioDispatcher) {
+            val sql = "UPDATE livetv_sources SET epgOffsetMinutes = ? WHERE sourceId = ?"
+            database.openHelper.writableDatabase.compileStatement(sql).use { stmt ->
+                stmt.bindLong(1, clampEpgOffsetMinutes(epgOffsetMinutes).toLong())
+                stmt.bindString(2, sourceId.value)
+                stmt.executeUpdateDelete()
+            }
+        }
+    }
 }
 
 enum class EditSourceTvError {
@@ -126,11 +150,14 @@ data class EditSourceTvState(
     val playlistUrl: String,
     val epgUrl: String,
     val headersText: String,
+    val isM3uSource: Boolean = true,
+    val epgOffsetMinutes: Int = 0,
     val error: EditSourceTvError? = null,
 ) {
     override fun toString(): String =
         "EditSourceTvState(sourceId=$sourceId, label=$label, useLocalFile=$useLocalFile, " +
-            "playlistUrl=***, epgUrl=***, headersText=***, error=$error)"
+            "playlistUrl=***, epgUrl=***, headersText=***, isM3uSource=$isM3uSource, " +
+            "epgOffsetMinutes=$epgOffsetMinutes, error=$error)"
 }
 
 data class SourceManagementTvUiState(
@@ -151,6 +178,8 @@ class SourceManagementTvViewModel(
     private val credentialVault: CredentialVault,
     private val appVersion: String = "unknown",
     private val nowMsProvider: () -> Long = { System.currentTimeMillis() },
+    private val onOffsetChanged: () -> Unit = {},
+    private val pin: LiveTvPin? = null,
 ) {
     private val _state = MutableStateFlow(SourceManagementTvUiState())
     val state: StateFlow<SourceManagementTvUiState> = _state.asStateFlow()
@@ -161,9 +190,11 @@ class SourceManagementTvViewModel(
     }
 
     fun startEdit(sourceId: SourceId) {
+        if (pin != null && pin.isSet.value && !pin.isUnlocked()) return
         val entity = findSource(sourceId) ?: return
         if (entity.isGatewayRow()) return
         val useLocalFile = isContentUri(entity.playlistUrl)
+        val isM3u = entity.kind.equals(SourceKind.M3U.name, ignoreCase = true)
         val headers = decodeTvStringMapJson(entity.headersJson)
         val headersText = headers.entries.joinToString("\n") { (k, v) -> "$k: $v" }
         _state.update {
@@ -175,6 +206,8 @@ class SourceManagementTvViewModel(
                     playlistUrl = if (useLocalFile) "" else entity.playlistUrl.orEmpty(),
                     epgUrl = if (isContentUri(entity.epgUrl)) "" else entity.epgUrl.orEmpty(),
                     headersText = headersText,
+                    isM3uSource = isM3u,
+                    epgOffsetMinutes = if (isM3u) clampEpgOffsetMinutes(entity.epgOffsetMinutes) else 0,
                 ),
             )
         }
@@ -205,6 +238,32 @@ class SourceManagementTvViewModel(
         _state.update { current ->
             val editing = current.editingSource ?: return@update current
             current.copy(editingSource = editing.copy(headersText = text, error = null))
+        }
+    }
+
+    fun stepEditEpgOffsetMinutes(deltaSteps: Int) {
+        _state.update { current ->
+            val editing = current.editingSource ?: return@update current
+            if (!editing.isM3uSource) return@update current
+            current.copy(
+                editingSource = editing.copy(
+                    epgOffsetMinutes = stepEpgOffsetMinutes(editing.epgOffsetMinutes, deltaSteps),
+                    error = null,
+                ),
+            )
+        }
+    }
+
+    fun updateEditEpgOffsetMinutes(minutes: Int) {
+        _state.update { current ->
+            val editing = current.editingSource ?: return@update current
+            if (!editing.isM3uSource) return@update current
+            current.copy(
+                editingSource = editing.copy(
+                    epgOffsetMinutes = clampEpgOffsetMinutes(minutes),
+                    error = null,
+                ),
+            )
         }
     }
 
@@ -247,6 +306,12 @@ class SourceManagementTvViewModel(
             epgUrl = nextEpgUrl,
             headers = headers,
         )
+        val nextOffsetMinutes =
+            if (editing.isM3uSource) clampEpgOffsetMinutes(editing.epgOffsetMinutes) else existing.epgOffsetMinutes
+        if (editing.isM3uSource && nextOffsetMinutes != existing.epgOffsetMinutes) {
+            configUpdater.updateEpgOffset(editing.sourceId, nextOffsetMinutes)
+            onOffsetChanged()
+        }
         _state.update { it.copy(editingSource = null) }
         load()
         return true

@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -30,13 +31,33 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.grainwave.livetv.backup.BackupRelay
+import app.grainwave.livetv.backup.BackupRepository
+import app.grainwave.livetv.backup.RestoreSummary
 import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.discovery.GatewayLocator
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvGatewayPrefs
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.favorites.FavoriteListsRepository
+import app.grainwave.livetv.guide.custom.GuideCustomizationResolver
+import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.phone.backup.PhoneCreateBackupDialog
+import app.grainwave.livetv.phone.backup.PhoneRestoreFromCodeDialog
+import app.grainwave.livetv.phone.backup.PhoneRestoreFromFileDialog
+import app.grainwave.livetv.phone.favorites.FavoriteListsPhoneScreen
+import app.grainwave.livetv.phone.guide.GuideLookPhoneScreen
+import app.grainwave.livetv.phone.guide.phoneGuideDensityLabelRes
+import app.grainwave.livetv.phone.guide.phoneGuideGenreStyleLabelRes
+import app.grainwave.livetv.phone.guide.phoneGuideThemeLabelRes
+import app.grainwave.livetv.phone.hidden.HiddenChannelsPhoneScreen
 import app.grainwave.livetv.phone.pairing.PhonePairingPushScreen
+import app.grainwave.livetv.phone.pin.LiveTvChangePinDialog
+import app.grainwave.livetv.phone.pin.LiveTvPinPromptDialog
+import app.grainwave.livetv.phone.pin.LiveTvSetPinDialog
+import app.grainwave.livetv.phone.pin.PinVerifyUiState
+import app.grainwave.livetv.phone.pin.withPinResult
 import app.grainwave.livetv.phone.sources.FirstRunNoticePhone
 import app.grainwave.livetv.phone.sources.RoomSourceListReader
 import app.grainwave.livetv.phone.sources.SourceDraft
@@ -62,7 +83,11 @@ import app.grainwave.livetv.phone.ui.LiveTvSection
 import app.grainwave.livetv.phone.ui.LiveTvSwitchRow
 import app.grainwave.livetv.phone.ui.LiveTvTextField
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
+import app.grainwave.livetv.pin.LiveTvPin
+import app.grainwave.livetv.pin.PinResult
 import app.grainwave.livetv.player.LiveStartBufferPreset
+import app.grainwave.livetv.pro.Entitlements
+import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.reminders.REMINDER_LEAD_MINUTE_OPTIONS
 import app.grainwave.livetv.reminders.normalizeReminderLeadMinutes
 import app.grainwave.livetv.source.SourceRefreshRunner
@@ -87,8 +112,30 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val preferences: LiveTvPreferences = koinInject()
     val database: LiveTvDatabase = koinInject()
     val transferRepository: ConfigTransferRepository = koinInject()
+    val backupRepository: BackupRepository = koinInject()
+    val backupRelay: BackupRelay = koinInject()
     val gatewayLocator: GatewayLocator = koinInject()
     val refreshRunner: SourceRefreshRunner = koinInject()
+    val entitlements: Entitlements = koinInject()
+    val liveTvPin: LiveTvPin = koinInject()
+    val hiddenChannels: HiddenChannels = koinInject()
+    val favoriteLists: FavoriteListsRepository = koinInject()
+    val guideCustomizationResolver: GuideCustomizationResolver = koinInject()
+    val isPro by entitlements.isPro.collectAsState()
+    val hasBackupPro = remember(isPro, entitlements) { entitlements.has(ProFeature.BACKUP_RESTORE) }
+    val hasGuideLookPro = remember(isPro, entitlements) { entitlements.has(ProFeature.GUIDE_CUSTOMIZATION) }
+    val initialEffectiveGuideLook = remember(guideCustomizationResolver) {
+        guideCustomizationResolver.currentEffective()
+    }
+    val effectiveGuideLook by guideCustomizationResolver.effective.collectAsState(
+        initial = initialEffectiveGuideLook,
+    )
+    val savedGuideLook by guideCustomizationResolver.saved.collectAsState(
+        initial = preferences.current.guideCustomization,
+    )
+    val isPinSet by liveTvPin.isSet.collectAsState()
+    val hiddenSet by hiddenChannels.snapshot.collectAsState()
+    val channelLists by favoriteLists.channelLists.collectAsState(initial = emptyList())
     val sourceReader = remember(database) { RoomSourceListReader(database) }
     val prefs: LiveTvGatewayPrefs by remember { preferences.state }.collectAsState(initial = LiveTvGatewayPrefs())
     val scope = rememberCoroutineScope()
@@ -103,9 +150,23 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var showManagement by rememberSaveable { mutableStateOf(false) }
     var showWizard by rememberSaveable { mutableStateOf(false) }
     var showFirstRunNotice by rememberSaveable { mutableStateOf(false) }
+    var showFavoriteLists by rememberSaveable { mutableStateOf(false) }
+    var showGuideLook by rememberSaveable { mutableStateOf(false) }
+    var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
     var showExportSetupCode by rememberSaveable { mutableStateOf(false) }
     var showImportSetupCode by rememberSaveable { mutableStateOf(false) }
+    var showCreateBackup by rememberSaveable { mutableStateOf(false) }
+    var showRestoreFromFile by rememberSaveable { mutableStateOf(false) }
+    var showRestoreFromCode by rememberSaveable { mutableStateOf(false) }
+    var showPro by rememberSaveable { mutableStateOf(false) }
     var pendingSendToTvDraft by remember { mutableStateOf<SourceDraft?>(null) }
+    var pinDialog by remember { mutableStateOf<LiveTvPinSettingsDialog?>(null) }
+    var pinVerifyState by remember { mutableStateOf(PinVerifyUiState()) }
+    var isPinBusy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(liveTvPin) {
+        liveTvPin.refresh()
+    }
 
     LaunchedEffect(sourceReader, reloadSourcesTick, gatewayDefaultLabel) {
         val loaded = runCatching { sourceReader.readAll() }.getOrDefault(emptyList())
@@ -277,6 +338,131 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                 onAddSource = openWizardWithNoticeCheck,
             )
 
+            item(key = "guide_look") {
+                val hasSavedCustomLook = !savedGuideLook.isDefault
+                val guideLookFooter = if (!hasGuideLookPro && hasSavedCustomLook) {
+                    stringResource(R.string.livetv_phone_guide_look_pro_ended)
+                } else {
+                    stringResource(R.string.livetv_phone_guide_look_help)
+                }
+                val guideLookSummary = if (hasGuideLookPro) {
+                    listOf(
+                        stringResource(phoneGuideGenreStyleLabelRes(effectiveGuideLook.style)),
+                        stringResource(phoneGuideDensityLabelRes(effectiveGuideLook.density)),
+                        stringResource(phoneGuideThemeLabelRes(effectiveGuideLook.theme)),
+                    ).joinToString(" · ")
+                } else {
+                    null
+                }
+                LiveTvSection(
+                    title = stringResource(R.string.livetv_phone_guide_look_title),
+                    footer = guideLookFooter,
+                ) {
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_phone_guide_look_title),
+                        description = if (hasGuideLookPro) {
+                            guideLookSummary
+                        } else {
+                            stringResource(R.string.livetv_phone_guide_look_locked_desc)
+                        },
+                        value = if (!hasGuideLookPro) {
+                            stringResource(R.string.livetv_phone_guide_look_pro_badge)
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            if (entitlements.has(ProFeature.GUIDE_CUSTOMIZATION)) {
+                                showGuideLook = true
+                            } else {
+                                showPro = true
+                            }
+                        },
+                    )
+                }
+            }
+
+            item(key = "favorite_lists") {
+                LiveTvSection(title = null) {
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_fav_lists_settings_row),
+                        description = stringResource(R.string.livetv_fav_lists_settings_row_desc),
+                        value = if (channelLists.isNotEmpty()) {
+                            pluralStringResource(
+                                R.plurals.livetv_fav_lists_settings_count,
+                                channelLists.size,
+                                channelLists.size,
+                            )
+                        } else {
+                            null
+                        },
+                        onClick = { showFavoriteLists = true },
+                    )
+                }
+            }
+
+            item(key = "hidden_channels") {
+                val hiddenCount =
+                    hiddenSet.groupsBySource.values.sumOf { it.size } +
+                        hiddenSet.channelsBySource.values.sumOf { it.size }
+                LiveTvSection(title = null) {
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_hidden_settings_row),
+                        description = stringResource(R.string.livetv_hidden_settings_row_desc),
+                        value = if (hiddenCount > 0) {
+                            stringResource(R.string.livetv_hidden_settings_count, hiddenCount)
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            scope.launch {
+                                val pinSet = liveTvPin.refresh()
+                                pinVerifyState = PinVerifyUiState()
+                                when {
+                                    !pinSet -> pinDialog = LiveTvPinSettingsDialog.SetPinForHiddenChannels
+                                    liveTvPin.isUnlocked() -> showHiddenChannels = true
+                                    else -> pinDialog = LiveTvPinSettingsDialog.UnlockHiddenChannels
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+
+            item(key = "live_tv_pin") {
+                LiveTvSection(
+                    title = stringResource(R.string.livetv_pin_section_title),
+                    footer = stringResource(R.string.livetv_pin_section_footer),
+                ) {
+                    if (!isPinSet) {
+                        LiveTvButtonRow(
+                            label = stringResource(R.string.livetv_pin_set_action),
+                            labelColor = LiveTvPhoneColors.OnSurface,
+                            onClick = {
+                                pinVerifyState = PinVerifyUiState()
+                                pinDialog = LiveTvPinSettingsDialog.SetPin
+                            },
+                        )
+                    } else {
+                        LiveTvButtonRow(
+                            label = stringResource(R.string.livetv_pin_change_action),
+                            labelColor = LiveTvPhoneColors.OnSurface,
+                            onClick = {
+                                pinVerifyState = PinVerifyUiState()
+                                pinDialog = LiveTvPinSettingsDialog.ChangePin
+                            },
+                        )
+                        LiveTvButtonRow(
+                            label = stringResource(R.string.livetv_pin_remove_action),
+                            labelColor = LiveTvPhoneColors.Destructive,
+                            onClick = {
+                                pinVerifyState = PinVerifyUiState()
+                                pinDialog = LiveTvPinSettingsDialog.RemovePin
+                            },
+                        )
+                    }
+                }
+            }
+
             item(key = "device_setup_transfer") {
                 LiveTvSection(
                     title = stringResource(R.string.livetv_transfer_section_title),
@@ -291,6 +477,48 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                         label = stringResource(R.string.livetv_transfer_import_row),
                         description = stringResource(R.string.livetv_transfer_import_row_desc),
                         onClick = { showImportSetupCode = true },
+                    )
+                }
+            }
+
+            item(key = "backup_and_restore") {
+                LiveTvSection(
+                    title = stringResource(R.string.livetv_backup_section_title),
+                    footer = stringResource(R.string.livetv_backup_section_footer),
+                ) {
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_backup_create_row),
+                        description = stringResource(R.string.livetv_backup_create_row_desc),
+                        value = if (!hasBackupPro) stringResource(R.string.livetv_backup_pro_badge) else null,
+                        onClick = {
+                            if (entitlements.has(ProFeature.BACKUP_RESTORE)) {
+                                showCreateBackup = true
+                            } else {
+                                showPro = true
+                            }
+                        },
+                    )
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_backup_restore_file_row),
+                        description = stringResource(R.string.livetv_backup_restore_file_row_desc),
+                        onClick = { showRestoreFromFile = true },
+                    )
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_backup_restore_code_row),
+                        description = stringResource(R.string.livetv_backup_restore_code_row_desc),
+                        onClick = { showRestoreFromCode = true },
+                    )
+                }
+            }
+
+            item(key = "pro") {
+                LiveTvSection(title = stringResource(R.string.livetv_pro_title)) {
+                    LiveTvNavigationRow(
+                        label = stringResource(R.string.livetv_pro_title),
+                        value = stringResource(
+                            if (isPro) R.string.livetv_pro_status_active else R.string.livetv_pro_status_free,
+                        ),
+                        onClick = { showPro = true },
                     )
                 }
             }
@@ -392,6 +620,240 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
             onDismiss = { showImportSetupCode = false },
         )
     }
+
+    val onBackupRestored: (RestoreSummary) -> Unit = { summary ->
+        reloadSourcesTick++
+        if (summary.appliedPrefs) {
+            scope.launch {
+                try {
+                    gatewayLocator.refresh()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                }
+            }
+        }
+        if (summary.insertedSources.isNotEmpty()) {
+            scope.launch {
+                summary.insertedSources.forEach { source ->
+                    try {
+                        refreshRunner.refreshSource(source.id)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                    }
+                }
+                reloadSourcesTick++
+            }
+        }
+    }
+
+    if (showCreateBackup) {
+        PhoneCreateBackupDialog(
+            repository = backupRepository,
+            relay = backupRelay,
+            onNeedsPro = {
+                showCreateBackup = false
+                showPro = true
+            },
+            onDismiss = { showCreateBackup = false },
+        )
+    }
+
+    if (showRestoreFromFile) {
+        PhoneRestoreFromFileDialog(
+            repository = backupRepository,
+            onRestored = onBackupRestored,
+            onDismiss = { showRestoreFromFile = false },
+        )
+    }
+
+    if (showRestoreFromCode) {
+        PhoneRestoreFromCodeDialog(
+            repository = backupRepository,
+            relay = backupRelay,
+            onRestored = onBackupRestored,
+            onDismiss = { showRestoreFromCode = false },
+        )
+    }
+
+    if (showPro) {
+        ProScreen(onDismiss = { showPro = false })
+    }
+
+    if (showHiddenChannels) {
+        HiddenChannelsPhoneScreen(
+            onDismiss = { showHiddenChannels = false },
+        )
+    }
+
+    if (showFavoriteLists) {
+        FavoriteListsPhoneScreen(
+            onDismiss = { showFavoriteLists = false },
+        )
+    }
+
+    if (showGuideLook) {
+        GuideLookPhoneScreen(
+            onDismiss = { showGuideLook = false },
+        )
+    }
+
+    when (pinDialog) {
+        LiveTvPinSettingsDialog.SetPin -> {
+            LiveTvSetPinDialog(
+                isSubmitting = isPinBusy,
+                onConfirm = { newPin ->
+                    if (isPinBusy) return@LiveTvSetPinDialog
+                    scope.launch {
+                        isPinBusy = true
+                        try {
+                            liveTvPin.set(newPin)
+                            liveTvPin.verify(newPin)
+                            pinDialog = null
+                        } finally {
+                            isPinBusy = false
+                        }
+                    }
+                },
+                onDismiss = {
+                    if (!isPinBusy) pinDialog = null
+                },
+            )
+        }
+
+        LiveTvPinSettingsDialog.SetPinForHiddenChannels -> {
+            LiveTvSetPinDialog(
+                body = stringResource(R.string.livetv_pin_set_for_hidden_body),
+                isSubmitting = isPinBusy,
+                onConfirm = { newPin ->
+                    if (isPinBusy) return@LiveTvSetPinDialog
+                    scope.launch {
+                        isPinBusy = true
+                        try {
+                            liveTvPin.set(newPin)
+                            liveTvPin.verify(newPin)
+                            pinDialog = null
+                            showHiddenChannels = true
+                        } finally {
+                            isPinBusy = false
+                        }
+                    }
+                },
+                onDismiss = {
+                    if (!isPinBusy) pinDialog = null
+                },
+            )
+        }
+
+        LiveTvPinSettingsDialog.UnlockHiddenChannels -> {
+            LiveTvPinPromptDialog(
+                isError = pinVerifyState.isError,
+                remainingAttempts = pinVerifyState.remainingAttempts,
+                pauseUntilMs = pinVerifyState.pauseUntilMs,
+                isSubmitting = isPinBusy,
+                onSubmit = { pin ->
+                    if (isPinBusy) return@LiveTvPinPromptDialog
+                    scope.launch {
+                        isPinBusy = true
+                        try {
+                            val result = liveTvPin.verify(pin.trim())
+                            if (result is PinResult.Ok) {
+                                pinVerifyState = PinVerifyUiState()
+                                pinDialog = null
+                                showHiddenChannels = true
+                            } else {
+                                pinVerifyState = pinVerifyState.withPinResult(result)
+                            }
+                        } finally {
+                            isPinBusy = false
+                        }
+                    }
+                },
+                onDismiss = {
+                    if (!isPinBusy) {
+                        pinDialog = null
+                        pinVerifyState = PinVerifyUiState()
+                    }
+                },
+            )
+        }
+
+        LiveTvPinSettingsDialog.ChangePin -> {
+            LiveTvChangePinDialog(
+                verifyState = pinVerifyState,
+                isSubmitting = isPinBusy,
+                onSubmit = { currentPin, newPin ->
+                    if (isPinBusy) return@LiveTvChangePinDialog
+                    scope.launch {
+                        isPinBusy = true
+                        try {
+                            val result = liveTvPin.change(currentPin.trim(), newPin)
+                            if (result is PinResult.Ok) {
+                                pinVerifyState = PinVerifyUiState()
+                                pinDialog = null
+                            } else {
+                                pinVerifyState = pinVerifyState.withPinResult(result)
+                            }
+                        } finally {
+                            isPinBusy = false
+                        }
+                    }
+                },
+                onDismiss = {
+                    if (!isPinBusy) {
+                        pinDialog = null
+                        pinVerifyState = PinVerifyUiState()
+                    }
+                },
+            )
+        }
+
+        LiveTvPinSettingsDialog.RemovePin -> {
+            LiveTvPinPromptDialog(
+                title = stringResource(R.string.livetv_pin_remove_title),
+                body = stringResource(R.string.livetv_pin_remove_body),
+                confirmLabel = stringResource(R.string.livetv_pin_remove_confirm),
+                isError = pinVerifyState.isError,
+                remainingAttempts = pinVerifyState.remainingAttempts,
+                pauseUntilMs = pinVerifyState.pauseUntilMs,
+                isSubmitting = isPinBusy,
+                onSubmit = { pin ->
+                    if (isPinBusy) return@LiveTvPinPromptDialog
+                    scope.launch {
+                        isPinBusy = true
+                        try {
+                            val result = liveTvPin.clear(pin.trim())
+                            if (result is PinResult.Ok) {
+                                pinVerifyState = PinVerifyUiState()
+                                pinDialog = null
+                            } else {
+                                pinVerifyState = pinVerifyState.withPinResult(result)
+                            }
+                        } finally {
+                            isPinBusy = false
+                        }
+                    }
+                },
+                onDismiss = {
+                    if (!isPinBusy) {
+                        pinDialog = null
+                        pinVerifyState = PinVerifyUiState()
+                    }
+                },
+            )
+        }
+
+        null -> Unit
+    }
+}
+
+private enum class LiveTvPinSettingsDialog {
+    SetPin,
+    SetPinForHiddenChannels,
+    UnlockHiddenChannels,
+    ChangePin,
+    RemovePin,
 }
 
 private fun LazyListScope.phoneSourcesSections(

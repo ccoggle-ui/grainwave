@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,15 +30,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -69,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
@@ -77,9 +85,12 @@ import app.grainwave.livetv.phone.ui.LiveTvButtonKind
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
 import app.grainwave.livetv.phone.ui.LiveTvPhoneText
 import app.grainwave.livetv.phone.ui.LiveTvPlayerDisc
+import app.grainwave.livetv.player.LiveAspectMode
+import app.grainwave.livetv.player.LiveAudioTrack
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.player.LiveTextTrack
 import app.grainwave.livetv.zap.ZapDirection
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -108,17 +119,33 @@ internal fun PhoneLivePlayerScreen(
     onClose: () -> Unit,
     liveCastUi: LiveCastUi? = null,
     castHandoff: LiveCastHandoff? = null,
+    audioTracks: List<LiveAudioTrack> = emptyList(),
+    isAutoAudio: Boolean = true,
+    onSelectAudioTrack: (String) -> Unit = {},
+    onSelectAutoAudio: () -> Unit = {},
+    textTracks: List<LiveTextTrack> = emptyList(),
+    onSelectTextTrack: (String) -> Unit = {},
+    onSubtitlesOff: () -> Unit = {},
+    aspectMode: LiveAspectMode = LiveAspectMode.DEFAULT,
+    onSelectAspectMode: (LiveAspectMode) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
     var miniSheetVisible by remember { mutableStateOf(false) }
+    var audioSheetVisible by remember { mutableStateOf(false) }
+    var subtitlesSheetVisible by remember { mutableStateOf(false) }
+    var pictureSheetVisible by remember { mutableStateOf(false) }
     var castPickerVisible by remember { mutableStateOf(false) }
     var interactionTick by remember { mutableIntStateOf(0) }
+
+    val showAudioAction = audioTracks.size >= 2
+    val showSubtitlesAction = textTracks.isNotEmpty()
 
     val activeChannel = previewChannel ?: state.activeChannel()
     val canCastChannel = liveCastUi?.isAvailable == true &&
         activeChannel != null &&
-        activeChannel.id >= 0
+        activeChannel.id >= 0 &&
+        (state as? LiveState.Error)?.kind != LiveErrorKind.ChannelHidden
     val channelEntity = activeChannel?.let { ch ->
         channels.firstOrNull { it.channelId == ch.id.toString() }
     }
@@ -129,7 +156,27 @@ internal fun PhoneLivePlayerScreen(
         if (inPipMode) {
             controlsVisible = false
             miniSheetVisible = false
+            audioSheetVisible = false
+            subtitlesSheetVisible = false
+            pictureSheetVisible = false
             castPickerVisible = false
+        }
+    }
+
+    LaunchedEffect(activeChannel?.id) {
+        audioSheetVisible = false
+        subtitlesSheetVisible = false
+    }
+
+    LaunchedEffect(showAudioAction) {
+        if (!showAudioAction) {
+            audioSheetVisible = false
+        }
+    }
+
+    LaunchedEffect(showSubtitlesAction) {
+        if (!showSubtitlesAction) {
+            subtitlesSheetVisible = false
         }
     }
 
@@ -139,8 +186,8 @@ internal fun PhoneLivePlayerScreen(
         }
     }
 
-    LaunchedEffect(controlsVisible, interactionTick, miniSheetVisible, castPickerVisible, inPipMode) {
-        if (controlsVisible && !miniSheetVisible && !castPickerVisible && !inPipMode) {
+    LaunchedEffect(controlsVisible, interactionTick, miniSheetVisible, audioSheetVisible, subtitlesSheetVisible, pictureSheetVisible, castPickerVisible, inPipMode) {
+        if (controlsVisible && !miniSheetVisible && !audioSheetVisible && !subtitlesSheetVisible && !pictureSheetVisible && !castPickerVisible && !inPipMode) {
             delay(CONTROLS_AUTO_HIDE_MS)
             controlsVisible = false
         }
@@ -188,15 +235,38 @@ internal fun PhoneLivePlayerScreen(
                 )
             },
     ) {
-        AndroidView(
-            factory = { context ->
-                PlayerView(context).apply { useController = false }
-            },
-            update = { playerView ->
-                playerView.player = player
-            },
+        val videoContainerModifier = when (aspectMode) {
+            LiveAspectMode.RATIO_16_9 -> Modifier.aspectRatio(16f / 9f)
+            LiveAspectMode.RATIO_4_3 -> Modifier.aspectRatio(4f / 3f)
+            LiveAspectMode.FIT, LiveAspectMode.FILL, LiveAspectMode.STRETCH -> Modifier.fillMaxSize()
+        }
+        Box(
             modifier = Modifier.fillMaxSize(),
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(modifier = videoContainerModifier) {
+                AndroidView(
+                    factory = { context ->
+                        PlayerView(context).apply {
+                            useController = false
+                            resizeMode = aspectMode.toMedia3ResizeMode()
+                            subtitleView?.apply {
+                                setUserDefaultStyle()
+                                setUserDefaultTextSize()
+                            }
+                        }
+                    },
+                    update = { playerView ->
+                        playerView.player = player
+                        val targetResizeMode = aspectMode.toMedia3ResizeMode()
+                        if (playerView.resizeMode != targetResizeMode) {
+                            playerView.resizeMode = targetResizeMode
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
 
         if (!inPipMode) {
             PlayerStatusOverlay(
@@ -207,7 +277,7 @@ internal fun PhoneLivePlayerScreen(
         }
 
         AnimatedVisibility(
-            visible = !inPipMode && controlsVisible && !miniSheetVisible,
+            visible = !inPipMode && controlsVisible && !miniSheetVisible && !audioSheetVisible && !subtitlesSheetVisible && !pictureSheetVisible,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.fillMaxSize(),
@@ -219,12 +289,26 @@ internal fun PhoneLivePlayerScreen(
                 nowUtcMs = nowUtcMs,
                 canCast = canCastChannel,
                 pipSupported = pipSupported,
+                showAudioAction = showAudioAction,
+                showSubtitlesAction = showSubtitlesAction,
                 onZapUp = {
                     onZap(ZapDirection.UP)
                     interactionTick++
                 },
                 onZapDown = {
                     onZap(ZapDirection.DOWN)
+                    interactionTick++
+                },
+                onOpenAudio = {
+                    audioSheetVisible = true
+                    interactionTick++
+                },
+                onOpenSubtitles = {
+                    subtitlesSheetVisible = true
+                    interactionTick++
+                },
+                onOpenPicture = {
+                    pictureSheetVisible = true
                     interactionTick++
                 },
                 onOpenChannels = {
@@ -264,6 +348,82 @@ internal fun PhoneLivePlayerScreen(
             )
         }
 
+        AnimatedVisibility(
+            visible = !inPipMode && audioSheetVisible && showAudioAction,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            AudioTrackSheetOverlay(
+                tracks = audioTracks,
+                isAutoSelected = isAutoAudio,
+                onSelectAuto = {
+                    audioSheetVisible = false
+                    controlsVisible = true
+                    interactionTick++
+                    onSelectAutoAudio()
+                },
+                onSelectTrack = { trackId ->
+                    audioSheetVisible = false
+                    controlsVisible = true
+                    interactionTick++
+                    onSelectAudioTrack(trackId)
+                },
+                onDismiss = {
+                    audioSheetVisible = false
+                    interactionTick++
+                },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = !inPipMode && subtitlesSheetVisible && showSubtitlesAction,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            SubtitleTrackSheetOverlay(
+                tracks = textTracks,
+                onSelectOff = {
+                    subtitlesSheetVisible = false
+                    controlsVisible = true
+                    interactionTick++
+                    onSubtitlesOff()
+                },
+                onSelectTrack = { trackId ->
+                    subtitlesSheetVisible = false
+                    controlsVisible = true
+                    interactionTick++
+                    onSelectTextTrack(trackId)
+                },
+                onDismiss = {
+                    subtitlesSheetVisible = false
+                    interactionTick++
+                },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = !inPipMode && pictureSheetVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            PictureAspectSheetOverlay(
+                selectedMode = aspectMode,
+                onSelectMode = { mode ->
+                    pictureSheetVisible = false
+                    controlsVisible = true
+                    interactionTick++
+                    onSelectAspectMode(mode)
+                },
+                onDismiss = {
+                    pictureSheetVisible = false
+                    interactionTick++
+                },
+            )
+        }
+
         if (!inPipMode && castPickerVisible && canCastChannel && liveCastUi != null && activeChannel != null) {
             liveCastUi.TargetPicker(
                 channel = activeChannel,
@@ -285,8 +445,13 @@ private fun PlayerControlsOverlay(
     nowUtcMs: Long,
     canCast: Boolean,
     pipSupported: Boolean,
+    showAudioAction: Boolean,
+    showSubtitlesAction: Boolean,
     onZapUp: () -> Unit,
     onZapDown: () -> Unit,
+    onOpenAudio: () -> Unit,
+    onOpenSubtitles: () -> Unit,
+    onOpenPicture: () -> Unit,
     onOpenChannels: () -> Unit,
     onOpenCast: () -> Unit,
     onEnterPip: () -> Unit,
@@ -425,6 +590,25 @@ private fun PlayerControlsOverlay(
                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (showAudioAction) {
+                    PlayerDiscPill(
+                        label = stringResource(R.string.livetv_phone_player_audio),
+                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                        onClick = onOpenAudio,
+                    )
+                }
+                if (showSubtitlesAction) {
+                    PlayerDiscPill(
+                        label = stringResource(R.string.livetv_phone_player_subtitles),
+                        icon = Icons.Rounded.Subtitles,
+                        onClick = onOpenSubtitles,
+                    )
+                }
+                PlayerDiscPill(
+                    label = stringResource(R.string.livetv_phone_player_picture),
+                    icon = Icons.Rounded.AspectRatio,
+                    onClick = onOpenPicture,
+                )
                 PlayerDiscPill(
                     label = stringResource(R.string.livetv_phone_player_ch_up),
                     onClick = onZapUp,
@@ -570,13 +754,15 @@ private fun PlayerStatusOverlay(
                     color = LiveTvPhoneColors.Paper,
                     style = LiveTvPhoneText.Body.copy(fontSize = 15.sp),
                 )
-                LiveTvActionButton(
-                    text = stringResource(R.string.livetv_phone_player_retry),
-                    onClick = onRetry,
-                    kind = LiveTvButtonKind.Primary,
-                    fullWidth = false,
-                    compact = true,
-                )
+                if (state.kind != LiveErrorKind.ChannelHidden) {
+                    LiveTvActionButton(
+                        text = stringResource(R.string.livetv_phone_player_retry),
+                        onClick = onRetry,
+                        kind = LiveTvButtonKind.Primary,
+                        fullWidth = false,
+                        compact = true,
+                    )
+                }
             }
         }
         LiveState.Idle, is LiveState.Playing -> Unit
@@ -726,11 +912,259 @@ private fun MiniChannelSheetOverlay(
     }
 }
 
+private data class TrackSheetOption(
+    val id: String,
+    val label: String,
+    val isSelected: Boolean,
+)
+
+@Composable
+private fun AudioTrackSheetOverlay(
+    tracks: List<LiveAudioTrack>,
+    isAutoSelected: Boolean,
+    onSelectAuto: () -> Unit,
+    onSelectTrack: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    TrackSelectionSheetOverlay(
+        title = stringResource(R.string.livetv_phone_player_audio_title),
+        defaultKey = "audio_auto",
+        defaultLabel = stringResource(R.string.livetv_phone_player_audio_auto),
+        isDefaultSelected = isAutoSelected,
+        onSelectDefault = onSelectAuto,
+        tracks = tracks.map { TrackSheetOption(it.id, it.label, !isAutoSelected && it.isSelected) },
+        onSelectTrack = onSelectTrack,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun SubtitleTrackSheetOverlay(
+    tracks: List<LiveTextTrack>,
+    onSelectOff: () -> Unit,
+    onSelectTrack: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    TrackSelectionSheetOverlay(
+        title = stringResource(R.string.livetv_phone_player_subtitles_title),
+        defaultKey = "subtitles_off",
+        defaultLabel = stringResource(R.string.livetv_phone_player_subtitles_off),
+        isDefaultSelected = tracks.none { it.isSelected },
+        onSelectDefault = onSelectOff,
+        tracks = tracks.map { TrackSheetOption(it.id, it.label, it.isSelected) },
+        onSelectTrack = onSelectTrack,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun PictureAspectSheetOverlay(
+    selectedMode: LiveAspectMode,
+    onSelectMode: (LiveAspectMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    PlayerOptionSideSheet(
+        title = stringResource(R.string.livetv_phone_player_picture_title),
+        onDismiss = onDismiss,
+    ) {
+        itemsIndexed(LiveAspectMode.entries, key = { _, mode -> mode.wireValue }) { index, mode ->
+            TrackSheetRow(
+                label = stringResource(mode.labelRes),
+                isSelected = mode == selectedMode,
+                showDivider = index > 0,
+                onClick = { onSelectMode(mode) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrackSelectionSheetOverlay(
+    title: String,
+    defaultKey: String,
+    defaultLabel: String,
+    isDefaultSelected: Boolean,
+    onSelectDefault: () -> Unit,
+    tracks: List<TrackSheetOption>,
+    onSelectTrack: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    PlayerOptionSideSheet(
+        title = title,
+        onDismiss = onDismiss,
+    ) {
+        item(key = defaultKey) {
+            TrackSheetRow(
+                label = defaultLabel,
+                isSelected = isDefaultSelected,
+                showDivider = false,
+                onClick = onSelectDefault,
+            )
+        }
+        items(tracks, key = { it.id }) { track ->
+            TrackSheetRow(
+                label = track.label,
+                isSelected = track.isSelected,
+                showDivider = true,
+                onClick = { onSelectTrack(track.id) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerOptionSideSheet(
+    title: String,
+    onDismiss: () -> Unit,
+    content: LazyListScope.() -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.50f))
+                .clickable(onClick = onDismiss),
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .width(320.dp)
+                .fillMaxHeight()
+                .background(LiveTvPhoneColors.PlayerSmoke)
+                .drawBehind {
+                    drawLine(
+                        color = LiveTvPhoneColors.PlayerPanelStroke,
+                        start = Offset(0f, 0f),
+                        end = Offset(0f, size.height),
+                        strokeWidth = 1.dp.toPx(),
+                    )
+                }
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.End,
+                    ),
+                ),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = title,
+                    color = LiveTvPhoneColors.Paper,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                LiveTvPlayerDisc(
+                    contentDescription = stringResource(R.string.livetv_phone_action_close),
+                    onClick = onDismiss,
+                    size = 32.dp,
+                    fill = Color.White.copy(alpha = 0.08f),
+                    stroke = Color.Transparent,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = null,
+                        tint = LiveTvPhoneColors.Paper,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(LiveTvPhoneColors.PlayerGroupSeparator),
+            )
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                content = content,
+            )
+        }
+    }
+}
+
+private val LiveAspectMode.labelRes: Int
+    get() = when (this) {
+        LiveAspectMode.FIT -> R.string.livetv_phone_player_picture_fit
+        LiveAspectMode.FILL -> R.string.livetv_phone_player_picture_fill
+        LiveAspectMode.STRETCH -> R.string.livetv_phone_player_picture_stretch
+        LiveAspectMode.RATIO_16_9 -> R.string.livetv_phone_player_picture_16_9
+        LiveAspectMode.RATIO_4_3 -> R.string.livetv_phone_player_picture_4_3
+    }
+
+private fun LiveAspectMode.toMedia3ResizeMode(): Int = when (this) {
+    LiveAspectMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+    LiveAspectMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+    LiveAspectMode.STRETCH,
+    LiveAspectMode.RATIO_16_9,
+    LiveAspectMode.RATIO_4_3 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+}
+
+@Composable
+private fun TrackSheetRow(
+    label: String,
+    isSelected: Boolean,
+    showDivider: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (isSelected) LiveTvPhoneColors.PlayerRaised else Color.Transparent)
+            .drawBehind {
+                if (showDivider) {
+                    drawLine(
+                        color = LiveTvPhoneColors.PlayerGroupSeparator,
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, 0f),
+                        strokeWidth = 0.5.dp.toPx(),
+                    )
+                }
+            }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(22.dp)
+                .clip(RoundedCornerShape(1.5.dp))
+                .background(if (isSelected) LiveTvPhoneColors.Paper else Color.Transparent),
+        )
+        Text(
+            text = label,
+            color = LiveTvPhoneColors.Paper,
+            style = LiveTvPhoneText.Body.copy(
+                fontSize = 14.5.sp,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (isSelected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = LiveTvPhoneColors.Paper,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
 @Composable
 private fun errorMessage(kind: LiveErrorKind): String = when (kind) {
     is LiveErrorKind.StreamLimit -> stringResource(R.string.livetv_phone_player_error_stream_limit)
     LiveErrorKind.StreamUnauthorized -> stringResource(R.string.livetv_phone_player_error_unauthorized)
     LiveErrorKind.NotEnabled -> stringResource(R.string.livetv_phone_player_error_not_enabled)
+    LiveErrorKind.ChannelHidden -> stringResource(R.string.livetv_phone_player_error_hidden)
     LiveErrorKind.UpstreamUnavailable -> stringResource(R.string.livetv_phone_player_error_unavailable)
     is LiveErrorKind.Unexpected -> stringResource(R.string.livetv_phone_player_error_unexpected, kind.code)
 }

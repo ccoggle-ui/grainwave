@@ -4,4 +4,7 @@
     <string name="grainwave_about_footer">Grainwave — a Silo client with Live TV. Based on Silo (AGPL-3.0). Not affiliated with Silo Media L.L.C.</string>
     <string name="grainwave_about_sourceRepo">Source code</string>
     <string name="grainwave_about_upstreamRepo">Based on Silo (upstream)</string>
+    <string name="grainwave_pro_title">Grainwave Pro</string>
+    <string name="grainwave_pro_status_active">Active</string>
+    <string name="grainwave_pro_status_free">Free</string>
 </resources>

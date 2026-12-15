@@ -91,6 +91,40 @@ Shown only while Settings → Experimental → Watch Party is on (default on in 
 | System "Watch Next" row integration | ➖ | ✅ | `WatchNextRepository` (tvprovider) |
 | Requests | ✅ | ✅ | Server-gated by `requests_enabled`, re-checked when the app returns to the foreground and when the server refuses a requests call as off (open Requests screens close once it answers off, never on a failed check); phone: profile menu + search; TV: profile menu + search; "Notify me when available" on titles someone else requested (when the server reports `follow_supported`); request administration stays in web admin |
 
+## Live TV
+
+Grainwave ships no channels, playlists, or streams. Live TV comes from a self-hosted gateway or from local M3U/XMLTV sources the user adds. Modules: `livetv-core`, `livetv-phone`, `livetv-tv`.
+
+| Feature | Phone | TV | Notes |
+|---|:---:|:---:|---|
+| EPG guide with default genre colors | ✅ | ✅ | Free default palette (`DEFAULT_GUIDE_GENRE_COLORS`); customization is Pro |
+| LIVE / NEW / PREMIERE / REPEAT badges, progress bars | ✅ | ✅ | |
+| Reminder and recording markers in the guide | ✅ | ✅ | |
+| Programme details sheet | ✅ | ➖ | Phone guide |
+| Gateway recordings and reminders | ✅ | ✅ | TV has a reminders list |
+| Sports hub (scores, follows, alerts) | ✅ | ✅ | |
+| Device Setup Transfer | ✅ | ✅ | Encrypted transfer code between devices; see `PRIVACY.md` |
+| Cast a live channel | ✅ | ✅ | Phone sender, TV receiver |
+| Audio track, subtitle/caption, and picture shape (aspect/zoom) choice in live playback | ✅ | ✅ | `LiveAspectMode` for picture shape |
+| Per-source EPG time offset | ✅ | ✅ | `epgOffsetMinutes` per source |
+| Local M3U/XMLTV sources with channel numbers and manual order | ✅ | ✅ | User-added sources only; the app ships none |
+| Hide channels and channel groups, protected by an app-wide Live TV PIN | ✅ | ✅ | PIN guards the management screens |
+
+## Grainwave Pro
+
+Grainwave Pro is the optional paid tier in the Play (`play`) build, sold through Google Play Billing as `pro_yearly` (yearly subscription with a 7-day free trial) or `pro_lifetime` (lifetime one-time purchase); either unlocks Pro. Prices come from Play Console. One Play listing covers phone and TV, so one purchase on a Google account unlocks Pro on both. The GitHub (`foss`) build has no billing and unlocks everything. Pro checks go through `Entitlements` in `livetv-core` (`app.grainwave.livetv.pro`); billing code lives in `:pro-billing` and is only on the `play` classpath.
+
+| Feature | Phone | TV | Notes |
+|---|:---:|:---:|---|
+| Multi-view (2–4 tiles, 1-large-3-small layout for four tiles, followed-teams preset) | ➖ | ✅ | `ProFeature.MULTI_VIEW` |
+| Live frame-rate matching | ➖ | ✅ | `ProFeature.FRAME_RATE_MATCHING` |
+| Multiple favorites lists and custom groups | ✅ | ✅ | `ProFeature.MULTIPLE_FAVORITES` |
+| Remote shortcuts | ➖ | ✅ | `ProFeature.REMOTE_SHORTCUTS` |
+| Guide customization (palette, style, density, themes, accent, genre filters, sports-only, highlight rules) | ✅ | ✅ | `ProFeature.GUIDE_CUSTOMIZATION` |
+| Full encrypted backup and restore (file on phone, code on TV) | ✅ | ✅ | `ProFeature.BACKUP_RESTORE`; creating a backup needs Pro |
+
+When Pro ends, data made with Pro features is kept read-only and is never deleted. Restoring a backup never needs Pro.
+
 ## Reading (ebooks)
 
 | Feature | Phone | TV | Notes |

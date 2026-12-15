@@ -1070,7 +1070,21 @@ fun TvImportSetupCodeDialog(
                                         }
                                     }
 
-                                    if (!hasSiloServer && !hasLiveTvPrefs && preview.payload.m3uSources.isEmpty()) {
+                                    if (preview.hiddenCount > 0) {
+                                        LiveTvSettingsFooterText(
+                                            text = if (preview.hiddenCount == 1) {
+                                                stringResource(R.string.livetv_tv_transfer_preview_hidden_one)
+                                            } else {
+                                                stringResource(
+                                                    R.string.livetv_tv_transfer_preview_hidden_many,
+                                                    preview.hiddenCount,
+                                                )
+                                            },
+                                            maxWidth = Dp.Unspecified,
+                                        )
+                                    }
+
+                                    if (!hasSiloServer && !hasLiveTvPrefs && preview.payload.m3uSources.isEmpty() && preview.hiddenCount == 0) {
                                         Text(
                                             text = stringResource(R.string.livetv_tv_transfer_preview_empty),
                                             style = LiveTvType.dialogBody(),
@@ -1113,7 +1127,8 @@ fun TvImportSetupCodeDialog(
                                             if (isApplying) return@LiveTvDialogButton
                                             val nothingSelected = !applySiloServer &&
                                                 !applyLiveTvPrefs &&
-                                                selectedSourceIndices.isEmpty()
+                                                selectedSourceIndices.isEmpty() &&
+                                                (hasSiloServer || hasLiveTvPrefs || preview.payload.m3uSources.isNotEmpty() || preview.hiddenCount == 0)
                                             if (nothingSelected) {
                                                 previewError = context.getString(
                                                     R.string.livetv_tv_transfer_preview_error_none_selected,

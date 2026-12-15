@@ -40,7 +40,6 @@ class SourceStartupReconcilerTest {
 
         assertEquals(
             listOf(
-                adultPinVaultRef(SourceId("src-b")),
                 sourceCredentialsVaultRef(SourceId("src-b")),
                 XTREAM_CREDENTIALS_REF_PREFIX + "src-b",
             ),
@@ -83,7 +82,6 @@ class SourceStartupReconcilerTest {
 
         assertEquals(
             listOf(
-                adultPinVaultRef(SourceId("src-b")),
                 sourceCredentialsVaultRef(SourceId("src-a")),
             ),
             orphans,
@@ -143,7 +141,6 @@ class SourceStartupReconcilerTest {
         assertEquals(SourceId.GATEWAY.value, LiveTvPreferences(store).state.first().activeSourceId)
         assertEquals(
             listOf(
-                adultPinVaultRef(SourceId("src-gone")),
                 sourceCredentialsVaultRef(SourceId("src-gone")),
             ),
             files.deletedRefs,
@@ -153,7 +150,7 @@ class SourceStartupReconcilerTest {
 
         reconciler.reconcile()
 
-        assertEquals(2, files.deletedRefs.size)
+        assertEquals(1, files.deletedRefs.size)
         assertEquals(SourceId.GATEWAY.value, LiveTvPreferences(store).state.first().activeSourceId)
     }
 
@@ -188,7 +185,7 @@ class SourceStartupReconcilerTest {
         val store = InMemoryPreferencesDataStore()
         val preferences = LiveTvPreferences(store)
         preferences.setActiveSourceId(SourceId.GATEWAY.value)
-        val files = FakeCredentialFiles(listOf(vaultFileName(adultPinVaultRef(SourceId("src-gone")))))
+        val files = FakeCredentialFiles(listOf(vaultFileName(sourceCredentialsVaultRef(SourceId("src-gone")))))
         val reconciler =
             reconciler(
                 preferences = preferences,
@@ -200,8 +197,8 @@ class SourceStartupReconcilerTest {
         reconciler.reconcile()
 
         assertEquals(SourceId.GATEWAY.value, LiveTvPreferences(store).state.first().activeSourceId)
-        // No live sources at all: the stranded PIN file is still cleaned up.
-        assertEquals(listOf(adultPinVaultRef(SourceId("src-gone"))), files.deletedRefs)
+        // No live sources at all: the stranded credential file is still cleaned up.
+        assertEquals(listOf(sourceCredentialsVaultRef(SourceId("src-gone"))), files.deletedRefs)
     }
 
     @Test
@@ -232,7 +229,7 @@ class SourceStartupReconcilerTest {
     fun `a failed delete is logged and does not stop the remaining orphans`() = runTest {
         val store = InMemoryPreferencesDataStore()
         val preferences = LiveTvPreferences(store)
-        val failingRef = adultPinVaultRef(SourceId("src-gone"))
+        val failingRef = XTREAM_CREDENTIALS_REF_PREFIX + "src-gone"
         val files =
             FakeCredentialFiles(
                 listOf(

@@ -2,6 +2,7 @@
 // Ported from JellyLive (owner-authored, relicensed by the author).
 package app.grainwave.livetv.reminders
 
+import app.grainwave.livetv.hidden.HiddenChannelGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -58,6 +59,7 @@ class ReminderService(
     private val syncIntervalMs: Long = REMINDER_SYNC_INTERVAL_MS,
     private val foregroundIdleMs: Long = REMINDER_FOREGROUND_IDLE_MS,
     private val leadTimeMsProvider: suspend () -> Long = { leadTimeMs },
+    private val hiddenGate: HiddenChannelGate? = null,
 ) {
     /**
      * The lead time the last reconcile pass planned with.
@@ -239,7 +241,9 @@ class ReminderService(
         if (due.isEmpty()) return due
         val emittedAtMs = clockMs()
         for (reminder in due) {
-            _events.emit(ReminderEvent(reminder = reminder, emittedAtMs = emittedAtMs))
+            if (hiddenGate == null || hiddenGate.allowsChannelId(reminder.channelId)) {
+                _events.emit(ReminderEvent(reminder = reminder, emittedAtMs = emittedAtMs))
+            }
         }
         return due
     }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +69,7 @@ import app.grainwave.livetv.api.DetailChannelDto
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.SportsContract
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.hidden.HiddenSet
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.sports.SportsHubEvent
 import app.grainwave.livetv.sports.SportsHubRowKind
@@ -96,6 +98,7 @@ internal const val SPORTS_HUB_LATER_TODAY_ROW_ID: String = "later-today"
 
 internal const val SPORTS_HUB_ROOT_TAG: String = "sports_hub_root"
 internal const val SPORTS_HUB_CALENDAR_TAG: String = "sports_hub_calendar"
+internal const val SPORTS_HUB_FOLLOWED_LIVE_MULTI_VIEW_TAG: String = "sports_hub_followed_live_multi_view"
 
 internal fun sportsHubRowTag(rowId: String): String = "sports_hub_row_$rowId"
 
@@ -187,6 +190,10 @@ fun SportsHubTvScreen(
     onSetReminder: (game: ScheduleGameDto, channelId: String) -> Unit,
     loadChannels: suspend (gameId: String) -> List<DetailChannelDto>,
     modifier: Modifier = Modifier,
+    hidden: HiddenSet = HiddenSet.EMPTY,
+    onWatchFollowedLiveMultiView: (() -> Unit)? = null,
+    followedLiveMultiViewLoading: Boolean = false,
+    externalNotice: String? = null,
 ) {
     val state by viewModel.state.collectAsState()
     var notice by remember { mutableStateOf<Int?>(null) }
@@ -234,7 +241,7 @@ fun SportsHubTvScreen(
         state = state,
         nowMs = System.currentTimeMillis(),
         laterTodayTitle = stringResource(R.string.livetv_sports_later_today),
-        notice = notice?.let { stringResource(it) },
+        notice = notice?.let { stringResource(it) } ?: externalNotice,
         onActivate = { game -> viewModel.tuneGame(game.id) },
         onLongPress = { game -> picker = SportsHubPicker(game) },
         onOpenCalendar = onOpenCalendar,
@@ -242,6 +249,8 @@ fun SportsHubTvScreen(
             if (readyMarked.compareAndSet(false, true)) LivePerf.mark(SPORTS_READY_MARK)
         },
         modifier = modifier,
+        onWatchFollowedLiveMultiView = onWatchFollowedLiveMultiView,
+        followedLiveMultiViewLoading = followedLiveMultiViewLoading,
     )
 
     picker?.let { current ->
@@ -275,6 +284,7 @@ fun SportsHubTvScreen(
                 onSetReminder(current.game, channelId)
             },
             onDismiss = { picker = null },
+            hidden = hidden,
         )
     }
 }
@@ -294,6 +304,8 @@ internal fun SportsHubTvContent(
     onOpenCalendar: () -> Unit,
     onFirstCardPlaced: () -> Unit,
     modifier: Modifier = Modifier,
+    onWatchFollowedLiveMultiView: (() -> Unit)? = null,
+    followedLiveMultiViewLoading: Boolean = false,
 ) {
     val rows = remember(state, nowMs, laterTodayTitle) { sportsHubDisplayRows(state, nowMs, laterTodayTitle) }
     val palette = rememberHubPalette()
@@ -332,6 +344,27 @@ internal fun SportsHubTvContent(
                 labelStyle = LiveTvType.tabLabel(),
                 modifier = Modifier.testTag(SPORTS_HUB_CALENDAR_TAG),
             )
+            onWatchFollowedLiveMultiView?.let { openMultiView ->
+                LiveTvHeroActionPill(
+                    label = stringResource(
+                        if (followedLiveMultiViewLoading) {
+                            R.string.multi_view_sports_preset_loading
+                        } else {
+                            R.string.multi_view_sports_preset_followed_live
+                        },
+                    ),
+                    icon = Icons.Outlined.GridView,
+                    onClick = openMultiView,
+                    enabled = !followedLiveMultiViewLoading,
+                    variant = LiveTvPillVariant.Hollow,
+                    heightOverride = 36.dp,
+                    horizontalPaddingOverride = 16.dp,
+                    iconSizeOverride = 16.dp,
+                    iconLabelSpacingOverride = 6.dp,
+                    labelStyle = LiveTvType.tabLabel(),
+                    modifier = Modifier.testTag(SPORTS_HUB_FOLLOWED_LIVE_MULTI_VIEW_TAG),
+                )
+            }
             if (notice != null) {
                 Text(
                     text = notice,

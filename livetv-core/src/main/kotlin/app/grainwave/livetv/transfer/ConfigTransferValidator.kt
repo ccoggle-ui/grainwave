@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.transfer
 
+import app.grainwave.livetv.data.HiddenKind
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.reminders.normalizeReminderLeadMinutes
+import app.grainwave.livetv.repository.ChannelRepository
+import app.grainwave.livetv.source.SourceId
 import java.net.URI
 import java.net.URISyntaxException
 import java.util.Locale
@@ -40,6 +43,7 @@ object ConfigTransferValidator {
     const val MAX_SELECTED_GROUP_CHARS: Int = 128
     const val MAX_ADULT_KEYWORDS: Int = 50
     const val MAX_ADULT_KEYWORD_CHARS: Int = 64
+    const val MAX_HIDDEN_KEY_CHARS: Int = 256
 
     const val SCHEMA_VERSION: Int = 1
 
@@ -60,6 +64,24 @@ object ConfigTransferValidator {
     fun validate(
         payload: ConfigTransferPayload,
         plaintextBytes: ByteArray? = null,
+    ): ValidationResult =
+        validateWithBounds(
+            payload = payload,
+            plaintextBytes = plaintextBytes,
+            maxPlaintextBytes = MAX_PLAINTEXT_BYTES,
+            maxSources = MAX_SOURCES,
+        )
+
+    /**
+     * Validates [payload] against every security bound using caller-supplied [maxPlaintextBytes]
+     * and [maxSources] caps. Used by full Backup & Restore so it inherits all URL, loopback,
+     * header-allowlist, and control-character rules without the relay's 32 KiB / 10-source cap.
+     */
+    fun validateWithBounds(
+        payload: ConfigTransferPayload,
+        plaintextBytes: ByteArray? = null,
+        maxPlaintextBytes: Int = MAX_PLAINTEXT_BYTES,
+        maxSources: Int = MAX_SOURCES,
     ): ValidationResult {
         val errors = mutableListOf<String>()
         val warnings = mutableListOf<String>()
@@ -73,11 +95,12 @@ object ConfigTransferValidator {
                     .toByteArray(Charsets.UTF_8).size
             }
                 .getOrDefault(0)
-        if (plaintextSize > MAX_PLAINTEXT_BYTES) {
-            errors += "plaintext is $plaintextSize bytes, over the $MAX_PLAINTEXT_BYTES byte (32 KiB) limit"
+        if (plaintextSize > maxPlaintextBytes) {
+            val suffix = if (maxPlaintextBytes == MAX_PLAINTEXT_BYTES) " (32 KiB)" else ""
+            errors += "plaintext is $plaintextSize bytes, over the $maxPlaintextBytes byte$suffix limit"
         }
-        if (payload.m3uSources.size > MAX_SOURCES) {
-            errors += "m3uSources has ${payload.m3uSources.size} entries, over the $MAX_SOURCES limit"
+        if (payload.m3uSources.size > maxSources) {
+            errors += "m3uSources has ${payload.m3uSources.size} entries, over the $maxSources limit"
         }
 
         val server = payload.siloServer
@@ -144,6 +167,12 @@ object ConfigTransferValidator {
             validateSource(source, index, errors, warnings)
         }
 
+        val normalizedHidden = payload.hidden
+            ?.mapIndexed { index, entry ->
+                validateHidden(entry, index, normalizedSources.size, errors)
+            }
+            ?.takeIf { it.isNotEmpty() }
+
         val normalized = ConfigTransferPayload(
             schemaVersion = payload.schemaVersion,
             createdAtEpochMs = payload.createdAtEpochMs,
@@ -155,6 +184,7 @@ object ConfigTransferValidator {
             },
             liveTvPrefs = normalizedPrefs,
             m3uSources = normalizedSources,
+            hidden = normalizedHidden,
         )
         return ValidationResult(errors = errors, warnings = warnings, normalizedPayload = normalized)
     }
@@ -215,8 +245,16 @@ object ConfigTransferValidator {
         if (hasControlChars(source.label)) errors += "$field.label contains control characters"
 
         validateUrl(source.playlistUrl, "$field.playlistUrl", errors, warnings, required = true)
+        val playlistHost = hostOf(source.playlistUrl.trim())
+        if (playlistHost != null && isLoopbackLinkLocalOrUnspecified(playlistHost)) {
+            errors += "$field.playlistUrl host is loopback/link-local and cannot be transferred"
+        }
         source.epgUrl?.takeIf { it.isNotBlank() }?.let {
             validateUrl(it, "$field.epgUrl", errors, warnings)
+            val epgHost = hostOf(it.trim())
+            if (epgHost != null && isLoopbackLinkLocalOrUnspecified(epgHost)) {
+                errors += "$field.epgUrl host is loopback/link-local and cannot be transferred"
+            }
         }
 
         val normalizedHeaders = LinkedHashMap<String, String>()
@@ -274,6 +312,53 @@ object ConfigTransferValidator {
             selectedGroups = normalizedGroups,
             hideAdultGroups = source.hideAdultGroups,
             adultKeywords = normalizedKeywords,
+        )
+    }
+
+    private fun validateHidden(
+        entry: TransferredHidden,
+        index: Int,
+        sourceCount: Int,
+        errors: MutableList<String>,
+    ): TransferredHidden {
+        val field = "hidden[$index]"
+        val sourceRef = entry.sourceRef.trim()
+        if (hasControlChars(entry.sourceRef)) {
+            errors += "$field.sourceRef contains control characters"
+        } else if (sourceRef != SourceId.GATEWAY.value) {
+            val sourceIndex = sourceRef.toIntOrNull()
+            if (sourceIndex == null || sourceIndex.toString() != sourceRef || sourceIndex !in 0 until sourceCount) {
+                errors += "$field.sourceRef '$sourceRef' does not reference gateway or a valid M3U source"
+            }
+        }
+
+        val kind = entry.kind.trim()
+        if (hasControlChars(entry.kind)) {
+            errors += "$field.kind contains control characters"
+        } else if (kind != HiddenKind.CHANNEL.name && kind != HiddenKind.GROUP.name) {
+            errors += "$field.kind '$kind' must be CHANNEL or GROUP"
+        }
+
+        val trimmedKey = entry.key.trim()
+        val key = if (sourceRef == SourceId.GATEWAY.value && kind == HiddenKind.CHANNEL.name) {
+            ChannelRepository.normalizeChannelId(trimmedKey)
+        } else {
+            trimmedKey
+        }
+        if (key.isEmpty()) {
+            errors += "$field.key is blank"
+        }
+        if (key.length > MAX_HIDDEN_KEY_CHARS) {
+            errors += "$field.key exceeds $MAX_HIDDEN_KEY_CHARS chars"
+        }
+        if (hasControlChars(entry.key)) {
+            errors += "$field.key contains control characters"
+        }
+
+        return TransferredHidden(
+            sourceRef = sourceRef,
+            kind = kind,
+            key = key,
         )
     }
 
