@@ -660,10 +660,10 @@ private fun EpgOffsetStepButton(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .size(34.dp)
+            .alpha(if (enabled) 1f else LiveTvPhoneDimens.DisabledAlpha)
             .clip(CircleShape)
             .background(LiveTvPhoneColors.ControlPillBg)
             .border(1.dp, LiveTvPhoneColors.Outline, CircleShape)
-            .alpha(if (enabled) 1f else LiveTvPhoneDimens.DisabledAlpha)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,

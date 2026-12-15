@@ -684,10 +684,10 @@ private fun CircleIconActionButton(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .size(34.dp)
+            .alpha(if (enabled) 1f else LiveTvPhoneDimens.DisabledAlpha)
             .clip(CircleShape)
             .background(bg)
             .border(1.dp, border, CircleShape)
-            .alpha(if (enabled) 1f else LiveTvPhoneDimens.DisabledAlpha)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
