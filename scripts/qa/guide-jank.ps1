@@ -13,8 +13,8 @@
          the app's Home root, relaunches once when Home does not appear, then delivers the
          debug SET_GATEWAY broadcast to -GatewayUrl;
       2. walks the D-pad to the Live TV tab, opens the guide, and waits until the focused
-         node's text starts with 'LIVE |' (one DPAD_DOWN, bounded 8 s, when focus stopped
-         on the toolbar);
+         cell is airing now (its time range covers the emulator clock; one DPAD_DOWN,
+         bounded 8 s, when focus stopped on the toolbar);
       3. resets the framework frame counters
          (`dumpsys gfxinfo us.beaconops.grainwave reset`);
       4. runs -Bursts scroll bursts. Each burst is ONE ssh round trip that sends a whole
@@ -101,7 +101,39 @@ $TextGuideToolbarSettings = '^Live TV settings$'
 $TextToolbarFocus = '^(Search|Live TV settings)$'
 $TextTopBarHome = '^Home$'
 $TextTopBarLiveTv = '^Live TV$'
-$TextGuideNowCell = '^LIVE \|'
+# Airing cells carry no visible text marker (LIVE shows only on programmes flagged live), so a
+# cell is airing when its "h:mm – h:mm AM/PM" range covers the emulator's local clock.
+$GuideTimeRangePattern = '(\d{1,2}):(\d{2})\s*(AM|PM)?\s*[–-]\s*(\d{1,2}):(\d{2})\s*(AM|PM)'
+
+function Get-DeviceNowMinutes {
+    if ($script:deviceNowAt -and ((Get-Date) - $script:deviceNowAt).TotalSeconds -lt 30) {
+        return $script:deviceNowMinutes
+    }
+    $out = (Invoke-BoxBAdb -AdbArgs 'shell date +%H:%M' -AllowFailure) -join "`n"
+    if ($out -match '(\d{1,2}):(\d{2})') {
+        $script:deviceNowMinutes = [int]$Matches[1] * 60 + [int]$Matches[2]
+        $script:deviceNowAt = Get-Date
+    }
+    return $script:deviceNowMinutes
+}
+
+function Test-AiringText {
+    param([string]$Text)
+    if (-not $Text -or $Text -notmatch $GuideTimeRangePattern) { return $false }
+    $toMinutes = { param([int]$h, [int]$m, [string]$ampm) (($h % 12) + $(if ($ampm -eq 'PM') { 12 } else { 0 })) * 60 + $m }
+    $endAmPm = $Matches[6]
+    $startAmPm = if ($Matches[3]) { $Matches[3] } else { $endAmPm }
+    $start = & $toMinutes ([int]$Matches[1]) ([int]$Matches[2]) $startAmPm
+    $end = & $toMinutes ([int]$Matches[4]) ([int]$Matches[5]) $endAmPm
+    if (-not $Matches[3] -and $start -gt $end) {
+        $start = & $toMinutes ([int]$Matches[1]) ([int]$Matches[2]) $(if ($endAmPm -eq 'PM') { 'AM' } else { 'PM' })
+    }
+    if ($end -le $start) { $end += 1440 }
+    $now = Get-DeviceNowMinutes
+    if ($null -eq $now) { return $false }
+    if ($now -lt $start) { $now += 1440 }
+    return ($now -ge $start -and $now -lt $end)
+}
 
 # One burst is exactly the round the macrobenchmark scrolls: 20 rows down, 10 cells right,
 # 20 rows up, 10 cells left.
@@ -366,7 +398,7 @@ function Open-LiveTvGuideFromHome {
     <#
     .SYNOPSIS
         Walks the D-pad from Home to the Live TV tab, opens the guide and waits for a focused
-        'LIVE |' programme cell.
+        airing programme cell.
     #>
     param()
 
@@ -422,17 +454,17 @@ function Open-LiveTvGuideFromHome {
         }
     }
 
-    # The guide is up. Focus must land on an airing programme cell: its text starts with
-    # 'LIVE |'.
+    # The guide is up. Focus must land on an airing programme cell (its time range covers
+    # the emulator clock).
     $nowFocusedXml = $null
     $nowFocusPath = 'none'
-    if ((Get-FocusedText -Xml $liveRoot) -cmatch $TextGuideNowCell) {
+    if (Test-AiringText (Get-FocusedText -Xml $liveRoot)) {
         $nowFocusedXml = $liveRoot
         $nowFocusPath = 'auto focus'
     }
     else {
-        $nowFocusedXml = Wait-UiConditionOrNull -TimeoutSeconds 15 -PollMs 500 -Description "a focused cell whose text starts with 'LIVE |'" -Condition {
-            param($x) (Get-FocusedText -Xml $x) -cmatch $TextGuideNowCell
+        $nowFocusedXml = Wait-UiConditionOrNull -TimeoutSeconds 15 -PollMs 500 -Description 'a focused airing cell' -Condition {
+            param($x) Test-AiringText (Get-FocusedText -Xml $x)
         }
         if ($nowFocusedXml) {
             $nowFocusPath = 'auto focus'
@@ -445,8 +477,8 @@ function Open-LiveTvGuideFromHome {
             if ($toolbarFocused -match $TextToolbarFocus) {
                 Add-StepLog "Auto focus stopped on toolbar '$toolbarFocused'; pressing DPAD_DOWN once."
                 Send-KeyEvent -KeyCode $KEYCODE_DPAD_DOWN -SettleMs 400
-                $nowFocusedXml = Wait-UiConditionOrNull -TimeoutSeconds 8 -PollMs 500 -Description "the 'LIVE |' now cell after DPAD_DOWN" -Condition {
-                    param($x) (Get-FocusedText -Xml $x) -cmatch $TextGuideNowCell
+                $nowFocusedXml = Wait-UiConditionOrNull -TimeoutSeconds 8 -PollMs 500 -Description 'the airing now cell after DPAD_DOWN' -Condition {
+                    param($x) Test-AiringText (Get-FocusedText -Xml $x)
                 }
                 if ($nowFocusedXml) { $nowFocusPath = 'after DPAD_DOWN' }
             }
@@ -625,7 +657,7 @@ function Write-BenchEvidence {
     }
     $lines.Add('')
     $lines.Add('--- workload ---')
-    $lines.Add(("starting focus: a guide cell whose text starts with 'LIVE |' ({0})" -f $NowFocusPath))
+    $lines.Add(("starting focus: an airing guide cell ({0})" -f $NowFocusPath))
     $lines.Add(("reset: adb shell dumpsys gfxinfo {0} reset" -f $PackageName))
     $lines.Add(("{0} burst(s). Each burst is one ssh round trip that runs one adb shell command holding the whole round:" -f $BurstsSent))
     $lines.Add(("  {0}x KEYCODE_DPAD_DOWN (20); {1}x KEYCODE_DPAD_RIGHT (22); {2}x KEYCODE_DPAD_UP (19); {3}x KEYCODE_DPAD_LEFT (21)" -f $VerticalSteps, $HorizontalSteps, $VerticalSteps, $HorizontalSteps))
@@ -678,9 +710,9 @@ try {
         throw "The Live TV guide did not open: $($guide.Availability). Measurement aborted."
     }
     if (-not $guide.NowFocusedXml) {
-        throw "The guide opened but no cell whose text starts with 'LIVE |' took focus (focus ended on the toolbar or elsewhere). Measurement aborted."
+        throw 'The guide opened but no airing cell took focus (focus ended on the toolbar or elsewhere). Measurement aborted.'
     }
-    Add-StepLog "Guide is up with a 'LIVE |' cell focused ($($guide.NowFocusPath)). Resetting gfxinfo."
+    Add-StepLog "Guide is up with an airing cell focused ($($guide.NowFocusPath)). Resetting gfxinfo."
 
     Invoke-BoxBAdb -AdbArgs "shell dumpsys gfxinfo $PackageName reset" -AllowFailure | Out-Null
 
