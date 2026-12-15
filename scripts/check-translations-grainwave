@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Fork-owned replacement for scripts/check-translations.
+
+Upstream's check requires every generated file to be byte-identical to a
+fresh install of the pinned silo-translations release. Grainwave
+deliberately rebrands selected product strings inside the generated
+strings_catalog.xml files, so byte identity can never hold here.
+
+This check installs the pinned release into a temporary directory (the
+same way scripts/check-translations does for a release version) and then
+verifies, against the committed files:
+
+- every non-catalog file is identical (CRLF normalised to LF, so Windows
+  checkouts pass);
+- every strings_catalog.xml has the same element names in the same
+  order, the identical header comment, and identical element content for
+  every name except those listed in
+  docs/fork/branded-catalog-strings.txt, which need only still exist;
+- no committed catalog file is stale (no longer generated).
+
+Any other catalog difference is reported as an unlisted branded string.
+Only release pins are supported; a local-<commit> pin is rejected.
+"""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+CATALOG_SUFFIX = "strings_catalog.xml"
+ALLOWLIST_REL = Path("docs/fork/branded-catalog-strings.txt")
+ELEMENT_TAGS = ("string", "plurals", "string-array")
+
+
+def repo_root():
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            return Path(result.stdout.strip())
+    except OSError:
+        pass
+    return Path(__file__).resolve().parent.parent
+
+
+def read_allowlist(path):
+    names = set()
+    if not path.is_file():
+        return names
+    for line in path.read_text(encoding="utf-8").splitlines():
+        name = line.split("#", 1)[0].strip()
+        if name:
+            names.add(name)
+    return names
+
+
+def normalised_bytes(path):
+    return path.read_bytes().replace(b"\r\n", b"\n")
+
+
+def header_comment(raw):
+    """The comment(s) before the <resources> element, as one string."""
+    text = raw.decode("utf-8", errors="replace")
+    head = text.split("<resources", 1)[0]
+    comments = re.findall(r"<!--(.*?)-->", head, flags=re.DOTALL)
+    return "\n".join(comment.strip() for comment in comments)
+
+
+def canonical(element):
+    """Tag, attributes, text and children, ignoring formatting tails."""
+    attributes = tuple(sorted(element.attrib.items()))
+    if len(element):
+        text = (element.text or "").strip()
+    else:
+        text = element.text or ""
+    return (
+        element.tag,
+        attributes,
+        text,
+        tuple(canonical(child) for child in element),
+    )
+
+
+def parse_catalog(raw):
+    """Return (header, root attrib, [(name, canonical), ...]) or raise."""
+    root = ET.fromstring(raw)
+    elements = []
+    for child in root:
+        if child.tag not in ELEMENT_TAGS:
+            continue
+        name = child.attrib.get("name")
+        if name is None:
+            raise ValueError(f"unnamed <{child.tag}> element")
+        elements.append((name, canonical(child)))
+    return header_comment(raw), tuple(sorted(root.attrib.items())), elements
+
+
+def run_sync(root, out):
+    """Install the pinned release into out/, as check-translations does."""
+    config = root / ".silo-translations"
+    shutil.copyfile(config, out / ".silo-translations")
+    env = dict(os.environ)
+    env_root = str(out)
+    if sys.platform == "win32":
+        env_root = env_root.replace("\\", "/")
+    env["SILO_TRANSLATIONS_ROOT"] = env_root
+    sync = root / "scripts" / "sync-translations"
+    if sys.platform == "win32":
+        shell = shutil.which("sh") or shutil.which("bash")
+        if shell is None:
+            raise RuntimeError("no sh found to run scripts/sync-translations")
+        command = [shell, str(sync).replace("\\", "/")]
+    else:
+        command = [str(sync)]
+    result = subprocess.run(
+        command,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        sys.stderr.write(result.stderr or "")
+        raise RuntimeError("scripts/sync-translations failed")
+
+
+def committed_generated_files(root):
+    """Committed catalog files, for the stale check (upstream: git ls-files)."""
+    try:
+        result = subprocess.run(
+            [
+                "git",
+                "ls-files",
+                "--",
+                "android-shared/src/*/res/values*/strings_catalog.xml",
+                "android-shared/silo-locales.properties",
+            ],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode == 0:
+            return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    except OSError:
+        pass
+    base = root / "android-shared" / "src"
+    found = []
+    if base.is_dir():
+        for path in sorted(base.glob("*/res/values*/strings_catalog.xml")):
+            found.append(path.relative_to(root).as_posix())
+    properties = root / "android-shared" / "silo-locales.properties"
+    if properties.is_file():
+        found.append("android-shared/silo-locales.properties")
+    return found
+
+
+def check_catalog(rel, fresh_path, committed_path, allowlist, failures):
+    fresh_raw = normalised_bytes(fresh_path)
+    committed_raw = normalised_bytes(committed_path)
+    try:
+        fresh_header, fresh_attrib, fresh_elements = parse_catalog(fresh_raw)
+        committed_header, committed_attrib, committed_elements = parse_catalog(
+            committed_raw
+        )
+    except (ET.ParseError, ValueError) as error:
+        failures.append(f"differs: {rel} (unparseable catalog: {error})")
+        return
+    if fresh_header != committed_header or fresh_attrib != committed_attrib:
+        failures.append(f"differs: {rel}")
+        return
+    fresh_names = [name for name, _ in fresh_elements]
+    committed_names = [name for name, _ in committed_elements]
+    if len(set(fresh_names)) != len(fresh_names) or len(set(committed_names)) != len(
+        committed_names
+    ):
+        failures.append(f"differs: {rel} (duplicate element names)")
+    if fresh_names != committed_names:
+        failures.append(f"differs: {rel} (element names or order differ)")
+        return
+    fresh_by_name = dict(fresh_elements)
+    for name, committed_value in committed_elements:
+        if name in allowlist:
+            continue
+        if fresh_by_name[name] != committed_value:
+            failures.append(f"unlisted branded string: {rel} {name}")
+
+
+def main():
+    root = repo_root()
+    config = root / ".silo-translations"
+    if not config.is_file():
+        print(
+            "check-translations-grainwave: no .silo-translations; "
+            "run scripts/sync-translations first",
+            file=sys.stderr,
+        )
+        return 1
+    version = ""
+    for line in config.read_text(encoding="utf-8").splitlines():
+        if line.startswith("version="):
+            version = line.split("=", 1)[1].strip()
+    if version.startswith("local-"):
+        print(
+            f"check-translations-grainwave: {version} is a local build; "
+            "only release pins are supported",
+            file=sys.stderr,
+        )
+        return 1
+
+    allowlist = read_allowlist(root / ALLOWLIST_REL)
+    failures = []
+
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "out"
+        out.mkdir()
+        try:
+            run_sync(root, out)
+        except (OSError, RuntimeError) as error:
+            print(f"check-translations-grainwave: {error}", file=sys.stderr)
+            return 1
+
+        fresh_list_path = out / ".silo-translations-files"
+        if not fresh_list_path.is_file():
+            print(
+                "check-translations-grainwave: fresh install wrote no "
+                ".silo-translations-files",
+                file=sys.stderr,
+            )
+            return 1
+        fresh_files = [
+            line.strip()
+            for line in fresh_list_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+
+        for rel in [".silo-translations", ".silo-translations-files", *fresh_files]:
+            fresh_path = out / rel
+            committed_path = root / rel
+            if not committed_path.is_file():
+                failures.append(f"missing: {rel}")
+            elif rel.endswith(CATALOG_SUFFIX):
+                check_catalog(rel, fresh_path, committed_path, allowlist, failures)
+            elif normalised_bytes(fresh_path) != normalised_bytes(committed_path):
+                failures.append(f"differs: {rel}")
+
+        freshly_generated = set(fresh_files)
+        for rel in committed_generated_files(root):
+            if rel not in freshly_generated:
+                failures.append(f"stale: {rel}")
+
+    for failure in failures:
+        print(failure)
+    if failures:
+        print(
+            "check-translations-grainwave: generated translation files "
+            f"don't match {version}; run scripts/sync-translations, then "
+            "re-apply branded strings or update "
+            "docs/fork/branded-catalog-strings.txt (owner sign-off needed)",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"check-translations-grainwave: {version} matches")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
