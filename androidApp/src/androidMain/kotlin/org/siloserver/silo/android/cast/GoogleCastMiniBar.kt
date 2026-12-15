@@ -85,13 +85,15 @@ fun GoogleCastMiniBar(
             }
             LeftToRight {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onSkipBack) {
-                        SeekIntervalIcon(
-                            forward = false,
-                            seconds = skipBackSeconds,
-                            contentDescription = pluralStringResource(CommonR.plurals.player_skip_back, skipBackSeconds, skipBackSeconds),
-                            modifier = Modifier.size(24.dp),
-                        )
+                    if (!castState.isLive) {
+                        IconButton(onClick = onSkipBack) {
+                            SeekIntervalIcon(
+                                forward = false,
+                                seconds = skipBackSeconds,
+                                contentDescription = pluralStringResource(CommonR.plurals.player_skip_back, skipBackSeconds, skipBackSeconds),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
                     }
                     IconButton(onClick = onPlayPause) {
                         Icon(
@@ -99,21 +101,25 @@ fun GoogleCastMiniBar(
                             contentDescription = stringResource(if (castState.isPlaying) CommonR.string.player_controls_pause else CommonR.string.common_play),
                         )
                     }
-                    IconButton(onClick = onSkipForward) {
-                        SeekIntervalIcon(
-                            forward = true,
-                            seconds = skipForwardSeconds,
-                            contentDescription = pluralStringResource(CommonR.plurals.player_skip_forward, skipForwardSeconds, skipForwardSeconds),
-                            modifier = Modifier.size(24.dp),
-                        )
+                    if (!castState.isLive) {
+                        IconButton(onClick = onSkipForward) {
+                            SeekIntervalIcon(
+                                forward = true,
+                                seconds = skipForwardSeconds,
+                                contentDescription = pluralStringResource(CommonR.plurals.player_skip_forward, skipForwardSeconds, skipForwardSeconds),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
                     }
                 }
             }
-            CastSubtitleMenuButton(
-                options = castState.subtitleOptions,
-                activeId = castState.activeSubtitleId,
-                onSelect = onSelectSubtitle,
-            )
+            if (!castState.isLive) {
+                CastSubtitleMenuButton(
+                    options = castState.subtitleOptions,
+                    activeId = castState.activeSubtitleId,
+                    onSelect = onSelectSubtitle,
+                )
+            }
             IconButton(onClick = onStop) {
                 Icon(
                     imageVector = Icons.Default.Close,

@@ -8,6 +8,7 @@ import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.kxml2.io.KXmlParser
@@ -275,6 +276,178 @@ class XmltvParserTest {
             (0 until XmltvParser.MAX_CATEGORIES_PER_PROGRAMME).map { "Cat$it" },
             programmes.single().category,
         )
+    }
+
+    @Test
+    fun `parseChannelsOnly matches parse channels while skipping interleaved and self-closing programmes`() = runTest {
+        val xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <TV>
+              <CHANNEL id="ch1"><DISPLAY-NAME>One</DISPLAY-NAME><display-name>One Alt</display-name></CHANNEL>
+              <PROGRAMME start="not-a-timestamp" stop="bad" channel="ch1">
+                <TITLE>Nested <B>HTML</B></TITLE>
+                <desc>Ignored description</desc>
+                <category>News</category>
+              </PROGRAMME>
+              <programme start="20261209120000 +0000" stop="20261209130000 +0000" channel="ch2"/>
+              <channel id="ch2"><display-name>Two</display-name></channel>
+              <programme start="20261209140000 +0000" stop="20261209150000 +0000" channel="ch2">
+                <title>Later</title>
+              </programme>
+              <channel id="ch3"/>
+            </TV>
+        """.trimIndent()
+
+        val (fullResult, _) = parse(xml)
+        val channelsOnlyResult = parser.parseChannelsOnly(
+            ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)),
+            gunzip = false,
+        )
+
+        assertEquals(fullResult.channels, channelsOnlyResult.channels)
+        assertEquals(mapOf("ch1" to "One", "ch2" to "Two", "ch3" to "ch3"), channelsOnlyResult.channels)
+        assertEquals(0, channelsOnlyResult.stats.emitted)
+        assertEquals(0, channelsOnlyResult.stats.skippedBadTimestamp)
+        assertFalse(channelsOnlyResult.stats.xxeRejected)
+        assertFalse(channelsOnlyResult.stats.truncated)
+    }
+
+    @Test
+    fun `parseChannelsOnly enforces channel cap and XXE guard`() = runTest {
+        val overCapXml = buildString {
+            append("<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv>")
+            for (index in 0 until XmltvParser.MAX_CHANNELS + 3) {
+                append("<channel id=\"ch$index\"><display-name>Channel $index</display-name></channel>")
+            }
+            append("<programme start=\"20261209120000 +0000\" stop=\"20261209130000 +0000\" channel=\"ch0\"><title>Show</title></programme></tv>")
+        }
+
+        val capped = parser.parseChannelsOnly(
+            ByteArrayInputStream(overCapXml.toByteArray(Charsets.UTF_8)),
+            gunzip = false,
+        )
+        assertEquals(XmltvParser.MAX_CHANNELS, capped.channels.size)
+        assertTrue(capped.stats.truncated)
+        assertEquals(0, capped.stats.emitted)
+        assertNull(capped.channels["ch${XmltvParser.MAX_CHANNELS}"])
+
+        val xxeXml = """
+            <?xml version="1.0"?>
+            <!DOCTYPE tv [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
+            <tv><channel id="bbc1"><display-name>BBC One</display-name></channel></tv>
+        """.trimIndent()
+        val rejected = parser.parseChannelsOnly(
+            ByteArrayInputStream(xxeXml.toByteArray(Charsets.UTF_8)),
+            gunzip = false,
+        )
+        assertTrue(rejected.stats.xxeRejected)
+        assertTrue(rejected.channels.isEmpty())
+    }
+
+    @Test
+    fun `parseXmltvInstantMs parses UTC offsets missing seconds leap years and boundaries`() {
+        assertEquals(
+            Instant.parse("2026-12-09T12:00:00Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("20261209120000 +0000"),
+        )
+        assertEquals(
+            Instant.parse("2026-12-09T12:00:00Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("20261209120000 +00:00"),
+        )
+        assertEquals(
+            Instant.parse("2026-12-09T12:00:00Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("20261209120000 Z"),
+        )
+        assertEquals(
+            Instant.parse("2026-12-09T12:00:00Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("20261209120000 z"),
+        )
+        assertEquals(
+            Instant.parse("2026-12-09T12:00:00Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("20261209120000"),
+        )
+        assertEquals(
+            Instant.parse("2026-12-09T06:30:00Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("20261209120000 +0530"),
+        )
+        assertEquals(
+            Instant.parse("2026-12-09T17:00:00Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("20261209120000 -0500"),
+        )
+        assertEquals(
+            Instant.parse("2026-12-09T10:00:00Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("20261209120000 +02:00"),
+        )
+        assertEquals(
+            Instant.parse("2026-12-09T15:30:00Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("20261209120000 -03:30"),
+        )
+        // Missing seconds (yyyyMMddHHmm)
+        assertEquals(
+            Instant.parse("2026-12-09T12:34:00Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("202612091234 +0000"),
+        )
+        assertEquals(
+            Instant.parse("2026-12-09T12:34:00Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("202612091234"),
+        )
+        // Leap-year Feb 29
+        assertEquals(
+            Instant.parse("2024-02-29T23:59:59Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("20240229235959 +0000"),
+        )
+        assertEquals(
+            Instant.parse("2000-02-29T00:00:00Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("20000229000000 Z"),
+        )
+        // Year boundaries across offsets
+        assertEquals(
+            Instant.parse("2026-01-01T00:59:59Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("20251231235959 -0100"),
+        )
+        assertEquals(
+            Instant.parse("2025-12-31T23:00:00Z").toEpochMilli(),
+            parser.parseXmltvInstantMs("20260101000000 +0100"),
+        )
+    }
+
+    @Test
+    fun `parseXmltvInstantMs rejects invalid dates and offsets and ISO-8601 fallback works`() = runTest {
+        assertNull(parser.parseXmltvInstantMs(""))
+        assertNull(parser.parseXmltvInstantMs("20261301120000 +0000")) // month 13
+        assertNull(parser.parseXmltvInstantMs("20260001120000 +0000")) // month 00
+        assertNull(parser.parseXmltvInstantMs("20260132120000 +0000")) // day 32
+        assertNull(parser.parseXmltvInstantMs("20260100120000 +0000")) // day 00
+        assertNull(parser.parseXmltvInstantMs("20250229120000 +0000")) // non-leap Feb 29
+        assertNull(parser.parseXmltvInstantMs("19000229120000 +0000")) // non-leap century Feb 29
+        assertNull(parser.parseXmltvInstantMs("20260230120000 +0000")) // Feb 30
+        assertNull(parser.parseXmltvInstantMs("20260431120000 +0000")) // Apr 31
+        assertNull(parser.parseXmltvInstantMs("20261209240000 +0000")) // hour 24
+        assertNull(parser.parseXmltvInstantMs("20261209126000 +0000")) // minute 60
+        assertNull(parser.parseXmltvInstantMs("20261209120000 +2500")) // offset hour 25
+        assertNull(parser.parseXmltvInstantMs("20261209120000 +0060")) // offset min 60
+        assertNull(parser.parseXmltvInstantMs("20261209120000 +abcd")) // non-digit offset
+        assertNull(parser.parseXmltvInstantMs("20261209120000 UTC")) // unsupported zone name
+        assertNull(parser.parseXmltvInstantMs("2026-12-09T12:00:00Z")) // ISO is handled by fallback
+
+        // ISO-8601 fallback through parseProgrammeInstantMs and full XML parse
+        assertEquals(
+            Instant.parse("2026-12-09T12:00:00Z").toEpochMilli(),
+            parser.parseProgrammeInstantMs("2026-12-09T12:00:00Z"),
+        )
+        val isoXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <tv>
+              <channel id="bbc1"><display-name>BBC One</display-name></channel>
+              <programme start="2026-12-09T12:00:00+00:00" stop="2026-12-09T13:00:00Z" channel="bbc1">
+                <title>ISO Show</title>
+              </programme>
+            </tv>
+        """.trimIndent()
+        val (result, programmes) = parse(isoXml)
+        assertEquals(1, result.stats.emitted)
+        assertEquals(Instant.parse("2026-12-09T12:00:00Z").toEpochMilli(), programmes.single().startUtcMs)
+        assertEquals(Instant.parse("2026-12-09T13:00:00Z").toEpochMilli(), programmes.single().endUtcMs)
     }
 
     private suspend fun parse(xml: String): Pair<XmltvParseResult, List<ParsedProgramme>> {

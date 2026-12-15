@@ -25,7 +25,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * `(sourceId, channelExternalId, startUtcMs)` index from both programme tables: it is a prefix
  * of each table's primary key, so the PK autoindex (`sqlite_autoindex_*`) already serves the
  * `(sourceId, channelExternalId, startUtcMs range)` lookups (e.g. `ProgrammeDao.getProgrammesInWindow`)
- * and the index only added maintenance cost to every staging insert and programme swap.
+ * and the index only added maintenance cost to every staging insert and programme swap. Version 5
+ * drops the remaining `(sourceId, endUtcMs, startUtcMs)` secondary index from
+ * `livetv_programmes_staging` only (keeping it on `livetv_programmes`): staging is only bulk-
+ * inserted, scanned by its `sourceId` primary-key prefix during the swap, and cleared, so
+ * maintaining a secondary B-tree index on staging wasted flash I/O on every refresh.
  */
 @Database(
     entities = [
@@ -39,7 +43,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LiveProgrammeStagingEntity::class,
         LiveLocalIdEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class LiveTvDatabase : RoomDatabase() {
@@ -197,12 +201,29 @@ abstract class LiveTvDatabase : RoomDatabase() {
                 }
             }
 
+        /**
+         * v4→v5: drops the `(sourceId, endUtcMs, startUtcMs)` secondary index from
+         * `livetv_programmes_staging` (exact Room-generated name from schema v4). Staging is only
+         * written in bulk during import, scanned by primary-key prefix (`WHERE sourceId = ?`) during
+         * swap, and immediately cleared, so the secondary index added ~600k wasted B-tree writes per
+         * 300k-programme refresh. The live `livetv_programmes` table keeps its
+         * `(sourceId, endUtcMs, startUtcMs)` index.
+         */
+        val MIGRATION_4_5 =
+            object : Migration(4, 5) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "DROP INDEX IF EXISTS `index_livetv_programmes_staging_sourceId_endUtcMs_startUtcMs`",
+                    )
+                }
+            }
+
         /** Builds the on-device database; the caller owns the instance and closes it. */
         fun build(context: Context): LiveTvDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 LiveTvDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
     }
 }

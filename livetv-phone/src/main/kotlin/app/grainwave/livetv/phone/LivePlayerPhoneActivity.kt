@@ -70,6 +70,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private val lastChannels: LastChannelTracker by inject()
     private val zapScheduler: ZapScheduler by inject()
     private val recordingsSource: RecordingsSource by inject()
+    private val liveCastUi: LiveCastUi? by lazy { getKoin().getOrNull<LiveCastUi>() }
 
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val composeScope = CoroutineScope(SupervisorJob() + AndroidUiDispatcher.Main)
@@ -160,6 +161,8 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                         },
                         onEnterPip = { enterLivePipMode(this@LivePlayerPhoneActivity) },
                         onClose = ::releaseAndFinish,
+                        liveCastUi = liveCastUi,
+                        castHandoff = castHandoff,
                     )
                     }
                 }
@@ -359,6 +362,25 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         }
     }
 
+    // Casting replaces the local stream. The local stream is closed before the cast stream is
+    // requested, so one viewer never holds two slots; a failed cast tunes the channel again.
+    private val castHandoff = LiveCastHandoff(
+        beforeStream = {
+            handoffChannel = controller.state.value.liveChannel()
+            // Keeps the picker's channel while the player is idle, or the picker would close and cancel the cast.
+            previewChannel = handoffChannel
+            navigator.cancel()
+            controller.stop()
+            delay(CAST_HANDOFF_SETTLE_MS)
+        },
+        onStarted = { releaseAndFinish() },
+        onFailed = {
+            previewChannel = null
+            handoffChannel?.let { tuneChannel(it) }
+        },
+    )
+    private var handoffChannel: LiveChannel? = null
+
     private fun activeChannelId(): String? = controller.state.value.liveChannel()?.id?.toString()
 
     private fun releaseAndFinish() {
@@ -378,6 +400,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         const val EXTRA_CHANNEL_NAME: String = "app.grainwave.livetv.phone.EXTRA_CHANNEL_NAME"
         const val EXTRA_GROUP_ID: String = "app.grainwave.livetv.phone.EXTRA_GROUP_ID"
         private const val NO_CHANNEL_ID: Int = -1
+        private const val CAST_HANDOFF_SETTLE_MS: Long = 400L
 
         const val EXTRA_RECORDING_TITLE: String = "app.grainwave.livetv.phone.EXTRA_RECORDING_TITLE"
         const val EXTRA_RECORDING_URL: String = "app.grainwave.livetv.phone.EXTRA_RECORDING_URL"

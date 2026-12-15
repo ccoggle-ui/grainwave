@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -105,13 +106,19 @@ internal fun PhoneLivePlayerScreen(
     onRetry: () -> Unit,
     onEnterPip: () -> Unit,
     onClose: () -> Unit,
+    liveCastUi: LiveCastUi? = null,
+    castHandoff: LiveCastHandoff? = null,
     modifier: Modifier = Modifier,
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
     var miniSheetVisible by remember { mutableStateOf(false) }
+    var castPickerVisible by remember { mutableStateOf(false) }
     var interactionTick by remember { mutableIntStateOf(0) }
 
     val activeChannel = previewChannel ?: state.activeChannel()
+    val canCastChannel = liveCastUi?.isAvailable == true &&
+        activeChannel != null &&
+        activeChannel.id >= 0
     val channelEntity = activeChannel?.let { ch ->
         channels.firstOrNull { it.channelId == ch.id.toString() }
     }
@@ -122,11 +129,18 @@ internal fun PhoneLivePlayerScreen(
         if (inPipMode) {
             controlsVisible = false
             miniSheetVisible = false
+            castPickerVisible = false
         }
     }
 
-    LaunchedEffect(controlsVisible, interactionTick, miniSheetVisible, inPipMode) {
-        if (controlsVisible && !miniSheetVisible && !inPipMode) {
+    LaunchedEffect(canCastChannel) {
+        if (!canCastChannel) {
+            castPickerVisible = false
+        }
+    }
+
+    LaunchedEffect(controlsVisible, interactionTick, miniSheetVisible, castPickerVisible, inPipMode) {
+        if (controlsVisible && !miniSheetVisible && !castPickerVisible && !inPipMode) {
             delay(CONTROLS_AUTO_HIDE_MS)
             controlsVisible = false
         }
@@ -203,6 +217,7 @@ internal fun PhoneLivePlayerScreen(
                 channelEntity = channelEntity,
                 nowNext = nowNext,
                 nowUtcMs = nowUtcMs,
+                canCast = canCastChannel,
                 pipSupported = pipSupported,
                 onZapUp = {
                     onZap(ZapDirection.UP)
@@ -214,6 +229,10 @@ internal fun PhoneLivePlayerScreen(
                 },
                 onOpenChannels = {
                     miniSheetVisible = true
+                    interactionTick++
+                },
+                onOpenCast = {
+                    castPickerVisible = true
                     interactionTick++
                 },
                 onEnterPip = onEnterPip,
@@ -244,6 +263,17 @@ internal fun PhoneLivePlayerScreen(
                 },
             )
         }
+
+        if (!inPipMode && castPickerVisible && canCastChannel && liveCastUi != null && activeChannel != null) {
+            liveCastUi.TargetPicker(
+                channel = activeChannel,
+                handoff = castHandoff,
+                onDismiss = {
+                    castPickerVisible = false
+                    interactionTick++
+                },
+            )
+        }
     }
 }
 
@@ -253,10 +283,12 @@ private fun PlayerControlsOverlay(
     channelEntity: LiveChannelEntity?,
     nowNext: NowNext,
     nowUtcMs: Long,
+    canCast: Boolean,
     pipSupported: Boolean,
     onZapUp: () -> Unit,
     onZapDown: () -> Unit,
     onOpenChannels: () -> Unit,
+    onOpenCast: () -> Unit,
     onEnterPip: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -321,6 +353,19 @@ private fun PlayerControlsOverlay(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (canCast) {
+                LiveTvPlayerDisc(
+                    contentDescription = stringResource(R.string.livetv_phone_player_cast),
+                    onClick = onOpenCast,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Cast,
+                        contentDescription = null,
+                        tint = LiveTvPhoneColors.Paper,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
             if (pipSupported) {
                 LiveTvPlayerDisc(
                     contentDescription = stringResource(R.string.livetv_phone_player_pip),

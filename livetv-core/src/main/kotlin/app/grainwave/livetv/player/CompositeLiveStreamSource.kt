@@ -182,6 +182,11 @@ class CompositeLiveStreamSource(
     private val dataSourceFactoryBuilder: (SourceConfig, Map<String, String>) -> HttpDataSource.Factory =
         { config, credentials -> SourceDataSourceFactory.factoryFor(config, credentials) },
 ) : LiveStreamSource {
+    override suspend fun issueVariant(
+        channelId: Int,
+        variant: String,
+    ): LiveStreamIssue = if (channelId >= 0) gateway.issueVariant(channelId, variant) else issue(channelId)
+
     override suspend fun issue(channelId: Int): LiveStreamIssue {
         if (channelId >= 0) return gateway.issue(channelId)
         var attempt = 1

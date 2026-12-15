@@ -11,6 +11,49 @@ internal object TvSiloCastReceiverPolicy {
     /** Most controllers one TV keeps connected. */
     const val MAX_CONTROLLERS = 8
 
+    const val DEFAULT_LAUNCH_PENDING_MESSAGE = "The TV is still starting the last title. Try again in a moment."
+
+    /** Wire error returned when a VOD `launch` or Live TV `live_launch` is refused. */
+    data class LaunchAdmissionError(val code: String, val message: String)
+
+    /**
+     * Pre-slot admission checks shared by `launch` and `live_launch`:
+     * Watch Party refusal, settled identity, and server match. Authorization
+     * runs before this so unauthorized controllers never settle an identity.
+     */
+    fun launchPreAdmissionError(
+        activePlayerLaunchRefusal: String?,
+        inWatchParty: Boolean,
+        hasSettledIdentity: Boolean,
+        serversMatch: Boolean,
+    ): LaunchAdmissionError? = when {
+        activePlayerLaunchRefusal != null ->
+            LaunchAdmissionError(code = "watch_party_active", message = activePlayerLaunchRefusal)
+        inWatchParty ->
+            LaunchAdmissionError(code = "watch_party_active", message = "Leave the Watch Party on the TV first.")
+        !hasSettledIdentity ->
+            LaunchAdmissionError(code = "handoff_required", message = "Prepare the phone profile before playing.")
+        !serversMatch ->
+            LaunchAdmissionError(code = "server_mismatch", message = "This TV is connected to a different Silo server.")
+        else -> null
+    }
+
+    /**
+     * Single-flight slot checks evaluated under the receiver monitor for both
+     * `launch` and `live_launch`.
+     */
+    fun launchSlotError(
+        hasPendingLaunch: Boolean,
+        admittedIdentityCurrent: Boolean,
+        launchPendingMessage: String = DEFAULT_LAUNCH_PENDING_MESSAGE,
+    ): LaunchAdmissionError? = when {
+        hasPendingLaunch ->
+            LaunchAdmissionError(code = "launch_pending", message = launchPendingMessage)
+        !admittedIdentityCurrent ->
+            LaunchAdmissionError(code = "handoff_required", message = "Prepare the phone profile before playing.")
+        else -> null
+    }
+
     /** What the admission rules need to know about a connected controller. */
     data class ControllerSummary(
         val id: String,

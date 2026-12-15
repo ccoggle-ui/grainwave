@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -25,6 +27,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import app.grainwave.livetv.player.LiveChannel
+import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
 import app.grainwave.livetv.player.RecordingPlayTarget
@@ -380,6 +383,8 @@ internal fun LiveTvPlayerHost(
     onAddToMultiView: ((LiveChannel) -> Unit)? = null,
     /** The recording on the player, or null for live. A recording takes every key, so the channel keys stay off it. */
     recording: RecordingPlayback? = null,
+    castRegistrar: LiveTvCastPlayerRegistrar? = null,
+    castLaunchId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val session = playback.session
@@ -387,6 +392,67 @@ internal fun LiveTvPlayerHost(
     val digits by playback.digits.collectAsState()
     var miniGuideOpen by remember { mutableStateOf(false) }
     val hostFocus = remember { FocusRequester() }
+    val latestGuide by rememberUpdatedState(guide)
+    val latestOnBack by rememberUpdatedState(onBack)
+
+    if (castRegistrar != null && recording == null) {
+        val launchId = castLaunchId
+        DisposableEffect(castRegistrar, playback, launchId) {
+            val handle = object : LiveTvCastPlayerHandle {
+                override val castLaunchId: String? = launchId
+
+                override fun play() {
+                    val failedChannel = (playback.controller.state.value as? LiveState.Error)?.channel
+                    if (failedChannel != null) {
+                        playback.enter(failedChannel)
+                    } else {
+                        playback.controller.player?.play()
+                    }
+                }
+
+                override fun pause() {
+                    playback.controller.player?.pause()
+                }
+
+                override fun playPause() {
+                    val mediaPlayer = playback.controller.player ?: return
+                    if (mediaPlayer.isPlaying || mediaPlayer.playWhenReady) {
+                        mediaPlayer.pause()
+                    } else {
+                        mediaPlayer.play()
+                    }
+                }
+
+                override fun stop() {
+                    latestOnBack()
+                }
+
+                override fun zapNext() {
+                    playback.zap(ZapDirection.UP)
+                }
+
+                override fun currentVolume(): Double? =
+                    playback.controller.player?.volume?.toDouble()
+
+                override fun setVolume(volume: Double) {
+                    playback.controller.player?.volume = volume.toFloat().coerceIn(0f, 1f)
+                }
+
+                override fun snapshot(): LiveTvCastStateSnapshot =
+                    liveCastStateSnapshot(
+                        state = playback.controller.state.value,
+                        mediaPlayer = playback.controller.player,
+                        guide = latestGuide,
+                    )
+
+                override fun onStaleCastLaunch() {
+                    latestOnBack()
+                }
+            }
+            val registration = castRegistrar.register(handle)
+            onDispose { registration.close() }
+        }
+    }
     // The mini-guide's "Add to multi-view" row exists only when the device can show two tiles (the caller decides).
     // The action is built by a local function so its lambda is not created inside a conditional expression: a
     // lambda built there sits behind that condition in the compiler's memoization slots, and the callback turns
@@ -516,4 +582,65 @@ internal fun LiveTvPlayerHost(
             )
         }
     }
+}
+
+internal fun liveCastStateSnapshot(
+    state: LiveState,
+    mediaPlayer: Player?,
+    guide: GuideUiState,
+): LiveTvCastStateSnapshot {
+    val channel = liveStateChannel(state)
+    val channelName = channel?.let { ch ->
+        ch.name.ifBlank { guide.findChannel(ch.id.toString())?.name.orEmpty() }
+    }.orEmpty()
+    return when (state) {
+        LiveState.Idle -> LiveTvCastStateSnapshot(
+            channelId = null,
+            channelName = "",
+            isPlaying = false,
+            isLoading = false,
+            isBuffering = false,
+            error = null,
+        )
+        is LiveState.Tuning -> LiveTvCastStateSnapshot(
+            channelId = state.channel.id,
+            channelName = channelName,
+            isPlaying = false,
+            isLoading = true,
+            isBuffering = false,
+            error = null,
+        )
+        is LiveState.Playing -> LiveTvCastStateSnapshot(
+            channelId = state.channel.id,
+            channelName = channelName,
+            isPlaying = mediaPlayer?.isPlaying ?: true,
+            isLoading = false,
+            isBuffering = mediaPlayer?.playbackState == Player.STATE_BUFFERING,
+            error = null,
+        )
+        is LiveState.Retrying -> LiveTvCastStateSnapshot(
+            channelId = state.channel.id,
+            channelName = channelName,
+            isPlaying = false,
+            isLoading = false,
+            isBuffering = true,
+            error = null,
+        )
+        is LiveState.Error -> LiveTvCastStateSnapshot(
+            channelId = state.channel?.id,
+            channelName = channelName,
+            isPlaying = false,
+            isLoading = false,
+            isBuffering = false,
+            error = liveCastErrorMessage(state.kind),
+        )
+    }
+}
+
+private fun liveCastErrorMessage(kind: LiveErrorKind): String = when (kind) {
+    is LiveErrorKind.StreamLimit -> "All Live TV streams are currently in use."
+    LiveErrorKind.StreamUnauthorized -> "Live TV stream authorization failed."
+    LiveErrorKind.UpstreamUnavailable -> "This Live TV channel is unavailable."
+    LiveErrorKind.NotEnabled -> "Live TV is not enabled for this profile."
+    is LiveErrorKind.Unexpected -> "Live TV playback failed."
 }

@@ -78,7 +78,10 @@
     <string name="livetv_tv_source_groups_manual_label">Group names (comma-separated)</string>
     <string name="livetv_tv_source_groups_manual_hint">News, Sports, Movies</string>
     <string name="livetv_tv_source_groups_adult_badge">Adult</string>
-    <string name="livetv_tv_source_groups_selected_count">%1$d of %2$d groups selected</string>
+    <plurals name="livetv_tv_source_groups_selected_count">
+        <item quantity="one">%1$d of %2$d group selected</item>
+        <item quantity="other">%1$d of %2$d groups selected</item>
+    </plurals>
     <string name="livetv_tv_source_groups_error_none">Select at least one group to continue.</string>
     <string name="livetv_tv_source_groups_error_over_cap">Too many channels selected. Deselect some groups to stay under the limit.</string>
 

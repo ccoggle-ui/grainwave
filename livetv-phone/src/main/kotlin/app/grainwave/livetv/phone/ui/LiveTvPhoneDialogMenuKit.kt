@@ -648,7 +648,7 @@ internal fun LiveTvControlPill(
             .height(LiveTvPhoneDimens.ControlPillHeight),
     ) {
         if (icon != null) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(14.dp))
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
         }
         Text(

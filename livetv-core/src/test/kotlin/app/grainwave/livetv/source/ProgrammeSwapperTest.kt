@@ -255,6 +255,12 @@ class ProgrammeSwapperTest {
             programmes.removeAll { it.endUtcMs < cutoffMs }
         }
 
+        override suspend fun distinctSourceIds(): List<String> = programmes.map { it.sourceId }.distinct()
+
+        override suspend fun deleteEndedBeforeForSource(sourceId: String, cutoffMs: Long) {
+            programmes.removeAll { it.sourceId == sourceId && it.endUtcMs < cutoffMs }
+        }
+
         override suspend fun clearStaging(sourceId: String) {
             staging.removeAll { it.sourceId == sourceId }
         }

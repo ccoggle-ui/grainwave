@@ -156,6 +156,7 @@ object M3uParser {
         var pending: PendingEntry? = null
         var completed: CompletedEntry? = null
         var fallbackGroup: String? = null
+        val sha256 = MessageDigest.getInstance("SHA-256")
 
         // Emission is deferred by one entry so an #EXTVLCOPT line placed after
         // the URL line still attaches to that entry (the usual placement,
@@ -169,7 +170,7 @@ object M3uParser {
             }
             completed = null
             val channel = ParsedChannel(
-                externalId = externalId(emitted, done.entry.name, done.entry.tvgId),
+                externalId = externalId(sha256, emitted, done.entry.name, done.entry.tvgId),
                 name = done.entry.name,
                 tvgId = done.entry.tvgId,
                 groupTitle = done.entry.groupTitle,
@@ -324,16 +325,24 @@ object M3uParser {
         headers[mapped] = value
     }
 
-    private fun externalId(orderIndex: Int, name: String, tvgId: String?): String {
+    private fun externalId(
+        sha256: MessageDigest,
+        orderIndex: Int,
+        name: String,
+        tvgId: String?,
+    ): String {
         val normalizedName = name.trim().lowercase(Locale.ROOT).replace(WHITESPACE_RUN, " ")
         val payload = "$orderIndex\n$normalizedName\n${tvgId.orEmpty()}"
-        val digest = MessageDigest.getInstance("SHA-256").digest(payload.toByteArray(Charsets.UTF_8))
-        val hex = StringBuilder(digest.size * 2)
-        for (byte in digest) {
-            val unsigned = byte.toInt() and 0xff
-            hex.append(HEX_DIGITS[unsigned ushr 4])
-            hex.append(HEX_DIGITS[unsigned and 0x0f])
+        val digest = sha256.digest(payload.toByteArray(Charsets.UTF_8))
+        val hex = CharArray(EXTERNAL_ID_HEX_LENGTH)
+        for (index in 0 until EXTERNAL_ID_BYTES) {
+            val unsigned = digest[index].toInt() and 0xff
+            hex[index * 2] = HEX_DIGITS[unsigned ushr 4]
+            hex[index * 2 + 1] = HEX_DIGITS[unsigned and 0x0f]
         }
-        return hex.substring(0, 32)
+        return String(hex)
     }
+
+    private const val EXTERNAL_ID_BYTES = 16
+    private const val EXTERNAL_ID_HEX_LENGTH = 32
 }

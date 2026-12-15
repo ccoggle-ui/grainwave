@@ -8,6 +8,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.Tv
@@ -53,10 +56,13 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.tv.material3.Text
+import app.grainwave.livetv.transfer.ConfigTransferRepository
+import app.grainwave.livetv.tv.transfer.TvImportSetupCodeDialog
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.siloserver.silo.common.R as CommonR
+import org.siloserver.silo.tv.R as TvR
 import org.siloserver.silo.common.discovery.DiscoveredServer
 import org.siloserver.silo.common.i18n.stringResourceWithNames
 import org.siloserver.silo.common.discovery.LanServerDiscovery
@@ -129,6 +135,7 @@ fun TvServerSetupScreen(
     val pairingStatus = finishedStatus ?: liveStatus
     val isActivePairing = pairingStatus.isActivePairing
     var enteringAddress by rememberSaveable { mutableStateOf(false) }
+    var showImportCodeDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { MarqueeScene.showGeneric() }
 
@@ -210,6 +217,21 @@ fun TvServerSetupScreen(
         )
     }
 
+    if (showImportCodeDialog) {
+        TvImportSetupCodeDialog(
+            repository = koinInject<ConfigTransferRepository>(),
+            onApplied = { summary ->
+                showImportCodeDialog = false
+                summary.appliedServerUrl?.let { url ->
+                    enteringAddress = true
+                    viewModel.applyImportedServerUrl(url)
+                }
+            },
+            onDismiss = { showImportCodeDialog = false },
+            persistServerInRegistry = false,
+        )
+    }
+
     Box(Modifier.fillMaxSize().imePadding()) {
         AnimatedContent(
             targetState = when {
@@ -237,6 +259,7 @@ fun TvServerSetupScreen(
                     // A found server may be connecting; leaving now would let
                     // its result land behind manual entry.
                     onEnterAddress = { if (!state.isLoading) enteringAddress = true },
+                    onEnterSetupCode = { if (!state.isLoading) showImportCodeDialog = true },
                 )
                 SetupPage.Address -> AddressEntry(
                     state = state,
@@ -286,12 +309,14 @@ internal fun ClaimInitialFocus(requester: FocusRequester, isFocused: () -> Boole
     }
 }
 
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun PhoneFirst(
     state: TvServerSetupUiState,
     found: List<DiscoveredServer>,
     onPickFound: (DiscoveredServer) -> Unit,
     onEnterAddress: () -> Unit,
+    onEnterSetupCode: () -> Unit,
 ) {
     val enterAddressFocus = remember { FocusRequester() }
     var enterAddressFocused by remember { mutableStateOf(false) }
@@ -319,8 +344,12 @@ private fun PhoneFirst(
             // Servers found on this network connect with one press, above the
             // way to type an address.
             FoundServerRows(found, state, onPickFound, Modifier.padding(top = 9.dp))
-            state.discoveryError?.let { TvMarqueeErrorText(it.text(), Modifier.width(380.dp).padding(top = 8.dp)) }
-            Row(Modifier.fillMaxWidth().padding(top = 9.dp)) {
+            (state.discoveryError ?: state.error)?.let { TvMarqueeErrorText(it.text(), Modifier.width(380.dp).padding(top = 8.dp)) }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
+                horizontalArrangement = Arrangement.spacedBy(11.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 TvMarqueeButton(
                     text = stringResource(CommonR.string.setup_phone_enterAddress),
                     onClick = onEnterAddress,
@@ -328,6 +357,12 @@ private fun PhoneFirst(
                     icon = Icons.Outlined.Language,
                     focusRequester = enterAddressFocus,
                     modifier = Modifier.onFocusChanged { enterAddressFocused = it.isFocused },
+                )
+                TvMarqueeButton(
+                    text = stringResource(TvR.string.tv_setup_enter_setup_code),
+                    onClick = onEnterSetupCode,
+                    kind = TvMarqueeButtonKind.Glass,
+                    icon = Icons.Outlined.QrCode2,
                 )
             }
         },

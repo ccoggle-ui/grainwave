@@ -66,13 +66,15 @@ data class LiveProgrammeEntity(
     val iconUrl: String? = null,
 )
 
-/** Staging twin of [LiveProgrammeEntity] — identical columns (same order) so the swap can `SELECT *`. */
+/**
+ * Staging twin of [LiveProgrammeEntity] — identical columns (same order) so the swap can `SELECT *`.
+ * Has no secondary indices (the `(sourceId, endUtcMs, startUtcMs)` index was dropped in schema v5):
+ * staging is only bulk-inserted, scanned by primary-key prefix `WHERE sourceId = ?` during swap,
+ * and immediately cleared.
+ */
 @Entity(
     tableName = "livetv_programmes_staging",
     primaryKeys = ["sourceId", "channelExternalId", "startUtcMs", "title"],
-    indices = [
-        Index(value = ["sourceId", "endUtcMs", "startUtcMs"]),
-    ],
 )
 data class LiveProgrammeStagingEntity(
     val sourceId: String,

@@ -150,6 +150,8 @@ data class SearchResponse(
 data class StreamIssuanceDto(
     val url: String,
     val expiresAt: String,
+    /** The version of the channel the URL carries: `source`, or a transcoded variant such as `p720_60`. */
+    val variant: String = "source",
 )
 
 /** Request body for `PUT /livetv/api/v1/me/favorites` and `PUT /livetv/api/v1/me/channel-order`. */

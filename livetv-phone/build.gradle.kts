@@ -77,6 +77,9 @@ dependencies {
     // ImageLoader, so only the composables are needed here.
     implementation(libs.coil.compose)
 
+    // Crisp QR code rendering for exported Device Setup Transfer codes.
+    implementation(libs.zxing.core)
+
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     testImplementation(libs.junit4)

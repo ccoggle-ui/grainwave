@@ -2,6 +2,7 @@
 // SIZE_OK — single pull-parser state machine; task restricts this parser to this one file.
 package app.grainwave.livetv.source
 
+import app.grainwave.livetv.guide.epochDaysFromCivil
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import java.io.BufferedInputStream
 import java.io.InputStream
@@ -55,9 +56,9 @@ data class XmltvParseResult(
  * 2048. Programmes with a blank channel count as malformed; programmes whose start or
  * stop timestamp cannot be parsed count as `skippedBadTimestamp`.
  *
- * Timestamps are XMLTV format (`20261209120000 +0000`, seconds optional, zone optional).
- * [parseGuideInstantMs] does not understand that format, so the value is converted to
- * ISO-8601 and delegated to it; values already in ISO form fall back to it directly.
+ * Timestamps are parsed directly from XMLTV format (`yyyyMMddHHmm[ss]` with optional
+ * `+HHMM`/`-HHMM`/`+HH:MM`/`-HH:MM`/`Z` zone; absent zone means UTC); ISO-8601 values fall
+ * back to [parseGuideInstantMs].
  *
  * The caller owns [InputStream] and is responsible for closing it. A malformed document
  * stops the parse at the offending token (already-emitted programmes stand) and is
@@ -81,6 +82,23 @@ class XmltvParser(
     suspend fun parse(
         input: InputStream,
         gunzip: Boolean,
+        onProgramme: suspend (ParsedProgramme) -> Unit,
+    ): XmltvParseResult = parseInternal(input, gunzip, skipProgrammes = false, onProgramme = onProgramme)
+
+    /**
+     * Parses only `<channel>` entries and skips `<programme>` element subtrees immediately
+     * without parsing timestamps, capturing programme text, or constructing [ParsedProgramme]
+     * values. Respects the same XXE pre-scan, byte cap, and [MAX_CHANNELS] cap as [parse].
+     */
+    suspend fun parseChannelsOnly(
+        input: InputStream,
+        gunzip: Boolean,
+    ): XmltvParseResult = parseInternal(input, gunzip, skipProgrammes = true) { }
+
+    private suspend fun parseInternal(
+        input: InputStream,
+        gunzip: Boolean,
+        skipProgrammes: Boolean,
         onProgramme: suspend (ParsedProgramme) -> Unit,
     ): XmltvParseResult {
         val decompressed: InputStream = if (gunzip) GZIPInputStream(input) else input
@@ -122,6 +140,7 @@ class XmltvParser(
         val categories = mutableListOf<String>()
         var iconUrl: String? = null
 
+        var skipProgrammeDepth = 0
         var textElement: String? = null
         var textDepth = 0
         val textBuffer = StringBuilder()
@@ -133,24 +152,36 @@ class XmltvParser(
                     truncated = true
                     break
                 }
+                if (skipProgrammeDepth > 0) {
+                    when (event) {
+                        XmlPullParser.START_TAG -> skipProgrammeDepth++
+                        XmlPullParser.END_TAG -> skipProgrammeDepth--
+                    }
+                    event = parser.next()
+                    continue
+                }
                 when (event) {
                     XmlPullParser.START_TAG -> {
-                        val name = parser.name?.lowercase(Locale.ROOT).orEmpty()
                         if (textElement != null) {
                             textDepth++
                         } else {
-                            when (name) {
-                                "channel" -> {
+                            val name = parser.name
+                            when {
+                                name == null -> Unit
+                                skipProgrammes && name.equals(TAG_PROGRAMME, ignoreCase = true) -> {
+                                    skipProgrammeDepth = 1
+                                }
+                                name.equals(TAG_CHANNEL, ignoreCase = true) -> {
                                     inChannel = true
                                     channelId = parser.getAttributeValue(null, "id")
                                         ?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_TITLE_CHARS)
                                     displayName = null
                                 }
-                                "display-name" -> if (inChannel) {
-                                    textElement = name
+                                inChannel && name.equals(TAG_DISPLAY_NAME, ignoreCase = true) -> {
+                                    textElement = TAG_DISPLAY_NAME
                                     textBuffer.setLength(0)
                                 }
-                                "programme" -> {
+                                !skipProgrammes && name.equals(TAG_PROGRAMME, ignoreCase = true) -> {
                                     inProgramme = true
                                     programmeChannel = parser.getAttributeValue(null, "channel")
                                         ?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_TITLE_CHARS)
@@ -162,63 +193,77 @@ class XmltvParser(
                                     categories.clear()
                                     iconUrl = null
                                 }
-                                "title", "sub-title", "desc", "category" -> if (inProgramme) {
-                                    textElement = name
+                                inProgramme && name.equals(TAG_TITLE, ignoreCase = true) -> {
+                                    textElement = TAG_TITLE
                                     textBuffer.setLength(0)
                                 }
-                                "icon" -> if (inProgramme && iconUrl == null) {
+                                inProgramme && name.equals(TAG_SUB_TITLE, ignoreCase = true) -> {
+                                    textElement = TAG_SUB_TITLE
+                                    textBuffer.setLength(0)
+                                }
+                                inProgramme && name.equals(TAG_DESC, ignoreCase = true) -> {
+                                    textElement = TAG_DESC
+                                    textBuffer.setLength(0)
+                                }
+                                inProgramme && name.equals(TAG_CATEGORY, ignoreCase = true) -> {
+                                    textElement = TAG_CATEGORY
+                                    textBuffer.setLength(0)
+                                }
+                                inProgramme && iconUrl == null && name.equals(TAG_ICON, ignoreCase = true) -> {
                                     iconUrl = parser.getAttributeValue(null, "src")
                                         ?.trim()?.takeIf { it.isNotEmpty() }
                                 }
-                                else -> Unit
                             }
                         }
                     }
                     XmlPullParser.TEXT, XmlPullParser.CDSECT -> {
                         val element = textElement
                         if (element != null) {
-                            val chunk = parser.text.orEmpty()
-                            val limit = if (element == "desc") MAX_DESC_CHARS else MAX_TITLE_CHARS
-                            if (textBuffer.length < limit && chunk.isNotEmpty()) {
-                                textBuffer.append(chunk.take(limit - textBuffer.length))
+                            val chunk = parser.text
+                            if (!chunk.isNullOrEmpty()) {
+                                val limit = if (element == TAG_DESC) MAX_DESC_CHARS else MAX_TITLE_CHARS
+                                val remaining = limit - textBuffer.length
+                                if (remaining > 0) {
+                                    textBuffer.append(chunk, 0, minOf(chunk.length, remaining))
+                                }
                             }
                         }
                     }
                     XmlPullParser.END_TAG -> {
-                        val name = parser.name?.lowercase(Locale.ROOT).orEmpty()
                         if (textElement != null && textDepth > 0) {
                             textDepth--
                         } else if (textElement != null) {
                             val captured = textBuffer.toString().trim()
                             when (textElement) {
-                                "display-name" -> if (displayName == null && captured.isNotEmpty()) {
+                                TAG_DISPLAY_NAME -> if (displayName == null && captured.isNotEmpty()) {
                                     displayName = captured
                                 }
-                                "title" -> if (title == null && captured.isNotEmpty()) {
+                                TAG_TITLE -> if (title == null && captured.isNotEmpty()) {
                                     title = captured
                                 }
-                                "sub-title" -> if (subTitle == null && captured.isNotEmpty()) {
+                                TAG_SUB_TITLE -> if (subTitle == null && captured.isNotEmpty()) {
                                     subTitle = captured
                                 }
-                                "desc" -> if (desc == null && captured.isNotEmpty()) {
+                                TAG_DESC -> if (desc == null && captured.isNotEmpty()) {
                                     desc = captured
                                 }
-                                "category" -> if (
+                                TAG_CATEGORY -> if (
                                     captured.isNotEmpty() &&
                                     categories.size < MAX_CATEGORIES_PER_PROGRAMME &&
                                     captured !in categories
                                 ) {
                                     categories.add(captured)
                                 }
-                                else -> Unit
                             }
                             textElement = null
                             textBuffer.setLength(0)
                         } else {
-                            when (name) {
-                                "channel" -> {
+                            val name = parser.name
+                            when {
+                                name == null -> Unit
+                                inChannel && name.equals(TAG_CHANNEL, ignoreCase = true) -> {
                                     val id = channelId
-                                    if (inChannel && !id.isNullOrEmpty()) {
+                                    if (!id.isNullOrEmpty()) {
                                         when {
                                             id in channels -> Unit
                                             channels.size < MAX_CHANNELS -> channels[id] = displayName ?: id
@@ -229,36 +274,36 @@ class XmltvParser(
                                     channelId = null
                                     displayName = null
                                 }
-                                "programme" -> {
-                                    if (inProgramme) {
-                                        val channel = programmeChannel
-                                        val startMs = programmeStart?.let { parseProgrammeInstantMs(it) }
-                                        val endMs = programmeStop?.let { parseProgrammeInstantMs(it) }
-                                        when {
-                                            channel.isNullOrEmpty() -> skippedMalformed++
-                                            startMs == null || endMs == null -> skippedBadTimestamp++
-                                            else -> {
-                                                val effectiveTitle = buildString {
-                                                    append(title.orEmpty())
-                                                    val sub = subTitle.orEmpty()
-                                                    if (sub.isNotEmpty()) {
-                                                        if (isNotEmpty()) append(": ")
-                                                        append(sub)
-                                                    }
+                                inProgramme && name.equals(TAG_PROGRAMME, ignoreCase = true) -> {
+                                    val channel = programmeChannel
+                                    val startMs = programmeStart?.let { parseProgrammeInstantMs(it) }
+                                    val endMs = programmeStop?.let { parseProgrammeInstantMs(it) }
+                                    when {
+                                        channel.isNullOrEmpty() -> skippedMalformed++
+                                        startMs == null || endMs == null -> skippedBadTimestamp++
+                                        else -> {
+                                            val baseTitle = title.orEmpty()
+                                            val sub = subTitle
+                                            val effectiveTitle =
+                                                if (sub.isNullOrEmpty()) {
+                                                    baseTitle
+                                                } else if (baseTitle.isEmpty()) {
+                                                    sub
+                                                } else {
+                                                    "$baseTitle: $sub"
                                                 }
-                                                emitted++
-                                                onProgramme(
-                                                    ParsedProgramme(
-                                                        channelExternalId = channel,
-                                                        startUtcMs = startMs,
-                                                        endUtcMs = endMs,
-                                                        title = effectiveTitle,
-                                                        desc = desc,
-                                                        category = categories.toList(),
-                                                        iconUrl = iconUrl,
-                                                    ),
-                                                )
-                                            }
+                                            emitted++
+                                            onProgramme(
+                                                ParsedProgramme(
+                                                    channelExternalId = channel,
+                                                    startUtcMs = startMs,
+                                                    endUtcMs = endMs,
+                                                    title = effectiveTitle,
+                                                    desc = desc,
+                                                    category = if (categories.isEmpty()) emptyList() else categories.toList(),
+                                                    iconUrl = iconUrl,
+                                                ),
+                                            )
                                         }
                                     }
                                     inProgramme = false
@@ -271,7 +316,6 @@ class XmltvParser(
                                     categories.clear()
                                     iconUrl = null
                                 }
-                                else -> Unit
                             }
                         }
                     }
@@ -351,52 +395,97 @@ class XmltvParser(
     }
 
     /** XMLTV timestamps first, ISO-8601 (the gateway format) as a fallback. */
-    private fun parseProgrammeInstantMs(value: String): Long? {
-        val trimmed = value.trim()
-        if (trimmed.isEmpty()) return null
-        return parseXmltvInstantMs(trimmed) ?: parseGuideInstantMs(trimmed)
+    internal fun parseProgrammeInstantMs(value: String): Long? {
+        if (value.isBlank()) return null
+        return parseXmltvInstantMs(value) ?: parseGuideInstantMs(value)
     }
 
     /**
-     * Parses the XMLTV timestamp shape (`yyyyMMddHHmmss`, seconds optional) with an
-     * optional zone (`+0000`, `+00:00`, or `Z`; absent zone means UTC) by converting
-     * it to the ISO-8601 shape [parseGuideInstantMs] understands.
+     * Parses the XMLTV timestamp shape (`yyyyMMddHHmm[ss]`, optional zone `+HHMM`, `-HHMM`,
+     * `+HH:MM`, `-HH:MM`, `Z`, or absent = UTC) directly with integer arithmetic and
+     * [epochDaysFromCivil], allocating nothing.
      */
-    private fun parseXmltvInstantMs(value: String): Long? {
-        val split = value.indexOfFirst { it == ' ' || it == '\t' }
-        val dateTime = if (split >= 0) value.substring(0, split) else value
-        val zone = if (split >= 0) value.substring(split).trim() else ""
-        if ((dateTime.length != 14 && dateTime.length != 12) || !dateTime.all { it.isDigit() }) {
-            return null
+    internal fun parseXmltvInstantMs(value: String): Long? {
+        var start = 0
+        var end = value.length
+        while (start < end && value[start].isWhitespace()) start++
+        while (end > start && value[end - 1].isWhitespace()) end--
+        if (start >= end) return null
+
+        var dateTimeEnd = start
+        while (dateTimeEnd < end && value[dateTimeEnd] != ' ' && value[dateTimeEnd] != '\t') {
+            dateTimeEnd++
         }
-        val isoZone = when {
-            zone.isEmpty() -> ""
-            zone == "Z" || zone == "z" -> "Z"
-            zone.length == 5 && (zone[0] == '+' || zone[0] == '-') &&
-                zone.substring(1).all { it.isDigit() } ->
-                zone.substring(0, 3) + ":" + zone.substring(3)
-            zone.length == 6 && (zone[0] == '+' || zone[0] == '-') && zone[3] == ':' &&
-                zone.substring(1, 3).all { it.isDigit() } && zone.substring(4).all { it.isDigit() } ->
-                zone
-            else -> return null
+        val dateTimeLen = dateTimeEnd - start
+        if (dateTimeLen != 14 && dateTimeLen != 12) return null
+
+        val year = parseDigits4(value, start)
+        val month = parseDigits2(value, start + 4)
+        val day = parseDigits2(value, start + 6)
+        val hour = parseDigits2(value, start + 8)
+        val minute = parseDigits2(value, start + 10)
+        val second = if (dateTimeLen == 14) parseDigits2(value, start + 12) else 0
+        if (year < 0 || month < 0 || day < 0 || hour < 0 || minute < 0 || second < 0) return null
+        if (month !in 1..12 || hour > 23 || minute > 59 || second > 60) return null
+        if (day < 1 || day > maxDaysInMonth(year, month)) return null
+
+        var zoneStart = dateTimeEnd
+        while (zoneStart < end && (value[zoneStart] == ' ' || value[zoneStart] == '\t')) {
+            zoneStart++
         }
-        val seconds = if (dateTime.length == 14) dateTime.substring(12, 14) else "00"
-        val iso = buildString(25) {
-            append(dateTime, 0, 4)
-            append('-')
-            append(dateTime, 4, 6)
-            append('-')
-            append(dateTime, 6, 8)
-            append('T')
-            append(dateTime, 8, 10)
-            append(':')
-            append(dateTime, 10, 12)
-            append(':')
-            append(seconds)
-            append(isoZone)
-        }
-        return parseGuideInstantMs(iso)
+        val offsetMinutes =
+            if (zoneStart == end) {
+                0
+            } else {
+                val zoneLen = end - zoneStart
+                val first = value[zoneStart]
+                when {
+                    zoneLen == 1 && (first == 'Z' || first == 'z') -> 0
+                    zoneLen == 5 && (first == '+' || first == '-') -> {
+                        val offH = parseDigits2(value, zoneStart + 1)
+                        val offM = parseDigits2(value, zoneStart + 3)
+                        if (offH < 0 || offM < 0 || offH > 23 || offM > 59) return null
+                        val sign = if (first == '-') -1 else 1
+                        sign * (offH * 60 + offM)
+                    }
+                    zoneLen == 6 && (first == '+' || first == '-') && value[zoneStart + 3] == ':' -> {
+                        val offH = parseDigits2(value, zoneStart + 1)
+                        val offM = parseDigits2(value, zoneStart + 4)
+                        if (offH < 0 || offM < 0 || offH > 23 || offM > 59) return null
+                        val sign = if (first == '-') -1 else 1
+                        sign * (offH * 60 + offM)
+                    }
+                    else -> return null
+                }
+            }
+
+        return epochDaysFromCivil(year, month, day) * DAY_MS +
+            hour * HOUR_MS +
+            minute * MINUTE_MS +
+            second * 1_000L -
+            offsetMinutes * MINUTE_MS
     }
+
+    private fun parseDigits2(value: String, index: Int): Int {
+        val d0 = value[index] - '0'
+        val d1 = value[index + 1] - '0'
+        if (d0 !in 0..9 || d1 !in 0..9) return -1
+        return d0 * 10 + d1
+    }
+
+    private fun parseDigits4(value: String, index: Int): Int {
+        val hi = parseDigits2(value, index)
+        val lo = parseDigits2(value, index + 2)
+        if (hi < 0 || lo < 0) return -1
+        return hi * 100 + lo
+    }
+
+    private fun maxDaysInMonth(year: Int, month: Int): Int =
+        when (month) {
+            2 -> if ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0) 29 else 28
+            4, 6, 9, 11 -> 30
+            else -> 31
+        }
 
     companion object {
         const val MAX_EPG_UNCOMPRESSED_BYTES: Long = 150_000_000L
@@ -406,6 +495,17 @@ class XmltvParser(
         private const val BUFFER_BYTES: Int = 128 * 1024
         private const val MAX_TITLE_CHARS: Int = 256
         private const val MAX_DESC_CHARS: Int = 2048
+        private const val HOUR_MS: Long = 3_600_000L
+        private const val MINUTE_MS: Long = 60_000L
+        private const val DAY_MS: Long = 86_400_000L
+        private const val TAG_CHANNEL = "channel"
+        private const val TAG_DISPLAY_NAME = "display-name"
+        private const val TAG_PROGRAMME = "programme"
+        private const val TAG_TITLE = "title"
+        private const val TAG_SUB_TITLE = "sub-title"
+        private const val TAG_DESC = "desc"
+        private const val TAG_CATEGORY = "category"
+        private const val TAG_ICON = "icon"
     }
 }
 

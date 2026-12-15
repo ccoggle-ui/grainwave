@@ -33,6 +33,12 @@ import org.junit.runner.RunWith
  * [LiveTvDatabase.MIGRATION_3_4], and asserts the rows survive, the redundant
  * `(sourceId, channelExternalId, startUtcMs)` indices are gone from both programme tables,
  * and the `(sourceId, endUtcMs, startUtcMs)` indices remain.
+ *
+ * The v4 -> v5 step creates the v4 database from `schemas/.../4.json`, seeds a programme
+ * and a staging row plus the `__counter` sentinel (`('__counter', '', -3)`), migrates with
+ * [LiveTvDatabase.MIGRATION_4_5], and asserts the rows survive (including the seeded
+ * `('__counter', '', -3)` row in `livetv_local_ids`), the `(sourceId, endUtcMs, startUtcMs)`
+ * index is gone from `livetv_programmes_staging` only, and it remains on `livetv_programmes`.
  */
 @RunWith(AndroidJUnit4::class)
 class LiveTvMigrationInstrumentedTest {
@@ -293,6 +299,63 @@ class LiveTvMigrationInstrumentedTest {
         }
     }
 
+    @Test
+    fun migration4To5DropsStagingSecondaryIndexAndKeepsLiveProgrammeIndex() {
+        migrationHelper.createDatabase(MIGRATION_4_TO_5_DATABASE_NAME, 4).use { database ->
+            database.execSQL(
+                "INSERT INTO livetv_programmes (sourceId, channelExternalId, startUtcMs, endUtcMs, " +
+                    "title, categoryText) VALUES " +
+                    "('$M3U_SOURCE_ID', 'ext-m', 1000, 2000, 'M3U Programme', '')",
+            )
+            database.execSQL(
+                "INSERT INTO livetv_programmes_staging (sourceId, channelExternalId, startUtcMs, " +
+                    "endUtcMs, title, categoryText) VALUES " +
+                    "('$M3U_SOURCE_ID', 'ext-m', 3000, 4000, 'Staged M3U', '')",
+            )
+            database.execSQL(
+                "INSERT INTO livetv_local_ids (sourceId, externalId, localId) VALUES " +
+                    "('__counter', '', -3)",
+            )
+        }
+
+        migrationHelper.runMigrationsAndValidate(
+            MIGRATION_4_TO_5_DATABASE_NAME,
+            5,
+            true,
+            LiveTvDatabase.MIGRATION_4_5,
+        ).use { database ->
+            // The programme, staging row and __counter sentinel survive untouched.
+            assertEquals(1, countRows(database, "SELECT COUNT(*) FROM livetv_programmes WHERE sourceId = '$M3U_SOURCE_ID'"))
+            assertEquals(1, countRows(database, "SELECT COUNT(*) FROM livetv_programmes_staging WHERE sourceId = '$M3U_SOURCE_ID'"))
+            database.query(
+                "SELECT localId FROM livetv_local_ids WHERE sourceId = '__counter' AND externalId = ''",
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(-3, cursor.getInt(0))
+                assertFalse(cursor.moveToNext())
+            }
+
+            val indexNamesByTable = mutableMapOf<String, MutableSet<String>>()
+            database.query(
+                "SELECT tbl_name, name FROM sqlite_master WHERE type = 'index'",
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    indexNamesByTable.getOrPut(cursor.getString(0)) { mutableSetOf() } += cursor.getString(1)
+                }
+            }
+            val programmeIndices = indexNamesByTable["livetv_programmes"].orEmpty()
+            val stagingIndices = indexNamesByTable["livetv_programmes_staging"].orEmpty()
+            assertTrue(
+                "missing live programme end index in $programmeIndices",
+                "index_livetv_programmes_sourceId_endUtcMs_startUtcMs" in programmeIndices,
+            )
+            assertFalse(
+                "staging secondary index still in $stagingIndices",
+                "index_livetv_programmes_staging_sourceId_endUtcMs_startUtcMs" in stagingIndices,
+            )
+        }
+    }
+
     private fun countRows(
         database: androidx.sqlite.db.SupportSQLiteDatabase,
         sql: String,
@@ -306,6 +369,7 @@ class LiveTvMigrationInstrumentedTest {
         const val DATABASE_NAME = "migration-1-to-2"
         const val MIGRATION_2_TO_3_DATABASE_NAME = "migration-2-to-3"
         const val MIGRATION_3_TO_4_DATABASE_NAME = "migration-3-to-4"
+        const val MIGRATION_4_TO_5_DATABASE_NAME = "migration-4-to-5"
         const val XTREAM_SOURCE_ID = "xtream-legacy"
         const val M3U_SOURCE_ID = "m3u-keep"
     }

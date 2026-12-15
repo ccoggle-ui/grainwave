@@ -1,0 +1,188 @@
+package org.siloserver.silo.tv.cast
+
+import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.discovery.LiveTvAvailability
+import app.grainwave.livetv.repository.ChannelsError
+import app.grainwave.livetv.repository.ChannelsRefreshResult
+import app.grainwave.livetv.tv.LiveTvCastPlayerHandle
+import app.grainwave.livetv.tv.LiveTvCastPlayerRegistrar
+import app.grainwave.livetv.tv.LiveTvCastStateSnapshot
+import org.siloserver.silo.cast.SiloCastError
+import org.siloserver.silo.cast.SiloCastPlaybackState
+
+/**
+ * Pure validation, state mapping, and adapter wiring for casting Live TV
+ * channels onto the Android TV app.
+ */
+internal object TvLiveCastPolicy {
+    const val LIVE_CONTENT_ID_PREFIX = "livetv:"
+    const val ERROR_LIVETV_NOT_ENABLED = "livetv_not_enabled"
+    const val ERROR_LIVETV_UNAVAILABLE = "livetv_unavailable"
+    const val ERROR_CHANNEL_NOT_FOUND = "channel_not_found"
+
+    data class ResolvedLiveChannel(
+        val channelId: Int,
+        val name: String,
+    )
+
+    fun liveContentId(channelId: Int): String = "$LIVE_CONTENT_ID_PREFIX$channelId"
+
+    fun isLiveContentId(contentId: String?): Boolean =
+        contentId != null && contentId.startsWith(LIVE_CONTENT_ID_PREFIX)
+
+    /**
+     * Re-check gateway availability when a borrowed phone identity just became
+     * active (so the TV's prior profile's `Enabled` state can never leak) or
+     * when discovery has not settled yet.
+     */
+    fun shouldRefreshAvailability(
+        availability: LiveTvAvailability,
+        usedBorrowedIdentity: Boolean,
+    ): Boolean = usedBorrowedIdentity || availability is LiveTvAvailability.Unknown
+
+    /** Returns a stable wire error when Live TV cannot be opened for the active profile, or null when enabled. */
+    fun availabilityError(availability: LiveTvAvailability): SiloCastError? = when (availability) {
+        is LiveTvAvailability.Enabled -> null
+        LiveTvAvailability.NotEnabled -> SiloCastError(
+            code = ERROR_LIVETV_NOT_ENABLED,
+            message = "Live TV is not enabled for this profile.",
+        )
+        LiveTvAvailability.NoGateway,
+        LiveTvAvailability.Unknown,
+        -> SiloCastError(
+            code = ERROR_LIVETV_UNAVAILABLE,
+            message = "Live TV is not available on this TV.",
+        )
+    }
+
+    /** Maps a channel catalog refresh failure to a wire error when the channel could not be resolved. */
+    fun channelRefreshError(result: ChannelsRefreshResult?): SiloCastError = when (result) {
+        is ChannelsRefreshResult.Failed -> when (result.error) {
+            ChannelsError.NotEnabled -> SiloCastError(
+                code = ERROR_LIVETV_NOT_ENABLED,
+                message = "Live TV is not enabled for this profile.",
+            )
+            ChannelsError.NoGateway -> SiloCastError(
+                code = ERROR_LIVETV_UNAVAILABLE,
+                message = "Live TV is not available on this TV.",
+            )
+            ChannelsError.AuthenticationRequired,
+            is ChannelsError.Unavailable,
+            -> channelNotFoundError()
+        }
+        ChannelsRefreshResult.Updated,
+        ChannelsRefreshResult.NotModified,
+        null,
+        -> channelNotFoundError()
+    }
+
+    fun channelNotFoundError(): SiloCastError = SiloCastError(
+        code = ERROR_CHANNEL_NOT_FOUND,
+        message = "That channel is not available on this TV.",
+    )
+
+    /**
+     * Resolves a cast channel id against the active profile's gateway catalog.
+     * Gateway channel ids are strictly positive; non-positive or missing ids return null.
+     */
+    fun resolveChannel(
+        channelId: Int,
+        requestedName: String?,
+        knownChannels: List<LiveChannelEntity>,
+    ): ResolvedLiveChannel? {
+        if (channelId <= 0) return null
+        val match = knownChannels.firstOrNull { it.channelId == channelId.toString() } ?: return null
+        val displayName = match.name.ifBlank { requestedName?.trim().orEmpty() }
+        return ResolvedLiveChannel(channelId = channelId, name = displayName)
+    }
+
+    /** Maps a Live TV player snapshot into the SiloCast state frame (channel name as title, no duration). */
+    fun toPlaybackState(
+        snapshot: LiveTvCastStateSnapshot,
+        volumeState: SiloCastVolumeState,
+    ): SiloCastPlaybackState = SiloCastPlaybackState(
+        contentId = snapshot.channelId?.let(::liveContentId),
+        sessionId = null,
+        title = snapshot.channelName.ifBlank { snapshot.channelId?.let { "Channel $it" } ?: "Live TV" },
+        subtitle = null,
+        isPlaying = snapshot.isPlaying,
+        isLoading = snapshot.isLoading,
+        isBuffering = snapshot.isBuffering,
+        currentTime = 0.0,
+        duration = 0.0,
+        audioTracks = emptyList(),
+        subtitleTracks = emptyList(),
+        selectedAudioTrackId = null,
+        selectedSubtitleTrackId = null,
+        qualityOptions = emptyList(),
+        activeQualityId = "auto",
+        isQualitySwitching = false,
+        playbackSpeed = 1.0,
+        videoGravity = "fit",
+        hdrEnabled = false,
+        supportsVideoGravity = false,
+        supportsHDRToggle = false,
+        subtitleSyncMs = null,
+        subtitlePosition = null,
+        supportsSubtitleDelay = false,
+        supportsSubtitlePosition = false,
+        volume = volumeState.volume,
+        isMuted = volumeState.isMuted,
+        hasNextEpisode = false,
+        nextEpisodeTitle = null,
+        error = snapshot.error,
+    )
+
+    /**
+     * Builds the [TvSiloCastPlayerAdapter] for the fullscreen Live TV player:
+     * play/pause/stop/volume/mute and play_next (channel up) map to [handle];
+     * VOD-only commands (seek, tracks, speed, quality, gravity, subtitles) are no-ops.
+     */
+    fun createPlayerAdapter(
+        handle: LiveTvCastPlayerHandle,
+        recordVolume: (Double) -> Unit,
+        recordMuted: (Boolean, Double?) -> Unit,
+        retainedVolume: () -> Double,
+    ): TvSiloCastPlayerAdapter = TvSiloCastPlayerAdapter(
+        play = handle::play,
+        pause = handle::pause,
+        playPause = handle::playPause,
+        seek = {},
+        stop = handle::stop,
+        selectAudio = {},
+        selectSubtitle = {},
+        setPlaybackSpeed = {},
+        setQuality = {},
+        setVideoGravity = {},
+        setSubtitleSyncMs = {},
+        setSubtitlePosition = {},
+        setVolume = { volume ->
+            val clamped = volume.coerceIn(0.0, 1.0)
+            recordVolume(clamped)
+            handle.setVolume(clamped)
+        },
+        setMuted = { muted ->
+            recordMuted(muted, handle.currentVolume())
+            handle.setVolume(if (muted) 0.0 else retainedVolume())
+        },
+        playNext = handle::zapNext,
+    )
+
+    fun createPlayerRegistrar(receiver: TvSiloCastReceiver): LiveTvCastPlayerRegistrar =
+        LiveTvCastPlayerRegistrar { handle ->
+            val adapter = createPlayerAdapter(
+                handle = handle,
+                recordVolume = receiver::recordPlayerVolume,
+                recordMuted = receiver::recordPlayerMuted,
+                retainedVolume = receiver::retainedPlayerVolume,
+            )
+            receiver.registerPlayer(
+                adapter = adapter,
+                launchId = handle.castLaunchId,
+                onStaleLaunch = handle::onStaleCastLaunch,
+            ) {
+                val volumeState = receiver.resolvePlayerVolume(handle.currentVolume())
+                toPlaybackState(handle.snapshot(), volumeState)
+            }
+        }
+}

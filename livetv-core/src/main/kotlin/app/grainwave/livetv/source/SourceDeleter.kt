@@ -116,7 +116,7 @@ class SourceCascadeDeleter(
     }
 
     companion object {
-        const val DEFAULT_CHUNK_SIZE: Int = 5000
+        const val DEFAULT_CHUNK_SIZE: Int = 25_000
 
         /**
          * The global local-id counter row in `livetv_local_ids`; cascade deletes must never

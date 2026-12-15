@@ -296,7 +296,7 @@ class SiloCastMessageTest {
         assertEquals(
             setOf(
                 "hello", "handoff_offer", "handoff_challenge", "handoff_ready", "handoff_cancel",
-                "launch", "control", "state", "error", "presence", "ping", "pong", "close",
+                "launch", "live_launch", "control", "state", "error", "presence", "ping", "pong", "close",
             ),
             SiloCastMessage.knownTypes,
         )
@@ -451,9 +451,10 @@ class SiloCastMessageTest {
     @Test
     fun featureAndReasonNamesMatchApple() {
         assertEquals(
-            listOf("multi_controller", "close_reason", "resume_token", "replace_confirmation", "presence"),
+            listOf("multi_controller", "close_reason", "resume_token", "replace_confirmation", "presence", "live_channel"),
             SiloCastFeature.receiverFeatures,
         )
+        assertEquals("live_channel", SiloCastFeature.LiveChannel)
         assertEquals(listOf("close_reason", "resume_token", "replace_confirmation"), SiloCastFeature.phoneFeatures)
         assertEquals(
             listOf("replaced", "tv_disconnected", "too_many_controllers", "timeout", "unauthorized", "launch_timeout"),
@@ -465,5 +466,52 @@ class SiloCastMessageTest {
         assertEquals("superseded", SiloCastHandoffCancelReason.Superseded)
         assertEquals("replace_confirmation_required", SiloCastHandoffCancelReason.ReplaceConfirmationRequired)
         assertEquals("integration", SiloCastClientKind.Integration)
+    }
+
+    @Test
+    fun liveLaunchRoundTripsWithAndWithoutChannelName() {
+        val named = SiloCastMessage.LiveLaunch(
+            SiloCastLiveLaunchRequest(serverId = "srv-1", channelId = 42, channelName = "CBS"),
+        )
+        assertWireEquals(
+            """{"type":"live_launch","v":2,"liveLaunch":{"serverId":"srv-1","channelId":42,"channelName":"CBS"}}""",
+            named,
+        )
+        val decodedNamed = SiloCastMessage.decodeOrNull(
+            json,
+            json.encodeToString(SiloCastMessage.serializer(), named),
+        )
+        assertEquals(named, decodedNamed)
+
+        val unnamed = SiloCastMessage.LiveLaunch(
+            SiloCastLiveLaunchRequest(serverId = "srv-1", channelId = 7, channelName = null),
+        )
+        assertWireEquals(
+            """{"type":"live_launch","v":2,"liveLaunch":{"serverId":"srv-1","channelId":7}}""",
+            unnamed,
+        )
+        val decodedUnnamed = SiloCastMessage.decodeOrNull(
+            json,
+            json.encodeToString(SiloCastMessage.serializer(), unnamed),
+        )
+        assertEquals(unnamed, decodedUnnamed)
+        assertNull(assertIs<SiloCastMessage.LiveLaunch>(decodedUnnamed).liveLaunch.channelName)
+
+        val tvHello = SiloCastHello(
+            role = SiloCastPeerRole.Tv,
+            deviceName = "Living Room",
+            deviceId = "atv-1",
+            supportedVersions = SiloCastProtocol.supportedVersions,
+            features = SiloCastFeature.receiverFeatures,
+        )
+        assertTrue(tvHello.supports(SiloCastFeature.LiveChannel))
+        assertFalse(
+            SiloCastHello(
+                role = SiloCastPeerRole.Tv,
+                deviceName = "Older TV",
+                deviceId = "atv-0",
+                supportedVersions = SiloCastProtocol.supportedVersions,
+            ).supports(SiloCastFeature.LiveChannel),
+        )
     }
 }

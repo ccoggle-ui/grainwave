@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.data
 
+import androidx.sqlite.db.SupportSQLiteDatabase
+import app.grainwave.livetv.source.SourceCascadeDeleter
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -10,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.lang.reflect.Proxy
 import java.security.MessageDigest
 
 /**
@@ -140,5 +143,44 @@ class SourceSchemaTest {
         assertEquals(mapOf("Alpha" to 42, "Beta" to 43), assigned)
         assertEquals(listOf("Alpha", "Beta"), assigned.keys.toList())
         assertEquals(assigned, assignStableGroupIds(listOf("Alpha", "Beta", "Alpha"), collidingHash))
+    }
+
+    @Test
+    fun `v5 schema drops staging secondary index while keeping live programme index`() {
+        val database = database(5)
+        assertEquals(5, version(database))
+        assertEquals(
+            listOf(listOf("sourceId", "endUtcMs", "startUtcMs")),
+            indexColumns(entity(database, "livetv_programmes")),
+        )
+        assertTrue(indexColumns(entity(database, "livetv_programmes_staging")).isEmpty())
+    }
+
+    @Test
+    fun `MIGRATION_4_5 drops staging secondary index with exact SQL`() {
+        assertEquals(4, LiveTvDatabase.MIGRATION_4_5.startVersion)
+        assertEquals(5, LiveTvDatabase.MIGRATION_4_5.endVersion)
+        val executedSql = mutableListOf<String>()
+        val db = Proxy.newProxyInstance(
+            SupportSQLiteDatabase::class.java.classLoader,
+            arrayOf(SupportSQLiteDatabase::class.java),
+        ) { _, method, args ->
+            if (method.name == "execSQL" && args != null && args.isNotEmpty()) {
+                executedSql.add(args[0] as String)
+            }
+            null
+        } as SupportSQLiteDatabase
+
+        LiveTvDatabase.MIGRATION_4_5.migrate(db)
+
+        assertEquals(
+            listOf("DROP INDEX IF EXISTS `index_livetv_programmes_staging_sourceId_endUtcMs_startUtcMs`"),
+            executedSql,
+        )
+    }
+
+    @Test
+    fun `SourceCascadeDeleter default chunk size is 25000`() {
+        assertEquals(25_000, SourceCascadeDeleter.DEFAULT_CHUNK_SIZE)
     }
 }

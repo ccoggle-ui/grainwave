@@ -62,6 +62,102 @@ class LivePlayerControllerTest {
         }
 
     @Test
+    fun `a video stall re-issues the stream after a short pause, at most twice per tune`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+            engine.playing()
+
+            repeat(2) {
+                engine.videoStalled()
+                assertEquals(LiveState.Tuning(CHANNEL), controller.state.value)
+                waits.releaseAll()
+            }
+            assertEquals(3, streamSource.requested.size)
+            assertEquals(3, engine.prepared.size)
+
+            engine.videoStalled()
+            waits.releaseAll()
+
+            assertEquals(3, streamSource.requested.size)
+        }
+
+    @Test
+    fun `an overloaded decoder steps down one version at a time and remembers it only once steady`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+            engine.playing()
+
+            engine.videoOverloaded()
+            waits.releaseAll()
+            assertEquals(listOf("source", "p720_60"), streamSource.requestedVariants)
+            assertEquals(emptyList<String>(), engine.remembered)
+
+            engine.videoSteady()
+            assertEquals(listOf("p720_60"), engine.remembered)
+
+            engine.videoOverloaded()
+            waits.releaseAll()
+            assertEquals(listOf("source", "p720_60", "p720_30"), streamSource.requestedVariants)
+
+            engine.videoOverloaded()
+            waits.releaseAll()
+            assertEquals(3, streamSource.requestedVariants.size)
+        }
+
+    @Test
+    fun `a remembered version is asked for on a tune, and a stepped-down version nobody confirmed is not remembered`() =
+        withController { controller ->
+            engine.preferredVariant = StreamVariants.P720_60
+
+            controller.tune(CHANNEL_ONE)
+            assertEquals(listOf("p720_60"), streamSource.requestedVariants)
+
+            engine.videoOverloaded()
+            waits.releaseAll()
+            controller.tune(CHANNEL_B)
+            engine.videoSteady()
+
+            assertEquals(emptyList<String>(), engine.remembered)
+        }
+
+    @Test
+    fun `a gateway with no lower-rate version is not asked again`() =
+        withController { controller ->
+            streamSource.supportsVariants = false
+            controller.tune(CHANNEL_ONE)
+            engine.playing()
+
+            engine.videoOverloaded()
+            waits.releaseAll()
+            engine.videoOverloaded()
+            waits.releaseAll()
+
+            assertEquals(listOf("source", "p720_60"), streamSource.requestedVariants)
+            engine.videoSteady()
+            assertEquals(emptyList<String>(), engine.remembered)
+        }
+
+    @Test
+    fun `a new tune gives the stall recovery budget back and a recording ignores a stall`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+            repeat(2) {
+                engine.videoStalled()
+                waits.releaseAll()
+            }
+
+            controller.tune(CHANNEL_ONE)
+            engine.videoStalled()
+            waits.releaseAll()
+            assertEquals(5, streamSource.requested.size)
+
+            controller.playRecording("Game", "https://example.invalid/rec.ts", hls = false)
+            engine.videoStalled()
+            waits.releaseAll()
+            assertEquals(5, streamSource.requested.size)
+        }
+
+    @Test
     fun `io failure re-requests the url with the first backoff`() =
         withController { controller ->
             controller.tune(CHANNEL_ONE)
@@ -519,6 +615,12 @@ class LivePlayerControllerTest {
 /** Records the engine calls the controller makes and lets a test fire player events. */
 private class FakeLivePlayerEngine : LivePlayerEngine {
     override val player: Player? = null
+    override var preferredVariant: String = StreamVariants.SOURCE
+    val remembered = mutableListOf<String>()
+
+    override fun rememberVariant(variant: String) {
+        remembered += variant
+    }
 
     val calls = mutableListOf<String>()
     val prepared = mutableListOf<String>()
@@ -585,6 +687,18 @@ private class FakeLivePlayerEngine : LivePlayerEngine {
         listener?.onEnded()
     }
 
+    fun videoStalled() {
+        listener?.onVideoStalled()
+    }
+
+    fun videoOverloaded() {
+        listener?.onVideoOverloaded()
+    }
+
+    fun videoSteady() {
+        listener?.onVideoSteady()
+    }
+
     fun error(failure: LiveFailure) {
         listener?.onError(failure)
     }
@@ -597,11 +711,24 @@ private class FakeLivePlayerEngine : LivePlayerEngine {
 private class FakeLiveStreamSource : LiveStreamSource {
     val requested = mutableListOf<Int>()
     val issues = mutableListOf<LiveStreamIssue>()
+    val requestedVariants = mutableListOf<String>()
+    var supportsVariants: Boolean = true
 
     override suspend fun issue(channelId: Int): LiveStreamIssue {
         requested += channelId
+        requestedVariants += StreamVariants.SOURCE
         if (issues.isNotEmpty()) return issues.removeAt(0)
         return LiveStreamIssue.Issued("https://gateway.test/stream/$channelId-${requested.size}.ts")
+    }
+
+    override suspend fun issueVariant(
+        channelId: Int,
+        variant: String,
+    ): LiveStreamIssue {
+        requested += channelId
+        requestedVariants += variant
+        val served = if (supportsVariants) variant else StreamVariants.SOURCE
+        return LiveStreamIssue.Issued("https://gateway.test/stream/$channelId-${requested.size}.ts", variant = served)
     }
 }
 

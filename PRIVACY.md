@@ -6,7 +6,7 @@ Grainwave is an Android phone and Android TV client for self-hosted Silo servers
 
 ## The short version
 
-Grainwave talks only to servers you choose. It keeps your sign-in on your device, sends nothing to the developer, runs no ads, and sells no data. Diagnostic reports leave your device only when you review and send one.
+Grainwave talks only to servers you choose. It keeps your sign-in on your device, sends nothing to the developer except diagnostics you choose to send and encrypted Device Setup Transfer payloads you choose to create, runs no ads, and sells no data. Diagnostic reports leave your device only when you review and send one.
 
 ## What Grainwave handles and why
 
@@ -33,6 +33,16 @@ Grainwave ships no channels, playlists, or streams. You can add a live source yo
 - The cleartext HTTP allowance above applies to direct sources you add yourself: anyone on the network can read traffic you send over plain HTTP to those sources, including a playlist address. It does not apply to the HTTPS-enforced first-party and hosted diagnostics domains named above.
 - When you send a source from your phone, the phone sends it only to your own TV. The TV accepts it only after you confirm on the TV.
 
+## Device Setup Transfer (optional)
+
+Device Setup Transfer is off unless you start it yourself on the device that holds your setup.
+
+- When you explicitly choose **Transfer setup with code**, Grainwave encrypts your selected setup configuration on your device using a randomly generated split code (`PBKDF2-HMAC-SHA256` + `AES-256-GCM`). The selected configuration is your Silo server address and Live TV preferences. Direct M3U playlist/EPG settings are included only if you opt in to include them.
+- Grainwave never includes Silo account tokens, passwords, local-file sources, TLS pins, Adult PINs, Keystore-vault credentials, or auth headers (`Authorization`/`Cookie`) in a transfer code. Opting in to M3U transfer includes encrypted playlist/EPG URLs that may embed query tokens.
+- Only the short lookup ID, cryptographic salt, and opaque ciphertext are uploaded over HTTPS to `https://codes.beaconops.io`, operated by BeaconOps behind Cloudflare. BeaconOps cannot decrypt the payload and does not log lookup IDs or payloads.
+- Encrypted blobs are stored temporarily, from 15 minutes to 24 hours (default 1 hour). They are automatically hard-deleted as soon as they expire or reach their redemption limit: 1 use by default, up to 5 uses (capped at 2 uses when M3U sources are included). You can also delete a code early at any time with **Revoke code**.
+- Cloudflare and the transfer server process your IP address briefly for rate limiting and abuse prevention.
+
 ## What Grainwave does not do
 
 - No ads.
@@ -50,6 +60,7 @@ Grainwave has no children's content of its own and no parental controls beyond w
 - Your library data lives on your server. BeaconOps does not operate Grainwave user accounts and holds no user account data; there is no developer-hosted account to delete. Deleting your account or server-side data is done through your self-hosted Silo server operator, not through this app.
 - Uninstalling the app or clearing its data removes everything the app stored on the device: sign-in tokens, push registration, downloads, and unsent diagnostic reports.
 - Sent hosted diagnostic reports can be deleted from the diagnostics page, which also deletes the hosted copy.
+- Device Setup Transfer blobs at `https://codes.beaconops.io` are automatically hard-deleted when they expire or reach their redemption limit, and you can delete one early at any time with **Revoke code**.
 
 ## Changes
 

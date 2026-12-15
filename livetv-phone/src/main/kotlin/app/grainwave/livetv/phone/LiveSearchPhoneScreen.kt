@@ -18,16 +18,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.Icon
@@ -40,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -65,7 +61,6 @@ import app.grainwave.livetv.phone.ui.LiveTvSectionHeader
 import app.grainwave.livetv.phone.ui.liveTvPageBackdrop
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
 import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -353,7 +348,6 @@ private fun ChannelResultRow(
 ) {
     val numberAndName = listOfNotNull(channel.number?.let(::formatPhoneChannelNumber), channel.name)
         .joinToString(separator = " ")
-    val logoUrl = channel.logoUrl?.trim()?.takeIf { it.isNotEmpty() }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -363,32 +357,7 @@ private fun ChannelResultRow(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Same tile, padding and fit as the guide channel list, so a wide logo
-        // letterboxes into the tile instead of collapsing to a solid square.
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(LiveTvPhoneColors.GroupedCell)
-                .padding(4.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (logoUrl != null) {
-                AsyncImage(
-                    model = logoUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Outlined.LiveTv,
-                    contentDescription = null,
-                    tint = LiveTvPhoneColors.SecondaryText,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
+        ChannelLogoTile(logoUrl = channel.logoUrl)
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = numberAndName,
