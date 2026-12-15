@@ -20,8 +20,23 @@ import kotlin.math.roundToInt
 /** Maximum refresh-rate deviation (in Hz) from an integer multiple of the stream frame rate. */
 internal const val FRAME_RATE_TOLERANCE_HZ: Float = 0.01f
 
+/** Logcat tag for live frame-rate matching decisions. */
+internal const val LIVE_FRAME_RATE_LOG_TAG: String = "LiveFrameRate"
+
 /** Delay a channel must play steadily before switching display modes, to avoid flicker during rapid zapping. */
 internal const val FRAME_RATE_MATCH_DEBOUNCE_MS: Long = 1_500L
+
+/** Rendered frames sampled per channel when measuring an undeclared stream frame rate. */
+internal const val FRAME_RATE_MEASUREMENT_SAMPLE_FRAMES: Int = 90
+
+/** Rendered frames ignored after each (re)start, while startup catch-up drops and stalls settle. */
+internal const val FRAME_RATE_MEASUREMENT_WARMUP_FRAMES: Int = 15
+
+/** Minimum output frames a sample must span before a measured frame rate is trusted. */
+internal const val FRAME_RATE_MEASUREMENT_MIN_FRAMES: Int = 30
+
+/** Largest consecutive timestamp delta (µs) treated as a frame interval rather than a discontinuity gap. */
+internal const val FRAME_RATE_MEASUREMENT_MAX_VALID_DELTA_US: Long = 200_000L
 
 /** Pure representation of a [Display.Mode] for JVM-testable refresh-rate mode selection. */
 internal data class DisplayModeCandidate(
@@ -76,6 +91,100 @@ internal fun pickMatchingDisplayMode(
         }
     }
     return bestMode
+}
+
+/**
+ * Snaps [estimatedFps] to the nearest standard broadcast frame rate when within 1.5% of it,
+ * returning the exact standard value (e.g. 29.97003 for 30000/1001) so display-mode matching keeps
+ * its tight tolerance. Returns null for off-standard estimates rather than guessing.
+ */
+internal fun snapToStandardFrameRate(estimatedFps: Float): Float? {
+    if (!estimatedFps.isFinite() || estimatedFps <= 0f) return null
+    val standardRates = listOf(
+        24000f / 1001f, 24f, 25f, 30000f / 1001f, 30f, 50f, 60000f / 1001f, 60f,
+    )
+    var nearest: Float? = null
+    var nearestRelativeError = Double.POSITIVE_INFINITY
+    for (standard in standardRates) {
+        val relativeError = abs(estimatedFps.toDouble() - standard.toDouble()) / standard.toDouble()
+        if (relativeError < nearestRelativeError) {
+            nearest = standard
+            nearestRelativeError = relativeError
+        }
+    }
+    return nearest?.takeIf { nearestRelativeError <= 0.015 }
+}
+
+/**
+ * One rendered frame seen while measuring: its presentation time and the decoder's running count
+ * of output frames (rendered, skipped and dropped) when it was about to be rendered.
+ */
+internal data class FrameRateSamplePoint(
+    val presentationTimeUs: Long,
+    val outputFrameCount: Long,
+)
+
+/**
+ * Estimates a stream's frame rate for streams (typically live MPEG-TS) that declare none, as the
+ * output frames counted between the first and last [points] over the media time between them.
+ * Counting every output frame, not only rendered ones, matters: when the display already runs
+ * slower than the stream, the renderer drops frames, and rendered timestamps alone would measure
+ * the display instead of the stream. Returns the snapped standard rate, or null when the sample
+ * is too short, contains a gap (a discontinuity), or is off-standard.
+ */
+internal fun estimateFrameRateFromSample(points: List<FrameRateSamplePoint>): Float? {
+    if (points.size < 2) return null
+    val gap = points.zipWithNext().any { (a, b) ->
+        b.presentationTimeUs - a.presentationTimeUs !in 1..FRAME_RATE_MEASUREMENT_MAX_VALID_DELTA_US
+    }
+    if (gap) return null
+    val spanUs = points.last().presentationTimeUs - points.first().presentationTimeUs
+    val frames = points.last().outputFrameCount - points.first().outputFrameCount
+    if (spanUs <= 0L || frames < FRAME_RATE_MEASUREMENT_MIN_FRAMES) return null
+    return snapToStandardFrameRate((frames * 1_000_000.0 / spanUs).toFloat())
+}
+
+/**
+ * Thread-safe buffer of [FrameRateSamplePoint]s fed to [estimateFrameRateFromSample]. The video
+ * frame metadata listener runs on ExoPlayer's playback thread while resets arrive on the main
+ * thread, so every access is synchronized. The first [warmupFrames] after a reset are ignored, and
+ * a timestamp gap (a discontinuity) restarts the sample. [offer] returns the completed sample
+ * exactly once (when [maxSamples] is reached) and ignores further frames until [reset].
+ */
+internal class FrameRateTimestampSampler(
+    private val maxSamples: Int = FRAME_RATE_MEASUREMENT_SAMPLE_FRAMES,
+    private val warmupFrames: Int = FRAME_RATE_MEASUREMENT_WARMUP_FRAMES,
+) {
+    private val points = mutableListOf<FrameRateSamplePoint>()
+    private var skipped = 0
+    private var completed = false
+
+    @Synchronized
+    fun reset() {
+        points.clear()
+        skipped = 0
+        completed = false
+    }
+
+    /** Adds one rendered frame; returns a snapshot of the sample when it completes, otherwise null. */
+    @Synchronized
+    fun offer(presentationTimeUs: Long, outputFrameCount: Long): List<FrameRateSamplePoint>? {
+        if (completed) return null
+        if (skipped < warmupFrames) {
+            skipped++
+            return null
+        }
+        val previous = points.lastOrNull()
+        if (previous != null &&
+            presentationTimeUs - previous.presentationTimeUs !in 1..FRAME_RATE_MEASUREMENT_MAX_VALID_DELTA_US
+        ) {
+            points.clear()
+        }
+        points.add(FrameRateSamplePoint(presentationTimeUs, outputFrameCount))
+        if (points.size < maxSamples) return null
+        completed = true
+        return points.toList()
+    }
 }
 
 /** Reads `Format.frameRate` from the currently selected video track in [tracks], or null if unknown/non-positive. */
@@ -146,13 +255,17 @@ internal class LiveFrameRateController {
             currentWidth = activeMode.physicalWidth,
             currentHeight = activeMode.physicalHeight,
             frameRateHz = frameRateHz,
-        ) ?: return
+        ) ?: run {
+            Log.i(TAG, "No ${activeMode.physicalWidth}x${activeMode.physicalHeight} display mode matches $frameRateHz fps")
+            return
+        }
 
         val params = w.attributes
         val currentPreferred = params.preferredDisplayModeId
         if (best.modeId == lastAppliedModeId && currentPreferred == best.modeId) return
         if (currentPreferred == best.modeId || (currentPreferred == 0 && activeMode.modeId == best.modeId)) {
             lastAppliedModeId = best.modeId
+            Log.i(TAG, "Display mode ${best.modeId} already matches $frameRateHz fps")
             return
         }
 
@@ -189,7 +302,7 @@ internal class LiveFrameRateController {
         }
 
     private companion object {
-        const val TAG = "LiveFrameRate"
+        const val TAG = LIVE_FRAME_RATE_LOG_TAG
     }
 }
 

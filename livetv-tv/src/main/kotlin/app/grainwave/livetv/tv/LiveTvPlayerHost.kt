@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.tv
 
+import android.media.MediaFormat
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -23,7 +27,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.media3.common.Format
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DecoderCounters
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener
+import java.util.concurrent.atomic.AtomicReference
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -50,6 +61,8 @@ import app.grainwave.livetv.player.RecordingPlayback
 import app.grainwave.livetv.tv.favorites.AddToListTvDialog
 import app.grainwave.livetv.tv.osd.MiniGuideOverlay
 import app.grainwave.livetv.tv.player.FRAME_RATE_MATCH_DEBOUNCE_MS
+import app.grainwave.livetv.tv.player.FrameRateTimestampSampler
+import app.grainwave.livetv.tv.player.LIVE_FRAME_RATE_LOG_TAG
 import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_BACK
 import app.grainwave.livetv.tv.player.LiveBannerContent
 import app.grainwave.livetv.tv.player.LiveFrameRateController
@@ -60,6 +73,7 @@ import app.grainwave.livetv.tv.player.LiveZapPreview
 import app.grainwave.livetv.tv.player.NumberEntryDisplay
 import app.grainwave.livetv.tv.player.RecordingPlaybackOverlay
 import app.grainwave.livetv.tv.player.RecordingPlayerAction
+import app.grainwave.livetv.tv.player.estimateFrameRateFromSample
 import app.grainwave.livetv.tv.player.liveBannerContent
 import app.grainwave.livetv.tv.player.livePlayerKeyOutcome
 import app.grainwave.livetv.tv.player.recordingPlayerAction
@@ -430,6 +444,8 @@ internal fun bannerContentFor(channel: LiveChannel, guide: GuideUiState, nowMs: 
  * still reach the player after it closes: the screen requests focus only once, on entry.
  */
 @Composable
+@OptIn(UnstableApi::class)
+@Suppress("DEPRECATION")
 internal fun LiveTvPlayerHost(
     playback: LiveTvPlayback,
     guide: GuideUiState,
@@ -468,6 +484,15 @@ internal fun LiveTvPlayerHost(
     var videoFrameRate by remember(mediaPlayer) {
         mutableStateOf(mediaPlayer?.currentTracks?.let(::selectedVideoFrameRate))
     }
+    // Measured-rate sampling for streams that declare no frame rate (most live MPEG-TS): the frame
+    // metadata listener runs on the playback thread into this sampler, and the single completed
+    // sample is handed to the main thread through the handler below.
+    val frameRateSampler = remember { FrameRateTimestampSampler() }
+    val frameRateMeasurementHandler = remember { Handler(Looper.getMainLooper()) }
+    var frameRateMeasurementFailedForChannelId by remember { mutableStateOf<Int?>(null) }
+    // Kept apart from the declared videoFrameRate, which track changes overwrite with null for
+    // live MPEG-TS: a measured rate holds for its channel until the channel changes.
+    var measuredFrameRate by remember(mediaPlayer) { mutableStateOf<Pair<Int, Float>?>(null) }
     val audioTracks by session.audioTracks.collectAsState()
     val isAutoAudio by session.isAutoAudio.collectAsState()
     val textTracks by session.textTracks.collectAsState()
@@ -612,6 +637,78 @@ internal fun LiveTvPlayerHost(
 
     val currentChannelId = if (recording == null) liveStateChannel(state)?.id else null
     val playingChannelId = if (recording == null) (state as? LiveState.Playing)?.channel?.id else null
+    val latestPlayingChannelId by rememberUpdatedState(playingChannelId)
+
+    // A failed measurement is retried when the channel is tuned again.
+    LaunchedEffect(playingChannelId) { frameRateMeasurementFailedForChannelId = null }
+    val measuredForPlayingChannel = measuredFrameRate?.takeIf { it.first == playingChannelId }?.second
+    val effectiveFrameRate = videoFrameRate ?: measuredForPlayingChannel
+
+    // When match-frame-rate is effective but the selected track declares no frame rate (the norm
+    // for live MPEG-TS), measure it once per channel from decoded frames. The listener runs on the
+    // playback thread and only buffers each rendered frame's timestamp with the decoder's output
+    // frame count; the completed sample is posted to the main thread, which computes the snapped
+    // rate. A declared rate always wins.
+    DisposableEffect(
+        mediaPlayer,
+        playingChannelId,
+        effectiveMatchFrameRate,
+        recording,
+        videoFrameRate == null,
+        measuredForPlayingChannel == null,
+    ) {
+        if (recording != null || playingChannelId == null || !effectiveMatchFrameRate ||
+            videoFrameRate != null || measuredForPlayingChannel != null ||
+            frameRateMeasurementFailedForChannelId == playingChannelId
+        ) {
+            return@DisposableEffect onDispose {}
+        }
+        val exoPlayer = mediaPlayer as? ExoPlayer ?: return@DisposableEffect onDispose {}
+        val channelId = playingChannelId
+        // ExoPlayer may only be called on the main thread, so the decoder counters object is
+        // captured here and on each video renderer enable; its fields are updated on the playback
+        // thread, where the frame listener below reads them.
+        val decoderCounters = AtomicReference<DecoderCounters?>(exoPlayer.videoDecoderCounters)
+        val analyticsListener = object : AnalyticsListener {
+            override fun onVideoEnabled(eventTime: AnalyticsListener.EventTime, counters: DecoderCounters) {
+                decoderCounters.set(counters)
+            }
+        }
+        var metadataListener: VideoFrameMetadataListener? = null
+        val listener = object : VideoFrameMetadataListener {
+            override fun onVideoFrameAboutToBeRendered(
+                presentationTimeUs: Long,
+                releaseTimeNs: Long,
+                format: Format,
+                mediaFormat: MediaFormat?,
+            ) {
+                val counters = decoderCounters.get() ?: return
+                counters.ensureUpdated()
+                val outputFrames = counters.renderedOutputBufferCount.toLong() +
+                    counters.skippedOutputBufferCount + counters.droppedBufferCount
+                val sample = frameRateSampler.offer(presentationTimeUs, outputFrames) ?: return
+                frameRateMeasurementHandler.post {
+                    metadataListener?.let { exoPlayer.clearVideoFrameMetadataListener(it) }
+                    if (latestPlayingChannelId != channelId) return@post
+                    val measuredFps = estimateFrameRateFromSample(sample)
+                    if (measuredFps != null) {
+                        measuredFrameRate = channelId to measuredFps
+                        Log.i(LIVE_FRAME_RATE_LOG_TAG, "Channel $channelId: measured $measuredFps fps from decoded frames")
+                    } else {
+                        frameRateMeasurementFailedForChannelId = channelId
+                    }
+                }
+            }
+        }
+        metadataListener = listener
+        frameRateSampler.reset()
+        exoPlayer.addAnalyticsListener(analyticsListener)
+        exoPlayer.setVideoFrameMetadataListener(listener)
+        onDispose {
+            exoPlayer.clearVideoFrameMetadataListener(listener)
+            exoPlayer.removeAnalyticsListener(analyticsListener)
+        }
+    }
 
     // If Pro ends while playing, keep the current stream uninterrupted and restore the original
     // display mode on the next channel change (or when leaving live playback above).
@@ -621,9 +718,23 @@ internal fun LiveTvPlayerHost(
         }
     }
 
-    LaunchedEffect(playingChannelId, videoFrameRate, effectiveMatchFrameRate, recording) {
+    LaunchedEffect(
+        playingChannelId,
+        effectiveFrameRate,
+        effectiveMatchFrameRate,
+        recording,
+        frameRateMeasurementFailedForChannelId,
+    ) {
         if (recording != null || playingChannelId == null || !effectiveMatchFrameRate) return@LaunchedEffect
-        val initialFps = videoFrameRate ?: return@LaunchedEffect
+        val initialFps = effectiveFrameRate
+        if (initialFps == null) {
+            // No declared rate yet: stay silent while measurement is still sampling, and only
+            // report unknown once that measurement has completed without a usable value.
+            if (frameRateMeasurementFailedForChannelId == playingChannelId) {
+                Log.i(LIVE_FRAME_RATE_LOG_TAG, "Channel $playingChannelId: stream frame rate unknown, not matching")
+            }
+            return@LaunchedEffect
+        }
         delay(FRAME_RATE_MATCH_DEBOUNCE_MS)
         if (!latestEffectiveMatchFrameRate) return@LaunchedEffect
         val latestFps = mediaPlayer?.currentTracks?.let(::selectedVideoFrameRate) ?: initialFps
