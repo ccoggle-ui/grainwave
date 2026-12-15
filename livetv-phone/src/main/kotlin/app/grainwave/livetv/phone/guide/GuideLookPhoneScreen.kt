@@ -97,7 +97,7 @@ import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.sports.FollowedTeam
 import app.grainwave.livetv.sports.SportsSource
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
@@ -134,8 +134,8 @@ internal fun GuideLookPhoneScreen(
     val saved by resolver.saved.collectAsState(initial = initialEffective)
     val look = remember(effective) { ResolvedPhoneGuideLook.from(effective) }
     val followedTeams by remember(sportsSource) {
-        sportsSource?.followedTeams ?: flowOf(emptyList())
-    }.collectAsState(initial = sportsSource?.followedTeams?.value.orEmpty())
+        sportsSource?.followedTeams ?: MutableStateFlow(emptyList<FollowedTeam>())
+    }.collectAsState()
 
     val scope = rememberCoroutineScope()
     var colorPickerTarget by remember { mutableStateOf<GuideLookColorPickerTarget?>(null) }

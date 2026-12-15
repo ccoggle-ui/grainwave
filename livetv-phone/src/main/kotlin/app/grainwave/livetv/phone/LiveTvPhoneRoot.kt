@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-@file:OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class)
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 
 package app.grainwave.livetv.phone
 
@@ -55,7 +56,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.ScheduleGameDto
@@ -101,20 +101,18 @@ import app.grainwave.livetv.recordings.RecordingsEvent
 import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.recordings.hasScheduledRecordingFor
 import app.grainwave.livetv.recordings.recordingRequestFor
-import app.grainwave.livetv.recordings.scheduledRecordingKeys
 import app.grainwave.livetv.recordings.scheduledRecordingKeysOf
 import app.grainwave.livetv.reminders.Reminder
 import app.grainwave.livetv.reminders.ReminderKind
 import app.grainwave.livetv.reminders.ReminderService
 import app.grainwave.livetv.reminders.hasReminderFor
-import app.grainwave.livetv.reminders.reminderKeys
 import app.grainwave.livetv.reminders.reminderKeysOf
 import app.grainwave.livetv.source.SourceCapabilities
 import app.grainwave.livetv.sports.FollowedTeam
 import app.grainwave.livetv.sports.SportsSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
@@ -237,11 +235,9 @@ private fun LiveTvPhoneGuide(
         if (enabled != null && sportsSource != null) {
             sportsSource.followedTeams
         } else {
-            flowOf(emptyList())
+            MutableStateFlow(emptyList<FollowedTeam>())
         }
-    }.collectAsState(
-        initial = if (enabled != null && sportsSource != null) sportsSource.followedTeams.value else emptyList(),
-    )
+    }.collectAsState()
     val hasTeamHighlightRule = remember(effectiveGuideCustomization.highlightRules) {
         effectiveGuideCustomization.highlightRules.any { it.kind == HighlightRuleKind.TEAM }
     }
@@ -288,16 +284,14 @@ private fun LiveTvPhoneGuide(
     val reminderFailed = stringResource(R.string.livetv_phone_reminder_failed)
     val reminderRemoveFailed = stringResource(R.string.livetv_phone_reminder_remove_failed)
     val localActive = enabled == null
-    val reminderKeys by remember(reminders, localActive) {
-        if (localActive) flowOf(emptySet<String>()) else reminders.reminderKeys
-    }.collectAsState(
-        initial = if (localActive) emptySet() else reminderKeysOf(reminders.reminders.value),
-    )
-    val scheduledRecordingKeys by remember(recordings, localActive) {
-        if (localActive) flowOf(emptySet<String>()) else recordings.scheduledRecordingKeys
-    }.collectAsState(
-        initial = if (localActive) emptySet() else scheduledRecordingKeysOf(recordings.state.value),
-    )
+    val remindersList by reminders.reminders.collectAsState()
+    val reminderKeys = remember(remindersList, localActive) {
+        if (localActive) emptySet() else reminderKeysOf(remindersList)
+    }
+    val recordingsState by recordings.state.collectAsState()
+    val scheduledRecordingKeys = remember(recordingsState, localActive) {
+        if (localActive) emptySet() else scheduledRecordingKeysOf(recordingsState)
+    }
     LaunchedEffect(recordings, localActive) {
         if (!localActive) recordings.refresh()
     }
