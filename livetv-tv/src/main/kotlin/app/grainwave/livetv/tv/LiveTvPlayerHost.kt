@@ -444,7 +444,7 @@ internal fun bannerContentFor(channel: LiveChannel, guide: GuideUiState, nowMs: 
  * still reach the player after it closes: the screen requests focus only once, on entry.
  */
 @Composable
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 @Suppress("DEPRECATION")
 internal fun LiveTvPlayerHost(
     playback: LiveTvPlayback,

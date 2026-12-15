@@ -67,7 +67,10 @@ internal fun rememberLiveTvEntry(): LiveTvEntry {
     val holder: LiveTvAvailabilityHolder = koinInject()
     val availability: LiveTvAvailability by holder.availability.collectAsState()
     val sessionProvider: SiloSessionProvider = koinInject()
-    val hasSession by sessionProvider.sessionSignals.map { it != null }.collectAsState(initial = false)
+    val hasSessionFlow = remember(sessionProvider) {
+        sessionProvider.sessionSignals.map { it != null }
+    }
+    val hasSession by hasSessionFlow.collectAsState(initial = false)
     val probe: EnabledLocalSourceProbe = koinInject()
     val hasEnabledLocalSource by probe.hasEnabledLocalSource.collectAsState(initial = false)
     return liveTvEntryDecision(

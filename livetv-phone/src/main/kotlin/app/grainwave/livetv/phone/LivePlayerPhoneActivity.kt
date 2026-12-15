@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-@file:OptIn(UnstableApi::class)
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 
 package app.grainwave.livetv.phone
 
@@ -23,7 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.platform.ComposeView
-import androidx.media3.common.util.UnstableApi
+import androidx.core.content.ContextCompat
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
@@ -357,11 +357,12 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             addAction(PipActionMapper.ACTION_CHANNEL_DOWN)
             addAction(PipActionMapper.ACTION_CLOSE)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(pipReceiver, filter, RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(pipReceiver, filter)
-        }
+        ContextCompat.registerReceiver(
+            this,
+            pipReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
     }
 
     private fun applyImmersiveFullscreen() {

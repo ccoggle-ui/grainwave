@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-@file:OptIn(UnstableApi::class)
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 
 package app.grainwave.livetv.tv.player
 
@@ -13,7 +13,6 @@ import android.view.Window
 import androidx.annotation.MainThread
 import androidx.media3.common.C
 import androidx.media3.common.Tracks
-import androidx.media3.common.util.UnstableApi
 import kotlin.math.abs
 import kotlin.math.roundToInt
 

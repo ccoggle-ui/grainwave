@@ -58,7 +58,6 @@ import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.reminders.Reminder
 import app.grainwave.livetv.reminders.ReminderKind
 import app.grainwave.livetv.reminders.ReminderService
-import app.grainwave.livetv.reminders.reminderKeys
 import app.grainwave.livetv.reminders.reminderKeysOf
 import app.grainwave.livetv.recordings.RecordingFailure
 import app.grainwave.livetv.recordings.RecordingPlaybackKind
@@ -66,7 +65,6 @@ import app.grainwave.livetv.recordings.RecordingsEvent
 import app.grainwave.livetv.recordings.RecordingsSource
 import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.recordings.recordingRequestFor
-import app.grainwave.livetv.recordings.scheduledRecordingKeys
 import app.grainwave.livetv.recordings.scheduledRecordingKeysOf
 import app.grainwave.livetv.recordings.toPlayTarget
 import app.grainwave.livetv.tv.recordings.RecordingsTvScreen
@@ -259,16 +257,14 @@ private fun LiveTvHome(
     val hiddenChannels: HiddenChannels = koinInject()
     val hidden by hiddenChannels.snapshot.collectAsState()
     val guide by viewModel.state.collectAsState()
-    val reminderKeys by remember(reminders, localActive) {
-        if (localActive) flowOf(emptySet<String>()) else reminders.reminderKeys
-    }.collectAsState(
-        initial = if (localActive) emptySet() else reminderKeysOf(reminders.reminders.value),
-    )
-    val scheduledRecordingKeys by remember(recordings, localActive) {
-        if (localActive) flowOf(emptySet<String>()) else recordings.scheduledRecordingKeys
-    }.collectAsState(
-        initial = if (localActive) emptySet() else scheduledRecordingKeysOf(recordings.state.value),
-    )
+    val remindersList by reminders.reminders.collectAsState()
+    val reminderKeys = remember(remindersList, localActive) {
+        if (localActive) emptySet() else reminderKeysOf(remindersList)
+    }
+    val recordingsState by recordings.state.collectAsState()
+    val scheduledRecordingKeys = remember(recordingsState, localActive) {
+        if (localActive) emptySet() else scheduledRecordingKeysOf(recordingsState)
+    }
     LaunchedEffect(recordings, localActive) {
         if (!localActive) recordings.refresh()
     }
