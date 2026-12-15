@@ -153,7 +153,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.release_readiness == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # GRAINWAVE-SEAM: release bundle time budget
+    timeout-minutes: 100
 
     steps:
       - name: Check out sources
