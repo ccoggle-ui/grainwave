@@ -2,4 +2,5 @@
 <full-backup-content>
     <exclude domain="file" path="credentials/" />
     <exclude domain="database" path="livetv.db" />
+    <exclude domain="sharedpref" path="grainwave_pro_billing.xml" />
 </full-backup-content>

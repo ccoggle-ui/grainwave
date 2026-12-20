@@ -22,10 +22,16 @@
     <string name="livetv_pro_feature_remote_shortcuts_desc">Put favorites, recordings, and multi-view on your remote\'s buttons.</string>
 
     <string name="livetv_pro_plan_yearly">Yearly</string>
+    <string name="livetv_pro_price_yearly">%1$s/year</string>
     <string name="livetv_pro_plan_lifetime">Lifetime</string>
     <string name="livetv_pro_plan_lifetime_desc">One-time purchase</string>
-    <string name="livetv_pro_free_trial">%1$d-day free trial</string>
-    <string name="livetv_pro_buy">Buy</string>
+    <string name="livetv_pro_free_trial">%1$d-day free trial, then %2$s/year</string>
+    <string name="livetv_pro_yearly_renewal_note">Renews automatically every year until you cancel. Cancel anytime in Google Play &gt; Payments &amp; subscriptions.</string>
+    <string name="livetv_pro_subscribe">Subscribe</string>
+    <string name="livetv_pro_start_trial">Start free trial</string>
+    <string name="livetv_pro_buy_once">Buy once</string>
+    <string name="livetv_pro_manage_subscription">Manage subscription</string>
+    <string name="livetv_pro_manage_subscription_unavailable">Open Google Play &gt; Payments &amp; subscriptions to manage your subscription.</string>
     <string name="livetv_pro_restore">Restore purchases</string>
     <string name="livetv_pro_close">Close</string>
     <string name="livetv_pro_loading">Loading plans…</string>
@@ -33,6 +39,4 @@
     <string name="livetv_pro_purchase_unavailable">This plan can\'t be bought right now. Try again later.</string>
     <string name="livetv_pro_pending">Payment is pending approval. Pro unlocks automatically once Google Play completes it.</string>
     <string name="livetv_pro_account_note">Pro follows your Google account, so buy it on the phone and your TV unlocks when signed in with the same account.</string>
-
-    <string name="livetv_pro_support_development">Support development: %1$s</string>
 </resources>

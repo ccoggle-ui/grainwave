@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.pro
 
+import androidx.annotation.StringRes
 import kotlinx.coroutines.flow.StateFlow
 
 enum class ProPlan { YEARLY, LIFETIME }
@@ -39,8 +40,19 @@ sealed interface PurchaseLaunchResult {
 }
 
 /**
+ * FOSS-only support metadata exposed by [ProStore]. Resource IDs come from
+ * the `foss` source set via compile-time `R.string` references so R8 retains
+ * them statically and the `play` flavor carries none of the string names.
+ */
+data class ProSupportInfo(
+    @StringRes val headerRes: Int? = null,
+    @StringRes val labelRes: Int,
+    val url: String,
+)
+
+/**
  * What the paywall UI needs beyond [Entitlements]. The `play` flavor backs it with Play Billing;
- * the `foss` flavor has nothing to sell and exposes [supportUrl] instead.
+ * the `foss` flavor has nothing to sell and exposes [supportInfo] instead.
  *
  * Launching a purchase needs an Activity, so the platform type is passed as [Any] here to keep
  * `:livetv-core` free of Android UI types; implementations cast it to `android.app.Activity`.
@@ -52,7 +64,7 @@ interface ProStore {
     val pending: StateFlow<Boolean>
 
     /** Non-null only in the `foss` flavor. The `play` flavor must never link outside Play Billing. */
-    val supportUrl: String?
+    val supportInfo: ProSupportInfo?
 
     suspend fun purchase(activity: Any, plan: ProPlan): PurchaseLaunchResult
 
@@ -61,7 +73,7 @@ interface ProStore {
 }
 
 /** `foss`: nothing to buy. */
-class NoBillingProStore(override val supportUrl: String?) : ProStore {
+class NoBillingProStore(override val supportInfo: ProSupportInfo?) : ProStore {
     override val state: StateFlow<ProStoreState> =
         kotlinx.coroutines.flow.MutableStateFlow(ProStoreState.Unavailable)
     override val pending: StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)

@@ -3,9 +3,11 @@
     <cloud-backup>
         <exclude domain="file" path="credentials/" />
         <exclude domain="database" path="livetv.db" />
+        <exclude domain="sharedpref" path="grainwave_pro_billing.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="credentials/" />
         <exclude domain="database" path="livetv.db" />
+        <exclude domain="sharedpref" path="grainwave_pro_billing.xml" />
     </device-transfer>
 </data-extraction-rules>

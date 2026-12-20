@@ -39,6 +39,31 @@ internal fun combinePurchaseQueries(
     if (inApp == null || subs == null) cached else entitlementState(inApp + subs)
 
 /**
+ * True only for an unacknowledged PURCHASED purchase carrying a Pro product,
+ * so acknowledgement never touches unrelated products on the account.
+ */
+internal fun needsProAcknowledgement(
+    purchaseState: Int,
+    isAcknowledged: Boolean,
+    products: List<String>,
+): Boolean =
+    products.any { it in PRO_PRODUCT_IDS } &&
+        purchaseState == Purchase.PurchaseState.PURCHASED &&
+        !isAcknowledged
+
+/**
+ * Selects purchases from whichever of the INAPP and SUBS queries succeeded
+ * (non-null) that need acknowledgement. Runs even on partial failure so
+ * Play's 3-day acknowledgement window is not missed while retrying the failed
+ * query.
+ */
+internal fun <T> purchasesToAcknowledge(
+    inApp: List<T>?,
+    subs: List<T>?,
+    needsAck: (T) -> Boolean,
+): List<T> = (inApp.orEmpty() + subs.orEmpty()).filter(needsAck)
+
+/**
  * Days in an ISO 8601 billing period for a free-trial phase (`P7D`, `P1W`).
  * Returns null for periods with no exact day count (`P1M`, `P1Y`) or garbage.
  */

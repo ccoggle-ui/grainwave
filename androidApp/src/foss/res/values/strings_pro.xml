@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- FOSS-only strings; must never ship in the Google Play build. -->
+<resources>
+    <string name="livetv_pro_support_header">Support</string>
+    <string name="livetv_pro_support_development">Support development</string>
+</resources>

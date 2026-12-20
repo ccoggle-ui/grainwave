@@ -136,6 +136,8 @@ class SiloApplication : Application(), Configuration.Provider, SingletonImageLoa
         // GRAINWAVE-SEAM: live tv — resolve the gateway locator so its init collectors start discovery.
         runCatching { koinApp.koin.get<app.grainwave.livetv.discovery.GatewayLocator>() }
         runCatching { koinApp.koin.get<app.grainwave.livetv.source.SourceRefreshScheduler>().enqueuePeriodic() }
+        // GRAINWAVE-SEAM: pro — resolve ProStore at start so Play Billing connects, refreshes entitlement, and acknowledges purchases (foss is a no-op).
+        runCatching { koinApp.koin.get<app.grainwave.livetv.pro.ProStore>() }
         // Live-home socket (Apple realtime-updates spec). Guarded — a dead
         // socket degrades to pull-to-refresh behavior.
         runCatching {

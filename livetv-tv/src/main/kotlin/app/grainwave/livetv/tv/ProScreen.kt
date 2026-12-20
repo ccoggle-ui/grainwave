@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-@file:OptIn(ExperimentalTvMaterial3Api::class)
+@file:OptIn(ExperimentalTvMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package app.grainwave.livetv.tv
 
@@ -10,11 +10,14 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,7 +45,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,7 +85,7 @@ import org.koin.compose.koinInject
  *
  * Uses [LiveTvDialogCard] over the standard dialog scrim with D-pad initial focus on the first
  * actionable button, focusable rows for scrolling through features, and Back to close. FOSS builds
- * render [ProStore.supportUrl] as plain text rather than a browser link.
+ * render [ProStore.supportInfo] as plain text rather than a browser link.
  */
 @Composable
 fun ProScreen(onDismiss: () -> Unit) {
@@ -88,11 +94,14 @@ fun ProScreen(onDismiss: () -> Unit) {
     val isPro by entitlements.isPro.collectAsState()
     val storeState by proStore.state.collectAsState()
     val pending by proStore.pending.collectAsState()
-    val supportUrl = proStore.supportUrl
-    val showPurchaseUi = supportUrl == null && !isPro
-    val activity = LocalContext.current.findActivity()
+    val supportInfo = proStore.supportInfo
+    val showPurchaseUi = supportInfo == null && !isPro
+    val context = LocalContext.current
+    val activity = context.findActivity()
+    val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var purchaseUnavailable by remember { mutableStateOf(false) }
+    var manageSubscriptionUnavailable by remember { mutableStateOf(false) }
 
     val readyOffers = if (showPurchaseUi) {
         (storeState as? ProStoreState.Ready)?.offers.orEmpty()
@@ -171,16 +180,20 @@ fun ProScreen(onDismiss: () -> Unit) {
                         when (storeState) {
                             ProStoreState.Loading -> {
                                 item(key = "loading") {
+                                    val loadingText = stringResource(R.string.livetv_pro_loading)
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .semantics(mergeDescendants = true) {
+                                                contentDescription = loadingText
+                                            }
                                             .padding(vertical = 6.dp),
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         LiveTvSpinner(size = 20.dp, strokeWidth = 2.dp)
                                         Text(
-                                            text = stringResource(R.string.livetv_pro_loading),
+                                            text = loadingText,
                                             style = LiveTvType.dialogBody(),
                                         )
                                     }
@@ -233,12 +246,12 @@ fun ProScreen(onDismiss: () -> Unit) {
                     }
 
                     item(key = "actions") {
-                        Row(
+                        FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (showPurchaseUi) {
                                 val restoreIsInitial = initialFocusKey == "restore"
@@ -253,6 +266,16 @@ fun ProScreen(onDismiss: () -> Unit) {
                                     } else {
                                         Modifier
                                     },
+                                )
+                            }
+                            if (supportInfo == null) {
+                                LiveTvDialogButton(
+                                    label = stringResource(R.string.livetv_pro_manage_subscription),
+                                    onClick = {
+                                        manageSubscriptionUnavailable =
+                                            runCatching { uriHandler.openUri(MANAGE_SUBSCRIPTION_URL) }.isFailure
+                                    },
+                                    style = LiveTvDialogActionStyle.Default,
                                 )
                             }
                             val closeIsInitial = initialFocusKey == "close"
@@ -275,10 +298,18 @@ fun ProScreen(onDismiss: () -> Unit) {
                         }
                     }
 
-                    if (supportUrl != null) {
-                        item(key = "support_url") {
+                    if (supportInfo == null && manageSubscriptionUnavailable) {
+                        item(key = "manage_subscription_unavailable") {
                             ProTvInfoBox(
-                                text = stringResource(R.string.livetv_pro_support_development, supportUrl),
+                                text = stringResource(R.string.livetv_pro_manage_subscription_unavailable),
+                            )
+                        }
+                    }
+
+                    if (supportInfo != null) {
+                        item(key = "support_info") {
+                            ProTvInfoBox(
+                                text = stringResource(supportInfo.labelRes, supportInfo.url),
                             )
                         }
                     }
@@ -323,11 +354,43 @@ private fun ProTvOfferRow(
         ProPlan.YEARLY -> stringResource(R.string.livetv_pro_plan_yearly)
         ProPlan.LIFETIME -> stringResource(R.string.livetv_pro_plan_lifetime)
     }
+    val priceText = when (offer.plan) {
+        ProPlan.YEARLY -> stringResource(R.string.livetv_pro_price_yearly, offer.formattedPrice)
+        ProPlan.LIFETIME -> offer.formattedPrice
+    }
     val planDetail = when (offer.plan) {
         ProPlan.YEARLY -> offer.freeTrialDays?.let { days ->
-            stringResource(R.string.livetv_pro_free_trial, days)
+            stringResource(R.string.livetv_pro_free_trial, days, offer.formattedPrice)
         }
         ProPlan.LIFETIME -> stringResource(R.string.livetv_pro_plan_lifetime_desc)
+    }
+    val renewalNote = if (offer.plan == ProPlan.YEARLY) {
+        stringResource(R.string.livetv_pro_yearly_renewal_note)
+    } else {
+        null
+    }
+    val buttonLabel = when (offer.plan) {
+        ProPlan.YEARLY -> if (offer.freeTrialDays != null) {
+            stringResource(R.string.livetv_pro_start_trial)
+        } else {
+            stringResource(R.string.livetv_pro_subscribe)
+        }
+        ProPlan.LIFETIME -> stringResource(R.string.livetv_pro_buy_once)
+    }
+    val accessibilityDescription = buildString {
+        append(planTitle)
+        append(", ")
+        append(priceText)
+        if (!planDetail.isNullOrBlank()) {
+            append(". ")
+            append(planDetail)
+        }
+        if (renewalNote != null) {
+            append(". ")
+            append(renewalNote)
+        }
+        append(". ")
+        append(buttonLabel)
     }
 
     Surface(
@@ -338,50 +401,67 @@ private fun ProTvOfferRow(
         colors = liveTvInvertedRowColors(containerColor = LiveTvColors.SelectedRest),
         border = liveTvInvertedRowBorder(),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = accessibilityDescription
+            },
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = planTitle,
+                        style = LiveTvType.settingsRow(),
+                        fontWeight = FontWeight.SemiBold,
+                        color = foreground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!planDetail.isNullOrBlank()) {
+                        Text(
+                            text = planDetail,
+                            style = LiveTvType.rowDetail(),
+                            color = foreground.copy(alpha = 0.72f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 Text(
-                    text = planTitle,
+                    text = priceText,
                     style = LiveTvType.settingsRow(),
                     fontWeight = FontWeight.SemiBold,
                     color = foreground,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
-                if (!planDetail.isNullOrBlank()) {
-                    Text(
-                        text = planDetail,
-                        style = LiveTvType.rowDetail(),
-                        color = foreground.copy(alpha = 0.72f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    text = buttonLabel,
+                    style = LiveTvType.dialogButton(),
+                    color = foreground,
+                    maxLines = 1,
+                )
             }
-            Text(
-                text = offer.formattedPrice,
-                style = LiveTvType.settingsRow(),
-                fontWeight = FontWeight.SemiBold,
-                color = foreground,
-                maxLines = 1,
-            )
-            Text(
-                text = stringResource(R.string.livetv_pro_buy),
-                style = LiveTvType.dialogButton(),
-                color = foreground,
-                maxLines = 1,
-            )
+            if (renewalNote != null) {
+                Text(
+                    text = renewalNote,
+                    style = LiveTvType.rowDetail(),
+                    color = foreground.copy(alpha = 0.72f),
+                    maxLines = 3,
+                )
+            }
         }
     }
 }
@@ -396,54 +476,72 @@ private fun ProTvFeatureRow(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val foreground = if (isFocused) LiveTvColors.DarkInk else Color.White
+    val container = if (isFocused) LiveTvColors.Paper else LiveTvColors.RowRest
+    val accessibilityDescription = buildString {
+        append(title)
+        if (description.isNotBlank()) {
+            append(". ")
+            append(description)
+        }
+        if (!badge.isNullOrBlank()) {
+            append(". ")
+            append(badge)
+        }
+    }
 
-    Surface(
-        onClick = {},
-        interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(shape = LiveTvShapes.RowShape),
-        colors = liveTvInvertedRowColors(),
-        border = liveTvInvertedRowBorder(),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
-        modifier = modifier.fillMaxWidth(),
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(LiveTvShapes.RowShape)
+            .background(container)
+            .then(
+                if (isFocused) {
+                    Modifier
+                } else {
+                    Modifier.border(1.dp, LiveTvColors.RowBorder, LiveTvShapes.RowShape)
+                },
+            )
+            .semantics(mergeDescendants = true) {
+                contentDescription = accessibilityDescription
+            }
+            .focusable(interactionSource = interactionSource)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = LiveTvType.settingsRow(),
-                    fontWeight = FontWeight.Medium,
-                    color = foreground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = description,
-                    style = LiveTvType.rowDetail(),
-                    color = foreground.copy(alpha = 0.72f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (!badge.isNullOrBlank()) {
-                Text(
-                    text = badge,
-                    style = LiveTvType.rowDetail(),
-                    color = foreground.copy(alpha = 0.65f),
-                    maxLines = 1,
-                )
-            }
+            Text(
+                text = title,
+                style = LiveTvType.settingsRow(),
+                fontWeight = FontWeight.Medium,
+                color = foreground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = description,
+                style = LiveTvType.rowDetail(),
+                color = foreground.copy(alpha = 0.72f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (!badge.isNullOrBlank()) {
+            Text(
+                text = badge,
+                style = LiveTvType.rowDetail(),
+                color = foreground.copy(alpha = 0.65f),
+                maxLines = 1,
+            )
         }
     }
 }
+
+private const val MANAGE_SUBSCRIPTION_URL =
+    "https://play.google.com/store/account/subscriptions?sku=pro_yearly&package=us.beaconops.grainwave"
 
 @Composable
 private fun ProTvInfoBox(

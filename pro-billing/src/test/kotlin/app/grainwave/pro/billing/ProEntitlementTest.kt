@@ -116,6 +116,81 @@ class ProEntitlementTest {
     }
 
     @Test
+    fun purchasesToAcknowledgeIncludesSucceededSideOnPartialFailure() {
+        data class StubPurchase(val id: String, val purchased: Boolean, val acknowledged: Boolean)
+
+        val inApp = listOf(
+            StubPurchase("lifetime_new", purchased = true, acknowledged = false),
+            StubPurchase("lifetime_ack", purchased = true, acknowledged = true),
+            StubPurchase("lifetime_pending", purchased = false, acknowledged = false),
+        )
+        val subs = listOf(
+            StubPurchase("yearly_new", purchased = true, acknowledged = false),
+            StubPurchase("yearly_ack", purchased = true, acknowledged = true),
+        )
+        val needsAck: (StubPurchase) -> Boolean = { it.purchased && !it.acknowledged }
+
+        assertEquals(
+            listOf(StubPurchase("lifetime_new", purchased = true, acknowledged = false)),
+            purchasesToAcknowledge(inApp = inApp, subs = null, needsAck = needsAck),
+        )
+        assertEquals(
+            listOf(StubPurchase("yearly_new", purchased = true, acknowledged = false)),
+            purchasesToAcknowledge(inApp = null, subs = subs, needsAck = needsAck),
+        )
+        assertEquals(
+            listOf(
+                StubPurchase("lifetime_new", purchased = true, acknowledged = false),
+                StubPurchase("yearly_new", purchased = true, acknowledged = false),
+            ),
+            purchasesToAcknowledge(inApp = inApp, subs = subs, needsAck = needsAck),
+        )
+        assertEquals(
+            emptyList<StubPurchase>(),
+            purchasesToAcknowledge<StubPurchase>(inApp = null, subs = null, needsAck = needsAck),
+        )
+    }
+
+    @Test
+    fun needsProAcknowledgementRequiresProProduct() {
+        assertTrue(
+            needsProAcknowledgement(
+                Purchase.PurchaseState.PURCHASED,
+                isAcknowledged = false,
+                products = listOf(LIFETIME_PRODUCT_ID),
+            )
+        )
+        assertTrue(
+            needsProAcknowledgement(
+                Purchase.PurchaseState.PURCHASED,
+                isAcknowledged = false,
+                products = listOf("some_other_product", YEARLY_PRODUCT_ID),
+            )
+        )
+        assertFalse(
+            needsProAcknowledgement(
+                Purchase.PurchaseState.PURCHASED,
+                isAcknowledged = false,
+                products = listOf("some_other_product"),
+            )
+        )
+        assertFalse(
+            needsProAcknowledgement(
+                Purchase.PurchaseState.PURCHASED,
+                isAcknowledged = true,
+                products = listOf(LIFETIME_PRODUCT_ID),
+            )
+        )
+        assertFalse(
+            needsProAcknowledgement(
+                Purchase.PurchaseState.PENDING,
+                isAcknowledged = false,
+                products = listOf(YEARLY_PRODUCT_ID),
+            )
+        )
+    }
+
+    @Test
     fun periodToDaysParsesDayAndWeekPeriods() {
         assertEquals(7, periodToDays("P7D"))
         assertEquals(7, periodToDays("P1W"))

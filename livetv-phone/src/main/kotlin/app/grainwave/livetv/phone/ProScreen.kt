@@ -53,7 +53,7 @@ import org.koin.compose.koinInject
  *
  * Renders as a full-screen [Dialog] so upstream settings stay a single row plus one call.
  * Play builds show Play Billing plans, Restore purchases, and no external links; FOSS builds
- * expose [ProStore.supportUrl] with no purchase controls.
+ * expose [ProStore.supportInfo] with no purchase controls.
  */
 @Composable
 fun ProScreen(onDismiss: () -> Unit) {
@@ -62,8 +62,9 @@ fun ProScreen(onDismiss: () -> Unit) {
     val isPro by entitlements.isPro.collectAsState()
     val storeState by proStore.state.collectAsState()
     val pending by proStore.pending.collectAsState()
-    val supportUrl = proStore.supportUrl
-    val activity = LocalContext.current.findActivity()
+    val supportInfo = proStore.supportInfo
+    val context = LocalContext.current
+    val activity = context.findActivity()
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var purchaseUnavailable by remember { mutableStateOf(false) }
@@ -103,112 +104,125 @@ fun ProScreen(onDismiss: () -> Unit) {
                 }
             }
 
-            if (supportUrl != null) {
+            if (supportInfo != null) {
                 item(key = "pro_support") {
-                    LiveTvSection(title = stringResource(R.string.livetv_pro_support_header)) {
+                    LiveTvSection(
+                        title = supportInfo.headerRes?.let { stringResource(it) },
+                    ) {
                         LiveTvNavigationRow(
-                            label = stringResource(R.string.livetv_pro_support_development),
-                            description = supportUrl,
-                            onClick = { runCatching { uriHandler.openUri(supportUrl) } },
+                            label = stringResource(supportInfo.labelRes),
+                            description = supportInfo.url,
+                            onClick = { runCatching { uriHandler.openUri(supportInfo.url) } },
                         )
                     }
                 }
-            } else if (!isPro) {
-                if (pending) {
-                    item(key = "pro_pending") {
-                        LiveTvSection(title = null) {
-                            LiveTvProse(
-                                body = stringResource(R.string.livetv_pro_pending),
-                                showDivider = false,
-                            )
-                        }
-                    }
-                }
-
-                if (purchaseUnavailable) {
-                    item(key = "pro_purchase_unavailable") {
-                        LiveTvSection(title = null) {
-                            LiveTvProse(
-                                body = stringResource(R.string.livetv_pro_purchase_unavailable),
-                                showDivider = false,
-                            )
-                        }
-                    }
-                }
-
-                item(key = "pro_plans") {
-                    LiveTvSection(
-                        title = stringResource(R.string.livetv_pro_plans_header),
-                        footer = stringResource(R.string.livetv_pro_account_note),
-                    ) {
-                        when (val current = storeState) {
-                            ProStoreState.Loading -> {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(
-                                            horizontal = LiveTvPhoneDimens.RowHorizontalPadding,
-                                            vertical = LiveTvPhoneDimens.RowVerticalPadding,
-                                        ),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    CircularProgressIndicator(
-                                        color = LiveTvPhoneColors.OnSurface,
-                                        strokeWidth = 2.dp,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.livetv_pro_loading),
-                                        style = LiveTvPhoneText.RowDescription,
-                                        color = LiveTvPhoneColors.SecondaryText,
-                                    )
-                                }
-                            }
-
-                            ProStoreState.Unavailable -> {
+            } else {
+                if (!isPro) {
+                    if (pending) {
+                        item(key = "pro_pending") {
+                            LiveTvSection(title = null) {
                                 LiveTvProse(
-                                    body = stringResource(R.string.livetv_pro_unavailable),
+                                    body = stringResource(R.string.livetv_pro_pending),
                                     showDivider = false,
                                 )
                             }
+                        }
+                    }
 
-                            is ProStoreState.Ready -> {
-                                if (current.offers.isEmpty()) {
+                    if (purchaseUnavailable) {
+                        item(key = "pro_purchase_unavailable") {
+                            LiveTvSection(title = null) {
+                                LiveTvProse(
+                                    body = stringResource(R.string.livetv_pro_purchase_unavailable),
+                                    showDivider = false,
+                                )
+                            }
+                        }
+                    }
+
+                    item(key = "pro_plans") {
+                        LiveTvSection(
+                            title = stringResource(R.string.livetv_pro_plans_header),
+                            footer = stringResource(R.string.livetv_pro_account_note),
+                        ) {
+                            when (val current = storeState) {
+                                ProStoreState.Loading -> {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(
+                                                horizontal = LiveTvPhoneDimens.RowHorizontalPadding,
+                                                vertical = LiveTvPhoneDimens.RowVerticalPadding,
+                                            ),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        CircularProgressIndicator(
+                                            color = LiveTvPhoneColors.OnSurface,
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.livetv_pro_loading),
+                                            style = LiveTvPhoneText.RowDescription,
+                                            color = LiveTvPhoneColors.SecondaryText,
+                                        )
+                                    }
+                                }
+
+                                ProStoreState.Unavailable -> {
                                     LiveTvProse(
                                         body = stringResource(R.string.livetv_pro_unavailable),
                                         showDivider = false,
                                     )
-                                } else {
-                                    current.offers.forEachIndexed { index, offer ->
-                                        ProOfferPhoneRow(
-                                            offer = offer,
-                                            primary = index == 0,
-                                            enabled = activity != null && !pending,
-                                            onBuy = {
-                                                val act = activity
-                                                if (act != null) {
-                                                    purchaseUnavailable = false
-                                                    scope.launch {
-                                                        purchaseUnavailable =
-                                                            proStore.purchase(act, offer.plan) is
-                                                                PurchaseLaunchResult.Unavailable
-                                                    }
-                                                }
-                                            },
+                                }
+
+                                is ProStoreState.Ready -> {
+                                    if (current.offers.isEmpty()) {
+                                        LiveTvProse(
+                                            body = stringResource(R.string.livetv_pro_unavailable),
+                                            showDivider = false,
                                         )
+                                    } else {
+                                        current.offers.forEachIndexed { index, offer ->
+                                            ProOfferPhoneRow(
+                                                offer = offer,
+                                                primary = index == 0,
+                                                enabled = activity != null && !pending,
+                                                onBuy = {
+                                                    val act = activity
+                                                    if (act != null) {
+                                                        purchaseUnavailable = false
+                                                        scope.launch {
+                                                            purchaseUnavailable =
+                                                                proStore.purchase(act, offer.plan) is
+                                                                    PurchaseLaunchResult.Unavailable
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+
+                    item(key = "pro_restore") {
+                        LiveTvSection(title = null) {
+                            LiveTvButtonRow(
+                                label = stringResource(R.string.livetv_pro_restore),
+                                onClick = { proStore.restorePurchases() },
+                            )
+                        }
+                    }
                 }
 
-                item(key = "pro_restore") {
+                item(key = "pro_manage_subscription") {
                     LiveTvSection(title = null) {
-                        LiveTvButtonRow(
-                            label = stringResource(R.string.livetv_pro_restore),
-                            onClick = { proStore.restorePurchases() },
+                        LiveTvNavigationRow(
+                            label = stringResource(R.string.livetv_pro_manage_subscription),
+                            onClick = { runCatching { uriHandler.openUri(MANAGE_SUBSCRIPTION_URL) } },
                         )
                     }
                 }
@@ -228,11 +242,28 @@ private fun ProOfferPhoneRow(
         ProPlan.YEARLY -> stringResource(R.string.livetv_pro_plan_yearly)
         ProPlan.LIFETIME -> stringResource(R.string.livetv_pro_plan_lifetime)
     }
+    val priceText = when (offer.plan) {
+        ProPlan.YEARLY -> stringResource(R.string.livetv_pro_price_yearly, offer.formattedPrice)
+        ProPlan.LIFETIME -> offer.formattedPrice
+    }
     val planDetail = when (offer.plan) {
         ProPlan.YEARLY -> offer.freeTrialDays?.let { days ->
-            stringResource(R.string.livetv_pro_free_trial, days)
+            stringResource(R.string.livetv_pro_free_trial, days, offer.formattedPrice)
         }
         ProPlan.LIFETIME -> stringResource(R.string.livetv_pro_plan_lifetime_desc)
+    }
+    val renewalNote = if (offer.plan == ProPlan.YEARLY) {
+        stringResource(R.string.livetv_pro_yearly_renewal_note)
+    } else {
+        null
+    }
+    val buttonText = when (offer.plan) {
+        ProPlan.YEARLY -> if (offer.freeTrialDays != null) {
+            stringResource(R.string.livetv_pro_start_trial)
+        } else {
+            stringResource(R.string.livetv_pro_subscribe)
+        }
+        ProPlan.LIFETIME -> stringResource(R.string.livetv_pro_buy_once)
     }
     Column(
         modifier = Modifier
@@ -267,13 +298,20 @@ private fun ProOfferPhoneRow(
                 }
             }
             Text(
-                text = offer.formattedPrice,
+                text = priceText,
                 style = LiveTvPhoneText.RowValue,
                 color = LiveTvPhoneColors.OnSurface,
             )
         }
+        if (renewalNote != null) {
+            Text(
+                text = renewalNote,
+                style = LiveTvPhoneText.RowDescription,
+                color = LiveTvPhoneColors.SecondaryText,
+            )
+        }
         LiveTvActionButton(
-            text = stringResource(R.string.livetv_pro_buy),
+            text = buttonText,
             onClick = onBuy,
             kind = if (primary) LiveTvButtonKind.Primary else LiveTvButtonKind.Glass,
             enabled = enabled,
@@ -281,6 +319,9 @@ private fun ProOfferPhoneRow(
         )
     }
 }
+
+private const val MANAGE_SUBSCRIPTION_URL =
+    "https://play.google.com/store/account/subscriptions?sku=pro_yearly&package=us.beaconops.grainwave"
 
 @get:StringRes
 private val ProFeature.titleRes: Int

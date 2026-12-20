@@ -108,6 +108,8 @@ class SiloTvApplication : Application(), Configuration.Provider, SingletonImageL
         // GRAINWAVE-SEAM: live tv — resolve the gateway locator so its init collectors start discovery.
         runCatching { koinApp.koin.get<app.grainwave.livetv.discovery.GatewayLocator>() }
         runCatching { koinApp.koin.get<app.grainwave.livetv.source.SourceRefreshScheduler>().enqueuePeriodic() }
+        // GRAINWAVE-SEAM: pro — resolve ProStore at start so Play Billing connects, refreshes entitlement, and acknowledges purchases (foss is a no-op).
+        runCatching { koinApp.koin.get<app.grainwave.livetv.pro.ProStore>() }
         // Use the active server's local address at home (LocalRouteController).
         // Guarded — without it every request stays on the saved address.
         runCatching {
