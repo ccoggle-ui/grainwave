@@ -60,7 +60,7 @@
 
     <string name="grainwave_tv_legal_lib_bouncycastle_name">Bouncy Castle</string>
     <string name="grainwave_tv_legal_lib_bouncycastle_license">MIT (Bouncy Castle License)</string>
-    <string name="grainwave_tv_legal_lib_bouncycastle_desc">The Legion of the Bouncy Castle (bcprov / bctls 1.84) for TLS-PSK local companion pairing.</string>
+    <string name="grainwave_tv_legal_lib_bouncycastle_desc">The Legion of the Bouncy Castle (bcprov / bctls 1.87) for TLS-PSK local companion pairing.</string>
 
     <string name="grainwave_tv_legal_lib_zxing_name">ZXing Core</string>
     <string name="grainwave_tv_legal_lib_zxing_license">Apache-2.0</string>

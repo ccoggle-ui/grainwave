@@ -202,7 +202,7 @@ class ChannelActionsViewModel(
         viewModelScope.launch {
             val written = favorites.setFavorites(next.toList())
             if (written) {
-                _state.update { it.copy(pendingFavoriteChannelId = null) }
+                _state.update { it.copy(pendingFavoriteChannelId = null, favoriteError = null) }
             } else {
                 _state.update {
                     it.copy(

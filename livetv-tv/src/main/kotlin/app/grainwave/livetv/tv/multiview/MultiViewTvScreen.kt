@@ -57,6 +57,7 @@ import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.MultiViewFourTileLayout
 import app.grainwave.livetv.player.LiveChannel
+import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.MultiViewCapability
 import app.grainwave.livetv.player.MultiViewPlayerPool
 import app.grainwave.livetv.player.MultiViewTileState
@@ -66,6 +67,8 @@ import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.osd.MiniGuideAction
 import app.grainwave.livetv.tv.osd.MiniGuideOverlay
 import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_BACK
+import app.grainwave.livetv.tv.player.StreamLimitReason
+import app.grainwave.livetv.tv.player.streamLimitReason
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDialogOption
 import app.grainwave.livetv.tv.ui.LiveTvOptionDialog
@@ -142,6 +145,7 @@ internal fun MultiViewTvScreen(
     fourTileLayout: MultiViewFourTileLayout = MultiViewFourTileLayout.DEFAULT,
     onToggleFourTileLayout: (() -> Unit)? = null,
     onLoadFollowedLivePreset: (suspend (maxTiles: Int) -> List<LiveChannel>)? = null,
+    nowUtcMs: Long? = null,
 ) {
     val tileStates by pool.tileStates.collectAsState(
         initial = List<MultiViewTileState>(pool.tileCount) { MultiViewTileState.Idle },
@@ -195,6 +199,15 @@ internal fun MultiViewTvScreen(
         if (noticeRes != null) {
             delay(NOTICE_DURATION_MS)
             noticeRes = null
+        }
+    }
+
+    var wallNowMs by remember(miniGuideOpen) { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(miniGuideOpen) {
+        if (!miniGuideOpen) return@LaunchedEffect
+        while (true) {
+            wallNowMs = System.currentTimeMillis()
+            delay(30_000L)
         }
     }
 
@@ -455,6 +468,7 @@ internal fun MultiViewTvScreen(
                 onClose = { miniGuideOpen = false },
                 onAddToMultiView = onAddToMultiView,
                 extraActions = miniGuideExtraActions,
+                nowUtcMs = nowUtcMs ?: wallNowMs,
             )
         }
         if (tileActionsOpen) {
@@ -578,9 +592,20 @@ private fun MultiViewTile(
             ),
     ) {
         if (player != null) {
+            val keepScreenOn =
+                state is MultiViewTileState.Playing ||
+                    state is MultiViewTileState.Tuning ||
+                    state is MultiViewTileState.Retrying
             AndroidView(
                 factory = { context -> PlayerView(context).apply { useController = false } },
-                update = { playerView -> playerView.player = player },
+                update = { playerView ->
+                    playerView.player = player
+                    playerView.keepScreenOn = keepScreenOn
+                },
+                onRelease = { playerView ->
+                    playerView.keepScreenOn = false
+                    playerView.player = null
+                },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -618,7 +643,19 @@ private fun MultiViewTileState.channelOrNull(): LiveChannel? =
 private fun tileStatusRes(state: MultiViewTileState): Int? =
     when (state) {
         is MultiViewTileState.Tuning, is MultiViewTileState.Retrying -> R.string.multi_view_tile_tuning
-        is MultiViewTileState.Failed -> R.string.multi_view_tile_failed
+        is MultiViewTileState.Failed -> when (val kind = state.kind) {
+            is LiveErrorKind.StreamLimit -> when (streamLimitReason(kind.reason)) {
+                StreamLimitReason.USER_LIMIT -> R.string.livetv_player_stream_limit_user
+                StreamLimitReason.GLOBAL_LIMIT -> R.string.livetv_player_stream_limit_global
+                StreamLimitReason.GROUP_LIMIT -> R.string.livetv_player_stream_limit_group
+                StreamLimitReason.OTHER -> R.string.livetv_player_stream_limit_other
+            }
+            LiveErrorKind.NotEnabled -> R.string.livetv_player_not_enabled
+            LiveErrorKind.ChannelHidden -> R.string.livetv_player_channel_hidden
+            LiveErrorKind.UpstreamUnavailable,
+            LiveErrorKind.StreamUnauthorized,
+            is LiveErrorKind.Unexpected -> R.string.multi_view_tile_failed
+        }
         MultiViewTileState.NotEnoughDecoders -> R.string.multi_view_tile_no_decoder
         MultiViewTileState.Idle, is MultiViewTileState.Playing -> null
     }

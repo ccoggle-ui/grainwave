@@ -144,9 +144,6 @@ private const val MAX_DEEP_LINK_NAV_ATTEMPTS = 3
  */
 private const val CAST_PLAYBACK_TEARDOWN_TIMEOUT_MS = 15_000L
 
-/** Upper bound for Live TV availability and channel-catalog validation on a cast `live_launch`. */
-private const val LIVE_CAST_VALIDATE_TIMEOUT_MS = 5_000L
-
 /** Upper bound on how long the Profile Selection cover waits for the picker's transition. */
 private const val PROFILE_COVER_MAX_MS = 2_000L
 
@@ -545,10 +542,6 @@ fun TvAppNavigation(
     val libraryPlaybackPrefsStore: LibraryPlaybackPrefsStore = koinInject()
     val watchNextSeeder: WatchNextSeeder = koinInject()
     val siloCastReceiver: TvSiloCastReceiver = koinInject()
-    val liveTvAvailabilityHolder: app.grainwave.livetv.discovery.LiveTvAvailabilityHolder = koinInject()
-    val liveTvGatewayLocator: app.grainwave.livetv.discovery.GatewayLocator = koinInject()
-    val liveTvChannelRepository: app.grainwave.livetv.repository.ChannelRepository = koinInject()
-    val liveTvHiddenGate: app.grainwave.livetv.hidden.HiddenChannelGate = koinInject() // GRAINWAVE-SEAM: live tv cast
     val watchPartyRepository: WatchTogetherRepository = koinInject()
     val diagnosticsViewModel = koinViewModel<TvDiagnosticsViewModel>()
     val diagnosticsState by diagnosticsViewModel.state.collectAsState()
@@ -702,93 +695,8 @@ fun TvAppNavigation(
         }
     }
 
-    // GRAINWAVE-SEAM: live tv cast — validates Live TV availability and the
-    // channel against the active profile's gateway catalog, then routes to the
-    // fullscreen Live TV player (or replies with a wire Error and shows nothing).
-    LaunchedEffect(siloCastReceiver) {
-        siloCastReceiver.liveLaunchRequests.collect { launch ->
-            if (!siloCastReceiver.confirmLaunch(launch.id)) return@collect
-            if (launch.request.channelId <= 0) {
-                val error = org.siloserver.silo.tv.cast.TvLiveCastPolicy.channelNotFoundError()
-                siloCastReceiver.rejectLaunch(launch.id, error.code, error.message)
-                return@collect
-            }
-            val currentAvailability = liveTvAvailabilityHolder.availability.value
-            val availability = if (
-                org.siloserver.silo.tv.cast.TvLiveCastPolicy.shouldRefreshAvailability(
-                    availability = currentAvailability,
-                    usedBorrowedIdentity = launch.usedBorrowedIdentity,
-                )
-            ) {
-                withTimeoutOrNull(LIVE_CAST_VALIDATE_TIMEOUT_MS) {
-                    runCatching { liveTvGatewayLocator.refresh() }
-                        .onFailure { if (it is CancellationException) throw it }
-                        .getOrNull()
-                } ?: liveTvAvailabilityHolder.availability.value
-            } else {
-                currentAvailability
-            }
-            if (!siloCastReceiver.confirmLaunch(launch.id)) return@collect
-            org.siloserver.silo.tv.cast.TvLiveCastPolicy.availabilityError(availability)?.let { error ->
-                siloCastReceiver.rejectLaunch(launch.id, error.code, error.message)
-                return@collect
-            }
-            val cached = withTimeoutOrNull(LIVE_CAST_VALIDATE_TIMEOUT_MS) {
-                runCatching { liveTvChannelRepository.state.first() }
-                    .onFailure { if (it is CancellationException) throw it }
-                    .getOrNull()
-            }
-            var resolved = cached?.let { snapshot ->
-                org.siloserver.silo.tv.cast.TvLiveCastPolicy.resolveChannel(
-                    channelId = launch.request.channelId,
-                    requestedName = launch.request.channelName,
-                    knownChannels = snapshot.channels,
-                )
-            }
-            if (resolved == null) {
-                val refreshResult = withTimeoutOrNull(LIVE_CAST_VALIDATE_TIMEOUT_MS) {
-                    runCatching { liveTvChannelRepository.refresh() }
-                        .onFailure { if (it is CancellationException) throw it }
-                        .getOrNull()
-                }
-                val refreshed = withTimeoutOrNull(LIVE_CAST_VALIDATE_TIMEOUT_MS) {
-                    runCatching { liveTvChannelRepository.state.first() }
-                        .onFailure { if (it is CancellationException) throw it }
-                        .getOrNull()
-                }
-                resolved = refreshed?.let { snapshot ->
-                    org.siloserver.silo.tv.cast.TvLiveCastPolicy.resolveChannel(
-                        channelId = launch.request.channelId,
-                        requestedName = launch.request.channelName,
-                        knownChannels = snapshot.channels,
-                    )
-                }
-                if (resolved == null) {
-                    val error = org.siloserver.silo.tv.cast.TvLiveCastPolicy.channelRefreshError(refreshResult)
-                    siloCastReceiver.rejectLaunch(launch.id, error.code, error.message)
-                    return@collect
-                }
-            }
-            org.siloserver.silo.tv.cast.TvLiveCastPolicy.hiddenChannelError(liveTvHiddenGate, resolved)?.let {
-                siloCastReceiver.rejectLaunch(launch.id, it.code, it.message)
-                return@collect
-            }
-            if (!siloCastReceiver.confirmLaunch(launch.id)) return@collect
-            app.grainwave.livetv.tv.LiveTvLaunch.offerChannel(
-                channelId = resolved.channelId,
-                channelName = resolved.name,
-                castLaunchId = launch.id,
-            )
-            if (navController.currentDestination?.route != TvRoute.Main.route) {
-                if (!navController.popBackStack(TvRoute.Main.route, inclusive = false)) {
-                    navController.navigate(TvRoute.Main.route) {
-                        popUpTo(0) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                }
-            }
-        }
-    }
+    // GRAINWAVE-SEAM: live tv cast
+    org.siloserver.silo.tv.cast.TvLiveCastLaunchEffect(siloCastReceiver, navController)
 
     // Watch Next launcher deep links. [MainTvActivity] publishes the launching
     // (or warm-launch) URI into the shared flow; we consume it here once and

@@ -38,6 +38,7 @@
     </plurals>
     <string name="livetv_pin_error_paused_seconds">Too many wrong PINs. Try again in %1$d s.</string>
     <string name="livetv_pin_error_paused_minutes">Too many wrong PINs. Try again in %1$d min.</string>
+    <string name="livetv_pin_error_storage">Couldn\'t access secure PIN storage. Try again.</string>
 
     <string name="livetv_pin_key_backspace_cd">Delete digit</string>
     <string name="livetv_pin_key_ok">OK</string>

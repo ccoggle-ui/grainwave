@@ -5,6 +5,7 @@ package app.grainwave.livetv.tv.osd
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -174,13 +176,27 @@ fun MiniGuideOverlay(
     val focusTargetIndex = channels.indexOfFirst { it.channelId == currentChannelId }.coerceAtLeast(0)
     var highlightedChannelId by remember { mutableStateOf(currentChannelId) }
     val timeFormat = remember { DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()) }
-    val nowMs = nowUtcMs ?: clockMs()
+    // Keep clockMs monotonic for the idle timer; always compare programme bounds against epoch wall-clock time.
+    val nowMs = remember(nowUtcMs) { nowUtcMs ?: System.currentTimeMillis() }
+    val firstEnabledExtraIndex = extraActions.indexOfFirst { it.enabled }.takeIf { it >= 0 }
+    val emptyFocusTarget = when {
+        channels.isNotEmpty() -> null
+        onOpenAudio != null -> "audio"
+        onOpenSubtitles != null -> "subtitles"
+        onOpenPicture != null -> "picture"
+        onAddToList != null && highlightedChannelId != null -> "add_to_list"
+        onAddToMultiView != null && highlightedChannelId != null -> "add_to_multi_view"
+        firstEnabledExtraIndex != null -> "extra_$firstEnabledExtraIndex"
+        else -> "empty"
+    }
 
-    LaunchedEffect(selectedGroupId, channels.isEmpty(), extraActions.isNotEmpty()) {
+    LaunchedEffect(selectedGroupId, channels.isEmpty(), focusTargetIndex, emptyFocusTarget) {
         if (channels.isNotEmpty()) {
             listState.scrollToItem(focusTargetIndex)
+            withFrameNanos { }
             runCatching { focusRequester.requestFocus() }
-        } else if (extraActions.isNotEmpty()) {
+        } else {
+            withFrameNanos { }
             runCatching { focusRequester.requestFocus() }
         }
     }
@@ -239,7 +255,16 @@ fun MiniGuideOverlay(
                 )
                 if (channels.isEmpty()) {
                     Box(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .then(
+                                if (emptyFocusTarget == "empty") {
+                                    Modifier.focusRequester(focusRequester).focusable()
+                                } else {
+                                    Modifier
+                                },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -255,10 +280,8 @@ fun MiniGuideOverlay(
                         verticalArrangement = Arrangement.spacedBy(ROW_SPACING),
                     ) {
                         itemsIndexed(channels, key = { _, channel -> channel.channelId }) { index, channel ->
-                            val nowNext = nowAndNext(
-                                channel.channelId.toIntOrNull()?.let { programmesByChannel[it] }.orEmpty(),
-                                nowMs,
-                            )
+                            val programmes = channel.channelId.toIntOrNull()?.let { programmesByChannel[it] }.orEmpty()
+                            val nowNext = remember(programmes, nowMs) { nowAndNext(programmes, nowMs) }
                             val nowProgress = nowNext.now?.let { slot ->
                                 val durationMs = slot.endMs - slot.startMs
                                 if (durationMs > 0L) {
@@ -289,7 +312,9 @@ fun MiniGuideOverlay(
                         label = stringResource(R.string.livetv_player_audio),
                         icon = Icons.AutoMirrored.Rounded.VolumeUp,
                         onClick = openAudio,
-                        modifier = Modifier.testTag(MiniGuideTestTags.AUDIO_OPTIONS),
+                        modifier = Modifier
+                            .then(if (emptyFocusTarget == "audio") Modifier.focusRequester(focusRequester) else Modifier)
+                            .testTag(MiniGuideTestTags.AUDIO_OPTIONS),
                     )
                 }
                 onOpenSubtitles?.let { openSubtitles ->
@@ -297,7 +322,9 @@ fun MiniGuideOverlay(
                         label = stringResource(R.string.livetv_player_subtitles),
                         icon = Icons.Rounded.Subtitles,
                         onClick = openSubtitles,
-                        modifier = Modifier.testTag(MiniGuideTestTags.SUBTITLE_OPTIONS),
+                        modifier = Modifier
+                            .then(if (emptyFocusTarget == "subtitles") Modifier.focusRequester(focusRequester) else Modifier)
+                            .testTag(MiniGuideTestTags.SUBTITLE_OPTIONS),
                     )
                 }
                 onOpenPicture?.let { openPicture ->
@@ -305,7 +332,9 @@ fun MiniGuideOverlay(
                         label = stringResource(R.string.livetv_player_picture),
                         icon = Icons.Rounded.AspectRatio,
                         onClick = openPicture,
-                        modifier = Modifier.testTag(MiniGuideTestTags.PICTURE_OPTIONS),
+                        modifier = Modifier
+                            .then(if (emptyFocusTarget == "picture") Modifier.focusRequester(focusRequester) else Modifier)
+                            .testTag(MiniGuideTestTags.PICTURE_OPTIONS),
                     )
                 }
                 onAddToList?.let { addToList ->
@@ -315,7 +344,9 @@ fun MiniGuideOverlay(
                         icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
                         enabled = target != null,
                         onClick = { target?.let(addToList) },
-                        modifier = Modifier.testTag(MiniGuideTestTags.ADD_TO_LIST),
+                        modifier = Modifier
+                            .then(if (emptyFocusTarget == "add_to_list") Modifier.focusRequester(focusRequester) else Modifier)
+                            .testTag(MiniGuideTestTags.ADD_TO_LIST),
                     )
                 }
                 onAddToMultiView?.let { addToMultiView ->
@@ -325,12 +356,14 @@ fun MiniGuideOverlay(
                         icon = Icons.Outlined.GridView,
                         enabled = target != null,
                         onClick = { target?.let(addToMultiView) },
-                        modifier = Modifier.testTag(MiniGuideTestTags.ADD_TO_MULTI_VIEW),
+                        modifier = Modifier
+                            .then(if (emptyFocusTarget == "add_to_multi_view") Modifier.focusRequester(focusRequester) else Modifier)
+                            .testTag(MiniGuideTestTags.ADD_TO_MULTI_VIEW),
                     )
                 }
                 extraActions.forEachIndexed { index, action ->
                     var actionModifier: Modifier = Modifier
-                    if (channels.isEmpty() && index == 0) {
+                    if (emptyFocusTarget == "extra_$index") {
                         actionModifier = actionModifier.focusRequester(focusRequester)
                     }
                     action.testTag?.let { tag ->

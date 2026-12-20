@@ -4,6 +4,7 @@ package app.grainwave.livetv.tv.guide
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -172,21 +174,33 @@ fun LiveTvGuideGrid(
     LaunchedEffect(Unit) { liveRailTrace { "guideGrid open nowUtcMs=$nowUtcMs" } }
     LaunchedEffect(focusedRow, focusedColumn) { liveRailTrace { "stateColumn row=$focusedRow column=$focusedColumn" } }
 
+    val currentNowUtcMs by rememberUpdatedState(nowUtcMs)
+    val currentOnMoveFocus by rememberUpdatedState(onMoveFocus)
+    val currentOnWindowFollow by rememberUpdatedState(onWindowFollow)
+    val currentOnTune by rememberUpdatedState(onTune)
+    val currentOnRequestReminder by rememberUpdatedState(onRequestReminder)
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val currentChannels by rememberUpdatedState(channels)
+    val currentState by rememberUpdatedState(state)
+    val currentWindowStart by rememberUpdatedState(windowStart)
+    val currentWindowEnd by rememberUpdatedState(windowEnd)
+    val currentFocusedKey by rememberUpdatedState(focusedKey)
+
     fun programmesAt(row: Int): List<GuideProgrammeDto> =
-        channels.getOrNull(row)?.let { state.programmesFor(it) }.orEmpty()
+        currentChannels.getOrNull(row)?.let { currentState.programmesFor(it) }.orEmpty()
 
     fun moveTo(row: Int, column: Int) {
-        onMoveFocus(row, column)
+        currentOnMoveFocus(row, column)
         val programme = programmesAt(row).getOrNull(column) ?: return
         val start = parseGuideInstantMs(programme.start) ?: return
         val end = parseGuideInstantMs(programme.end) ?: return
-        if (end <= windowStart || start >= windowEnd) {
-            onWindowFollow(alignToThirtyMinutesUtcMs(start))
+        if (end <= currentWindowStart || start >= currentWindowEnd) {
+            currentOnWindowFollow(alignToThirtyMinutesUtcMs(start))
         }
     }
 
     fun moveRow(row: Int, anchorMs: Long) {
-        val anchor = anchorMs.coerceIn(windowStart, windowEnd - 1)
+        val anchor = anchorMs.coerceIn(currentWindowStart, currentWindowEnd - 1)
         moveTo(row, guideColumnForTime(programmesAt(row), anchor))
     }
 
@@ -197,18 +211,20 @@ fun LiveTvGuideGrid(
     // window merge that re-indexes columns cannot make the grid match or move to a stale position.
     fun onCellFocused(row: Int, column: Int, key: String) {
         if (usableMarked.compareAndSet(false, true)) LivePerf.mark("guide_usable")
+        val stateKey = currentFocusedKey
+        val pendingNow = currentInitialNowPending
         liveRailTrace {
-            "cellFocus row=$row column=$column key=$key pendingNow=$initialNowPending stateKey=$focusedKey"
+            "cellFocus row=$row column=$column key=$key pendingNow=$pendingNow stateKey=$stateKey"
         }
-        if (initialNowPending) {
-            if (key == focusedKey) {
+        if (pendingNow) {
+            if (key == stateKey) {
                 initialNowPending = false
             } else {
                 liveRailTrace { "cellFocus ignored row=$row column=$column pendingNow=true" }
             }
             return
         }
-        if (key != focusedKey) moveTo(row, column)
+        if (key != stateKey) moveTo(row, column)
     }
 
     fun onStep(row: Int, column: Int, step: GuideStep, anchorMs: Long): Boolean {
@@ -232,8 +248,32 @@ fun LiveTvGuideGrid(
                 false
             }
             GuideStep.Down -> {
-                if (row < channels.lastIndex) moveRow(row + 1, anchorMs)
+                if (row < currentChannels.lastIndex) moveRow(row + 1, anchorMs)
                 true
+            }
+        }
+    }
+
+    val stableOnStep = remember {
+        { r: Int, c: Int, step: GuideStep, anchorMs: Long -> onStep(r, c, step, anchorMs) }
+    }
+    val stableOnFocusCell = remember {
+        { r: Int, c: Int, key: String -> onCellFocused(r, c, key) }
+    }
+    val stableOnTune = remember {
+        { ch: LiveChannelEntity -> currentOnTune(ch) }
+    }
+    val stableOnRequestReminder = remember {
+        { ch: LiveChannelEntity, prog: GuideProgrammeDto -> currentOnRequestReminder(ch, prog) }
+    }
+    val stableOnLongPress = remember {
+        { ch: LiveChannelEntity, prog: GuideProgrammeDto? -> currentOnLongPress(ch, prog) }
+    }
+    val stableOnRowPlaced = remember {
+        {
+            if (paintMarked.compareAndSet(false, true)) {
+                LivePerf.mark("guide_first_paint")
+                currentOnFirstPaint()
             }
         }
     }
@@ -288,11 +328,50 @@ fun LiveTvGuideGrid(
         val key = focusedKey ?: return@LaunchedEffect
         if (!focusActive) return@LaunchedEffect
 
-        val visible = listState.layoutInfo.visibleItemsInfo
-        val firstVisible = visible.firstOrNull()?.index
-        val lastVisible = visible.lastOrNull()?.index
-        if (firstVisible == null || focusedRow < firstVisible || focusedRow > (lastVisible ?: firstVisible)) {
+        val layoutInfo = listState.layoutInfo
+        val visible = layoutInfo.visibleItemsInfo
+        val firstVisible = visible.firstOrNull()
+        val lastVisible = visible.lastOrNull()
+        if (firstVisible == null || lastVisible == null) {
             listState.animateScrollToItem(focusedRow)
+        } else {
+            val rowPx = firstVisible.size.coerceAtLeast(1)
+            val viewportStart = layoutInfo.viewportStartOffset
+            val viewportEnd = layoutInfo.viewportEndOffset
+            val viewportHeight = (viewportEnd - viewportStart).coerceAtLeast(rowPx)
+            when {
+                focusedRow == lastVisible.index + 1 -> {
+                    val needed = (lastVisible.offset + lastVisible.size + rowPx) - viewportEnd
+                    if (needed > 0) listState.animateScrollBy(needed.toFloat())
+                }
+                focusedRow > lastVisible.index + 1 -> {
+                    val rowsPerPage = (viewportHeight / rowPx).coerceAtLeast(1)
+                    listState.animateScrollToItem((focusedRow - rowsPerPage + 1).coerceAtLeast(0))
+                    val target = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == focusedRow }
+                    if (target == null) {
+                        listState.animateScrollToItem(focusedRow)
+                    } else if (target.offset + target.size > viewportEnd) {
+                        listState.animateScrollBy((target.offset + target.size - viewportEnd).toFloat())
+                    }
+                }
+                focusedRow == firstVisible.index - 1 -> {
+                    val needed = (firstVisible.offset - rowPx) - viewportStart
+                    if (needed < 0) listState.animateScrollBy(needed.toFloat())
+                }
+                focusedRow < firstVisible.index - 1 -> {
+                    listState.animateScrollToItem(focusedRow)
+                }
+                else -> {
+                    val target = visible.firstOrNull { it.index == focusedRow }
+                    if (target != null) {
+                        if (target.offset < viewportStart) {
+                            listState.animateScrollBy((target.offset - viewportStart).toFloat())
+                        } else if (target.offset + target.size > viewportEnd) {
+                            listState.animateScrollBy((target.offset + target.size - viewportEnd).toFloat())
+                        }
+                    }
+                }
+            }
         }
 
         val cell = currentCell
@@ -335,6 +414,15 @@ fun LiveTvGuideGrid(
         maxOf(densitySpec.minRowHeight, measuredTextDp + cellChromeDp + GUIDE_ROW_TEXT_HEADROOM)
     }
 
+    val rowKeys = remember(channels) {
+        val seen = HashMap<String, Int>(channels.size)
+        channels.map { ch ->
+            val count = seen.getOrDefault(ch.channelId, 0)
+            seen[ch.channelId] = count + 1
+            if (count == 0) ch.channelId else "${ch.channelId}#$count"
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -345,7 +433,7 @@ fun LiveTvGuideGrid(
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             items(
                 count = channels.size,
-                key = { index -> channels[index].channelId },
+                key = { index -> rowKeys[index] },
                 contentType = { "guideRow" },
             ) { row ->
                 val channel = channels[row]
@@ -358,14 +446,14 @@ fun LiveTvGuideGrid(
                     windowEndUtcMs = windowEnd,
                     laneWidth = laneWidth,
                     rowHeight = rowHeight,
-                    nowUtcMs = nowUtcMs,
+                    nowUtcMsProvider = { currentNowUtcMs },
                     lanesScroll = lanesScroll,
                     requesters = requesters,
-                    onStep = { r, c, step, anchorMs -> onStep(r, c, step, anchorMs) },
-                    onFocusCell = { r, c, key -> onCellFocused(r, c, key) },
-                    onTune = onTune,
-                    onRequestReminder = onRequestReminder,
-                    onLongPress = onLongPress,
+                    onStep = stableOnStep,
+                    onFocusCell = stableOnFocusCell,
+                    onTune = stableOnTune,
+                    onRequestReminder = stableOnRequestReminder,
+                    onLongPress = stableOnLongPress,
                     railFocusRequester = railFocusRequester,
                     entryColumn = if (row == entryRow) entryColumn else null,
                     entryFocusRequester = entryFocusRequester,
@@ -375,12 +463,7 @@ fun LiveTvGuideGrid(
                     followedTeams = followedTeams,
                     titleStyle = titleStyle,
                     timeStyle = timeStyle,
-                    onRowPlaced = {
-                        if (paintMarked.compareAndSet(false, true)) {
-                            LivePerf.mark("guide_first_paint")
-                            currentOnFirstPaint()
-                        }
-                    },
+                    onRowPlaced = stableOnRowPlaced,
                 )
             }
         }
@@ -397,7 +480,7 @@ private fun GuideGridRow(
     windowEndUtcMs: Long,
     laneWidth: Dp,
     rowHeight: Dp,
-    nowUtcMs: Long,
+    nowUtcMsProvider: () -> Long,
     lanesScroll: ScrollState,
     requesters: MutableMap<String, FocusRequester>,
     onStep: (row: Int, column: Int, step: GuideStep, anchorMs: Long) -> Boolean,
@@ -428,10 +511,15 @@ private fun GuideGridRow(
             cells.any { it.programme != null } &&
             cells.none { it.matchesFilters }
     }
-    // The leftmost cell the window draws. Its programme index is not always 0: programmes that end
-    // before the window start are not drawn, so the first drawn cell can be any column.
-    val leftmostColumn = cells.firstOrNull()?.column
-    Row(modifier = Modifier.fillMaxWidth().height(rowHeight).onGloballyPositioned { onRowPlaced() }) {
+    val currentOnStep by rememberUpdatedState(onStep)
+    val currentOnFocusCell by rememberUpdatedState(onFocusCell)
+    val currentOnTune by rememberUpdatedState(onTune)
+    val currentOnRequestReminder by rememberUpdatedState(onRequestReminder)
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val rowPlacedModifier = remember(onRowPlaced) {
+        Modifier.onGloballyPositioned { onRowPlaced() }
+    }
+    Row(modifier = Modifier.fillMaxWidth().height(rowHeight).then(rowPlacedModifier)) {
         GuideChannelColumn(
             channel = channel,
             showLogo = showLogo,
@@ -443,7 +531,9 @@ private fun GuideGridRow(
         Box(modifier = Modifier.weight(1f).fillMaxHeight().horizontalScroll(lanesScroll)) {
             Box(modifier = Modifier.width(laneWidth).fillMaxHeight()) {
                 cells.forEach { cell ->
-                    val isLeftmost = cell.column == leftmostColumn
+                    // Only the true start of the row (column 0) exits Left to the group rail. When column > 0 is
+                    // the leftmost drawn cell, earlier programmes exist off-window and Left steps back to them.
+                    val isLeftmost = cell.column == 0
                     val cellKey = if (cell.programme == null) {
                         guidePlaceholderKey(channel.channelId)
                     } else {
@@ -465,12 +555,55 @@ private fun GuideGridRow(
                                     cell.endMs,
                                 )
                         }
+                        val airing by remember(cellProgramme, cell.startMs, cell.endMs) {
+                            derivedStateOf {
+                                cellProgramme != null && nowUtcMsProvider() in cell.startMs until cell.endMs
+                            }
+                        }
+                        val past by remember(cellProgramme, cell.endMs) {
+                            derivedStateOf {
+                                cellProgramme != null && cell.endMs <= nowUtcMsProvider()
+                            }
+                        }
+                        val progress by remember(cellProgramme, cell.startMs, cell.endMs) {
+                            derivedStateOf {
+                                val now = nowUtcMsProvider()
+                                if (cellProgramme != null && now in cell.startMs until cell.endMs) {
+                                    guideElapsedFraction(cell.startMs, cell.endMs, now)
+                                } else {
+                                    null
+                                }
+                            }
+                        }
+                        val cellOnKey = remember(rowIndex, cell.column, cell.startMs, isLeftmost) {
+                            { step: GuideStep ->
+                                if (isLeftmost && step == GuideStep.Left) {
+                                    false
+                                } else {
+                                    currentOnStep(rowIndex, cell.column, step, cell.startMs)
+                                }
+                            }
+                        }
+                        val cellOnFocused = remember(rowIndex, cell.column, cellKey) {
+                            { currentOnFocusCell(rowIndex, cell.column, cellKey) }
+                        }
+                        val cellOnTune = remember(channel) {
+                            { currentOnTune(channel) }
+                        }
+                        val cellOnRequestReminder = remember(channel) {
+                            { programme: GuideProgrammeDto -> currentOnRequestReminder(channel, programme) }
+                        }
+                        val cellOnLongPress = remember(channel, cellProgramme) {
+                            { currentOnLongPress(channel, cellProgramme) }
+                        }
                         GuideGridCell(
                             rowIndex = rowIndex,
                             channel = channel,
                             cell = cell,
                             cellKey = cellKey,
-                            nowUtcMs = nowUtcMs,
+                            airing = airing,
+                            past = past,
+                            progress = progress,
                             requesters = requesters,
                             hasReminder = hasReminder,
                             hasRecording = hasRecording,
@@ -482,7 +615,7 @@ private fun GuideGridRow(
                                 .offset(x = cell.offset)
                                 .width(cell.width)
                                 .fillMaxHeight()
-                                // Left from the leftmost drawn cell of a row goes to the group rail; every other
+                                // Left from column 0 (true start of the guide) goes to the group rail; every other
                                 // cell keeps the default left focus search (FocusRequester.Default means "no
                                 // override"). The modifier stays unconditional on purpose: an `if` inside a
                                 // modifier expression puts the compiler's memoization slots for this lambda
@@ -493,17 +626,11 @@ private fun GuideGridRow(
                                     left = if (isLeftmost) railFocusRequester else FocusRequester.Default
                                 },
                             // Returning false hands Left to the focus search, which follows `left` above.
-                            onKey = { step ->
-                                if (isLeftmost && step == GuideStep.Left) {
-                                    false
-                                } else {
-                                    onStep(rowIndex, cell.column, step, cell.startMs)
-                                }
-                            },
-                            onFocused = { onFocusCell(rowIndex, cell.column, cellKey) },
-                            onTune = { onTune(channel) },
-                            onRequestReminder = { programme -> onRequestReminder(channel, programme) },
-                            onLongPress = { onLongPress(channel, cell.programme) },
+                            onKey = cellOnKey,
+                            onFocused = cellOnFocused,
+                            onTune = cellOnTune,
+                            onRequestReminder = cellOnRequestReminder,
+                            onLongPress = cellOnLongPress,
                         )
                     }
                 }

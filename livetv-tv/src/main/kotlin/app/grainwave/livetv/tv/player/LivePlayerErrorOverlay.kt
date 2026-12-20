@@ -6,8 +6,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -120,13 +125,22 @@ fun LivePlayerErrorOverlay(
                 )
             }
         }
-        if (onTryAgain != null && overlay.retriable()) {
+        val retryAction = onTryAgain?.takeIf { overlay.retriable() }
+        val tryAgainFocus = remember { FocusRequester() }
+        LaunchedEffect(overlay, retryAction != null) {
+            if (retryAction != null) {
+                withFrameNanos { }
+                runCatching { tryAgainFocus.requestFocus() }
+            }
+        }
+        if (retryAction != null) {
             LiveTvDialogButton(
                 label = stringResource(R.string.livetv_player_try_again),
-                onClick = onTryAgain,
+                onClick = retryAction,
                 style = LiveTvDialogActionStyle.Primary,
                 modifier = Modifier
                     .padding(top = 8.dp)
+                    .focusRequester(tryAgainFocus)
                     .testTag(LivePlayerErrorOverlayTags.TRY_AGAIN),
             )
         }
@@ -139,11 +153,11 @@ private fun streamLimitDetail(overlay: LivePlayerOverlay.StreamLimit): String =
         StreamLimitReason.USER_LIMIT -> stringResource(R.string.livetv_player_stream_limit_user)
         StreamLimitReason.GLOBAL_LIMIT -> stringResource(R.string.livetv_player_stream_limit_global)
         StreamLimitReason.GROUP_LIMIT -> stringResource(R.string.livetv_player_stream_limit_group)
-        StreamLimitReason.OTHER -> stringResource(R.string.livetv_player_stream_limit_other, overlay.code)
+        StreamLimitReason.OTHER -> stringResource(R.string.livetv_player_stream_limit_other)
     }
 
 /** Whether the overlay offers "Try again": an upstream outage or a retryable failure with a channel. */
-private fun LivePlayerOverlay.retriable(): Boolean =
+internal fun LivePlayerOverlay.retriable(): Boolean =
     when (this) {
         is LivePlayerOverlay.UpstreamUnavailable -> true
         is LivePlayerOverlay.Failed -> retryable && channel != null

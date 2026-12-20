@@ -142,7 +142,7 @@ class MainTvActivity : ComponentActivity() {
 
         // Capture the launching intent's Uri (if any) before Compose starts so
         // the navigation collector observes it as soon as it subscribes.
-        handleIntent(intent)
+        handleIntent(intent, offerLiveTv = savedInstanceState == null) // GRAINWAVE-SEAM: live tv
 
         // Recents and a warm return to Silo show a snapshot of its last screen.
         // When Profile Selection asks, that is the previous viewer's profile,
@@ -372,8 +372,8 @@ class MainTvActivity : ComponentActivity() {
      * Nullable parameter to accommodate the cold-launch call site where the
      * Activity's intent may be null.
      */
-    private fun handleIntent(intent: Intent?) {
-        app.grainwave.livetv.tv.LiveTvLaunch.offer(intent?.dataString) // GRAINWAVE-SEAM: live tv
+    private fun handleIntent(intent: Intent?, offerLiveTv: Boolean = true) {
+        if (offerLiveTv) app.grainwave.livetv.tv.LiveTvLaunch.offer(intent?.dataString) // GRAINWAVE-SEAM: live tv
         val data = intent?.data ?: return
         // `silo` is the only scheme the manifest registers; anything else is
         // an unrelated launch intent and must not clobber a queued URI.

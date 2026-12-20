@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -33,30 +34,85 @@ import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvType
 import kotlinx.coroutines.delay
 
-/** How often the overlay reads the player's position. The UI reads it; no controller state changes for it. */
+/** How often the overlay reads the player's position while visible and playing. */
 private const val PLAYBACK_POLL_MS: Long = 500L
+
+/** How long the overlay stays visible after playback starts or the user presses a key. */
+private const val RECORDING_OVERLAY_TIMEOUT_MS: Long = LIVE_BANNER_TIMEOUT_MS
 
 /**
  * The recording's title, a progress bar, the position against the length, and a status line (paused,
  * finished or a play failure). Drawn over the player; it takes no focus and no keys.
+ *
+ * Auto-hides while playing normally and re-shows whenever [activityTick] changes or playback
+ * pauses, ends, or fails. Only polls the player position while visible and actively playing.
  */
 @Composable
 internal fun RecordingPlaybackOverlay(
     recording: RecordingPlayback,
     player: Player?,
     modifier: Modifier = Modifier,
+    activityTick: Int = 0,
 ) {
-    var positionMs by remember { mutableLongStateOf(0L) }
-    var durationMs by remember { mutableLongStateOf(0L) }
-    var playing by remember { mutableStateOf(false) }
-    LaunchedEffect(player) {
+    var positionMs by remember(player) { mutableLongStateOf(player?.currentPosition ?: 0L) }
+    var durationMs by remember(player) {
+        mutableLongStateOf(player?.duration?.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L)
+    }
+    var playing by remember(player) { mutableStateOf(player?.isPlaying == true) }
+    var autoHidden by remember { mutableStateOf(false) }
+
+    DisposableEffect(player) {
+        val currentPlayer = player ?: return@DisposableEffect onDispose {
+            playing = false
+        }
+        fun sync() {
+            positionMs = currentPlayer.currentPosition
+            durationMs = currentPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+            playing = currentPlayer.isPlaying
+        }
+        sync()
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                sync()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                sync()
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                sync()
+            }
+        }
+        currentPlayer.addListener(listener)
+        onDispose { currentPlayer.removeListener(listener) }
+    }
+
+    val sticky = recording.failed || recording.ended || !playing
+    val visible = sticky || !autoHidden
+
+    LaunchedEffect(activityTick, sticky) {
+        autoHidden = false
+        if (!sticky) {
+            delay(RECORDING_OVERLAY_TIMEOUT_MS)
+            autoHidden = true
+        }
+    }
+
+    LaunchedEffect(player, visible, playing, recording.ended, recording.failed) {
+        if (player == null || !visible || !playing || recording.ended || recording.failed) return@LaunchedEffect
         while (true) {
-            positionMs = player?.currentPosition ?: 0L
-            durationMs = player?.duration?.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
-            playing = player?.isPlaying == true
+            positionMs = player.currentPosition
+            durationMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
             delay(PLAYBACK_POLL_MS)
         }
     }
+
+    if (!visible) return
 
     val fraction = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val status = when {

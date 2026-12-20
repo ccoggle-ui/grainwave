@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent // GRAINWAVE-SEAM: live tv
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -343,6 +344,7 @@ fun TvMainShell(
         showAudiobooksTabResolved = true
     }
     val liveTvEnabled = app.grainwave.livetv.tv.rememberLiveTvEnabled() // GRAINWAVE-SEAM: live tv
+    // GRAINWAVE-SEAM: live tv cast — register the TV live player with SiloCast.
     val siloCastReceiver: org.siloserver.silo.tv.cast.TvSiloCastReceiver = koinInject()
     val liveTvCastRegistrar = remember(siloCastReceiver) {
         org.siloserver.silo.tv.cast.TvLiveCastPolicy.createPlayerRegistrar(siloCastReceiver)
@@ -1098,7 +1100,8 @@ fun TvMainShell(
 
     // GRAINWAVE-SEAM: live tv — a `grainwave://livetv/tune/{channelId}` link opens the Live TV root.
     app.grainwave.livetv.tv.LiveTvLaunchEffect { navigateToRoute(TvMainRoute.LiveTv.route); moveFocusToContent(TvMainRoute.LiveTv.route) }
-    LaunchedEffect(currentRoute, visibleRoots, librariesLoaded, showAudiobooksTabResolved, requestsKnownUnavailable) {
+    val keepLiveTvRoute = app.grainwave.livetv.tv.shouldKeepLiveTvRoute() // GRAINWAVE-SEAM: live tv
+    LaunchedEffect(currentRoute, visibleRoots, librariesLoaded, showAudiobooksTabResolved, requestsKnownUnavailable, keepLiveTvRoute) {
         // The Requests page and request details close once the server answers
         // that requests are off, back to whatever opened them, as Back would:
         // a detail opened from Search lands on Search, and Requests opened
@@ -1134,6 +1137,7 @@ fun TvMainShell(
         // would silently eject the user back to Home. If the selected root is a
         // LibraryType whose type has no libraries, snap to Home.
         val selected = mapRouteToRoot(currentRoute) ?: return@LaunchedEffect
+        if (selected == TvRootDestination.LiveTv && keepLiveTvRoute) return@LaunchedEffect // GRAINWAVE-SEAM: live tv
         if (!selected.isVisibleIn(visibleRoots)) {
             navigateToRoute(firstTvRoute())
         }
@@ -1311,7 +1315,9 @@ fun TvMainShell(
                 .focusGroup()
                 .onPreviewKeyEvent { ev ->
                     when {
-                        ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp && !hideTopBarForLiveTv -> {
+                        // GRAINWAVE-SEAM: live tv — let DirectionUp reach guide/editor handlers before top bar.
+                        ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp &&
+                            !hideTopBarForLiveTv && currentRoute != TvMainRoute.LiveTv.route -> {
                             val isRepeat = ev.nativeKeyEvent.repeatCount > 0
                             val contentHandledUp = contentUpFallback?.invoke(isRepeat)
                             if (contentHandledUp != null) {
@@ -1356,6 +1362,18 @@ fun TvMainShell(
                         // while the menu is focused).
                         else -> false
                     }
+                }
+                // GRAINWAVE-SEAM: live tv — route unhandled DirectionUp at the top edge to the top bar.
+                .onKeyEvent { ev ->
+                    if (ev.type != KeyEventType.KeyDown || ev.key != Key.DirectionUp ||
+                        currentRoute != TvMainRoute.LiveTv.route || hideTopBarForLiveTv
+                    ) return@onKeyEvent false
+                    val isRepeat = ev.nativeKeyEvent.repeatCount > 0
+                    val moved = focusManager.moveFocus(FocusDirection.Up)
+                    if (shouldRequestMenuAfterContentUp(moved && contentHasFocus, isRepeat)) {
+                        focusState.requestMenuFocusIfAvailable(selectedMenuFocusTarget, allowNullTarget = false)
+                    }
+                    true
                 },
         ) {
             NavHost(
@@ -1946,7 +1964,9 @@ fun TvMainShell(
                     .zIndex(2f),
             )
         }
-        app.grainwave.livetv.tv.reminders.LiveReminderBannerHost() // GRAINWAVE-SEAM: reminder banner
+        app.grainwave.livetv.tv.reminders.LiveReminderBannerHost(
+            restoreFocusRequester = contentFocusRequester,
+        ) // GRAINWAVE-SEAM: reminder banner
     }
 }
 

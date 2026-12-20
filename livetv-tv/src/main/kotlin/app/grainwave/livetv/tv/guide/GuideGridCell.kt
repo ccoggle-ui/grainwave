@@ -43,7 +43,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -108,7 +108,9 @@ internal fun GuideGridCell(
     channel: LiveChannelEntity,
     cell: GuideCell,
     cellKey: String,
-    nowUtcMs: Long,
+    airing: Boolean,
+    past: Boolean,
+    progress: Float?,
     requesters: MutableMap<String, FocusRequester>,
     modifier: Modifier,
     onKey: (GuideStep) -> Boolean,
@@ -134,10 +136,9 @@ internal fun GuideGridCell(
     }
 
     var focused by remember { mutableStateOf(false) }
-    val airing = programme != null && nowUtcMs in cell.startMs until cell.endMs
-    val past = programme != null && cell.endMs <= nowUtcMs
-    val progress = if (airing) guideElapsedFraction(cell.startMs, cell.endMs, nowUtcMs) else null
     val airingNowLabel = stringResource(R.string.livetv_guide_grid_airing_now)
+    val noDataLabel = stringResource(R.string.livetv_guide_grid_no_data)
+    val titleText = programme?.title ?: noDataLabel
     val genre = cell.genre
     val theme = guideLook.theme
     val densitySpec = guideLook.density
@@ -187,14 +188,27 @@ internal fun GuideGridCell(
         DateUtils.formatDateRange(context, cell.startMs, cell.endMs, DateUtils.FORMAT_SHOW_TIME)
     }
 
+    val cellContentDescription = remember(channel.name, titleText, timeLabel) {
+        listOf(channel.name, titleText, timeLabel)
+            .filter { it.isNotBlank() }
+            .joinToString(", ")
+    }
+
     fun activate() {
-        if (programme != null && cell.startMs > nowUtcMs) onRequestReminder(programme) else onTune()
+        if (programme != null && !airing && !past) onRequestReminder(programme) else onTune()
     }
 
     val scope = rememberCoroutineScope()
     val centerPress = remember { CenterKeyPress() }
     val currentLongPress by rememberUpdatedState(onLongPress)
     val longPressTimeoutMs = LocalViewConfiguration.current.longPressTimeoutMillis
+    DisposableEffect(centerPress) {
+        onDispose {
+            centerPress.job?.cancel()
+            centerPress.job = null
+            centerPress.longPressed = false
+        }
+    }
 
     Box(
         modifier = modifier
@@ -203,7 +217,13 @@ internal fun GuideGridCell(
             .focusRequester(focusRequester)
             .onFocusChanged {
                 focused = it.isFocused
-                if (it.isFocused) onFocused()
+                if (it.isFocused) {
+                    onFocused()
+                } else {
+                    centerPress.job?.cancel()
+                    centerPress.job = null
+                    centerPress.longPressed = false
+                }
             }
             // A held D-pad OK is a long press. combinedClickable's long click only fires from a pointer
             // hold, so the OK press is timed here and consumed: a short press clicks, a held one opens the menu.
@@ -255,7 +275,7 @@ internal fun GuideGridCell(
                 onLongClick = onLongPress,
             )
             .semantics {
-                selected = focused
+                contentDescription = cellContentDescription
                 if (airing) stateDescription = airingNowLabel
             }
             .then(
@@ -376,7 +396,7 @@ internal fun GuideGridCell(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = programme?.title ?: stringResource(R.string.livetv_guide_grid_no_data),
+                    text = titleText,
                     style = titleTextStyle,
                     fontWeight = FontWeight.SemiBold,
                     color = contentColor,

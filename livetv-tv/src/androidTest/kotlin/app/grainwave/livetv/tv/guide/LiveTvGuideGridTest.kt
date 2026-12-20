@@ -8,8 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -32,19 +32,19 @@ class LiveTvGuideGridTest {
     fun nowCellIsFocusedInitially() {
         setGuide()
 
-        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsSelected()
+        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsFocused()
     }
 
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun focusMovesRightAcrossProgrammes() {
         setGuide()
-        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsSelected()
+        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsFocused()
 
         composeTestRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
 
-        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 2)).assertIsSelected()
-        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsNotSelected()
+        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 2)).assertIsFocused()
+        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsNotFocused()
     }
 
     @Test
@@ -57,7 +57,7 @@ class LiveTvGuideGridTest {
 
         composeTestRule.runOnIdle { initial = loaded }
 
-        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsSelected()
+        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsFocused()
     }
 
     /**
@@ -70,8 +70,8 @@ class LiveTvGuideGridTest {
             GuideHost(initial = sliverGuideState(earlier = true), nowUtcMs = SLIVER_NOW_UTC_MS)
         }
 
-        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 2)).assertIsSelected()
-        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsNotSelected()
+        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 2)).assertIsFocused()
+        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsNotFocused()
     }
 
     /**
@@ -85,12 +85,12 @@ class LiveTvGuideGridTest {
         composeTestRule.setContent {
             GuideHost(initial = initial, nowUtcMs = SLIVER_NOW_UTC_MS)
         }
-        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsSelected()
+        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsFocused()
 
         composeTestRule.runOnIdle { initial = sliverGuideState(earlier = true, focusColumn = 2) }
 
-        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 2)).assertIsSelected()
-        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsNotSelected()
+        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 2)).assertIsFocused()
+        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsNotFocused()
     }
 
     /**
@@ -124,13 +124,13 @@ class LiveTvGuideGridTest {
         composeTestRule.setContent {
             GuideHost(initial = state, nowUtcMs = Instant.parse("2026-12-04T09:40:00Z").toEpochMilli())
         }
-        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 0)).assertIsSelected()
+        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 0)).assertIsFocused()
         composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertExists()
 
         composeTestRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
 
-        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsSelected()
-        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 0)).assertIsNotSelected()
+        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 1)).assertIsFocused()
+        composeTestRule.onNodeWithTag(guideCellTestTag(row = 0, column = 0)).assertIsNotFocused()
     }
 
     private fun setGuide() {

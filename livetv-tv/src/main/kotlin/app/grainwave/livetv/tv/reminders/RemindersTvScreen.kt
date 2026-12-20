@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.tv.reminders
 
+import android.content.Context
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -34,8 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,9 +54,12 @@ import androidx.tv.material3.Text
 import app.grainwave.livetv.reminders.Reminder
 import app.grainwave.livetv.reminders.ReminderService
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDimens
+import app.grainwave.livetv.tv.ui.LiveTvHeroActionPill
 import app.grainwave.livetv.tv.ui.LiveTvPaneHeader
+import app.grainwave.livetv.tv.ui.LiveTvPillVariant
 import app.grainwave.livetv.tv.ui.LiveTvShapes
 import app.grainwave.livetv.tv.ui.LiveTvType
 import java.text.SimpleDateFormat
@@ -90,6 +99,7 @@ fun RemindersTvScreen(
             }
         },
         channelNameFor = channelNameFor,
+        onRefresh = { scope.launch { reminders.sync() } },
         modifier = modifier,
     )
 }
@@ -103,10 +113,17 @@ internal fun RemindersTvContent(
     removingKey: String?,
     onRemove: (Reminder) -> Unit,
     channelNameFor: (String) -> String? = { null },
+    onRefresh: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val sorted = remember(reminders) {
         reminders.sortedBy { it.startMs() ?: Long.MAX_VALUE }
+    }
+    val emptyFocus = remember { FocusRequester() }
+    LaunchedEffect(sorted.isEmpty()) {
+        if (sorted.isEmpty()) {
+            requestFocusWhenAttached { emptyFocus }
+        }
     }
 
     Column(
@@ -121,7 +138,10 @@ internal fun RemindersTvContent(
         )
         if (sorted.isEmpty()) {
             Box(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .then(if (onRefresh == null) Modifier.focusRequester(emptyFocus).focusable() else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(
@@ -139,6 +159,14 @@ internal fun RemindersTvContent(
                         style = LiveTvType.dialogBody(),
                         color = LiveTvColors.SecondaryText,
                     )
+                    if (onRefresh != null) {
+                        LiveTvHeroActionPill(
+                            label = stringResource(R.string.livetv_reminders_refresh),
+                            onClick = onRefresh,
+                            variant = LiveTvPillVariant.Hollow,
+                            focusRequester = emptyFocus,
+                        )
+                    }
                 }
             }
         } else {
@@ -168,8 +196,9 @@ private fun ReminderRow(
     onRemove: () -> Unit,
 ) {
     val shape = LiveTvShapes.NestedGroupShape
+    val context = LocalContext.current
     var rowFocused by remember { mutableStateOf(false) }
-    val startLabel = reminder.startMs()?.let(::formatReminderStartTime) ?: reminder.startUtc
+    val startLabel = reminder.startMs()?.let { formatReminderStartTime(it, context) } ?: reminder.startUtc
     val subtitle = listOfNotNull(
         channelName?.takeIf { it.isNotBlank() },
         startLabel.takeIf { it.isNotBlank() },
@@ -189,6 +218,7 @@ private fun ReminderRow(
                 shape = shape,
             )
             .onFocusChanged { rowFocused = it.hasFocus }
+            .focusable()
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Column(
@@ -269,6 +299,14 @@ private fun ReminderRemoveButton(
     }
 }
 
-/** `EEE d MMM HH:mm` in the device locale, matching the phone reminders list. */
-internal fun formatReminderStartTime(epochMs: Long): String =
-    SimpleDateFormat("EEE d MMM HH:mm", Locale.getDefault()).format(Date(epochMs))
+/** Local day and time respecting the device 12/24-hour clock when [context] is supplied. */
+internal fun formatReminderStartTime(epochMs: Long, context: Context? = null): String {
+    val date = Date(epochMs)
+    val locale = Locale.getDefault()
+    return if (context != null) {
+        val dayFormat = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale)
+        "${dayFormat.format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
+    } else {
+        SimpleDateFormat("EEE d MMM HH:mm", locale).format(date)
+    }
+}

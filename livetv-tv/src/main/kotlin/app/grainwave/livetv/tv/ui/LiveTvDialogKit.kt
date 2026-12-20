@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
@@ -138,11 +139,7 @@ internal fun LiveTvDialogCard(
 
     LaunchedEffect(initialFocusIndex) {
         if (actions.isNotEmpty()) {
-            repeat(12) {
-                withFrameNanos { }
-                if (focusedIndex == initialFocusIndex) return@LaunchedEffect
-                runCatching { initialFocus.requestFocus() }
-            }
+            requestFocusWhenAttached(stopWhen = { focusedIndex >= 0 }) { initialFocus }
         }
     }
 

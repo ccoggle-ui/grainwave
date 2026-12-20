@@ -82,6 +82,15 @@ fun ChannelOrderEditor(
         }
     }
 
+    val rowKeys = remember(model.ids) {
+        val seen = HashMap<String, Int>(model.ids.size)
+        model.ids.map { id ->
+            val count = seen.getOrDefault(id, 0)
+            seen[id] = count + 1
+            if (count == 0) id else "$id#$count"
+        }
+    }
+
     Column(
         modifier = modifier.fillMaxSize().testTag(CHANNEL_ORDER_EDITOR_TAG),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -100,7 +109,7 @@ fun ChannelOrderEditor(
             verticalArrangement = Arrangement.spacedBy(LiveTvDimens.RowSpacing),
             modifier = Modifier.fillMaxSize(),
         ) {
-            itemsIndexed(model.ids, key = { _, id -> id }) { _, id ->
+            itemsIndexed(model.ids, key = { index, _ -> rowKeys[index] }) { _, id ->
                 val channel = byId[id] ?: return@itemsIndexed
                 val selected = id == model.selectedId
                 ChannelOrderRow(

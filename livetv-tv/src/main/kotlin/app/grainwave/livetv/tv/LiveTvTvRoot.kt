@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.tv
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -26,11 +35,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.grainwave.livetv.tv.ui.LiveTvColors
@@ -45,9 +60,12 @@ import app.grainwave.livetv.api.RecordingPlayResponse
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.player.LiveChannel
+import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.player.LivePlayerController
+import app.grainwave.livetv.player.LiveState
 import app.grainwave.livetv.player.MultiViewCapability
+import app.grainwave.livetv.player.MultiViewLimits
 import app.grainwave.livetv.player.MultiViewPlayerPool
 import app.grainwave.livetv.player.MultiViewPlayerPoolFactory
 import app.grainwave.livetv.pro.Entitlements
@@ -72,6 +90,7 @@ import app.grainwave.livetv.api.DetailChannelDto
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.session.SiloSessionProvider
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.sports.GameDetailEvent
 import app.grainwave.livetv.sports.GameDetailViewModel
@@ -80,6 +99,7 @@ import app.grainwave.livetv.sports.SportsHubViewModel
 import app.grainwave.livetv.sports.SportsPlaybackHelper
 import app.grainwave.livetv.sports.SportsScheduleState
 import app.grainwave.livetv.sports.SportsSource
+import app.grainwave.livetv.sports.SportsTuneFailure
 import app.grainwave.livetv.tv.guide.rememberGuideNowUtcMs
 import app.grainwave.livetv.tv.multiview.MultiViewTvScreen
 import app.grainwave.livetv.tv.multiview.initialMultiViewChannels
@@ -96,6 +116,7 @@ import app.grainwave.livetv.tv.sports.SportsCalendarTvState
 import app.grainwave.livetv.tv.sports.SportsHubTvScreen
 import app.grainwave.livetv.zap.LastChannelTracker
 import app.grainwave.livetv.zap.RepositoryZapChannelSource
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -156,6 +177,18 @@ object LiveTvBackOwnership {
  * settings, switching between them with local state. A `grainwave://livetv/tune/{channelId}` link
  * opens the fullscreen player on the channel it names.
  */
+/** How long one-shot Live TV notices stay visible before clearing automatically. */
+private const val LIVE_TV_NOTICE_TIMEOUT_MS: Long = 4_000L
+
+/** Tracks a sports-originated tune so player failures can offer the next channel carrying the game. */
+private data class ActiveSportsTune(
+    val origin: LiveTvScreen,
+    val gameId: String,
+    val detailChannelId: String,
+    val streamId: Int,
+    val failedHandled: Boolean = false,
+)
+
 @Composable
 fun LiveTvTvRoot(
     modifier: Modifier = Modifier,
@@ -164,16 +197,52 @@ fun LiveTvTvRoot(
 ) {
     val availability = rememberLiveTvAvailability()
     val entry = rememberLiveTvEntry()
-    if (entry == LiveTvEntry.GatewayGuide && availability is LiveTvAvailability.Enabled) {
+    val sessionProvider: SiloSessionProvider = koinInject()
+    val sessionKey by remember(sessionProvider) { sessionProvider.sessionSignals }
+        .collectAsState(initial = null)
+    // Keep LiveTvHome mounted across transient Unknown availability flickers on the same session
+    // so playback is not torn down; only unmount when definitively unavailable or signed out/switched.
+    var lastGatewayStreamLimit by remember { mutableStateOf<Int?>(null) }
+    var lastGatewaySessionKey by remember { mutableStateOf<String?>(null) }
+    val showGatewayGuide = when {
+        entry == LiveTvEntry.GatewayGuide && availability is LiveTvAvailability.Enabled -> true
+        lastGatewayStreamLimit != null &&
+            availability is LiveTvAvailability.Unknown &&
+            sessionKey != null &&
+            sessionKey == lastGatewaySessionKey &&
+            entry != LiveTvEntry.LocalGuide -> true
+        else -> false
+    }
+    val gatewayStreamLimit = (availability as? LiveTvAvailability.Enabled)?.me?.streamLimit
+        ?: lastGatewayStreamLimit
+        ?: 1
+    LaunchedEffect(entry, availability, sessionKey) {
+        when {
+            entry == LiveTvEntry.GatewayGuide && availability is LiveTvAvailability.Enabled && sessionKey != null -> {
+                lastGatewayStreamLimit = availability.me.streamLimit
+                lastGatewaySessionKey = sessionKey
+            }
+            sessionKey == null ||
+                sessionKey != lastGatewaySessionKey ||
+                availability is LiveTvAvailability.NotEnabled ||
+                availability is LiveTvAvailability.NoGateway ||
+                entry == LiveTvEntry.LocalGuide -> {
+                lastGatewayStreamLimit = null
+                lastGatewaySessionKey = null
+            }
+        }
+    }
+    if (showGatewayGuide) {
+        val homeFocusRequester = remember { FocusRequester() }
         Box(modifier = modifier) {
             LiveTvHome(
-                modifier = Modifier,
+                modifier = Modifier.focusRequester(homeFocusRequester).focusGroup(),
                 contentTopInset = contentTopInset,
-                streamLimit = availability.me.streamLimit,
+                streamLimit = gatewayStreamLimit,
                 castRegistrar = castRegistrar,
             )
             // One of two hosts (the other is the shell seam); the first composed one draws.
-            LiveReminderBannerHost()
+            LiveReminderBannerHost(restoreFocusRequester = homeFocusRequester)
         }
     } else if (entry == LiveTvEntry.LocalGuide) {
         LiveTvHome(
@@ -294,7 +363,13 @@ private fun LiveTvHome(
     val multiViewCapability: MultiViewCapability = koinInject()
     val multiViewFactory: MultiViewPlayerPoolFactory = koinInject()
     val entitlements: Entitlements = koinInject()
-    val multiViewLimits = remember(multiViewCapability, streamLimit) { multiViewCapability.evaluate(streamLimit) }
+    val multiViewLimits by produceState(
+        initialValue = MultiViewLimits(maxTiles = 0, decoderInstances = 0, totalMemoryBytes = 0L),
+        key1 = multiViewCapability,
+        key2 = streamLimit,
+    ) {
+        value = multiViewCapability.evaluateAsync(streamLimit)
+    }
     var multiView by remember { mutableStateOf<MultiViewPlayerPool?>(null) }
     var multiViewReturnTo by remember { mutableStateOf(LiveTvScreen.Guide) }
     val currentMultiView by rememberUpdatedState(multiView)
@@ -309,10 +384,20 @@ private fun LiveTvHome(
     // True after Back from the player, search or settings, so the guide takes focus back (see LiveTvGuideScreen).
     var returnedToGuide by remember { mutableStateOf(false) }
     // A tune link (a reminder's Watch or SiloCast included) can arrive while Live TV is already
-    // showing, so the pending request is re-read for each request, not once per composition.
+    // showing, so watch requestId and consume the pending request inside a LaunchedEffect (never
+    // inside remember during composition, which can discard the request if composition aborts).
     val launchRequestId = LiveTvLaunch.requestId
-    val launchRequest = remember(launchRequestId) { LiveTvLaunch.takeRequest() }
     var activeCastLaunchId by remember { mutableStateOf<String?>(null) }
+    var activeSportsTune by remember { mutableStateOf<ActiveSportsTune?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { /* fire-and-forget */ }
+    fun requestNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && reminders.needsNotificationPermission()) {
+            reminders.markPermissionRequested()
+            runCatching { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        }
+    }
 
     // Every screen but the guide takes Back away from the shell, and so does the guide's order editor.
     // Fullscreen player and multi-view also hide the host top bar so it never leaks over video.
@@ -335,12 +420,84 @@ private fun LiveTvHome(
     var playerReturnTo by remember { mutableStateOf(LiveTvScreen.Guide) }
     // Where Back from Reminders goes: Sports or Recordings when opened from one of them, else the guide.
     var remindersReturnTo by remember { mutableStateOf(LiveTvScreen.Guide) }
+    var sportsGameId by remember { mutableStateOf<String?>(null) }
+
+    // Pressing Home stops the activity without disposing LiveTvHome. Release active live,
+    // recording and multi-view streams on ON_STOP so gateway stream slots and audio stop at once,
+    // and move off fullscreen playback surfaces so resume lands on a sane screen.
+    val context = LocalContext.current
+    var hostStarted by remember(context) {
+        mutableStateOf(
+            context.findLifecycleOwner()?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) ?: true,
+        )
+    }
+    val onHostStop by rememberUpdatedState {
+        if ((context.findLifecycleOwner() as? Activity)?.isChangingConfigurations == true) return@rememberUpdatedState
+        hostStarted = false
+        val lastChannelId = playback.lastShownChannelId()
+        val wasRecording = playback.controller.recording.value != null
+        playback.cancelPending()
+        if (!wasRecording) playback.stopPreview()
+        val pool = currentMultiView
+        if (pool != null) {
+            pool.release()
+            multiView = null
+            if (screen == LiveTvScreen.MultiView) {
+                val target = if (multiViewReturnTo == LiveTvScreen.Sports) LiveTvScreen.Sports else LiveTvScreen.Guide
+                screen = target
+                if (target == LiveTvScreen.Guide) {
+                    returnedToGuide = true
+                    lastChannelId?.let(viewModel::focusChannelById)
+                }
+            }
+        }
+        if (screen == LiveTvScreen.Player) {
+            activeCastLaunchId = null
+            activeSportsTune = null
+            if (wasRecording) {
+                playback.closeRecording()
+                screen = LiveTvScreen.Recordings
+            } else {
+                val origin = playerReturnTo
+                if (origin == LiveTvScreen.Sports || origin == LiveTvScreen.SportsGame) {
+                    screen = origin
+                } else {
+                    screen = LiveTvScreen.Guide
+                    returnedToGuide = true
+                    lastChannelId?.let(viewModel::focusChannelById)
+                }
+            }
+        }
+    }
+    DisposableEffect(context) {
+        val lifecycle = context.findLifecycleOwner()?.lifecycle
+        if (lifecycle == null) {
+            hostStarted = true
+            return@DisposableEffect onDispose {}
+        }
+        hostStarted = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> hostStarted = true
+                Lifecycle.Event.ON_STOP -> onHostStop()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
 
     fun leave(next: LiveTvScreen) {
         // Gateway destinations stay unreachable on a local source.
         if (localActive && (next == LiveTvScreen.Sports || next == LiveTvScreen.SportsGame ||
                 next == LiveTvScreen.SportsCalendar || next == LiveTvScreen.Recordings ||
                 next == LiveTvScreen.Reminders)) return
+        // Any transition away from MultiView (other than fullscreenTile, which already nulled
+        // multiView after handing off the surviving controller) releases the pool and its slots.
+        if (next != LiveTvScreen.MultiView) {
+            multiView?.release()
+            multiView = null
+        }
         // The guide's preview target means nothing once the guide is gone.
         if (screen == LiveTvScreen.Guide && next != LiveTvScreen.Guide) viewModel.clearPreview()
         // Guide-only channel history is for the guide -> multi-view/player handoff; clear it
@@ -359,6 +516,12 @@ private fun LiveTvHome(
         }
         if (next != LiveTvScreen.Player) {
             activeCastLaunchId = null
+            activeSportsTune = null
+        }
+        if (next != LiveTvScreen.SportsGame &&
+            !(next == LiveTvScreen.Player && playerReturnTo == LiveTvScreen.SportsGame)
+        ) {
+            sportsGameId = null
         }
         returnedToGuide = false
         screen = next
@@ -367,26 +530,38 @@ private fun LiveTvHome(
     fun channelFor(channelId: Int): LiveChannel =
         LiveChannel(id = channelId, name = viewModel.state.value.findChannel(channelId.toString())?.name.orEmpty())
 
-    fun openPlayer(channel: LiveChannel) {
+    fun openPlayerInternal(channel: LiveChannel, sportsTune: ActiveSportsTune? = null) {
         activeCastLaunchId = null
+        activeSportsTune = sportsTune
         viewModel.onGuideFirstPaint()
         leave(LiveTvScreen.Player)
         playback.enter(channel)
     }
 
+    fun openPlayer(channel: LiveChannel) {
+        openPlayerInternal(channel, sportsTune = null)
+    }
+
     fun openCastPlayer(channel: LiveChannel, castLaunchId: String?) {
         activeCastLaunchId = castLaunchId
+        activeSportsTune = null
+        showProScreen = false
         viewModel.onGuideFirstPaint()
         leave(LiveTvScreen.Player)
         playback.enter(channel)
     }
 
     fun showGuide() {
+        val lastChannelId = playback.lastShownChannelId()
         activeCastLaunchId = null
+        activeSportsTune = null
+        multiView?.release()
+        multiView = null
         playback.cancelPending()
+        sportsGameId = null
         screen = LiveTvScreen.Guide
         returnedToGuide = true
-        playback.lastShownChannelId()?.let(viewModel::focusChannelById)
+        lastChannelId?.let(viewModel::focusChannelById)
     }
 
     /** Back in the live player: the sports hub or game detail it was opened from, else the guide. */
@@ -420,12 +595,15 @@ private fun LiveTvHome(
             showProScreen = true
             return
         }
+        multiView?.release()
+        multiView = null
         val pool = multiViewFactory.create(multiViewLimits.maxTiles)
         val tuned = channels.take(pool.tileCount)
         LivePerf.mark(
             "multiview_open tiles=${tuned.size} maxTiles=${pool.tileCount} ids=${tuned.joinToString(",") { it.id.toString() }}",
         )
         multiViewReturnTo = if (fromSports) LiveTvScreen.Sports else LiveTvScreen.Guide
+        playback.cancelPending()
         playback.clearGuideHistory()
         playback.stopPreview()
         tuned.forEachIndexed { slot, channel -> pool.tune(slot, channel) }
@@ -488,6 +666,7 @@ private fun LiveTvHome(
                 ),
             )
             reminderNotice = if (saved) R.string.livetv_root_reminder_saved else R.string.livetv_root_reminder_failed
+            if (saved) requestNotificationPermissionOnce()
         }
     }
 
@@ -555,8 +734,8 @@ private fun LiveTvHome(
         }
     }
 
-    LaunchedEffect(launchRequestId, launchRequest) {
-        val req = launchRequest ?: return@LaunchedEffect
+    LaunchedEffect(launchRequestId) {
+        val req = LiveTvLaunch.takeRequest() ?: return@LaunchedEffect
         val resolvedName = req.channelName?.takeIf { it.isNotBlank() }
             ?: viewModel.state.value.findChannel(req.channelId.toString())?.name.orEmpty()
         openCastPlayer(
@@ -578,13 +757,46 @@ private fun LiveTvHome(
     }
     var loadingSportsMultiView by remember { mutableStateOf(false) }
     var sportsHubNotice by remember { mutableStateOf<Int?>(null) }
-    var sportsGameId by remember { mutableStateOf<String?>(null) }
     val gameDetail = remember(sportsGameId) {
         sportsGameId?.let { id ->
             GameDetailViewModel(gameId = id, repository = sportsSource, preferences = preferences, playback = sportsPlayback, scope = scope)
         }
     }
+    DisposableEffect(gameDetail) {
+        onDispose { gameDetail?.close() }
+    }
     var sportsNotice by remember { mutableStateOf<Int?>(null) }
+    val gameDetailState = gameDetail?.let { it.state.collectAsState().value }
+    val gameReminded = remember(gameDetailState?.game?.id, remindersList) {
+        val gameId = gameDetailState?.game?.id ?: return@remember false
+        remindersList.any { it.kind == ReminderKind.PROGRAMME && it.refId == gameId }
+    }
+
+    // Clear one-shot notices automatically while their owning screen is visible, and clear stale
+    // notices on screen changes while keeping player-emitted sports notices until return.
+    LaunchedEffect(reminderNotice, screen) {
+        if (reminderNotice != null && screen == LiveTvScreen.Guide) {
+            delay(LIVE_TV_NOTICE_TIMEOUT_MS)
+            reminderNotice = null
+        }
+    }
+    LaunchedEffect(sportsNotice, screen) {
+        if (sportsNotice != null && screen == LiveTvScreen.SportsGame) {
+            delay(LIVE_TV_NOTICE_TIMEOUT_MS)
+            sportsNotice = null
+        }
+    }
+    LaunchedEffect(sportsHubNotice, screen) {
+        if (sportsHubNotice != null && screen == LiveTvScreen.Sports) {
+            delay(LIVE_TV_NOTICE_TIMEOUT_MS)
+            sportsHubNotice = null
+        }
+    }
+    LaunchedEffect(screen) {
+        if (screen != LiveTvScreen.Guide) reminderNotice = null
+        if (screen != LiveTvScreen.SportsGame && screen != LiveTvScreen.Player) sportsNotice = null
+        if (screen != LiveTvScreen.Sports && screen != LiveTvScreen.Player) sportsHubNotice = null
+    }
 
     // Keep followed-team live games current when multi-view opens directly from the guide or player.
     LaunchedEffect(screen, isGatewaySource) {
@@ -635,8 +847,32 @@ private fun LiveTvHome(
         }
     }
 
+    fun tuneSportsChannel(
+        origin: LiveTvScreen,
+        gameId: String,
+        channelId: String,
+        channelName: String,
+        streamId: Int,
+    ) {
+        openPlayerInternal(
+            channel = LiveChannel(id = streamId, name = channelName),
+            sportsTune = ActiveSportsTune(
+                origin = origin,
+                gameId = gameId,
+                detailChannelId = channelId,
+                streamId = streamId,
+            ),
+        )
+    }
+
     fun tuneSportsGame(event: SportsHubEvent.Tune) {
-        openPlayer(LiveChannel(id = event.streamId, name = event.channelName))
+        tuneSportsChannel(
+            origin = LiveTvScreen.Sports,
+            gameId = event.gameId,
+            channelId = event.channelId,
+            channelName = event.channelName,
+            streamId = event.streamId,
+        )
     }
 
     fun openSportsGame(gameId: String) {
@@ -655,14 +891,30 @@ private fun LiveTvHome(
                     title = game.title,
                 ),
             )
-            reminderNotice = if (saved) R.string.livetv_root_reminder_saved else R.string.livetv_root_reminder_failed
+            val notice = if (saved) R.string.livetv_root_reminder_saved else R.string.livetv_root_reminder_failed
+            if (saved) requestNotificationPermissionOnce()
+            when (screen) {
+                LiveTvScreen.Sports -> sportsHubNotice = notice
+                LiveTvScreen.SportsGame -> sportsNotice = notice
+                else -> reminderNotice = notice
+            }
         }
     }
 
-    /** Reminder from the game detail: on the game's first playable channel, as the guide does. */
+    /** Reminder toggle from game detail: removes if already reminded, else sets on first playable channel. */
     fun remindSportsGame() {
         val state = gameDetail?.state?.value ?: return
         val game = state.game ?: return
+        val alreadyReminded = reminders.reminders.value.any {
+            it.kind == ReminderKind.PROGRAMME && it.refId == game.id
+        }
+        if (alreadyReminded) {
+            scope.launch {
+                val removed = reminders.removeReminder(ReminderKind.PROGRAMME, game.id)
+                if (!removed) sportsNotice = R.string.livetv_root_reminder_failed
+            }
+            return
+        }
         val channelId = sportsPlayback.tuneOrder(state.channels).firstOrNull()?.streamId?.toString()
         if (channelId == null) {
             sportsNotice = R.string.livetv_sports_no_channels
@@ -677,12 +929,68 @@ private fun LiveTvHome(
             else -> emptyList()
         }
 
+    // Observe player failures for sports-originated tunes so SportsHub/GameDetail can offer the next channel.
+    val livePlayerState by playback.controller.state.collectAsState()
+    LaunchedEffect(livePlayerState, screen, activeSportsTune) {
+        val tune = activeSportsTune ?: return@LaunchedEffect
+        if (screen != LiveTvScreen.Player) {
+            activeSportsTune = null
+            return@LaunchedEffect
+        }
+        val error = livePlayerState as? LiveState.Error ?: return@LaunchedEffect
+        if (tune.failedHandled || error.channel?.id != tune.streamId) return@LaunchedEffect
+        val failure = error.kind.toSportsTuneFailureOrNull() ?: return@LaunchedEffect
+        activeSportsTune = tune.copy(failedHandled = true)
+        when (tune.origin) {
+            LiveTvScreen.Sports -> sportsHub.onTuneFailed(tune.detailChannelId, failure)
+            LiveTvScreen.SportsGame ->
+                gameDetail?.takeIf { it.gameId == tune.gameId }?.onTuneFailed(tune.detailChannelId, failure)
+            else -> Unit
+        }
+    }
+
+    // SportsHubTvScreen is unmounted while the player is open, so handle its fallback events here.
+    LaunchedEffect(sportsHub) {
+        sportsHub.events.collect { event ->
+            if (screen != LiveTvScreen.Player) return@collect
+            when (event) {
+                is SportsHubEvent.OfferNextChannel -> tuneSportsChannel(
+                    origin = LiveTvScreen.Sports,
+                    gameId = event.gameId,
+                    channelId = event.channelId,
+                    channelName = event.channelName,
+                    streamId = event.streamId,
+                )
+                is SportsHubEvent.ChannelsExhausted -> {
+                    activeSportsTune = null
+                    sportsHubNotice = R.string.livetv_sports_channels_exhausted
+                }
+                else -> Unit
+            }
+        }
+    }
+
     LaunchedEffect(gameDetail) {
         gameDetail?.events?.collect { event ->
             when (event) {
-                is GameDetailEvent.Tune -> openPlayer(LiveChannel(id = event.streamId, name = event.channelName))
-                is GameDetailEvent.OfferNextChannel -> openPlayer(LiveChannel(id = event.streamId, name = event.channelName))
-                is GameDetailEvent.ChannelsExhausted -> sportsNotice = R.string.livetv_sports_channels_exhausted
+                is GameDetailEvent.Tune -> tuneSportsChannel(
+                    origin = LiveTvScreen.SportsGame,
+                    gameId = event.gameId,
+                    channelId = event.channelId,
+                    channelName = event.channelName,
+                    streamId = event.streamId,
+                )
+                is GameDetailEvent.OfferNextChannel -> tuneSportsChannel(
+                    origin = LiveTvScreen.SportsGame,
+                    gameId = event.gameId,
+                    channelId = event.channelId,
+                    channelName = event.channelName,
+                    streamId = event.streamId,
+                )
+                is GameDetailEvent.ChannelsExhausted -> {
+                    activeSportsTune = null
+                    sportsNotice = R.string.livetv_sports_channels_exhausted
+                }
                 is GameDetailEvent.NoChannelsAvailable -> sportsNotice = R.string.livetv_sports_no_channels
                 is GameDetailEvent.FollowUpdated ->
                     sportsNotice = if (event.following) R.string.livetv_sports_followed else R.string.livetv_sports_unfollowed
@@ -762,13 +1070,17 @@ private fun LiveTvHome(
                 visibleSections = if (localActive) listOf(LiveTvSection.Guide) else LiveTvSection.entries,
                 reminderKeys = reminderKeys,
                 scheduledRecordingKeys = scheduledRecordingKeys,
+                suppressPreview = showProScreen || !hostStarted,
             )
 
             LiveTvScreen.Player -> LiveTvPlayerHost(
                 playback = playback,
                 guide = guide,
                 nowUtcMs = nowUtcMs,
-                onOpenSearch = { leave(LiveTvScreen.Search) },
+                onOpenSearch = {
+                    playback.cancelPending()
+                    leave(LiveTvScreen.Search)
+                },
                 onSelectGroup = { groupId -> viewModel.onAction(GuideAction.SelectGroup(groupId)) },
                 onBack = if (recordingPlayback != null) ::closeRecording else ::closePlayer,
                 onAddToMultiView = if (recordingPlayback == null && multiViewLimits.isAvailable) ::openMultiView else null,
@@ -879,7 +1191,7 @@ private fun LiveTvHome(
                         onFollowToggle = {},
                         onRemind = ::remindSportsGame,
                         onBack = { leave(LiveTvScreen.Sports) },
-                        reminded = false,
+                        reminded = gameReminded,
                         modifier = Modifier.padding(top = contentTopInset),
                     )
                 }
@@ -965,4 +1277,16 @@ private suspend fun lowestNumberedChannel(channelSource: GuideChannelSource): Li
     }
     return snapshot.channels.filter { it.number != null }.minByOrNull { it.number!! }
         ?: snapshot.channels.firstOrNull()
+}
+
+private fun LiveErrorKind.toSportsTuneFailureOrNull(): SportsTuneFailure? = when (this) {
+    is LiveErrorKind.StreamLimit -> SportsTuneFailure(status = SportsTuneFailure.HTTP_STREAM_LIMIT)
+    LiveErrorKind.UpstreamUnavailable -> SportsTuneFailure(status = SportsTuneFailure.HTTP_UNAVAILABLE)
+    else -> null
+}
+
+private tailrec fun Context.findLifecycleOwner(): LifecycleOwner? = when (this) {
+    is LifecycleOwner -> this
+    is ContextWrapper -> baseContext.findLifecycleOwner()
+    else -> null
 }

@@ -7,6 +7,7 @@ package app.grainwave.livetv.tv.guide
 import android.app.ActivityManager
 import android.content.Context
 import android.text.format.DateFormat
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -95,18 +96,24 @@ fun GuidePreviewPane(
     deviceMemory: DeviceMemory = rememberDeviceMemory(),
     guideLook: ResolvedGuideLook = ResolvedGuideLook.Default,
     highlightRule: HighlightRule? = null,
+    suppressed: Boolean = false,
 ) {
     val context = LocalContext.current
     val timeFormat = remember(context) { DateFormat.getTimeFormat(context) }
     val noDescription = stringResource(R.string.livetv_guide_no_description)
 
     val channelKey = channel?.channelId
+    val programmeKey = programme?.id
     val totalMem = remember(deviceMemory) { deviceMemory.totalMemBytes() }
     val lowMemory = totalMem < GuidePreviewPolicy.MIN_TOTAL_MEM_BYTES
 
     // The dwell timer restarts with every new channel: moving focus resets it to zero.
     var dwellMs by remember(channelKey) { mutableLongStateOf(0L) }
-    LaunchedEffect(channelKey) {
+    LaunchedEffect(channelKey, suppressed) {
+        if (suppressed) {
+            dwellMs = 0L
+            return@LaunchedEffect
+        }
         delay(GuidePreviewPolicy.DWELL_MS)
         dwellMs = GuidePreviewPolicy.DWELL_MS
     }
@@ -122,10 +129,11 @@ fun GuidePreviewPane(
     }
 
     val airing = programme?.let { GuidePreviewPolicy.isAiring(it, nowUtcMs) } ?: false
-    val previewEnabled = channel != null &&
+    val previewEnabled = !suppressed &&
+        channel != null &&
         GuidePreviewPolicy.isEnabled(totalMem, dwellMs, airing)
 
-    DisposableEffect(previewEnabled, channelKey) {
+    DisposableEffect(previewEnabled, channelKey, programmeKey) {
         if (previewEnabled && channel != null) onPreviewRequested(channel, programme)
         onDispose { if (previewEnabled) onPreviewReleased() }
     }
@@ -251,14 +259,23 @@ fun GuidePreviewPane(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            if (isVideoActive) {
+            if (!lowMemory) {
                 AndroidView(
-                    factory = { context -> PlayerView(context).apply { useController = false } },
-                    update = { view -> view.player = player },
+                    factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            useController = false
+                            visibility = View.GONE
+                        }
+                    },
+                    update = { view ->
+                        view.player = if (isVideoActive) player else null
+                        view.visibility = if (isVideoActive) View.VISIBLE else View.GONE
+                    },
                     onRelease = { view -> view.player = null },
                     modifier = Modifier.fillMaxSize(),
                 )
-            } else if (channel != null) {
+            }
+            if (!isVideoActive && channel != null) {
                 if (lowMemory) {
                     Column(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),

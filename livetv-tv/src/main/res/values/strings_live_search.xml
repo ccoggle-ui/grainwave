@@ -13,4 +13,5 @@
     <string name="livetv_search_action_watch">Watch now</string>
     <string name="livetv_search_action_reminder">Set reminder</string>
     <string name="livetv_search_action_ended">Ended</string>
+    <string name="livetv_search_reminder_requested">Reminder set for %1$s</string>
 </resources>

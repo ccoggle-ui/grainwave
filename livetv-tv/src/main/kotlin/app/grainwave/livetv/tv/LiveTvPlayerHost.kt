@@ -5,6 +5,7 @@ import android.media.MediaFormat
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,9 +77,12 @@ import app.grainwave.livetv.tv.player.RecordingPlaybackOverlay
 import app.grainwave.livetv.tv.player.RecordingPlayerAction
 import app.grainwave.livetv.tv.player.StreamLimitReason
 import app.grainwave.livetv.tv.player.estimateFrameRateFromSample
+import app.grainwave.livetv.tv.player.isTryAgainOwnedKey
 import app.grainwave.livetv.tv.player.liveBannerContent
 import app.grainwave.livetv.tv.player.livePlayerKeyOutcome
+import app.grainwave.livetv.tv.player.livePlayerOverlay
 import app.grainwave.livetv.tv.player.recordingPlayerAction
+import app.grainwave.livetv.tv.player.retriable
 import app.grainwave.livetv.tv.player.selectedVideoFrameRate
 import app.grainwave.livetv.tv.player.streamLimitReason
 import app.grainwave.livetv.tv.search.isLiveSearchKey
@@ -184,6 +189,9 @@ internal class LiveTvPlayback(
         }
 
         override fun tune(channel: LiveChannel) {
+            navigator.cancel()
+            numbers.clear()
+            focusId = channel.id.toString()
             recordActiveChannel(channel)
             controller.tune(channel)
         }
@@ -195,6 +203,8 @@ internal class LiveTvPlayback(
 
     /** Tunes [channel] for the fullscreen player, without opening a second stream if it already plays. */
     fun enter(channel: LiveChannel) {
+        navigator.cancel()
+        numbers.clear()
         focusId = channel.id.toString()
         if (!isLive(channel.id)) play(channel)
         showPreview(channel)
@@ -202,6 +212,7 @@ internal class LiveTvPlayback(
 
     /** Channel up/down: the debounced tune follows, and the banner shows the target at once. */
     fun zap(direction: ZapDirection) {
+        numbers.clear()
         val target = navigator.zap(direction, focusId ?: playingChannelId()) ?: return
         focusId = target.channelId
         target.toLiveChannel()?.let { channel -> showPreview(channel) }
@@ -240,9 +251,10 @@ internal class LiveTvPlayback(
 
     /** Flips to the channel that was playing before this one. */
     fun flipToLastChannel() {
+        navigator.cancel()
+        numbers.clear()
         scope.launch {
             val channel = previousChannel() ?: return@launch
-            navigator.cancel()
             enter(channel)
         }
     }
@@ -277,6 +289,7 @@ internal class LiveTvPlayback(
         refresh: (suspend () -> RecordingPlayTarget?)? = null,
     ) {
         if (closed) return
+        cancelPending()
         clearGuideHistory()
         controller.playRecording(title, url, hls, expiresAtMs, refresh)
     }
@@ -505,14 +518,16 @@ internal fun LiveTvPlayerHost(
     var picturePickerOpen by remember { mutableStateOf(false) }
     var addToListChannel by remember { mutableStateOf<LiveChannelEntity?>(null) }
     var showProFallback by remember { mutableStateOf(false) }
+    var recordingOverlayTick by remember { mutableIntStateOf(0) }
     val hostFocus = remember { FocusRequester() }
     val latestGuide by rememberUpdatedState(guide)
     val latestOnBack by rememberUpdatedState(onBack)
-    val channelHiddenMessage = stringResource(R.string.livetv_player_channel_hidden)
+    val castErrorMessages = rememberLiveCastErrorMessages()
+    val actionableError = recording == null && livePlayerOverlay(state).retriable()
 
     if (castRegistrar != null && recording == null) {
         val launchId = castLaunchId
-        DisposableEffect(castRegistrar, playback, launchId, channelHiddenMessage) {
+        DisposableEffect(castRegistrar, playback, launchId, castErrorMessages) {
             val handle = object : LiveTvCastPlayerHandle {
                 override val castLaunchId: String? = launchId
 
@@ -559,7 +574,7 @@ internal fun LiveTvPlayerHost(
                         state = playback.controller.state.value,
                         mediaPlayer = playback.controller.player,
                         guide = latestGuide,
-                        channelHiddenMessage = channelHiddenMessage,
+                        errorMessages = castErrorMessages,
                     )
 
                 override fun onStaleCastLaunch() {
@@ -609,7 +624,10 @@ internal fun LiveTvPlayerHost(
 
     DisposableEffect(context) {
         frameRateController.attach(context)
-        onDispose { frameRateController.restore() }
+        onDispose {
+            frameRateMeasurementHandler.removeCallbacksAndMessages(null)
+            frameRateController.restore()
+        }
     }
     DisposableEffect(mediaPlayer) {
         val player = mediaPlayer ?: return@DisposableEffect onDispose {}
@@ -707,6 +725,7 @@ internal fun LiveTvPlayerHost(
         exoPlayer.addAnalyticsListener(analyticsListener)
         exoPlayer.setVideoFrameMetadataListener(listener)
         onDispose {
+            frameRateMeasurementHandler.removeCallbacksAndMessages(null)
             exoPlayer.clearVideoFrameMetadataListener(listener)
             exoPlayer.removeAnalyticsListener(analyticsListener)
         }
@@ -731,9 +750,10 @@ internal fun LiveTvPlayerHost(
         val initialFps = effectiveFrameRate
         if (initialFps == null) {
             // No declared rate yet: stay silent while measurement is still sampling, and only
-            // report unknown once that measurement has completed without a usable value.
+            // restore the original display mode once measurement has finished without a usable value.
             if (frameRateMeasurementFailedForChannelId == playingChannelId) {
-                Log.i(LIVE_FRAME_RATE_LOG_TAG, "Channel $playingChannelId: stream frame rate unknown, not matching")
+                Log.i(LIVE_FRAME_RATE_LOG_TAG, "Channel $playingChannelId: stream frame rate unknown, restoring display mode")
+                frameRateController.restore()
             }
             return@LaunchedEffect
         }
@@ -757,13 +777,15 @@ internal fun LiveTvPlayerHost(
         picturePickerOpen,
         addToListChannel,
         showProFallback,
+        actionableError,
     ) {
         if (!miniGuideOpen &&
             !audioPickerOpen &&
             !subtitlePickerOpen &&
             !picturePickerOpen &&
             addToListChannel == null &&
-            !showProFallback
+            !showProFallback &&
+            !actionableError
         ) {
             hostFocus.requestFocus()
         }
@@ -825,6 +847,18 @@ internal fun LiveTvPlayerHost(
         }
     }
 
+    var exitRequested by remember { mutableStateOf(false) }
+    // The viewer chose to leave with the TV's own remote: hand control back to the TV first so
+    // the screen they return to is not covered by the standby overlay. Remote Stop/stale launches
+    // keep calling latestOnBack() directly.
+    val leavePlayerOnTv = {
+        if (!exitRequested) {
+            exitRequested = true
+            if (recording == null) castRegistrar?.returnControlToTv()
+        }
+        latestOnBack()
+    }
+
     // The one Back path for the player. It runs from the dispatcher (targetSdk 36 routes Back there
     // before key events), so the key handler below only consumes the Back key.
     LiveTvBackHandler(
@@ -846,7 +880,7 @@ internal fun LiveTvPlayerHost(
             audioPickerOpen -> { audioPickerOpen = false }
             miniGuideOpen -> { miniGuideOpen = false }
             digits.isNotEmpty() -> { playback.cancelNumber() }
-            else -> { onBack() }
+            else -> { leavePlayerOnTv() }
         }
     }
 
@@ -857,6 +891,8 @@ internal fun LiveTvPlayerHost(
         if (event.type == KeyEventType.KeyDown && keyCode == LIVE_PLAYER_KEYCODE_BACK) return true
         if (recording != null) {
             if (event.type != KeyEventType.KeyDown) return false
+            if (isSystemVolumeKey(keyCode)) return false
+            recordingOverlayTick++
             when (val action = recordingPlayerAction(keyCode)) {
                 is RecordingPlayerAction.Seek -> playback.seekRecording(action.deltaMs)
                 RecordingPlayerAction.TogglePlayback -> playback.toggleRecording()
@@ -871,6 +907,9 @@ internal fun LiveTvPlayerHost(
             addToListChannel != null ||
             showProFallback
         ) {
+            return false
+        }
+        if (actionableError && digits.isEmpty() && isTryAgainOwnedKey(keyCode)) {
             return false
         }
         if (shortcutHandler.onKeyEvent(event, allowLong0 = digits.isEmpty())) {
@@ -912,7 +951,7 @@ internal fun LiveTvPlayerHost(
                 true
             }
             LivePlayerKeyOutcome.ReturnToGuide -> {
-                onBack()
+                leavePlayerOnTv()
                 true
             }
         }
@@ -945,6 +984,7 @@ internal fun LiveTvPlayerHost(
             RecordingPlaybackOverlay(
                 recording = recording,
                 player = session.player,
+                activityTick = recordingOverlayTick,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(48.dp),
@@ -959,6 +999,7 @@ internal fun LiveTvPlayerHost(
                 currentChannelId = liveStateChannel(state)?.id?.toString(),
                 onTune = { channel ->
                     channel.channelId.toIntOrNull()?.let { id -> playback.enter(LiveChannel(id = id, name = channel.name)) }
+                    miniGuideOpen = false
                 },
                 onSelectGroup = onSelectGroup,
                 onClose = { miniGuideOpen = false },
@@ -1082,11 +1123,64 @@ private val LiveAspectMode.labelRes: Int
         LiveAspectMode.RATIO_4_3 -> R.string.livetv_player_picture_4_3
     }
 
+private fun isSystemVolumeKey(keyCode: Int): Boolean =
+    keyCode == AndroidKeyEvent.KEYCODE_VOLUME_UP ||
+        keyCode == AndroidKeyEvent.KEYCODE_VOLUME_DOWN ||
+        keyCode == AndroidKeyEvent.KEYCODE_VOLUME_MUTE
+
+internal data class LiveCastErrorMessages(
+    val streamLimitUser: String = "Your account has reached its stream limit.",
+    val streamLimitGlobal: String = "The server has reached its stream limit. Try again later.",
+    val streamLimitGroup: String = "Your household is using all of its Live TV streams.",
+    val streamLimitOther: String = "All Live TV streams are currently in use. Try again later.",
+    val streamUnauthorized: String = "Live TV stream authorization failed.",
+    val upstreamUnavailable: String = "This channel is unavailable right now",
+    val notEnabled: String = "Live TV is not enabled for your account.",
+    val channelHidden: String = "This channel is hidden.",
+    val unexpected: String = "This channel could not be played",
+)
+
+@Composable
+private fun rememberLiveCastErrorMessages(): LiveCastErrorMessages {
+    val streamLimitUser = stringResource(R.string.livetv_player_stream_limit_user)
+    val streamLimitGlobal = stringResource(R.string.livetv_player_stream_limit_global)
+    val streamLimitGroup = stringResource(R.string.livetv_player_stream_limit_group)
+    val streamLimitOther = stringResource(R.string.livetv_player_stream_limit_other)
+    val streamUnauthorized = stringResource(R.string.livetv_player_stream_unauthorized)
+    val upstreamUnavailable = stringResource(R.string.livetv_player_upstream_title)
+    val notEnabled = stringResource(R.string.livetv_player_not_enabled)
+    val channelHidden = stringResource(R.string.livetv_player_channel_hidden)
+    val unexpected = stringResource(R.string.livetv_player_failed_title)
+    return remember(
+        streamLimitUser,
+        streamLimitGlobal,
+        streamLimitGroup,
+        streamLimitOther,
+        streamUnauthorized,
+        upstreamUnavailable,
+        notEnabled,
+        channelHidden,
+        unexpected,
+    ) {
+        LiveCastErrorMessages(
+            streamLimitUser = streamLimitUser,
+            streamLimitGlobal = streamLimitGlobal,
+            streamLimitGroup = streamLimitGroup,
+            streamLimitOther = streamLimitOther,
+            streamUnauthorized = streamUnauthorized,
+            upstreamUnavailable = upstreamUnavailable,
+            notEnabled = notEnabled,
+            channelHidden = channelHidden,
+            unexpected = unexpected,
+        )
+    }
+}
+
 internal fun liveCastStateSnapshot(
     state: LiveState,
     mediaPlayer: Player?,
     guide: GuideUiState,
-    channelHiddenMessage: String = "This channel is hidden.",
+    errorMessages: LiveCastErrorMessages = LiveCastErrorMessages(),
 ): LiveTvCastStateSnapshot {
     val channel = liveStateChannel(state)
     val channelName = channel?.let { ch ->
@@ -1131,23 +1225,24 @@ internal fun liveCastStateSnapshot(
             isPlaying = false,
             isLoading = false,
             isBuffering = false,
-            error = liveCastErrorMessage(state.kind, channelHiddenMessage),
+            error = liveCastErrorMessage(state.kind, errorMessages),
         )
     }
 }
 
 private fun liveCastErrorMessage(
     kind: LiveErrorKind,
-    channelHiddenMessage: String,
+    messages: LiveCastErrorMessages,
 ): String = when (kind) {
-    is LiveErrorKind.StreamLimit -> if (streamLimitReason(kind.reason) == StreamLimitReason.GROUP_LIMIT) {
-        "Your household is using all of its Live TV streams."
-    } else {
-        "All Live TV streams are currently in use."
+    is LiveErrorKind.StreamLimit -> when (streamLimitReason(kind.reason)) {
+        StreamLimitReason.USER_LIMIT -> messages.streamLimitUser
+        StreamLimitReason.GLOBAL_LIMIT -> messages.streamLimitGlobal
+        StreamLimitReason.GROUP_LIMIT -> messages.streamLimitGroup
+        StreamLimitReason.OTHER -> messages.streamLimitOther
     }
-    LiveErrorKind.StreamUnauthorized -> "Live TV stream authorization failed."
-    LiveErrorKind.UpstreamUnavailable -> "This Live TV channel is unavailable."
-    LiveErrorKind.NotEnabled -> "Live TV is not enabled for this profile."
-    LiveErrorKind.ChannelHidden -> channelHiddenMessage
-    is LiveErrorKind.Unexpected -> "Live TV playback failed."
+    LiveErrorKind.StreamUnauthorized -> messages.streamUnauthorized
+    LiveErrorKind.UpstreamUnavailable -> messages.upstreamUnavailable
+    LiveErrorKind.NotEnabled -> messages.notEnabled
+    LiveErrorKind.ChannelHidden -> messages.channelHidden
+    is LiveErrorKind.Unexpected -> messages.unexpected
 }

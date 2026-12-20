@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.tv.recordings
 
+import android.content.Context
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +37,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +60,7 @@ import app.grainwave.livetv.recordings.RecordingsEvent
 import app.grainwave.livetv.recordings.RecordingsUiState
 import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDimens
 import app.grainwave.livetv.tv.ui.LiveTvErrorView
@@ -123,6 +130,18 @@ internal fun RecordingsTvContent(
     hidden: HiddenSet = HiddenSet.EMPTY,
 ) {
     val visibleState = remember(state, hidden) { filterRecordingsUiState(state, hidden) }
+    val statusFocus = remember { FocusRequester() }
+    val statusMode = when {
+        visibleState.listFailed -> "error"
+        visibleState.loading && visibleState.isEmpty -> "loading"
+        visibleState.isEmpty -> "empty"
+        else -> null
+    }
+    LaunchedEffect(statusMode) {
+        if (statusMode != null) {
+            requestFocusWhenAttached { statusFocus }
+        }
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -147,12 +166,19 @@ internal fun RecordingsTvContent(
                     message = stringResource(R.string.livetv_recordings_load_failed),
                     retryLabel = stringResource(R.string.livetv_recordings_retry),
                     onRetry = onRetry,
+                    retryFocusRequester = statusFocus,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
             }
 
             visibleState.loading && visibleState.isEmpty -> {
-                LiveTvLoadingView(modifier = Modifier.weight(1f).fillMaxWidth())
+                LiveTvLoadingView(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .focusRequester(statusFocus)
+                        .focusable(),
+                )
             }
 
             visibleState.isEmpty -> {
@@ -160,11 +186,22 @@ internal fun RecordingsTvContent(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = stringResource(R.string.livetv_recordings_empty),
-                        style = LiveTvType.dialogBody(),
-                        color = LiveTvColors.SecondaryText,
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.livetv_recordings_empty),
+                            style = LiveTvType.dialogBody(),
+                            color = LiveTvColors.SecondaryText,
+                        )
+                        LiveTvHeroActionPill(
+                            label = stringResource(R.string.livetv_recordings_retry),
+                            onClick = onRetry,
+                            variant = LiveTvPillVariant.Hollow,
+                            focusRequester = statusFocus,
+                        )
+                    }
                 }
             }
 
@@ -237,6 +274,7 @@ private fun RecordingRow(
     onDelete: () -> Unit,
 ) {
     val shape = LiveTvShapes.NestedGroupShape
+    val context = LocalContext.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -261,7 +299,7 @@ private fun RecordingRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = listOf(recording.channelName.orEmpty(), formatRecordingWindow(recording.start, recording.end))
+                text = listOf(recording.channelName.orEmpty(), formatRecordingWindow(recording.start, recording.end, context))
                     .filter { it.isNotBlank() }
                     .joinToString(separator = " - "),
                 style = LiveTvType.time(),
@@ -347,10 +385,19 @@ private fun RecordingDeleteButton(
     }
 }
 
-/** The local day and time window of a recording, as `EEE HH:mm - EEE HH:mm`; empty when a time does not parse. */
-internal fun formatRecordingWindow(startUtc: String, endUtc: String): String {
+/** The local day and time window of a recording, respecting 12/24-hour clock when [context] is supplied. */
+internal fun formatRecordingWindow(startUtc: String, endUtc: String, context: Context? = null): String {
     val start = parseGuideInstantMs(startUtc) ?: return ""
     val end = parseGuideInstantMs(endUtc) ?: return ""
-    val format = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
-    return "${format.format(Date(start))} - ${format.format(Date(end))}"
+    val locale = Locale.getDefault()
+    return if (context != null) {
+        val dayFormat = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEE"), locale)
+        val timeFormat = DateFormat.getTimeFormat(context)
+        val startDate = Date(start)
+        val endDate = Date(end)
+        "${dayFormat.format(startDate)} ${timeFormat.format(startDate)} - ${dayFormat.format(endDate)} ${timeFormat.format(endDate)}"
+    } else {
+        val format = SimpleDateFormat("EEE HH:mm", locale)
+        "${format.format(Date(start))} - ${format.format(Date(end))}"
+    }
 }

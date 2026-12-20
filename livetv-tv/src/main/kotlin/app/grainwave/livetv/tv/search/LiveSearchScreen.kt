@@ -3,23 +3,25 @@
 
 package app.grainwave.livetv.tv.search
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Search
@@ -36,13 +38,14 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -53,27 +56,27 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.Icon
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.grainwave.livetv.api.ChannelDto
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.SearchProgrammeHitDto
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDimens
 import app.grainwave.livetv.tv.ui.LiveTvHeroActionPill
 import app.grainwave.livetv.tv.ui.LiveTvLoadingView
 import app.grainwave.livetv.tv.ui.LiveTvPillVariant
 import app.grainwave.livetv.tv.ui.LiveTvSectionHeader
+import app.grainwave.livetv.tv.ui.LiveTvSelectToShowImeHost
 import app.grainwave.livetv.tv.ui.LiveTvShapes
+import app.grainwave.livetv.tv.ui.LiveTvTextField
 import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.tv.ui.liveTvCardDefaults
 import coil3.compose.AsyncImage
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
+import kotlinx.coroutines.delay
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Test tags on the search screen; the UI tests find nodes by these. */
@@ -123,9 +126,10 @@ fun LiveSearchRoute(
 }
 
 /**
- * Stateless search screen: a search field that opens the on-screen keyboard on entry, then a
- * Channels row and a Programmes row.
+ * Stateless search screen: a select-to-show-IME search field, then scrollable Channels and
+ * Programmes rows.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LiveSearchScreen(
     state: LiveSearchUiState,
@@ -137,130 +141,143 @@ fun LiveSearchScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(LiveTvColors.Background)
-            .padding(horizontal = LiveTvDimens.SafeArea, vertical = LiveTvDimens.SafeAreaVertical),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LiveTvHeroActionPill(
-                label = stringResource(R.string.livetv_search_back),
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                onClick = onBack,
-                variant = LiveTvPillVariant.Hollow,
-                heightOverride = 42.dp,
-                horizontalPaddingOverride = 16.dp,
-                iconSizeOverride = 18.dp,
-                iconLabelSpacingOverride = 6.dp,
-                labelStyle = LiveTvType.tabLabel(),
-            )
-            SearchField(
-                query = state.query,
-                onQueryChange = onQueryChange,
-                modifier = Modifier.weight(1f),
-            )
+    LiveTvSelectToShowImeHost {
+        val searchFieldFocus = remember { FocusRequester() }
+        val firstResultFocus = remember { FocusRequester() }
+        val imeVisible = WindowInsets.isImeVisible
+        var previousImeVisible by remember { mutableStateOf(imeVisible) }
+        var previousQuery by remember { mutableStateOf(state.query) }
+        var focusResultsPending by remember { mutableStateOf(false) }
+        var feedbackMessage by remember { mutableStateOf<String?>(null) }
+
+        val resultsStatus = state.status as? LiveSearchStatus.Results
+        val hasResults = resultsStatus != null &&
+            (resultsStatus.channels.isNotEmpty() || resultsStatus.programmes.isNotEmpty())
+        val firstResultKey = resultsStatus?.let { results ->
+            results.channels.firstOrNull()?.let { "c:${it.id}" }
+                ?: results.programmes.firstOrNull()?.let { "p:${it.channelId}:${it.programme.id}" }
         }
-        when (val status = state.status) {
-            LiveSearchStatus.Idle -> SearchStatusLine(
-                text = R.string.livetv_search_idle,
-                tag = LiveSearchTestTags.STATUS,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
-            LiveSearchStatus.Searching -> LiveTvLoadingView(
-                message = stringResource(R.string.livetv_search_searching),
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .testTag(LiveSearchTestTags.STATUS),
-            )
-            LiveSearchStatus.Empty -> SearchStatusLine(
-                text = R.string.livetv_search_empty,
-                tag = LiveSearchTestTags.EMPTY,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
-            is LiveSearchStatus.Error -> SearchStatusLine(
-                text = R.string.livetv_search_error,
-                tag = LiveSearchTestTags.STATUS,
-                color = LiveTvColors.StopText,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
-            is LiveSearchStatus.Results -> SearchResultRows(
-                status = status,
-                programmeAction = programmeAction,
-                onTuneChannel = onTuneChannel,
-                onTuneProgramme = onTuneProgramme,
-                onRequestReminder = onRequestReminder,
-            )
+        val settledWithoutResults = when (state.status) {
+            LiveSearchStatus.Idle, LiveSearchStatus.Empty -> true
+            is LiveSearchStatus.Error -> true
+            is LiveSearchStatus.Results -> !hasResults
+            LiveSearchStatus.Searching -> false
         }
-    }
-}
+        val reminderRequestedTemplate = stringResource(R.string.livetv_search_reminder_requested)
 
-@Composable
-private fun SearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val focusRequester = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+        LaunchedEffect(Unit) {
+            requestFocusWhenAttached { searchFieldFocus }
+        }
 
-    val containerColor = if (focused) LiveTvColors.SurfaceElevated else Color.White.copy(alpha = 0.055f)
-    val borderColor = if (focused) Color.White.copy(alpha = 0.92f) else LiveTvColors.ChipRestBorder
+        LaunchedEffect(state.query, state.status, focusResultsPending, imeVisible) {
+            val imeHidden = previousImeVisible && !imeVisible
+            previousImeVisible = imeVisible
+            val queryChanged = state.query != previousQuery
+            previousQuery = state.query
+            if (queryChanged || (focusResultsPending && settledWithoutResults)) {
+                focusResultsPending = false
+                return@LaunchedEffect
+            }
+            firstResultKey ?: return@LaunchedEffect
+            if (focusResultsPending) {
+                if (imeVisible) return@LaunchedEffect
+                requestFocusWhenAttached { firstResultFocus }
+                focusResultsPending = false
+            } else if (imeHidden) {
+                requestFocusWhenAttached { firstResultFocus }
+            }
+        }
 
-    Box(
-        modifier = modifier
-            .height(LiveTvDimens.FieldHeight)
-            .clip(LiveTvShapes.FieldShape)
-            .background(containerColor, LiveTvShapes.FieldShape)
-            .border(width = if (focused) 1.5.dp else 1.dp, color = borderColor, shape = LiveTvShapes.FieldShape)
-            .onFocusChanged { focused = it.hasFocus }
-            .padding(horizontal = 18.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        LaunchedEffect(feedbackMessage) {
+            if (feedbackMessage != null) {
+                delay(3_000L)
+                feedbackMessage = null
+            }
+        }
+
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .background(LiveTvColors.Background)
+                .padding(horizontal = LiveTvDimens.SafeArea, vertical = LiveTvDimens.SafeAreaVertical),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Search,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = if (focused) 0.9f else 0.65f),
-                modifier = Modifier.size(20.dp),
-            )
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterStart,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.livetv_search_hint),
-                        style = LiveTvType.settingsRow(),
-                        color = Color.White.copy(alpha = 0.56f),
-                        maxLines = 1,
-                    )
-                }
-                BasicTextField(
-                    value = query,
+                LiveTvHeroActionPill(
+                    label = stringResource(R.string.livetv_search_back),
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    onClick = onBack,
+                    variant = LiveTvPillVariant.Hollow,
+                    heightOverride = 42.dp,
+                    horizontalPaddingOverride = 16.dp,
+                    iconSizeOverride = 18.dp,
+                    iconLabelSpacingOverride = 6.dp,
+                    labelStyle = LiveTvType.tabLabel(),
+                )
+                LiveTvTextField(
+                    value = state.query,
                     onValueChange = onQueryChange,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                        .testTag(LiveSearchTestTags.FIELD),
-                    textStyle = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 16.sp,
-                        color = LiveTvColors.Paper,
-                    ),
-                    cursorBrush = SolidColor(LiveTvColors.Paper),
+                    hint = stringResource(R.string.livetv_search_hint),
+                    fieldDescription = stringResource(R.string.livetv_search_hint),
+                    leadingIcon = Icons.Outlined.Search,
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    imeAction = ImeAction.Search,
+                    onImeAction = { focusResultsPending = true },
+                    focusRequester = searchFieldFocus,
+                    downFocus = if (hasResults) firstResultFocus else null,
+                    fieldModifier = Modifier.testTag(LiveSearchTestTags.FIELD),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            feedbackMessage?.let { message ->
+                Text(
+                    text = message,
+                    style = LiveTvType.rowDetail(),
+                    color = LiveTvColors.SuccessGreen,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            when (val status = state.status) {
+                LiveSearchStatus.Idle -> SearchStatusLine(
+                    text = R.string.livetv_search_idle,
+                    tag = LiveSearchTestTags.STATUS,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+                LiveSearchStatus.Searching -> LiveTvLoadingView(
+                    message = stringResource(R.string.livetv_search_searching),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .testTag(LiveSearchTestTags.STATUS),
+                )
+                LiveSearchStatus.Empty -> SearchStatusLine(
+                    text = R.string.livetv_search_empty,
+                    tag = LiveSearchTestTags.EMPTY,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+                is LiveSearchStatus.Error -> SearchStatusLine(
+                    text = R.string.livetv_search_error,
+                    tag = LiveSearchTestTags.STATUS,
+                    color = LiveTvColors.StopText,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+                is LiveSearchStatus.Results -> SearchResultRows(
+                    status = status,
+                    programmeAction = programmeAction,
+                    firstResultFocus = firstResultFocus,
+                    onTuneChannel = onTuneChannel,
+                    onTuneProgramme = onTuneProgramme,
+                    onRequestReminder = { channelId, programme ->
+                        onRequestReminder(channelId, programme)
+                        feedbackMessage = String.format(reminderRequestedTemplate, programme.title)
+                    },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
             }
         }
@@ -292,55 +309,69 @@ private fun SearchStatusLine(
 private fun SearchResultRows(
     status: LiveSearchStatus.Results,
     programmeAction: (SearchProgrammeHitDto) -> SearchProgrammeAction,
+    firstResultFocus: FocusRequester,
     onTuneChannel: (channelId: Int) -> Unit,
     onTuneProgramme: (channelId: Int, programme: GuideProgrammeDto) -> Unit,
     onRequestReminder: (channelId: Int, programme: GuideProgrammeDto) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+    LazyColumn(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(bottom = 16.dp),
     ) {
         if (status.channels.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LiveTvSectionHeader(title = stringResource(R.string.livetv_search_channels))
-                LazyRow(
-                    modifier = Modifier.testTag(LiveSearchTestTags.CHANNEL_ROW),
-                    contentPadding = PaddingValues(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    items(items = status.channels, key = { channel -> channel.id }) { channel ->
-                        ChannelResultCard(
-                            channel = channel,
-                            onClick = { onTuneChannel(channel.id) },
-                        )
+            item(key = "channels-section") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LiveTvSectionHeader(title = stringResource(R.string.livetv_search_channels))
+                    LazyRow(
+                        modifier = Modifier.testTag(LiveSearchTestTags.CHANNEL_ROW),
+                        contentPadding = PaddingValues(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        itemsIndexed(items = status.channels, key = { _, channel -> channel.id }) { index, channel ->
+                            ChannelResultCard(
+                                channel = channel,
+                                onClick = { onTuneChannel(channel.id) },
+                                modifier = if (index == 0) Modifier.focusRequester(firstResultFocus) else Modifier,
+                            )
+                        }
                     }
                 }
             }
         }
         if (status.programmes.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LiveTvSectionHeader(title = stringResource(R.string.livetv_search_programmes))
-                LazyRow(
-                    modifier = Modifier.testTag(LiveSearchTestTags.PROGRAMME_ROW),
-                    contentPadding = PaddingValues(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    items(
-                        items = status.programmes,
-                        key = { hit -> "${hit.channelId}:${hit.programme.id}" },
-                    ) { hit ->
-                        val action = programmeAction(hit)
-                        ProgrammeResultCard(
-                            hit = hit,
-                            action = action,
-                            onClick = {
-                                when (action) {
-                                    SearchProgrammeAction.Watch -> onTuneProgramme(hit.channelId, hit.programme)
-                                    SearchProgrammeAction.Reminder -> onRequestReminder(hit.channelId, hit.programme)
-                                    SearchProgrammeAction.Unavailable -> Unit
-                                }
-                            },
-                        )
+            val firstProgrammeIsFirstResult = status.channels.isEmpty()
+            item(key = "programmes-section") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LiveTvSectionHeader(title = stringResource(R.string.livetv_search_programmes))
+                    LazyRow(
+                        modifier = Modifier.testTag(LiveSearchTestTags.PROGRAMME_ROW),
+                        contentPadding = PaddingValues(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        itemsIndexed(
+                            items = status.programmes,
+                            key = { _, hit -> "${hit.channelId}:${hit.programme.id}" },
+                        ) { index, hit ->
+                            val action = programmeAction(hit)
+                            ProgrammeResultCard(
+                                hit = hit,
+                                action = action,
+                                onClick = {
+                                    when (action) {
+                                        SearchProgrammeAction.Watch -> onTuneProgramme(hit.channelId, hit.programme)
+                                        SearchProgrammeAction.Reminder -> onRequestReminder(hit.channelId, hit.programme)
+                                        SearchProgrammeAction.Unavailable -> Unit
+                                    }
+                                },
+                                modifier = if (firstProgrammeIsFirstResult && index == 0) {
+                                    Modifier.focusRequester(firstResultFocus)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -352,6 +383,7 @@ private fun SearchResultRows(
 private fun ChannelResultCard(
     channel: ChannelDto,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val cardFocus = liveTvCardDefaults(shape = LiveTvShapes.CellShape)
     Card(
@@ -366,19 +398,19 @@ private fun ChannelResultCard(
         scale = cardFocus.scale,
         border = cardFocus.border,
         glow = cardFocus.glow,
-        modifier = Modifier.width(220.dp),
+        modifier = modifier.width(220.dp),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(68.dp)
+                    .height(52.dp)
                     .clip(LiveTvShapes.RowShape)
                     .background(Color.White.copy(alpha = 0.04f))
-                    .padding(8.dp),
+                    .padding(6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
@@ -412,9 +444,12 @@ private fun ProgrammeResultCard(
     hit: SearchProgrammeHitDto,
     action: SearchProgrammeAction,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val programme = hit.programme
     val available = action != SearchProgrammeAction.Unavailable
+    val context = LocalContext.current
+    val timeFormat = remember(context) { DateFormat.getTimeFormat(context) }
     val cardFocus = liveTvCardDefaults(shape = LiveTvShapes.CellShape)
     Card(
         onClick = { if (available) onClick() },
@@ -428,14 +463,14 @@ private fun ProgrammeResultCard(
         scale = cardFocus.scale,
         border = cardFocus.border,
         glow = cardFocus.glow,
-        modifier = Modifier
+        modifier = modifier
             .width(300.dp)
             .alpha(if (available) 1f else PROGRAMME_CARD_DISABLED_ALPHA)
             .semantics { if (!available) disabled() },
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
                 text = programme.title,
@@ -451,8 +486,8 @@ private fun ProgrammeResultCard(
                 Text(
                     text = stringResource(
                         R.string.livetv_search_time_range,
-                        formatClock(start),
-                        formatClock(end),
+                        timeFormat.format(Date(start)),
+                        timeFormat.format(Date(end)),
                     ),
                     style = LiveTvType.time(),
                     color = LiveTvColors.SecondaryText,
@@ -479,9 +514,6 @@ private fun actionLabelRes(action: SearchProgrammeAction): Int = when (action) {
     SearchProgrammeAction.Reminder -> R.string.livetv_search_action_reminder
     SearchProgrammeAction.Unavailable -> R.string.livetv_search_action_ended
 }
-
-private fun formatClock(epochMs: Long): String =
-    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(epochMs))
 
 private fun formatChannelNumber(number: Double): String =
     if (number % 1.0 == 0.0) number.toLong().toString() else number.toString()

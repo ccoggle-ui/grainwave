@@ -142,14 +142,68 @@ object LiveTvLaunch {
 }
 
 /**
- * Opens Live TV when a link arrives. [onOpenLiveTv] is the shell's own navigation so the request
- * lands on the nested graph with the shell's normal transition.
+ * True when the Silo session and local-source probe have both answered and neither a gateway nor a
+ * local source can open Live TV. Null values mean the initial emission has not arrived yet.
+ */
+internal fun isLiveTvDefinitivelyUnavailable(
+    hasSession: Boolean?,
+    availability: LiveTvAvailability,
+    hasEnabledLocalSource: Boolean?,
+): Boolean =
+    hasSession == true &&
+        hasEnabledLocalSource == false &&
+        (availability is LiveTvAvailability.NotEnabled || availability is LiveTvAvailability.NoGateway)
+
+@Composable
+private fun rememberLiveTvDefinitivelyUnavailable(): Boolean {
+    val holder: LiveTvAvailabilityHolder = koinInject()
+    val availability: LiveTvAvailability by holder.availability.collectAsState()
+    val sessionProvider: SiloSessionProvider = koinInject()
+    val hasSession by remember(sessionProvider) {
+        sessionProvider.sessionSignals.map { it != null }
+    }.collectAsState(initial = null)
+    val probe: EnabledLocalSourceProbe = koinInject()
+    val hasEnabledLocalSource by probe.hasEnabledLocalSource.collectAsState(initial = null)
+    return isLiveTvDefinitivelyUnavailable(
+        hasSession = hasSession,
+        availability = availability,
+        hasEnabledLocalSource = hasEnabledLocalSource,
+    )
+}
+
+/**
+ * True while the shell should keep the Live TV destination mounted even if its tab is not yet in
+ * `visibleRoots`: discovery is still [LiveTvAvailability.Unknown] or a tune link is pending for a
+ * session that is not definitively unavailable.
+ */
+@Composable
+fun shouldKeepLiveTvRoute(): Boolean {
+    val holder: LiveTvAvailabilityHolder = koinInject()
+    val availability: LiveTvAvailability by holder.availability.collectAsState()
+    val unavailable = rememberLiveTvDefinitivelyUnavailable()
+    val requestId = LiveTvLaunch.requestId
+    return availability is LiveTvAvailability.Unknown || (requestId >= 0L && LiveTvLaunch.hasPending() && !unavailable)
+}
+
+/**
+ * Opens Live TV when a link arrives, and discards any pending tune request once Live TV is
+ * definitively unavailable so it cannot stay stranded and fire unexpectedly later.
+ * [onOpenLiveTv] is the shell's own navigation so the request lands on the nested graph with the
+ * shell's normal transition.
  */
 @Composable
 fun LiveTvLaunchEffect(onOpenLiveTv: () -> Unit) {
+    val unavailable = rememberLiveTvDefinitivelyUnavailable()
     var handledId by remember { mutableStateOf(0L) }
     val requestId = LiveTvLaunch.requestId
-    LaunchedEffect(requestId) {
+    LaunchedEffect(requestId, unavailable) {
+        if (unavailable) {
+            if (LiveTvLaunch.hasPending()) {
+                LiveTvLaunch.takeRequest()
+                handledId = requestId
+            }
+            return@LaunchedEffect
+        }
         if (requestId > handledId && LiveTvLaunch.hasPending()) {
             handledId = requestId
             onOpenLiveTv()

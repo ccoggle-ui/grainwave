@@ -36,7 +36,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -73,7 +72,9 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.pin.PinResult
+import app.grainwave.livetv.security.VaultException
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
 import app.grainwave.livetv.tv.ui.LiveTvDialogButton
@@ -108,6 +109,8 @@ private sealed interface PinDialogError {
     data object Mismatch : PinDialogError
 
     data class Wrong(val remainingBeforePause: Int) : PinDialogError
+
+    data object StorageError : PinDialogError
 }
 
 /**
@@ -192,12 +195,7 @@ fun LiveTvPinDialog(
         } else {
             { key1HasFocus }
         }
-        repeat(12) {
-            withFrameNanos { }
-            if (isFocused()) return@LaunchedEffect
-            runCatching { target.requestFocus() }
-            if (isFocused()) return@LaunchedEffect
-        }
+        requestFocusWhenAttached(stopWhen = isFocused) { target }
     }
 
     fun applyPaused(untilEpochMs: Long) {
@@ -282,6 +280,9 @@ fun LiveTvPinDialog(
                         }
                     } catch (e: CancellationException) {
                         throw e
+                    } catch (_: VaultException) {
+                        digits = ""
+                        error = PinDialogError.StorageError
                     } finally {
                         isBusy = false
                     }
@@ -310,6 +311,9 @@ fun LiveTvPinDialog(
                         onSuccess()
                     } catch (e: CancellationException) {
                         throw e
+                    } catch (_: VaultException) {
+                        digits = ""
+                        error = PinDialogError.StorageError
                     } finally {
                         isBusy = false
                     }
@@ -338,6 +342,9 @@ fun LiveTvPinDialog(
                         }
                     } catch (e: CancellationException) {
                         throw e
+                    } catch (_: VaultException) {
+                        digits = ""
+                        error = PinDialogError.StorageError
                     } finally {
                         isBusy = false
                     }
@@ -384,6 +391,9 @@ fun LiveTvPinDialog(
                         }
                     } catch (e: CancellationException) {
                         throw e
+                    } catch (_: VaultException) {
+                        digits = ""
+                        error = PinDialogError.StorageError
                     } finally {
                         isBusy = false
                     }
@@ -409,6 +419,9 @@ fun LiveTvPinDialog(
                         }
                     } catch (e: CancellationException) {
                         throw e
+                    } catch (_: VaultException) {
+                        digits = ""
+                        error = PinDialogError.StorageError
                     } finally {
                         isBusy = false
                     }
@@ -454,6 +467,7 @@ fun LiveTvPinDialog(
             val remaining = (error as PinDialogError.Wrong).remainingBeforePause
             pluralStringResource(R.plurals.livetv_pin_error_wrong, remaining, remaining)
         }
+        error is PinDialogError.StorageError -> stringResource(R.string.livetv_pin_error_storage)
 
         else -> null
     }

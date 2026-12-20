@@ -28,11 +28,13 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.grainwave.livetv.player.LiveAspectMode
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.zap.LiveKeyMap
 import app.grainwave.livetv.zap.ZapDirection
 import kotlinx.coroutines.delay
 
@@ -76,6 +78,47 @@ fun LivePlayerScreen(
     val state by session.state.collectAsState()
     val overlay = livePlayerOverlay(state)
     val playingChannel = state.liveChannel()
+    val retryChannel =
+        when (overlay) {
+            is LivePlayerOverlay.UpstreamUnavailable -> overlay.channel
+            is LivePlayerOverlay.Failed -> overlay.channel.takeIf { overlay.retryable }
+            else -> null
+        }
+    // The retry action is built by an unconditional lambda factory: a lambda created inside a conditional
+    // (`retryChannel?.let { channel -> { ... } }`) puts the compiler's memoization slot for it behind that
+    // condition, and retryChannel changes as the error overlay comes and goes, which would leave the rest of
+    // this group reading shifted slots.
+    val retryTune: (LiveChannel) -> (() -> Unit) = { channel -> { session.tune(channel) } }
+    val onTryAgain: (() -> Unit)? = retryChannel?.let(retryTune)
+    val actionableError = onTryAgain != null && overlay.retriable()
+
+    val mediaPlayer = session.player
+    var isPlayerPlaying by remember(mediaPlayer) {
+        mutableStateOf(mediaPlayer?.isPlaying == true || mediaPlayer?.playWhenReady == true)
+    }
+    DisposableEffect(mediaPlayer) {
+        val player = mediaPlayer ?: return@DisposableEffect onDispose { isPlayerPlaying = false }
+        isPlayerPlaying = player.isPlaying || player.playWhenReady
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                isPlayerPlaying = isPlaying
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                isPlayerPlaying = player.isPlaying || (playWhenReady && player.playbackState != Player.STATE_ENDED && player.playbackState != Player.STATE_IDLE)
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                isPlayerPlaying = player.isPlaying || (player.playWhenReady && playbackState == Player.STATE_BUFFERING)
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    val keepScreenOn = isPlayerPlaying ||
+        state is LiveState.Playing ||
+        state is LiveState.Tuning ||
+        state is LiveState.Retrying
 
     val focusRequester = remember { FocusRequester() }
     var bannerChannel by remember { mutableStateOf<LiveChannel?>(null) }
@@ -86,8 +129,10 @@ fun LivePlayerScreen(
         onDispose { session.release() }
     }
 
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+    LaunchedEffect(actionableError) {
+        if (!actionableError) {
+            runCatching { focusRequester.requestFocus() }
+        }
     }
 
     LaunchedEffect(zapPreview?.sequence) {
@@ -109,7 +154,11 @@ fun LivePlayerScreen(
     val keyModifier =
         Modifier.onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            when (val outcome = livePlayerKeyOutcome(event.nativeKeyEvent.keyCode, numberEntry.digits.isNotEmpty())) {
+            val keyCode = event.nativeKeyEvent.keyCode
+            if (actionableError && numberEntry.digits.isEmpty() && isTryAgainOwnedKey(keyCode)) {
+                return@onPreviewKeyEvent false
+            }
+            when (val outcome = livePlayerKeyOutcome(keyCode, numberEntry.digits.isNotEmpty())) {
                 LivePlayerKeyOutcome.Unhandled -> return@onPreviewKeyEvent false
                 is LivePlayerKeyOutcome.Zap -> onZap(outcome.direction)
                 is LivePlayerKeyOutcome.Digit -> onDigit(outcome.digit)
@@ -126,19 +175,6 @@ fun LivePlayerScreen(
             }
             true
         }
-
-    val retryChannel =
-        when (overlay) {
-            is LivePlayerOverlay.UpstreamUnavailable -> overlay.channel
-            is LivePlayerOverlay.Failed -> overlay.channel
-            else -> null
-        }
-    // The retry action is built by an unconditional lambda factory: a lambda created inside a conditional
-    // (`retryChannel?.let { channel -> { ... } }`) puts the compiler's memoization slot for it behind that
-    // condition, and retryChannel changes as the error overlay comes and goes, which would leave the rest of
-    // this group reading shifted slots.
-    val retryTune: (LiveChannel) -> (() -> Unit) = { channel -> { session.tune(channel) } }
-    val onTryAgain: (() -> Unit)? = retryChannel?.let(retryTune)
 
     Box(
         modifier =
@@ -172,10 +208,15 @@ fun LivePlayerScreen(
                     },
                     update = { playerView ->
                         playerView.player = session.player
+                        playerView.keepScreenOn = keepScreenOn
                         val targetResizeMode = aspectMode.toMedia3ResizeMode()
                         if (playerView.resizeMode != targetResizeMode) {
                             playerView.resizeMode = targetResizeMode
                         }
+                    },
+                    onRelease = { playerView ->
+                        playerView.keepScreenOn = false
+                        playerView.player = null
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -217,3 +258,10 @@ private fun LiveAspectMode.toMedia3ResizeMode(): Int = when (this) {
     LiveAspectMode.RATIO_16_9,
     LiveAspectMode.RATIO_4_3 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
 }
+
+/** Keys left to the focused "Try again" button while an actionable error overlay is visible. */
+internal fun isTryAgainOwnedKey(keyCode: Int): Boolean =
+    keyCode == LiveKeyMap.KEYCODE_DPAD_CENTER ||
+        keyCode == LiveKeyMap.KEYCODE_ENTER ||
+        keyCode == LiveKeyMap.KEYCODE_DPAD_UP ||
+        keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN

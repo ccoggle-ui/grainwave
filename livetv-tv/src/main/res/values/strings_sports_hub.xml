@@ -8,6 +8,7 @@
     <string name="livetv_sports_loading">Loading sports...</string>
     <string name="livetv_sports_empty">No games on the schedule right now.</string>
     <string name="livetv_sports_load_error">Sports couldn\'t load. Try again later.</string>
+    <string name="livetv_sports_retry">Try again</string>
     <string name="livetv_sports_no_channels">No channel carries this game.</string>
     <string name="livetv_sports_channels_exhausted">None of the channels for this game could play.</string>
     <string name="livetv_sports_refresh_failed">Couldn\'t refresh the scores.</string>

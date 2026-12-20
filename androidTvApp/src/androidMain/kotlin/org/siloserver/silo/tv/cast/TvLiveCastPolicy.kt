@@ -7,6 +7,7 @@ import app.grainwave.livetv.repository.ChannelsRefreshResult
 import app.grainwave.livetv.tv.LiveTvCastPlayerHandle
 import app.grainwave.livetv.tv.LiveTvCastPlayerRegistrar
 import app.grainwave.livetv.tv.LiveTvCastStateSnapshot
+import java.io.Closeable
 import java.util.UUID
 import org.siloserver.silo.cast.SiloCastError
 import org.siloserver.silo.cast.SiloCastPlaybackState
@@ -70,12 +71,18 @@ internal object TvLiveCastPolicy {
             )
             ChannelsError.AuthenticationRequired,
             is ChannelsError.Unavailable,
-            -> channelNotFoundError()
+            -> SiloCastError(
+                code = ERROR_LIVETV_UNAVAILABLE,
+                message = "Could not reach Live TV. Try again.",
+            )
         }
         ChannelsRefreshResult.Updated,
         ChannelsRefreshResult.NotModified,
-        null,
         -> channelNotFoundError()
+        null -> SiloCastError(
+            code = ERROR_LIVETV_UNAVAILABLE,
+            message = "Timed out loading Live TV channels. Try again.",
+        )
     }
 
     fun channelNotFoundError(): SiloCastError = SiloCastError(
@@ -192,21 +199,27 @@ internal object TvLiveCastPolicy {
     )
 
     fun createPlayerRegistrar(receiver: TvSiloCastReceiver): LiveTvCastPlayerRegistrar =
-        LiveTvCastPlayerRegistrar { handle ->
-            val adapter = createPlayerAdapter(
-                handle = handle,
-                recordVolume = receiver::recordPlayerVolume,
-                recordMuted = receiver::recordPlayerMuted,
-                retainedVolume = receiver::retainedPlayerVolume,
-            )
-            val sessionId = sessionIdForLaunch(handle.castLaunchId)
-            receiver.registerPlayer(
-                adapter = adapter,
-                launchId = handle.castLaunchId,
-                onStaleLaunch = handle::onStaleCastLaunch,
-            ) {
-                val volumeState = receiver.resolvePlayerVolume(handle.currentVolume())
-                toPlaybackState(handle.snapshot(), volumeState, sessionId = sessionId)
+        object : LiveTvCastPlayerRegistrar {
+            override fun register(handle: LiveTvCastPlayerHandle): Closeable {
+                val adapter = createPlayerAdapter(
+                    handle = handle,
+                    recordVolume = receiver::recordPlayerVolume,
+                    recordMuted = receiver::recordPlayerMuted,
+                    retainedVolume = receiver::retainedPlayerVolume,
+                )
+                val sessionId = sessionIdForLaunch(handle.castLaunchId)
+                return receiver.registerPlayer(
+                    adapter = adapter,
+                    launchId = handle.castLaunchId,
+                    onStaleLaunch = handle::onStaleCastLaunch,
+                ) {
+                    val volumeState = receiver.resolvePlayerVolume(handle.currentVolume())
+                    toPlaybackState(handle.snapshot(), volumeState, sessionId = sessionId)
+                }
+            }
+
+            override fun returnControlToTv() {
+                receiver.returnControlToTv()
             }
         }
 }

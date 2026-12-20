@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -61,6 +62,9 @@ fun ChannelActionsDialog(
     viewModel: ChannelActionsViewModel = rememberChannelActionsViewModel(),
 ) {
     val state: ChannelActionsUiState by viewModel.state.collectAsState()
+    DisposableEffect(viewModel, channel.channelId) {
+        onDispose { viewModel.dismissFavoriteError() }
+    }
     val isLocalChannel = isLocalChannelId(channel.channelId)
     val isFavorite = state.isFavorite(channel.channelId)
     // The clock is read once per opening: a menu is short-lived, and re-reading it per recomposition

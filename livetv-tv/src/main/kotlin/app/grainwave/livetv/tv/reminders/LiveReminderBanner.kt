@@ -99,7 +99,10 @@ private val composedHosts = mutableStateListOf<Any>()
  * banner is showing.
  */
 @Composable
-fun LiveReminderBannerHost(modifier: Modifier = Modifier) {
+fun LiveReminderBannerHost(
+    modifier: Modifier = Modifier,
+    restoreFocusRequester: FocusRequester? = null,
+) {
     if (!rememberLiveTvEnabled()) return
     val token = remember { Any() }
     DisposableEffect(token) {
@@ -107,12 +110,18 @@ fun LiveReminderBannerHost(modifier: Modifier = Modifier) {
         onDispose { composedHosts.remove(token) }
     }
     if (composedHosts.firstOrNull() === token) {
-        LiveReminderBannerOverlay(modifier = modifier.fillMaxSize().zIndex(HOST_Z_INDEX))
+        LiveReminderBannerOverlay(
+            modifier = modifier.fillMaxSize().zIndex(HOST_Z_INDEX),
+            restoreFocusRequester = restoreFocusRequester,
+        )
     }
 }
 
 @Composable
-private fun LiveReminderBannerOverlay(modifier: Modifier) {
+private fun LiveReminderBannerOverlay(
+    modifier: Modifier,
+    restoreFocusRequester: FocusRequester? = null,
+) {
     val reminders: ReminderService = koinInject()
     val channelRepository: ChannelRepository = koinInject()
     val followSync: FollowReminderSync = koinInject()
@@ -122,6 +131,22 @@ private fun LiveReminderBannerOverlay(modifier: Modifier) {
     val context = LocalContext.current
     var current by remember { mutableStateOf<ReminderEvent?>(null) }
     var channelName by remember { mutableStateOf<String?>(null) }
+    var savedContentFocus by remember { mutableStateOf(false) }
+    var bannerHasFocus by remember { mutableStateOf(false) }
+
+    fun dismissBanner() {
+        val shouldRestore = savedContentFocus && bannerHasFocus
+        savedContentFocus = false
+        bannerHasFocus = false
+        current = null
+        if (shouldRestore) {
+            runCatching {
+                if (restoreFocusRequester?.restoreFocusedChild() != true) {
+                    restoreFocusRequester?.requestFocus()
+                }
+            }
+        }
+    }
 
     DisposableEffect(reminders, context) {
         val lifecycle = context.findLifecycleOwner()?.lifecycle
@@ -148,6 +173,9 @@ private fun LiveReminderBannerOverlay(modifier: Modifier) {
     LaunchedEffect(reminders, hiddenGate) {
         reminders.events.collect { incoming ->
             if (hiddenGate.allowsChannelId(incoming.channelId)) {
+                if (current == null && restoreFocusRequester != null) {
+                    savedContentFocus = runCatching { restoreFocusRequester.saveFocusedChild() }.getOrDefault(false)
+                }
                 current = incoming
             }
         }
@@ -156,8 +184,8 @@ private fun LiveReminderBannerOverlay(modifier: Modifier) {
     val event = current
     LaunchedEffect(event, hiddenSnapshot) {
         if (event != null && !hiddenGate.allowsChannelId(event.channelId)) {
-            current = null
             channelName = null
+            dismissBanner()
             return@LaunchedEffect
         }
         channelName = null
@@ -175,10 +203,13 @@ private fun LiveReminderBannerOverlay(modifier: Modifier) {
                 event = event,
                 channelName = channelName,
                 onWatch = {
+                    savedContentFocus = false
+                    bannerHasFocus = false
                     LiveTvLaunch.offer(event.deepLink)
                     current = null
                 },
-                onDismiss = { current = null },
+                onDismiss = ::dismissBanner,
+                onFocusChanged = { bannerHasFocus = it },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(start = SAFE_HORIZONTAL, end = SAFE_HORIZONTAL, bottom = SAFE_BOTTOM),
@@ -202,11 +233,16 @@ internal fun LiveReminderBanner(
     onWatch: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onFocusChanged: (Boolean) -> Unit = {},
 ) {
     val watchFocus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
 
     LiveTvBackHandler(enabled = hasFocus, reattachKey = event, onBack = onDismiss)
+
+    DisposableEffect(Unit) {
+        onDispose { onFocusChanged(false) }
+    }
 
     LaunchedEffect(event) {
         withFrameNanos { }
@@ -227,7 +263,10 @@ internal fun LiveReminderBanner(
             .clip(shape)
             .background(LiveTvColors.DialogCard, shape)
             .border(1.dp, LiveTvColors.PanelStroke, shape)
-            .onFocusChanged { hasFocus = it.hasFocus }
+            .onFocusChanged {
+                hasFocus = it.hasFocus
+                onFocusChanged(it.hasFocus)
+            }
             .padding(horizontal = 20.dp, vertical = 14.dp)
             .testTag(LIVE_REMINDER_BANNER_TAG),
     ) {

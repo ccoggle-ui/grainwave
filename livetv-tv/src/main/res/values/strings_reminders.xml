@@ -5,4 +5,5 @@
     <string name="livetv_reminders_title">Reminders</string>
     <string name="livetv_reminders_empty">No reminders are set.</string>
     <string name="livetv_reminders_remove">Remove</string>
+    <string name="livetv_reminders_refresh">Refresh</string>
 </resources>

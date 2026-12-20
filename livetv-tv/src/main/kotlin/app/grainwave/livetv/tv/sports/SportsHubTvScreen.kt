@@ -6,6 +6,7 @@ package app.grainwave.livetv.tv.sports
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,11 +32,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -77,6 +79,7 @@ import app.grainwave.livetv.sports.SportsHubUiState
 import app.grainwave.livetv.sports.SportsHubViewModel
 import app.grainwave.livetv.sports.followKeyFor
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.sports.components.OddsChip
 import app.grainwave.livetv.sports.SportsLabels
 import app.grainwave.livetv.sports.SportsSpoiler
@@ -251,6 +254,7 @@ fun SportsHubTvScreen(
         modifier = modifier,
         onWatchFollowedLiveMultiView = onWatchFollowedLiveMultiView,
         followedLiveMultiViewLoading = followedLiveMultiViewLoading,
+        onRetry = viewModel::refreshNow,
     )
 
     picker?.let { current ->
@@ -306,16 +310,44 @@ internal fun SportsHubTvContent(
     modifier: Modifier = Modifier,
     onWatchFollowedLiveMultiView: (() -> Unit)? = null,
     followedLiveMultiViewLoading: Boolean = false,
+    onRetry: (() -> Unit)? = null,
 ) {
     val rows = remember(state, nowMs, laterTodayTitle) { sportsHubDisplayRows(state, nowMs, laterTodayTitle) }
     val palette = rememberHubPalette()
     val labels = rememberHubLabels()
     val firstCard = remember { FocusRequester() }
-    val firstGameId = rows.firstOrNull()?.games?.firstOrNull()?.id
-    LaunchedEffect(firstGameId) {
-        if (firstGameId != null) {
-            withFrameNanos { }
-            runCatching { firstCard.requestFocus() }
+    val statusFocus = remember { FocusRequester() }
+    var initialFocusDone by remember { mutableStateOf(false) }
+
+    val firstFocusableTarget = remember(rows) {
+        var found: Pair<String, String>? = null
+        for (row in rows) {
+            val game = row.games.firstOrNull { !isEndedSportsDeadEnd(it) }
+            if (game != null) {
+                found = row.id to game.id
+                break
+            }
+        }
+        found
+    }
+    val statusMode = when {
+        state.loading -> "loading"
+        rows.isEmpty() && state.error != null -> "error"
+        rows.isEmpty() -> "empty"
+        else -> null
+    }
+
+    LaunchedEffect(statusMode) {
+        if (statusMode != null) {
+            requestFocusWhenAttached { statusFocus }
+        }
+    }
+
+    // Request initial focus once per screen visit so live-score polls never steal focus from the user.
+    LaunchedEffect(firstFocusableTarget != null) {
+        if (!initialFocusDone && firstFocusableTarget != null) {
+            initialFocusDone = true
+            requestFocusWhenAttached { firstCard }
         }
     }
 
@@ -378,25 +410,51 @@ internal fun SportsHubTvContent(
             state.loading ->
                 LiveTvLoadingView(
                     message = stringResource(R.string.livetv_sports_loading),
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .focusRequester(statusFocus)
+                        .focusable(),
                 )
 
             rows.isEmpty() && state.error != null ->
                 LiveTvErrorView(
                     message = stringResource(R.string.livetv_sports_load_error),
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    retryLabel = if (onRetry != null) stringResource(R.string.livetv_sports_retry) else null,
+                    onRetry = onRetry,
+                    retryFocusRequester = if (onRetry != null) statusFocus else null,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .then(if (onRetry == null) Modifier.focusRequester(statusFocus).focusable() else Modifier),
                 )
 
             rows.isEmpty() ->
                 Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .then(if (onRetry == null) Modifier.focusRequester(statusFocus).focusable() else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = stringResource(R.string.livetv_sports_empty),
-                        style = LiveTvType.dialogBody(),
-                        color = LiveTvColors.SecondaryText,
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.livetv_sports_empty),
+                            style = LiveTvType.dialogBody(),
+                            color = LiveTvColors.SecondaryText,
+                        )
+                        if (onRetry != null) {
+                            LiveTvHeroActionPill(
+                                label = stringResource(R.string.livetv_sports_retry),
+                                onClick = onRetry,
+                                variant = LiveTvPillVariant.Hollow,
+                                focusRequester = statusFocus,
+                            )
+                        }
+                    }
                 }
 
             else ->
@@ -406,9 +464,11 @@ internal fun SportsHubTvContent(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     itemsIndexed(items = rows, key = { _, row -> row.id }) { rowIndex, row ->
+                        val firstGameInRow = if (firstFocusableTarget?.first == row.id) firstFocusableTarget.second else null
                         HubRowSection(
                             row = row,
                             isFirstRow = rowIndex == 0,
+                            firstFocusableGameId = firstGameInRow,
                             hideScores = state.hideScores,
                             palette = palette,
                             labels = labels,
@@ -427,6 +487,7 @@ internal fun SportsHubTvContent(
 private fun HubRowSection(
     row: SportsHubDisplayRow,
     isFirstRow: Boolean,
+    firstFocusableGameId: String?,
     hideScores: Boolean,
     palette: SportsPalette,
     labels: SportsLabels,
@@ -446,12 +507,13 @@ private fun HubRowSection(
         ) {
             itemsIndexed(items = row.games, key = { _, game -> game.id }) { index, game ->
                 val isFirstCard = isFirstRow && index == 0
+                val isInitialFocusTarget = firstFocusableGameId != null && game.id == firstFocusableGameId
                 SportsGameCard(
                     game = game,
                     hideScores = hideScores,
                     palette = palette,
                     labels = labels,
-                    focusRequester = if (isFirstCard) firstCard else null,
+                    focusRequester = if (isInitialFocusTarget) firstCard else null,
                     onFirstPlaced = if (isFirstCard) onFirstCardPlaced else null,
                     onActivate = onActivate,
                     onLongPress = onLongPress,
@@ -460,6 +522,10 @@ private fun HubRowSection(
         }
     }
 }
+
+/** True when a game has ended and carries no channels, so pressing OK on it would be a dead end. */
+private fun isEndedSportsDeadEnd(game: ScheduleGameDto): Boolean =
+    SportsContract.normalizeGameState(game.state) == SportsContract.STATE_POST && game.channelCount == 0
 
 /** Press state of one card's OK key: a short press activates, a held one long-presses. */
 private class CardPress {
@@ -483,14 +549,25 @@ private fun SportsGameCard(
     val currentActivate by rememberUpdatedState(onActivate)
     val currentLongPress by rememberUpdatedState(onLongPress)
     val longPressTimeoutMs = LocalViewConfiguration.current.longPressTimeoutMillis
+    DisposableEffect(press) {
+        onDispose {
+            press.job?.cancel()
+            press.job = null
+            press.longPressed = false
+        }
+    }
     val away = game.away
     val home = game.home
     val showScore = SportsSpoiler.shouldShowScore(game.state, hideScores = hideScores)
     val upcoming = SportsContract.normalizeGameState(game.state) == SportsContract.STATE_PRE
+    val deadEnd = isEndedSportsDeadEnd(game)
     val oddsLine = game.odds?.takeIf { upcoming }
     val footer = hubCardFooter(game)
 
-    var cardModifier: Modifier = Modifier.width(HUB_CARD_WIDTH).testTag(sportsHubCardTag(game.id))
+    var cardModifier: Modifier = Modifier
+        .width(HUB_CARD_WIDTH)
+        .alpha(if (deadEnd) 0.55f else 1f)
+        .testTag(sportsHubCardTag(game.id))
     focusRequester?.let { cardModifier = cardModifier.focusRequester(it) }
     // The lambda is created outside the conditional below: one created inside it sits behind that condition
     // in the compiler's memoization slots, and onFirstPlaced turns on and off as the first card changes while
@@ -501,6 +578,7 @@ private fun SportsGameCard(
     val shape = LiveTvShapes.CardShape
     Surface(
         onClick = { currentActivate(game) },
+        enabled = !deadEnd,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = LiveTvColors.CardRest,
@@ -522,7 +600,15 @@ private fun SportsGameCard(
             ),
         ),
         modifier =
-            cardModifier.onPreviewKeyEvent { event ->
+            cardModifier
+                .onFocusChanged { focusState ->
+                    if (!focusState.isFocused) {
+                        press.job?.cancel()
+                        press.job = null
+                        press.longPressed = false
+                    }
+                }
+                .onPreviewKeyEvent { event ->
                 if (event.key != Key.DirectionCenter && event.key != Key.Enter) return@onPreviewKeyEvent false
                 when (event.type) {
                     KeyEventType.KeyDown -> {

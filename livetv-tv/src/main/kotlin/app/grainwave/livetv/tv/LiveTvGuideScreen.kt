@@ -49,7 +49,9 @@ import androidx.media3.common.Player
 import androidx.tv.material3.Text
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDimens
+import app.grainwave.livetv.tv.ui.LiveTvErrorView
 import app.grainwave.livetv.tv.ui.LiveTvHeroActionPill
+import app.grainwave.livetv.tv.ui.LiveTvLoadingView
 import app.grainwave.livetv.tv.ui.LiveTvPaneHeader
 import app.grainwave.livetv.tv.ui.LiveTvPillVariant
 import app.grainwave.livetv.tv.ui.LiveTvType
@@ -147,6 +149,8 @@ internal fun LiveTvGuideScreen(
     visibleSections: List<LiveTvSection> = LiveTvSection.entries,
     reminderKeys: Set<String> = emptySet(),
     scheduledRecordingKeys: Set<String> = emptySet(),
+    suppressPreview: Boolean = false,
+    onRefresh: () -> Unit = { viewModel.refresh() },
 ) {
     DisposableEffect(Unit) {
         LivePerf.mark("guide_open")
@@ -379,39 +383,130 @@ internal fun LiveTvGuideScreen(
                     backgroundColor = guideLook.theme.background,
                 )
                 Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    GuideHeader(
-                        windowStartUtcMs = guide.windowStartUtcMs,
-                        windowDurationMs = guide.windowDurationMs,
-                        scrollState = lanesScroll,
-                        nowUtcMs = nowUtcMs,
-                        guideLook = guideLook,
-                    )
-                    LiveTvGuideGrid(
-                        state = guide,
-                        nowUtcMs = nowUtcMs,
-                        onMoveFocus = { row, column -> viewModel.moveFocus(row, column) },
-                        onWindowFollow = { startUtcMs -> viewModel.setWindowStart(startUtcMs) },
-                        onFocusAiringProgramme = { row, nowMs -> viewModel.focusAiringProgramme(row, nowMs) },
-                        onFirstPaint = { viewModel.onGuideFirstPaint() },
-                        onTune = { channel -> viewModel.tuneChannel(channel) },
-                        onRequestReminder = { channel, programme -> viewModel.requestReminder(channel, programme) },
-                        onLongPress = { channel, programme -> viewModel.onLongPress(channel, programme) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .focusRequester(guideFocus)
-                            .focusGroup(),
-                        focusActive = focusActive,
-                        lanesScroll = lanesScroll,
-                        railFocusRequester = railFocus,
-                        entryFocusRequester = guideEntryFocus,
-                        // Focus is inside the guide but not the grid (the toolbar), and the user has not moved it.
-                        entryFocusAllowed = guideHasFocus && !userNavigated,
-                        reminderKeys = reminderKeys,
-                        scheduledRecordingKeys = scheduledRecordingKeys,
-                        guideLook = guideLook,
-                        followedTeams = followedTeams,
-                    )
+                    val emptyRetryFocus = remember { FocusRequester() }
+                    LaunchedEffect(guide.channels.isEmpty(), guide.isLoading, guide.error != null, focusActive) {
+                        if (focusActive && guide.channels.isEmpty() && !guide.isLoading) {
+                            requestFocusWhenAttached(
+                                traceLabel = "guideEmptyRetry",
+                                stopWhen = { !currentFocusActive },
+                            ) { emptyRetryFocus }
+                        }
+                    }
+                    when {
+                        guide.channels.isEmpty() && guide.isLoading -> {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .focusRequester(guideFocus)
+                                    .focusGroup(),
+                            ) {
+                                LiveTvLoadingView(message = stringResource(R.string.livetv_guide_loading))
+                            }
+                        }
+                        guide.channels.isEmpty() && guide.error != null -> {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .focusRequester(guideFocus)
+                                    .focusGroup(),
+                            ) {
+                                LiveTvErrorView(
+                                    message = stringResource(R.string.livetv_guide_load_error),
+                                    retryLabel = stringResource(R.string.livetv_guide_retry),
+                                    onRetry = onRefresh,
+                                    retryFocusRequester = emptyRetryFocus,
+                                )
+                            }
+                        }
+                        guide.channels.isEmpty() -> {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .focusRequester(guideFocus)
+                                    .focusGroup(),
+                            ) {
+                                LiveTvErrorView(
+                                    message = stringResource(R.string.livetv_guide_empty_group),
+                                    retryLabel = stringResource(R.string.livetv_guide_retry),
+                                    onRetry = onRefresh,
+                                    retryFocusRequester = emptyRetryFocus,
+                                )
+                            }
+                        }
+                        else -> {
+                            if (guide.guideError != null || guide.isCatalogStale || guide.isGuideStale) {
+                                val statusText = stringResource(
+                                    if (guide.guideError != null) {
+                                        R.string.livetv_guide_programmes_error
+                                    } else {
+                                        R.string.livetv_guide_stale
+                                    },
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = statusText,
+                                        style = LiveTvType.rowDetail(),
+                                        color = if (guide.guideError != null) LiveTvColors.StopText else LiveTvColors.SecondaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    if (guide.guideError != null) {
+                                        LiveTvHeroActionPill(
+                                            label = stringResource(R.string.livetv_guide_retry),
+                                            onClick = onRefresh,
+                                            variant = LiveTvPillVariant.Hollow,
+                                            heightOverride = 30.dp,
+                                            horizontalPaddingOverride = 12.dp,
+                                            labelStyle = LiveTvType.tabLabel(),
+                                        )
+                                    }
+                                }
+                            }
+                            GuideHeader(
+                                windowStartUtcMs = guide.windowStartUtcMs,
+                                windowDurationMs = guide.windowDurationMs,
+                                scrollState = lanesScroll,
+                                nowUtcMs = nowUtcMs,
+                                guideLook = guideLook,
+                            )
+                            LiveTvGuideGrid(
+                                state = guide,
+                                nowUtcMs = nowUtcMs,
+                                onMoveFocus = { row, column -> viewModel.moveFocus(row, column) },
+                                onWindowFollow = { startUtcMs -> viewModel.setWindowStart(startUtcMs) },
+                                onFocusAiringProgramme = { row, nowMs -> viewModel.focusAiringProgramme(row, nowMs) },
+                                onFirstPaint = { viewModel.onGuideFirstPaint() },
+                                onTune = { channel -> viewModel.tuneChannel(channel) },
+                                onRequestReminder = { channel, programme -> viewModel.requestReminder(channel, programme) },
+                                onLongPress = { channel, programme -> viewModel.onLongPress(channel, programme) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .focusRequester(guideFocus)
+                                    .focusGroup(),
+                                focusActive = focusActive,
+                                lanesScroll = lanesScroll,
+                                railFocusRequester = railFocus,
+                                entryFocusRequester = guideEntryFocus,
+                                // Focus is inside the guide but not the grid (the toolbar), and the user has not moved it.
+                                entryFocusAllowed = guideHasFocus && !userNavigated,
+                                reminderKeys = reminderKeys,
+                                scheduledRecordingKeys = scheduledRecordingKeys,
+                                guideLook = guideLook,
+                                followedTeams = followedTeams,
+                            )
+                        }
+                    }
                     val previewChannelId = guide.previewChannel?.channelId
                     val previewChannelName = guide.previewChannel?.name
                     val previewProgramme = guide.previewProgramme
@@ -454,6 +549,7 @@ internal fun LiveTvGuideScreen(
                         hasRecording = previewHasRecording,
                         guideLook = guideLook,
                         highlightRule = previewHighlightRule,
+                        suppressed = overlaysOpen || suppressPreview,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = GUIDE_PREVIEW_RESERVED_HEIGHT),
@@ -550,8 +646,18 @@ private fun ChannelOrderOverlay(
     }
 
     LaunchedEffect(group.id) { focus.requestFocus() }
-    // Back closes the editor through the Live TV Back mechanism; the shell steps aside while it is open.
-    LiveTvBackHandler(enabled = true, reattachKey = group.id, onBack = onClose)
+    // Back cancels an active pickup first, otherwise closes the editor; the shell steps aside while it is open.
+    LiveTvBackHandler(
+        enabled = true,
+        reattachKey = group.id,
+        onBack = {
+            if (editor.model.value.selectedId != null) {
+                editor.cancel()
+            } else {
+                onClose()
+            }
+        },
+    )
 
     Box(
         modifier = Modifier

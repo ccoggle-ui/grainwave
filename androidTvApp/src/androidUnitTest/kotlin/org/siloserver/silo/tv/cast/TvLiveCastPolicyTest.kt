@@ -68,11 +68,19 @@ class TvLiveCastPolicyTest {
             TvLiveCastPolicy.channelRefreshError(ChannelsRefreshResult.Failed(ChannelsError.NoGateway)).code,
         )
         assertEquals(
+            TvLiveCastPolicy.ERROR_LIVETV_UNAVAILABLE,
+            TvLiveCastPolicy.channelRefreshError(ChannelsRefreshResult.Failed(ChannelsError.AuthenticationRequired)).code,
+        )
+        assertEquals(
+            TvLiveCastPolicy.ERROR_LIVETV_UNAVAILABLE,
+            TvLiveCastPolicy.channelRefreshError(ChannelsRefreshResult.Failed(ChannelsError.Unavailable(null))).code,
+        )
+        assertEquals(
             TvLiveCastPolicy.ERROR_CHANNEL_NOT_FOUND,
             TvLiveCastPolicy.channelRefreshError(ChannelsRefreshResult.Updated).code,
         )
         assertEquals(
-            TvLiveCastPolicy.ERROR_CHANNEL_NOT_FOUND,
+            TvLiveCastPolicy.ERROR_LIVETV_UNAVAILABLE,
             TvLiveCastPolicy.channelRefreshError(null).code,
         )
     }

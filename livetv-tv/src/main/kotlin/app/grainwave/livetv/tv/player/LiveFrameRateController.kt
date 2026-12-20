@@ -226,7 +226,8 @@ internal class LiveFrameRateController {
         val activity = context.findActivity() ?: return
         val w = activity.window ?: return
         window = w
-        originalModeId = currentDisplay(w)?.mode?.modeId ?: 0
+        // Keep the window's prior preference (0 = let the system choose) instead of pinning the active mode.
+        originalModeId = w.attributes.preferredDisplayModeId
         hasSwitched = false
         lastAppliedModeId = 0
     }
@@ -256,6 +257,7 @@ internal class LiveFrameRateController {
             frameRateHz = frameRateHz,
         ) ?: run {
             Log.i(TAG, "No ${activeMode.physicalWidth}x${activeMode.physicalHeight} display mode matches $frameRateHz fps")
+            restore()
             return
         }
 

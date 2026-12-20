@@ -33,4 +33,7 @@ interface LiveTvCastPlayerHandle {
 /** Registers the active fullscreen Live TV player with the host app's cast receiver. */
 fun interface LiveTvCastPlayerRegistrar {
     fun register(handle: LiveTvCastPlayerHandle): Closeable
+
+    /** Hands remote control back to the TV when the viewer exits playback with the TV remote. */
+    fun returnControlToTv() {}
 }
