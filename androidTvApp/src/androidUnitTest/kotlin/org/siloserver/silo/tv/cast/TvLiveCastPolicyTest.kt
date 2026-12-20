@@ -10,6 +10,7 @@ import app.grainwave.livetv.tv.LiveTvCastPlayerHandle
 import app.grainwave.livetv.tv.LiveTvCastStateSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -213,5 +214,36 @@ class TvLiveCastPolicyTest {
             listOf("play", "pause", "play_pause", "zap_next", "vol:0.5", "vol:0.0", "vol:0.5", "stop"),
             events,
         )
+    }
+
+    @Test
+    fun liveRecastReportsDistinctNonNullSessionIds() {
+        val snapshot = LiveTvCastStateSnapshot(
+            channelId = 42,
+            channelName = "CBS HD",
+            isPlaying = true,
+            isLoading = false,
+            isBuffering = false,
+            error = null,
+        )
+        val volume = SiloCastVolumeState(volume = 1.0, isMuted = false)
+        val firstSessionId = TvLiveCastPolicy.sessionIdForLaunch("launch-1")
+        val secondSessionId = TvLiveCastPolicy.sessionIdForLaunch("launch-2")
+        val localSessionA = TvLiveCastPolicy.sessionIdForLaunch(null)
+        val localSessionB = TvLiveCastPolicy.sessionIdForLaunch(" ")
+
+        assertEquals("launch-1", firstSessionId)
+        assertEquals("launch-2", secondSessionId)
+        assertNotEquals(firstSessionId, secondSessionId)
+        assertTrue(localSessionA.isNotBlank())
+        assertTrue(localSessionB.isNotBlank())
+        assertNotEquals(localSessionA, localSessionB)
+
+        val firstState = TvLiveCastPolicy.toPlaybackState(snapshot, volume, sessionId = firstSessionId)
+        val secondState = TvLiveCastPolicy.toPlaybackState(snapshot, volume, sessionId = secondSessionId)
+        assertEquals("livetv:42", firstState.contentId)
+        assertEquals(firstState.contentId, secondState.contentId)
+        assertEquals("launch-1", firstState.sessionId)
+        assertEquals("launch-2", secondState.sessionId)
     }
 }

@@ -2,6 +2,7 @@
 
 package org.siloserver.silo.android.di
 
+import org.siloserver.silo.android.ui.metadata.ManagementViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
@@ -239,14 +240,14 @@ val androidModule = module {
     // every collaborator that reports client identity (headers, playback
     // context, diagnostics) resolves this rather than deriving its own answer.
     single { SiloClientBuildIdentity(BuildConfig.BUILD_NUMBER, BuildConfig.RELEASE_CHANNEL) }
-    // Settings → Experimental → Watch Party: on by default only in debug builds.
+    // Settings → General → Features → Watch Party: on by default across builds.
     single {
         org.siloserver.silo.common.watchparty.WatchPartyExperiment(
             prefs = androidContext().getSharedPreferences(
                 org.siloserver.silo.common.watchparty.WatchPartyExperiment.PREFS_NAME,
                 android.content.Context.MODE_PRIVATE,
             ),
-            defaultEnabled = BuildConfig.DEBUG,
+            defaultEnabled = true,
             onDisabled = { get<org.siloserver.silo.watchtogether.RoomSession>().depart() },
         )
     }
@@ -405,6 +406,8 @@ val androidModule = module {
             userItemStatePort = get(),
             networkEvidenceProvider = get(),
             seriesTrackChoiceWriter = get(),
+            activeProfileStore = get(),
+            mediaTransportClient = get(org.siloserver.silo.common.di.PLAYER_TRANSPORT_OKHTTP_QUALIFIER),
         )
     }
     factory {
@@ -515,8 +518,9 @@ val androidModule = module {
             trickplayManifests = get(),
         )
     }
-    viewModel { HomeViewModel(get(), get(), get(), get(), getOrNull(), get(), get(), catalogLanguage = get(), startShown = false) }
+    viewModel { HomeViewModel(get(), get(), get(), get(), getOrNull(), get(), get(), catalogLanguage = get(), startShown = false, homeLayoutChanges = get(), homeLayouts = get()) }
     viewModel { MainHeaderViewModel(get()) }
+    viewModel { ManagementViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel {
         LibrariesViewModel(
             get(), get(), get(),
@@ -526,7 +530,12 @@ val androidModule = module {
             catalogLanguage = get(),
         )
     }
-    viewModel { RecommendationsViewModel(get(), catalogLanguage = get()) }
+    viewModel {
+        RecommendationsViewModel(
+            get(), catalogLanguage = get(),
+            memberships = get<org.siloserver.silo.repository.PersonalDataRepository>().memberships,
+        )
+    }
     viewModel { SearchViewModel(get()) }
     single {
         org.siloserver.silo.common.settings.BrowsePrefsStore(
@@ -534,12 +543,10 @@ val androidModule = module {
             serverRegistry = get(),
         )
     }
-    single {
-        org.siloserver.silo.android.ui.screens.home.HomeSectionPreferencesStore(
-            context = get(),
-            serverRegistry = get(),
-        )
+    single<org.siloserver.silo.repository.LegacyHomeLayoutStore> {
+        org.siloserver.silo.android.ui.screens.home.LegacyPhoneHomeLayout(androidContext())
     }
+    viewModel { org.siloserver.silo.viewmodel.HomeSectionsEditorViewModel(get(), get(), homeCache = get()) }
     viewModel { params ->
         BrowseViewModel(
             get(),
@@ -601,10 +608,11 @@ val androidModule = module {
             get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
             unregisterPush = { serverId, accountId -> get<AndroidPushRegistrar>().unregisterDevice(serverId, accountId) },
             restorePush = { get<AndroidPushRegistrar>().restoreRegistration(it) },
+            advisoryAgeStore = get(),
         )
     }
     single {
-        org.siloserver.silo.android.auth.ProfileSwitchTeardown(get(), get(), get(), get(), get(), get(), get())
+        org.siloserver.silo.android.auth.ProfileSwitchTeardown(get(), get(), get(), get(), get(), get(), get(), advisoryAgeStore = get())
     }
     // Profile Selection (Apple Settings → General → Profile Selection): the
     // choice kept on this device, the tracker MainActivity drives from
@@ -637,8 +645,8 @@ val androidModule = module {
                 )
         }
     }
-    single { org.siloserver.silo.android.auth.ActiveProfileReset(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-    viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    single { org.siloserver.silo.android.auth.ActiveProfileReset(get(), get(), get(), get(), get(), get(), get(), get(), get(), advisoryAgeStore = get()) }
+    viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), advisoryAgeStore = get()) }
     viewModel { DiagnosticsViewModel(get()) }
     viewModel { DownloadsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { org.siloserver.silo.android.ui.screens.pairing.CompanionPairingViewModel(get(), get(), get()) }
@@ -814,6 +822,7 @@ val androidModule = module {
     viewModel {
         val catalog = get<org.siloserver.silo.repository.CatalogRepository>()
         org.siloserver.silo.viewmodel.WatchPartyPickerViewModel(
+            catalog = catalog,
             repository = get(),
             availability = get(),
             search = { query ->

@@ -7,6 +7,7 @@ import app.grainwave.livetv.repository.ChannelsRefreshResult
 import app.grainwave.livetv.tv.LiveTvCastPlayerHandle
 import app.grainwave.livetv.tv.LiveTvCastPlayerRegistrar
 import app.grainwave.livetv.tv.LiveTvCastStateSnapshot
+import java.util.UUID
 import org.siloserver.silo.cast.SiloCastError
 import org.siloserver.silo.cast.SiloCastPlaybackState
 
@@ -113,13 +114,18 @@ internal object TvLiveCastPolicy {
         return ResolvedLiveChannel(channelId = channelId, name = displayName)
     }
 
+    /** Distinct non-null sessionId per live registration so re-casting the same channel reconciles. */
+    internal fun sessionIdForLaunch(castLaunchId: String?): String =
+        castLaunchId?.takeIf { it.isNotBlank() } ?: "livetv:${UUID.randomUUID()}"
+
     /** Maps a Live TV player snapshot into the SiloCast state frame (channel name as title, no duration). */
     fun toPlaybackState(
         snapshot: LiveTvCastStateSnapshot,
         volumeState: SiloCastVolumeState,
+        sessionId: String? = null,
     ): SiloCastPlaybackState = SiloCastPlaybackState(
         contentId = snapshot.channelId?.let(::liveContentId),
-        sessionId = null,
+        sessionId = sessionId,
         title = snapshot.channelName.ifBlank { snapshot.channelId?.let { "Channel $it" } ?: "Live TV" },
         subtitle = null,
         isPlaying = snapshot.isPlaying,
@@ -193,13 +199,14 @@ internal object TvLiveCastPolicy {
                 recordMuted = receiver::recordPlayerMuted,
                 retainedVolume = receiver::retainedPlayerVolume,
             )
+            val sessionId = sessionIdForLaunch(handle.castLaunchId)
             receiver.registerPlayer(
                 adapter = adapter,
                 launchId = handle.castLaunchId,
                 onStaleLaunch = handle::onStaleCastLaunch,
             ) {
                 val volumeState = receiver.resolvePlayerVolume(handle.currentVolume())
-                toPlaybackState(handle.snapshot(), volumeState)
+                toPlaybackState(handle.snapshot(), volumeState, sessionId = sessionId)
             }
         }
 }

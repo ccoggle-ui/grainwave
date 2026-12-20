@@ -41,6 +41,7 @@ concurrency:
 
 jobs:
   ci:
+    # Validate the proposed workflow revision on pull requests.
     uses: ./.github/workflows/trusted-linux-ci.yml
     with:
       build_ffmpeg_aar: ${{ inputs.build_ffmpeg_aar || false }}

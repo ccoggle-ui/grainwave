@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -57,10 +59,12 @@ import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.siloserver.silo.android.R
+import org.siloserver.silo.android.ui.components.SiloConfirmDialog
 import org.siloserver.silo.cast.SiloCastProtocol
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.cast.SiloCastTarget
@@ -115,9 +119,21 @@ class AndroidLiveCastUi(
         liveTvApi.endHlsSession(url)
     }
 
-    private suspend fun launchOnSiloTv(target: SiloCastTarget, channel: LiveChannel): Boolean =
+    private suspend fun launchOnSiloTv(
+        target: SiloCastTarget,
+        channelId: Int,
+        channelName: String?,
+        replaceConsent: SiloCastReplaceConsent? = null,
+        expectedServerId: String? = null,
+    ): Boolean =
         try {
-            siloCastController.launchLiveChannel(target, channel.id, channel.name.ifBlank { null })
+            siloCastController.launchLiveChannel(
+                target = target,
+                channelId = channelId,
+                channelName = channelName,
+                replaceConsent = replaceConsent,
+                expectedServerId = expectedServerId,
+            )
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Throwable) {
@@ -125,12 +141,20 @@ class AndroidLiveCastUi(
         }
 
     /** Frees the previous HLS session, then issues and loads this channel on the Google Cast route. */
-    private suspend fun launchOnGoogleCast(routeId: String, channel: LiveChannel): LiveCastStreamOutcome {
+    private suspend fun launchOnGoogleCast(
+        routeId: String,
+        channel: LiveChannel,
+        shouldContinue: () -> Boolean = { true },
+    ): LiveCastStreamOutcome {
         endLastHls()
         val result = withContext(Dispatchers.IO) { liveTvApi.stream(channelId = channel.id, hls = true) }
         val outcome = classifyLiveStreamResult(result)
         if (outcome is LiveCastStreamOutcome.Ready) {
             lastHlsUrl = outcome.streamUrl
+            if (!shouldContinue()) {
+                endLastHls()
+                return outcome
+            }
             val logoUrl = channelRepository
                 .channelsForGroup(ChannelGroupIds.ALL)
                 .firstOrNull { it.channelId == channel.id.toString() }
@@ -152,7 +176,16 @@ class AndroidLiveCastUi(
         if (hiddenGate != null && !hiddenGate.allows(channel)) return@withLock false
         when (val target = armed) {
             null -> false
-            is ArmedTarget.SiloTv -> launchOnSiloTv(target.target, channel)
+            is ArmedTarget.SiloTv -> {
+                val launched = launchOnSiloTv(target.target, channel.id, channel.name.ifBlank { null })
+                if (!launched) {
+                    val pendingLive = siloCastController.state.value.pendingReplace?.liveRequest
+                    if (pendingLive?.channelId == channel.id) {
+                        siloCastController.cancelReplace()
+                    }
+                }
+                launched
+            }
             is ArmedTarget.GoogleCast ->
                 launchOnGoogleCast(target.routeId, channel) is LiveCastStreamOutcome.Ready
         }
@@ -232,14 +265,49 @@ class AndroidLiveCastUi(
         var searchTimedOut by remember { mutableStateOf(false) }
         var busyRowKey by remember { mutableStateOf<String?>(null) }
         var errorText by remember { mutableStateOf<SiloCastText?>(null) }
+        var dismissed by remember { mutableStateOf(false) }
+        var handoffPending by remember { mutableStateOf(false) }
+        var launchedChannelId by remember { mutableStateOf<Int?>(null) }
+        var expectedReplacePrompt by remember { mutableStateOf<SiloCastPendingReplace?>(null) }
+        val currentHandoff by rememberUpdatedState(handoff)
         val coroutineScope = rememberCoroutineScope()
+
+        fun succeedHandoff() {
+            if (handoffPending) {
+                handoffPending = false
+                currentHandoff?.onStarted?.invoke()
+            }
+        }
+
+        fun failHandoff() {
+            if (handoffPending) {
+                handoffPending = false
+                currentHandoff?.onFailed?.invoke()
+            }
+        }
+
+        fun clearMatchingReplace() {
+            val expected = expectedReplacePrompt
+            expectedReplacePrompt = null
+            val active = siloCastController.state.value.pendingReplace ?: return
+            val matchesExpected = expected != null && active === expected
+            val matchesChannel = launchedChannelId != null && active.liveRequest?.channelId == launchedChannelId
+            if (matchesExpected || matchesChannel) {
+                siloCastController.cancelReplace()
+            }
+        }
 
         // Active-scan Google Cast discovery only while the picker is visible.
         // Never disconnect an active cast session on dispose.
         DisposableEffect(castSessionManager) {
             castSessionManager.refreshRoutes()
             castSessionManager.startDiscovery()
-            onDispose { castSessionManager.stopDiscovery() }
+            onDispose {
+                dismissed = true
+                clearMatchingReplace()
+                failHandoff()
+                castSessionManager.stopDiscovery()
+            }
         }
 
         // Start NSD browsing for Silo LAN TVs; MainActivity/AppNavigation owns stopBrowsing().
@@ -249,80 +317,200 @@ class AndroidLiveCastUi(
             searchTimedOut = true
         }
 
-        fun onSelectSiloTarget(target: SiloCastTarget) {
-            if (busyRowKey != null) return
-            errorText = null
-            busyRowKey = "silo:${target.deviceId}"
-            if (channel == null) {
-                armed = ArmedTarget.SiloTv(target)
-                busyRowKey = null
-                onDismiss()
+        // Only show replace prompts produced by this picker session.
+        val pendingLiveReplace = expectedReplacePrompt?.let { expected ->
+            siloCastState.pendingReplace?.takeIf {
+                it === expected && channel != null && it.liveRequest?.channelId == channel.id
+            }
+        }
+
+        // If the TV disconnects or drops pendingReplace while the dialog is up, complete handoff failure.
+        LaunchedEffect(expectedReplacePrompt, siloCastState.pendingReplace) {
+            val expected = expectedReplacePrompt ?: return@LaunchedEffect
+            if (siloCastState.pendingReplace !== expected) {
+                expectedReplacePrompt = null
+                errorText = siloCastState.error
+                    ?: SiloCastText.Res(R.string.live_cast_error_tv_launch_failed)
+                failHandoff()
+            }
+        }
+
+        fun dismissPicker() {
+            dismissed = true
+            clearMatchingReplace()
+            failHandoff()
+            onDismiss()
+        }
+
+        fun handleSiloLaunchResult(target: SiloCastTarget, targetChannel: LiveChannel, launched: Boolean) {
+            if (dismissed) {
+                clearMatchingReplace()
+                failHandoff()
                 return
             }
-            coroutineScope.launch {
-                if (hiddenGate != null && !hiddenGate.allows(channel)) {
-                    busyRowKey = null
-                    errorText = SiloCastText.Res(R.string.live_cast_error_channel_hidden)
-                    return@launch
-                }
-                val launched = castMutex.withLock {
-                    handoff?.beforeStream?.invoke()
-                    launchOnSiloTv(target, channel)
-                }
-                busyRowKey = null
-                if (launched) {
-                    armed = ArmedTarget.SiloTv(target)
-                    handoff?.onStarted?.invoke()
-                    onDismiss()
+            if (launched) {
+                armed = ArmedTarget.SiloTv(target)
+                expectedReplacePrompt = null
+                succeedHandoff()
+                dismissed = true
+                onDismiss()
+            } else {
+                val currentPending = siloCastController.state.value.pendingReplace
+                if (currentPending != null && currentPending.liveRequest?.channelId == targetChannel.id) {
+                    // TV requires replace confirmation; the dialog below handles retry or cancel.
+                    expectedReplacePrompt = currentPending
                 } else {
-                    handoff?.onFailed?.invoke()
+                    failHandoff()
                     errorText = siloCastController.state.value.error
                         ?: SiloCastText.Res(R.string.live_cast_error_tv_launch_failed)
                 }
             }
         }
 
+        fun onConfirmReplace(pending: SiloCastPendingReplace) {
+            val targetChannel = channel ?: return
+            val live = pending.liveRequest ?: return
+            if (busyRowKey != null || dismissed) return
+            errorText = null
+            busyRowKey = "silo:${pending.target.deviceId}"
+            expectedReplacePrompt = null
+            siloCastController.cancelReplace()
+            coroutineScope.launch {
+                try {
+                    if (hiddenGate != null && !hiddenGate.allows(targetChannel)) {
+                        failHandoff()
+                        errorText = SiloCastText.Res(R.string.live_cast_error_channel_hidden)
+                        return@launch
+                    }
+                    val launched = castMutex.withLock {
+                        if (dismissed) return@withLock false
+                        launchedChannelId = live.channelId
+                        launchOnSiloTv(
+                            target = pending.target,
+                            channelId = live.channelId,
+                            channelName = live.channelName,
+                            replaceConsent = pending.consent,
+                            expectedServerId = live.serverId,
+                        )
+                    }
+                    handleSiloLaunchResult(pending.target, targetChannel, launched)
+                } catch (cancelled: CancellationException) {
+                    withContext(NonCancellable) {
+                        clearMatchingReplace()
+                        failHandoff()
+                    }
+                    throw cancelled
+                } finally {
+                    busyRowKey = null
+                    launchedChannelId = null
+                }
+            }
+        }
+
+        fun onCancelReplace() {
+            clearMatchingReplace()
+            errorText = null
+            failHandoff()
+        }
+
+        fun onSelectSiloTarget(target: SiloCastTarget) {
+            if (busyRowKey != null || dismissed) return
+            errorText = null
+            busyRowKey = "silo:${target.deviceId}"
+            if (channel == null) {
+                armed = ArmedTarget.SiloTv(target)
+                busyRowKey = null
+                dismissPicker()
+                return
+            }
+            coroutineScope.launch {
+                try {
+                    if (hiddenGate != null && !hiddenGate.allows(channel)) {
+                        errorText = SiloCastText.Res(R.string.live_cast_error_channel_hidden)
+                        return@launch
+                    }
+                    val launched = castMutex.withLock {
+                        if (dismissed) return@withLock false
+                        if (currentHandoff != null) {
+                            handoffPending = true
+                            currentHandoff?.beforeStream?.invoke()
+                        }
+                        if (dismissed) return@withLock false
+                        launchedChannelId = channel.id
+                        launchOnSiloTv(target, channel.id, channel.name.ifBlank { null })
+                    }
+                    handleSiloLaunchResult(target, channel, launched)
+                } catch (cancelled: CancellationException) {
+                    withContext(NonCancellable) {
+                        clearMatchingReplace()
+                        failHandoff()
+                    }
+                    throw cancelled
+                } finally {
+                    busyRowKey = null
+                    launchedChannelId = null
+                }
+            }
+        }
+
         fun onSelectGoogleCastRoute(route: SiloCastRoute) {
-            if (busyRowKey != null) return
+            if (busyRowKey != null || dismissed) return
             errorText = null
             busyRowKey = "cast:${route.id}"
             if (channel == null) {
                 armed = ArmedTarget.GoogleCast(route.id, route.name)
                 busyRowKey = null
-                onDismiss()
+                dismissPicker()
                 return
             }
             coroutineScope.launch {
-                if (hiddenGate != null && !hiddenGate.allows(channel)) {
+                try {
+                    if (hiddenGate != null && !hiddenGate.allows(channel)) {
+                        errorText = SiloCastText.Res(R.string.live_cast_error_channel_hidden)
+                        return@launch
+                    }
+                    val outcome = castMutex.withLock {
+                        if (dismissed) return@withLock null
+                        if (currentHandoff != null) {
+                            handoffPending = true
+                            currentHandoff?.beforeStream?.invoke()
+                        }
+                        if (dismissed) return@withLock null
+                        launchOnGoogleCast(route.id, channel, shouldContinue = { !dismissed })
+                    }
+                    if (outcome == null || dismissed) {
+                        failHandoff()
+                        return@launch
+                    }
+                    when (outcome) {
+                        is LiveCastStreamOutcome.Ready -> {
+                            armed = ArmedTarget.GoogleCast(route.id, route.name)
+                            succeedHandoff()
+                            dismissed = true
+                            onDismiss()
+                        }
+                        LiveCastStreamOutcome.GatewayUnsupported -> {
+                            failHandoff()
+                            errorText = SiloCastText.Res(R.string.live_cast_error_gateway_unsupported)
+                        }
+                        LiveCastStreamOutcome.Failed -> {
+                            failHandoff()
+                            errorText = SiloCastText.Res(R.string.live_cast_error_stream_failed)
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    withContext(NonCancellable) {
+                        failHandoff()
+                    }
+                    throw cancelled
+                } finally {
                     busyRowKey = null
-                    errorText = SiloCastText.Res(R.string.live_cast_error_channel_hidden)
-                    return@launch
-                }
-                val outcome = castMutex.withLock {
-                    handoff?.beforeStream?.invoke()
-                    launchOnGoogleCast(route.id, channel)
-                }
-                busyRowKey = null
-                when (outcome) {
-                    is LiveCastStreamOutcome.Ready -> {
-                        armed = ArmedTarget.GoogleCast(route.id, route.name)
-                        handoff?.onStarted?.invoke()
-                        onDismiss()
-                    }
-                    LiveCastStreamOutcome.GatewayUnsupported -> {
-                        handoff?.onFailed?.invoke()
-                        errorText = SiloCastText.Res(R.string.live_cast_error_gateway_unsupported)
-                    }
-                    LiveCastStreamOutcome.Failed -> {
-                        handoff?.onFailed?.invoke()
-                        errorText = SiloCastText.Res(R.string.live_cast_error_stream_failed)
-                    }
                 }
             }
         }
 
         ModalBottomSheet(
-            onDismissRequest = onDismiss,
+            onDismissRequest = ::dismissPicker,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
             Column(
@@ -333,7 +521,7 @@ class AndroidLiveCastUi(
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     TextButton(
-                        onClick = onDismiss,
+                        onClick = ::dismissPicker,
                         modifier = Modifier.align(Alignment.CenterStart),
                     ) {
                         Text(stringResource(CommonR.string.common_done))
@@ -463,7 +651,7 @@ class AndroidLiveCastUi(
                     TextButton(
                         onClick = {
                             stopCasting()
-                            onDismiss()
+                            dismissPicker()
                         },
                         modifier = Modifier
                             .align(Alignment.End)
@@ -487,6 +675,19 @@ class AndroidLiveCastUi(
 
                 Spacer(modifier = Modifier.height(20.dp))
             }
+        }
+
+        pendingLiveReplace?.let { pending ->
+            val replaceText = SiloCastResourceReplaceText(LocalResources.current)
+            SiloConfirmDialog(
+                title = stringResource(CommonR.string.remote_replace_title),
+                body = pending.message(replaceText),
+                confirmLabel = pending.confirmLabel(replaceText),
+                dismissLabel = stringResource(CommonR.string.common_cancel),
+                destructive = false,
+                onConfirm = { onConfirmReplace(pending) },
+                onDismiss = ::onCancelReplace,
+            )
         }
     }
 }

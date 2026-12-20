@@ -8,6 +8,7 @@ import org.siloserver.silo.cast.SiloCastPlaybackRequest
 import org.siloserver.silo.model.catalog.FileVersion
 import org.siloserver.silo.model.playback.combinedSubtitleSelectionIndexes
 import org.siloserver.silo.cast.SiloCastLaunchRequest
+import org.siloserver.silo.cast.SiloCastLiveLaunchRequest // GRAINWAVE-SEAM: live tv cast
 import org.siloserver.silo.cast.SiloCastNowPlayingSummary
 import org.siloserver.silo.common.cast.SiloCastTarget
 
@@ -83,6 +84,7 @@ data class SiloCastPendingReplace(
     val prompt: SiloCastReplaceReason,
     /** Consent sent with the launch once the user agrees. */
     val consent: SiloCastReplaceConsent,
+    val liveRequest: SiloCastLiveLaunchRequest? = null, // GRAINWAVE-SEAM: live tv cast
 ) {
     fun message(text: SiloCastReplaceText): String = when (prompt) {
         is SiloCastReplaceReason.FromTv ->
