@@ -449,11 +449,11 @@
     <!-- Android phone: Remote Control TV picker sheet; screen reader label of the button that removes a Roku the phone added by pairing code. {tv}: the Roku's name. -->
     <string name="cast_picker_forget">Forget %1$s</string>
     <!-- Android phone: Remote Control TV picker sheet; heading when the search found no TV running Silo. Apple iOS: Remote Control TV picker sheet; title of the empty state when no TV was found. -->
-    <string name="cast_picker_noneFound">No Silo TVs Found</string>
+    <string name="cast_picker_noneFound">No Grainwave TVs Found</string>
     <!-- Android phone: Remote Control TV picker sheet; hint under "No Silo TVs Found": TVs show up while Silo is open on them. -->
-    <string name="cast_picker_noneFoundHint">Foreground Silo TVs on this network appear here.</string>
+    <string name="cast_picker_noneFoundHint">Foreground Grainwave TVs on this network appear here.</string>
     <!-- Android phone: Remote Control TV picker sheet; title when the sheet opens to send a title to a TV. Silo TV is the name of a TV running Silo. -->
-    <string name="cast_picker_playOnSiloTv">Play on Silo TV</string>
+    <string name="cast_picker_playOnSiloTv">Play on Grainwave TV</string>
     <!-- Android phone: Remote Control TV picker sheet; line under a TV that is playing something. Apple iOS: Remote Control TV picker sheet; line under a TV that is playing. -->
     <string name="cast_picker_playingNow">Playing now</string>
     <!-- Android phone: Remote Control TV picker sheet; line under a Roku that uses another Silo server. {server}: that server's name. -->
@@ -467,13 +467,13 @@
     <!-- Android phone: Remote Control TV picker sheet; line under a Roku that must be paired first. -->
     <string name="cast_picker_scanPairing">Scan the pairing code on this Roku</string>
     <!-- Android phone: Remote Control TV picker sheet; status while the phone looks for TVs running Silo. Apple iOS: Remote Control TV picker sheet while it searches. -->
-    <string name="cast_picker_searching">Searching for Silo TVs…</string>
+    <string name="cast_picker_searching">Searching for Grainwave TVs…</string>
     <!-- Android phone: Remote Control TV picker sheet; line under a TV on another server: playing will lend it your server and profile for a while. Apple iOS: Remote Control TV picker sheet; line under a TV on another server. -->
     <string name="cast_picker_temporaryServer">Will temporarily use your server</string>
     <!-- Android phone: Title of the Google Cast device picker dialog, above the list of Chromecast devices. -->
     <string name="cast_picker_title">Cast to</string>
     <!-- Android phone: Remote Control TV picker sheet; line under a TV whose Silo app is too old. Apple iOS: Remote Control TV picker sheet; line under a TV whose Silo app is too old. -->
-    <string name="cast_picker_updateTv">Update Silo on this TV to use your profile</string>
+    <string name="cast_picker_updateTv">Update Grainwave on this TV to use your profile</string>
     <!-- Android phone: Remote Control; line naming the TV that is playing, in the mini bar, the remote's chip under the title, and the system media notification. {tv}: the TV's name. Apple iOS: Remote Control mini bar line, the remote's "Playing on" pill, and the album line of the system Now Playing info while a TV plays. -->
     <string name="cast_playingOn">Playing on %1$s</string>
     <!-- Android phone: Remote Control remote and mini bar while the phone reconnects to the TV after the connection dropped. Apple iOS: Remote Control mini bar title while the phone reconnects to the TV. -->
@@ -545,7 +545,7 @@
     <!-- Android phone: Remote Control error shown on the remote and the TV picker; the TV answered the profile handoff with something the phone does not understand. -->
     <string name="cast_remote_error_unexpectedReply">The TV sent an unexpected handoff reply.</string>
     <!-- Android phone: Remote Control error shown on the remote and the TV picker; the phone and the TV speak different versions of the Remote Control protocol. -->
-    <string name="cast_remote_error_updateBoth">Update Silo on both devices to use Remote Control.</string>
+    <string name="cast_remote_error_updateBoth">Update Grainwave on both devices to use Remote Control.</string>
     <!-- Android phone: Remote Control remote, under "Connected to <TV>" while the TV plays nothing. Apple iOS: Remote Control remote; text under "Connected to …" while the TV is idle. -->
     <string name="cast_remote_idleHint">Pick something from your library to start playing.</string>
     <!-- Android phone: Remote Control remote; screen reader label of the chevron that hides the remote and keeps the TV playing. Apple iOS: Remote Control remote; screen reader label of the chevron that hides the remote. -->
@@ -7586,7 +7586,7 @@
     <!-- Phone safety warning on the approval card: only approve a sign-in request the user started themselves. Apple (iPhone, iPad): same warning on the approval card and nearby-TV pairing card. -->
     <string name="signInTv_warning">Only approve this if you started the sign-in yourself.</string>
     <!-- Silo Sync on Apple devices. Account added in account setup or settings. -->
-    <string name="siloSync_accountAdded">Account added to Silo.</string>
+    <string name="siloSync_accountAdded">Account added to Grainwave.</string>
     <!-- Personal device pairing and removal in Silo Sync settings on iPhone, iPad and Mac. addDevice. -->
     <string name="siloSync_addDevice">Add a Device</string>
     <!-- Apple iPhone, iPad and Mac. Button that adds only the new login to the existing list after device authentication. -->
@@ -7686,7 +7686,7 @@
     <!-- Explain the two ways to start on a new personal device. -->
     <string name="siloSync_welcomeBody">Bring your servers from another device or connect to one now.</string>
     <!-- Title on a personal device when there is no transferred key or account. -->
-    <string name="siloSync_welcomeTitle">Welcome to Silo</string>
+    <string name="siloSync_welcomeTitle">Welcome to Grainwave</string>
     <!-- Roku button on empty-state screens such as Home and For You that reloads the content. -->
     <string name="states_refresh">Refresh</string>
     <!-- Android phone and TV: placeholder text on a feature screen that is not built yet. -->
@@ -7763,7 +7763,7 @@
     <!-- Ask Android to unlock a transferred app key. -->
     <string name="sync_continueScreenLock">Continue with screen lock</string>
     <!-- Guidance for custom Sync services on Android. -->
-    <string name="sync_customPageHelp">Android may open custom links in your browser. Share the link with Silo, or scan or paste it in Silo Sync. If passkeys aren’t available for this site, use a recovery kit or another device. Use the same pairing relay on both devices.</string>
+    <string name="sync_customPageHelp">Android may open custom links in your browser. Share the link with Grainwave, or scan or paste it in Silo Sync. If passkeys aren’t available for this site, use a recovery kit or another device. Use the same pairing relay on both devices.</string>
     <!-- Silo Sync on Android phones, tablets and TV. Delete confirm in account setup or settings. -->
     <string name="sync_deleteConfirm">Permanently delete saved list</string>
     <!-- Silo Sync. Warning that stopping Sync deletes TV inboxes. -->
@@ -7825,7 +7825,7 @@
     <!-- Android warning when a provider key is unavailable while rotating the key to a saved list. -->
     <string name="sync_openerLost">A way to open your list is no longer available. Set it up again.</string>
     <!-- Silo Sync browser pairing and player access on Android phones and tablets. Access. -->
-    <string name="sync_pageAccess">The app supplied this name. Silo hasn’t verified its publisher. Choose which accounts to share.</string>
+    <string name="sync_pageAccess">The app supplied this name. Grainwave hasn’t verified its publisher. Choose which accounts to share.</string>
     <!-- Silo Sync browser pairing and player access on Android phones and tablets. Address. -->
     <string name="sync_pageAddress">Share the server name and addresses only. Sign in separately.</string>
     <!-- Silo Sync browser pairing and player access on Android phones and tablets. Apply. -->
@@ -7839,7 +7839,7 @@
     <!-- Silo Sync browser pairing and player access on Android phones and tablets. KeyLimit. -->
     <string name="sync_pageKeyLimit">The app needs to provide a separate key for each account. Select fewer accounts.</string>
     <!-- Silo Sync browser pairing and player access on Android phones and tablets. Open. -->
-    <string name="sync_pageOpen">Scan with Silo</string>
+    <string name="sync_pageOpen">Scan with Grainwave</string>
     <!-- Silo Sync browser pairing and player access on Android phones and tablets. Permissions. -->
     <string name="sync_pagePermissions">Within your profile’s limits, the app can play and download media, update progress and preferences, make requests, manage personal collections and subtitles, and read notifications. Files already downloaded may remain after access ends.</string>
     <!-- Silo Sync browser pairing and player access on Android phones and tablets. Picture. -->
@@ -8037,7 +8037,7 @@
     <!-- Silo Sync on Android phones, tablets and TV. Label for the TV pairing link field. -->
     <string name="sync_tvCode">TV pairing link</string>
     <!-- TV setup when the relay cannot provide a code. -->
-    <string name="sync_tvCodeUnavailable">The code is unavailable. Open Silo on a phone on the same Wi-Fi to find this TV.</string>
+    <string name="sync_tvCodeUnavailable">The code is unavailable. Open Grainwave on a phone on the same Wi-Fi to find this TV.</string>
     <!-- Decline this invitation on this TV. -->
     <string name="sync_tvDecline">Decline permanently</string>
     <!-- The TV confirmed sign-in but did not finish setting up its invitation inbox. -->
@@ -8053,11 +8053,11 @@
     <!-- Silo Sync on Android phones, tablets and TV. Tv scan in account setup or settings. -->
     <string name="sync_tvScan">Scan with your phone and choose which accounts to add to this TV.</string>
     <!-- QR and nearby options on the TV welcome screen. -->
-    <string name="sync_tvSetupHelp">Scan this code with your phone, or open Silo on the same Wi-Fi and choose this TV.</string>
+    <string name="sync_tvSetupHelp">Scan this code with your phone, or open Grainwave on the same Wi-Fi and choose this TV.</string>
     <!-- The connection ended after approval before the TV confirmed the result. -->
     <string name="sync_tvSignInUnconfirmed">Check the TV to see if you’re signed in.</string>
     <!-- A newer list format cannot be opened by this app. -->
-    <string name="sync_updateRequired">Update Silo to open this version of the saved list.</string>
+    <string name="sync_updateRequired">Update Grainwave to open this version of the saved list.</string>
     <!-- Show a code to transfer the saved list from a trusted personal device. -->
     <string name="sync_useAnotherDevice">Use another device</string>
     <!-- Silo Sync on Android phones, tablets and TV. Use profiles in account setup or settings. -->

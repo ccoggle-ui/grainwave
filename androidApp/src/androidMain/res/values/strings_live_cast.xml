@@ -2,11 +2,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <!-- Live TV casting target picker and errors (phone). -->
-    <string name="live_cast_picker_silo_tvs">Silo TVs</string>
+    <string name="live_cast_picker_silo_tvs">Grainwave TVs</string>
     <string name="live_cast_picker_chromecast">Chromecast</string>
     <string name="live_cast_picker_searching">Searching for devices…</string>
     <string name="live_cast_picker_none_found">No devices found</string>
-    <string name="live_cast_picker_none_found_hint">Silo TVs and Chromecast devices on this Wi-Fi network appear here.</string>
+    <string name="live_cast_picker_none_found_hint">Grainwave TVs and Chromecast devices on this Wi-Fi network appear here.</string>
     <string name="live_cast_status_casting">Casting to %1$s</string>
     <string name="live_cast_error_gateway_unsupported">This gateway cannot cast yet.</string>
     <string name="live_cast_error_stream_failed">Couldn\'t start the stream.</string>

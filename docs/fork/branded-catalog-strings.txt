@@ -10,6 +10,12 @@
 # Adding a name needs owner sign-off, like the other branding exemptions.
 android_settings_appLanguageFooter
 app_name
+cast_picker_noneFound
+cast_picker_noneFoundHint
+cast_picker_playOnSiloTv
+cast_picker_searching
+cast_picker_updateTv
+cast_remote_error_updateBoth
 diagnostics_capture_hostedFooter
 diagnostics_capture_hostedFooterTv
 diagnostics_prompt_privacyNotice
@@ -59,6 +65,14 @@ shell_membership_notConfirmed_markNotInterested
 shell_membership_notConfirmed_removeFavorite
 shell_membership_notConfirmed_removeWatchlist
 signIn_passwordChange_unconfirmedLead
+siloSync_accountAdded
+siloSync_welcomeTitle
+sync_customPageHelp
+sync_pageAccess
+sync_pageOpen
+sync_tvCodeUnavailable
+sync_tvSetupHelp
+sync_updateRequired
 tvSetup_phoneDetail
 tvSignIn_form_phoneCardPasswordOnly
 tvSignIn_nearbyHint
