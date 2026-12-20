@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -327,6 +328,7 @@ class ExoLivePlayerEngine(
     callFactory: Call.Factory,
     startBufferMs: Int = LiveStartBufferPreset.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
     dataSourceFactoryProvider: (() -> HttpDataSource.Factory)? = null,
+    private val handleAudioFocus: Boolean = true,
 ) : LivePlayerEngine {
     private val appContext: Context = context.applicationContext
 
@@ -386,6 +388,16 @@ class ExoLivePlayerEngine(
                 deprioritizeGoldfishDecoders(allowed.ifEmpty { infos }) { it.name }
             }
 
+    private val liveAudioAttributes: AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+
+    private var currentHandleAudioFocus: Boolean = handleAudioFocus
+    private var desiredHandleAudioFocus: Boolean = handleAudioFocus
+    private var engineReleased: Boolean = false
+
     private val exoPlayer: ExoPlayer =
         ExoPlayer.Builder(appContext, renderersFactory)
             .setLoadControl(
@@ -402,6 +414,7 @@ class ExoLivePlayerEngine(
                 DefaultMediaSourceFactory(appContext, extractorsFactory)
                     .setDataSourceFactory(delegatingDataSourceFactory),
             )
+            .setAudioAttributes(liveAudioAttributes, /* handleAudioFocus = */ handleAudioFocus)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setHandleAudioBecomingNoisy(true)
             .build()
@@ -435,6 +448,13 @@ class ExoLivePlayerEngine(
     private val dropDetector = DropRateDetector()
     private val stallHandler = Handler(Looper.getMainLooper())
     private var watchingForStall: Boolean = false
+
+    private val applyAudioFocusRunnable: Runnable =
+        Runnable {
+            if (engineReleased || !desiredHandleAudioFocus || currentHandleAudioFocus) return@Runnable
+            currentHandleAudioFocus = true
+            exoPlayer.setAudioAttributes(liveAudioAttributes, /* handleAudioFocus = */ true)
+        }
 
     /** The decoder set aside for this process after a stall, until another decoder proves the stream plays. */
     private var unconfirmedStall: String? = null
@@ -598,6 +618,8 @@ class ExoLivePlayerEngine(
     }
 
     override fun release() {
+        engineReleased = true
+        stallHandler.removeCallbacks(applyAudioFocusRunnable)
         stopStallWatch()
         counterLogger?.stop()
         playerListener?.let { exoPlayer.removeListener(it) }
@@ -706,6 +728,22 @@ class ExoLivePlayerEngine(
         }
         builder.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !profile.audioEnabled)
         exoPlayer.trackSelectionParameters = builder.build()
+
+        val shouldHandleAudioFocus = handleAudioFocus && profile.audioEnabled
+        desiredHandleAudioFocus = shouldHandleAudioFocus
+        stallHandler.removeCallbacks(applyAudioFocusRunnable)
+        if (!engineReleased) {
+            if (!shouldHandleAudioFocus) {
+                if (currentHandleAudioFocus) {
+                    currentHandleAudioFocus = false
+                    exoPlayer.setAudioAttributes(liveAudioAttributes, /* handleAudioFocus = */ false)
+                }
+            } else if (!currentHandleAudioFocus) {
+                // Defer enabling focus to the next main-looper turn so any tile losing focus
+                // in the same MultiViewPlayerPool.focus() pass abandons focus first.
+                stallHandler.post(applyAudioFocusRunnable)
+            }
+        }
     }
 
     override fun selectAudioTrack(id: String) {

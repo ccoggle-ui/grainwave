@@ -34,6 +34,7 @@ val LiveTvAvailability.isEnabled: Boolean
  * Thread-safe holder for [LiveTvAvailability] and the active gateway base URL.
  */
 class LiveTvAvailabilityHolder {
+    private val lock = Any()
     private val _availability = MutableStateFlow<LiveTvAvailability>(LiveTvAvailability.Unknown)
 
     /** Live stream of gateway discovery and enablement states. */
@@ -42,12 +43,37 @@ class LiveTvAvailabilityHolder {
     @Volatile
     private var activeBaseUrl: String? = null
 
+    @Volatile
+    private var activeSessionKey: String? = null
+
     /** Returns the currently active gateway base URL, or null if none is known. */
-    fun currentGatewayBaseUrl(): String? =
-        (availability.value as? LiveTvAvailability.Enabled)?.gatewayBaseUrl ?: activeBaseUrl
+    fun currentGatewayBaseUrl(): String? = synchronized(lock) {
+        (_availability.value as? LiveTvAvailability.Enabled)?.gatewayBaseUrl ?: activeBaseUrl
+    }
+
+    /** Returns the Silo session key that owns the current discovery state, or null if cleared. */
+    fun currentSessionKey(): String? = synchronized(lock) { activeSessionKey }
 
     /** Publishes a new availability state and updates the active gateway URL when enabled. */
     fun update(state: LiveTvAvailability, discoveredUrl: String? = null) {
+        synchronized(lock) {
+            updateLocked(state, discoveredUrl, activeSessionKey)
+        }
+    }
+
+    /** Publishes a new availability state owned by [sessionKey]. */
+    fun update(state: LiveTvAvailability, discoveredUrl: String? = null, sessionKey: String?) {
+        synchronized(lock) {
+            updateLocked(state, discoveredUrl, sessionKey)
+        }
+    }
+
+    private fun updateLocked(
+        state: LiveTvAvailability,
+        discoveredUrl: String?,
+        sessionKey: String?,
+    ) {
+        activeSessionKey = sessionKey
         activeBaseUrl = when (state) {
             is LiveTvAvailability.Enabled -> state.gatewayBaseUrl
             LiveTvAvailability.NoGateway -> null
@@ -56,8 +82,22 @@ class LiveTvAvailabilityHolder {
         _availability.value = state
     }
 
+    /**
+     * Clears discovery state back to [LiveTvAvailability.Unknown] and drops the active gateway
+     * URL when switching Silo servers/accounts or signing out.
+     */
+    fun clear(newSessionKey: String? = null) {
+        synchronized(lock) {
+            activeSessionKey = newSessionKey
+            activeBaseUrl = null
+            _availability.value = LiveTvAvailability.Unknown
+        }
+    }
+
     /** Transitions availability immediately to [LiveTvAvailability.NotEnabled]. */
     fun markNotEnabled() {
-        _availability.value = LiveTvAvailability.NotEnabled
+        synchronized(lock) {
+            _availability.value = LiveTvAvailability.NotEnabled
+        }
     }
 }

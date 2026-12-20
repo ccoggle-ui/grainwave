@@ -67,6 +67,7 @@ class SourceCascadeDeleterInstrumentedTest {
                 "SELECT COUNT(*) FROM livetv_channels WHERE scope = ?" to "gateway",
                 "SELECT COUNT(*) FROM livetv_channels WHERE scope = ?" to "src:$OTHER_SOURCE_ID",
                 "SELECT COUNT(*) FROM livetv_local_ids WHERE sourceId = ?" to OTHER_SOURCE_ID,
+                "SELECT COUNT(*) FROM livetv_fav_list_items WHERE sourceId = ?" to OTHER_SOURCE_ID,
             )
             assertEquals(2, countRows("SELECT COUNT(*) FROM livetv_programmes WHERE sourceId = ?", OTHER_SOURCE_ID))
             assertCounterRowIntact()
@@ -125,6 +126,7 @@ class SourceCascadeDeleterInstrumentedTest {
             "SELECT COUNT(*) FROM livetv_channels WHERE scope = ?" to "src:$TARGET_SOURCE_ID",
             "SELECT COUNT(*) FROM livetv_groups WHERE scope = ?" to "src:$TARGET_SOURCE_ID",
             "SELECT COUNT(*) FROM livetv_favorites WHERE scope = ?" to "src:$TARGET_SOURCE_ID",
+            "SELECT COUNT(*) FROM livetv_fav_list_items WHERE sourceId = ?" to TARGET_SOURCE_ID,
             "SELECT COUNT(*) FROM livetv_channel_order WHERE scope = ?" to "src:$TARGET_SOURCE_ID",
             "SELECT COUNT(*) FROM livetv_programmes WHERE sourceId = ?" to TARGET_SOURCE_ID,
             "SELECT COUNT(*) FROM livetv_programmes_staging WHERE sourceId = ?" to TARGET_SOURCE_ID,
@@ -223,6 +225,24 @@ class SourceCascadeDeleterInstrumentedTest {
             "",
             COUNTER_LOCAL_ID,
         )
+        exec(
+            "INSERT INTO livetv_fav_lists (id, name, kind, position, createdAtMs) VALUES (?, ?, ?, 0, 0)",
+            1L,
+            "Extra Favorites",
+            "FAVORITES",
+        )
+        exec(
+            "INSERT INTO livetv_fav_list_items (listId, sourceId, channelKey, position) VALUES (?, ?, ?, 0)",
+            1L,
+            TARGET_SOURCE_ID,
+            "ext-a1",
+        )
+        exec(
+            "INSERT INTO livetv_fav_list_items (listId, sourceId, channelKey, position) VALUES (?, ?, ?, 0)",
+            1L,
+            OTHER_SOURCE_ID,
+            "ext-b1",
+        )
     }
 
     private fun seedScope(
@@ -309,8 +329,8 @@ class SourceCascadeDeleterInstrumentedTest {
         const val TARGET_STAGING_COUNT: Int = 3
         const val TARGET_CHANNEL_COUNT: Int = 3
 
-        /** 5 programmes + 3 staging + 3 channels + 1 group + 1 favorite + 1 order + 2 local ids + 1 source. */
-        const val TARGET_TOTAL_ROWS: Int = 17
+        /** 5 programmes + 3 staging + 3 channels + 1 group + 1 favorite + 1 fav list item + 1 order + 2 local ids + 1 source. */
+        const val TARGET_TOTAL_ROWS: Int = 18
 
         const val BASE_START_MS: Long = 1_700_000_000_000L
         const val HOUR_MS: Long = 60L * 60L * 1000L

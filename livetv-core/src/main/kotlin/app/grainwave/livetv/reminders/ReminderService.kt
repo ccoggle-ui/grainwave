@@ -95,6 +95,9 @@ class ReminderService(
     /** `key@startUtc` of the reminders that already fired during this process. */
     private val firedKeys = mutableSetOf<String>()
 
+    /** ETag from the last successful gateway response, guarded by [stateLock]. */
+    private var lastEtag: String? = null
+
     @Volatile
     private var started: Boolean = false
 
@@ -131,13 +134,14 @@ class ReminderService(
 
     /** Reconciles the mirror and the scheduled work with the gateway; true when it answered. */
     suspend fun sync(): Boolean = stateLock.withLock {
-        when (val result = source.fetch()) {
+        when (val result = source.fetch(ifNoneMatch = lastEtag)) {
             is ReminderSourceResult.Success -> {
+                lastEtag = result.etag
                 applyPlan(planReminders(active, result.reminders))
                 true
             }
 
-            ReminderSourceResult.NotModified -> false
+            ReminderSourceResult.NotModified -> true
             is ReminderSourceResult.Failure -> false
         }
     }
@@ -164,6 +168,7 @@ class ReminderService(
         if (startMs == null || startMs <= clockMs()) return@withLock false
         when (val result = source.create(reminder)) {
             is ReminderSourceResult.Success -> {
+                lastEtag = result.etag
                 applyPlan(planReminders(active, result.reminders))
                 true
             }
@@ -183,10 +188,12 @@ class ReminderService(
         val key = reminderKey(kind, refId)
         val result = source.remove(kind, refId)
         if (result is ReminderSourceResult.Success) {
+            lastEtag = result.etag
             applyPlan(planReminders(active, result.reminders))
             return@withLock true
         }
 
+        lastEtag = null
         scheduler.cancel(key)
         notifications.cancel(key)
         active = active - key
@@ -317,6 +324,7 @@ class ReminderService(
             }
             active = emptyMap()
             firedKeys.clear()
+            lastEtag = null
             _reminders.value = emptyList()
             runCatching { mirror.clear() }
             true

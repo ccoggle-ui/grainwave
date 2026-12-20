@@ -21,6 +21,7 @@ import kotlin.comparisons.nullsLast
 import app.grainwave.livetv.guide.GuideChannelSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +31,9 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEmpty
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -82,6 +86,7 @@ class ChannelRepository(
 
     private val status = MutableStateFlow(RefreshStatus())
     private val refreshMutex = Mutex()
+    private val userListsMutex = Mutex()
 
     private val _favoriteIds = MutableStateFlow<Set<String>>(emptySet())
 
@@ -102,8 +107,16 @@ class ChannelRepository(
      * calls finished, and the catalog, the favorites and the channel order come from a single
      * `dao.getSnapshot` instead of from five tables observed one write apart.
      */
-    override val state: Flow<ChannelsState> = channelFlow {
-        val scope = currentScope()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val state: Flow<ChannelsState> =
+        sessionProvider.sessionSignals
+            .map { signal -> resolveScope(signal) }
+            .onEmpty { emit(currentScope()) }
+            .distinctUntilChanged()
+            .flatMapLatest { scope -> stateForScope(scope) }
+            .distinctUntilChanged()
+
+    private fun stateForScope(scope: String): Flow<ChannelsState> = channelFlow {
         var published: ChannelsState? = null
 
         /**
@@ -190,18 +203,20 @@ class ChannelRepository(
      * Returns false when the gateway rejected the write (offline, or `403`), in which case the
      * previous favorites stay in place. A stale `If-Match` gets one unconditional retry.
      */
-    override suspend fun setFavorites(channelIds: List<String>): Boolean {
-        val scope = currentScope()
-        val meta = withContext(ioDispatcher) { dao.getMeta(scope) }
-        val normalized = channelIds.map(::normalizeChannelId).distinct()
-        var result = api.putFavorites(normalized, ifMatch = meta?.favoritesEtag)
-        if (result.isPreconditionFailure()) {
-            result = api.putFavorites(normalized, ifMatch = null)
+    override suspend fun setFavorites(channelIds: List<String>): Boolean =
+        userListsMutex.withLock {
+            val scope = currentScope()
+            val meta = withContext(ioDispatcher) { dao.getMeta(scope) }
+            val normalized = channelIds.map(::normalizeChannelId).distinct()
+            val ifMatch = meta?.favoritesEtag?.takeUnless { it == PENDING_RESTORE_ETAG }
+            var result = api.putFavorites(normalized, ifMatch = ifMatch)
+            if (result.isPreconditionFailure()) {
+                result = api.putFavorites(normalized, ifMatch = null)
+            }
+            val success = result as? GatewayResult.Success<FavoritesResponse> ?: return@withLock false
+            persistFavorites(scope, success.data.channelIds, success.data.etag.ifEmpty { success.etag.orEmpty() })
+            true
         }
-        val success = result as? GatewayResult.Success<FavoritesResponse> ?: return false
-        persistFavorites(scope, success.data.channelIds, success.data.etag.ifEmpty { success.etag.orEmpty() })
-        return true
-    }
 
     /**
      * Replaces the caller's custom channel order with [channelIds] and mirrors it locally.
@@ -209,18 +224,20 @@ class ChannelRepository(
      * Returns false when the gateway rejected the write. A stale `If-Match` gets one
      * unconditional retry.
      */
-    override suspend fun setChannelOrder(channelIds: List<String>): Boolean {
-        val scope = currentScope()
-        val meta = withContext(ioDispatcher) { dao.getMeta(scope) }
-        val normalized = channelIds.map(::normalizeChannelId).distinct()
-        var result = api.putChannelOrder(normalized, ifMatch = meta?.channelOrderEtag)
-        if (result.isPreconditionFailure()) {
-            result = api.putChannelOrder(normalized, ifMatch = null)
+    override suspend fun setChannelOrder(channelIds: List<String>): Boolean =
+        userListsMutex.withLock {
+            val scope = currentScope()
+            val meta = withContext(ioDispatcher) { dao.getMeta(scope) }
+            val normalized = channelIds.map(::normalizeChannelId).distinct()
+            val ifMatch = meta?.channelOrderEtag?.takeUnless { it == PENDING_RESTORE_ETAG }
+            var result = api.putChannelOrder(normalized, ifMatch = ifMatch)
+            if (result.isPreconditionFailure()) {
+                result = api.putChannelOrder(normalized, ifMatch = null)
+            }
+            val success = result as? GatewayResult.Success<ChannelOrderResponse> ?: return@withLock false
+            persistChannelOrder(scope, success.data.channelIds, success.data.etag.ifEmpty { success.etag.orEmpty() })
+            true
         }
-        val success = result as? GatewayResult.Success<ChannelOrderResponse> ?: return false
-        persistChannelOrder(scope, success.data.channelIds, success.data.etag.ifEmpty { success.etag.orEmpty() })
-        return true
-    }
 
     private suspend fun runRefresh(scope: String): ChannelsRefreshResult = refreshMutex.withLock {
         val meta = withContext(ioDispatcher) { dao.getMeta(scope) }
@@ -232,7 +249,7 @@ class ChannelRepository(
             }
 
             GatewayResult.NotModified -> {
-                if (meta == null) {
+                if (meta == null || meta.token.isBlank()) {
                     // A 304 with nothing cached means the cache was cleared underneath us; ask
                     // once more without the conditional header.
                     when (val retry = api.channels(ifNoneMatch = null)) {
@@ -288,27 +305,61 @@ class ChannelRepository(
      * Pulls the per-user mirrors. A failure here is not a catalog failure: the cached favorites
      * and order stay as they are and the next refresh retries.
      */
-    private suspend fun syncUserLists(scope: String) {
-        val meta = withContext(ioDispatcher) { dao.getMeta(scope) } ?: return
-        when (val favorites = api.getFavorites(ifNoneMatch = meta.favoritesEtag)) {
-            is GatewayResult.Success ->
-                persistFavorites(
-                    scope = scope,
-                    channelIds = favorites.data.channelIds,
-                    etag = favorites.data.etag.ifEmpty { favorites.etag.orEmpty() },
-                )
+    private suspend fun syncUserLists(scope: String) = userListsMutex.withLock {
+        val meta = withContext(ioDispatcher) { dao.getMeta(scope) } ?: return@withLock
+        if (meta.favoritesEtag == PENDING_RESTORE_ETAG) {
+            val localIds =
+                withContext(ioDispatcher) {
+                    dao.getFavorites(scope).map { normalizeChannelId(it.channelId) }.distinct()
+                }
+            when (val pushed = api.putFavorites(localIds, ifMatch = null)) {
+                is GatewayResult.Success ->
+                    persistFavorites(
+                        scope = scope,
+                        channelIds = pushed.data.channelIds,
+                        etag = pushed.data.etag.ifEmpty { pushed.etag.orEmpty() },
+                    )
 
-            else -> Unit
+                else -> Unit
+            }
+        } else {
+            when (val favorites = api.getFavorites(ifNoneMatch = meta.favoritesEtag)) {
+                is GatewayResult.Success ->
+                    persistFavorites(
+                        scope = scope,
+                        channelIds = favorites.data.channelIds,
+                        etag = favorites.data.etag.ifEmpty { favorites.etag.orEmpty() },
+                    )
+
+                else -> Unit
+            }
         }
-        when (val order = api.getChannelOrder(ifNoneMatch = meta.channelOrderEtag)) {
-            is GatewayResult.Success ->
-                persistChannelOrder(
-                    scope = scope,
-                    channelIds = order.data.channelIds,
-                    etag = order.data.etag.ifEmpty { order.etag.orEmpty() },
-                )
+        if (meta.channelOrderEtag == PENDING_RESTORE_ETAG) {
+            val localOrder =
+                withContext(ioDispatcher) {
+                    dao.getChannelOrder(scope).map { normalizeChannelId(it.channelId) }.distinct()
+                }
+            when (val pushed = api.putChannelOrder(localOrder, ifMatch = null)) {
+                is GatewayResult.Success ->
+                    persistChannelOrder(
+                        scope = scope,
+                        channelIds = pushed.data.channelIds,
+                        etag = pushed.data.etag.ifEmpty { pushed.etag.orEmpty() },
+                    )
 
-            else -> Unit
+                else -> Unit
+            }
+        } else {
+            when (val order = api.getChannelOrder(ifNoneMatch = meta.channelOrderEtag)) {
+                is GatewayResult.Success ->
+                    persistChannelOrder(
+                        scope = scope,
+                        channelIds = order.data.channelIds,
+                        etag = order.data.etag.ifEmpty { order.etag.orEmpty() },
+                    )
+
+                else -> Unit
+            }
         }
     }
 
@@ -360,7 +411,10 @@ class ChannelRepository(
      * is only ever compared, never parsed.
      */
     internal suspend fun currentScope(): String =
-        sessionProvider.sessionSignals.first()?.takeIf { it.isNotBlank() }
+        resolveScope(sessionProvider.sessionSignals.first())
+
+    private fun resolveScope(signal: String?): String =
+        signal?.takeIf { it.isNotBlank() }
             ?: sessionProvider.currentServerUrl()?.let { "$NO_SESSION_PREFIX$it" }
             ?: NO_SESSION_SCOPE
 
@@ -374,6 +428,7 @@ class ChannelRepository(
         val positions =
             rows.channelOrder.associate { normalizeChannelId(it.channelId) to it.position }
         val allChannels = rows.channels.sortedWith(NUMBER_ORDER)
+        val channelsByGroupId = rows.channels.groupBy { it.groupId }
         val groups =
             buildList {
                 add(
@@ -404,7 +459,7 @@ class ChannelRepository(
                                 order = size,
                                 channels =
                                     orderByCustomPositions(
-                                        channels = rows.channels.filter { it.groupId == group.groupId },
+                                        channels = channelsByGroupId[group.groupId].orEmpty(),
                                         positions = positions,
                                     ),
                                 gatewayGroupId = group.groupId,
@@ -462,6 +517,13 @@ class ChannelRepository(
         this is GatewayResult.Problem && code == GatewayProblemCodes.PRECONDITION_FAILED
 
     companion object {
+        /**
+         * Stored in `livetv_meta.favoritesEtag` / `channelOrderEtag` when a backup restore falls
+         * back to Room while the gateway is unreachable, so the next sync pushes the restored
+         * state upstream instead of overwriting it with stale server rows.
+         */
+        internal const val PENDING_RESTORE_ETAG: String = "pending-restore"
+
         private const val ALL_NAME: String = "All"
         private const val FAVORITES_NAME: String = "Favorites"
         private const val NO_SESSION_PREFIX: String = "server:"

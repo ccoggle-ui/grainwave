@@ -23,6 +23,7 @@ import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.pro.Entitlements
+import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.testing.InMemoryPreferencesDataStore
 import app.grainwave.livetv.transfer.ConfigTransferJson
@@ -731,6 +732,86 @@ class BackupRepositoryTest {
             )
         }
 
+    @Test
+    fun `offline gateway restore marks restored favorites and channel order as pending restore`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cacheDao = FakeLiveCacheDao()
+        val store =
+            RoomBackupChannelStateStore(
+                liveCacheDao = cacheDao,
+                localChannelIdDao = FakeLocalChannelIdDao(),
+                localIdAllocator = LocalChannelIdAllocator(FakeLocalChannelIdDao()),
+                gatewayScopeProvider = { "srv-1|acc-1" },
+                gatewayFavoritesWriter = { false },
+                gatewayChannelOrderWriter = { false },
+                ioDispatcher = dispatcher,
+            )
+
+        assertTrue(store.applyGatewayFavorites(listOf("10", "20")))
+        assertTrue(store.applyGatewayChannelOrder(listOf("20", "10")))
+
+        assertEquals(listOf("10", "20"), cacheDao.getFavorites("srv-1|acc-1").map { it.channelId })
+        assertEquals(listOf("20", "10"), cacheDao.getChannelOrder("srv-1|acc-1").map { it.channelId })
+        val meta = cacheDao.getMeta("srv-1|acc-1")
+        assertNotNull(meta)
+        assertEquals(ChannelRepository.PENDING_RESTORE_ETAG, meta?.favoritesEtag)
+        assertEquals(ChannelRepository.PENDING_RESTORE_ETAG, meta?.channelOrderEtag)
+    }
+
+    @Test
+    fun `backup round trips epgOffsetMinutes and stays backward compatible when sourceSettings is absent`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val sourceStore =
+            FakeSourceStore(
+                listOf(
+                    sourceEntity(
+                        sourceId = "m3u-offset",
+                        label = "Offset M3U",
+                        playlistUrl = "https://offset.example.com/list.m3u8",
+                    ).copy(epgOffsetMinutes = 45),
+                ),
+            )
+        val exporter =
+            BackupRepository(
+                entitlements = FakeEntitlements(initialPro = true),
+                serverRegistry = FakeServerRegistry(null),
+                preferences = LiveTvPreferences(InMemoryPreferencesDataStore()),
+                sourceStore = sourceStore,
+                channelStateStore = FakeChannelStateStore(),
+                kdfIterations = TEST_ITERATIONS,
+                computeDispatcher = dispatcher,
+                ioDispatcher = dispatcher,
+                nowEpochMsProvider = { NOW_MS },
+            )
+
+        val created = exporter.createBackup(PASSPHRASE) as BackupResult.Success
+        val receiverSources = FakeSourceStore()
+        val receiver =
+            BackupRepository(
+                entitlements = FakeEntitlements(initialPro = false),
+                serverRegistry = FakeServerRegistry(null),
+                preferences = LiveTvPreferences(InMemoryPreferencesDataStore()),
+                sourceStore = receiverSources,
+                channelStateStore = FakeChannelStateStore(),
+                kdfIterations = TEST_ITERATIONS,
+                computeDispatcher = dispatcher,
+                ioDispatcher = dispatcher,
+                nowEpochMsProvider = { NOW_MS },
+            )
+
+        val outcome = receiver.restore(created.blob, PASSPHRASE) as RestoreOutcome.Success
+        assertEquals(45, outcome.summary.insertedSources.single().epgOffsetMinutes)
+        assertEquals(45, receiverSources.entities.single().epgOffsetMinutes)
+
+        // Legacy v1 JSON without sourceSettings decodes cleanly with null sourceSettings.
+        val legacy =
+            BackupJson.decodeFromString(
+                BackupPayload.serializer(),
+                """{"backupVersion":1,"createdAtEpochMs":1,"m3uSources":[{"label":"Old","playlistUrl":"https://old.example.com/list.m3u8"}]}""",
+            )
+        assertNull(legacy.sourceSettings)
+    }
+
     private fun sourceEntity(
         sourceId: String,
         label: String = "Provider",
@@ -1142,6 +1223,8 @@ class BackupRepositoryTest {
         }
 
         override fun observeHasEnabledLocalSource(): Flow<Boolean> = flowOf(false)
+
+        override fun observeLocalSourceIds(): Flow<List<String>> = flowOf(emptyList())
 
         override suspend fun getSource(sourceId: String): LiveSourceEntity? = null
 

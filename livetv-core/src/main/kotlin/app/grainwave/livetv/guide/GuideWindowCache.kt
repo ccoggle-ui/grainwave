@@ -259,8 +259,13 @@ class GuideWindowLoader(
     private val maxChannelsPerRequest: Int = GUIDE_MAX_CHANNELS_PER_REQUEST,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    /** One mutex per window key, so two callers never fetch the same window twice at once. */
-    private val loadLocks = ConcurrentHashMap<GuideWindowCache.Key, Mutex>()
+    private class RefCountedMutex {
+        val mutex = Mutex()
+        var holders: Int = 0
+    }
+
+    /** One ref-counted mutex per in-flight window key, so two callers never fetch the same window twice at once. */
+    private val loadLocks = ConcurrentHashMap<GuideWindowCache.Key, RefCountedMutex>()
 
     /**
      * Programmes of the window that holds [startUtcMs] for [channelIds], merged and chronological.
@@ -277,7 +282,6 @@ class GuideWindowLoader(
         if (channelIds.isEmpty()) {
             return GuideWindowLoad.Loaded(emptyMap(), stale = false)
         }
-        pruneLocks()
 
         val slices = ArrayList<GuideWindowSlice>()
         var stale = false
@@ -303,69 +307,89 @@ class GuideWindowLoader(
         forceRefresh: Boolean,
     ): ChunkLoad {
         val key = GuideWindowCache.Key.of(startUtcMs, channelIds)
-        val mutex = loadLocks.computeIfAbsent(key) { Mutex() }
-        return mutex.withLock {
-            if (!forceRefresh) {
-                val fresh = cache.get(key)
-                if (fresh != null) return@withLock ChunkLoad.Loaded(fresh, stale = false)
-            }
-            // Still needed for its ETag and for the stale-on-failed-refresh fallback.
-            val cached = cache.peek(key)
-
-            val endUtcMs = guideWindowEndUtcMs(startUtcMs, windowHours)
-            val result =
-                fetcher.fetch(
-                    start = formatGuideInstantUtc(startUtcMs),
-                    end = formatGuideInstantUtc(endUtcMs),
-                    channelIds = channelIds,
-                    // A forced refresh must not be answered from the gateway's copy either.
-                    ifNoneMatch = if (forceRefresh) null else cached?.etag,
-                )
-
-            when (result) {
-                is GatewayResult.Success -> {
-                    val entry =
-                        GuideWindowEntry(
-                            startUtcMs = startUtcMs,
-                            endUtcMs = endUtcMs,
-                            // The gateway keys the programmes object by channel id as a JSON string.
-                            programmesByChannelId =
-                                result.data.programmes
-                                    .mapNotNull { (rawChannelId, programmes) ->
-                                        rawChannelId.toIntOrNull()?.let { channelId -> channelId to programmes }
-                                    }.toMap(),
-                            etag = result.etag,
-                            fetchedAtMs = clock(),
-                        )
-                    cache.put(key, entry)
-                    ChunkLoad.Loaded(entry, stale = result.data.stale)
+        val lock = acquireLock(key)
+        return try {
+            lock.mutex.withLock {
+                if (!forceRefresh) {
+                    val fresh = cache.get(key)
+                    if (fresh != null) return@withLock ChunkLoad.Loaded(fresh, stale = false)
                 }
+                // Still needed for its ETag and for the stale-on-failed-refresh fallback.
+                val cached = cache.peek(key)
 
-                is GatewayResult.NotModified -> {
-                    // A 304 only proves the window is unchanged, which extends its TTL.
-                    val refreshed = cache.touch(key)
-                    if (refreshed != null) {
-                        ChunkLoad.Loaded(refreshed, stale = false)
-                    } else {
-                        ChunkLoad.Failed(status = HTTP_NOT_MODIFIED, code = CODE_NOT_MODIFIED)
+                val endUtcMs = guideWindowEndUtcMs(startUtcMs, windowHours)
+                val result =
+                    fetcher.fetch(
+                        start = formatGuideInstantUtc(startUtcMs),
+                        end = formatGuideInstantUtc(endUtcMs),
+                        channelIds = channelIds,
+                        // A forced refresh must not be answered from the gateway's copy either.
+                        ifNoneMatch = if (forceRefresh) null else cached?.etag,
+                    )
+
+                when (result) {
+                    is GatewayResult.Success -> {
+                        val entry =
+                            GuideWindowEntry(
+                                startUtcMs = startUtcMs,
+                                endUtcMs = endUtcMs,
+                                // The gateway keys the programmes object by channel id as a JSON string.
+                                programmesByChannelId =
+                                    result.data.programmes
+                                        .mapNotNull { (rawChannelId, programmes) ->
+                                            rawChannelId.toIntOrNull()?.let { channelId -> channelId to programmes }
+                                        }.toMap(),
+                                etag = result.etag,
+                                fetchedAtMs = clock(),
+                            )
+                        cache.put(key, entry)
+                        ChunkLoad.Loaded(entry, stale = result.data.stale)
                     }
+
+                    is GatewayResult.NotModified -> {
+                        // A 304 only proves the window is unchanged, which extends its TTL.
+                        val refreshed = cache.touch(key)
+                        if (refreshed != null) {
+                            ChunkLoad.Loaded(refreshed, stale = false)
+                        } else {
+                            ChunkLoad.Failed(status = HTTP_NOT_MODIFIED, code = CODE_NOT_MODIFIED)
+                        }
+                    }
+
+                    is GatewayResult.Problem ->
+                        cached?.let { ChunkLoad.Loaded(it, stale = true) }
+                            ?: ChunkLoad.Failed(result.status, result.code)
+
+                    is GatewayResult.NetworkError ->
+                        cached?.let { ChunkLoad.Loaded(it, stale = true) }
+                            ?: ChunkLoad.Failed(status = 0, code = CODE_NETWORK_ERROR)
                 }
+            }
+        } finally {
+            releaseLock(key, lock)
+        }
+    }
 
-                is GatewayResult.Problem ->
-                    cached?.let { ChunkLoad.Loaded(it, stale = true) }
-                        ?: ChunkLoad.Failed(result.status, result.code)
+    private fun acquireLock(key: GuideWindowCache.Key): RefCountedMutex =
+        loadLocks.compute(key) { _, existing ->
+            (existing ?: RefCountedMutex()).also { it.holders++ }
+        }!!
 
-                is GatewayResult.NetworkError ->
-                    cached?.let { ChunkLoad.Loaded(it, stale = true) }
-                        ?: ChunkLoad.Failed(status = 0, code = CODE_NETWORK_ERROR)
+    private fun releaseLock(
+        key: GuideWindowCache.Key,
+        lock: RefCountedMutex,
+    ) {
+        loadLocks.computeIfPresent(key) { _, current ->
+            if (current === lock) {
+                current.holders--
+                if (current.holders <= 0) null else current
+            } else {
+                current
             }
         }
     }
 
-    /** Keeps the per-key mutex map bounded: only in-flight and adjacent windows need one. */
-    private fun pruneLocks() {
-        if (loadLocks.size > MAX_LOAD_LOCKS) loadLocks.clear()
-    }
+    internal fun activeLockCount(): Int = loadLocks.size
 
     private sealed interface ChunkLoad {
         data class Loaded(
@@ -382,7 +406,6 @@ class GuideWindowLoader(
     }
 
     private companion object {
-        const val MAX_LOAD_LOCKS: Int = 32
         const val HTTP_NOT_MODIFIED: Int = 304
         const val CODE_NOT_MODIFIED: String = "guide_not_modified"
         const val CODE_NETWORK_ERROR: String = "network_error"

@@ -83,6 +83,10 @@ interface LocalChannelIdDao {
     @Query("SELECT * FROM livetv_local_ids WHERE sourceId = :sourceId AND externalId = :externalId")
     suspend fun find(sourceId: String, externalId: String): LiveLocalIdEntity?
 
+    /**
+     * Callers must chunk [externalIds] to <= 900 entries (SQLite < 3.32 limits total bind
+     * variables per statement to 999 on Android <= 10).
+     */
     @Query("SELECT * FROM livetv_local_ids WHERE sourceId = :sourceId AND externalId IN (:externalIds)")
     suspend fun findByExternalIds(sourceId: String, externalIds: List<String>): List<LiveLocalIdEntity>
 
@@ -93,8 +97,8 @@ interface LocalChannelIdDao {
 
     /**
      * The id rows whose `localId` is in [localIds], in no particular order, never the
-     * `'__counter'` sentinel row. One batched scan replaces one full scan per requested
-     * channel (the table has no index on `localId`).
+     * `'__counter'` sentinel row. Backed by the index on `localId` (schema v9).
+     * Callers must chunk [localIds] to <= 900 entries for SQLite < 3.32 compatibility.
      */
     @Query("SELECT * FROM livetv_local_ids WHERE localId IN (:localIds) AND sourceId != '__counter'")
     suspend fun findByLocalIds(localIds: List<Int>): List<LiveLocalIdEntity>

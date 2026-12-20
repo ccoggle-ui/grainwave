@@ -39,7 +39,7 @@ object RedactingUrlFormatter {
 
     /**
      * Returns [url] safe to log: userinfo (`user:pass@`) removed, sensitive query values masked,
-     * and the two segments after `/live/` masked (only when at least two segments are present).
+     * and the first one or two non-empty segments after `/live/` masked.
      */
     fun formatUrl(
         url: String,
@@ -151,9 +151,7 @@ object RedactingUrlFormatter {
         }
         fun nonEmpty(index: Int): Boolean = index < ranges.size && ranges[index].second > ranges[index].first
 
-        val bothPresent = nonEmpty(0) && nonEmpty(1)
-        val redactFirstTwo = bothPresent
-        if (!redactFirstTwo || (!nonEmpty(0) && !nonEmpty(1))) {
+        if (!nonEmpty(0)) {
             return url
         }
         val builder = StringBuilder(url.length)

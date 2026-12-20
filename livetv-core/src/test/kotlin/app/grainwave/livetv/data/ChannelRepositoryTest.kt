@@ -297,6 +297,59 @@ class ChannelRepositoryTest {
         assertEquals("the favorites mirror is untouched after a failed PUT", listOf("3", "1"), dao.getFavorites(SCOPE).map { it.channelId })
     }
 
+    @Test
+    fun `pending offline restore favorites and order push upstream on next sync instead of reverting`() = runTest {
+        var pushedFavorites: String? = null
+        var pushedOrder: String? = null
+        val repository = repository { request ->
+            when {
+                request.method == HttpMethod.Put && request.url.encodedPath.endsWith("/me/favorites") -> {
+                    pushedFavorites = request.headers[HttpHeaders.IfMatch]
+                    jsonOk("""{"etag":"f-restored","channelIds":["2","1"]}""")
+                }
+                request.method == HttpMethod.Put && request.url.encodedPath.endsWith("/me/channel-order") -> {
+                    pushedOrder = request.headers[HttpHeaders.IfMatch]
+                    jsonOk("""{"etag":"o-restored","channelIds":["1","3","2"]}""")
+                }
+                else -> catalog(request)
+            }
+        }
+        dao.upsertMeta(
+            LiveCacheMeta(
+                scope = SCOPE,
+                token = "v1",
+                fetchedAtMs = 1_000L,
+                stale = false,
+                favoritesEtag = ChannelRepository.PENDING_RESTORE_ETAG,
+                channelOrderEtag = ChannelRepository.PENDING_RESTORE_ETAG,
+            ),
+        )
+        dao.replaceFavorites(
+            SCOPE,
+            listOf(
+                LiveFavoriteEntity(SCOPE, "2", 0),
+                LiveFavoriteEntity(SCOPE, "1", 1),
+            ),
+        )
+        dao.replaceChannelOrder(
+            SCOPE,
+            listOf(
+                LiveChannelOrderEntity(SCOPE, "1", 0),
+                LiveChannelOrderEntity(SCOPE, "3", 1),
+                LiveChannelOrderEntity(SCOPE, "2", 2),
+            ),
+        )
+
+        repository.refresh()
+
+        assertEquals(listOf("2", "1"), dao.getFavorites(SCOPE).map { it.channelId })
+        assertEquals(listOf("1", "3", "2"), dao.getChannelOrder(SCOPE).map { it.channelId })
+        assertEquals("f-restored", dao.getMeta(SCOPE)?.favoritesEtag)
+        assertEquals("o-restored", dao.getMeta(SCOPE)?.channelOrderEtag)
+        assertEquals("pending restore pushes unconditionally", null, pushedFavorites)
+        assertEquals("pending restore pushes unconditionally", null, pushedOrder)
+    }
+
     /**
      * The state a test may read mirrored values from: channels to draw, no refresh in flight, and
      * rows a refresh of this session produced.
@@ -469,6 +522,8 @@ private class FakeLiveCacheDao : LiveCacheDao {
     override suspend fun getChannelOrder(scope: String): List<LiveChannelOrderEntity> = orderFlow.value.filter { it.scope == scope }.sortedBy { it.position }
 
     override fun observeHasEnabledLocalSource(): Flow<Boolean> = flowOf(false)
+
+    override fun observeLocalSourceIds(): Flow<List<String>> = flowOf(emptyList())
 
     override suspend fun getSource(sourceId: String): LiveSourceEntity? = null
 

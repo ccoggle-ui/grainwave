@@ -195,6 +195,104 @@ class LocalChannelRepositoryTest {
     }
 
     @Test
+    fun `firstPageWarmUp retries after a transient failure`() = runTest {
+        val dao = FakeLiveCacheDao()
+        dao.seedChannel(scopeA, id = "-2", sortIndex = 0, number = 1.0, name = "One")
+        dao.failNextFirstChannels = true
+        val repository =
+            LocalChannelRepository(
+                sourceId = SOURCE_A,
+                dao = dao,
+                ioDispatcher = StandardTestDispatcher(testScheduler),
+            )
+        advanceUntilIdle()
+
+        assertEquals("the eager warm-up runs once at construction", 1, dao.firstChannelsCalls)
+
+        val recovered = repository.state.first { it.readyForFirstPaint }
+        assertEquals("the failed warm-up is cleared so the collector retries", 2, dao.firstChannelsCalls)
+        assertEquals(listOf("-2"), recovered.channels.map { it.channelId })
+    }
+
+    @Test
+    fun `loadFavoriteChannels chunks queries to stay under SQLite bind limit`() = runTest {
+        val dao = FakeLiveCacheDao()
+        for (index in 0 until 1_950) {
+            val id = "-${index + 2}"
+            dao.seedChannel(scopeA, id = id, sortIndex = index, number = (index + 1).toDouble(), name = "Ch $index")
+            dao.seedFavorite(scopeA, channelId = id, position = index)
+        }
+        val repository = LocalChannelRepository(sourceId = SOURCE_A, dao = dao)
+
+        val state = repository.state.first { it.readyForFirstPaint }
+
+        assertEquals(1_950, state.favoriteIds.size)
+        assertTrue(
+            "expected chunked getChannelsByIds calls <= 900, got ${dao.getChannelsByIdsBatchSizes}",
+            dao.getChannelsByIdsBatchSizes.isNotEmpty() && dao.getChannelsByIdsBatchSizes.all { it <= 900 },
+        )
+        assertEquals(listOf(900, 900, 150), dao.getChannelsByIdsBatchSizes)
+    }
+
+    @Test
+    fun `a failed refresh backs off automatic cold-start refreshes across instances`() = runTest {
+        val ioDispatcher = StandardTestDispatcher(testScheduler)
+        val dao = FakeLiveCacheDao()
+        dao.seedSource(source(id = "src-a", playlistUrl = PLAYLIST_URL, lastRefreshMs = null))
+        var fetchCalls = 0
+        val failingFactory: (app.grainwave.livetv.source.SourceConfig) -> SourceFetcher = { _ ->
+            object : SourceFetcher {
+                override suspend fun open(url: String, headers: Map<String, String>): FetchResponse {
+                    fetchCalls++
+                    throw IOException("offline")
+                }
+            }
+        }
+
+        // First cold start attempts refresh and fails -> records 5-minute backoff.
+        LocalChannelRepository(
+            sourceId = SOURCE_A,
+            dao = dao,
+            importer = SourceImporter(ioDispatcher = ioDispatcher),
+            writer = RecordingWriter(),
+            fetcherFactory = failingFactory,
+            scope = backgroundScope,
+            ioDispatcher = ioDispatcher,
+            clockMs = { NOW_MS },
+        )
+        runCurrent()
+        assertEquals(1, fetchCalls)
+
+        // Second cold start 1 minute later must skip auto-refresh due to persisted backoff.
+        LocalChannelRepository(
+            sourceId = SOURCE_A,
+            dao = dao,
+            importer = SourceImporter(ioDispatcher = ioDispatcher),
+            writer = RecordingWriter(),
+            fetcherFactory = failingFactory,
+            scope = backgroundScope,
+            ioDispatcher = ioDispatcher,
+            clockMs = { NOW_MS + 60_000L },
+        )
+        runCurrent()
+        assertEquals(1, fetchCalls)
+
+        // Third cold start after the 5-minute backoff expires retries once.
+        LocalChannelRepository(
+            sourceId = SOURCE_A,
+            dao = dao,
+            importer = SourceImporter(ioDispatcher = ioDispatcher),
+            writer = RecordingWriter(),
+            fetcherFactory = failingFactory,
+            scope = backgroundScope,
+            ioDispatcher = ioDispatcher,
+            clockMs = { NOW_MS + LocalChannelRepository.INITIAL_BACKOFF_MS + 1_000L },
+        )
+        runCurrent()
+        assertEquals(2, fetchCalls)
+    }
+
+    @Test
     fun `the loaded preferences snapshot exposes the active source only after a collection`() = runTest {
         val preferences = LiveTvPreferences(InMemoryPreferencesDataStore())
         assertNull(preferences.currentActiveSourceIdIfLoaded)
@@ -537,6 +635,10 @@ class LocalChannelRepositoryTest {
         var firstChannelsCalls: Int = 0
             private set
 
+        var failNextFirstChannels: Boolean = false
+
+        val getChannelsByIdsBatchSizes = mutableListOf<Int>()
+
         fun seedGroup(scope: String, groupId: Int, sortIndex: Int, name: String) {
             groups.value += LiveGroupEntity(scope = scope, groupId = groupId, sortIndex = sortIndex, name = name)
         }
@@ -597,6 +699,9 @@ class LocalChannelRepositoryTest {
         override fun observeHasEnabledLocalSource(): Flow<Boolean> =
             sources.map { rows -> rows.any { it.enabled && it.kind != "GATEWAY" } }
 
+        override fun observeLocalSourceIds(): Flow<List<String>> =
+            sources.map { rows -> rows.filter { it.kind != "GATEWAY" }.map { it.sourceId } }
+
         override suspend fun getSource(sourceId: String): LiveSourceEntity? =
             sources.value.firstOrNull { it.sourceId == sourceId }
 
@@ -605,6 +710,10 @@ class LocalChannelRepositoryTest {
 
         override suspend fun getNumberedFirstChannels(scope: String, limit: Int): List<LiveChannelEntity> {
             firstChannelsCalls += 1
+            if (failNextFirstChannels) {
+                failNextFirstChannels = false
+                throw IOException("transient sqlite error")
+            }
             val numbered =
                 channels.value.filter { it.scope == scope && it.number != null }
                     .sortedWith(LocalChannelRepository.LOCAL_ORDER)
@@ -620,6 +729,7 @@ class LocalChannelRepositoryTest {
         }
 
         override suspend fun getChannelsByIds(scope: String, channelIds: List<String>): List<LiveChannelEntity> {
+            getChannelsByIdsBatchSizes.add(channelIds.size)
             val wanted = channelIds.toSet()
             return channels.value.filter { it.scope == scope && it.channelId in wanted }
         }

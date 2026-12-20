@@ -134,6 +134,37 @@ class MultiViewPlayerPoolTest {
         }
 
     @Test
+    fun `leaving detaches decoder listener and pool release leaves survivor alive`() =
+        withPool(maxTiles = 2) { pool ->
+            pool.tune(0, CHANNEL_ONE)
+            pool.tune(1, CHANNEL_TWO)
+            engines.forEach { it.playing() }
+            pool.focus(1)
+
+            val survivor = pool.leave()
+            engines[1].failDecoder()
+            pool.release()
+
+            assertFalse(engines[1].released)
+            assertEquals(LiveState.Playing(CHANNEL_TWO), survivor?.state?.value)
+        }
+
+    @Test
+    fun `focusing a retired tile keeps audio on the live focused tile`() =
+        withPool(maxTiles = 2) { pool ->
+            pool.tune(0, CHANNEL_ONE)
+            pool.tune(1, CHANNEL_TWO)
+            engines.forEach { it.playing() }
+            pool.remove(1)
+
+            pool.focus(1)
+
+            assertEquals(0, pool.focusedIndex.value)
+            assertEquals(LiveTrackProfile.FULLSCREEN, engines[0].profile)
+            assertTrue(engines[0].profile.audioEnabled)
+        }
+
+    @Test
     fun `a tile that ran out of decoders is rebuilt by the next tune`() =
         withPool(maxTiles = 3) { pool ->
             tuneAll(pool)

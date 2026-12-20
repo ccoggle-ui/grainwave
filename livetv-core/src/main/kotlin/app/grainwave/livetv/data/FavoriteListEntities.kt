@@ -3,6 +3,7 @@ package app.grainwave.livetv.data
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /** Discriminator stored as [FavoriteListKind.name] in [LiveFavListEntity.kind]. */
@@ -44,6 +45,9 @@ data class LiveFavListEntity(
 @Entity(
     tableName = "livetv_fav_list_items",
     primaryKeys = ["listId", "sourceId", "channelKey"],
+    indices = [
+        Index(value = ["listId"]),
+    ],
     foreignKeys = [
         ForeignKey(
             entity = LiveFavListEntity::class,

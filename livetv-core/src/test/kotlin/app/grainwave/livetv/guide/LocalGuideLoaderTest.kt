@@ -460,6 +460,139 @@ class LocalGuideLoaderTest {
         assertEquals(0, store.clearCalls)
     }
 
+    @Test
+    fun `mixed request with local stamp change avoids gateway 304 and preserves gateway rows`() = runTest {
+        val localIds = FakeLocalChannelIdDao().apply { add("src-a", "ch1", -2) }
+        val programmes =
+            FakeProgrammeDao().apply {
+                this.programmes += programme("src-a", "ch1", START_MS, START_MS + HOUR_MS, title = "Local Before")
+            }
+        val gateway =
+            RecordingGatewayFetcher { channelIds ->
+                GatewayResult.Success(
+                    GuideResponse(
+                        programmes =
+                            channelIds.associate {
+                                it.toString() to listOf(gatewayProgramme(it))
+                            },
+                    ),
+                    etag = "gw-v1",
+                )
+            }
+        val preferences = LiveTvPreferences(InMemoryPreferencesDataStore())
+        preferences.setActiveSourceId("src-a")
+        val cache = GuideWindowCache()
+        val composite =
+            newComposite(
+                gateway = gateway,
+                loader = LocalGuideLoader(localIds, programmes),
+                cache = cache,
+                tracker = LastChannelTracker(FakeLastChannelStore()),
+                preferences = preferences,
+            )
+        runCurrent()
+        val startIso = formatGuideInstantUtc(START_MS)
+        val endIso = formatGuideInstantUtc(END_MS)
+
+        // First fetch records the stamp.
+        composite.fetch(startIso, endIso, listOf(-2, 5), null)
+        // Change local programmes so stamp changes.
+        programmes.programmes.clear()
+        programmes.programmes += programme("src-a", "ch1", START_MS, START_MS + HOUR_MS, title = "Local After")
+        programmes.programmes += programme("src-a", "ch1", START_MS + HOUR_MS, START_MS + 2 * HOUR_MS, title = "Local Extra")
+
+        val merged = composite.fetch(startIso, endIso, listOf(-2, 5), "gw-v1").successData()
+
+        assertNull("stamp change clears ifNoneMatch so gateway sends fresh rows", gateway.requests.last().ifNoneMatch)
+        assertEquals(setOf("-2", "5"), merged.programmes.keys)
+        assertEquals(listOf("Local After", "Local Extra"), merged.programmes.getValue("-2").map { it.title })
+        assertEquals(listOf("Gateway 5"), merged.programmes.getValue("5").map { it.title })
+    }
+
+    @Test
+    fun `mixed request falling back after gateway 304 and local stamp change preserves cached gateway rows`() = runTest {
+        val localIds = FakeLocalChannelIdDao().apply { add("src-a", "ch1", -2) }
+        val programmes =
+            FakeProgrammeDao().apply {
+                this.programmes += programme("src-a", "ch1", START_MS, START_MS + HOUR_MS, title = "Local Before")
+            }
+        var returnNotModified = false
+        val gateway =
+            RecordingGatewayFetcher { channelIds ->
+                if (returnNotModified) {
+                    GatewayResult.NotModified
+                } else {
+                    GatewayResult.Success(
+                        GuideResponse(
+                            programmes =
+                                channelIds.associate {
+                                    it.toString() to listOf(gatewayProgramme(it))
+                                },
+                        ),
+                        etag = "gw-v1",
+                    )
+                }
+            }
+        val preferences = LiveTvPreferences(InMemoryPreferencesDataStore())
+        preferences.setActiveSourceId("src-a")
+        val cache = GuideWindowCache()
+        val composite =
+            newComposite(
+                gateway = gateway,
+                loader = LocalGuideLoader(localIds, programmes),
+                cache = cache,
+                tracker = LastChannelTracker(FakeLastChannelStore()),
+                preferences = preferences,
+            )
+        runCurrent()
+        val startIso = formatGuideInstantUtc(START_MS)
+        val endIso = formatGuideInstantUtc(END_MS)
+
+        // Seed cache via GuideWindowLoader so the previous gateway entry exists in cache.
+        val loader = GuideWindowLoader(cache = cache, fetcher = composite)
+        loader.window(START_MS, listOf(-2, 5))
+
+        // Change local programmes and force gateway to answer 304 even with null ifNoneMatch.
+        programmes.programmes.clear()
+        programmes.programmes += programme("src-a", "ch1", START_MS, START_MS + HOUR_MS, title = "Local After")
+        programmes.programmes += programme("src-a", "ch1", START_MS + HOUR_MS, START_MS + 2 * HOUR_MS, title = "Local Extra")
+        returnNotModified = true
+
+        val merged = composite.fetch(startIso, endIso, listOf(-2, 5), "gw-v1") as GatewayResult.Success<GuideResponse>
+
+        assertEquals(setOf("-2", "5"), merged.data.programmes.keys)
+        assertEquals(listOf("Local After", "Local Extra"), merged.data.programmes.getValue("-2").map { it.title })
+        assertEquals(listOf("Gateway 5"), merged.data.programmes.getValue("5").map { it.title })
+        assertEquals("gw-v1", merged.etag)
+    }
+
+    @Test
+    fun `stamp maps in LocalGuideLoader and CompositeGuideWindowFetcher stay bounded`() = runTest {
+        val localIds = FakeLocalChannelIdDao().apply { add("src-a", "ch1", -2) }
+        val programmes = FakeProgrammeDao()
+        val loader = LocalGuideLoader(localIds, programmes)
+        val preferences = LiveTvPreferences(InMemoryPreferencesDataStore())
+        preferences.setActiveSourceId("src-a")
+        val composite =
+            newComposite(
+                gateway = RecordingGatewayFetcher(),
+                loader = loader,
+                cache = GuideWindowCache(),
+                tracker = LastChannelTracker(FakeLastChannelStore()),
+                preferences = preferences,
+            )
+        runCurrent()
+
+        repeat(LocalGuideLoader.MAX_STAMPS + 20) { index ->
+            val startIso = formatGuideInstantUtc(START_MS + index * HOUR_MS)
+            val endIso = formatGuideInstantUtc(START_MS + (index + 1) * HOUR_MS)
+            composite.fetch(startIso, endIso, listOf(-2), null)
+        }
+
+        assertEquals(LocalGuideLoader.MAX_STAMPS, loader.stampCacheSize())
+        assertEquals(CompositeGuideWindowFetcher.MAX_STAMPS, composite.stampCacheSize())
+    }
+
     private fun TestScope.newComposite(
         gateway: GuideWindowFetcher,
         loader: LocalGuideLoader,

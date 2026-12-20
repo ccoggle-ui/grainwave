@@ -17,6 +17,7 @@ import app.grainwave.livetv.api.VenueDto
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -189,6 +190,9 @@ class GameDetailViewModel(
     /** One-shot events: tunes, channel fallbacks and follow outcomes. */
     val events: SharedFlow<GameDetailEvent> = _events.asSharedFlow()
 
+    private val vmJob = SupervisorJob(scope.coroutineContext[Job])
+    private val vmScope = CoroutineScope(scope.coroutineContext + vmJob)
+
     @Volatile
     private var screenVisible: Boolean = false
 
@@ -198,12 +202,12 @@ class GameDetailViewModel(
     private var tuned: List<SportsTuneTarget> = emptyList()
 
     init {
-        scope.launch {
+        vmScope.launch {
             preferences.hideSportsScores.collect { hide ->
                 _state.update { it.copy(hideScores = hide) }
             }
         }
-        scope.launch {
+        vmScope.launch {
             repository.followedTeams.collect { teams ->
                 _state.update { it.copy(followedTeams = teams) }
             }
@@ -220,11 +224,11 @@ class GameDetailViewModel(
                 injuries = InjuriesSectionState.Loading,
             )
         }
-        scope.launch {
+        vmScope.launch {
             val (odds, injuries) = mapEnrichmentResult(repository.gameEnrichment(gameId))
             _state.update { it.copy(odds = odds, injuries = injuries) }
         }
-        scope.launch {
+        vmScope.launch {
             when (val result = repository.gameDetail(gameId)) {
                 is GatewayResult.Success -> {
                     tuned = playback.tuneOrder(result.data.channels)
@@ -255,7 +259,15 @@ class GameDetailViewModel(
         if (screenVisible == visible) return
         screenVisible = visible
         pollJob?.cancel()
-        pollJob = if (visible) scope.launch { pollLive() } else null
+        pollJob = if (visible) vmScope.launch { pollLive() } else null
+    }
+
+    /** Cancels this screen's collectors, in-flight loads, and live-score poll. Safe to call twice. */
+    fun close() {
+        screenVisible = false
+        pollJob?.cancel()
+        pollJob = null
+        vmJob.cancel()
     }
 
     /** Unmasks this game's scores for the rest of the visit, without changing the preference. */
@@ -305,7 +317,7 @@ class GameDetailViewModel(
     fun toggleFollow(team: ScheduleTeamDto?) {
         val game = _state.value.game ?: return
         val teamKey = followKeyFor(team) ?: return
-        scope.launch {
+        vmScope.launch {
             when (val outcome = repository.toggleFollow(league = game.league, teamKey = teamKey)) {
                 is FollowToggleOutcome.Updated ->
                     _events.tryEmit(

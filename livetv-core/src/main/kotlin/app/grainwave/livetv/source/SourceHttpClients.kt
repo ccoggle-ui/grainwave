@@ -3,6 +3,7 @@
 package app.grainwave.livetv.source
 
 import java.io.ByteArrayInputStream
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
@@ -15,7 +16,9 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Interceptor
@@ -144,6 +147,10 @@ class CapturingLeafTrustManager(
     override fun getAcceptedIssuers(): Array<X509Certificate> = delegate.acceptedIssuers
 }
 
+/** True when [url] uses the SAF `content://` scheme (case-insensitive, trimmed). */
+internal fun isContentUri(url: String): Boolean =
+    url.trim().startsWith("content://", ignoreCase = true)
+
 /** Canonical header name for a whitelisted source header, or null to drop it. */
 internal fun canonicalSourceHeader(name: String): String? =
     when (name.trim().lowercase(Locale.ROOT)) {
@@ -244,7 +251,40 @@ class RedirectPolicyInterceptor : Interceptor {
  */
 object SourceHttpClients {
 
+    internal const val FETCH_CALL_TIMEOUT_SECONDS: Long = 120L
+
+    /**
+     * Shared base client so every per-source client (and derived playback/fetch
+     * client) shares one ConnectionPool and Dispatcher. Deliberately omits
+     * `callTimeout` because [clientFor] is also inherited by Media3 live
+     * playback streams; [OkHttpSourceFetcher] applies [FETCH_CALL_TIMEOUT_SECONDS]
+     * to playlist/EPG/preflight fetches.
+     */
+    private val baseClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .writeTimeout(10, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .addInterceptor(RedirectPolicyInterceptor())
+            .build()
+    }
+
     private val cache = ConcurrentHashMap<String, OkHttpClient>()
+
+    @Volatile
+    private var contentOpener: (suspend (String) -> InputStream?)? = null
+
+    /**
+     * Installs the process-wide opener used by [OkHttpSourceFetcher] for
+     * `content://` SAF URIs. Passing `null` clears it.
+     */
+    fun installContentStreamOpener(opener: (suspend (String) -> InputStream?)?) {
+        contentOpener = opener
+    }
+
+    internal fun contentStreamOpener(): (suspend (String) -> InputStream?)? = contentOpener
 
     @Suppress("UNUSED_PARAMETER")
     fun clientFor(
@@ -273,13 +313,7 @@ object SourceHttpClients {
             }
         val sslContext = SSLContext.getInstance("TLS")
         sslContext.init(null, arrayOf<X509TrustManager>(trustManager), SecureRandom())
-        return OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
-            .writeTimeout(10, TimeUnit.SECONDS)
-            .followRedirects(false)
-            .followSslRedirects(false)
-            .addInterceptor(RedirectPolicyInterceptor())
+        return baseClient.newBuilder()
             .sslSocketFactory(sslContext.socketFactory, trustManager)
             .build()
     }
@@ -299,8 +333,14 @@ object SourceHttpClients {
 class OkHttpSourceFetcher(
     private val config: SourceConfig,
     credentials: Map<String, String> = emptyMap(),
-    private val client: OkHttpClient = SourceHttpClients.clientFor(config, credentials),
+    client: OkHttpClient = SourceHttpClients.clientFor(config, credentials),
+    private val contentOpener: (suspend (String) -> InputStream?)? = null,
 ) : SourceFetcher {
+
+    private val client: OkHttpClient =
+        client.newBuilder()
+            .callTimeout(SourceHttpClients.FETCH_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
 
     private val credentialHeaders: Map<String, String> = whitelistSourceHeaders(credentials)
 
@@ -308,6 +348,17 @@ class OkHttpSourceFetcher(
         url: String,
         headers: Map<String, String>,
     ): FetchResponse {
+        val trimmedUrl = url.trim()
+        if (isContentUri(trimmedUrl)) {
+            val opener =
+                contentOpener ?: SourceHttpClients.contentStreamOpener()
+                    ?: throw IOException("Local file access is unavailable")
+            val stream =
+                withContext(Dispatchers.IO) {
+                    opener(trimmedUrl)
+                } ?: throw FileNotFoundException("Local file could not be opened")
+            return FetchResponse(200, stream, trimmedUrl)
+        }
         val effective = LinkedHashMap<String, String>()
         effective.putAll(credentialHeaders)
         effective.putAll(whitelistSourceHeaders(config.headers))

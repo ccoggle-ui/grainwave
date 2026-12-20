@@ -181,6 +181,9 @@ class MultiViewPlayerPool(
      */
     fun focus(index: Int) {
         require(index in tiles.indices) { "no tile $index; this pool has ${tiles.size}" }
+        val target = tiles[index]
+        // Don't move audio focus onto a retired or empty slot, which would mute every live tile.
+        if (target.retired || target.controller == null) return
         _focusedIndex.value = index
         tiles.forEach { tile ->
             // A retired tile has no player to configure; tune() applies the profile when
@@ -211,8 +214,8 @@ class MultiViewPlayerPool(
         _focusedIndex.value = focusedIndex
         val controller = survivor.controller
         if (controller == null) return null
-        survivor.handOff()
         survivor.engine?.setTrackProfile(LiveTrackProfile.FULLSCREEN)
+        survivor.handOff()
         return controller
     }
 
@@ -231,7 +234,7 @@ class MultiViewPlayerPool(
      */
     private fun onDecoderFailure(index: Int) {
         val tile = tiles[index]
-        if (tile.retired) return
+        if (closed || tile.retired) return
         val failedChannelId = when (val current = tile.state.value) {
             is MultiViewTileState.Tuning -> current.channel.id
             is MultiViewTileState.Playing -> current.channel.id
@@ -329,17 +332,22 @@ class MultiViewPlayerPool(
         fun detachPlayer(): LivePlayerController? {
             mirror?.cancel()
             mirror = null
+            engine?.setDecoderFailureListener(null)
             val detached = controller
             controller = null
             engine = null
             return detached
         }
 
-        /** Stops mirroring: the caller owns the controller from here. */
+        /** Stops mirroring and detaches pool callbacks: the caller owns the controller from here. */
         fun handOff() {
             cancelPendingGate()
             mirror?.cancel()
             mirror = null
+            engine?.setDecoderFailureListener(null)
+            retired = true
+            controller = null
+            engine = null
         }
     }
 }

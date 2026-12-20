@@ -30,6 +30,7 @@ import app.grainwave.livetv.source.SourceRefreshRunner
 import app.grainwave.livetv.source.SourceRefreshScheduler
 import app.grainwave.livetv.source.SourceStartupReconciler
 import app.grainwave.livetv.source.SourceWriter
+import app.grainwave.livetv.source.installContentResolverOpener
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -107,6 +108,9 @@ val sourceModule: Module = module {
                 refreshCoordinator = get(),
             )
         SourceRefreshDeps.install(runner)
+        // Install the content:// opener at graph setup so manual and foreground
+        // refreshes can read local-file playlists before the periodic worker runs.
+        installContentResolverOpener(androidContext().contentResolver)
         runner
     }
 

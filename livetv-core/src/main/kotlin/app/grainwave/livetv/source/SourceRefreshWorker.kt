@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.source
 
+import android.content.ContentResolver
 import android.content.Context
 import android.database.Cursor
+import android.net.Uri
 import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.data.PRUNE_AGE_MS
 import app.grainwave.livetv.data.ProgrammeDao
@@ -296,6 +298,9 @@ class SourceRefreshWorker(
 ) : CoroutineWorker(context, workerParams) {
     override suspend fun doWork(): Result {
         val deps = SourceRefreshDeps.snapshot() ?: return Result.success()
+        if (SourceHttpClients.contentStreamOpener() == null) {
+            installContentResolverOpener(applicationContext.contentResolver)
+        }
         return try {
             deps.runner.refreshEnabledSources()
             Result.success()
@@ -304,6 +309,17 @@ class SourceRefreshWorker(
         } catch (failure: Throwable) {
             Result.retry()
         }
+    }
+}
+
+/**
+ * Installs a [ContentResolver]-backed opener on [SourceHttpClients] so
+ * `content://` SAF playlists and EPG files can be refreshed without holding a
+ * strong reference to an Activity.
+ */
+fun installContentResolverOpener(contentResolver: ContentResolver) {
+    SourceHttpClients.installContentStreamOpener { uriString ->
+        contentResolver.openInputStream(Uri.parse(uriString))
     }
 }
 

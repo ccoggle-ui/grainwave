@@ -35,7 +35,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * `isLive`, `isNew`, `isPremiere`, and `isRepeat` (`INTEGER NOT NULL DEFAULT 0`) to both
  * `livetv_programmes` and `livetv_programmes_staging`. Version 8 adds `livetv_fav_lists` and
  * `livetv_fav_list_items` (with `ON DELETE CASCADE` on `listId`) for device-local extra favorites
- * lists and custom channel groups.
+ * lists and custom channel groups. Version 9 adds indices on `livetv_local_ids(localId)` and
+ * `livetv_fav_list_items(listId)`.
  */
 @Database(
     entities = [
@@ -52,7 +53,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LiveFavListEntity::class,
         LiveFavListItemEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class LiveTvDatabase : RoomDatabase() {
@@ -305,12 +306,30 @@ abstract class LiveTvDatabase : RoomDatabase() {
                 }
             }
 
+        /**
+         * v8→v9: adds indices on `livetv_local_ids(localId)` (for batched reverse lookups) and
+         * `livetv_fav_list_items(listId)` (foreign-key index matching `ON DELETE CASCADE`).
+         */
+        val MIGRATION_8_9 =
+            object : Migration(8, 9) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_livetv_local_ids_localId` " +
+                            "ON `livetv_local_ids` (`localId`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_livetv_fav_list_items_listId` " +
+                            "ON `livetv_fav_list_items` (`listId`)",
+                    )
+                }
+            }
+
         /** Builds the on-device database; the caller owns the instance and closes it. */
         fun build(context: Context): LiveTvDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 LiveTvDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build()
     }
 }

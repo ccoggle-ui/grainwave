@@ -144,9 +144,9 @@ class RedactingUrlFormatterTest {
     }
 
     @Test
-    fun `a lone live segment is left unmasked`() {
+    fun `a lone live segment is masked`() {
         assertEquals(
-            "http://h/live/alice",
+            "http://h/live/***",
             RedactingUrlFormatter.formatUrl("http://h/live/alice", SourceKind.M3U),
         )
     }
@@ -158,7 +158,7 @@ class RedactingUrlFormatterTest {
             RedactingUrlFormatter.formatUrl("http://h/live//123.ts"),
         )
         assertEquals(
-            "http://h/live/alice/",
+            "http://h/live/***/",
             RedactingUrlFormatter.formatUrl("http://h/live/alice/"),
         )
     }
@@ -196,7 +196,6 @@ class RedactingUrlFormatterTest {
             listOf(
                 "https://gateway.example:8443/api/channels?group=Family&sort=name",
                 "http://192.168.1.20:8080/playlist.m3u8?id=42&output=ts",
-                "https://example.com/live/news",
                 "/guide/today.html?day=mon",
             )
         for (url in urls) {

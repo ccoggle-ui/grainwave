@@ -4,6 +4,7 @@ package app.grainwave.livetv.backup
 import app.grainwave.livetv.data.FavoriteListKind
 import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.source.SourceId
+import app.grainwave.livetv.source.clampEpgOffsetMinutes
 import app.grainwave.livetv.transfer.ConfigTransferPayload
 import app.grainwave.livetv.transfer.ConfigTransferValidator
 import app.grainwave.livetv.transfer.TransferredHidden
@@ -52,6 +53,7 @@ data class BackupPayload(
     val channelOrder: List<BackupSourceChannels>? = null,
     val favoriteLists: List<BackupFavoriteList>? = null,
     val guide: JsonObject? = null,
+    val sourceSettings: List<BackupSourceSettings>? = null,
 ) {
     /** Whether the backup carries a guide look; lets UI modules check without the JSON types. */
     val hasGuide: Boolean
@@ -62,7 +64,8 @@ data class BackupPayload(
             "hasServer=${siloServer != null}, hasPrefs=${liveTvPrefs != null}, " +
             "m3uSources=${m3uSources?.size ?: 0}, hidden=${hidden?.size ?: 0}, " +
             "favorites=${favorites?.size ?: 0}, channelOrder=${channelOrder?.size ?: 0}, " +
-            "favoriteLists=${favoriteLists?.size ?: 0}, hasGuide=${guide != null})"
+            "favoriteLists=${favoriteLists?.size ?: 0}, hasGuide=${guide != null}, " +
+            "sourceSettings=${sourceSettings?.size ?: 0})"
 
     companion object {
         const val CURRENT_BACKUP_VERSION: Int = 1
@@ -81,6 +84,18 @@ data class BackupPayload(
 data class BackupSourceChannels(
     val sourceRef: String,
     val channelKeys: List<String>,
+)
+
+/**
+ * Per-source settings stored separately from [TransferredM3uSource] so full backups remain
+ * wire-compatible with older backup files and with the Device Setup Transfer schema.
+ *
+ * [sourceRef] is the decimal index (`"0"`, `"1"`, …) into [BackupPayload.m3uSources].
+ */
+@Serializable
+data class BackupSourceSettings(
+    val sourceRef: String,
+    val epgOffsetMinutes: Int = 0,
 )
 
 /**
@@ -192,6 +207,14 @@ object BackupValidator {
             }
         }
 
+        val normalizedSourceSettings = payload.sourceSettings?.let { entries ->
+            validateSourceSettingsEntries(
+                entries = entries,
+                sourceCount = sourceCount,
+                errors = errors,
+            )
+        }
+
         val normalized = BackupPayload(
             backupVersion = payload.backupVersion,
             createdAtEpochMs = payload.createdAtEpochMs,
@@ -203,12 +226,34 @@ object BackupValidator {
             channelOrder = normalizedChannelOrder,
             favoriteLists = normalizedFavoriteLists,
             guide = payload.guide,
+            sourceSettings = normalizedSourceSettings,
         )
         return BackupValidationResult(
             errors = errors,
             warnings = warnings,
             normalizedPayload = normalized,
         )
+    }
+
+    private fun validateSourceSettingsEntries(
+        entries: List<BackupSourceSettings>,
+        sourceCount: Int,
+        errors: MutableList<String>,
+    ): List<BackupSourceSettings> {
+        val seenRefs = HashSet<String>(entries.size)
+        return entries.mapIndexed { index, entry ->
+            val field = "sourceSettings[$index]"
+            val ref = validateSourceRef(entry.sourceRef, "$field.sourceRef", sourceCount, errors)
+            if (ref == SourceId.GATEWAY.value) {
+                errors += "$field.sourceRef must reference an M3U source, not gateway"
+            } else if (ref.isNotEmpty() && !seenRefs.add(ref)) {
+                errors += "$field.sourceRef '$ref' is duplicated in sourceSettings"
+            }
+            BackupSourceSettings(
+                sourceRef = ref,
+                epgOffsetMinutes = clampEpgOffsetMinutes(entry.epgOffsetMinutes),
+            )
+        }
     }
 
     private fun validateSourceChannelEntries(

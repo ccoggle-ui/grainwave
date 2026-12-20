@@ -424,11 +424,27 @@ class GuideStateMachine(
         return column
     }
 
-    /** Moves focus to the row matching [channelId] (used when returning from fullscreen player). */
+    /** Moves focus to the programme airing now on the row matching [channelId] (used when returning from fullscreen player). */
+    @Synchronized
     fun focusChannelById(channelId: String) {
-        val index = _state.value.channels.indexOfFirst { it.channelId == channelId }
-        if (index >= 0) {
-            moveFocus(row = index, column = 0)
+        val current = _state.value
+        val index = current.channels.indexOfFirst { it.channelId == channelId }
+        if (index < 0) return
+        val nowMs = clockMs()
+        val channel = current.channels[index]
+        val programmes = current.programmesFor(channel)
+        val airingCol = programmes.indexOfFirst { programme ->
+            val start = parseGuideInstantMs(programme.start) ?: return@indexOfFirst false
+            val end = parseGuideInstantMs(programme.end) ?: return@indexOfFirst false
+            nowMs in start until end
+        }
+        val column = if (airingCol >= 0) airingCol else 0
+        val airingProgramme = airingCol.takeIf { it >= 0 }?.let { programmes[it] }
+        val start = airingProgramme?.let { parseGuideInstantMs(it.start) }
+        val end = airingProgramme?.let { parseGuideInstantMs(it.end) }
+        moveFocus(row = index, column = column)
+        if (start != null && end != null && (end <= current.windowStartUtcMs || start >= current.windowEndUtcMs)) {
+            setWindowStart(alignToThirtyMinutesUtcMs(start))
         }
     }
 

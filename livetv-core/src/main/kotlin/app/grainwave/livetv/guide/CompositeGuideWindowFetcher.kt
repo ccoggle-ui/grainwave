@@ -7,7 +7,6 @@ import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.repository.EffectiveSourceResolver
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.zap.LastChannelTracker
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -47,7 +46,11 @@ class CompositeGuideWindowFetcher(
         val channelIds: List<Int>,
     )
 
-    private val lastStamps = ConcurrentHashMap<StampKey, ProgrammeStamp>()
+    private val lastStamps =
+        object : LinkedHashMap<StampKey, ProgrammeStamp>(MAX_STAMPS + 1, 0.75f, true) {
+            override fun removeEldestEntry(eldest: Map.Entry<StampKey, ProgrammeStamp>?): Boolean =
+                size > MAX_STAMPS
+        }
 
     init {
         scope.launch {
@@ -81,8 +84,20 @@ class CompositeGuideWindowFetcher(
         }
 
         val localResult = localFetcher.fetch(start, end, localIds, ifNoneMatch)
+        val cachedBeforeInvalidation =
+            parseGuideInstantMs(start)?.let { startUtcMs ->
+                cache.peek(GuideWindowCache.Key.of(startUtcMs, channelIds))
+            }
         val stampChanged = invalidateIfProgrammeStampChanged(localIds, start, end)
-        val gatewayResult = gatewayFetcher.fetch(start, end, gatewayIds, ifNoneMatch)
+        val gatewayResult =
+            gatewayFetcher.fetch(
+                start = start,
+                end = end,
+                channelIds = gatewayIds,
+                // A local stamp change invalidated the cached merged window, so avoid a 304
+                // that would leave gateway rows missing.
+                ifNoneMatch = if (stampChanged) null else ifNoneMatch,
+            )
         return when {
             localResult is GatewayResult.Success && gatewayResult is GatewayResult.Success ->
                 GatewayResult.Success(
@@ -98,13 +113,31 @@ class CompositeGuideWindowFetcher(
             gatewayResult is GatewayResult.NotModified && !stampChanged ->
                 GatewayResult.NotModified
 
+            gatewayResult is GatewayResult.NotModified && stampChanged && localResult is GatewayResult.Success -> {
+                if (cachedBeforeInvalidation != null) {
+                    val gatewayIdSet = gatewayIds.toSet()
+                    val preservedGatewayProgrammes =
+                        cachedBeforeInvalidation.programmesByChannelId
+                            .filterKeys { it in gatewayIdSet }
+                            .mapKeys { (id, _) -> id.toString() }
+                    GatewayResult.Success(
+                        data =
+                            GuideResponse(
+                                programmes = localResult.data.programmes + preservedGatewayProgrammes,
+                                stale = localResult.data.stale,
+                            ),
+                        etag = cachedBeforeInvalidation.etag,
+                    )
+                } else {
+                    GatewayResult.NetworkError(
+                        IllegalStateException("Gateway returned 304 without a cached window"),
+                    )
+                }
+            }
+
             gatewayResult is GatewayResult.Problem -> gatewayResult
 
             gatewayResult is GatewayResult.NetworkError -> gatewayResult
-
-            // The gateway part is unchanged but the local part just changed under a cleared
-            // cache, so the cached merged entry is gone: serve the fresh local programmes.
-            localResult is GatewayResult.Success -> localResult
 
             else -> localResult
         }
@@ -126,10 +159,16 @@ class CompositeGuideWindowFetcher(
         val startUtcMs = parseGuideInstantMs(start) ?: return false
         val endUtcMs = parseGuideInstantMs(end) ?: return false
         val key = StampKey(sourceId, startUtcMs, endUtcMs, localIds.distinct().sorted())
-        val previous = lastStamps.put(key, stamp)
+        val previous = synchronized(lastStamps) { lastStamps.put(key, stamp) }
         if (previous == null || previous == stamp) return false
         cache.invalidateAll()
         lastChannelTracker.clear()
         return true
+    }
+
+    internal fun stampCacheSize(): Int = synchronized(lastStamps) { lastStamps.size }
+
+    internal companion object {
+        const val MAX_STAMPS: Int = 64
     }
 }

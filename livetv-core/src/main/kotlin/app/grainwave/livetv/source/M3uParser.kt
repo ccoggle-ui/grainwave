@@ -31,11 +31,19 @@ data class ParseStats(
  * file order through the callback. Each line is capped at [MAX_LINE_CHARS]
  * while it is read (never materialised whole first): an over-long line stops
  * the parse with `ParseStats.truncated`, the same typed failure as the byte
- * and channel caps. The stream URL is stored only in
- * [ParsedChannel.streamRef]: it is never logged and never part of identity.
- * Identity is URL-free: `externalId` is the first 32 hex chars of
- * SHA-256(`"<orderIndex>\n<normalizedName>\n<tvgIdOrEmpty>"`), so duplicate
- * `tvg-id` values (HD/SD/backup entries) stay distinct via `orderIndex`.
+ * and channel caps.
+ *
+ * Identity is a 32-char lowercase hex SHA-256 digest (raw URLs and credentials
+ * are never exposed in [ParsedChannel.externalId] or logs). It is derived
+ * deterministically from channel identity without using global playlist
+ * position: `tvg-id` (case-insensitive), else stream URL, else normalized
+ * name+group. Duplicate base identities are disambiguated deterministically
+ * using secondary channel fields (name, URL, group) and only fall back to a
+ * per-identity counter for exact duplicates across all fields.
+ *
+ * When [selectedGroups] is non-null, channels outside those groups are skipped
+ * before [MAX_CHANNELS] is enforced and before identity tracking, so selected
+ * groups appearing late in a large playlist are not truncated.
  *
  * The caller owns [InputStream] and is responsible for closing it.
  */
@@ -44,6 +52,7 @@ object M3uParser {
     const val MAX_CHANNELS: Int = 25_000
     const val MAX_FIELD_CHARS: Int = 256
     const val MAX_LINE_CHARS: Int = 64 * 1024
+    const val UNCATEGORIZED_GROUP: String = "Uncategorized"
 
     private val WHITESPACE_RUN = Regex("\\s+")
     private val ATTR_REGEX = Regex("""([A-Za-z0-9_-]+)=("[^"]*"|\S+)""")
@@ -144,7 +153,12 @@ object M3uParser {
         }
     }
 
-    suspend fun parse(input: InputStream, onChannel: suspend (ParsedChannel) -> Unit): ParseStats {
+    suspend fun parse(
+        input: InputStream,
+        selectedGroups: Set<String>? = null,
+        onGroupSeen: ((String) -> Unit)? = null,
+        onChannel: suspend (ParsedChannel) -> Unit,
+    ): ParseStats {
         val counting = CountingInputStream(input)
         val reader = BoundedLineReader(
             BufferedReader(InputStreamReader(counting, Charsets.UTF_8)),
@@ -158,20 +172,25 @@ object M3uParser {
         var completed: CompletedEntry? = null
         var fallbackGroup: String? = null
         val sha256 = MessageDigest.getInstance("SHA-256")
+        val usedExternalIds = HashSet<String>()
 
         // Emission is deferred by one entry so an #EXTVLCOPT line placed after
         // the URL line still attaches to that entry (the usual placement,
         // between #EXTINF and the URL, attaches to the pending entry).
         suspend fun flushCompleted(): Boolean {
             val done = completed ?: return true
+            completed = null
+            val effectiveGroup = done.entry.groupTitle.ifBlank { UNCATEGORIZED_GROUP }
+            onGroupSeen?.invoke(effectiveGroup)
+            if (selectedGroups != null && effectiveGroup !in selectedGroups) {
+                return true
+            }
             if (emitted >= MAX_CHANNELS) {
                 truncated = true
-                completed = null
                 return false
             }
-            completed = null
             val channel = ParsedChannel(
-                externalId = externalId(sha256, emitted, done.entry.name, done.entry.tvgId),
+                externalId = computeExternalId(sha256, done.entry, done.streamRef, usedExternalIds),
                 name = done.entry.name,
                 tvgId = done.entry.tvgId,
                 groupTitle = done.entry.groupTitle,
@@ -332,14 +351,57 @@ object M3uParser {
         headers[mapped] = value
     }
 
-    private fun externalId(
+    private fun computeExternalId(
         sha256: MessageDigest,
-        orderIndex: Int,
-        name: String,
-        tvgId: String?,
+        entry: PendingEntry,
+        streamRef: String,
+        usedIds: MutableSet<String>,
     ): String {
-        val normalizedName = name.trim().lowercase(Locale.ROOT).replace(WHITESPACE_RUN, " ")
-        val payload = "$orderIndex\n$normalizedName\n${tvgId.orEmpty()}"
+        val tvgId = entry.tvgId?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
+        val trimmedUrl = streamRef.trim().takeIf { it.isNotEmpty() }
+        val normalizedName = entry.name.trim().lowercase(Locale.ROOT).replace(WHITESPACE_RUN, " ")
+        val normalizedGroup = entry.groupTitle.trim().lowercase(Locale.ROOT).replace(WHITESPACE_RUN, " ")
+
+        val basePayload = when {
+            tvgId != null -> "tvg:$tvgId"
+            trimmedUrl != null -> "url:$trimmedUrl"
+            else -> "name:$normalizedName\ngroup:$normalizedGroup"
+        }
+
+        val primary = sha256Hex32(sha256, basePayload)
+        if (usedIds.add(primary)) return primary
+
+        // Disambiguate duplicate base identities deterministically using secondary
+        // channel fields (never global playlist position).
+        val candidates = buildList {
+            if (tvgId != null) {
+                add("$basePayload\n$normalizedName")
+                if (trimmedUrl != null) {
+                    add("$basePayload\n$normalizedName\n$trimmedUrl")
+                    add("$basePayload\n$trimmedUrl")
+                }
+            } else if (trimmedUrl != null) {
+                add("$basePayload\n$normalizedName")
+                if (normalizedGroup.isNotEmpty()) {
+                    add("$basePayload\n$normalizedName\n$normalizedGroup")
+                }
+            }
+        }
+        for (candidate in candidates) {
+            val id = sha256Hex32(sha256, candidate)
+            if (usedIds.add(id)) return id
+        }
+
+        // Exact duplicate across all identity fields: deterministic per-identity counter.
+        var suffix = 2
+        while (true) {
+            val id = sha256Hex32(sha256, "$basePayload\n$normalizedName\n#$suffix")
+            if (usedIds.add(id)) return id
+            suffix++
+        }
+    }
+
+    private fun sha256Hex32(sha256: MessageDigest, payload: String): String {
         val digest = sha256.digest(payload.toByteArray(Charsets.UTF_8))
         val hex = CharArray(EXTERNAL_ID_HEX_LENGTH)
         for (index in 0 until EXTERNAL_ID_BYTES) {

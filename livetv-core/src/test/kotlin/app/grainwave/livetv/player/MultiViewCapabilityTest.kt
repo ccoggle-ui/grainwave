@@ -135,6 +135,30 @@ class MultiViewCapabilityTest {
         assertEquals(listOf("video/avc", "video/hevc"), MULTI_VIEW_MIME_TYPES)
     }
 
+    @Test
+    fun `single-stream accounts skip decoder probing and repeated evaluations reuse cache`() {
+        var decoderCalls = 0
+        val probe = object : MultiViewDeviceProbe {
+            override fun totalMemoryBytes(): Long = 4 * GIB
+            override fun decoderCodecs(): List<DecoderCodec> {
+                decoderCalls++
+                return listOf(codec("OMX.broadcom.avc.decoder", true, AVC to 4))
+            }
+        }
+        val capability = MultiViewCapability(probe)
+
+        val single = capability.evaluate(1)
+        assertEquals(1, single.maxTiles)
+        assertFalse(single.isAvailable)
+        assertEquals(0, decoderCalls)
+
+        val first = capability.evaluate(4)
+        val second = capability.evaluate(2)
+        assertEquals(4, first.maxTiles)
+        assertEquals(2, second.maxTiles)
+        assertEquals(1, decoderCalls)
+    }
+
     /** One table row: RAM, both decoders' instance counts, the account limit and the answer. */
     private data class Case(
         val name: String,

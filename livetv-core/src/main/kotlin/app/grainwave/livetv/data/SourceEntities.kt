@@ -114,6 +114,9 @@ data class LiveProgrammeStagingEntity(
 @Entity(
     tableName = "livetv_local_ids",
     primaryKeys = ["sourceId", "externalId"],
+    indices = [
+        Index(value = ["localId"]),
+    ],
 )
 data class LiveLocalIdEntity(
     val sourceId: String,

@@ -14,6 +14,7 @@ import app.grainwave.livetv.data.stableGroupId
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
+import okhttp3.OkHttpClient
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -118,6 +119,109 @@ class SourceImporterTest {
     }
 
     @Test
+    fun `content URI playlist and EPG import through fetcher path`() = runTest {
+        val contentPlaylistUrl = "content://com.android.providers.downloads/document/list-1"
+        val contentEpgUrl = "content://com.android.providers.downloads/document/epg-1"
+        val playlist = playlist(entry("BBC One", group = "News", tvgId = "bbc1"))
+        val epg = epgXml(
+            channels = listOf("bbc1" to "BBC One"),
+            programmes = listOf(programmeXml("bbc1", NOW_MS + HOUR_MS, NOW_MS + 2 * HOUR_MS, "News")),
+        )
+        val fetcher =
+            OkHttpSourceFetcher(
+                config = config(playlistUrl = contentPlaylistUrl, epgUrl = contentEpgUrl),
+                client = OkHttpClient(),
+                contentOpener = { uri ->
+                    when (uri) {
+                        contentPlaylistUrl -> stream(playlist)
+                        contentEpgUrl -> stream(epg)
+                        else -> null
+                    }
+                },
+            )
+        val writer = FakeSourceWriter()
+
+        val outcome =
+            importer().import(
+                config = config(playlistUrl = contentPlaylistUrl, epgUrl = contentEpgUrl),
+                fetcher = fetcher,
+                selectedGroups = null,
+                writer = writer,
+                onProgress = { },
+            )
+
+        val success = outcome as ImportOutcome.Success
+        assertEquals(1, success.channelCount)
+        assertEquals(1, success.epgMatched)
+        assertEquals(null, success.epgWarning)
+        assertEquals(1, writer.replaceCalls.size)
+        assertEquals(1, writer.commitCalls.size)
+    }
+
+    @Test
+    fun `unsupported playlist schemes fail before opening or writing`() = runTest {
+        val writer = FakeSourceWriter()
+        val fetcher = FakeFetcher(PLAYLIST_URL, null)
+
+        val fileOutcome =
+            importer().import(config(playlistUrl = "file:///sdcard/list.m3u"), fetcher, null, writer) { }
+        val bareContentOutcome =
+            importer().import(config(playlistUrl = "content:no-authority"), fetcher, null, writer) { }
+
+        assertTrue(fileOutcome is ImportOutcome.Failed)
+        assertTrue(bareContentOutcome is ImportOutcome.Failed)
+        assertEquals(0, fetcher.openedUrls.size)
+        assertEquals(0, writer.totalCalls)
+    }
+
+    @Test
+    fun `content URI permission revoked and missing file fail clearly without writing or leaking URI`() =
+        runTest {
+            val contentUrl = "content://com.android.externalstorage/doc/private-family.m3u"
+            val writer = FakeSourceWriter()
+            val revokedFetcher =
+                OkHttpSourceFetcher(
+                    config = config(playlistUrl = contentUrl),
+                    client = OkHttpClient(),
+                    contentOpener = { throw SecurityException("denied for $contentUrl") },
+                )
+            val missingFetcher =
+                OkHttpSourceFetcher(
+                    config = config(playlistUrl = contentUrl),
+                    client = OkHttpClient(),
+                    contentOpener = { null },
+                )
+            val unavailableFetcher =
+                OkHttpSourceFetcher(
+                    config = config(playlistUrl = contentUrl),
+                    client = OkHttpClient(),
+                    contentOpener = null,
+                )
+
+            val revoked = importer().import(config(playlistUrl = contentUrl), revokedFetcher, null, writer) { }
+            val missing = importer().import(config(playlistUrl = contentUrl), missingFetcher, null, writer) { }
+            val unavailable =
+                try {
+                    SourceHttpClients.installContentStreamOpener(null)
+                    importer().import(config(playlistUrl = contentUrl), unavailableFetcher, null, writer) { }
+                } finally {
+                    SourceHttpClients.installContentStreamOpener(null)
+                }
+
+            val revokedReason = (revoked as ImportOutcome.Failed).preflightReason
+            val missingReason = (missing as ImportOutcome.Failed).preflightReason
+            val unavailableReason = (unavailable as ImportOutcome.Failed).preflightReason
+            assertTrue(revokedReason.contains("revoked", ignoreCase = true))
+            assertTrue(missingReason.contains("not be found", ignoreCase = true))
+            assertTrue(unavailableReason.contains("not be opened", ignoreCase = true))
+            for (reason in listOf(revokedReason, missingReason, unavailableReason)) {
+                assertFalse(reason.contains("content://"))
+                assertFalse(reason.contains("private-family"))
+            }
+            assertEquals(0, writer.totalCalls)
+        }
+
+    @Test
     fun `the SAF stream overload imports a local playlist through the same path`() = runTest {
         val playlist = playlist(entry("One", group = "News"), entry("Two", group = "Sports"))
         val writer = FakeSourceWriter()
@@ -179,9 +283,76 @@ class SourceImporterTest {
             assertEquals(NOW_MS, commit.nowMs)
             assertTrue(writer.clearCalls.isEmpty())
             assertEquals(1, writer.metadataCalls.single().epgMatchedCount)
-            // Two EPG passes: channel-map/match first, then programme streaming.
-            assertEquals(2, fetcher.openedUrls.count { it == EPG_URL })
+            // Single-pass EPG download and parse.
+            assertEquals(1, fetcher.openedUrls.count { it == EPG_URL })
         }
+
+    @Test
+    fun `EPG matching zero channels preserves existing guide and warns`() = runTest {
+        val playlist = playlist(entry("BBC One", group = "News", tvgId = "bbc1"))
+        val epg = epgXml(
+            channels = listOf("unrelated" to "Unrelated Channel"),
+            programmes = listOf(programmeXml("unrelated", NOW_MS + HOUR_MS, NOW_MS + 2 * HOUR_MS, "Ignored")),
+        )
+        val fetcher = FakeFetcher(PLAYLIST_URL, EPG_URL, playlistSupplier = { stream(playlist) }, epgSupplier = { stream(epg) })
+        val writer = FakeSourceWriter()
+
+        val outcome = importer().import(config(epgUrl = EPG_URL), fetcher, null, writer) { }
+
+        val success = outcome as ImportOutcome.Success
+        assertEquals(0, success.epgMatched)
+        assertEquals(SourceEpgImporter.EPG_NO_MATCH_WARNING, success.epgWarning)
+        assertTrue(writer.commitCalls.isEmpty())
+        assertEquals(listOf(SourceId("src-a")), writer.clearCalls)
+        assertEquals(1, fetcher.openedUrls.count { it == EPG_URL })
+    }
+
+    @Test
+    fun `truncated EPG missing closing tv tag preserves existing guide and warns`() = runTest {
+        val playlist = playlist(entry("BBC One", group = "News", tvgId = "bbc1"))
+        val truncatedEpg =
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv>" +
+                "<channel id=\"bbc1\"><display-name>BBC One</display-name></channel>" +
+                programmeXml("bbc1", NOW_MS + HOUR_MS, NOW_MS + 2 * HOUR_MS, "Partial Show")
+        // Intentionally missing </tv> to simulate a dropped/truncated response.
+        val fetcher =
+            FakeFetcher(PLAYLIST_URL, EPG_URL, playlistSupplier = { stream(playlist) }, epgSupplier = { stream(truncatedEpg) })
+        val writer = FakeSourceWriter()
+
+        val outcome = importer().import(config(epgUrl = EPG_URL), fetcher, null, writer) { }
+
+        val success = outcome as ImportOutcome.Success
+        assertEquals(0, success.epgMatched)
+        assertEquals(SourceEpgImporter.EPG_TRUNCATED_WARNING, success.epgWarning)
+        assertTrue(writer.commitCalls.isEmpty())
+        assertEquals(listOf(SourceId("src-a")), writer.clearCalls)
+        assertEquals(1, fetcher.openedUrls.count { it == EPG_URL })
+    }
+
+    @Test
+    fun `EPG exceeding channel cap still commits programmes with non-fatal warning`() = runTest {
+        val playlist = playlist(entry("Channel 0", group = "News", tvgId = "ch0"))
+        val cappedEpg = buildString {
+            append("<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv>")
+            for (index in 0 until XmltvParser.MAX_CHANNELS + 2) {
+                append("<channel id=\"ch$index\"><display-name>Channel $index</display-name></channel>")
+            }
+            append(programmeXml("ch0", NOW_MS + HOUR_MS, NOW_MS + 2 * HOUR_MS, "After Cap Show"))
+            append("</tv>")
+        }
+        val fetcher =
+            FakeFetcher(PLAYLIST_URL, EPG_URL, playlistSupplier = { stream(playlist) }, epgSupplier = { stream(cappedEpg) })
+        val writer = FakeSourceWriter()
+
+        val outcome = importer().import(config(epgUrl = EPG_URL), fetcher, null, writer) { }
+
+        val success = outcome as ImportOutcome.Success
+        assertEquals(1, success.epgMatched)
+        assertEquals(SourceEpgImporter.EPG_CHANNELS_CAPPED_WARNING, success.epgWarning)
+        assertEquals(1, writer.commitCalls.size)
+        assertTrue(writer.clearCalls.isEmpty())
+        assertEquals(listOf("After Cap Show"), writer.stageBatches.flatten().map { it.title })
+    }
 
     @Test
     fun `EPG programmes are staged in batches of at most 1000`() = runTest {
@@ -352,6 +523,80 @@ class SourceImporterTest {
         )
         assertTrue(programmeDao.staging.isEmpty())
         assertEquals(listOf(sourceId), store.clearCalls)
+    }
+
+    @Test
+    fun `RoomSourceWriter clears stale staging on replaceCatalog and computes legacy id migration`() = runTest {
+        val programmeDao = FakeProgrammeDao()
+        val store = FakeCatalogStore(programmeDao)
+        val localIdDao = FakeLocalChannelIdDao()
+        val writer =
+            RoomSourceWriter(
+                store = store,
+                programmeDao = programmeDao,
+                allocator = LocalChannelIdAllocator(localIdDao),
+                nowMsProvider = { NOW_MS },
+            )
+        val sourceId = SourceId("src-a")
+        programmeDao.staging.add(stagingRow("src-a", "old-ext", "leftover-from-killed-import"))
+        store.existingChannels.add(
+            LiveChannelEntity(
+                scope = "src:src-a",
+                channelId = "-2",
+                sortIndex = 0,
+                number = 1.0,
+                name = "BBC One",
+                tvgId = "bbc1",
+                groupId = stableGroupId("News"),
+                externalId = "legacy-hex-0001",
+                streamRef = "http://stream.example/bbc1",
+            ),
+        )
+        store.existingChannels.add(
+            LiveChannelEntity(
+                scope = "src:src-a",
+                channelId = "-3",
+                sortIndex = 1,
+                number = 2.0,
+                name = "Docs HD",
+                tvgId = "docs1",
+                groupId = stableGroupId("Docs"),
+                externalId = "legacy-hex-0002",
+                streamRef = "http://old.example/docs",
+            ),
+        )
+
+        writer.replaceCatalog(
+            sourceId = sourceId,
+            channels =
+                listOf(
+                    ParsedChannel(
+                        externalId = "stable-bbc1",
+                        name = "BBC One HD",
+                        tvgId = "bbc1",
+                        groupTitle = "News",
+                        streamRef = "http://stream.example/bbc1",
+                    ),
+                    ParsedChannel(
+                        externalId = "stable-docs1",
+                        name = "Docs HD",
+                        tvgId = "docs1",
+                        groupTitle = "Docs",
+                        streamRef = "http://new.example/docs",
+                    ),
+                ),
+            groups = listOf("News", "Docs"),
+        )
+
+        assertTrue("staging must be cleared at import start", programmeDao.staging.isEmpty())
+        assertEquals(listOf(sourceId), store.clearCalls)
+        assertEquals(
+            mapOf(
+                "legacy-hex-0001" to "stable-bbc1",
+                "legacy-hex-0002" to "stable-docs1",
+            ),
+            store.migratedRemappings.single(),
+        )
     }
 
     private fun importer(): SourceImporter =
@@ -605,8 +850,20 @@ class SourceImporterTest {
         val groups = mutableListOf<LiveGroupEntity>()
         val metadataCalls = mutableListOf<MetadataCall>()
         val clearCalls = mutableListOf<SourceId>()
+        val existingChannels = mutableListOf<LiveChannelEntity>()
+        val migratedRemappings = mutableListOf<Map<String, String>>()
         var swapCalls: Int = 0
             private set
+
+        override suspend fun getExistingChannels(scope: String): List<LiveChannelEntity> =
+            existingChannels.filter { it.scope == scope }
+
+        override suspend fun migrateExternalIds(
+            sourceId: SourceId,
+            remapping: Map<String, String>,
+        ) {
+            migratedRemappings.add(remapping)
+        }
 
         override suspend fun <T> inTransaction(block: suspend () -> T): T {
             transactionCount++

@@ -33,10 +33,12 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
@@ -171,6 +173,7 @@ val channelDataModule: Module = module {
             effectiveSourceResolver = get(),
             hiddenChannels = get(),
             favoriteLists = get(),
+            existingLocalSourceIds = observeLocalSourceIds(dao),
             localFactory = { sourceId ->
                 LocalChannelRepository(
                     sourceId = sourceId,
@@ -218,3 +221,15 @@ val channelDataModule: Module = module {
         )
     }
 }
+
+/**
+ * Current local (non-gateway) source ids in `livetv_sources` (enabled and disabled).
+ *
+ * Emits a distinct set so callers only evict delegates when a source row is actually removed
+ * (disabling a source keeps its id in the set and does not evict).
+ */
+private fun observeLocalSourceIds(liveCacheDao: LiveCacheDao): Flow<Set<String>> =
+    liveCacheDao
+        .observeLocalSourceIds()
+        .map { it.toSet() }
+        .distinctUntilChanged()

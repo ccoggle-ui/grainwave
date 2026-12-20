@@ -11,6 +11,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -185,7 +186,10 @@ class KtorConfigTransferApi(
                     header(HttpHeaders.Authorization, "Bearer $deleteToken")
                 }
             },
-            onSuccess = { ConfigTransferResult.Success(Unit) },
+            onSuccess = { response ->
+                discardResponse(response)
+                ConfigTransferResult.Success(Unit)
+            },
         )
 
     private fun url(path: String): String = baseUrl.trimEnd('/') + path
@@ -214,18 +218,41 @@ class KtorConfigTransferApi(
             HttpStatusCode.OK, HttpStatusCode.Created, HttpStatusCode.NoContent ->
                 onSuccess(response) ?: ConfigTransferResult.ServerUnavailable
 
-            HttpStatusCode.NotFound -> ConfigTransferResult.NotFound
+            HttpStatusCode.NotFound -> {
+                discardResponse(response)
+                ConfigTransferResult.NotFound
+            }
 
-            HttpStatusCode.Conflict ->
+            HttpStatusCode.Conflict -> {
+                discardResponse(response)
                 if (collisionAware) ConfigTransferResult.Collision else ConfigTransferResult.ServerUnavailable
+            }
 
-            HttpStatusCode.TooManyRequests ->
-                ConfigTransferResult.RateLimited(retryAfterSeconds(response))
+            HttpStatusCode.TooManyRequests -> {
+                val retryAfter = retryAfterSeconds(response)
+                discardResponse(response)
+                ConfigTransferResult.RateLimited(retryAfter)
+            }
 
-            HttpStatusCode.BadRequest, HttpStatusCode.PayloadTooLarge ->
+            HttpStatusCode.BadRequest, HttpStatusCode.PayloadTooLarge -> {
+                discardResponse(response)
                 ConfigTransferResult.InvalidRequest(response.status.value)
+            }
 
-            else -> ConfigTransferResult.ServerUnavailable
+            else -> {
+                discardResponse(response)
+                ConfigTransferResult.ServerUnavailable
+            }
+        }
+    }
+
+    private suspend fun discardResponse(response: HttpResponse) {
+        try {
+            response.bodyAsChannel().cancel(null)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            // Best-effort close so OkHttp releases the connection back to the pool.
         }
     }
 

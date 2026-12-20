@@ -508,6 +508,55 @@ class LiveTvMigrationInstrumentedTest {
         }
     }
 
+    @Test
+    fun migration8To9AddsLocalIdAndFavListItemIndexes() {
+        migrationHelper.createDatabase(MIGRATION_8_TO_9_DATABASE_NAME, 8).use { database ->
+            database.execSQL(
+                "INSERT INTO livetv_local_ids (sourceId, externalId, localId) VALUES " +
+                    "('$M3U_SOURCE_ID', 'ext-m', -2), ('__counter', '', -2)",
+            )
+            database.execSQL(
+                "INSERT INTO livetv_fav_lists (name, kind, position, createdAtMs) VALUES " +
+                    "('Favorites 2', 'FAVORITES', 0, 1000)",
+            )
+            val listId =
+                database.query("SELECT id FROM livetv_fav_lists WHERE name = 'Favorites 2'").use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    cursor.getLong(0)
+                }
+            database.execSQL(
+                "INSERT INTO livetv_fav_list_items (listId, sourceId, channelKey, position) VALUES " +
+                    "($listId, '$M3U_SOURCE_ID', 'ext-m', 0)",
+            )
+        }
+
+        migrationHelper.runMigrationsAndValidate(
+            MIGRATION_8_TO_9_DATABASE_NAME,
+            9,
+            true,
+            LiveTvDatabase.MIGRATION_8_9,
+        ).use { database ->
+            val indexNamesByTable = mutableMapOf<String, MutableSet<String>>()
+            database.query(
+                "SELECT tbl_name, name FROM sqlite_master WHERE type = 'index'",
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    indexNamesByTable.getOrPut(cursor.getString(0)) { mutableSetOf() } += cursor.getString(1)
+                }
+            }
+            assertTrue(
+                "missing livetv_local_ids(localId) index",
+                "index_livetv_local_ids_localId" in indexNamesByTable["livetv_local_ids"].orEmpty(),
+            )
+            assertTrue(
+                "missing livetv_fav_list_items(listId) index",
+                "index_livetv_fav_list_items_listId" in indexNamesByTable["livetv_fav_list_items"].orEmpty(),
+            )
+            assertEquals(2, countRows(database, "SELECT COUNT(*) FROM livetv_local_ids"))
+            assertEquals(1, countRows(database, "SELECT COUNT(*) FROM livetv_fav_list_items"))
+        }
+    }
+
     private fun countRows(
         database: androidx.sqlite.db.SupportSQLiteDatabase,
         sql: String,
@@ -525,6 +574,7 @@ class LiveTvMigrationInstrumentedTest {
         const val MIGRATION_5_TO_6_DATABASE_NAME = "migration-5-to-6"
         const val MIGRATION_6_TO_7_DATABASE_NAME = "migration-6-to-7"
         const val MIGRATION_7_TO_8_DATABASE_NAME = "migration-7-to-8"
+        const val MIGRATION_8_TO_9_DATABASE_NAME = "migration-8-to-9"
         const val XTREAM_SOURCE_ID = "xtream-legacy"
         const val M3U_SOURCE_ID = "m3u-keep"
     }

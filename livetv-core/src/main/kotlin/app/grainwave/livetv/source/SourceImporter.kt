@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.source
 
+import java.io.FileNotFoundException
 import java.io.InputStream
+import java.util.Locale
 import kotlin.io.use
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -87,15 +89,20 @@ class SourceImporter(
     ): ImportOutcome {
         val playlistUrl = config.playlistUrl?.trim().orEmpty()
         if (playlistUrl.isEmpty()) return ImportOutcome.Failed(FAILED_NO_PLAYLIST_URL)
-        val scheme = playlistUrl.substringBefore(':', "").lowercase()
-        if (scheme != "http" && scheme != "https") return ImportOutcome.Failed(FAILED_BAD_SCHEME)
+        val isContent = isContentUri(playlistUrl)
+        val scheme = playlistUrl.substringBefore(':', "").lowercase(Locale.ROOT)
+        if (!isContent && scheme != "http" && scheme != "https") return ImportOutcome.Failed(FAILED_BAD_SCHEME)
         val response =
             try {
                 fetcher.open(playlistUrl, config.headers)
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: SecurityException) {
+                return ImportOutcome.Failed(if (isContent) FAILED_LOCAL_PERMISSION else FAILED_FETCH)
+            } catch (_: FileNotFoundException) {
+                return ImportOutcome.Failed(if (isContent) FAILED_LOCAL_NOT_FOUND else FAILED_FETCH)
             } catch (failure: Throwable) {
-                return ImportOutcome.Failed(FAILED_FETCH)
+                return ImportOutcome.Failed(if (isContent) FAILED_LOCAL_OPEN else FAILED_FETCH)
             }
         if (response.status !in 200..299) {
             response.body.close()
@@ -138,19 +145,17 @@ class SourceImporter(
         val counting = CountingInputStream(playlistStream)
         val stats =
             try {
-                M3uParser.parse(counting) { raw ->
+                M3uParser.parse(
+                    input = counting,
+                    selectedGroups = selectedGroups,
+                    onGroupSeen = { groupsSeen.add(it) },
+                ) { raw ->
                     val group = raw.groupTitle.ifBlank { UNCATEGORIZED_GROUP }
-                    groupsSeen.add(group)
-                    if (selectedGroups == null || group in selectedGroups) {
-                        if (collected.size >= M3uParser.MAX_CHANNELS) throw TooManyChannelsAbort()
-                        collected.add(if (group == raw.groupTitle) raw else raw.copy(groupTitle = group))
-                        onProgress(collected.size)
-                    }
+                    collected.add(if (group == raw.groupTitle) raw else raw.copy(groupTitle = group))
+                    onProgress(collected.size)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (abort: TooManyChannelsAbort) {
-                return ImportOutcome.TooManyChannels(groupsSeen.toList())
             } catch (failure: Throwable) {
                 return ImportOutcome.Failed(FAILED_READ)
             }
@@ -188,16 +193,17 @@ class SourceImporter(
         return ImportOutcome.Success(collected.size, groups.size, epgResult.matched, epgResult.warning)
     }
 
-    private class TooManyChannelsAbort : Exception()
-
     companion object {
         const val UNCATEGORIZED_GROUP: String = "Uncategorized"
         const val EPG_BATCH_SIZE: Int = SourceEpgImporter.EPG_BATCH_SIZE
 
         private const val FAILED_NO_FETCHER = "No fetcher configured for this source"
         private const val FAILED_NO_PLAYLIST_URL = "Playlist URL is missing"
-        private const val FAILED_BAD_SCHEME = "Playlist URL scheme is not http or https"
+        private const val FAILED_BAD_SCHEME = "Playlist URL scheme is not http, https, or content"
         private const val FAILED_FETCH = "Playlist could not be fetched"
+        private const val FAILED_LOCAL_PERMISSION = "Permission to read the selected local file was revoked"
+        private const val FAILED_LOCAL_NOT_FOUND = "Selected local file could not be found"
+        private const val FAILED_LOCAL_OPEN = "Selected local file could not be opened"
         private const val FAILED_READ = "Playlist could not be read"
         private const val FAILED_STORE = "Catalog could not be stored"
         private const val FAILED_METADATA = "Source details could not be saved"

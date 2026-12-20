@@ -12,7 +12,10 @@ import app.grainwave.livetv.hidden.filterGatewaySearchResponse
 import app.grainwave.livetv.hidden.isChannelEntityHidden
 import app.grainwave.livetv.source.RoomSourceWriter
 import app.grainwave.livetv.source.SourceId
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /**
  * Live TV search over whichever source is active.
@@ -36,6 +39,7 @@ class LiveSearchRepository(
     private val effectiveSourceResolver: EffectiveSourceResolver = EffectiveSourceResolver(),
     private val hiddenChannels: HiddenChannels? = null,
     private val gatewayScopeProvider: (suspend () -> String)? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /** Searches channels matching [query], returning at most [limit] of them. */
     suspend fun search(query: String, limit: Int = 25): GatewayResult<SearchResponse> {
@@ -53,26 +57,28 @@ class LiveSearchRepository(
         val hidden = hiddenChannels?.currentSnapshot() ?: HiddenSet.EMPTY
         val scope = RoomSourceWriter.scopeFor(SourceId(activeSourceId))
         val channels =
-            dao.getChannels(scope)
-                .asSequence()
-                .filter { channel ->
-                    !isChannelEntityHidden(activeSourceId, channel, hidden) &&
-                        (channel.name.contains(trimmed, ignoreCase = true) ||
-                            channel.displayNumber.contains(trimmed, ignoreCase = true))
-                }
-                .mapNotNull { channel ->
-                    val id = channel.channelId.toIntOrNull() ?: return@mapNotNull null
-                    ChannelDto(
-                        id = id,
-                        number = channel.number,
-                        name = channel.name,
-                        tvgId = channel.tvgId,
-                        groupId = channel.groupId,
-                        logoUrl = channel.logoUrl,
-                    )
-                }
-                .take(limit)
-                .toList()
+            withContext(ioDispatcher) {
+                dao.getChannels(scope)
+                    .asSequence()
+                    .filter { channel ->
+                        !isChannelEntityHidden(activeSourceId, channel, hidden) &&
+                            (channel.name.contains(trimmed, ignoreCase = true) ||
+                                channel.displayNumber.contains(trimmed, ignoreCase = true))
+                    }
+                    .mapNotNull { channel ->
+                        val id = channel.channelId.toIntOrNull() ?: return@mapNotNull null
+                        ChannelDto(
+                            id = id,
+                            number = channel.number,
+                            name = channel.name,
+                            tvgId = channel.tvgId,
+                            groupId = channel.groupId,
+                            logoUrl = channel.logoUrl,
+                        )
+                    }
+                    .take(limit)
+                    .toList()
+            }
         return GatewayResult.Success(SearchResponse(channels = channels))
     }
 
@@ -110,7 +116,7 @@ class LiveSearchRepository(
                 .toList()
         if (unresolvedIds.isEmpty()) return emptyMap()
         val scope = scopeProvider()
-        val rows = dao.getChannelsByIds(scope, unresolvedIds)
+        val rows = withContext(ioDispatcher) { dao.getChannelsByIds(scope, unresolvedIds) }
         if (rows.isEmpty()) return emptyMap()
         val resolved = HashMap<Int, Int>(rows.size)
         for (row in rows) {

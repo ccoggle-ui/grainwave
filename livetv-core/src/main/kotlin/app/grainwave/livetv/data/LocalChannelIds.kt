@@ -49,8 +49,12 @@ class LocalChannelIdAllocator(
         if (distinctExternalIds.isEmpty()) return emptyMap()
         return transactionRunner.runInTransaction {
             val result = mutableMapOf<String, Int>()
-            for (row in dao.findByExternalIds(sourceId.value, distinctExternalIds)) {
-                result[row.externalId] = row.localId
+            // SQLite < 3.32 (Android <= 10) caps bind variables at 999 per statement;
+            // reserve room for sourceId and chunk externalIds to <= 900.
+            for (chunk in distinctExternalIds.chunked(SQLITE_IN_CHUNK_SIZE)) {
+                for (row in dao.findByExternalIds(sourceId.value, chunk)) {
+                    result[row.externalId] = row.localId
+                }
             }
             val missing = distinctExternalIds.filter { it !in result }
             if (missing.isNotEmpty()) {
@@ -87,5 +91,8 @@ class LocalChannelIdAllocator(
 
         /** The first (largest) id allocation can ever produce. */
         const val FIRST_ALLOCATED_ID: Int = -2
+
+        /** Chunk size for `IN (:externalIds)` queries (SQLite < 3.32 limit is 999 vars). */
+        const val SQLITE_IN_CHUNK_SIZE: Int = 900
     }
 }

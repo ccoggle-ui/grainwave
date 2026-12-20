@@ -118,6 +118,7 @@ class RoomLocalStreamLookupFindChannelTest {
         ): Unit = error("unused")
 
         override fun observeHasEnabledLocalSource(): Flow<Boolean> = error("unused")
+        override fun observeLocalSourceIds(): Flow<List<String>> = error("unused")
         override suspend fun getSource(sourceId: String): LiveSourceEntity? = error("unused")
         override suspend fun getNumberedFirstChannels(
             scope: String,

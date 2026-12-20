@@ -9,7 +9,6 @@ import app.grainwave.livetv.data.ProgrammeDao
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
 import app.grainwave.livetv.source.clampEpgOffsetMinutes
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -51,7 +50,11 @@ class LocalGuideLoader(
         val channelIds: List<Int>,
     )
 
-    private val stamps = ConcurrentHashMap<StampKey, ProgrammeStamp>()
+    private val stamps =
+        object : LinkedHashMap<StampKey, ProgrammeStamp>(MAX_STAMPS + 1, 0.75f, true) {
+            override fun removeEldestEntry(eldest: Map.Entry<StampKey, ProgrammeStamp>?): Boolean =
+                size > MAX_STAMPS
+        }
 
     /**
      * Programmes overlapping `[startIso, endIso)` for [channelIds] of [sourceId], keyed by the
@@ -105,13 +108,17 @@ class LocalGuideLoader(
                 )
         }
 
-        stamps[StampKey(sourceId, startUtcMs, endUtcMs, requestedIds.sorted())] =
+        val key = StampKey(sourceId, startUtcMs, endUtcMs, requestedIds.sorted())
+        val stamp =
             ProgrammeStamp(
                 sourceId = sourceId,
                 programmeCount = entities.size,
                 maxEndUtcMs = entities.maxOfOrNull { it.endUtcMs + offsetMs } ?: 0L,
                 epgOffsetMinutes = offsetMinutes,
             )
+        synchronized(stamps) {
+            stamps[key] = stamp
+        }
 
         val byExternalId = entities.groupBy { it.channelExternalId }
         val result = LinkedHashMap<Int, List<GuideProgrammeDto>>(requestedIds.size)
@@ -136,8 +143,12 @@ class LocalGuideLoader(
     ): ProgrammeStamp? {
         val startUtcMs = parseGuideInstantMs(startIso) ?: return null
         val endUtcMs = parseGuideInstantMs(endIso) ?: return null
-        return stamps[StampKey(sourceId, startUtcMs, endUtcMs, channelIds.distinct().sorted())]
+        return synchronized(stamps) {
+            stamps[StampKey(sourceId, startUtcMs, endUtcMs, channelIds.distinct().sorted())]
+        }
     }
+
+    internal fun stampCacheSize(): Int = synchronized(stamps) { stamps.size }
 
     private fun LiveProgrammeEntity.toGuideProgramme(offsetMs: Long): GuideProgrammeDto =
         GuideProgrammeDto(
@@ -155,10 +166,11 @@ class LocalGuideLoader(
             imageUrl = iconUrl,
         )
 
-    private companion object {
+    internal companion object {
         /** Ids per `getProgrammesInWindow` call, matching the catalog writer's insert chunk. */
         const val MAX_IDS_PER_QUERY: Int = 500
         const val MINUTE_MS: Long = 60_000L
+        const val MAX_STAMPS: Int = 64
     }
 }
 

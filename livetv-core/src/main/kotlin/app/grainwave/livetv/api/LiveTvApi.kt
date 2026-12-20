@@ -17,6 +17,7 @@ import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -532,7 +533,7 @@ class LiveTvApi(
                     applyGatewayUrl(base, "api", "v1", "recordings", recordingId)
                 }
             },
-            parseSuccess = { },
+            parseSuccess = { response -> discardResponse(response) },
         )
 
     /** Requests a signed playback token and URL for [recordingId]. */
@@ -592,6 +593,7 @@ class LiveTvApi(
             val finalResponse = if (firstResponse.status == HttpStatusCode.Unauthorized) {
                 val refreshedToken = sessionProvider.refreshAccessToken(initialToken)
                 if (!refreshedToken.isNullOrBlank()) {
+                    discardResponse(firstResponse)
                     buildRequest(baseUrl, "Bearer $refreshedToken")
                 } else {
                     firstResponse
@@ -613,6 +615,7 @@ class LiveTvApi(
         parseSuccess: suspend (HttpResponse) -> T,
     ): GatewayResult<T> {
         if (response.status == HttpStatusCode.NotModified) {
+            discardResponse(response)
             return GatewayResult.NotModified
         }
 
@@ -628,6 +631,16 @@ class LiveTvApi(
             onNotEnabled()
         }
         return problem
+    }
+
+    private suspend fun discardResponse(response: HttpResponse) {
+        try {
+            response.bodyAsChannel().cancel(null)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            // Best-effort close so the underlying engine releases the connection.
+        }
     }
 
     private suspend fun parseProblem(response: HttpResponse): GatewayResult.Problem {

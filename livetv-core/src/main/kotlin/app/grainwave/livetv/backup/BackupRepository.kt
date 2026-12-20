@@ -3,6 +3,7 @@ package app.grainwave.livetv.backup
 
 import app.grainwave.livetv.data.FavoriteListsDao
 import app.grainwave.livetv.data.HiddenKind
+import app.grainwave.livetv.data.LiveFavListItemEntity
 import app.grainwave.livetv.data.LiveHiddenEntity
 import app.grainwave.livetv.data.LiveSourceEntity
 import app.grainwave.livetv.discovery.LiveTvPreferences
@@ -20,6 +21,7 @@ import app.grainwave.livetv.source.DEFAULT_ADULT_KEYWORDS
 import app.grainwave.livetv.source.SourceConfig
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
+import app.grainwave.livetv.source.clampEpgOffsetMinutes
 import app.grainwave.livetv.transfer.ConfigTransferJson
 import app.grainwave.livetv.transfer.ConfigTransferRepository
 import app.grainwave.livetv.transfer.ConfigTransferSourceStore
@@ -382,6 +384,10 @@ class BackupRepository(
         val preserveAdultFilter = existing.any { it.hideAdultGroups } && !options.allowWeakeningAdultFilter
 
         val backupSources = payload.m3uSources.orEmpty()
+        val epgOffsetBySourceRef =
+            payload.sourceSettings.orEmpty().associate { entry ->
+                entry.sourceRef to clampEpgOffsetMinutes(entry.epgOffsetMinutes)
+            }
         val selectedIndices = options.selectedSourceIndices ?: backupSources.indices.toSet()
         for (index in selectedIndices.sorted()) {
             val source = backupSources.getOrNull(index) ?: continue
@@ -418,6 +424,7 @@ class BackupRepository(
                 epgMatchedCount = 0,
                 channelCount = 0,
                 createdAtMs = nowMs,
+                epgOffsetMinutes = epgOffsetBySourceRef[index.toString()] ?: 0,
             )
             sourceStore.insertSource(config.toEntity())
             existingIds += config.id.value
@@ -574,6 +581,7 @@ class BackupRepository(
         var skippedLocalFiles = 0
         var truncatedSources = 0
         val sourceIdToRef = LinkedHashMap<String, String>()
+        val sourceSettingsList = mutableListOf<BackupSourceSettings>()
         val sources: List<TransferredM3uSource>? = if (includeSources) {
             val transferred = mutableListOf<TransferredM3uSource>()
             for (entity in sourceStore.listSources()) {
@@ -588,7 +596,15 @@ class BackupRepository(
                     truncatedSources++
                     continue
                 }
-                sourceIdToRef[entity.sourceId] = transferred.size.toString()
+                val ref = transferred.size.toString()
+                sourceIdToRef[entity.sourceId] = ref
+                val clampedOffset = clampEpgOffsetMinutes(entity.epgOffsetMinutes)
+                if (clampedOffset != 0) {
+                    sourceSettingsList += BackupSourceSettings(
+                        sourceRef = ref,
+                        epgOffsetMinutes = clampedOffset,
+                    )
+                }
                 transferred += TransferredM3uSource(
                     label = entity.label.trim(),
                     playlistUrl = playlistUrl,
@@ -657,6 +673,7 @@ class BackupRepository(
                 channelOrder = channelOrder,
                 favoriteLists = favoriteLists,
                 guide = guide,
+                sourceSettings = sourceSettingsList.takeIf { it.isNotEmpty() },
             ),
             skippedLocalFileCount = skippedLocalFiles,
             truncatedSourceCount = truncatedSources,
@@ -763,10 +780,21 @@ class BackupRepository(
                         skippedUnmappedRefs += sourceEntry.sourceRef
                         continue
                     }
+                    val existingItems = dao.getItemsForListAndSource(listId = listId, sourceId = targetSourceId)
+                    val existingKeys = existingItems.mapTo(HashSet(existingItems.size)) { it.channelKey }
+                    var nextPosition = (existingItems.maxOfOrNull { it.position } ?: -1) + 1
                     for (rawKey in sourceEntry.channelKeys) {
                         val normalizedKey = normalizeFavoriteChannelKey(targetSourceId, rawKey)
                         if (normalizedKey.isEmpty()) continue
-                        if (dao.addItemIfAbsent(listId = listId, sourceId = targetSourceId, channelKey = normalizedKey)) {
+                        if (existingKeys.add(normalizedKey)) {
+                            dao.insertItem(
+                                LiveFavListItemEntity(
+                                    listId = listId,
+                                    sourceId = targetSourceId,
+                                    channelKey = normalizedKey,
+                                    position = nextPosition++,
+                                ),
+                            )
                             itemCount++
                         }
                     }

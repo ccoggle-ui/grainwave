@@ -2,6 +2,7 @@
 package app.grainwave.livetv.backup
 
 import app.grainwave.livetv.data.LiveCacheDao
+import app.grainwave.livetv.data.LiveCacheMeta
 import app.grainwave.livetv.data.LiveChannelOrderEntity
 import app.grainwave.livetv.data.LiveFavoriteEntity
 import app.grainwave.livetv.data.LocalChannelIdAllocator
@@ -133,7 +134,7 @@ class RoomBackupChannelStateStore(
                     LiveFavoriteEntity(scope = scope, channelId = id, position = index)
                 },
             )
-            liveCacheDao.updateFavoritesEtag(scope, null)
+            markFavoritesPendingRestore(scope)
             true
         }
     }
@@ -154,8 +155,40 @@ class RoomBackupChannelStateStore(
                     LiveChannelOrderEntity(scope = scope, channelId = id, position = index)
                 },
             )
-            liveCacheDao.updateChannelOrderEtag(scope, null)
+            markChannelOrderPendingRestore(scope)
             true
+        }
+    }
+
+    private suspend fun markFavoritesPendingRestore(scope: String) {
+        if (liveCacheDao.getMeta(scope) == null) {
+            liveCacheDao.upsertMeta(
+                LiveCacheMeta(
+                    scope = scope,
+                    token = "",
+                    fetchedAtMs = 0L,
+                    stale = false,
+                    favoritesEtag = ChannelRepository.PENDING_RESTORE_ETAG,
+                ),
+            )
+        } else {
+            liveCacheDao.updateFavoritesEtag(scope, ChannelRepository.PENDING_RESTORE_ETAG)
+        }
+    }
+
+    private suspend fun markChannelOrderPendingRestore(scope: String) {
+        if (liveCacheDao.getMeta(scope) == null) {
+            liveCacheDao.upsertMeta(
+                LiveCacheMeta(
+                    scope = scope,
+                    token = "",
+                    fetchedAtMs = 0L,
+                    stale = false,
+                    channelOrderEtag = ChannelRepository.PENDING_RESTORE_ETAG,
+                ),
+            )
+        } else {
+            liveCacheDao.updateChannelOrderEtag(scope, ChannelRepository.PENDING_RESTORE_ETAG)
         }
     }
 

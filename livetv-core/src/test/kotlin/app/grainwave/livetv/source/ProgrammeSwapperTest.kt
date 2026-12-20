@@ -71,6 +71,40 @@ class ProgrammeSwapperTest {
     }
 
     @Test
+    fun `epgOffsetMinutes shifts staging window boundaries to match display time`() = runTest {
+        val dao = FakeProgrammeDao()
+        val swapper = ProgrammeSwapper(dao)
+        val nowMs = NOW_MS
+        val sixHoursMs = 6L * HOUR_MS
+        val sevenDaysMs = 7L * 24L * HOUR_MS
+        // +120 min offset means displayed time = raw + 2h.
+        // A programme ending at raw (now - 7h) displays as (now - 5h) -> must be KEPT.
+        // A programme starting at raw (now + 7d - 1h) displays as (now + 7d + 1h) -> must be DROPPED.
+        val programmes = flowOf(
+            programme(title = "kept-by-positive-offset", startUtcMs = nowMs - 8L * HOUR_MS, endUtcMs = nowMs - sixHoursMs - HOUR_MS),
+            programme(title = "dropped-by-positive-offset-high", startUtcMs = nowMs + sevenDaysMs - HOUR_MS, endUtcMs = nowMs + sevenDaysMs),
+            programme(title = "dropped-below-shifted-low", startUtcMs = nowMs - 9L * HOUR_MS, endUtcMs = nowMs - sixHoursMs - 2L * HOUR_MS),
+        )
+
+        swapper.stage(SourceId("src-a"), programmes, setOf("bbc1"), nowMs, epgOffsetMinutes = 120)
+
+        assertEquals(setOf("kept-by-positive-offset"), dao.staging.map { it.title }.toSet())
+
+        dao.staging.clear()
+        // -120 min offset means displayed time = raw - 2h.
+        // A programme starting at raw (now + 7d + 1h) displays as (now + 7d - 1h) -> must be KEPT.
+        // A programme ending at raw (now - 5h) displays as (now - 7h) -> must be DROPPED.
+        val negProgrammes = flowOf(
+            programme(title = "kept-by-negative-offset", startUtcMs = nowMs + sevenDaysMs + HOUR_MS, endUtcMs = nowMs + sevenDaysMs + 2L * HOUR_MS),
+            programme(title = "dropped-by-negative-offset-low", startUtcMs = nowMs - 7L * HOUR_MS, endUtcMs = nowMs - sixHoursMs + HOUR_MS),
+        )
+
+        swapper.stage(SourceId("src-a"), negProgrammes, setOf("bbc1"), nowMs, epgOffsetMinutes = -120)
+
+        assertEquals(setOf("kept-by-negative-offset"), dao.staging.map { it.title }.toSet())
+    }
+
+    @Test
     fun `category entries are pipe-joined with pipes stripped from items`() = runTest {
         val dao = FakeProgrammeDao()
         val swapper = ProgrammeSwapper(dao)

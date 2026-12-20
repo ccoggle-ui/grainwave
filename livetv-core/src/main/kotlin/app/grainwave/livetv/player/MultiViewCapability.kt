@@ -7,6 +7,9 @@ import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.os.Build
 import androidx.media3.common.MimeTypes
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * One decoder the device exposes, reduced to the numbers the tile budget reads.
@@ -63,18 +66,29 @@ class AndroidMultiViewDeviceProbe(
     private val context: Context,
 ) : MultiViewDeviceProbe {
     override fun totalMemoryBytes(): Long {
-        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return 0L
-        return ActivityManager.MemoryInfo()
-            .also { activityManager.getMemoryInfo(it) }
-            .totalMem
+        cachedTotalMemoryBytes?.let { return it }
+        return synchronized(cacheLock) {
+            cachedTotalMemoryBytes?.let { return it }
+            val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return 0L
+            ActivityManager.MemoryInfo()
+                .also { activityManager.getMemoryInfo(it) }
+                .totalMem
+                .also { if (it > 0L) cachedTotalMemoryBytes = it }
+        }
     }
 
-    override fun decoderCodecs(): List<DecoderCodec> =
-        runCatching {
-            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-                .filterNot { it.isEncoder }
-                .mapNotNull { info -> decoderCodec(info) }
-        }.getOrDefault(emptyList())
+    override fun decoderCodecs(): List<DecoderCodec> {
+        cachedDecoderCodecs?.let { return it }
+        return synchronized(cacheLock) {
+            cachedDecoderCodecs?.let { return it }
+            runCatching {
+                MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                    .filterNot { it.isEncoder }
+                    .mapNotNull { info -> decoderCodec(info) }
+            }.getOrDefault(emptyList())
+                .also { cachedDecoderCodecs = it }
+        }
+    }
 
     private fun decoderCodec(info: MediaCodecInfo): DecoderCodec? {
         val mimeTypes = info.supportedTypes.filter { it in MULTI_VIEW_MIME_TYPES }.toSet()
@@ -115,6 +129,13 @@ class AndroidMultiViewDeviceProbe(
 
     private companion object {
         val SOFTWARE_CODEC_PREFIXES: List<String> = listOf("omx.google.", "c2.android.", "c2.goldfish.")
+        val cacheLock = Any()
+
+        @Volatile
+        var cachedTotalMemoryBytes: Long? = null
+
+        @Volatile
+        var cachedDecoderCodecs: List<DecoderCodec>? = null
     }
 }
 
@@ -162,10 +183,26 @@ data class MultiViewLimits(
 class MultiViewCapability(
     private val probe: MultiViewDeviceProbe,
 ) {
+    private val cacheLock = Any()
+
+    @Volatile
+    private var cachedTotalMemoryBytes: Long? = null
+
+    @Volatile
+    private var cachedDecoderInstances: Int? = null
+
     /** Applies the rule to the account's `streamLimit` from `/me`, null when unknown. */
     fun evaluate(streamLimit: Int?): MultiViewLimits {
-        val totalMemoryBytes = probe.totalMemoryBytes()
-        val decoders = decoderInstances(probe.decoderCodecs())
+        val totalMemoryBytes = totalMemoryBytesCached()
+        // A single-stream account can never open multi-view, so skip probing MediaCodecList.
+        if (streamLimit != null && streamLimit in 1 until MIN_TILES) {
+            return MultiViewLimits(
+                maxTiles = streamLimit,
+                decoderInstances = cachedDecoderInstances ?: 0,
+                totalMemoryBytes = totalMemoryBytes,
+            )
+        }
+        val decoders = decoderInstancesCached()
         // An unreported totalMem (0) is not evidence of a small device, so it keeps the
         // four-tile branch and lets the decoder bound do the work.
         val ramTiles =
@@ -181,6 +218,26 @@ class MultiViewCapability(
             decoderInstances = decoders,
             totalMemoryBytes = totalMemoryBytes,
         )
+    }
+
+    /** Computes [evaluate] off the main thread on [dispatcher] (default [Dispatchers.Default]). */
+    suspend fun evaluateAsync(
+        streamLimit: Int?,
+        dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    ): MultiViewLimits = withContext(dispatcher) { evaluate(streamLimit) }
+
+    private fun totalMemoryBytesCached(): Long {
+        cachedTotalMemoryBytes?.let { return it }
+        return synchronized(cacheLock) {
+            cachedTotalMemoryBytes ?: probe.totalMemoryBytes().also { cachedTotalMemoryBytes = it }
+        }
+    }
+
+    private fun decoderInstancesCached(): Int {
+        cachedDecoderInstances?.let { return it }
+        return synchronized(cacheLock) {
+            cachedDecoderInstances ?: decoderInstances(probe.decoderCodecs()).also { cachedDecoderInstances = it }
+        }
     }
 
     companion object {

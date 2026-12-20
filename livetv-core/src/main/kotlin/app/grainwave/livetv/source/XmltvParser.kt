@@ -20,6 +20,7 @@ import org.xmlpull.v1.XmlPullParserFactory
 data class XmltvParseResult(
     val stats: ParseStats,
     val channels: Map<String, String>,
+    val channelsCapped: Boolean = false,
 )
 
 /**
@@ -31,10 +32,11 @@ data class XmltvParseResult(
  *   `ParseStats.truncated`.
  * - [MAX_CHANNELS] cap on the collected channel map (matching the M3U
  *   channel cap): past it no further channels are collected, the parse
- *   continues so programmes still stream, and `ParseStats.truncated` reports
- *   the incomplete map. (Stopping the whole parse would discard every
- *   programme after the channels; dropping only the excess channels keeps
- *   the collected map bounded while preserving the programmes.)
+ *   continues so programmes still stream, and [XmltvParseResult.channelsCapped]
+ *   reports the incomplete map without setting `ParseStats.truncated`.
+ *   (Stopping the whole parse would discard every programme after the channels;
+ *   dropping only the excess channels keeps the collected map bounded while
+ *   preserving the programmes.)
  * - [MAX_CATEGORIES_PER_PROGRAMME] cap: extra `<category>` entries on a
  *   programme are dropped.
  * - XXE pre-scan: the first 64 KiB are peeked (mark/reset, nothing consumed) and
@@ -125,6 +127,7 @@ class XmltvParser(
         var skippedMalformed = 0
         var skippedBadTimestamp = 0
         var truncated = false
+        var channelsCapped = false
         val channels = LinkedHashMap<String, String>()
 
         var inChannel = false
@@ -288,7 +291,7 @@ class XmltvParser(
                                         when {
                                             id in channels -> Unit
                                             channels.size < MAX_CHANNELS -> channels[id] = displayName ?: id
-                                            else -> truncated = true
+                                            else -> channelsCapped = true
                                         }
                                     }
                                     inChannel = false
@@ -365,6 +368,7 @@ class XmltvParser(
                 skippedBadTimestamp = skippedBadTimestamp,
             ),
             channels = channels.toMap(),
+            channelsCapped = channelsCapped,
         )
     }
 

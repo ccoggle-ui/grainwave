@@ -163,18 +163,32 @@ interface LiveCacheDao {
         }
     }
 
-    /** Clears every cached row for [scope], for example after a sign-out. */
+    /** Clears every cached row and resets stored ETags for [scope], for example after a sign-out. */
     @Transaction
     suspend fun clearScope(scope: String) {
         deleteChannels(scope)
         deleteGroups(scope)
         deleteFavorites(scope)
         deleteChannelOrder(scope)
+        upsertMeta(
+            LiveCacheMeta(
+                scope = scope,
+                token = "",
+                fetchedAtMs = 0L,
+                stale = false,
+                favoritesEtag = null,
+                channelOrderEtag = null,
+            ),
+        )
     }
 
     /** True while at least one enabled non-gateway source row exists in `livetv_sources`. */
     @Query("SELECT COUNT(*) > 0 FROM livetv_sources WHERE enabled = 1 AND kind != 'GATEWAY'")
     fun observeHasEnabledLocalSource(): Flow<Boolean>
+
+    /** Ids of all non-gateway source rows in `livetv_sources` (enabled and disabled). */
+    @Query("SELECT sourceId FROM livetv_sources WHERE kind != 'GATEWAY'")
+    fun observeLocalSourceIds(): Flow<List<String>>
 
     /** The `livetv_sources` row for [sourceId], or null when no such source exists. */
     @Query("SELECT * FROM livetv_sources WHERE sourceId = :sourceId")

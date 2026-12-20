@@ -6,6 +6,12 @@ import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.GuideResponse
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -258,6 +264,40 @@ class GuideWindowCacheTest {
         val load = loader.window(startUtcMs = 0L, channelIds = listOf(1))
 
         assertEquals(GuideWindowLoad.Failed(status = 0, code = "network_error"), load)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `loader keeps in-use mutexes across many concurrent keys and deduplicates fetches`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val callsForKey1 = AtomicInteger(0)
+        val fetcher =
+            RecordingFetcher { channelIds, _ ->
+                if (channelIds == listOf(1)) {
+                    callsForKey1.incrementAndGet()
+                    gate.await()
+                }
+                GatewayResult.Success(guideResponse(channelIds), etag = "guide-v1")
+            }
+        val loader = GuideWindowLoader(cache = GuideWindowCache(clock = clock), fetcher = fetcher, clock = clock)
+
+        val firstKey1 = async { loader.window(startUtcMs = 0L, channelIds = listOf(1)) }
+        runCurrent()
+        // Trigger many other distinct window keys while key 1 is still in flight.
+        val others = (2..40).map { ch -> async { loader.window(startUtcMs = 0L, channelIds = listOf(ch)) } }
+        runCurrent()
+        val secondKey1 = async { loader.window(startUtcMs = 0L, channelIds = listOf(1)) }
+        runCurrent()
+
+        gate.complete(Unit)
+        others.awaitAll()
+        val firstResult = firstKey1.await()
+        val secondResult = secondKey1.await()
+
+        assertTrue(firstResult is GuideWindowLoad.Loaded)
+        assertTrue(secondResult is GuideWindowLoad.Loaded)
+        assertEquals("in-use mutex must not be cleared while key 1 is in flight", 1, callsForKey1.get())
+        assertEquals("idle mutexes are released after all loads complete", 0, loader.activeLockCount())
     }
 
     private fun entry(

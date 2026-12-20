@@ -2,6 +2,7 @@
 package app.grainwave.livetv.repository
 
 import app.grainwave.livetv.data.LiveCacheDao
+import app.grainwave.livetv.data.LiveCacheMeta
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.data.LiveChannelOrderEntity
 import app.grainwave.livetv.data.LiveFavoriteEntity
@@ -120,28 +121,67 @@ class LocalChannelRepository(
      * [ioDispatcher] instead of when [state] is first collected. Repository construction
      * happens inside the guide's first composition, so the Room open and the first-page queries
      * run on IO while that composition (and any main-thread backlog behind it) finishes, rather
-     * than serially after it. Every collector awaits this one deferred; a failed query fails
-     * every collector the same way a failed first collection did.
+     * than serially after it.
      *
-     * Favorites and the refresh status are NOT warmed up here: they are cheap, frequently
-     * changing reads, so caching them at construction would serve stale favorites (and a stale
-     * status) to a collector that arrives after [setFavorites] or a refresh. Each collector
+     * A failed warm-up clears itself so the next collector retries instead of caching the
+     * failure forever. Favorites and the refresh status are NOT warmed up here: each collector
      * reads them fresh when it builds its first-page state (see [buildFirstPaintState]).
      */
-    private val firstPageWarmUp: Deferred<FirstPageSnapshot> =
-        (scope ?: CoroutineScope(SupervisorJob() + ioDispatcher)).async(ioDispatcher) {
-            LivePerf.mark("guide_first_page_start")
-            val snapshot = buildFirstPageWarmUp()
-            LivePerf.mark("guide_first_page_done rows=${snapshot.channels.size}")
-            snapshot
-        }
+    private val warmUpScope: CoroutineScope = scope ?: CoroutineScope(SupervisorJob() + ioDispatcher)
+    private val warmUpLock = Any()
+
+    @Volatile
+    private var firstPageWarmUp: Deferred<FirstPageSnapshot>? = null
 
     init {
+        getOrStartFirstPageWarmUp()
         scope?.launch {
             val config = loadConfigOrNull() ?: return@launch
-            if (shouldRefreshOnForeground(config.lastRefreshMs, clockMs())) {
+            val nowMs = clockMs()
+            if (shouldRefreshOnForeground(config.lastRefreshMs, nowMs) && !isInRefreshBackoff(nowMs)) {
                 refresh()
             }
+        }
+    }
+
+    private fun getOrStartFirstPageWarmUp(): Deferred<FirstPageSnapshot> =
+        synchronized(warmUpLock) {
+            firstPageWarmUp?.let { existing ->
+                if (!existing.isCancelled) return existing
+            }
+            val started =
+                warmUpScope.async(ioDispatcher) {
+                    LivePerf.mark("guide_first_page_start")
+                    val snapshot = buildFirstPageWarmUp()
+                    LivePerf.mark("guide_first_page_done rows=${snapshot.channels.size}")
+                    snapshot
+                }
+            firstPageWarmUp = started
+            started.invokeOnCompletion { cause ->
+                if (cause != null) {
+                    clearWarmUpIfSame(started)
+                }
+            }
+            started
+        }
+
+    private fun clearWarmUpIfSame(deferred: Deferred<FirstPageSnapshot>) {
+        synchronized(warmUpLock) {
+            if (firstPageWarmUp === deferred) {
+                firstPageWarmUp = null
+            }
+        }
+    }
+
+    private suspend fun awaitFirstPageWarmUp(): FirstPageSnapshot {
+        val deferred = getOrStartFirstPageWarmUp()
+        return try {
+            deferred.await()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            clearWarmUpIfSame(deferred)
+            throw failure
         }
     }
 
@@ -262,6 +302,13 @@ class LocalChannelRepository(
             refreshCoordinator.withSourceLock(sourceId.value) {
                 refreshMutex.withLock { runRefresh() }
             }
+        when (outcome) {
+            ChannelsRefreshResult.Updated, ChannelsRefreshResult.NotModified ->
+                resetRefreshBackoff()
+
+            is ChannelsRefreshResult.Failed ->
+                recordRefreshFailure(clockMs())
+        }
         status.update {
             when (outcome) {
                 ChannelsRefreshResult.Updated, ChannelsRefreshResult.NotModified ->
@@ -272,6 +319,66 @@ class LocalChannelRepository(
             }
         }
         return outcome
+    }
+
+    private suspend fun isInRefreshBackoff(nowMs: Long): Boolean {
+        val meta = readBackoffMeta() ?: return false
+        if (!meta.token.startsWith(REFRESH_BACKOFF_PREFIX)) return false
+        return nowMs < meta.fetchedAtMs
+    }
+
+    private suspend fun recordRefreshFailure(nowMs: Long) {
+        val existing = readBackoffMeta()
+        val prevFailures =
+            existing?.token
+                ?.takeIf { it.startsWith(REFRESH_BACKOFF_PREFIX) }
+                ?.removePrefix(REFRESH_BACKOFF_PREFIX)
+                ?.toIntOrNull()
+                ?.coerceAtLeast(0)
+                ?: 0
+        val nextFailures = prevFailures + 1
+        val shift = (nextFailures - 1).coerceAtMost(MAX_BACKOFF_SHIFT)
+        val delayMs = minOf(INITIAL_BACKOFF_MS * (1L shl shift), MAX_BACKOFF_MS)
+        writeBackoffMeta(
+            LiveCacheMeta(
+                scope = cacheScope,
+                token = "$REFRESH_BACKOFF_PREFIX$nextFailures",
+                fetchedAtMs = nowMs + delayMs,
+                stale = true,
+            ),
+        )
+    }
+
+    private suspend fun resetRefreshBackoff() {
+        val existing = readBackoffMeta() ?: return
+        if (!existing.token.startsWith(REFRESH_BACKOFF_PREFIX) || existing.fetchedAtMs == 0L) return
+        writeBackoffMeta(
+            LiveCacheMeta(
+                scope = cacheScope,
+                token = "${REFRESH_BACKOFF_PREFIX}0",
+                fetchedAtMs = 0L,
+                stale = false,
+            ),
+        )
+    }
+
+    private suspend fun readBackoffMeta(): LiveCacheMeta? =
+        try {
+            withContext(ioDispatcher) { dao.getMeta(cacheScope) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            null
+        }
+
+    private suspend fun writeBackoffMeta(meta: LiveCacheMeta) {
+        try {
+            withContext(ioDispatcher) { dao.upsertMeta(meta) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            // Best-effort backoff persistence; never mask the refresh result.
+        }
     }
 
     private suspend fun runRefresh(): ChannelsRefreshResult {
@@ -383,18 +490,21 @@ class LocalChannelRepository(
         return orderedChannels
     }
 
-    /** The favorites' channels, bounded by the favorites list itself. Callers run this on [ioDispatcher]. */
+    /** The favorites' channels, chunked to stay under SQLite's 999 bind-var limit. Callers run this on [ioDispatcher]. */
     private suspend fun loadFavoriteChannels(): List<LiveChannelEntity> {
         val favorites = dao.getFavorites(cacheScope)
         val favoriteChannels =
             if (favorites.isEmpty()) {
                 emptyList()
             } else {
-                val byId =
-                    dao.getChannelsByIds(
-                        scope = cacheScope,
-                        channelIds = favorites.map { ChannelRepository.normalizeChannelId(it.channelId) },
-                    ).associateBy { it.channelId }
+                val normalizedIds =
+                    favorites.map { ChannelRepository.normalizeChannelId(it.channelId) }.distinct()
+                val byId = HashMap<String, LiveChannelEntity>(normalizedIds.size)
+                for (chunk in normalizedIds.chunked(SQLITE_IN_CHUNK_SIZE)) {
+                    for (entity in dao.getChannelsByIds(scope = cacheScope, channelIds = chunk)) {
+                        byId[entity.channelId] = entity
+                    }
+                }
                 favorites.mapNotNull { favorite -> byId[ChannelRepository.normalizeChannelId(favorite.channelId)] }
             }
         LivePerf.mark("guide_first_page_favorites favorites=${favoriteChannels.size}")
@@ -404,7 +514,7 @@ class LocalChannelRepository(
     /**
      * One bounded snapshot for the first paint: the warmed-up first page and group counts, plus
      * the favorites' channels and the refresh status read FRESH for this collector. Favorites
-     * are re-read on every collection, concurrently with awaiting [firstPageWarmUp], so a
+     * are re-read on every collection, concurrently with awaiting [awaitFirstPageWarmUp], so a
      * [setFavorites] between construction and this collection is reflected in the first
      * emission instead of the stale set captured at construction. Real groups carry no channel
      * rows yet, so opening one before the full emission lands shows an empty grid that the full
@@ -412,7 +522,7 @@ class LocalChannelRepository(
      */
     private suspend fun buildFirstPaintState(): ChannelsState = coroutineScope {
         val favoriteChannelsDeferred = async(ioDispatcher) { loadFavoriteChannels() }
-        val warmUp = firstPageWarmUp.await()
+        val warmUp = awaitFirstPageWarmUp()
         val favoriteChannels = favoriteChannelsDeferred.await()
         val refreshStatus = status.value
         val groupViews =
@@ -550,6 +660,20 @@ class LocalChannelRepository(
          * first program window loads while the full catalog is still being read.
          */
         internal const val FIRST_PAINT_CHANNEL_LIMIT: Int = 120
+
+        /** Chunk size for `IN (:channelIds)` queries (SQLite < 3.32 limit is 999 vars). */
+        internal const val SQLITE_IN_CHUNK_SIZE: Int = 900
+
+        /** Prefix for auto-refresh failure backoff persisted in `livetv_meta` for local sources. */
+        internal const val REFRESH_BACKOFF_PREFIX: String = "refresh_backoff:"
+
+        /** Initial auto-refresh backoff after a failed refresh: 5 minutes. */
+        internal const val INITIAL_BACKOFF_MS: Long = 5L * 60L * 1000L
+
+        /** Maximum auto-refresh backoff after repeated failures: 6 hours. */
+        internal const val MAX_BACKOFF_MS: Long = 6L * 60L * 60L * 1000L
+
+        private const val MAX_BACKOFF_SHIFT: Int = 10
 
         /**
          * Number order with the file-order tiebreak: numbered channels first in ascending number,

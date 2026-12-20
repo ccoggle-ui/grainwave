@@ -54,6 +54,7 @@ class XmltvParserTest {
         assertEquals(2, result.stats.emitted)
         assertEquals(0, result.stats.skippedBadTimestamp)
         assertFalse(result.stats.truncated)
+        assertFalse(result.channelsCapped)
         assertFalse(result.stats.xxeRejected)
 
         val news = programmes[0]
@@ -248,7 +249,8 @@ class XmltvParserTest {
         val (result, programmes) = parse(xml)
 
         assertEquals(XmltvParser.MAX_CHANNELS, result.channels.size)
-        assertTrue(result.stats.truncated)
+        assertFalse(result.stats.truncated)
+        assertTrue(result.channelsCapped)
         assertEquals("Channel 0", result.channels["ch0"])
         assertEquals("Channel ${XmltvParser.MAX_CHANNELS - 1}", result.channels["ch${XmltvParser.MAX_CHANNELS - 1}"])
         assertEquals(null, result.channels["ch${XmltvParser.MAX_CHANNELS}"])
@@ -310,6 +312,7 @@ class XmltvParserTest {
         assertEquals(0, channelsOnlyResult.stats.skippedBadTimestamp)
         assertFalse(channelsOnlyResult.stats.xxeRejected)
         assertFalse(channelsOnlyResult.stats.truncated)
+        assertFalse(channelsOnlyResult.channelsCapped)
     }
 
     @Test
@@ -327,7 +330,8 @@ class XmltvParserTest {
             gunzip = false,
         )
         assertEquals(XmltvParser.MAX_CHANNELS, capped.channels.size)
-        assertTrue(capped.stats.truncated)
+        assertFalse(capped.stats.truncated)
+        assertTrue(capped.channelsCapped)
         assertEquals(0, capped.stats.emitted)
         assertNull(capped.channels["ch${XmltvParser.MAX_CHANNELS}"])
 

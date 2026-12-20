@@ -51,41 +51,48 @@ class SourceCascadeDeleter(
         }
         val scope = RoomSourceWriter.scopeFor(SourceId(sourceId))
         withContext(ioDispatcher) {
-            var deletedRows = 0L
+            try {
+                var deletedRows = 0L
 
-            suspend fun deleteChunked(
-                sql: String,
-                args: List<String>,
-            ) {
-                while (true) {
-                    yield()
-                    val deleted = executeDelete(sql, args, chunkSize.toLong())
-                    if (deleted == 0) break
-                    deletedRows += deleted
-                    onProgress(deletedRows)
-                    if (deleted < chunkSize) break
+                suspend fun deleteChunked(
+                    sql: String,
+                    args: List<String>,
+                ) {
+                    while (true) {
+                        yield()
+                        val deleted = executeDelete(sql, args, chunkSize.toLong())
+                        if (deleted == 0) break
+                        deletedRows += deleted
+                        onProgress(deletedRows)
+                        if (deleted < chunkSize) break
+                    }
                 }
-            }
 
-            // Largest tables first. Row order across tables does not affect resumability:
-            // the source row (deleted last, below) is the only marker that matters.
-            deleteChunked(SQL_DELETE_PROGRAMMES_CHUNK, listOf(sourceId))
-            deleteChunked(SQL_DELETE_PROGRAMMES_STAGING_CHUNK, listOf(sourceId))
-            deleteChunked(SQL_DELETE_CHANNELS_CHUNK, listOf(scope))
-            deleteChunked(SQL_DELETE_GROUPS_CHUNK, listOf(scope))
-            deleteChunked(SQL_DELETE_CHANNEL_ORDER_CHUNK, listOf(scope))
-            deleteChunked(SQL_DELETE_FAVORITES_CHUNK, listOf(scope))
-            deleteChunked(SQL_DELETE_HIDDEN_CHUNK, listOf(sourceId))
-            deleteChunked(
-                SQL_DELETE_LOCAL_IDS_CHUNK,
-                listOf(sourceId, LOCAL_ID_COUNTER_SOURCE_ID),
-            )
+                // Largest tables first. Row order across tables does not affect resumability:
+                // the source row (deleted last, below) is the only marker that matters.
+                deleteChunked(SQL_DELETE_PROGRAMMES_CHUNK, listOf(sourceId))
+                deleteChunked(SQL_DELETE_PROGRAMMES_STAGING_CHUNK, listOf(sourceId))
+                deleteChunked(SQL_DELETE_CHANNELS_CHUNK, listOf(scope))
+                deleteChunked(SQL_DELETE_GROUPS_CHUNK, listOf(scope))
+                deleteChunked(SQL_DELETE_CHANNEL_ORDER_CHUNK, listOf(scope))
+                deleteChunked(SQL_DELETE_FAVORITES_CHUNK, listOf(scope))
+                deleteChunked(SQL_DELETE_FAV_LIST_ITEMS_CHUNK, listOf(sourceId))
+                deleteChunked(SQL_DELETE_HIDDEN_CHUNK, listOf(sourceId))
+                deleteChunked(
+                    SQL_DELETE_LOCAL_IDS_CHUNK,
+                    listOf(sourceId, LOCAL_ID_COUNTER_SOURCE_ID),
+                )
 
-            // Source row last, in its own short transaction without a chunk limit.
-            val sourceDeleted = executeDelete(SQL_DELETE_SOURCE, listOf(sourceId), limit = null)
-            if (sourceDeleted > 0) {
-                deletedRows += sourceDeleted
-                onProgress(deletedRows)
+                // Source row last, in its own short transaction without a chunk limit.
+                val sourceDeleted = executeDelete(SQL_DELETE_SOURCE, listOf(sourceId), limit = null)
+                if (sourceDeleted > 0) {
+                    deletedRows += sourceDeleted
+                    onProgress(deletedRows)
+                }
+            } finally {
+                // Raw openHelper deletes bypass Room's generated DAO hooks; notify
+                // observers even when interrupted mid-delete after committing chunks.
+                database.invalidationTracker.refreshAsync()
             }
         }
     }
@@ -147,6 +154,9 @@ class SourceCascadeDeleter(
         internal const val SQL_DELETE_FAVORITES_CHUNK =
             "DELETE FROM livetv_favorites WHERE rowid IN " +
                 "(SELECT rowid FROM livetv_favorites WHERE scope = ? LIMIT ?)"
+        internal const val SQL_DELETE_FAV_LIST_ITEMS_CHUNK =
+            "DELETE FROM livetv_fav_list_items WHERE rowid IN " +
+                "(SELECT rowid FROM livetv_fav_list_items WHERE sourceId = ? LIMIT ?)"
         internal const val SQL_DELETE_HIDDEN_CHUNK =
             "DELETE FROM livetv_hidden WHERE rowid IN " +
                 "(SELECT rowid FROM livetv_hidden WHERE sourceId = ? LIMIT ?)"

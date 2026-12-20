@@ -56,6 +56,7 @@ class CompositeChannelSource(
     private val effectiveSourceResolver: EffectiveSourceResolver = EffectiveSourceResolver(),
     private val hiddenChannels: HiddenChannels? = null,
     private val favoriteLists: FavoriteListsRepository? = null,
+    existingLocalSourceIds: Flow<Set<String>>? = null,
     private val localFactory: (SourceId) -> GuideChannelSource,
 ) : GuideChannelSource {
 
@@ -72,6 +73,13 @@ class CompositeChannelSource(
             val activeSourceId = activeEffectiveSourceId()
             delegateFor(activeSourceId)
             LivePerf.mark("guide_active_source")
+        }
+        if (scope != null && existingLocalSourceIds != null) {
+            scope.launch {
+                existingLocalSourceIds.collect { activeIds ->
+                    retainLocals(activeIds)
+                }
+            }
         }
     }
 
@@ -188,6 +196,22 @@ class CompositeChannelSource(
     /** Releases the active source's deferred full-catalog load (local sources only). */
     override suspend fun onGuideFirstPaint() {
         delegateFor(activeEffectiveSourceId()).onGuideFirstPaint()
+    }
+
+    /** Drops a deleted or removed local source delegate from the in-memory cache. */
+    fun evictLocal(sourceId: String) {
+        locals.remove(sourceId)
+        if (latestCustomGroupChannels?.first == sourceId) {
+            latestCustomGroupChannels = null
+        }
+    }
+
+    /** Evicts every cached local source delegate whose id is no longer in [existingSourceIds]. */
+    fun retainLocals(existingSourceIds: Set<String>) {
+        val removed = locals.keys.filter { it !in existingSourceIds }
+        for (sourceId in removed) {
+            evictLocal(sourceId)
+        }
     }
 
     private suspend fun activeEffectiveSourceId(): String =

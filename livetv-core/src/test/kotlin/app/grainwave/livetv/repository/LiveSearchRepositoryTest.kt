@@ -338,6 +338,8 @@ class LiveSearchRepositoryTest {
 
         override fun observeHasEnabledLocalSource(): Flow<Boolean> = flowOf(false)
 
+        override fun observeLocalSourceIds(): Flow<List<String>> = flowOf(emptyList())
+
         override suspend fun getSource(sourceId: String): LiveSourceEntity? = null
 
         override suspend fun getChannel(scope: String, channelId: String): LiveChannelEntity? =

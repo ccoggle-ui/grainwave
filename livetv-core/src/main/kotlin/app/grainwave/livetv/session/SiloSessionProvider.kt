@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.withLock
 import org.siloserver.silo.model.auth.RefreshRequest
 import org.siloserver.silo.model.auth.RefreshResponse
 import org.siloserver.silo.network.ApiResult
+import org.siloserver.silo.network.AuthScopeSnapshot
 import org.siloserver.silo.network.ServerRegistry
 import org.siloserver.silo.network.TokenManager
 import org.siloserver.silo.network.api.AuthApi
@@ -27,6 +28,12 @@ interface SiloSessionProvider {
     /** Returns the normalized active Silo server base URL, or null when none is selected. */
     fun currentServerUrl(): String?
 
+    /**
+     * True when the active session is definitively signed out (no server selected, or the active
+     * account is marked as needing sign-in).
+     */
+    fun isSignedOut(): Boolean = currentServerUrl() == null
+
     /** Returns the active Silo access token without persisting or logging it. */
     suspend fun currentAccessToken(): String?
 
@@ -41,11 +48,18 @@ interface SiloSessionProvider {
 
 /**
  * Default [SiloSessionProvider] backed by Silo's [ServerRegistry], [TokenManager], and [AuthApi].
+ *
+ * When a scoped session is active and [sharedRefresh] is provided (the default [AuthApi]
+ * constructor), token refresh routes through [AuthApi.refreshAccountSession] so Live TV shares
+ * upstream [org.siloserver.silo.network.SiloAuthPlugin]'s refresh mutex. Concurrent 401s on Silo
+ * API calls and Live TV gateway calls therefore collapse into a single refresh instead of racing
+ * and spending a rotated refresh token.
  */
 class SiloAuthSessionProvider(
     private val serverRegistry: ServerRegistry,
     private val tokenManager: TokenManager,
     private val refreshCall: suspend (RefreshRequest) -> ApiResult<RefreshResponse>,
+    private val sharedRefresh: (suspend (AuthScopeSnapshot) -> Unit)? = null,
 ) : SiloSessionProvider {
 
     constructor(
@@ -56,6 +70,7 @@ class SiloAuthSessionProvider(
         serverRegistry = serverRegistry,
         tokenManager = tokenManager,
         refreshCall = { request -> authApi.refresh(request) },
+        sharedRefresh = { scope -> authApi.refreshAccountSession(scope) },
     )
 
     private val refreshMutex = Mutex()
@@ -74,6 +89,9 @@ class SiloAuthSessionProvider(
 
     override fun currentServerUrl(): String? = normalizeServerUrl(serverRegistry.activeEntry.value?.url)
 
+    override fun isSignedOut(): Boolean =
+        currentServerUrl() == null || serverRegistry.activeAccount.value?.needsSignIn == true
+
     override suspend fun currentAccessToken(): String? = tokenManager.getAccessToken()
 
     override suspend fun refreshAccessToken(failedToken: String?): String? = refreshMutex.withLock {
@@ -83,6 +101,28 @@ class SiloAuthSessionProvider(
         }
 
         val scope = tokenManager.snapshotCurrentScope()
+        if (scope != null && sharedRefresh != null) {
+            val scopedToken = tokenManager.getAccessTokenForScope(scope)
+            if (!scopedToken.isNullOrBlank() && scopedToken != failedToken) {
+                return@withLock scopedToken
+            }
+            if (tokenManager.getRefreshTokenForScope(scope).isNullOrBlank()) {
+                return@withLock null
+            }
+
+            // Coordinate with SiloAuthPlugin's single-flight refresh mutex via AuthApi so
+            // concurrent Silo and Live TV 401s perform only one /api/v2/auth/refresh exchange.
+            sharedRefresh(scope)
+
+            if (!scope.isSameIdentityAs(tokenManager.snapshotCurrentScope()) ||
+                tokenManager.getRefreshTokenForScope(scope).isNullOrBlank()
+            ) {
+                return@withLock null
+            }
+            return@withLock tokenManager.getAccessTokenForScope(scope)
+                ?.takeIf { it.isNotBlank() && it != failedToken }
+        }
+
         val serverIdBefore = tokenManager.getCurrentServerId()
         val refreshToken = if (scope != null) {
             tokenManager.getRefreshTokenForScope(scope)
@@ -96,7 +136,7 @@ class SiloAuthSessionProvider(
         when (val result = refreshCall(RefreshRequest(refreshToken))) {
             is ApiResult.Success -> {
                 if (scope != null) {
-                    if (tokenManager.snapshotCurrentScope() != scope ||
+                    if (!scope.isSameIdentityAs(tokenManager.snapshotCurrentScope()) ||
                         tokenManager.getRefreshTokenForScope(scope).isNullOrBlank()
                     ) {
                         return@withLock null
@@ -126,7 +166,9 @@ class SiloAuthSessionProvider(
             is ApiResult.Error -> {
                 if (result.code in AUTH_REJECTION_CODES) {
                     if (scope != null) {
-                        if (scope.credentialGenerationId == null && tokenManager.snapshotCurrentScope() == scope) {
+                        if (scope.credentialGenerationId == null &&
+                            scope.isSameIdentityAs(tokenManager.snapshotCurrentScope())
+                        ) {
                             tokenManager.invalidateSessionForScope(scope)
                         }
                     } else if (tokenManager.getCurrentServerId() == serverIdBefore) {

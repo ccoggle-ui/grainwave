@@ -261,6 +261,7 @@ object SourcePreflight {
             stats.xxeRejected -> "EPG rejected by XXE guard"
             result.channels.isEmpty() && stats.emitted == 0 -> "EPG contained no channels or programmes"
             stats.truncated -> "EPG exceeded probe size limit"
+            result.channelsCapped -> "EPG channel list exceeded limit"
             stats.skippedMalformed > 0 -> "EPG had malformed entries"
             else -> null
         }
