@@ -103,6 +103,9 @@ class LoginViewModel(
     /** Signs out of the expired account when the person replaces it. */
     private val signOutAccount: suspend (serverId: String, accountId: String) -> Boolean = { _, _ -> false },
     private val downloadSummary: suspend (serverId: String, accountId: String) -> DownloadSummary? = { _, _ -> null },
+    // GRAINWAVE-SEAM: play build hides in-app account creation
+    /** Whether in-app account creation (sign-up link) is offered in this build. */
+    private val accountCreationEnabled: Boolean = true,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -167,7 +170,7 @@ class LoginViewModel(
 
     /** Called by the navigation layer to pass data from the previous screen. */
     fun setSignupEnabled(enabled: Boolean) {
-        _uiState.update { it.copy(signupEnabled = enabled) }
+        _uiState.update { it.copy(signupEnabled = enabled && accountCreationEnabled) }
     }
 
     fun onUsernameChanged(username: String) {

@@ -472,10 +472,26 @@ val androidTvModule = module {
     // Auth ViewModels
     viewModel {
         val tokens = get<org.siloserver.silo.network.TokenManager>()
-        TvServerSetupViewModel(get(), get(), hasSession = { !tokens.getAccessToken().isNullOrBlank() })
+        TvServerSetupViewModel(
+            get(),
+            get(),
+            hasSession = { !tokens.getAccessToken().isNullOrBlank() },
+            accountCreationEnabled = BuildConfig.ACCOUNT_CREATION_ENABLED,
+        )
     }
-    viewModel { org.siloserver.silo.tv.ui.screens.auth.TvSetupViewModel(get()) }
-    viewModel { org.siloserver.silo.tv.ui.screens.auth.TvSignupViewModel(get()) }
+    // GRAINWAVE-SEAM: play build hides in-app account creation
+    viewModel {
+        org.siloserver.silo.tv.ui.screens.auth.TvSetupViewModel(
+            get(),
+            accountCreationEnabled = BuildConfig.ACCOUNT_CREATION_ENABLED,
+        )
+    }
+    viewModel {
+        org.siloserver.silo.tv.ui.screens.auth.TvSignupViewModel(
+            get(),
+            accountCreationEnabled = BuildConfig.ACCOUNT_CREATION_ENABLED,
+        )
+    }
     viewModel { params ->
         TvLoginViewModel(
             authRepository = get(),

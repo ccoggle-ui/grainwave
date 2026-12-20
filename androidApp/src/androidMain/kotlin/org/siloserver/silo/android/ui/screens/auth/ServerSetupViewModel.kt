@@ -75,6 +75,8 @@ class ServerSetupViewModel(
     },
     /** Whether the now-active server already has a signed-in session, as when a saved server is picked from Recent. */
     private val hasSession: suspend () -> Boolean = { false },
+    /** Whether in-app account creation (first-admin setup and sign-up) is offered in this build. */
+    private val accountCreationEnabled: Boolean = true,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ServerSetupUiState())
@@ -193,6 +195,10 @@ class ServerSetupViewModel(
                 when (val setupResult = getSetupStatus(candidate)) {
                     is ApiResult.Success -> {
                         if (setupResult.data.needsSetup) {
+                            if (!accountCreationEnabled) {
+                                fail(uiText(CommonR.string.grainwave_server_setup_unavailable), found)
+                                return@launch
+                            }
                             handleSuccessfulConnection(candidate, ServerSetupDestination.Setup, contract)
                             return@launch
                         }
@@ -213,9 +219,13 @@ class ServerSetupViewModel(
                     }
                 }
 
-                val signupEnabled = when (val signupResult = getSignupStatus(candidate)) {
-                    is ApiResult.Success -> signupResult.data.enabled
-                    else -> false // If we can't determine, default to no signup.
+                val signupEnabled = if (accountCreationEnabled) {
+                    when (val signupResult = getSignupStatus(candidate)) {
+                        is ApiResult.Success -> signupResult.data.enabled
+                        else -> false // If we can't determine, default to no signup.
+                    }
+                } else {
+                    false
                 }
 
                 handleSuccessfulConnection(
@@ -339,3 +349,5 @@ private data class PendingCleartextConnection(
     val destination: ServerSetupDestination,
     val contract: ServerContract?,
 )
+
+// GRAINWAVE-SEAM: play build hides first-admin account creation.

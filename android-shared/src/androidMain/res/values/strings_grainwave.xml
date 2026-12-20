@@ -7,4 +7,5 @@
     <string name="grainwave_pro_title">Grainwave Pro</string>
     <string name="grainwave_pro_status_active">Active</string>
     <string name="grainwave_pro_status_free">Free</string>
+    <string name="grainwave_server_setup_unavailable">This server hasn\'t been set up yet. Finish setup in a web browser, then sign in here.</string>
 </resources>

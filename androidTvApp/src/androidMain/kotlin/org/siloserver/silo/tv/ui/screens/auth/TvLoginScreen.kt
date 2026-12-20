@@ -85,6 +85,7 @@ import org.siloserver.silo.common.ui.marquee.MarqueeScene
 import org.siloserver.silo.common.ui.marquee.marqueeShake
 import org.siloserver.silo.common.ui.marquee.SignInHandoff
 import org.siloserver.silo.model.auth.SignInProvider
+import org.siloserver.silo.tv.BuildConfig
 import org.siloserver.silo.tv.ui.components.marquee.TvMarqueeBody
 import org.siloserver.silo.tv.ui.components.marquee.TvMarqueeButton
 import org.siloserver.silo.tv.ui.components.marquee.TvMarqueeButtonKind
@@ -128,6 +129,7 @@ fun TvLoginScreen(
     sessionExpired: Boolean = false,
     /** The saved account being signed in again: the password form opens with it filled in. */
     prefillUsername: String? = null,
+    accountCreationEnabled: Boolean = BuildConfig.ACCOUNT_CREATION_ENABLED,
     viewModel: TvLoginViewModel = koinViewModel(parameters = { parametersOf(sessionExpired) }),
     pairingReceiver: PairingReceiver = koinInject(),
     pairingAdvertiser: TvPairingAdvertiser = koinInject(),
@@ -380,7 +382,8 @@ fun TvLoginScreen(
                 onUsernameChanged = viewModel::onUsernameChanged,
                 onPasswordChanged = viewModel::onPasswordChanged,
                 onLoginClick = viewModel::onLoginClick,
-                signupEnabled = signupEnabled,
+                // GRAINWAVE-SEAM: play build hides in-app account creation
+                signupEnabled = signupEnabled && accountCreationEnabled,
                 onCreateAccount = onCreateAccount,
                 onBackToPhone = backToPhone,
                 onChangeServer = changeServer,

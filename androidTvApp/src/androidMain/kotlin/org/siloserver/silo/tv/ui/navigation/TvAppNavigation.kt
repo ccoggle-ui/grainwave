@@ -40,6 +40,7 @@ import org.siloserver.silo.network.TokenManager
 import org.siloserver.silo.repository.ProfilePromptAction
 import org.siloserver.silo.repository.ProfileRepository
 import org.siloserver.silo.repository.ProfileVerificationRecovery
+import org.siloserver.silo.tv.BuildConfig
 import org.siloserver.silo.tv.MainTvActivity
 import org.siloserver.silo.tv.ui.components.TvSelectToShowImeHost
 import org.siloserver.silo.tv.ui.shell.TvMainShell
@@ -1100,11 +1101,17 @@ fun TvAppNavigation(
             TvSelectToShowImeHost {
                 TvServerSetupScreen(
                     onContinueToLogin = { signupEnabled ->
-                        navController.navigate(TvRoute.Login(signupEnabled).route) {
+                        navController.navigate(
+                            TvRoute.Login(signupEnabled && BuildConfig.ACCOUNT_CREATION_ENABLED).route,
+                        ) {
                             popUpTo(TvRoute.ServerSetup.route) { inclusive = true }
                         }
                     },
-                    onNeedsSetup = { navController.navigate(TvRoute.Setup.route) },
+                    onNeedsSetup = {
+                        if (BuildConfig.ACCOUNT_CREATION_ENABLED) {
+                            navController.navigate(TvRoute.Setup.route)
+                        }
+                    },
                     // A saved server this TV is still signed in to.
                     onSignedIn = {
                         navController.navigate(TvRoute.ProfileSelection.route) {
@@ -1152,6 +1159,25 @@ fun TvAppNavigation(
         }
 
         composable(TvRoute.Setup.route) {
+            // GRAINWAVE-SEAM: play build hides in-app account creation
+            if (!BuildConfig.ACCOUNT_CREATION_ENABLED) {
+                LaunchedEffect(Unit) {
+                    if (navController.previousBackStackEntry != null) {
+                        navController.popBackStack()
+                    } else {
+                        val target = if (serverRegistry.activeEntry.value == null) {
+                            TvRoute.ServerSetup.route
+                        } else {
+                            TvRoute.Login().route
+                        }
+                        navController.navigate(target) {
+                            popUpTo(TvRoute.Setup.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+                return@composable
+            }
             TvSelectToShowImeHost {
                 TvSetupScreen(
                     onSetupComplete = {
@@ -1164,6 +1190,24 @@ fun TvAppNavigation(
         }
 
         composable(TvRoute.Signup.route) {
+            if (!BuildConfig.ACCOUNT_CREATION_ENABLED) {
+                LaunchedEffect(Unit) {
+                    if (navController.previousBackStackEntry != null) {
+                        navController.popBackStack()
+                    } else {
+                        val target = if (serverRegistry.activeEntry.value == null) {
+                            TvRoute.ServerSetup.route
+                        } else {
+                            TvRoute.Login().route
+                        }
+                        navController.navigate(target) {
+                            popUpTo(TvRoute.Signup.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+                return@composable
+            }
             TvSelectToShowImeHost {
                 TvSignupScreen(
                     onSignupComplete = {
@@ -1225,10 +1269,15 @@ fun TvAppNavigation(
             val prefillUsername = backStack.arguments?.getString(TvRoute.Login.ARG_USERNAME)
             TvSelectToShowImeHost {
                 TvLoginScreen(
-                    signupEnabled = signupEnabled,
+                    signupEnabled = signupEnabled && BuildConfig.ACCOUNT_CREATION_ENABLED,
                     sessionExpired = sessionExpired,
                     prefillUsername = prefillUsername,
-                    onCreateAccount = { navController.navigate(TvRoute.Signup.route) },
+                    accountCreationEnabled = BuildConfig.ACCOUNT_CREATION_ENABLED,
+                    onCreateAccount = {
+                        if (BuildConfig.ACCOUNT_CREATION_ENABLED) {
+                            navController.navigate(TvRoute.Signup.route)
+                        }
+                    },
                     // Point this TV at a different server — drop Login so Back from
                     // setup can't return to a credential form with no server bound.
                     onChangeServer = {

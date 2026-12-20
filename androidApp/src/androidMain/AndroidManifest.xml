@@ -81,7 +81,8 @@
 
                 <data android:scheme="silo" />
                 <data android:host="device" />
-                <data android:host="invite" />
+                <!-- GRAINWAVE-SEAM: play build hides in-app account creation (inviteLinkHost is "invite" only in foss) -->
+                <data android:host="${inviteLinkHost}" />
                 <data android:host="item" />
                 <data android:host="play" />
                 <data android:host="downloads" />

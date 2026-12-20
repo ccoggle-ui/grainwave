@@ -653,7 +653,12 @@ val androidModule = module {
     viewModel { org.siloserver.silo.android.ui.screens.pairing.CompanionPairingViewModel(get(), get(), get()) }
     viewModel {
         val tokens = get<org.siloserver.silo.network.TokenManager>()
-        ServerSetupViewModel(get(), get(), hasSession = { !tokens.getAccessToken().isNullOrBlank() })
+        ServerSetupViewModel(
+            get(),
+            get(),
+            hasSession = { !tokens.getAccessToken().isNullOrBlank() },
+            accountCreationEnabled = BuildConfig.ACCOUNT_CREATION_ENABLED,
+        )
     }
     viewModel {
         val signOut = get<org.siloserver.silo.android.auth.SignOutTeardown>()
@@ -662,14 +667,16 @@ val androidModule = module {
             get(), get(), get(), get(), get(), get(),
             signOutAccount = { serverId, accountId -> signOut.signOutAccount(serverId, accountId) },
             downloadSummary = { serverId, accountId -> downloads.downloadSummary(serverId, accountId) },
+            accountCreationEnabled = BuildConfig.ACCOUNT_CREATION_ENABLED,
         )
     }
     viewModel {
         org.siloserver.silo.android.ui.screens.settings.SignInSettingsViewModel(get(), get(), get(), get(), get())
     }
-    viewModel { SetupViewModel(get()) }
-    viewModel { SignupViewModel(get()) }
-    viewModel { InviteClaimViewModel(get(), get()) }
+    // GRAINWAVE-SEAM: play build hides in-app account creation
+    viewModel { SetupViewModel(get(), accountCreationEnabled = BuildConfig.ACCOUNT_CREATION_ENABLED) }
+    viewModel { SignupViewModel(get(), accountCreationEnabled = BuildConfig.ACCOUNT_CREATION_ENABLED) }
+    viewModel { InviteClaimViewModel(get(), get(), accountCreationEnabled = BuildConfig.ACCOUNT_CREATION_ENABLED) }
     viewModel { OnboardingTourViewModel(get(), get(), get(), get(), get()) }
     viewModel {
         ProfileSelectionViewModel(

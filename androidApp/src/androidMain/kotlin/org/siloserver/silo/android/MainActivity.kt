@@ -453,7 +453,8 @@ class MainActivity : ComponentActivity() {
         // GRAINWAVE-SEAM: live tv — `grainwave://livetv/tune/{channelId}`; the Live TV root reads the channel id itself.
         val liveTvRoute = app.grainwave.livetv.phone.liveTvTuneChannelId(intent?.dataString) // GRAINWAVE-SEAM: live tv
             ?.let { Route.LiveTv.route }
-        val inviteRoute = inviteClaimRouteOrNull(intent?.dataString)
+        // GRAINWAVE-SEAM: play build hides in-app account creation
+        val inviteRoute = if (BuildConfig.ACCOUNT_CREATION_ENABLED) inviteClaimRouteOrNull(intent?.dataString) else null
         // A Watch Party invitation (silo://watch-party). Ignored while Watch
         // Party is turned off (D1). The join token stays in memory in
         // WatchPartyHandoff; the route, and the consumed-route marker saved

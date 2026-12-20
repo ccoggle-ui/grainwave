@@ -28,6 +28,9 @@ data class SetupUiState(
  */
 class SetupViewModel(
     private val authRepository: AuthRepository,
+    // GRAINWAVE-SEAM: play build hides in-app account creation
+    /** Whether in-app account creation is offered in this build. */
+    private val accountCreationEnabled: Boolean = true,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SetupUiState())
@@ -46,6 +49,7 @@ class SetupViewModel(
     }
 
     fun onCreateAccountClick() {
+        if (!accountCreationEnabled) return
         if (_uiState.value.isLoading) return
         val current = _uiState.value
 
