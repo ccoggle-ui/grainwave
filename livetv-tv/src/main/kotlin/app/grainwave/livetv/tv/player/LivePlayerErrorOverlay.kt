@@ -138,6 +138,7 @@ private fun streamLimitDetail(overlay: LivePlayerOverlay.StreamLimit): String =
     when (overlay.reason) {
         StreamLimitReason.USER_LIMIT -> stringResource(R.string.livetv_player_stream_limit_user)
         StreamLimitReason.GLOBAL_LIMIT -> stringResource(R.string.livetv_player_stream_limit_global)
+        StreamLimitReason.GROUP_LIMIT -> stringResource(R.string.livetv_player_stream_limit_group)
         StreamLimitReason.OTHER -> stringResource(R.string.livetv_player_stream_limit_other, overlay.code)
     }
 

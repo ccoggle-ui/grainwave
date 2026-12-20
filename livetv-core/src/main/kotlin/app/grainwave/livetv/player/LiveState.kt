@@ -24,8 +24,9 @@ data class LiveChannel(
 sealed interface LiveErrorKind {
     /**
      * The gateway or Dispatcharr refused the stream because of a concurrent-stream
-     * limit (HTTP 429). [reason] is the relay's stable code: `user_limit_reached`
-     * or `global_limit_reached`. Never retried: retrying cannot free a slot.
+     * limit (HTTP 429). [reason] is the relay's stable code: `user_limit_reached`,
+     * `group_limit_reached` or `global_limit_reached`. Never retried: retrying
+     * cannot free a slot.
      */
     data class StreamLimit(
         val reason: String,

@@ -15,6 +15,7 @@
     <string name="livetv_phone_player_tuning">Tuning…</string>
     <string name="livetv_phone_player_retrying">Reconnecting (%1$d/%2$d)…</string>
     <string name="livetv_phone_player_error_stream_limit">All available streams are currently in use.</string>
+    <string name="livetv_phone_player_error_group_limit">Your household is using all of its Live TV streams.</string>
     <string name="livetv_phone_player_error_unauthorized">Stream authorization failed.</string>
     <string name="livetv_phone_player_error_not_enabled">Live TV is not enabled for this account.</string>
     <string name="livetv_phone_player_error_hidden">This channel is hidden.</string>

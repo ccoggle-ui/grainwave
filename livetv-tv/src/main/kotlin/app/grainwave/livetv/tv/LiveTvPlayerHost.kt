@@ -73,11 +73,13 @@ import app.grainwave.livetv.tv.player.LiveZapPreview
 import app.grainwave.livetv.tv.player.NumberEntryDisplay
 import app.grainwave.livetv.tv.player.RecordingPlaybackOverlay
 import app.grainwave.livetv.tv.player.RecordingPlayerAction
+import app.grainwave.livetv.tv.player.StreamLimitReason
 import app.grainwave.livetv.tv.player.estimateFrameRateFromSample
 import app.grainwave.livetv.tv.player.liveBannerContent
 import app.grainwave.livetv.tv.player.livePlayerKeyOutcome
 import app.grainwave.livetv.tv.player.recordingPlayerAction
 import app.grainwave.livetv.tv.player.selectedVideoFrameRate
+import app.grainwave.livetv.tv.player.streamLimitReason
 import app.grainwave.livetv.tv.search.isLiveSearchKey
 import app.grainwave.livetv.tv.ui.LiveTvDialogOption
 import app.grainwave.livetv.tv.ui.LiveTvOptionDialog
@@ -1138,7 +1140,11 @@ private fun liveCastErrorMessage(
     kind: LiveErrorKind,
     channelHiddenMessage: String,
 ): String = when (kind) {
-    is LiveErrorKind.StreamLimit -> "All Live TV streams are currently in use."
+    is LiveErrorKind.StreamLimit -> if (streamLimitReason(kind.reason) == StreamLimitReason.GROUP_LIMIT) {
+        "Your household is using all of its Live TV streams."
+    } else {
+        "All Live TV streams are currently in use."
+    }
     LiveErrorKind.StreamUnauthorized -> "Live TV stream authorization failed."
     LiveErrorKind.UpstreamUnavailable -> "This Live TV channel is unavailable."
     LiveErrorKind.NotEnabled -> "Live TV is not enabled for this profile."

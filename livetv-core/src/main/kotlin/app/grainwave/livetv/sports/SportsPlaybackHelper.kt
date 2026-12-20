@@ -40,7 +40,7 @@ data class SportsTuneFailure(
         /** `503`, the relay's `backend_unavailable` and the gateway's own upstream failures. */
         const val HTTP_UNAVAILABLE: Int = 503
 
-        /** `429`, the relay's `user_limit_reached` / `global_limit_reached`. */
+        /** `429`, the relay's `user_limit_reached` / `group_limit_reached` / `global_limit_reached`. */
         const val HTTP_STREAM_LIMIT: Int = 429
 
         /** A tune that never produced a first frame. */
