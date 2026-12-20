@@ -62,8 +62,8 @@ play-services-cast-framework = "21.5.0"
 androidx-mediarouter = "1.7.0"
 androidx-window = "1.4.0"
 # Google Play Billing Library (GRAINWAVE-SEAM: play flavor only, via :pro-billing).
-# 9.2.1 is the latest stable (2026-12-08 release notes); needs
-# PendingPurchasesParams and the QueryProductDetailsResult listener signature.
+# Pinned at 9.0.0; needs PendingPurchasesParams and the
+# QueryProductDetailsResult listener signature.
 billing = "9.0.0"
 
 [libraries]
@@ -179,8 +179,9 @@ androidx-mediarouter = { module = "androidx.mediarouter:mediarouter", version.re
 androidx-window = { module = "androidx.window:window", version.ref = "androidx-window" }
 
 # Google Play Billing (GRAINWAVE-SEAM: :pro-billing only; the foss flavor
-# classpath must never contain this). The Java artifact, not billing-ktx: ktx 9.x
-# ships Kotlin 2.3 metadata, which this project's Kotlin 2.1 compiler cannot read.
+# classpath must never contain this). The Java artifact, not billing-ktx:
+# billing-ktx is not used; the plain billing artifact is enough.
+# This project's Kotlin version is 2.4.21.
 billing = { module = "com.android.billingclient:billing", version.ref = "billing" }
 
 [plugins]

@@ -26,7 +26,7 @@ SKIP_BUILD=0
 
 APK_PATH="$REPO_ROOT/androidTvApp/build/outputs/apk/play/debug/androidTvApp-play-universal-debug.apk"
 GRADLE_TASK=":androidTvApp:assemblePlayDebug"
-APP_ID="org.siloserver.silo"
+APP_ID="us.beaconops.grainwave"
 
 log() { printf "\n\033[1;34m[build-push-shield]\033[0m %s\n" "$*"; }
 die() { printf "\n\033[1;31m[build-push-shield] ERROR:\033[0m %s\n" "$*" >&2; exit 1; }

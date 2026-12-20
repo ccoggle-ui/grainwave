@@ -54,6 +54,8 @@ jobs:
   prepare:
     name: Choose version and build
     runs-on: ubuntu-latest
+    # GRAINWAVE-SEAM: bound release job time under GitHub's 6h limit
+    timeout-minutes: 15
     permissions:
       contents: write # create the tag
       actions: read # check CI on the commit
@@ -132,7 +134,8 @@ jobs:
         run: |
           play_notes="${RUNNER_TEMP}/play-notes.txt"
           if [[ -n "${WHATS_NEW}" ]]; then
-            printf '%s\n' "${WHATS_NEW}" | head -c 500 > "${play_notes}"
+            # GRAINWAVE-SEAM: truncate by characters so a UTF-8 character is never split
+            printf '%s\n' "${WHATS_NEW}" | python3 -c 'import sys; sys.stdout.write(sys.stdin.read()[:500])' > "${play_notes}"
             source="manual workflow input"
           else
             gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
@@ -169,6 +172,8 @@ jobs:
     name: Upload to Google Play ${{ inputs.play_track || 'alpha' }}
     needs: prepare
     runs-on: ubuntu-latest
+    # GRAINWAVE-SEAM: bound release job time under GitHub's 6h limit
+    timeout-minutes: 355
     environment: play-release
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -212,7 +217,9 @@ jobs:
           restore-keys: |
             robolectric-${{ runner.os }}-
 
+      # GRAINWAVE-SEAM: bound release step time
       - name: Run unit tests
+        timeout-minutes: 120
         run: |
           ./gradlew \
             -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
@@ -227,7 +234,10 @@ jobs:
           path: "**/build/reports/tests/**"
           if-no-files-found: ignore
 
-      - name: Build App Bundles
+      # GRAINWAVE-SEAM: build each Play bundle in its own step with bounded R8 and
+      # Kotlin daemon workers so the runner keeps its memory limits.
+      - name: Build phone App Bundle
+        timeout-minutes: 300
         env:
           VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
           SILO_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.SILO_RELEASE_KEYSTORE_PASSWORD }}
@@ -236,17 +246,46 @@ jobs:
         run: |
           ./gradlew \
             -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
-            :androidApp:bundlePlayRelease :androidTvApp:bundlePlayRelease \
+            -Pandroid.r8.maxWorkers=1 \
+            -Pkotlin.daemon.jvmargs=-Xmx1536m \
+            :androidApp:bundlePlayRelease \
             "-PsiloVersionName=${VERSION}" \
             "-PsiloBuildNumber=${BUILD}" \
             "-PsiloVersionCode=${VERSION_CODE}" \
             -PsiloReleaseChannel=release \
             --max-workers=2
 
+      - name: Build TV App Bundle
+        timeout-minutes: 300
+        env:
+          VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+          SILO_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.SILO_RELEASE_KEYSTORE_PASSWORD }}
+          SILO_RELEASE_KEY_PASSWORD: ${{ secrets.SILO_RELEASE_KEY_PASSWORD }}
+          SILO_RELEASE_KEY_ALIAS: ${{ secrets.SILO_RELEASE_KEY_ALIAS }}
+        run: |
+          ./gradlew \
+            -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
+            -Pandroid.r8.maxWorkers=1 \
+            -Pkotlin.daemon.jvmargs=-Xmx1536m \
+            :androidTvApp:bundlePlayRelease \
+            "-PsiloVersionName=${VERSION}" \
+            "-PsiloBuildNumber=${BUILD}" \
+            "-PsiloVersionCode=${VERSION_CODE}" \
+            -PsiloReleaseChannel=release \
+            --max-workers=2
+
+      # GRAINWAVE-SEAM: fail the release if packaged native libraries are not 16 KB aligned
+      - name: Check 16 KB alignment of native libraries
+        timeout-minutes: 10
+        run: |
+          bash scripts/check-16kb-alignment.sh \
+            androidApp/build/outputs/bundle/playRelease/*.aab \
+            androidTvApp/build/outputs/bundle/playRelease/*.aab
+
       # Archive the R8 mappings so beta crash traces can be deobfuscated.
       # Kept out of the apks artifact, which the publish job downloads as-is.
       - name: Upload mapping files
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: r8-mapping-play
           path: |
@@ -264,6 +303,7 @@ jobs:
           cat "${notes_dir}/default.txt"
 
       - name: Upload to the ${{ inputs.play_track || 'alpha' }} track
+        timeout-minutes: 30
         run: bundle exec fastlane android upload
         env:
           PLAY_TRACK: ${{ inputs.play_track || 'alpha' }}
@@ -274,6 +314,8 @@ jobs:
     name: Build APKs
     needs: prepare
     runs-on: ubuntu-latest
+    # GRAINWAVE-SEAM: bound release job time under GitHub's 6h limit
+    timeout-minutes: 355
     environment: play-release
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -303,7 +345,9 @@ jobs:
 
       # A separate Gradle run from the bundles: the APKs carry the sideload
       # channel, and APK splits are switched off whenever a bundle task runs.
+      # GRAINWAVE-SEAM: cap R8 and Kotlin daemon workers on the release build
       - name: Build APKs
+        timeout-minutes: 300
         env:
           VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
           SILO_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.SILO_RELEASE_KEYSTORE_PASSWORD }}
@@ -312,6 +356,8 @@ jobs:
         run: |
           ./gradlew \
             -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
+            -Pandroid.r8.maxWorkers=1 \
+            -Pkotlin.daemon.jvmargs=-Xmx1536m \
             :androidApp:assembleFossRelease :androidTvApp:assembleFossRelease \
             "-PsiloVersionName=${VERSION}" \
             "-PsiloBuildNumber=${BUILD}" \
@@ -341,7 +387,7 @@ jobs:
       # Separate from the apks artifact so the publish job's download stays
       # APK-only.
       - name: Upload mapping files
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: r8-mapping-apks
           path: |
@@ -353,6 +399,8 @@ jobs:
     name: Publish the GitHub prerelease
     needs: [prepare, play, apks]
     runs-on: ubuntu-latest
+    # GRAINWAVE-SEAM: bound release job time under GitHub's 6h limit
+    timeout-minutes: 15
     permissions:
       contents: write
     env:

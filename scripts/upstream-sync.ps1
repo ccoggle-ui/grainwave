@@ -52,9 +52,16 @@ function Get-SeamFiles([string]$ForkDocPath) {
             if ($cell -eq 'File' -or $cell -match '^-+$') {
                 continue
             }
-            $normalized = $cell.Trim('`').Trim() -replace '\\', '/'
-            if (-not [string]::IsNullOrWhiteSpace($normalized)) {
-                [void]$seams.Add($normalized)
+            # A cell may name several files, each in backticks: "`a.kt`, `b.kt`".
+            $tokens = @([regex]::Matches($cell, '`([^`]+)`') | ForEach-Object { $_.Groups[1].Value })
+            if ($tokens.Count -eq 0) {
+                $tokens = @($cell)
+            }
+            foreach ($token in $tokens) {
+                $normalized = $token.Trim('`').Trim() -replace '\\', '/'
+                if (-not [string]::IsNullOrWhiteSpace($normalized)) {
+                    [void]$seams.Add($normalized)
+                }
             }
         }
     }

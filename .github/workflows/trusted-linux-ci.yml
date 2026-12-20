@@ -214,6 +214,14 @@ jobs:
             --max-workers=2
           test -s "${MODULE}/build/outputs/bundle/playRelease/${MODULE}-play-release.aab"
 
+      # GRAINWAVE-SEAM: fail when packaged native libraries are not 16 KB aligned
+      - name: Check 16 KB alignment of native libraries
+        shell: bash
+        timeout-minutes: 5
+        env:
+          MODULE: ${{ matrix.module }}
+        run: bash scripts/check-16kb-alignment.sh "${MODULE}/build/outputs/bundle/playRelease/${MODULE}-play-release.aab"
+
   unit-tests:
     name: Unit tests
     env:
@@ -402,9 +410,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # GRAINWAVE-SEAM: build the foss flavor as well; CI otherwise only validates play
           ./gradlew \
             -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
             :androidApp:assemblePlayDebug :androidTvApp:assemblePlayDebug \
+            :androidApp:assembleFossDebug :androidTvApp:assembleFossDebug \
             "${SILO_CI_CACHE_FLAG}" "${SILO_CI_PARALLEL_FLAG}" "${SILO_CI_CONFIGURATION_FLAG}" \
             --max-workers=2
 
