@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Silo Android is licensed under `AGPL-3.0-or-later`. Third-party dependencies keep their original licenses.
+Grainwave (a fork of Silo Android) is licensed under `AGPL-3.0-or-later`. Third-party dependencies keep their original licenses.
 
 ## Media3 FFmpeg Decoder AAR
 
@@ -16,7 +16,7 @@ The IEC 61937 packers in `android-shared/src/androidMain/kotlin/org/siloserver/s
 
 ## libass Subtitles
 
-Silo uses [`ass-media` 0.5.1](https://github.com/peerless2012/libass-android) under the MIT license to integrate authored ASS/SSA subtitle rendering with AndroidX Media3. Its native package includes [`libass`](https://github.com/libass/libass), distributed under the ISC license, plus libass's font and text-shaping dependencies under their respective upstream licenses.
+Grainwave uses [`ass-media` 0.5.1](https://github.com/peerless2012/libass-android) under the MIT license to integrate authored ASS/SSA subtitle rendering with AndroidX Media3. Its native package includes [`libass`](https://github.com/libass/libass), distributed under the ISC license, plus libass's font and text-shaping dependencies under their respective upstream licenses.
 
 ## libdovi
 
@@ -26,7 +26,7 @@ The packaged AAR uses the lock recorded in `outputs.packagedCargoLockSha256`. Th
 
 ## TMDB Logo
 
-`android-shared/src/androidMain/res/drawable/tmdb_logo.xml` is TMDB's approved "alt short" logo from <https://www.themoviedb.org/about/logos-attribution>, converted to a VectorDrawable without changing its shape or colours. It is a trademark of TMDB and is not covered by this repository's license. Silo shows it next to TMDB scores; keep it unmodified and less prominent than Silo's own branding.
+`android-shared/src/androidMain/res/drawable/tmdb_logo.xml` is TMDB's approved "alt short" logo from <https://www.themoviedb.org/about/logos-attribution>, converted to a VectorDrawable without changing its shape or colours. It is a trademark of TMDB and is not covered by this repository's license. Grainwave shows it next to TMDB scores; keep it unmodified and less prominent than Grainwave's own branding.
 
 ## Lucide Icons
 
@@ -36,9 +36,13 @@ The card-overlay glyphs in `android-shared/src/androidMain/kotlin/org/siloserver
 
 The phone and TV apps bundle [Inter](https://github.com/rsms/inter) (`res/font/inter_*`, including Inter Tight) and [Outfit](https://github.com/Outfitio/Outfit-Fonts) (`res/font/outfit_*.ttf`). Both are distributed under the SIL Open Font License 1.1.
 
+## Bouncy Castle
+
+Grainwave uses [Bouncy Castle](https://www.bouncycastle.org/) (`org.bouncycastle:bcprov-jdk18on` and `org.bouncycastle:bctls-jdk18on` 1.87 in `gradle/libs.versions.toml`) under the Bouncy Castle License (MIT-style) for the TLS-PSK server used in local companion pairing.
+
 ## Tink
 
-Silo uses [`tink-android` 1.8.0](https://github.com/tink-crypto/tink-java) (`com.google.crypto.tink:tink-android`) under the Apache License 2.0 for authenticated encryption of direct-source credentials.
+Grainwave uses [`tink-android` 1.8.0](https://github.com/tink-crypto/tink-java) (`com.google.crypto.tink:tink-android` in `gradle/libs.versions.toml`) under the Apache License 2.0 for authenticated encryption of direct-source credentials.
 
 ## Arabic Subtitle Fonts
 

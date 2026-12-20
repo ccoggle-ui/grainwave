@@ -10,7 +10,7 @@ A detailed inventory of what the Android **phone** and **TV** clients do today. 
 
 File pointers are repository-relative.
 
-> **Important exposure note:** Requests is live on both Android surfaces, gated by the server's `requests_enabled` flag (`/api/v2/requests/status`), and reached from the profile menu and search on phone and TV — matching the Apple clients. Request administration (approve, decline, retry, limits, auto-approve) stays in web admin. The admin screens (users/sessions/logs/scans) remain inaccessible. Watch Party is experimental, behind Settings → Experimental → Watch Party.
+> **Important exposure note:** Requests is live on both Android surfaces, gated by the server's `requests_enabled` flag (`/api/v2/requests/status`), and reached from the profile menu and search on phone and TV — matching the Apple clients. Request administration (approve, decline, retry, limits, auto-approve) stays in web admin. The admin screens (users/sessions/logs/scans) remain inaccessible. Watch Party is enabled by default across debug and release builds under Settings → General → Features → Watch Party, gated by server room and playback capabilities.
 
 ---
 
@@ -50,21 +50,21 @@ File pointers are repository-relative.
 | Landscape-on-play (auto-rotate aware) | 🚧 | ➖ | Implemented then reverted; pending re-apply |
 | Picture-in-Picture | ✅ | ✅ | `SiloPictureInPictureCoordinator`; enters on home-press during playback |
 
-## Watch Party (experimental)
+## Watch Party
 
-Shown only while Settings → Experimental → Watch Party is on (default on in debug builds, off in release builds) and the server advertises Watch Party.
+On by default across debug and release builds under Settings → General → Features → Watch Party (graduated from Experimental). Requires the server's room and playback capabilities.
 
 | Feature | Phone | TV | Notes |
 |---|:---:|:---:|---|
-| Hub: host, join by code, Return to Party, Rejoin | 🧪 | 🧪 | Profile menu; detail page party action |
-| Lobby: staged title, Host Picks or voting, lobby Ready, suggestions | 🧪 | 🧪 | Only the room's phase opens the player |
-| Invitations | 🧪 | 🧪 | Phone: share/copy link, `silo://watch-party`; TV: code and QR |
-| Episode choice and shared resume | 🧪 | 🧪 | Continue Together, personal Continue Watching, Hide for me and Undo |
-| Next episode | 🧪 | 🧪 | Ten second countdown with paused preparation, Play now, Cancel, Change title and Wait for host |
-| Guest playback controls and activity | 🧪 | 🧪 | Everyone permits seeking and manual skips. A previous play and pause grant stays limited. |
-| Synced playback (server clock, rate convergence, catch-up) | 🧪 | 🧪 | Shared `RoomPlaybackBinding` |
-| Party panel on Back: Leave, Return everyone to lobby, End | 🧪 | 🧪 | Host-only actions per role |
-| Reconnect, socket rotation, same-profile replacement | 🧪 | 🧪 | Room socket owned by `RoomSession` |
+| Hub: host, join by code, Return to Party, Rejoin | ✅ | ✅ | Profile menu; detail page party action |
+| Lobby: staged title, Host Picks or voting, lobby Ready, suggestions | ✅ | ✅ | Only the room's phase opens the player |
+| Invitations | ✅ | ✅ | Phone: share/copy link, `silo://watch-party`; TV: code and QR |
+| Episode choice and shared resume | ✅ | ✅ | Continue Together, personal Continue Watching, Hide for me and Undo |
+| Next episode | ✅ | ✅ | Ten second countdown with paused preparation, Play now, Cancel, Change title and Wait for host |
+| Guest playback controls and activity | ✅ | ✅ | Everyone permits seeking and manual skips. A previous play and pause grant stays limited. |
+| Synced playback (server clock, rate convergence, catch-up) | ✅ | ✅ | Shared `RoomPlaybackBinding` |
+| Party panel on Back: Leave, Return everyone to lobby, End | ✅ | ✅ | Host-only actions per role |
+| Reconnect, socket rotation, same-profile replacement | ✅ | ✅ | Room socket owned by `RoomSession` |
 
 ## Offline & Downloads
 
@@ -202,6 +202,6 @@ Reset to Provider uses the v2 metadata refresh job with `mode=reset` and the cur
 
 **TV** is a 10-foot, D-pad client focused on browsing and playback, including audiobooks, calendar, the subtitle suite, person detail, and system Watch Next integration. It intentionally omits ebooks/reading and downloads management.
 
-**Not currently exposed on either Android surface:** the admin stats dashboard, full admin management (users/sessions/logs/scans), and request moderation (approve, decline, retry), which stays in web admin. **Experimental:** Watch Party, behind Settings → Experimental.
+**Not currently exposed on either Android surface:** the admin stats dashboard, full admin management (users/sessions/logs/scans), and request moderation (approve, decline, retry), which stays in web admin. Watch Party is on by default in debug and release builds under Settings → General → Features → Watch Party.
 
 Both apps share the same networking, auth, repositories, most ViewModels, and the entire Media3 playback/capability stack.

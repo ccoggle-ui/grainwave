@@ -78,14 +78,13 @@ Same-category literals also live in Kotlin and are unchanged for the same reason
 `PipActionCapability` extras, `WatchNextProfileExpiryReceiver.ACTION_PROFILE_EXPIRY`, and the
 `MainActivity` external-route extras in `androidApp/.../MainActivity.kt:131,141`.
 
-## Not changed: ID-derived consumers outside the app artifact
+## Not changed (and later updated): ID-derived consumers outside the app artifact
 
-These read the application id but do not ship inside the APK. Task 3 changes only the install
-identity, so they are recorded here rather than edited:
+These read the application id but do not ship inside the APK. Task 3 originally left them unchanged; `fastlane/` and `scripts/test-fastlane-lanes.rb` have since been updated to `us.beaconops.grainwave`:
 
 | Location | Old value | Impact / follow-up |
 |----------|-----------|--------------------|
-| `fastlane/Appfile:8`, `fastlane/Fastfile:13`, `scripts/test-fastlane-lanes.rb:93` | `org.siloserver.silo` | Play upload lane still names the upstream package. The fork does not submit to Play yet; update before any Play use. |
+| `fastlane/Appfile:9`, `fastlane/Fastfile:14`, `scripts/test-fastlane-lanes.rb:93` | `us.beaconops.grainwave` | Already updated to match the fork `applicationId`. `Appfile` and `Fastfile` carry `# GRAINWAVE-SEAM` markers. |
 | `scripts/android-playback-test.sh:45-48`, `scripts/build-push-shield.sh:29` | `APP_ID="org.siloserver.silo"` | adb install/broadcast helpers target the old package and will not find the fork build. Update when these dev scripts are next used. |
 | `README.md:5,34,261`, `AGENTS.md:30`, `docs/auth-api-v2.md:190`, `docs/plans/*`, `docs/playback/*` | `org.siloserver.silo` | Upstream documentation and historical notes. The branding pass (task 4) and the fork README own the user-facing rewrite. |
 | `proguard-rules.pro:29-35,96` | `org.siloserver.silo.**` | R8 keep rules for Kotlin classes, not the install id. Correct as written because namespaces stay. |

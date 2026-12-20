@@ -38,12 +38,13 @@ one `foss` APK per app on a GitHub prerelease (`grainwave-1.0.0-23.apk`,
 `grainwave-tv-1.0.0-23.apk`). Its
 notes list the pull requests merged since the previous build, grouped by label.
 
-Play's "What's new" (500 characters at most) is Claude's short summary of those
-pull request titles: what's new, and where to test. The run sends Claude only
-the section names and titles, never pull request bodies, comments, or code. If
-the summary fails, or the `ANTHROPIC_API_KEY` repository secret isn't set, the
-run uses the plain list of Features and Fixes instead. Either way the run's
-summary page shows the text.
+Play's "What's new" (500 characters at most) uses the optional `whats_new`
+workflow input if provided. Otherwise `.github/workflows/release.yml` runs
+`python3 scripts/release-version.py store-notes 500` on GitHub's generated
+release notes, keeping Features and Fixes entries (plus `feat`, `fix`, and
+`perf` Conventional Commits) as a plain bulleted list, or falling back to
+`Bug fixes and improvements.`. It does not invoke `scripts/summarize-release-notes.sh`
+or any Claude summarizer. Either way, the run's summary page shows the text.
 
 It requires **Android Builds** to have passed on the commit, so run it once
 `main` is green. It also runs every unit test on that commit before uploading.
@@ -85,7 +86,8 @@ optional ones are marked below:
 - `SILO_RELEASE_KEY_PASSWORD` — optional; defaults to
   `SILO_RELEASE_KEYSTORE_PASSWORD` per `scripts/decode-release-secrets.sh`.
 - `SILO_GOOGLE_SERVICES_JSON_B64` — optional; phone push notifications are
-  disabled if unset.
+  disabled if unset. When set, it must be a base64-encoded
+  `google-services.json` configured for package `us.beaconops.grainwave`.
 - `PLAY_SERVICE_ACCOUNT_JSON`
 
 Keep an offline, encrypted backup of the release keystore.
@@ -101,10 +103,8 @@ Keep an offline, encrypted backup of the release keystore.
 2. In Play Console → Production, review the draft release and send it for
    review.
 3. On GitHub → Releases, edit the `v1.0.0` draft notes.
-4. When Play approves, publish the GitHub release. The store Downloader codes
-   and the `releases/latest` APK links then serve this version. After the first
-   store release, switch the README, the user manual, and the community bot's
-   answers from the beta codes to the store codes.
+4. When Play approves, publish the GitHub release so GitHub Releases serves
+   that version's APKs.
 
 While the draft exists, version 1.0.0 counts as released: Release refuses
 `bump: build`, and `bump: minor` starts 1.1.0. If Play rejects the build, delete
@@ -131,23 +131,26 @@ released.
   store releases. Older tags with build metadata, such as `v1.0.0+21`, were
   tester builds from before this scheme.
 
-## Downloader and APK links
+## Per-tag prerelease APKs and links
 
-Until the first store release, give out the beta Downloader codes by AFTVnews,
-2988950 (phones) and 6033910 (Android TV). The README, the user manual, and the
-community bot's answers use them. They link to the newest tester build:
-`releases/download/beta-latest/grainwave-latest-beta.apk` and
-`releases/download/beta-latest/grainwave-tv-latest-beta.apk`. Every Release
-run moves the `beta-latest` tag to its commit and replaces those two files on
-the "Latest tester build" prerelease, unless a newer tester build already
-exists.
+Each `release.yml` run publishes two universal `foss` APKs (built with
+`-PsiloReleaseChannel=sideload`) directly on that build's `vX.Y.Z-beta.B`
+GitHub prerelease:
 
-The store Downloader codes, 1141108 (phones) and 2249835 (Android TV), link to
-`releases/latest/download/grainwave-latest-universal-release.apk` and
-`releases/latest/download/grainwave-tv-latest-universal-release.apk`. When a
-store release is published, `published.yml` copies its APKs to those names.
-Tester builds are prereleases, so they never move these links. Until the first
-store release, `releases/latest` is the old `v1.0.0+21` tester build, so don't
-give out the store codes yet. Someone moving from a beta build to a store code
-has to uninstall first, because tester builds have higher version codes than the
-store build.
+- Phones and tablets: `grainwave-${VERSION}-${BUILD}.apk`
+  (copied from `androidApp/build/outputs/apk/foss/release/androidApp-foss-universal-release.apk`)
+- Android TV: `grainwave-tv-${VERSION}-${BUILD}.apk`
+  (copied from `androidTvApp/build/outputs/apk/foss/release/androidTvApp-foss-universal-release.apk`)
+
+The `play` App Bundles are built in a separate Gradle invocation with
+`-PsiloReleaseChannel=release` and uploaded via Fastlane to the selected Play
+track (`alpha` by default).
+
+When `promote.yml` promotes a tester build to a store release draft (`vX.Y.Z`),
+it downloads `*.apk` from the `vX.Y.Z-beta.B` prerelease and attaches those same
+per-tag APK filenames to the `vX.Y.Z` GitHub draft release.
+
+There is no `beta-latest` tag update job and no `published.yml` workflow in
+`.github/workflows/`. Link users to the GitHub Releases page (or a specific
+`vX.Y.Z-beta.B` / `vX.Y.Z` release asset) rather than `beta-latest` or
+renamed `*-latest-*` URLs.
