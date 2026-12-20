@@ -34,6 +34,10 @@ class LivePlayerOverlayTest {
             livePlayerOverlay(LiveState.Error(channel, LiveErrorKind.StreamLimit("global_limit_reached"))),
         )
         assertEquals(
+            LivePlayerOverlay.StreamLimit(StreamLimitReason.GROUP_LIMIT, "group_limit_reached"),
+            livePlayerOverlay(LiveState.Error(channel, LiveErrorKind.StreamLimit("group_limit_reached"))),
+        )
+        assertEquals(
             LivePlayerOverlay.StreamLimit(StreamLimitReason.OTHER, "http_429"),
             livePlayerOverlay(LiveState.Error(channel, LiveErrorKind.StreamLimit("http_429"))),
         )

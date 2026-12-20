@@ -47,7 +47,8 @@ enum class LiveFailureKind {
  *   already converted from its delta-seconds form; null when the response carried
  *   none or carried an unparsable value.
  * @param reason the relay's stable reason code (`user_limit_reached`,
- *   `global_limit_reached`, `backend_unavailable`) or the gateway problem code.
+ *   `group_limit_reached`, `global_limit_reached`, `backend_unavailable`) or the
+ *   gateway problem code.
  * @param status the HTTP status when there was one, else 0.
  */
 data class LiveFailure(

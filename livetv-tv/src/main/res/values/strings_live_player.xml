@@ -8,6 +8,7 @@
     <string name="livetv_player_stream_limit_title">All your streams are in use</string>
     <string name="livetv_player_stream_limit_user">Your account has reached its stream limit.</string>
     <string name="livetv_player_stream_limit_global">The server has reached its stream limit. Try again later.</string>
+    <string name="livetv_player_stream_limit_group">Your household is using all of its Live TV streams.</string>
     <string name="livetv_player_stream_limit_other">Reason: %1$s</string>
     <string name="livetv_player_upstream_title">This channel is unavailable right now</string>
     <string name="livetv_player_upstream_body">The source did not respond. Try again in a moment.</string>

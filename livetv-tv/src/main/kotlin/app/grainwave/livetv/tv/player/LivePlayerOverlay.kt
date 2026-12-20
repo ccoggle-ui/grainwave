@@ -13,6 +13,9 @@ enum class StreamLimitReason {
     /** The backend is at its global limit (`global_limit_reached`). */
     GLOBAL_LIMIT,
 
+    /** This account's household group is at its shared limit (`group_limit_reached`). */
+    GROUP_LIMIT,
+
     /** Any other or missing reason; the raw [LivePlayerOverlay.StreamLimit.code] is shown. */
     OTHER,
 }
@@ -74,8 +77,10 @@ fun streamLimitReason(code: String): StreamLimitReason =
     when (code) {
         USER_LIMIT_CODE -> StreamLimitReason.USER_LIMIT
         GLOBAL_LIMIT_CODE -> StreamLimitReason.GLOBAL_LIMIT
+        GROUP_LIMIT_CODE -> StreamLimitReason.GROUP_LIMIT
         else -> StreamLimitReason.OTHER
     }
 
 private const val USER_LIMIT_CODE: String = "user_limit_reached"
 private const val GLOBAL_LIMIT_CODE: String = "global_limit_reached"
+private const val GROUP_LIMIT_CODE: String = "group_limit_reached"

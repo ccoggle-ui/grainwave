@@ -728,7 +728,11 @@ private fun MiniChannelSheetOverlay(
 
 @Composable
 private fun errorMessage(kind: LiveErrorKind): String = when (kind) {
-    is LiveErrorKind.StreamLimit -> stringResource(R.string.livetv_phone_player_error_stream_limit)
+    is LiveErrorKind.StreamLimit -> if (kind.reason == "group_limit_reached") {
+        stringResource(R.string.livetv_phone_player_error_group_limit)
+    } else {
+        stringResource(R.string.livetv_phone_player_error_stream_limit)
+    }
     LiveErrorKind.StreamUnauthorized -> stringResource(R.string.livetv_phone_player_error_unauthorized)
     LiveErrorKind.NotEnabled -> stringResource(R.string.livetv_phone_player_error_not_enabled)
     LiveErrorKind.UpstreamUnavailable -> stringResource(R.string.livetv_phone_player_error_unavailable)
