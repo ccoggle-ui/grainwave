@@ -7,10 +7,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The Settings → Experimental → Watch Party toggle. It is device-local (never
- * synced with the server's settings) and, until the user chooses, follows
- * [defaultEnabled]: on in debug builds, off in release builds. Turning it off
- * hides every entry point, and [onDisabled] leaves any active party.
+ * The Settings → General → Features → Watch Party toggle. It is device-local
+ * (never synced with the server's settings) and, until the user chooses,
+ * follows [defaultEnabled]: enabled by default in debug and release builds.
+ * Turning it off hides every entry point, and [onDisabled] leaves any active
+ * party.
  */
 class WatchPartyExperiment(
     private val read: () -> Boolean?,

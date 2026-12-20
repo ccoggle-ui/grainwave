@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
+import androidx.media3.common.Player
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
@@ -80,13 +81,28 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
 
     private var currentGroupId: String = ChannelGroupIds.ALL
     private var focusChannelId: String? = null
+    private var focusChannelName: String = ""
+    private var stoppedLiveChannel: LiveChannel? = null
+    private var isActivityStarted: Boolean = false
+    private var isActivityResumed: Boolean = false
     private var released: Boolean = false
 
     private var inPipMode by mutableStateOf(false)
+    private var pipAllowed by mutableStateOf(false)
     private var previewChannel by mutableStateOf<LiveChannel?>(null)
     private var channels by mutableStateOf<List<LiveChannelEntity>>(emptyList())
     private var programmesByChannel by mutableStateOf<Map<Int, List<GuideProgrammeDto>>>(emptyMap())
     private var nowUtcMs by mutableLongStateOf(System.currentTimeMillis())
+
+    private val screenOnPlayerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            updateKeepScreenOn()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            updateKeepScreenOn()
+        }
+    }
 
     private val zapSource = RepositoryZapChannelSource(channelSource) { currentGroupId }
     private val debouncer by lazy {
@@ -103,12 +119,19 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
 
     private val pipReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            val action = intent?.action
+            if (isRecordingMode() &&
+                (action == PipActionMapper.ACTION_CHANNEL_UP || action == PipActionMapper.ACTION_CHANNEL_DOWN)
+            ) {
+                return
+            }
             PipActionMapper.dispatch(
-                action = intent?.action,
+                action = action,
                 navigator = navigator,
                 currentChannelId = focusChannelId ?: activeChannelId(),
                 onZapPreview = { target ->
                     focusChannelId = target.channelId
+                    focusChannelName = target.name
                     previewChannel = target.toLiveChannel()
                 },
                 onClose = { releaseAndFinish() },
@@ -118,9 +141,9 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        pipAllowed = supportsLivePip() && isLivePipAllowed()
         registerPipReceiver()
-        updateLivePipParams(this)
+        controller.player?.addListener(screenOnPlayerListener)
 
         composeScope.launch { recomposer.runRecomposeAndApplyChanges() }
         val composeView = ComposeView(this).apply {
@@ -140,6 +163,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                         PhoneRecordingPlayer(
                             player = controller.player,
                             recording = recording,
+                            inPipMode = inPipMode,
                             onSeek = controller::seekBy,
                             onTogglePlayback = controller::togglePlayback,
                             onClose = ::releaseAndFinish,
@@ -153,7 +177,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                         programmesByChannel = programmesByChannel,
                         nowUtcMs = nowUtcMs,
                         inPipMode = inPipMode,
-                        pipSupported = supportsLivePip(),
+                        pipSupported = pipAllowed,
                         onZap = ::zap,
                         onSelectChannel = { entity ->
                             entity.toLiveChannel()?.let { channel ->
@@ -167,7 +191,9 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                                 tuneChannel(failed)
                             }
                         },
-                        onEnterPip = { enterLivePipMode(this@LivePlayerPhoneActivity) },
+                        onEnterPip = {
+                            enterLivePipMode(this@LivePlayerPhoneActivity, isRecording = isRecordingMode())
+                        },
                         onClose = ::releaseAndFinish,
                         audioTracks = audioTracks,
                         isAutoAudio = isAutoAudio,
@@ -193,19 +219,58 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         observeRepository()
         observePlayerState()
         startClockTick()
-        handleLaunchIntent(intent)
+        handleLaunchIntent(intent, savedInstanceState)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        isActivityStarted = true
+        val channelToResume = stoppedLiveChannel
+        if (channelToResume != null && !released && !inPipMode && !isInPictureInPictureMode && !isRecordingMode()) {
+            stoppedLiveChannel = null
+            tuneChannel(channelToResume)
+        }
+        updateKeepScreenOn()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isActivityResumed = true
+        pipAllowed = supportsLivePip() && isLivePipAllowed()
+        updateKeepScreenOn()
+    }
+
+    override fun onPause() {
+        isActivityResumed = false
+        updateKeepScreenOn()
+        super.onPause()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!isRecordingMode()) {
+            val savedId = focusChannelId ?: stoppedLiveChannel?.id?.toString() ?: activeChannelId()
+            if (!savedId.isNullOrBlank()) {
+                outState.putString(STATE_FOCUS_CHANNEL_ID, savedId)
+                outState.putString(
+                    STATE_CHANNEL_NAME,
+                    focusChannelName.ifBlank { stoppedLiveChannel?.name.orEmpty() },
+                )
+            }
+            outState.putString(STATE_GROUP_ID, currentGroupId)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleLaunchIntent(intent)
+        handleLaunchIntent(intent, savedInstanceState = null)
     }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (!released && !isInPictureInPictureMode) {
-            enterLivePipMode(this)
+        if (!released && !inPipMode && !isInPictureInPictureMode && canAutoEnterPip()) {
+            enterLivePipMode(this, isRecording = isRecordingMode())
         }
     }
 
@@ -218,6 +283,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         if (!isInPictureInPictureMode) {
             applyImmersiveFullscreen()
         }
+        updateKeepScreenOn()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -228,12 +294,30 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     }
 
     override fun onStop() {
+        isActivityStarted = false
+        updateKeepScreenOn()
         super.onStop()
-        if (inPipMode || isFinishing) {
+        if (inPipMode || isInPictureInPictureMode || isFinishing) {
             releasePlayerOnce()
             if (!isFinishing) {
                 finish()
             }
+            return
+        }
+        if (released) return
+        navigator.cancel()
+        if (isRecordingMode()) {
+            controller.player?.pause()
+        } else {
+            val liveState = controller.state.value
+            val activeChannel = if (liveState is LiveState.Error || liveState is LiveState.Idle) {
+                null
+            } else {
+                previewChannel ?: liveState.liveChannel()
+            }
+            stoppedLiveChannel = activeChannel
+            previewChannel = null
+            controller.stop()
         }
     }
 
@@ -246,9 +330,15 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         super.onDestroy()
     }
 
-    private fun handleLaunchIntent(launchIntent: Intent?) {
+    private fun handleLaunchIntent(
+        launchIntent: Intent?,
+        savedInstanceState: Bundle? = null,
+    ) {
+        stoppedLiveChannel = null
         val recordingUrl = launchIntent?.getStringExtra(EXTRA_RECORDING_URL)?.takeIf { it.isNotBlank() }
         if (recordingUrl != null) {
+            focusChannelId = null
+            focusChannelName = ""
             val recordingId = launchIntent?.getStringExtra(EXTRA_RECORDING_ID)?.takeIf { it.isNotBlank() }
             val expiresAtMs = launchIntent
                 ?.getLongExtra(EXTRA_RECORDING_EXPIRES_AT_MS, NO_EXPIRES_AT_MS)
@@ -269,9 +359,17 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             )
             return
         }
-        currentGroupId = launchIntent?.getStringExtra(EXTRA_GROUP_ID)
+        currentGroupId = savedInstanceState?.getString(STATE_GROUP_ID)
             ?.takeIf { it.isNotBlank() }
+            ?: launchIntent?.getStringExtra(EXTRA_GROUP_ID)
+                ?.takeIf { it.isNotBlank() }
             ?: ChannelGroupIds.ALL
+        val restoredChannelId = savedInstanceState?.getString(STATE_FOCUS_CHANNEL_ID)?.toIntOrNull()
+        if (restoredChannelId != null) {
+            val restoredChannelName = savedInstanceState.getString(STATE_CHANNEL_NAME).orEmpty()
+            tuneChannel(LiveChannel(id = restoredChannelId, name = restoredChannelName))
+            return
+        }
         val channelId = launchIntent?.getIntExtra(EXTRA_CHANNEL_ID, NO_CHANNEL_ID) ?: NO_CHANNEL_ID
         val channelName = launchIntent?.getStringExtra(EXTRA_CHANNEL_NAME).orEmpty()
         if (channelId != NO_CHANNEL_ID) {
@@ -287,6 +385,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private fun tuneChannel(channel: LiveChannel) {
         if (released) return
         focusChannelId = channel.id.toString()
+        focusChannelName = channel.name
         controller.tune(channel)
     }
 
@@ -294,6 +393,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         if (released) return
         val target = navigator.zap(direction, focusChannelId ?: activeChannelId()) ?: return
         focusChannelId = target.channelId
+        focusChannelName = target.name
         previewChannel = target.toLiveChannel()
     }
 
@@ -316,6 +416,13 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                 if (channel != null && state !is LiveState.Error) {
                     lastChannels.record(channel.id.toString())
                 }
+                updateKeepScreenOn()
+            }
+        }
+        activityScope.launch {
+            controller.recording.collect { recording ->
+                updateLivePipParams(this@LivePlayerPhoneActivity, isRecording = recording != null)
+                updateKeepScreenOn()
             }
         }
     }
@@ -404,6 +511,45 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     )
     private var handoffChannel: LiveChannel? = null
 
+    private fun isRecordingMode(): Boolean = controller.recording.value != null
+
+    private fun canAutoEnterPip(): Boolean {
+        val recording = controller.recording.value
+        if (recording != null) {
+            if (recording.failed || recording.ended) return false
+            val player = controller.player ?: return false
+            return player.isPlaying ||
+                (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
+        }
+        val state = controller.state.value
+        return state !is LiveState.Idle && state !is LiveState.Error
+    }
+
+    private fun isPlaybackActiveForScreenOn(): Boolean {
+        val player = controller.player ?: return false
+        if (!player.isPlaying) return false
+        val recording = controller.recording.value
+        return if (recording != null) {
+            !recording.failed && !recording.ended
+        } else {
+            controller.state.value is LiveState.Playing
+        }
+    }
+
+    private fun updateKeepScreenOn() {
+        val shouldKeepOn = !released &&
+            isActivityStarted &&
+            isActivityResumed &&
+            !inPipMode &&
+            !isInPictureInPictureMode &&
+            isPlaybackActiveForScreenOn()
+        if (shouldKeepOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
     private fun activeChannelId(): String? = controller.state.value.liveChannel()?.id?.toString()
 
     private fun releaseAndFinish() {
@@ -414,14 +560,20 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private fun releasePlayerOnce() {
         if (released) return
         released = true
+        stoppedLiveChannel = null
         navigator.cancel()
+        controller.player?.removeListener(screenOnPlayerListener)
         controller.release()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     companion object {
         const val EXTRA_CHANNEL_ID: String = "app.grainwave.livetv.phone.EXTRA_CHANNEL_ID"
         const val EXTRA_CHANNEL_NAME: String = "app.grainwave.livetv.phone.EXTRA_CHANNEL_NAME"
         const val EXTRA_GROUP_ID: String = "app.grainwave.livetv.phone.EXTRA_GROUP_ID"
+        private const val STATE_FOCUS_CHANNEL_ID: String = "app.grainwave.livetv.phone.STATE_FOCUS_CHANNEL_ID"
+        private const val STATE_CHANNEL_NAME: String = "app.grainwave.livetv.phone.STATE_CHANNEL_NAME"
+        private const val STATE_GROUP_ID: String = "app.grainwave.livetv.phone.STATE_GROUP_ID"
         private const val NO_CHANNEL_ID: Int = -1
         private const val CAST_HANDOFF_SETTLE_MS: Long = 400L
 

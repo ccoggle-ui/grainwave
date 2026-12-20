@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.phone
 
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -31,6 +33,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.lifecycleScope
 import app.grainwave.livetv.backup.BackupRelay
 import app.grainwave.livetv.backup.BackupRepository
 import app.grainwave.livetv.backup.RestoreSummary
@@ -77,6 +80,7 @@ import app.grainwave.livetv.phone.ui.LiveTvIndexedDropdownRow
 import app.grainwave.livetv.phone.ui.LiveTvNavigationRow
 import app.grainwave.livetv.phone.ui.LiveTvPageScaffold
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneConfirmDialog
 import app.grainwave.livetv.phone.ui.LiveTvPhoneDimens
 import app.grainwave.livetv.phone.ui.LiveTvRow
 import app.grainwave.livetv.phone.ui.LiveTvSection
@@ -139,6 +143,10 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val sourceReader = remember(database) { RoomSourceListReader(database) }
     val prefs: LiveTvGatewayPrefs by remember { preferences.state }.collectAsState(initial = LiveTvGatewayPrefs())
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val backgroundScope = remember(context, scope) {
+        (context.findActivity() as? ComponentActivity)?.lifecycleScope ?: scope
+    }
     var overrideUrl by rememberSaveable(prefs.manualOverrideUrl) {
         mutableStateOf(prefs.manualOverrideUrl.orEmpty())
     }
@@ -163,6 +171,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var pinDialog by remember { mutableStateOf<LiveTvPinSettingsDialog?>(null) }
     var pinVerifyState by remember { mutableStateOf(PinVerifyUiState()) }
     var isPinBusy by remember { mutableStateOf(false) }
+    var pinSystemError by remember { mutableStateOf(false) }
 
     LaunchedEffect(liveTvPin) {
         liveTvPin.refresh()
@@ -415,12 +424,18 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                         },
                         onClick = {
                             scope.launch {
-                                val pinSet = liveTvPin.refresh()
-                                pinVerifyState = PinVerifyUiState()
-                                when {
-                                    !pinSet -> pinDialog = LiveTvPinSettingsDialog.SetPinForHiddenChannels
-                                    liveTvPin.isUnlocked() -> showHiddenChannels = true
-                                    else -> pinDialog = LiveTvPinSettingsDialog.UnlockHiddenChannels
+                                try {
+                                    val pinSet = liveTvPin.refresh()
+                                    pinVerifyState = PinVerifyUiState()
+                                    when {
+                                        !pinSet -> pinDialog = LiveTvPinSettingsDialog.SetPinForHiddenChannels
+                                        liveTvPin.isUnlocked() -> showHiddenChannels = true
+                                        else -> pinDialog = LiveTvPinSettingsDialog.UnlockHiddenChannels
+                                    }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    pinSystemError = true
                                 }
                             }
                         },
@@ -594,7 +609,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
             onApplied = { summary ->
                 reloadSourcesTick++
                 if (summary.appliedPrefs) {
-                    scope.launch {
+                    backgroundScope.launch {
                         try {
                             gatewayLocator.refresh()
                         } catch (cancelled: CancellationException) {
@@ -604,7 +619,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                     }
                 }
                 if (summary.insertedSources.isNotEmpty()) {
-                    scope.launch {
+                    backgroundScope.launch {
                         summary.insertedSources.forEach { source ->
                             try {
                                 refreshRunner.refreshSource(source.id)
@@ -624,7 +639,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val onBackupRestored: (RestoreSummary) -> Unit = { summary ->
         reloadSourcesTick++
         if (summary.appliedPrefs) {
-            scope.launch {
+            backgroundScope.launch {
                 try {
                     gatewayLocator.refresh()
                 } catch (cancelled: CancellationException) {
@@ -634,7 +649,7 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
             }
         }
         if (summary.insertedSources.isNotEmpty()) {
-            scope.launch {
+            backgroundScope.launch {
                 summary.insertedSources.forEach { source ->
                     try {
                         refreshRunner.refreshSource(source.id)
@@ -711,6 +726,10 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             liveTvPin.set(newPin)
                             liveTvPin.verify(newPin)
                             pinDialog = null
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            pinSystemError = true
                         } finally {
                             isPinBusy = false
                         }
@@ -735,6 +754,10 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             liveTvPin.verify(newPin)
                             pinDialog = null
                             showHiddenChannels = true
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            pinSystemError = true
                         } finally {
                             isPinBusy = false
                         }
@@ -765,6 +788,10 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             } else {
                                 pinVerifyState = pinVerifyState.withPinResult(result)
                             }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            pinSystemError = true
                         } finally {
                             isPinBusy = false
                         }
@@ -795,6 +822,10 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             } else {
                                 pinVerifyState = pinVerifyState.withPinResult(result)
                             }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            pinSystemError = true
                         } finally {
                             isPinBusy = false
                         }
@@ -830,6 +861,10 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             } else {
                                 pinVerifyState = pinVerifyState.withPinResult(result)
                             }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            pinSystemError = true
                         } finally {
                             isPinBusy = false
                         }
@@ -845,6 +880,18 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
         }
 
         null -> Unit
+    }
+
+    if (pinSystemError) {
+        LiveTvPhoneConfirmDialog(
+            title = stringResource(R.string.livetv_pin_section_title),
+            body = stringResource(R.string.livetv_pin_error_storage),
+            confirmLabel = stringResource(R.string.livetv_source_notice_ok),
+            dismissLabel = stringResource(R.string.livetv_pin_cancel),
+            destructive = false,
+            onConfirm = { pinSystemError = false },
+            onDismiss = { pinSystemError = false },
+        )
     }
 }
 

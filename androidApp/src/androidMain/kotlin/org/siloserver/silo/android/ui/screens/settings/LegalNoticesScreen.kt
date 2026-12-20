@@ -10,10 +10,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -24,9 +30,33 @@ import org.siloserver.silo.android.ui.theme.SettingsDimens
 import org.siloserver.silo.android.ui.theme.SettingsTextStyles
 import org.siloserver.silo.android.ui.theme.SiloOnSurface
 import org.siloserver.silo.android.ui.theme.SiloSecondaryText
+import org.siloserver.silo.common.ui.settings.TheatreGlassColors
 
 private const val GRAINWAVE_REPO_URL = "https://github.com/ccoggle-ui/grainwave"
 private const val SILO_UPSTREAM_REPO_URL = "https://github.com/Silo-Server/silo-android"
+
+/**
+ * Local copy of the grouped-list hairline from SettingsComponents.kt (private to that file),
+ * drawn along this element's top edge with the same insets and divider colour.
+ */
+private fun Modifier.settingsRowDivider(
+    show: Boolean,
+    color: Color = TheatreGlassColors.Divider,
+    startInset: Dp = SettingsDimens.dividerStartInset,
+): Modifier =
+    if (!show) {
+        this
+    } else {
+        drawBehind {
+            val start = startInset.toPx()
+            val end = SettingsDimens.dividerEndInset.toPx()
+            drawRect(
+                color = color,
+                topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) end else start, 0f),
+                size = Size(size.width - start - end, SettingsDimens.separatorThickness.toPx()),
+            )
+        }
+    }
 
 private data class ThirdPartyNoticeItem(
     @StringRes val nameRes: Int,

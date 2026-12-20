@@ -12,4 +12,7 @@
     <string name="live_cast_error_stream_failed">Couldn\'t start the stream.</string>
     <string name="live_cast_error_tv_launch_failed">Couldn\'t start playback on this TV.</string>
     <string name="live_cast_error_channel_hidden">This channel is hidden.</string>
+    <string name="live_cast_error_update_tv">Update Grainwave on this TV to cast Live TV.</string>
+    <string name="live_cast_error_user_limit">Your account has reached its stream limit.</string>
+    <string name="live_cast_error_global_limit">The server has reached its stream limit. Try again later.</string>
 </resources>

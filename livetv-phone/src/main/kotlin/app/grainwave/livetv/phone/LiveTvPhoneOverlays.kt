@@ -33,6 +33,7 @@ import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
 import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.reminders.ReminderService
 import app.grainwave.livetv.repository.LiveSearchRepository
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -144,6 +145,7 @@ internal fun LiveTvPhoneOverlayContent(
     onRequestReminder: (SearchProgrammeHitDto) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    commitScope: CoroutineScope? = null,
 ) {
     when (screen) {
         LiveTvPhoneOverlayScreen.SEARCH -> SearchOverlay(
@@ -158,6 +160,7 @@ internal fun LiveTvPhoneOverlayContent(
             state = state,
             saveOrder = saveOrder,
             onBack = onBack,
+            commitScope = commitScope,
             modifier = modifier,
         )
 
@@ -231,6 +234,7 @@ private fun OrderOverlay(
     state: GuideUiState,
     saveOrder: suspend (groupId: String, channelIds: List<String>) -> Boolean,
     onBack: () -> Unit,
+    commitScope: CoroutineScope?,
     modifier: Modifier,
 ) {
     val group = state.groups.firstOrNull { it.id == state.selectedGroupId && !it.isVirtual }
@@ -246,6 +250,7 @@ private fun OrderOverlay(
         channels = channels,
         state = editor,
         onBack = onBack,
+        commitScope = commitScope,
         modifier = modifier,
     )
 }

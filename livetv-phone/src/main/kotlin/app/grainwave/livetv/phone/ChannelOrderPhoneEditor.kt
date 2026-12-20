@@ -54,6 +54,8 @@ import app.grainwave.livetv.phone.ui.LiveTvPhoneDimens
 import app.grainwave.livetv.phone.ui.LiveTvPhoneText
 import app.grainwave.livetv.phone.ui.LiveTvTopBar
 import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -113,9 +115,12 @@ internal class ChannelOrderPhoneState(
         val saved =
             try {
                 save(attempted)
-            } catch (failure: Throwable) {
+            } catch (cancelled: CancellationException) {
+                _model.value = ChannelOrderPhoneModel(ids = savedIds, rolledBack = false)
+                throw cancelled
+            } catch (_: Throwable) {
                 _model.value = ChannelOrderPhoneModel(ids = savedIds, rolledBack = true)
-                throw failure
+                return false
             }
         if (saved) savedIds = attempted
         _model.value = ChannelOrderPhoneModel(ids = savedIds, rolledBack = !saved)
@@ -133,10 +138,12 @@ internal fun ChannelOrderPhoneEditor(
     state: ChannelOrderPhoneState,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    commitScope: CoroutineScope? = null,
 ) {
     val model by state.model.collectAsState()
     val byId = remember(channels) { channels.associateBy { it.channelId } }
-    val scope = rememberCoroutineScope()
+    val localScope = rememberCoroutineScope()
+    val scope = commitScope ?: localScope
     val stepPx = with(LocalDensity.current) { (ORDER_ROW_HEIGHT_DP + ORDER_ROW_GAP_DP).toPx() }
     var dragId by remember { mutableStateOf<String?>(null) }
     var dragPx by remember { mutableFloatStateOf(0f) }

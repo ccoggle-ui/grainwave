@@ -89,9 +89,15 @@ fun PhonePairingPushScreen(
         resolvedViewModel.checkSession()
     }
 
+    val isSending = uiState.step is PushStep.Sending
     Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        onDismissRequest = { if (!isSending) onDismiss() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = !isSending,
+            dismissOnClickOutside = false,
+        ),
     ) {
         ConfigureFullScreenDialogWindow()
         Scaffold(

@@ -746,7 +746,10 @@ fun MainScreen(
                         )
                     }
                     // GRAINWAVE-SEAM: live tv
-                    Tab.LiveTv -> app.grainwave.livetv.phone.LiveTvPhoneRoot()
+                    Tab.LiveTv -> app.grainwave.livetv.phone.LiveTvPhoneRoot(
+                        contentBottomPadding = LocalBottomChromeInset.current,
+                        onScrolledToTop = bottomNavScrolledToTop,
+                    )
                 }
             }
 

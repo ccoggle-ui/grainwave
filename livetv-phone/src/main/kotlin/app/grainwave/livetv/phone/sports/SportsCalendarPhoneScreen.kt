@@ -275,8 +275,9 @@ private fun CalendarGameRowPhone(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth().padding(14.dp),
         ) {
+            val formatStart = rememberSportsStartFormatter()
             Text(
-                text = sportsPhoneStart(game.startUtc) ?: labels.tbd,
+                text = formatStart(game.startUtc) ?: labels.tbd,
                 style = LiveTvPhoneText.TimeTabular,
                 color = LiveTvPhoneColors.SecondaryText,
                 maxLines = 1,

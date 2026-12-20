@@ -383,6 +383,7 @@ val androidModule = module {
             liveTvApi = get(),
             channelRepository = get(),
             hiddenGate = get(), // GRAINWAVE-SEAM: live tv cast refuses hidden channels
+            availabilityHolder = get(), // GRAINWAVE-SEAM: livetv
         )
     }
     single {

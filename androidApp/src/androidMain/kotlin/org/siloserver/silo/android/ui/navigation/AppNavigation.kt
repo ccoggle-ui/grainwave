@@ -1550,7 +1550,7 @@ fun AppNavigation(
             MainScreen(navController, Tab.Downloads)
         }
         // GRAINWAVE-SEAM: live tv
-        composable(Route.LiveTv.route) { app.grainwave.livetv.phone.LiveTvPhoneRoot() }
+        composable(Route.LiveTv.route) { MainScreen(navController, Tab.LiveTv) }
         composable(Route.Inbox.route) {
             InboxScreen(
                 onBackClick = { navController.popBackStack() },
@@ -2522,6 +2522,7 @@ fun AppNavigation(
             Route.Libraries.route,
             Route.Recommendations.route,
             Route.Downloads.route,
+            Route.LiveTv.route, // GRAINWAVE-SEAM: live tv
             Route.Calendar.route,
             Route.SiloCastRemote.route,
             Route.Player.ROUTE,
@@ -2547,6 +2548,7 @@ fun AppNavigation(
                 Route.Libraries.route,
                 Route.Recommendations.route,
                 Route.Downloads.route,
+                Route.LiveTv.route, // GRAINWAVE-SEAM: live tv
                 Route.Calendar.route,
             )
             // Profile-wide video intervals; the mini bar's 30s/30s on older servers.

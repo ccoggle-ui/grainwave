@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 @file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package app.grainwave.livetv.phone
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,6 +16,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -68,7 +71,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -95,6 +101,7 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 
 private const val CONTROLS_AUTO_HIDE_MS: Long = 4_000L
+private const val EMPTY_IDLE_GRACE_MS: Long = 500L
 private val SWIPE_ZAP_THRESHOLD_DP = 48.dp
 
 /**
@@ -136,6 +143,26 @@ internal fun PhoneLivePlayerScreen(
     var pictureSheetVisible by remember { mutableStateOf(false) }
     var castPickerVisible by remember { mutableStateOf(false) }
     var interactionTick by remember { mutableIntStateOf(0) }
+    var showEmptyIdle by remember { mutableStateOf(false) }
+
+    val anySideSheetVisible = miniSheetVisible || audioSheetVisible || subtitlesSheetVisible || pictureSheetVisible
+    BackHandler(enabled = !inPipMode && anySideSheetVisible) {
+        miniSheetVisible = false
+        audioSheetVisible = false
+        subtitlesSheetVisible = false
+        pictureSheetVisible = false
+        interactionTick++
+    }
+
+    val isEmptyIdle = state is LiveState.Idle && previewChannel == null && channels.isEmpty()
+    LaunchedEffect(isEmptyIdle) {
+        if (isEmptyIdle) {
+            delay(EMPTY_IDLE_GRACE_MS)
+            showEmptyIdle = true
+        } else {
+            showEmptyIdle = false
+        }
+    }
 
     val showAudioAction = audioTracks.size >= 2
     val showSubtitlesAction = textTracks.isNotEmpty()
@@ -270,7 +297,9 @@ internal fun PhoneLivePlayerScreen(
         if (!inPipMode) {
             PlayerStatusOverlay(
                 state = state,
+                showEmptyIdle = showEmptyIdle && isEmptyIdle,
                 onRetry = onRetry,
+                onClose = onClose,
                 modifier = Modifier.align(Alignment.Center),
             )
         }
@@ -584,10 +613,10 @@ private fun PlayerControlsOverlay(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (showAudioAction) {
                     PlayerDiscPill(
@@ -636,7 +665,8 @@ private fun PlayerProgressBar(
         modifier = modifier
             .height(3.dp)
             .clip(RoundedCornerShape(1.5.dp))
-            .background(Color.White.copy(alpha = 0.20f)),
+            .background(Color.White.copy(alpha = 0.20f))
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(clamped, 0f..1f) },
     ) {
         if (clamped > 0f) {
             Box(
@@ -689,7 +719,9 @@ private fun PlayerDiscPill(
 @Composable
 private fun PlayerStatusOverlay(
     state: LiveState,
+    showEmptyIdle: Boolean,
     onRetry: () -> Unit,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cardShape = RoundedCornerShape(20.dp)
@@ -764,7 +796,31 @@ private fun PlayerStatusOverlay(
                 }
             }
         }
-        LiveState.Idle, is LiveState.Playing -> Unit
+        LiveState.Idle -> if (showEmptyIdle) {
+            Column(
+                modifier = modifier
+                    .clip(cardShape)
+                    .background(LiveTvPhoneColors.PlayerSmoke)
+                    .border(1.dp, LiveTvPhoneColors.PlayerPanelStroke, cardShape)
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.livetv_phone_player_no_channels),
+                    color = LiveTvPhoneColors.Paper,
+                    style = LiveTvPhoneText.Body.copy(fontSize = 15.sp),
+                )
+                LiveTvActionButton(
+                    text = stringResource(R.string.livetv_phone_player_back),
+                    onClick = onClose,
+                    kind = LiveTvButtonKind.Primary,
+                    fullWidth = false,
+                    compact = true,
+                )
+            }
+        }
+        is LiveState.Playing -> Unit
     }
 }
 
@@ -1158,12 +1214,27 @@ private fun TrackSheetRow(
     }
 }
 
+private enum class PhoneStreamLimitReason {
+    USER_LIMIT,
+    GLOBAL_LIMIT,
+    GROUP_LIMIT,
+    OTHER,
+}
+
+private fun streamLimitReason(code: String): PhoneStreamLimitReason = when (code) {
+    "user_limit_reached" -> PhoneStreamLimitReason.USER_LIMIT
+    "global_limit_reached" -> PhoneStreamLimitReason.GLOBAL_LIMIT
+    "group_limit_reached" -> PhoneStreamLimitReason.GROUP_LIMIT
+    else -> PhoneStreamLimitReason.OTHER
+}
+
 @Composable
 private fun errorMessage(kind: LiveErrorKind): String = when (kind) {
-    is LiveErrorKind.StreamLimit -> if (kind.reason == "group_limit_reached") {
-        stringResource(R.string.livetv_phone_player_error_group_limit)
-    } else {
-        stringResource(R.string.livetv_phone_player_error_stream_limit)
+    is LiveErrorKind.StreamLimit -> when (streamLimitReason(kind.reason)) {
+        PhoneStreamLimitReason.USER_LIMIT -> stringResource(R.string.livetv_phone_player_error_user_limit)
+        PhoneStreamLimitReason.GLOBAL_LIMIT -> stringResource(R.string.livetv_phone_player_error_global_limit)
+        PhoneStreamLimitReason.GROUP_LIMIT -> stringResource(R.string.livetv_phone_player_error_group_limit)
+        PhoneStreamLimitReason.OTHER -> stringResource(R.string.livetv_phone_player_error_stream_limit)
     }
     LiveErrorKind.StreamUnauthorized -> stringResource(R.string.livetv_phone_player_error_unauthorized)
     LiveErrorKind.NotEnabled -> stringResource(R.string.livetv_phone_player_error_not_enabled)

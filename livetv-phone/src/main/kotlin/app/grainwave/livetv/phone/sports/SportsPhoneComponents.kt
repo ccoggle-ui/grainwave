@@ -19,10 +19,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +44,7 @@ import app.grainwave.livetv.sports.SportsLabels
 import app.grainwave.livetv.sports.SportsSpoiler
 import coil3.compose.AsyncImage
 import java.math.BigDecimal
+import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -64,6 +67,26 @@ internal fun sportsPhoneStart(utc: String?): String? {
     val trimmed = utc?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     val ms = parseGuideInstantMs(trimmed) ?: return null
     return SimpleDateFormat("EEE h:mm a", Locale.getDefault()).format(Date(ms))
+}
+
+/** Remembers a locale- and 12/24-hour-aware formatter for short sports start labels (e.g. "Sun 18:00"). */
+@Composable
+internal fun rememberSportsStartFormatter(): (String?) -> String? {
+    val context = LocalContext.current
+    val dayFormat = remember(context) { SimpleDateFormat("EEE", Locale.getDefault()) }
+    val timeFormat: DateFormat = remember(context) { android.text.format.DateFormat.getTimeFormat(context) }
+    return remember(dayFormat, timeFormat) {
+        { utc ->
+            val trimmed = utc?.trim()?.takeIf { it.isNotEmpty() }
+            val ms = trimmed?.let(::parseGuideInstantMs)
+            if (ms == null) {
+                null
+            } else {
+                val date = Date(ms)
+                "${dayFormat.format(date)} ${timeFormat.format(date)}"
+            }
+        }
+    }
 }
 
 /** A sub-screen top row with the host back arrow and title, aligned to the 48dp bar rhythm. */
@@ -114,9 +137,10 @@ internal fun SportsStatusPill(
     labels: SportsLabels,
 ) {
     val normalized = SportsContract.normalizeGameState(state)
+    val formatStart = rememberSportsStartFormatter()
     val upcoming =
         if (normalized == SportsContract.STATE_PRE || normalized == SportsContract.STATE_UNKNOWN) {
-            sportsPhoneStart(startUtc)
+            formatStart(startUtc)
         } else {
             null
         }

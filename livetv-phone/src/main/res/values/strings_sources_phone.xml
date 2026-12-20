@@ -38,6 +38,7 @@
     <string name="livetv_source_epg_url_hint">Guide URL (optional)</string>
     <string name="livetv_source_pick_epg_file">Choose XMLTV file</string>
     <string name="livetv_source_clear_epg_file">Clear guide file</string>
+    <string name="livetv_source_no_file_picker">No file picker is available on this device.</string>
     <string name="livetv_source_cleartext_warning">Unencrypted HTTP connection: playlist traffic on this link is not encrypted. Allowed for local network sources.</string>
     <string name="livetv_source_details_error_label">Enter a name for this source.</string>
     <string name="livetv_source_details_error_playlist">Enter a playlist URL or choose a local M3U file.</string>

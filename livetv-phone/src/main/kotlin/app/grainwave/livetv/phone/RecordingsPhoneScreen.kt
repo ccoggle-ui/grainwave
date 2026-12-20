@@ -14,7 +14,10 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,6 +35,7 @@ import app.grainwave.livetv.phone.ui.LiveTvErrorState
 import app.grainwave.livetv.phone.ui.LiveTvLoadingState
 import app.grainwave.livetv.phone.ui.LiveTvPageScaffold
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneConfirmDialog
 import app.grainwave.livetv.phone.ui.LiveTvPhoneDimens
 import app.grainwave.livetv.phone.ui.LiveTvPhoneText
 import app.grainwave.livetv.phone.ui.LiveTvSection
@@ -55,6 +59,7 @@ internal fun RecordingsPhoneScreen(
 ) {
     val visibleState = remember(state, hidden) { filterRecordingsUiState(state, hidden) }
     val bottomExtra = rememberLiveTvBottomContentPadding()
+    var pendingDelete by remember { mutableStateOf<RecordingDto?>(null) }
     LiveTvPageScaffold(
         title = stringResource(R.string.livetv_phone_recordings_title),
         onBackClick = onBack,
@@ -93,21 +98,38 @@ internal fun RecordingsPhoneScreen(
             recordings = visibleState.scheduled,
             pendingId = visibleState.pendingId,
             onPlay = onPlay,
-            onDelete = onDelete,
+            onDelete = { pendingDelete = it },
         )
         recordingSection(
             titleRes = R.string.livetv_phone_recordings_section_in_progress,
             recordings = visibleState.inProgress,
             pendingId = visibleState.pendingId,
             onPlay = onPlay,
-            onDelete = onDelete,
+            onDelete = { pendingDelete = it },
         )
         recordingSection(
             titleRes = R.string.livetv_phone_recordings_section_completed,
             recordings = visibleState.completed,
             pendingId = visibleState.pendingId,
             onPlay = onPlay,
-            onDelete = onDelete,
+            onDelete = { pendingDelete = it },
+        )
+    }
+
+    pendingDelete?.let { recording ->
+        val label = recording.title.orEmpty().ifBlank { recording.channelName.orEmpty() }
+        LiveTvPhoneConfirmDialog(
+            title = stringResource(R.string.livetv_phone_recordings_delete_confirm_title),
+            body = stringResource(R.string.livetv_phone_recordings_delete_confirm_body, label),
+            confirmLabel = stringResource(R.string.livetv_phone_recordings_delete),
+            dismissLabel = stringResource(R.string.livetv_phone_recordings_delete_cancel),
+            destructive = true,
+            icon = Icons.Outlined.DeleteOutline,
+            onConfirm = {
+                pendingDelete = null
+                onDelete(recording.id)
+            },
+            onDismiss = { pendingDelete = null },
         )
     }
 }
@@ -117,7 +139,7 @@ private fun LazyListScope.recordingSection(
     recordings: List<RecordingDto>,
     pendingId: String?,
     onPlay: (String) -> Unit,
-    onDelete: (String) -> Unit,
+    onDelete: (RecordingDto) -> Unit,
 ) {
     if (recordings.isEmpty()) return
     item(key = "section-$titleRes") {
@@ -127,7 +149,7 @@ private fun LazyListScope.recordingSection(
                     recording = recording,
                     busy = pendingId == recording.id,
                     onPlay = { onPlay(recording.id) },
-                    onDelete = { onDelete(recording.id) },
+                    onDelete = { onDelete(recording) },
                 )
             }
         }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.phone.sports
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,6 +43,10 @@ internal fun PhoneSportsHost(
     val scheduled by reminders.reminders.collectAsState()
     var screen by rememberSaveable { mutableStateOf(PhoneSportsScreen.HUB) }
     var gameId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    BackHandler(enabled = screen != PhoneSportsScreen.HUB) {
+        screen = PhoneSportsScreen.HUB
+    }
 
     when (screen) {
         PhoneSportsScreen.HUB ->

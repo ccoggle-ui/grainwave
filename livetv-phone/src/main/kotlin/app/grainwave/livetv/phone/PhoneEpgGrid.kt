@@ -50,7 +50,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -640,10 +642,19 @@ private fun ProgrammeCell(
         genreLabel != null &&
         cell.span.widthDp >= EPG_GENRE_LABEL_MIN_WIDTH_DP &&
         (!anyBadge || badgeBudgetDp >= EPG_CELL_MIN_GENRE_WITH_BADGE_DP * fontScale)
-    val narrowAccessibilityLabel = if (genreLabel != null && !showGenreLabel && !showGenreBadge) {
-        "${cell.programme.title}, $genreLabel"
+    val channelLabel = if (channel.displayNumber.isNotBlank()) {
+        "${channel.displayNumber} ${channel.name}"
     } else {
-        null
+        channel.name
+    }
+    val cellAccessibilityLabel = buildString {
+        append(channelLabel)
+        append(", ")
+        append(cell.programme.title)
+        if (genreLabel != null && !showGenreLabel && !showGenreBadge) {
+            append(", ")
+            append(genreLabel)
+        }
     }
     val densitySpec = look.density
     val progressFillColor = look.theme.progressFillColor
@@ -703,13 +714,12 @@ private fun ProgrammeCell(
                 onClick = { onProgramme(channel, cell.programme) },
                 onLongClick = { onLongPress(channel, cell.programme) },
             )
-            .then(
-                if (narrowAccessibilityLabel != null) {
-                    Modifier.semantics { contentDescription = narrowAccessibilityLabel }
-                } else {
-                    Modifier
-                },
-            )
+            .semantics {
+                contentDescription = cellAccessibilityLabel
+                if (progress != null) {
+                    progressBarRangeInfo = ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f)
+                }
+            }
             .padding(
                 start = textStartPaddingDp.dp,
                 end = EPG_CELL_TEXT_PADDING_H_DP.dp,

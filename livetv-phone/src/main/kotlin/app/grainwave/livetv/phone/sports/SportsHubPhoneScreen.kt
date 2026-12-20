@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -59,6 +60,7 @@ import app.grainwave.livetv.sports.SportsSpoiler
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** Test tag of the calendar button in the hub's header. */
 internal const val SPORTS_PHONE_CALENDAR_TAG: String = "sports_phone_calendar"
@@ -74,6 +76,7 @@ internal fun sportsPhoneCardTag(gameId: String): String = "sports_phone_card_$ga
 internal fun sportsPhoneTuneTag(gameId: String): String = "sports_phone_tune_$gameId"
 
 private val SPORTS_PHONE_CARD_WIDTH = 256.dp
+private const val SPORTS_NOW_TICK_MS: Long = 30_000L
 
 /** A hub section as drawn: the core rows plus the phone-side "Later today" section. */
 internal data class SportsPhoneRow(
@@ -158,9 +161,16 @@ internal fun SportsHubPhoneScreen(
         }
     }
 
+    val nowMs by produceState(initialValue = System.currentTimeMillis()) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(SPORTS_NOW_TICK_MS)
+        }
+    }
+
     SportsHubPhoneContent(
         state = state,
-        nowMs = System.currentTimeMillis(),
+        nowMs = nowMs,
         laterTodayTitle = stringResource(R.string.livetv_phone_sports_later_today),
         notice = notice?.let { stringResource(it) },
         onTuneGame = { game -> viewModel.tuneGame(game.id) },

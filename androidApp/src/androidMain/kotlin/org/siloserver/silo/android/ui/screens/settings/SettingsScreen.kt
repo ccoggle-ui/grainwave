@@ -680,12 +680,14 @@ private fun matchesCategory(category: MobileSettingsCategory, search: SettingsSe
                 "account", "server", "servers", "pair", "tv", "device", "sign in", "external",
             ),
         )
+        // GRAINWAVE-SEAM: legal
         MobileSettingsCategory.SupportAbout -> search.matches(
             *searchTerms(CommonR.string.settings_search_terms_about),
             *searchTerms(
                 CommonR.string.settings_search_terms_diagnostics,
                 "support", "about", "diagnostics", "crash", "debug", "version", "privacy",
                 "acknowledgements", "licenses", "source code",
+                "legal", "agpl", "notices", "warranty", "policy", "information", "license", "open source",
             ),
         )
     }

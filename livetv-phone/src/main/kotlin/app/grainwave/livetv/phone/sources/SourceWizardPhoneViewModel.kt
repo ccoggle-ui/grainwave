@@ -5,6 +5,7 @@ import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.session.SiloSessionProvider
 import app.grainwave.livetv.source.DEFAULT_ADULT_KEYWORDS
+import app.grainwave.livetv.source.FetchResponse
 import app.grainwave.livetv.source.ImportOutcome
 import app.grainwave.livetv.source.M3uParser
 import app.grainwave.livetv.source.PreflightResult
@@ -16,6 +17,7 @@ import app.grainwave.livetv.source.SourceKind
 import app.grainwave.livetv.source.SourcePreflight
 import app.grainwave.livetv.source.SourceWriter
 import app.grainwave.livetv.source.isAdultGroup
+import java.io.FileNotFoundException
 import java.io.InputStream
 import java.util.Locale
 import java.util.UUID
@@ -157,9 +159,9 @@ data class SourceDraft(
 
     override fun toString(): String =
         "SourceDraft(label=$label, useLocalFile=$useLocalFile, " +
-            "playlistUrl=***, playlistDocumentUri=$playlistDocumentUri, " +
+            "playlistUrl=***, playlistDocumentUri=${playlistDocumentUri?.let { "***" }}, " +
             "playlistDocumentName=$playlistDocumentName, epgUrl=***, " +
-            "epgDocumentUri=$epgDocumentUri, epgDocumentName=$epgDocumentName, headers=***, " +
+            "epgDocumentUri=${epgDocumentUri?.let { "***" }}, epgDocumentName=$epgDocumentName, headers=***, " +
             "tlsPinSha256=$tlsPinSha256, availableGroups=$availableGroups, " +
             "selectedGroups=$selectedGroups, manualGroupsInput=$manualGroupsInput, " +
             "hideAdultGroups=$hideAdultGroups, adultKeywords=$adultKeywords, " +
@@ -517,8 +519,12 @@ class SourceWizardPhoneViewModel(
                 id = sourceId,
                 kind = SourceKind.M3U,
                 label = draft.label.trim(),
-                playlistUrl = if (draft.useLocalFile) null else draft.playlistUrl.trim(),
-                epgUrl = if (draft.useLocalFile) null else draft.epgUrl.trim().takeIf { it.isNotEmpty() },
+                playlistUrl =
+                    if (draft.useLocalFile) draft.playlistDocumentUri?.trim()?.takeIf { it.isNotEmpty() }
+                    else draft.playlistUrl.trim(),
+                epgUrl =
+                    if (draft.useLocalFile) draft.epgDocumentUri?.trim()?.takeIf { it.isNotEmpty() }
+                    else draft.epgUrl.trim().takeIf { it.isNotEmpty() },
                 credentialRef = null,
                 enabled = true,
                 headers = draft.headers,
@@ -551,40 +557,20 @@ class SourceWizardPhoneViewModel(
                 }
             }
 
-            val outcome =
+            val activeFetcher =
                 if (draft.useLocalFile) {
-                    val uri = draft.playlistDocumentUri.orEmpty()
-                    val playlistStream = documentStreamOpener.open(uri)
-                    if (playlistStream == null) {
-                        ImportOutcome.Failed("Could not open selected playlist file")
-                    } else {
-                        val epgProvider: (suspend () -> InputStream)? =
-                            draft.epgDocumentUri?.takeIf { it.isNotBlank() }?.let { epgUri ->
-                                {
-                                    documentStreamOpener.open(epgUri)
-                                        ?: throw java.io.IOException("Could not open selected guide file")
-                                }
-                            }
-                        playlistStream.use { stream ->
-                            importer.importFromStream(
-                                config = config,
-                                playlist = stream,
-                                selectedGroups = draft.selectedGroups.takeIf { it.isNotEmpty() },
-                                writer = sourceWriter,
-                                onProgress = onProgress,
-                                epgInputProvider = epgProvider,
-                            )
-                        }
-                    }
+                    documentStreamFetcher(documentStreamOpener)
                 } else {
-                    importer.import(
-                        config = config,
-                        fetcher = fetcherFactory(config),
-                        selectedGroups = draft.selectedGroups.takeIf { it.isNotEmpty() },
-                        writer = sourceWriter,
-                        onProgress = onProgress,
-                    )
+                    fetcherFactory(config)
                 }
+            val outcome =
+                importer.import(
+                    config = config,
+                    fetcher = activeFetcher,
+                    selectedGroups = draft.selectedGroups.takeIf { it.isNotEmpty() },
+                    writer = sourceWriter,
+                    onProgress = onProgress,
+                )
 
             when (outcome) {
                 is ImportOutcome.Success -> {
@@ -696,6 +682,20 @@ class SourceWizardPhoneViewModel(
             PreflightResult.MalformedOrEmpty
         }
     }
+
+    private fun documentStreamFetcher(opener: DocumentStreamOpener): SourceFetcher =
+        object : SourceFetcher {
+            override suspend fun open(
+                url: String,
+                headers: Map<String, String>,
+            ): FetchResponse {
+                val stream =
+                    withContext(Dispatchers.IO) {
+                        opener.open(url)
+                    } ?: throw FileNotFoundException("Selected local file could not be opened")
+                return FetchResponse(200, stream, url)
+            }
+        }
 
     private fun buildProbeConfig(draft: SourceDraft): SourceConfig =
         SourceConfig(

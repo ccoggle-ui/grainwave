@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.phone.sources
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -62,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -72,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import app.grainwave.livetv.data.LiveTvDatabase
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvPreferences
@@ -152,9 +156,15 @@ fun SourceWizardPhoneScreen(
             }
         }
 
+    val isImporting = uiState.step is WizardStep.Importing
     Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        onDismissRequest = { if (!isImporting) onDismiss() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = !isImporting,
+            dismissOnClickOutside = false,
+        ),
     ) {
         ConfigureFullScreenDialogWindow()
         Scaffold(
@@ -213,25 +223,41 @@ fun SourceWizardPhoneScreen(
                         onModeChange = resolvedViewModel::setUseLocalFile,
                         onPlaylistUrlChange = resolvedViewModel::setPlaylistUrl,
                         onPickPlaylistFile = {
-                            playlistPicker.launch(
-                                arrayOf(
-                                    "audio/x-mpegurl",
-                                    "application/vnd.apple.mpegurl",
-                                    "application/x-mpegurl",
-                                    "*/*",
-                                ),
-                            )
+                            try {
+                                playlistPicker.launch(
+                                    arrayOf(
+                                        "audio/x-mpegurl",
+                                        "application/vnd.apple.mpegurl",
+                                        "application/x-mpegurl",
+                                        "*/*",
+                                    ),
+                                )
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(
+                                    context,
+                                    R.string.livetv_source_no_file_picker,
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
                         },
                         onEpgUrlChange = resolvedViewModel::setEpgUrl,
                         onPickEpgFile = {
-                            epgPicker.launch(
-                                arrayOf(
-                                    "application/xml",
-                                    "text/xml",
-                                    "application/gzip",
-                                    "*/*",
-                                ),
-                            )
+                            try {
+                                epgPicker.launch(
+                                    arrayOf(
+                                        "application/xml",
+                                        "text/xml",
+                                        "application/gzip",
+                                        "*/*",
+                                    ),
+                                )
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(
+                                    context,
+                                    R.string.livetv_source_no_file_picker,
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
                         },
                         onClearEpgFile = { resolvedViewModel.setEpgDocument(null, null) },
                         onCheckPlaylist = { scope.launch { resolvedViewModel.runPreflight() } },
@@ -333,9 +359,12 @@ private fun rememberPhoneWizardViewModel(context: Context): SourceWizardPhoneVie
  */
 @Composable
 private fun SecureScreenEffect() {
+    val view = LocalView.current
     val context = LocalContext.current
-    DisposableEffect(context) {
-        val window = context.findActivity()?.window
+    DisposableEffect(view, context) {
+        val window = (view as? DialogWindowProvider)?.window
+            ?: (view.parent as? DialogWindowProvider)?.window
+            ?: context.findActivity()?.window
         val hadFlag = window != null &&
             (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
         window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)

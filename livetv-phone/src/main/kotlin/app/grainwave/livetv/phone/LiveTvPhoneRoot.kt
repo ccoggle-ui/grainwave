@@ -4,6 +4,7 @@
 
 package app.grainwave.livetv.phone
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -160,6 +161,7 @@ fun LiveTvPhoneRoot(
     modifier: Modifier = Modifier,
     onPlay: ((LiveChannel) -> Unit)? = null,
     contentBottomPadding: Dp = LiveTvPhoneDimens.DefaultBottomChromeClearance,
+    onScrolledToTop: (() -> Unit)? = null,
 ) {
     val availability = rememberLiveTvAvailability()
     CompositionLocalProvider(LocalLiveTvBottomInset provides contentBottomPadding) {
@@ -167,11 +169,13 @@ fun LiveTvPhoneRoot(
             LiveTvEntry.GatewayGuide -> LiveTvPhoneGuide(
                 enabled = availability as? LiveTvAvailability.Enabled,
                 onPlay = onPlay,
+                onScrolledToTop = onScrolledToTop,
                 modifier = modifier,
             )
             LiveTvEntry.LocalGuide -> LiveTvPhoneGuide(
                 enabled = null,
                 onPlay = onPlay,
+                onScrolledToTop = onScrolledToTop,
                 modifier = modifier,
             )
             LiveTvEntry.Unavailable -> LiveTvUnavailable(availability = availability, modifier = modifier)
@@ -206,6 +210,7 @@ private fun LiveTvUnavailable(
 private fun LiveTvPhoneGuide(
     enabled: LiveTvAvailability.Enabled?,
     onPlay: ((LiveChannel) -> Unit)?,
+    onScrolledToTop: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val guideChannelSource: GuideChannelSource = koinInject()
@@ -297,19 +302,20 @@ private fun LiveTvPhoneGuide(
     }
 
     val context = LocalContext.current
-    val deepLinkChannelId = rememberLiveTvTuneChannelId()
-    LaunchedEffect(deepLinkChannelId) {
-        if (deepLinkChannelId != null) {
-            val host = onPlay
-            if (host != null) {
-                host(LiveChannel(id = deepLinkChannelId, name = ""))
-            } else {
-                context.startActivity(LivePlayerPhoneActivity.intent(context, deepLinkChannelId))
-            }
+    val deepLink = rememberLiveTvTuneChannelId()
+    val currentOnPlay by rememberUpdatedState(onPlay)
+    val currentOnScrolledToTop by rememberUpdatedState(onScrolledToTop)
+    LaunchedEffect(deepLink.channelId) {
+        val deepLinkChannelId = deepLink.channelId ?: return@LaunchedEffect
+        deepLink.consume()
+        val host = currentOnPlay
+        if (host != null) {
+            host(LiveChannel(id = deepLinkChannelId, name = ""))
+        } else {
+            context.startActivity(LivePlayerPhoneActivity.intent(context, deepLinkChannelId))
         }
     }
 
-    val currentOnPlay by rememberUpdatedState(onPlay)
     val liveCastUi = remember(koin) { koin.getOrNull<LiveCastUi>() }
     var castPickerOpen by remember { mutableStateOf(false) }
     val castFailed = stringResource(R.string.livetv_phone_cast_failed)
@@ -443,6 +449,7 @@ private fun LiveTvPhoneGuide(
 
     val tuneId = debugTuneId
     if (BuildConfig.DEBUG && tuneId != null) {
+        BackHandler { debugTuneId = null }
         LiveTvDebugTuner(
             initialChannelId = tuneId,
             onClose = { debugTuneId = null },
@@ -452,6 +459,7 @@ private fun LiveTvPhoneGuide(
     }
 
     val activeOverlay = overlay
+    BackHandler(enabled = activeOverlay != null) { overlay = null }
     if (activeOverlay != null) {
         LiveTvPhoneOverlayContent(
             screen = activeOverlay,
@@ -466,6 +474,7 @@ private fun LiveTvPhoneGuide(
             },
             onRequestReminder = { hit -> sink.requestReminder(hit.channelId.toString(), "", hit.programme) },
             onBack = { overlay = null },
+            commitScope = scope,
             modifier = modifier,
         )
     } else {
@@ -493,7 +502,10 @@ private fun LiveTvPhoneGuide(
                 }
             },
             onLongPress = { channel, programme -> machine.onLongPress(channel, programme) },
-            onVisibleRow = { row -> machine.moveFocus(row, 0) },
+            onVisibleRow = { row ->
+                machine.moveFocus(row, 0)
+                if (row == 0) currentOnScrolledToTop?.invoke()
+            },
             onShiftWindow = { deltaMs -> machine.shiftWindow(deltaMs) },
             onJumpToNow = { machine.jumpToNow() },
             onRefresh = { machine.refresh() },
@@ -930,6 +942,26 @@ private fun GuideBody(
                 onLater = { onShiftWindow(state.windowDurationMs) },
             )
         }
+        if (state.guideError != null && state.channels.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(LiveTvPhoneColors.SurfaceContainerHigh)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.livetv_phone_guide_error),
+                    color = LiveTvPhoneColors.OnSurface,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onRefresh) {
+                    Text(stringResource(R.string.livetv_phone_retry))
+                }
+            }
+        }
         PullToRefreshBox(
             isRefreshing = state.isRefreshing,
             onRefresh = onRefresh,
@@ -938,7 +970,7 @@ private fun GuideBody(
                 .fillMaxWidth(),
         ) {
             when {
-                state.channels.isEmpty() -> EmptyGuide(state = state)
+                state.channels.isEmpty() -> EmptyGuide(state = state, onRetry = onRefresh)
                 gridVisible -> PhoneEpgGrid(
                     channels = state.channels,
                     state = state,
@@ -1015,7 +1047,10 @@ private fun GridWindowBar(
  * Centered status inside a scrollable list so pull to refresh still works on an empty or failed catalog.
  */
 @Composable
-private fun EmptyGuide(state: GuideUiState) {
+private fun EmptyGuide(
+    state: GuideUiState,
+    onRetry: () -> Unit,
+) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
             Box(
@@ -1026,7 +1061,13 @@ private fun EmptyGuide(state: GuideUiState) {
             ) {
                 when {
                     state.isLoading -> LiveTvLoadingState()
-                    state.error != null -> LiveTvErrorState(message = stringResource(R.string.livetv_phone_error))
+                    state.error != null || state.guideError != null -> LiveTvErrorState(
+                        message = stringResource(
+                            if (state.error != null) R.string.livetv_phone_error else R.string.livetv_phone_guide_error,
+                        ),
+                        onRetry = onRetry,
+                        retryLabel = stringResource(R.string.livetv_phone_retry),
+                    )
                     else -> LiveTvEmptyState(
                         title = stringResource(R.string.livetv_phone_empty_group),
                         icon = Icons.Outlined.LiveTv,

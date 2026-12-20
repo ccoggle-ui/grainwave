@@ -24,12 +24,18 @@ import com.google.android.gms.common.images.WebImage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.siloserver.silo.common.player.cast.CastSeekResult
 import org.siloserver.silo.common.player.cast.CastMediaSpec
 import org.siloserver.silo.common.player.cast.CastStagedSubtitleChange
@@ -121,6 +127,18 @@ class SiloCastSessionManager(private val context: Context) {
     private var pendingLive: CastLiveSpec? = null
     // Preserves pendingLive across the old session's onSessionEnded when switching routes.
     private var pendingLiveRouteSwitch: Boolean = false
+    // GRAINWAVE-SEAM: live tv cast — identifies which route switch owns pendingLiveRouteSwitch.
+    private var pendingLiveRouteSwitchToken: Any? = null
+    // GRAINWAVE-SEAM: live tv cast — load tracking, listener, and persisted cleanup across process death.
+    private var liveLoadInFlightSpec: CastLiveSpec? = null
+    private var pendingLiveLoadSpec: CastLiveSpec? = null
+    private var pendingLiveLoadResult: CompletableDeferred<Boolean>? = null
+    @Volatile
+    private var liveSessionEndedListener: ((String) -> Unit)? = null
+    private val liveCastPrefsLock = Any()
+    private val liveCastPrefs by lazy {
+        context.getSharedPreferences(LIVE_CAST_PREFS_NAME, Context.MODE_PRIVATE)
+    }
     private var pendingSubtitleLoad: PendingSubtitleLoad? = null
     /** Source-time position exposed to the phone UI. */
     private var lastPosition: Double = 0.0
@@ -134,11 +152,38 @@ class SiloCastSessionManager(private val context: Context) {
         override fun onStatusUpdated() {
             syncCastState()
             val remoteClient = listenersAttachedTo?.remoteMediaClient
+            val playerState = remoteClient?.playerState
+            val idleReason = remoteClient?.idleReason
+            // GRAINWAVE-SEAM: live tv cast — release gateway HLS slot on terminal live idle states.
+            val activeLive = pendingLive
+            val isTerminalIdle =
+                playerState == MediaStatus.PLAYER_STATE_IDLE &&
+                    idleReason != null &&
+                    idleReason in TERMINAL_LIVE_IDLE_REASONS
+            val currentContentId = remoteClient?.mediaInfo?.contentId
+            if (activeLive != null) {
+                if (liveLoadInFlightSpec === activeLive && currentContentId == activeLive.streamUrl) {
+                    liveLoadInFlightSpec = null
+                }
+                if (
+                    isTerminalIdle &&
+                    liveLoadInFlightSpec !== activeLive &&
+                    (currentContentId == null || currentContentId == activeLive.streamUrl)
+                ) {
+                    releaseActiveLiveSession(notify = true)
+                    syncCastState()
+                }
+            } else if (isTerminalIdle && pending == null) {
+                val persistedUrl = readActiveLiveHlsUrl()
+                if (persistedUrl != null && (currentContentId == null || currentContentId == persistedUrl)) {
+                    releaseActiveLiveSession(notify = true)
+                    syncCastState()
+                }
+            }
             if (
-                remoteClient?.playerState == MediaStatus.PLAYER_STATE_IDLE &&
-                remoteClient.idleReason == MediaStatus.IDLE_REASON_FINISHED
+                playerState == MediaStatus.PLAYER_STATE_IDLE &&
+                idleReason == MediaStatus.IDLE_REASON_FINISHED
             ) {
-                pendingLive = null
                 finalizePending("ended")
             }
         }
@@ -194,7 +239,7 @@ class SiloCastSessionManager(private val context: Context) {
         override fun onSessionStarting(session: CastSession) {}
         override fun onSessionStarted(session: CastSession, sessionId: String) {
             DiagnosticsCastLogger.event("cast session started")
-            pendingLiveRouteSwitch = false
+            clearPendingLiveRouteSwitch() // GRAINWAVE-SEAM: live tv cast
             attachRemoteListeners(session)
             syncCastState()
             if (pendingLive != null) {
@@ -205,8 +250,7 @@ class SiloCastSessionManager(private val context: Context) {
         }
         override fun onSessionStartFailed(session: CastSession, error: Int) {
             DiagnosticsCastLogger.warning("cast session start failed")
-            pendingLive = null
-            pendingLiveRouteSwitch = false
+            releaseActiveLiveSession(notify = true) // GRAINWAVE-SEAM: live tv cast
             finalizePending("session_start_failed")
             detachRemoteListeners()
             _castState.value = SiloCastState()
@@ -219,9 +263,9 @@ class SiloCastSessionManager(private val context: Context) {
             DiagnosticsCastLogger.event("cast session ended")
             captureRemotePosition(session)
             if (pendingLiveRouteSwitch) {
-                pendingLiveRouteSwitch = false
+                clearPendingLiveRouteSwitch() // GRAINWAVE-SEAM: live tv cast
             } else {
-                pendingLive = null
+                releaseActiveLiveSession(notify = true) // GRAINWAVE-SEAM: live tv cast
             }
             finalizePending("disconnected")
             detachRemoteListeners()
@@ -230,13 +274,22 @@ class SiloCastSessionManager(private val context: Context) {
         override fun onSessionResuming(session: CastSession, sessionId: String) {}
         override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) {
             DiagnosticsCastLogger.event("cast session resumed")
+            clearPendingLiveRouteSwitch() // GRAINWAVE-SEAM: live tv cast
             attachRemoteListeners(session)
             syncCastState()
+            val activeLive = pendingLive
+            if (
+                activeLive != null &&
+                liveLoadInFlightSpec !== activeLive &&
+                (pendingLiveLoadSpec === activeLive ||
+                    (!wasSuspended && session.remoteMediaClient?.mediaInfo?.contentId != activeLive.streamUrl))
+            ) {
+                loadPendingLiveMedia(session)
+            }
         }
         override fun onSessionResumeFailed(session: CastSession, error: Int) {
             DiagnosticsCastLogger.warning("cast session resume failed")
-            pendingLive = null
-            pendingLiveRouteSwitch = false
+            releaseActiveLiveSession(notify = true) // GRAINWAVE-SEAM: live tv cast
             finalizePending("session_resume_failed")
             detachRemoteListeners()
             _castState.value = SiloCastState()
@@ -331,8 +384,8 @@ class SiloCastSessionManager(private val context: Context) {
     fun prepareMedia(spec: CastMediaSpec) {
         DiagnosticsCastLogger.event("cast media prepared")
         ensureInitialized()
-        pendingLive = null
-        pendingLiveRouteSwitch = false
+        // GRAINWAVE-SEAM: live tv cast — release live HLS session when VOD takes over.
+        releaseActiveLiveSession(notify = true)
         abandonPendingSubtitleLoad(spec)
         val previous = pending
         if (previous != null && previous.playbackSession !== spec.playbackSession) {
@@ -356,27 +409,203 @@ class SiloCastSessionManager(private val context: Context) {
         if (session != null && session.isConnected) loadPendingLiveMedia(session)
     }
 
+    // GRAINWAVE-SEAM: live tv cast
+    fun setLiveSessionEndedListener(listener: ((String) -> Unit)?) {
+        liveSessionEndedListener = listener
+    }
+
+    // GRAINWAVE-SEAM: live tv cast
+    fun recordPendingLiveHlsUrl(url: String) {
+        persistActiveLiveHlsUrl(url)
+    }
+
+    // GRAINWAVE-SEAM: live tv cast
+    fun markLiveHlsUrlEnded(url: String) {
+        synchronized(liveCastPrefsLock) {
+            val editor = liveCastPrefs.edit()
+            if (liveCastPrefs.getString(KEY_ACTIVE_HLS_URL, null) == url) {
+                editor.remove(KEY_ACTIVE_HLS_URL)
+            }
+            val currentCleanup = liveCastPrefs.getStringSet(KEY_PENDING_CLEANUP_URLS, null)
+            if (currentCleanup != null && url in currentCleanup) {
+                val updated = currentCleanup.toMutableSet()
+                updated.remove(url)
+                if (updated.isEmpty()) {
+                    editor.remove(KEY_PENDING_CLEANUP_URLS)
+                } else {
+                    editor.putStringSet(KEY_PENDING_CLEANUP_URLS, updated)
+                }
+            }
+            editor.apply()
+        }
+    }
+
+    // GRAINWAVE-SEAM: live tv cast
+    fun pendingCleanupLiveHlsUrls(): Set<String> = synchronized(liveCastPrefsLock) {
+        liveCastPrefs.getStringSet(KEY_PENDING_CLEANUP_URLS, null)?.toSet().orEmpty()
+    }
+
+    // GRAINWAVE-SEAM: live tv cast — must be called on Main thread because it initializes CastContext.
+    fun takeOrphanedActiveHlsUrlIfInactive(): String? {
+        val url = synchronized(liveCastPrefsLock) {
+            liveCastPrefs.getString(KEY_ACTIVE_HLS_URL, null)
+        } ?: return null
+        ensureInitialized()
+        val currentSession = sessionManager?.currentSession
+        if (currentSession != null) {
+            val castSession = sessionManager?.currentCastSession
+            val mediaContentId = castSession?.remoteMediaClient?.mediaInfo?.contentId
+            val stillSameOrUnknown = !currentSession.isConnected ||
+                pendingLive?.streamUrl == url ||
+                mediaContentId == null ||
+                mediaContentId == url
+            if (stillSameOrUnknown) return null
+        }
+        synchronized(liveCastPrefsLock) {
+            val editor = liveCastPrefs.edit()
+            if (liveCastPrefs.getString(KEY_ACTIVE_HLS_URL, null) == url) {
+                editor.remove(KEY_ACTIVE_HLS_URL)
+            }
+            val updated = liveCastPrefs.getStringSet(KEY_PENDING_CLEANUP_URLS, null)?.toMutableSet()
+                ?: mutableSetOf()
+            updated.add(url)
+            editor.putStringSet(KEY_PENDING_CLEANUP_URLS, updated)
+            editor.apply()
+        }
+        return url
+    }
+
+    private fun persistActiveLiveHlsUrl(url: String?) {
+        synchronized(liveCastPrefsLock) {
+            liveCastPrefs.edit().apply {
+                if (url == null) remove(KEY_ACTIVE_HLS_URL) else putString(KEY_ACTIVE_HLS_URL, url)
+            }.apply()
+        }
+    }
+
+    private fun readActiveLiveHlsUrl(): String? = synchronized(liveCastPrefsLock) {
+        liveCastPrefs.getString(KEY_ACTIVE_HLS_URL, null)
+    }
+
+    private fun queuePendingCleanupUrl(url: String) {
+        synchronized(liveCastPrefsLock) {
+            val updated = liveCastPrefs.getStringSet(KEY_PENDING_CLEANUP_URLS, null)?.toMutableSet()
+                ?: mutableSetOf()
+            updated.add(url)
+            liveCastPrefs.edit().putStringSet(KEY_PENDING_CLEANUP_URLS, updated).apply()
+        }
+    }
+
+    private fun completePendingLiveLoad(spec: CastLiveSpec?, success: Boolean) {
+        val deferred = pendingLiveLoadResult ?: return
+        if (spec != null && pendingLiveLoadSpec !== spec) return
+        pendingLiveLoadResult = null
+        pendingLiveLoadSpec = null
+        deferred.complete(success)
+    }
+
+    // GRAINWAVE-SEAM: live tv cast — pendingLiveRouteSwitch is cleared on every route-switch exit.
+    private fun beginPendingLiveRouteSwitch(token: Any) {
+        pendingLiveRouteSwitch = true
+        pendingLiveRouteSwitchToken = token
+    }
+
+    // GRAINWAVE-SEAM: live tv cast
+    private fun clearPendingLiveRouteSwitch(token: Any? = null) {
+        if (token != null && pendingLiveRouteSwitchToken !== token) return
+        pendingLiveRouteSwitch = false
+        pendingLiveRouteSwitchToken = null
+    }
+
+    private fun releaseActiveLiveSession(
+        excludeUrl: String? = null,
+        notify: Boolean = true,
+        clearPendingRouteSwitch: Boolean = true,
+    ): String? {
+        val releasedSpec = pendingLive
+        val candidateUrl = releasedSpec?.streamUrl ?: readActiveLiveHlsUrl()
+        val urlToRelease = candidateUrl?.takeIf { it != excludeUrl }
+        pendingLive = null
+        if (clearPendingRouteSwitch) clearPendingLiveRouteSwitch() // GRAINWAVE-SEAM: live tv cast
+        if (liveLoadInFlightSpec === releasedSpec) liveLoadInFlightSpec = null
+        completePendingLiveLoad(releasedSpec, false)
+        if (urlToRelease != null) {
+            if (readActiveLiveHlsUrl() == urlToRelease) {
+                persistActiveLiveHlsUrl(null)
+            }
+            queuePendingCleanupUrl(urlToRelease)
+            if (notify) {
+                liveSessionEndedListener?.invoke(urlToRelease)
+            }
+        }
+        return urlToRelease
+    }
+
     /**
      * Stages [spec] and joins the Google Cast route [routeId]. Loads immediately
      * when already connected to that route, or keeps [spec] staged across route
      * connection / route switching until the target session starts.
+     *
+     * Returns `true` only when the receiver accepts the live stream load.
      */
-    fun selectRouteForLive(routeId: String, spec: CastLiveSpec) {
+    suspend fun selectRouteForLive(routeId: String, spec: CastLiveSpec): Boolean {
         DiagnosticsCastLogger.event("cast live route selected")
-        ensureInitialized()
-        val router = mediaRouter ?: return
-        val route = router.routes.firstOrNull { it.id == routeId } ?: return
-        val currentSession = sessionManager?.currentCastSession
-        if (route.isSelected && currentSession != null && currentSession.isConnected) {
-            stageLiveSpec(spec)
-            loadPendingLiveMedia(currentSession)
-            return
+        val switchToken = Any()
+        val loadDeferred = CompletableDeferred<Boolean>()
+        try {
+            val started = withContext(Dispatchers.Main.immediate) {
+                ensureInitialized()
+                val router = mediaRouter ?: return@withContext false
+                val route = router.routes.firstOrNull { it.id == routeId } ?: return@withContext false
+                val currentSession = sessionManager?.currentCastSession
+                stageLiveSpec(spec)
+                pendingLiveLoadSpec = spec
+                pendingLiveLoadResult = loadDeferred
+                if (route.isSelected && currentSession != null && currentSession.isConnected) {
+                    loadPendingLiveMedia(currentSession)
+                } else {
+                    if (currentSession != null) {
+                        beginPendingLiveRouteSwitch(switchToken)
+                    } else {
+                        clearPendingLiveRouteSwitch()
+                    }
+                    route.select()
+                    syncCastState()
+                    publishRoutes()
+                }
+                true
+            }
+            if (!started) return false
+            return try {
+                withTimeout(LIVE_LOAD_TIMEOUT_MS) { loadDeferred.await() }
+            } catch (_: TimeoutCancellationException) {
+                withContext(NonCancellable + Dispatchers.Main.immediate) {
+                    if (pendingLive === spec) {
+                        releaseActiveLiveSession(notify = true)
+                        sessionManager?.endCurrentSession(true)
+                        syncCastState()
+                    } else {
+                        completePendingLiveLoad(spec, false)
+                    }
+                }
+                false
+            } catch (cancelled: CancellationException) {
+                withContext(NonCancellable + Dispatchers.Main.immediate) {
+                    if (pendingLive === spec) {
+                        releaseActiveLiveSession(notify = true)
+                        sessionManager?.endCurrentSession(true)
+                        syncCastState()
+                    } else {
+                        completePendingLiveLoad(spec, false)
+                    }
+                }
+                throw cancelled
+            }
+        } finally {
+            withContext(NonCancellable + Dispatchers.Main.immediate) {
+                clearPendingLiveRouteSwitch(switchToken) // GRAINWAVE-SEAM: live tv cast
+            }
         }
-        stageLiveSpec(spec)
-        pendingLiveRouteSwitch = currentSession != null
-        route.select()
-        syncCastState()
-        publishRoutes()
     }
 
     private fun stageLiveSpec(spec: CastLiveSpec) {
@@ -385,8 +614,11 @@ class SiloCastSessionManager(private val context: Context) {
             lifecycleScope.launch { subtitleLoad.change.discard() }
         }
         finalizePending("superseded")
+        // GRAINWAVE-SEAM: live tv cast — release any prior live HLS url without dropping the new one.
+        releaseActiveLiveSession(excludeUrl = spec.streamUrl, notify = true, clearPendingRouteSwitch = true)
         pendingLive = spec
-        pendingLiveRouteSwitch = false
+        clearPendingLiveRouteSwitch() // GRAINWAVE-SEAM: live tv cast
+        persistActiveLiveHlsUrl(spec.streamUrl)
         lastPosition = 0.0
         lastPlayerPosition = 0.0
         lastProgressReportAtMs = 0L
@@ -403,7 +635,16 @@ class SiloCastSessionManager(private val context: Context) {
 
     private fun loadPendingLiveMedia(session: CastSession) {
         val spec = pendingLive ?: return
-        val remoteClient = session.remoteMediaClient ?: return
+        val remoteClient = session.remoteMediaClient ?: run {
+            if (pendingLive === spec) {
+                releaseActiveLiveSession(notify = true)
+            } else {
+                completePendingLiveLoad(spec, false)
+            }
+            syncCastState()
+            return
+        }
+        liveLoadInFlightSpec = spec
         val params = buildLiveCastMediaParams(spec)
 
         val metadata = MediaMetadata(params.metadataType).apply {
@@ -424,8 +665,16 @@ class SiloCastSessionManager(private val context: Context) {
 
         remoteClient.load(loadRequest).setResultCallback { result ->
             Log.i(TAG, "cast live load result success=${result.status.isSuccess} code=${result.status.statusCode}")
-            if (!result.status.isSuccess && pendingLive === spec) {
-                pendingLive = null
+            if (liveLoadInFlightSpec === spec) liveLoadInFlightSpec = null
+            if (result.status.isSuccess) {
+                completePendingLiveLoad(spec, true)
+            } else {
+                if (pendingLive === spec) {
+                    releaseActiveLiveSession(notify = true)
+                } else {
+                    completePendingLiveLoad(spec, false)
+                }
+                syncCastState()
             }
         }
     }
@@ -637,8 +886,7 @@ class SiloCastSessionManager(private val context: Context) {
 
     fun disconnect() {
         DiagnosticsCastLogger.event("cast disconnect requested")
-        pendingLive = null
-        pendingLiveRouteSwitch = false
+        releaseActiveLiveSession(notify = true) // GRAINWAVE-SEAM: live tv cast
         val session = sessionManager?.currentCastSession
         if (session != null) {
             captureRemotePosition(session)
@@ -776,8 +1024,7 @@ class SiloCastSessionManager(private val context: Context) {
     }
 
     fun release() {
-        pendingLive = null
-        pendingLiveRouteSwitch = false
+        releaseActiveLiveSession(notify = true) // GRAINWAVE-SEAM: live tv cast
         finalizePending("released")
         detachRemoteListeners()
         mediaRouter?.removeCallback(routeCallback)
@@ -921,6 +1168,17 @@ class SiloCastSessionManager(private val context: Context) {
     private companion object {
         private const val TAG = "SiloCastSessionMgr"
         private const val SERVER_PROGRESS_INTERVAL_MS = 10_000L
+        // GRAINWAVE-SEAM: live tv cast
+        private const val LIVE_LOAD_TIMEOUT_MS = 20_000L
+        private const val LIVE_CAST_PREFS_NAME = "grainwave_live_cast"
+        private const val KEY_ACTIVE_HLS_URL = "active_hls_url"
+        private const val KEY_PENDING_CLEANUP_URLS = "pending_cleanup_urls"
+        private val TERMINAL_LIVE_IDLE_REASONS = setOf(
+            MediaStatus.IDLE_REASON_FINISHED,
+            MediaStatus.IDLE_REASON_CANCELED,
+            MediaStatus.IDLE_REASON_ERROR,
+            MediaStatus.IDLE_REASON_INTERRUPTED,
+        )
         private val ACTIVE_PLAYER_STATES = setOf(
             MediaStatus.PLAYER_STATE_PLAYING,
             MediaStatus.PLAYER_STATE_BUFFERING,

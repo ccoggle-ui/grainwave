@@ -49,9 +49,40 @@ internal fun liveCastUrlKind(url: String): LiveCastUrlKind {
     }
 }
 
+internal enum class LiveCastStreamLimitKind {
+    User,
+    Global,
+    Group,
+    Other,
+}
+
+internal const val STREAM_LIMIT_USER_CODE: String = "user_limit_reached"
+internal const val STREAM_LIMIT_GLOBAL_CODE: String = "global_limit_reached"
+internal const val STREAM_LIMIT_GROUP_CODE: String = "group_limit_reached"
+private const val HTTP_TOO_MANY_REQUESTS: Int = 429
+
+internal fun classifyStreamLimitCode(code: String): LiveCastStreamLimitKind =
+    when (code.trim()) {
+        STREAM_LIMIT_USER_CODE -> LiveCastStreamLimitKind.User
+        STREAM_LIMIT_GLOBAL_CODE -> LiveCastStreamLimitKind.Global
+        STREAM_LIMIT_GROUP_CODE -> LiveCastStreamLimitKind.Group
+        else -> LiveCastStreamLimitKind.Other
+    }
+
+/** Specific user-facing message for known gateway stream-limit reason codes. */
+internal fun streamLimitMessageFor(kind: LiveCastStreamLimitKind): String? =
+    when (kind) {
+        LiveCastStreamLimitKind.User -> "Your account has reached its stream limit."
+        LiveCastStreamLimitKind.Global -> "The server has reached its stream limit. Try again later."
+        LiveCastStreamLimitKind.Group -> "Your household is using all of its Live TV streams."
+        LiveCastStreamLimitKind.Other -> null
+    }
+
 internal sealed interface LiveCastStreamOutcome {
     data class Ready(val streamUrl: String) : LiveCastStreamOutcome
     data object GatewayUnsupported : LiveCastStreamOutcome
+    data class StreamLimit(val kind: LiveCastStreamLimitKind, val code: String) : LiveCastStreamOutcome
+    data object Cancelled : LiveCastStreamOutcome
     data object Failed : LiveCastStreamOutcome
 }
 
@@ -69,8 +100,16 @@ internal fun classifyLiveStreamResult(
             }
         }
     }
+    is GatewayResult.Problem -> {
+        val code = result.code.trim()
+        val kind = classifyStreamLimitCode(code)
+        if (result.status == HTTP_TOO_MANY_REQUESTS || kind != LiveCastStreamLimitKind.Other) {
+            LiveCastStreamOutcome.StreamLimit(kind = kind, code = code)
+        } else {
+            LiveCastStreamOutcome.Failed
+        }
+    }
     GatewayResult.NotModified,
-    is GatewayResult.Problem,
     is GatewayResult.NetworkError,
     -> LiveCastStreamOutcome.Failed
 }

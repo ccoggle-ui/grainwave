@@ -4,11 +4,17 @@ package app.grainwave.livetv.phone
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.util.Consumer
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.repository.EnabledLocalSourceProbe
@@ -106,18 +112,57 @@ fun liveTvTuneChannelId(dataString: String?): Int? {
     return segments[1].toIntOrNull()?.takeIf { it != 0 }
 }
 
+/** Marks an [Intent] whose `grainwave://livetv/tune/{channelId}` link was already consumed. */
+private const val EXTRA_LIVE_TV_TUNE_CONSUMED: String = "app.grainwave.livetv.phone.EXTRA_LIVE_TV_TUNE_CONSUMED"
+
+/** Pending deep-link tune request and its one-shot [consume] callback. */
+internal data class LiveTvTuneDeepLink(
+    val channelId: Int?,
+    val consume: () -> Unit,
+)
+
 /**
- * The tune channel id of the link that launched (or last resumed) this Activity, read once per
- * composition.
- *
- * A warm link re-delivers its Intent through `onNewIntent`/`setIntent`, so this picks it up when
- * the Live TV root is next composed. A link that arrives while the root is already on screen is
- * not re-read: there is no intent flow to observe, and todo 39's guide replaces this root.
+ * The unconsumed tune channel id from the Activity's current Intent or a warm `onNewIntent`
+ * delivery while this composable is on screen. Calling [LiveTvTuneDeepLink.consume] marks the
+ * delivering Intent so returning to Live TV never replays the player launch.
  */
 @Composable
-internal fun rememberLiveTvTuneChannelId(): Int? {
+internal fun rememberLiveTvTuneChannelId(): LiveTvTuneDeepLink {
     val context = LocalContext.current
-    return remember(context) { liveTvTuneChannelId(context.findActivity()?.intent?.dataString) }
+    val activity = remember(context) { context.findActivity() }
+    var pendingIntent by remember(activity) {
+        mutableStateOf(activity?.intent?.takeIf { unconsumedTuneChannelId(it) != null })
+    }
+    var pendingChannelId by remember(activity) {
+        mutableStateOf(activity?.intent?.let(::unconsumedTuneChannelId))
+    }
+
+    DisposableEffect(activity) {
+        val componentActivity = activity as? ComponentActivity ?: return@DisposableEffect onDispose {}
+        val listener = Consumer<Intent> { newIntent ->
+            val id = unconsumedTuneChannelId(newIntent)
+            if (id != null) {
+                pendingIntent = newIntent
+                pendingChannelId = id
+            }
+        }
+        componentActivity.addOnNewIntentListener(listener)
+        onDispose { componentActivity.removeOnNewIntentListener(listener) }
+    }
+
+    return LiveTvTuneDeepLink(
+        channelId = pendingChannelId,
+        consume = {
+            pendingIntent?.putExtra(EXTRA_LIVE_TV_TUNE_CONSUMED, true)
+            pendingIntent = null
+            pendingChannelId = null
+        },
+    )
+}
+
+private fun unconsumedTuneChannelId(intent: Intent): Int? {
+    if (intent.getBooleanExtra(EXTRA_LIVE_TV_TUNE_CONSUMED, false)) return null
+    return liveTvTuneChannelId(intent.dataString)
 }
 
 /** Unwraps the Activity behind a Compose [LocalContext], which is usually a ContextWrapper. */

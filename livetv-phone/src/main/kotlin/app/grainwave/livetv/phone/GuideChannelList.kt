@@ -45,6 +45,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -131,8 +134,27 @@ internal fun GuideChannelList(
             }
         }
     }
+    val unfilteredIndexOfVisible = remember(channels, visibleChannels) {
+        if (visibleChannels === channels) {
+            null
+        } else {
+            val indexById = HashMap<String, Int>(channels.size)
+            channels.forEachIndexed { idx, ch -> indexById[ch.channelId] = idx }
+            IntArray(visibleChannels.size) { i -> indexById[visibleChannels[i].channelId] ?: 0 }
+        }
+    }
     val listState = rememberLazyListState()
-    ReportFirstVisibleRow(listState = listState, onVisibleRow = onVisibleRow)
+    ReportFirstVisibleRow(
+        listState = listState,
+        onVisibleRow = { visibleIndex ->
+            val mapped = if (unfilteredIndexOfVisible != null) {
+                unfilteredIndexOfVisible.getOrNull(visibleIndex) ?: return@ReportFirstVisibleRow
+            } else {
+                visibleIndex
+            }
+            onVisibleRow(mapped)
+        },
+    )
     val bottomPadding = rememberLiveTvBottomContentPadding(8.dp)
     if (sportsOnly && state.programmesByChannel.isNotEmpty() && visibleChannels.isEmpty()) {
         LazyColumn(modifier = modifier) {
@@ -434,7 +456,8 @@ private fun ChannelProgressBar(
         modifier = modifier
             .height(2.5.dp)
             .clip(RoundedCornerShape(2.dp))
-            .background(Color.White.copy(alpha = 0.15f)),
+            .background(Color.White.copy(alpha = 0.15f))
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(clamped, 0f..1f) },
     ) {
         if (clamped > 0f) {
             Box(

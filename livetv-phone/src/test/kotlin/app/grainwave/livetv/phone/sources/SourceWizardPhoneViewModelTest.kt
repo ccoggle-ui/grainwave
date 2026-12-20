@@ -234,18 +234,32 @@ class SourceWizardPhoneViewModelTest {
     @Test
     fun localFileDraftSurfacesStaysOnPhoneNotice() = runTest {
         val m3u = "#EXTM3U\n#EXTINF:-1,Chan 1\nhttp://example.com/1.ts\n"
+        val registry = FakeSourceRegistry()
+        val playlistUri = "content://com.android.externalstorage/doc/list.m3u"
+        val epgUri = "content://com.android.externalstorage/doc/guide.xml"
+        val openedUris = mutableListOf<String>()
         val vm =
             createViewModel(
-                documentStreamOpener = DocumentStreamOpener { ByteArrayInputStream(m3u.toByteArray()) },
+                sourceRegistry = registry,
+                documentStreamOpener = DocumentStreamOpener { uri ->
+                    openedUris.add(uri)
+                    when (uri) {
+                        playlistUri -> ByteArrayInputStream(m3u.toByteArray())
+                        epgUri -> ByteArrayInputStream("<tv></tv>".toByteArray())
+                        else -> null
+                    }
+                },
             )
 
         vm.selectPlaylistSource()
         vm.setLabel("Phone File")
         assertFalse(vm.state.value.draft.showsLocalFileNotice)
 
-        vm.setPlaylistDocument("content://com.android.externalstorage/doc/list.m3u", "list.m3u")
+        vm.setPlaylistDocument(playlistUri, "list.m3u")
+        vm.setEpgDocument(epgUri, "guide.xml")
         assertTrue(vm.state.value.draft.useLocalFile)
         assertTrue(vm.state.value.draft.showsLocalFileNotice)
+        assertFalse(vm.state.value.draft.toString().contains("com.android.externalstorage"))
 
         vm.runPreflight()
         assertTrue(vm.state.value.step is WizardStep.Groups)
@@ -256,6 +270,37 @@ class SourceWizardPhoneViewModelTest {
         vm.confirmAdultAndImport()
         val done = vm.state.value.step as WizardStep.Done
         assertTrue(done.isLocalFile)
+        assertEquals(playlistUri, registry.inserted.single().playlistUrl)
+        assertEquals(epgUri, registry.inserted.single().epgUrl)
+        assertTrue(openedUris.contains(playlistUri))
+        assertTrue(openedUris.contains(epgUri))
+    }
+
+    @Test
+    fun localFileRevokedPermissionDuringImportFailsClearlyWithoutLeakingUri() = runTest {
+        val m3u = "#EXTM3U\n#EXTINF:-1,Chan 1\nhttp://example.com/1.ts\n"
+        val playlistUri = "content://com.android.externalstorage/doc/private.m3u"
+        var openCount = 0
+        val vm =
+            createViewModel(
+                documentStreamOpener = DocumentStreamOpener {
+                    openCount++
+                    if (openCount == 1) ByteArrayInputStream(m3u.toByteArray())
+                    else throw SecurityException("denied for $playlistUri")
+                },
+            )
+
+        vm.selectPlaylistSource()
+        vm.setLabel("Phone File")
+        vm.setPlaylistDocument(playlistUri, "private.m3u")
+        vm.runPreflight()
+        vm.confirmGroups()
+        vm.confirmAdultAndImport()
+
+        val failed = vm.state.value.step as WizardStep.ImportFailed
+        assertTrue(failed.reason.contains("revoked", ignoreCase = true))
+        assertFalse(failed.reason.contains("content://"))
+        assertFalse(failed.reason.contains("private.m3u"))
     }
 
     @Test

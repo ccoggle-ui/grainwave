@@ -77,6 +77,7 @@ import org.siloserver.silo.model.server.ServerEntry
 import org.siloserver.silo.network.api.DeviceLoginApi
 import org.siloserver.silo.repository.CatalogRepository
 import org.siloserver.silo.repository.ServerIdentityRepository
+import org.siloserver.silo.android.R // GRAINWAVE-SEAM: live tv cast
 import org.siloserver.silo.common.R as CommonR
 
 data class SiloCastControllerState(
@@ -618,6 +619,17 @@ class SiloCastController(
                             suppressReconnect = true
                             runCatching { send(SiloCastMessage.Close()) }
                             closeConnection()
+                        }
+                        if (isCurrentLaunch(self)) {
+                            _state.update {
+                                it.copy(
+                                    isConnecting = false,
+                                    connectingDeviceId = null,
+                                    launch = null,
+                                    error = SiloCastText.Res(R.string.live_cast_error_update_tv),
+                                )
+                            }
+                            _launchFeedback.tryEmit(SiloCastLaunchFeedback.Failed)
                         }
                         return@withLock false
                     }

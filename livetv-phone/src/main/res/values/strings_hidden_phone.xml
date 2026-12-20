@@ -35,6 +35,7 @@
     <string name="livetv_pin_error_format">Enter a 4–8 digit numeric PIN.</string>
     <string name="livetv_pin_error_mismatch">PINs do not match.</string>
     <string name="livetv_pin_error_wrong">Incorrect PIN. Try again.</string>
+    <string name="livetv_pin_error_storage">Could not access your Live TV PIN. Try again.</string>
     <plurals name="livetv_pin_error_attempts">
         <item quantity="one">Incorrect PIN. %1$d attempt remaining.</item>
         <item quantity="other">Incorrect PIN. %1$d attempts remaining.</item>

@@ -326,7 +326,7 @@ private fun SearchResults(
                     action = action,
                     showDivider = index > 0,
                     onClick = {
-                        when (action) {
+                        when (programmeAction(hit)) {
                             SearchProgrammeAction.Watch -> onTuneProgramme(hit)
                             SearchProgrammeAction.Reminder -> onRequestReminder(hit)
                             SearchProgrammeAction.Unavailable -> Unit

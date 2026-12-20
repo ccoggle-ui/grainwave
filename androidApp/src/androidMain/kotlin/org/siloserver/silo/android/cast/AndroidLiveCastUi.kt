@@ -32,6 +32,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,12 +52,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.grainwave.livetv.api.LiveTvApi
+import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
+import app.grainwave.livetv.discovery.isEnabled
 import app.grainwave.livetv.hidden.HiddenChannelGate
 import app.grainwave.livetv.phone.LiveCastHandoff
 import app.grainwave.livetv.phone.LiveCastUi
+import app.grainwave.livetv.phone.R as PhoneLiveTvR
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelRepository
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -87,10 +92,12 @@ class AndroidLiveCastUi(
     private val liveTvApi: LiveTvApi,
     private val channelRepository: ChannelRepository,
     private val hiddenGate: HiddenChannelGate? = null,
+    private val availabilityHolder: LiveTvAvailabilityHolder? = null,
 ) : LiveCastUi {
-    // Silo LAN TV casting runs on NSD/TLS-PSK even on devices without Play Services;
-    // Google Cast discovery is a safe no-op when Play Services is absent.
-    override val isAvailable: Boolean = true
+    // Only offer Live TV casting when a gateway is enabled (negative local channel IDs cannot be cast).
+    // Defaults to true only until AndroidModule injects availabilityHolder.
+    private var gatewayEnabled by mutableStateOf(availabilityHolder?.availability?.value?.isEnabled ?: true)
+    override val isAvailable: Boolean get() = gatewayEnabled
 
     private sealed interface ArmedTarget {
         val name: String
@@ -103,21 +110,188 @@ class AndroidLiveCastUi(
     }
 
     private var armed by mutableStateOf<ArmedTarget?>(null)
+    @Volatile
+    private var armedSiloTvSawSession: Boolean = false
+    private var guidePendingReplace by mutableStateOf<SiloCastPendingReplace?>(null)
+    private var activePickerCount by mutableIntStateOf(0)
     private val castMutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     // The HLS session the Cast receiver is pulling. It is ended before the next one is issued and
     // when casting stops, so the gateway never holds a slot for a channel nobody is watching.
     @Volatile
     private var lastHlsUrl: String? = null
 
+    init {
+        castSessionManager.setLiveSessionEndedListener(::handleLiveSessionEnded)
+        scope.launch { cleanupOrphanedHlsOnStartup() }
+        availabilityHolder?.let { holder ->
+            mainScope.launch {
+                holder.availability.collect { state ->
+                    gatewayEnabled = state.isEnabled
+                }
+            }
+        }
+        mainScope.launch {
+            siloCastController.state.collect(::onSiloCastStateChanged)
+        }
+        mainScope.launch {
+            siloCastController.endedByTv.collect { onSiloCastEndedByTv() }
+        }
+    }
+
     override val activeTargetName: String? get() = armed?.name
+
+    private fun updateArmed(next: ArmedTarget?) {
+        armed = next
+        armedSiloTvSawSession = if (next is ArmedTarget.SiloTv) {
+            val state = siloCastController.state.value
+            state.connectedTarget?.deviceId == next.target.deviceId ||
+                state.connectingDeviceId == next.target.deviceId
+        } else {
+            false
+        }
+        if (next !is ArmedTarget.SiloTv) {
+            guidePendingReplace = null
+        }
+    }
+
+    private fun onSiloCastStateChanged(state: SiloCastControllerState) {
+        val target = armed as? ArmedTarget.SiloTv ?: return
+        val deviceId = target.target.deviceId
+        val matchesTarget = state.connectedTarget?.deviceId == deviceId ||
+            state.connectingDeviceId == deviceId
+        when {
+            matchesTarget -> armedSiloTvSawSession = true
+            state.connectedTarget != null && state.connectedTarget.deviceId != deviceId -> updateArmed(null)
+            armedSiloTvSawSession && !state.hasActiveSession && !state.isConnecting -> updateArmed(null)
+        }
+    }
+
+    private fun onSiloCastEndedByTv() {
+        if (armed is ArmedTarget.SiloTv) {
+            updateArmed(null)
+        }
+    }
+
+    private fun handleLiveSessionEnded(url: String) {
+        if (lastHlsUrl == url) {
+            lastHlsUrl = null
+            if (armed is ArmedTarget.GoogleCast) {
+                updateArmed(null)
+            }
+        }
+        scope.launch {
+            castMutex.withLock {
+                liveTvApi.endHlsSession(url)
+                castSessionManager.markLiveHlsUrlEnded(url)
+            }
+        }
+    }
+
+    private suspend fun cleanupOrphanedHlsOnStartup() {
+        val pendingUrls = castSessionManager.pendingCleanupLiveHlsUrls()
+        for (url in pendingUrls) {
+            castMutex.withLock {
+                liveTvApi.endHlsSession(url)
+                castSessionManager.markLiveHlsUrlEnded(url)
+            }
+        }
+        val orphanedActive = withContext(Dispatchers.Main.immediate) {
+            castSessionManager.takeOrphanedActiveHlsUrlIfInactive()
+        }
+        if (orphanedActive != null) {
+            castMutex.withLock {
+                liveTvApi.endHlsSession(orphanedActive)
+                castSessionManager.markLiveHlsUrlEnded(orphanedActive)
+            }
+        }
+    }
 
     private suspend fun endLastHls() {
         val url = lastHlsUrl ?: return
         lastHlsUrl = null
         liveTvApi.endHlsSession(url)
+        castSessionManager.markLiveHlsUrlEnded(url)
     }
+
+    private suspend fun endHlsUrlIfCurrent(url: String) {
+        if (lastHlsUrl != url) return
+        lastHlsUrl = null
+        liveTvApi.endHlsSession(url)
+        castSessionManager.markLiveHlsUrlEnded(url)
+    }
+
+    private suspend fun releasePreviousTargetForSwitch(
+        newSiloDeviceId: String? = null,
+        newGoogleRouteId: String? = null,
+        releaseDifferentGoogleRoute: Boolean = false,
+    ) {
+        val currentArmed = armed
+        if (newSiloDeviceId != null) {
+            if (currentArmed is ArmedTarget.GoogleCast || castSessionManager.castState.value.isLive) {
+                val oldHlsUrl = lastHlsUrl
+                lastHlsUrl = null
+                withContext(Dispatchers.Main.immediate) { castSessionManager.disconnect() }
+                if (oldHlsUrl != null) {
+                    // End synchronously while holding castMutex so the slot is freed before Silo TV streams.
+                    liveTvApi.endHlsSession(oldHlsUrl)
+                    castSessionManager.markLiveHlsUrlEnded(oldHlsUrl)
+                }
+                if (currentArmed is ArmedTarget.GoogleCast) updateArmed(null)
+            }
+            if (currentArmed is ArmedTarget.SiloTv && currentArmed.target.deviceId != newSiloDeviceId) {
+                val siloState = siloCastController.state.value
+                if (siloState.isConnected) {
+                    siloCastController.stopPlayback()
+                }
+                if (siloState.hasActiveSession || siloState.isConnecting) {
+                    siloCastController.disconnect()
+                }
+                updateArmed(null)
+            }
+        } else if (newGoogleRouteId != null) {
+            val siloState = siloCastController.state.value
+            val siloPlayingLive = (siloState.playbackState?.contentId ?: siloState.launch?.contentId)
+                ?.startsWith(SiloCastLiveLaunchPolicy.LIVE_CONTENT_ID_PREFIX) == true
+            if (currentArmed is ArmedTarget.SiloTv || siloPlayingLive) {
+                if (siloState.isConnected) {
+                    siloCastController.stopPlayback()
+                }
+                if (siloState.hasActiveSession || siloState.isConnecting) {
+                    siloCastController.disconnect()
+                }
+                if (currentArmed is ArmedTarget.SiloTv) updateArmed(null)
+            }
+            if (
+                releaseDifferentGoogleRoute &&
+                currentArmed is ArmedTarget.GoogleCast &&
+                currentArmed.routeId != newGoogleRouteId
+            ) {
+                val oldHlsUrl = lastHlsUrl
+                lastHlsUrl = null
+                withContext(Dispatchers.Main.immediate) { castSessionManager.disconnect() }
+                if (oldHlsUrl != null) {
+                    liveTvApi.endHlsSession(oldHlsUrl)
+                    castSessionManager.markLiveHlsUrlEnded(oldHlsUrl)
+                }
+                updateArmed(null)
+            }
+        }
+    }
+
+    private fun streamLimitErrorText(outcome: LiveCastStreamOutcome.StreamLimit): SiloCastText =
+        when (outcome.kind) {
+            LiveCastStreamLimitKind.Group ->
+                SiloCastText.Res(PhoneLiveTvR.string.livetv_phone_player_error_group_limit)
+            LiveCastStreamLimitKind.User ->
+                SiloCastText.Res(R.string.live_cast_error_user_limit)
+            LiveCastStreamLimitKind.Global ->
+                SiloCastText.Res(R.string.live_cast_error_global_limit)
+            LiveCastStreamLimitKind.Other ->
+                SiloCastText.Res(PhoneLiveTvR.string.livetv_phone_player_error_stream_limit)
+        }
 
     private suspend fun launchOnSiloTv(
         target: SiloCastTarget,
@@ -145,62 +319,115 @@ class AndroidLiveCastUi(
         routeId: String,
         channel: LiveChannel,
         shouldContinue: () -> Boolean = { true },
+        onHlsUrlIssued: (String) -> Unit = {},
+        onRouteSelectStarted: () -> Unit = {},
     ): LiveCastStreamOutcome {
+        if (channel.id < 0) return LiveCastStreamOutcome.Failed
         endLastHls()
         val result = withContext(Dispatchers.IO) { liveTvApi.stream(channelId = channel.id, hls = true) }
         val outcome = classifyLiveStreamResult(result)
         if (outcome is LiveCastStreamOutcome.Ready) {
+            var routeStarted = false
             lastHlsUrl = outcome.streamUrl
-            if (!shouldContinue()) {
-                endLastHls()
-                return outcome
+            castSessionManager.recordPendingLiveHlsUrl(outcome.streamUrl)
+            onHlsUrlIssued(outcome.streamUrl)
+            try {
+                if (!shouldContinue()) {
+                    endHlsUrlIfCurrent(outcome.streamUrl)
+                    return LiveCastStreamOutcome.Cancelled
+                }
+                val logoUrl = channelRepository
+                    .channelsForGroup(ChannelGroupIds.ALL)
+                    .firstOrNull { it.channelId == channel.id.toString() }
+                    ?.logoUrl
+                if (!shouldContinue()) {
+                    endHlsUrlIfCurrent(outcome.streamUrl)
+                    return LiveCastStreamOutcome.Cancelled
+                }
+                routeStarted = true
+                onRouteSelectStarted()
+                val loaded = castSessionManager.selectRouteForLive(
+                    routeId = routeId,
+                    spec = CastLiveSpec(
+                        channelId = channel.id,
+                        title = channel.name.ifBlank { channel.id.toString() },
+                        streamUrl = outcome.streamUrl,
+                        logoUrl = logoUrl,
+                    ),
+                )
+                if (!loaded) {
+                    endHlsUrlIfCurrent(outcome.streamUrl)
+                    return LiveCastStreamOutcome.Failed
+                }
+                if (!shouldContinue()) {
+                    if (lastHlsUrl == outcome.streamUrl) {
+                        withContext(Dispatchers.Main.immediate) { castSessionManager.disconnect() }
+                    }
+                    endHlsUrlIfCurrent(outcome.streamUrl)
+                    return LiveCastStreamOutcome.Cancelled
+                }
+            } catch (cancelled: CancellationException) {
+                withContext(NonCancellable) {
+                    if (routeStarted && lastHlsUrl == outcome.streamUrl) {
+                        withContext(Dispatchers.Main.immediate) { castSessionManager.disconnect() }
+                    }
+                    endHlsUrlIfCurrent(outcome.streamUrl)
+                }
+                throw cancelled
             }
-            val logoUrl = channelRepository
-                .channelsForGroup(ChannelGroupIds.ALL)
-                .firstOrNull { it.channelId == channel.id.toString() }
-                ?.logoUrl
-            castSessionManager.selectRouteForLive(
-                routeId = routeId,
-                spec = CastLiveSpec(
-                    channelId = channel.id,
-                    title = channel.name.ifBlank { channel.id.toString() },
-                    streamUrl = outcome.streamUrl,
-                    logoUrl = logoUrl,
-                ),
-            )
         }
         return outcome
     }
 
     override suspend fun castChannel(channel: LiveChannel): Boolean = castMutex.withLock {
+        if (channel.id < 0) return@withLock false
         if (hiddenGate != null && !hiddenGate.allows(channel)) return@withLock false
         when (val target = armed) {
             null -> false
             is ArmedTarget.SiloTv -> {
                 val launched = launchOnSiloTv(target.target, channel.id, channel.name.ifBlank { null })
-                if (!launched) {
-                    val pendingLive = siloCastController.state.value.pendingReplace?.liveRequest
-                    if (pendingLive?.channelId == channel.id) {
-                        siloCastController.cancelReplace()
+                if (launched) {
+                    guidePendingReplace = null
+                    true
+                } else {
+                    val pending = siloCastController.state.value.pendingReplace
+                    if (pending != null && pending.liveRequest?.channelId == channel.id) {
+                        // Keep pendingReplace alive so StatusBar can show the replace confirmation dialog.
+                        guidePendingReplace = pending
+                        true
+                    } else {
+                        guidePendingReplace = null
+                        false
                     }
                 }
-                launched
             }
-            is ArmedTarget.GoogleCast ->
+            is ArmedTarget.GoogleCast -> {
+                guidePendingReplace = null
                 launchOnGoogleCast(target.routeId, channel) is LiveCastStreamOutcome.Ready
+            }
         }
     }
 
     override fun stopCasting() {
         val target = armed
-        armed = null
+        updateArmed(null)
         when (target) {
             is ArmedTarget.SiloTv -> {
-                siloCastController.stopPlayback()
-                siloCastController.disconnect()
+                val siloState = siloCastController.state.value
+                if (siloState.isConnected) {
+                    siloCastController.stopPlayback()
+                }
+                if (siloState.hasActiveSession || siloState.isConnecting) {
+                    siloCastController.disconnect()
+                }
             }
             is ArmedTarget.GoogleCast -> castSessionManager.disconnect()
-            null -> if (castSessionManager.castState.value.isConnected) castSessionManager.disconnect()
+            null -> {
+                val castState = castSessionManager.castState.value
+                if (castState.isConnected || castState.isLive) {
+                    castSessionManager.disconnect()
+                }
+            }
         }
         scope.launch { castMutex.withLock { endLastHls() } }
     }
@@ -208,16 +435,11 @@ class AndroidLiveCastUi(
     @Composable
     override fun StatusBar(modifier: Modifier) {
         val target = armed ?: return
-        val castState by castSessionManager.castState.collectAsState()
-        var wasConnected by remember(target) { mutableStateOf(false) }
-        // A Google Cast session ended from the device, the notification or the mini bar leaves nothing to cast to.
-        LaunchedEffect(castState.isConnected, target) {
-            if (target !is ArmedTarget.GoogleCast) return@LaunchedEffect
-            if (castState.isConnected) {
-                wasConnected = true
-            } else if (wasConnected) {
-                armed = null
-                castMutex.withLock { endLastHls() }
+        val siloCastState by siloCastController.state.collectAsState()
+        LaunchedEffect(guidePendingReplace, siloCastState.pendingReplace) {
+            val expected = guidePendingReplace ?: return@LaunchedEffect
+            if (siloCastState.pendingReplace !== expected) {
+                guidePendingReplace = null
             }
         }
         Row(
@@ -245,6 +467,30 @@ class AndroidLiveCastUi(
                 Text(stringResource(CommonR.string.cast_stopCasting))
             }
         }
+
+        val pendingGuideReplace = if (activePickerCount == 0) {
+            guidePendingReplace?.takeIf { siloCastState.pendingReplace === it }
+        } else {
+            null
+        }
+        pendingGuideReplace?.let { pending ->
+            val replaceText = SiloCastResourceReplaceText(LocalResources.current)
+            SiloConfirmDialog(
+                title = stringResource(CommonR.string.remote_replace_title),
+                body = pending.message(replaceText),
+                confirmLabel = pending.confirmLabel(replaceText),
+                dismissLabel = stringResource(CommonR.string.common_cancel),
+                destructive = false,
+                onConfirm = {
+                    guidePendingReplace = null
+                    siloCastController.confirmReplace()
+                },
+                onDismiss = {
+                    guidePendingReplace = null
+                    siloCastController.cancelReplace()
+                },
+            )
+        }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -266,6 +512,7 @@ class AndroidLiveCastUi(
         var busyRowKey by remember { mutableStateOf<String?>(null) }
         var errorText by remember { mutableStateOf<SiloCastText?>(null) }
         var dismissed by remember { mutableStateOf(false) }
+        val dismissedRef = remember { AtomicBoolean(false) }
         var handoffPending by remember { mutableStateOf(false) }
         var launchedChannelId by remember { mutableStateOf<Int?>(null) }
         var expectedReplacePrompt by remember { mutableStateOf<SiloCastPendingReplace?>(null) }
@@ -300,10 +547,13 @@ class AndroidLiveCastUi(
         // Active-scan Google Cast discovery only while the picker is visible.
         // Never disconnect an active cast session on dispose.
         DisposableEffect(castSessionManager) {
+            activePickerCount += 1
             castSessionManager.refreshRoutes()
             castSessionManager.startDiscovery()
             onDispose {
+                activePickerCount = (activePickerCount - 1).coerceAtLeast(0)
                 dismissed = true
+                dismissedRef.set(true)
                 clearMatchingReplace()
                 failHandoff()
                 castSessionManager.stopDiscovery()
@@ -337,22 +587,24 @@ class AndroidLiveCastUi(
 
         fun dismissPicker() {
             dismissed = true
+            dismissedRef.set(true)
             clearMatchingReplace()
             failHandoff()
             onDismiss()
         }
 
         fun handleSiloLaunchResult(target: SiloCastTarget, targetChannel: LiveChannel, launched: Boolean) {
-            if (dismissed) {
+            if (dismissed || dismissedRef.get()) {
                 clearMatchingReplace()
                 failHandoff()
                 return
             }
             if (launched) {
-                armed = ArmedTarget.SiloTv(target)
+                updateArmed(ArmedTarget.SiloTv(target))
                 expectedReplacePrompt = null
                 succeedHandoff()
                 dismissed = true
+                dismissedRef.set(true)
                 onDismiss()
             } else {
                 val currentPending = siloCastController.state.value.pendingReplace
@@ -370,10 +622,11 @@ class AndroidLiveCastUi(
         fun onConfirmReplace(pending: SiloCastPendingReplace) {
             val targetChannel = channel ?: return
             val live = pending.liveRequest ?: return
-            if (busyRowKey != null || dismissed) return
+            if (busyRowKey != null || dismissed || dismissedRef.get()) return
             errorText = null
             busyRowKey = "silo:${pending.target.deviceId}"
             expectedReplacePrompt = null
+            guidePendingReplace = null
             siloCastController.cancelReplace()
             coroutineScope.launch {
                 try {
@@ -383,7 +636,7 @@ class AndroidLiveCastUi(
                         return@launch
                     }
                     val launched = castMutex.withLock {
-                        if (dismissed) return@withLock false
+                        if (dismissedRef.get()) return@withLock false
                         launchedChannelId = live.channelId
                         launchOnSiloTv(
                             target = pending.target,
@@ -414,13 +667,30 @@ class AndroidLiveCastUi(
         }
 
         fun onSelectSiloTarget(target: SiloCastTarget) {
-            if (busyRowKey != null || dismissed) return
+            if (busyRowKey != null || dismissed || dismissedRef.get()) return
             errorText = null
+            guidePendingReplace = null
             busyRowKey = "silo:${target.deviceId}"
             if (channel == null) {
-                armed = ArmedTarget.SiloTv(target)
+                coroutineScope.launch {
+                    try {
+                        castMutex.withLock {
+                            if (dismissedRef.get()) return@withLock
+                            releasePreviousTargetForSwitch(newSiloDeviceId = target.deviceId)
+                        }
+                        if (!dismissedRef.get()) {
+                            updateArmed(ArmedTarget.SiloTv(target))
+                            dismissPicker()
+                        }
+                    } finally {
+                        busyRowKey = null
+                    }
+                }
+                return
+            }
+            if (channel.id < 0) {
+                errorText = SiloCastText.Res(R.string.live_cast_error_stream_failed)
                 busyRowKey = null
-                dismissPicker()
                 return
             }
             coroutineScope.launch {
@@ -430,12 +700,13 @@ class AndroidLiveCastUi(
                         return@launch
                     }
                     val launched = castMutex.withLock {
-                        if (dismissed) return@withLock false
+                        if (dismissedRef.get()) return@withLock false
+                        releasePreviousTargetForSwitch(newSiloDeviceId = target.deviceId)
                         if (currentHandoff != null) {
                             handoffPending = true
                             currentHandoff?.beforeStream?.invoke()
                         }
-                        if (dismissed) return@withLock false
+                        if (dismissedRef.get()) return@withLock false
                         launchedChannelId = channel.id
                         launchOnSiloTv(target, channel.id, channel.name.ifBlank { null })
                     }
@@ -454,15 +725,38 @@ class AndroidLiveCastUi(
         }
 
         fun onSelectGoogleCastRoute(route: SiloCastRoute) {
-            if (busyRowKey != null || dismissed) return
+            if (busyRowKey != null || dismissed || dismissedRef.get()) return
             errorText = null
+            guidePendingReplace = null
             busyRowKey = "cast:${route.id}"
             if (channel == null) {
-                armed = ArmedTarget.GoogleCast(route.id, route.name)
-                busyRowKey = null
-                dismissPicker()
+                coroutineScope.launch {
+                    try {
+                        castMutex.withLock {
+                            if (dismissedRef.get()) return@withLock
+                            releasePreviousTargetForSwitch(
+                                newGoogleRouteId = route.id,
+                                releaseDifferentGoogleRoute = true,
+                            )
+                        }
+                        if (!dismissedRef.get()) {
+                            updateArmed(ArmedTarget.GoogleCast(route.id, route.name))
+                            dismissPicker()
+                        }
+                    } finally {
+                        busyRowKey = null
+                    }
+                }
                 return
             }
+            if (channel.id < 0) {
+                errorText = SiloCastText.Res(R.string.live_cast_error_stream_failed)
+                busyRowKey = null
+                return
+            }
+            var issuedHlsUrl: String? = null
+            var didSelectRoute = false
+            var handoffSucceeded = false
             coroutineScope.launch {
                 try {
                     if (hiddenGate != null && !hiddenGate.allows(channel)) {
@@ -470,35 +764,78 @@ class AndroidLiveCastUi(
                         return@launch
                     }
                     val outcome = castMutex.withLock {
-                        if (dismissed) return@withLock null
+                        if (dismissedRef.get()) return@withLock null
+                        releasePreviousTargetForSwitch(newGoogleRouteId = route.id)
                         if (currentHandoff != null) {
                             handoffPending = true
                             currentHandoff?.beforeStream?.invoke()
                         }
-                        if (dismissed) return@withLock null
-                        launchOnGoogleCast(route.id, channel, shouldContinue = { !dismissed })
+                        if (dismissedRef.get()) return@withLock null
+                        launchOnGoogleCast(
+                            routeId = route.id,
+                            channel = channel,
+                            shouldContinue = { !dismissedRef.get() },
+                            onHlsUrlIssued = { issuedHlsUrl = it },
+                            onRouteSelectStarted = { didSelectRoute = true },
+                        )
                     }
-                    if (outcome == null || dismissed) {
+                    if (outcome == null || outcome is LiveCastStreamOutcome.Cancelled || dismissedRef.get()) {
+                        val urlToClean = issuedHlsUrl
+                        if (!handoffSucceeded && urlToClean != null) {
+                            val disconnectRoute = didSelectRoute
+                            scope.launch {
+                                castMutex.withLock {
+                                    if (lastHlsUrl == urlToClean) {
+                                        if (disconnectRoute && castSessionManager.castState.value.isLive) {
+                                            withContext(Dispatchers.Main.immediate) { castSessionManager.disconnect() }
+                                        }
+                                        endHlsUrlIfCurrent(urlToClean)
+                                    }
+                                }
+                            }
+                        }
                         failHandoff()
                         return@launch
                     }
                     when (outcome) {
                         is LiveCastStreamOutcome.Ready -> {
-                            armed = ArmedTarget.GoogleCast(route.id, route.name)
+                            updateArmed(ArmedTarget.GoogleCast(route.id, route.name))
+                            handoffSucceeded = true
                             succeedHandoff()
                             dismissed = true
+                            dismissedRef.set(true)
                             onDismiss()
                         }
                         LiveCastStreamOutcome.GatewayUnsupported -> {
                             failHandoff()
                             errorText = SiloCastText.Res(R.string.live_cast_error_gateway_unsupported)
                         }
-                        LiveCastStreamOutcome.Failed -> {
+                        is LiveCastStreamOutcome.StreamLimit -> {
+                            failHandoff()
+                            errorText = streamLimitErrorText(outcome)
+                        }
+                        LiveCastStreamOutcome.Cancelled,
+                        LiveCastStreamOutcome.Failed,
+                        -> {
                             failHandoff()
                             errorText = SiloCastText.Res(R.string.live_cast_error_stream_failed)
                         }
                     }
                 } catch (cancelled: CancellationException) {
+                    val urlToClean = issuedHlsUrl
+                    if (!handoffSucceeded && urlToClean != null) {
+                        val disconnectRoute = didSelectRoute
+                        scope.launch {
+                            castMutex.withLock {
+                                if (lastHlsUrl == urlToClean) {
+                                    if (disconnectRoute && castSessionManager.castState.value.isLive) {
+                                        withContext(Dispatchers.Main.immediate) { castSessionManager.disconnect() }
+                                    }
+                                    endHlsUrlIfCurrent(urlToClean)
+                                }
+                            }
+                        }
+                    }
                     withContext(NonCancellable) {
                         failHandoff()
                     }

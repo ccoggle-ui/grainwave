@@ -446,7 +446,15 @@ internal fun LiveTvTextField(
                 cursorBrush = SolidColor(LiveTvPhoneColors.FieldCursor),
                 visualTransformation = if (isSecure && !reveal) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = if (isSecure) KeyboardType.Password else keyboardType,
+                    keyboardType = if (
+                        isSecure &&
+                        keyboardType != KeyboardType.NumberPassword &&
+                        keyboardType != KeyboardType.Number
+                    ) {
+                        KeyboardType.Password
+                    } else {
+                        keyboardType
+                    },
                     capitalization = capitalization,
                     imeAction = imeAction,
                     autoCorrectEnabled = false,

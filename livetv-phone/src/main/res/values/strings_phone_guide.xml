@@ -17,6 +17,8 @@
     <string name="livetv_phone_no_data">No data</string>
     <string name="livetv_phone_loading">Loading channels</string>
     <string name="livetv_phone_error">Channels could not be loaded. Pull down to try again.</string>
+    <string name="livetv_phone_guide_error">Guide data could not be loaded.</string>
+    <string name="livetv_phone_retry">Retry</string>
     <string name="livetv_phone_empty_group">No channels in this group</string>
     <string name="livetv_phone_action_details">Details</string>
     <string name="livetv_phone_action_favorite_add">Add to favorites</string>

@@ -9,6 +9,9 @@
     <string name="livetv_phone_recordings_section_completed">Completed</string>
     <string name="livetv_phone_recordings_play">Play</string>
     <string name="livetv_phone_recordings_delete">Delete</string>
+    <string name="livetv_phone_recordings_delete_confirm_title">Delete recording?</string>
+    <string name="livetv_phone_recordings_delete_confirm_body">Delete “%1$s”? This cannot be undone.</string>
+    <string name="livetv_phone_recordings_delete_cancel">Cancel</string>
     <string name="livetv_phone_recordings_retry">Try again</string>
     <string name="livetv_phone_recordings_empty">No recordings yet. Choose Record on a channel or programme to add one.</string>
     <string name="livetv_phone_recordings_load_failed">Couldn\'t load your recordings. Check the connection and try again.</string>

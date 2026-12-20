@@ -73,6 +73,30 @@ class LiveCastPolicyTest {
             ),
         )
         assertEquals(
+            LiveCastStreamOutcome.StreamLimit(LiveCastStreamLimitKind.Group, "group_limit_reached"),
+            classifyLiveStreamResult(GatewayResult.Problem(status = 429, code = "group_limit_reached")),
+        )
+        assertEquals(
+            LiveCastStreamOutcome.StreamLimit(LiveCastStreamLimitKind.User, "user_limit_reached"),
+            classifyLiveStreamResult(GatewayResult.Problem(status = 429, code = "user_limit_reached")),
+        )
+        assertEquals(
+            LiveCastStreamOutcome.StreamLimit(LiveCastStreamLimitKind.Global, "global_limit_reached"),
+            classifyLiveStreamResult(GatewayResult.Problem(status = 429, code = "global_limit_reached")),
+        )
+        assertEquals(
+            LiveCastStreamOutcome.StreamLimit(LiveCastStreamLimitKind.Other, "custom_limit"),
+            classifyLiveStreamResult(GatewayResult.Problem(status = 429, code = "custom_limit")),
+        )
+        assertEquals(
+            LiveCastStreamOutcome.StreamLimit(LiveCastStreamLimitKind.Other, ""),
+            classifyLiveStreamResult(GatewayResult.Problem(status = 429, code = "  ")),
+        )
+        assertEquals(
+            LiveCastStreamOutcome.StreamLimit(LiveCastStreamLimitKind.Group, "group_limit_reached"),
+            classifyLiveStreamResult(GatewayResult.Problem(status = 0, code = "group_limit_reached")),
+        )
+        assertEquals(
             LiveCastStreamOutcome.Failed,
             classifyLiveStreamResult(GatewayResult.Problem(status = 503, code = "upstream_unavailable")),
         )
@@ -84,6 +108,19 @@ class LiveCastPolicyTest {
             LiveCastStreamOutcome.Failed,
             classifyLiveStreamResult(GatewayResult.NotModified),
         )
+        assertEquals(
+            "Your account has reached its stream limit.",
+            streamLimitMessageFor(LiveCastStreamLimitKind.User),
+        )
+        assertEquals(
+            "The server has reached its stream limit. Try again later.",
+            streamLimitMessageFor(LiveCastStreamLimitKind.Global),
+        )
+        assertEquals(
+            "Your household is using all of its Live TV streams.",
+            streamLimitMessageFor(LiveCastStreamLimitKind.Group),
+        )
+        assertNull(streamLimitMessageFor(LiveCastStreamLimitKind.Other))
     }
 
     @Test
