@@ -13,6 +13,7 @@ import app.grainwave.livetv.api.SportsCalendarResponse
 import app.grainwave.livetv.api.SportsLiveResponse
 import app.grainwave.livetv.api.SportsScheduleResponse
 import app.grainwave.livetv.data.LiveCacheDao
+import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.hidden.filterDetailChannels
 import app.grainwave.livetv.hidden.resolveGatewayGroupIds
@@ -96,7 +97,11 @@ class SportsRepository(
     private val hiddenChannels: HiddenChannels? = null,
     private val dao: LiveCacheDao? = null,
     private val gatewayScopeProvider: (suspend () -> String)? = null,
+    private val availabilityHolder: LiveTvAvailabilityHolder? = null,
 ) : SportsSource {
+    /** Feature names advertised by the active Live TV gateway, or empty when unavailable. */
+    val gatewayFeatures: StateFlow<Set<String>> =
+        availabilityHolder?.features ?: EMPTY_FEATURES
     private val mutex = Mutex()
 
     private var sessionKey: String? = null
@@ -388,6 +393,8 @@ class SportsRepository(
 
         private const val SERVER_PREFIX: String = "server:"
         private const val NO_SESSION_SCOPE: String = "no-session"
+
+        private val EMPTY_FEATURES: StateFlow<Set<String>> = MutableStateFlow<Set<String>>(emptySet()).asStateFlow()
     }
 }
 

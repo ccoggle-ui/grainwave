@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.PlayerView
+import app.grainwave.livetv.api.GatewayFeatureNames
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.data.LiveChannelEntity
@@ -117,9 +118,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
-
-/** Capability string the gateway lists in `/me` features when Sports is enabled for the caller. */
-private const val SPORTS_CAPABILITY: String = "sports"
 
 /** How often the root re-reads the clock, so the now line and progress bars move. */
 private const val NOW_TICK_MS: Long = 30_000L
@@ -289,6 +287,8 @@ private fun LiveTvPhoneGuide(
     val reminderFailed = stringResource(R.string.livetv_phone_reminder_failed)
     val reminderRemoveFailed = stringResource(R.string.livetv_phone_reminder_remove_failed)
     val localActive = enabled == null
+    val gatewayFeatures = rememberLiveTvGatewayFeatures()
+    val activeGatewayFeatures = if (localActive) emptySet() else gatewayFeatures
     val remindersList by reminders.reminders.collectAsState()
     val reminderKeys = remember(remindersList, localActive) {
         if (localActive) emptySet() else reminderKeysOf(remindersList)
@@ -481,7 +481,7 @@ private fun LiveTvPhoneGuide(
         LiveTvPhoneContent(
             state = state,
             nowUtcMs = nowMs,
-            tabs = visibleLiveTvPhoneTabs(sportsCapable = enabled != null && SPORTS_CAPABILITY in enabled.me.features),
+            tabs = visibleLiveTvPhoneTabs(sportsCapable = GatewayFeatureNames.SPORTS in activeGatewayFeatures),
             selectedTab = selectedTab,
             gridVisible = gridVisible,
             actionsTarget = actionsTarget,

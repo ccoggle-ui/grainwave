@@ -44,6 +44,7 @@ val sportsModule: Module =
                 hiddenChannels = get(),
                 dao = get(),
                 gatewayScopeProvider = { gatewayRepo.currentScope() },
+                availabilityHolder = get(),
             )
         }
 

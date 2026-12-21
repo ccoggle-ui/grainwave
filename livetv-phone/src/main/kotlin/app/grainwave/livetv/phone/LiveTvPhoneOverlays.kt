@@ -27,6 +27,7 @@ import app.grainwave.livetv.api.ChannelDto
 import app.grainwave.livetv.api.SearchProgrammeHitDto
 import app.grainwave.livetv.guide.GuideUiState
 import app.grainwave.livetv.hidden.HiddenChannels
+import app.grainwave.livetv.phone.guide.EditGroupsPhoneScreen
 import app.grainwave.livetv.phone.ui.LiveTvDropdownMenu
 import app.grainwave.livetv.phone.ui.LiveTvMenuItem
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
@@ -43,6 +44,7 @@ internal enum class LiveTvPhoneOverlayScreen {
     ORDER,
     REMINDERS,
     RECORDINGS,
+    EDIT_GROUPS,
 }
 
 /** The guide top bar's entry points. Null where the guide shows no tools. */
@@ -172,6 +174,11 @@ internal fun LiveTvPhoneOverlayContent(
 
         LiveTvPhoneOverlayScreen.RECORDINGS -> RecordingsOverlay(
             recordings = recordings,
+            onBack = onBack,
+            modifier = modifier,
+        )
+
+        LiveTvPhoneOverlayScreen.EDIT_GROUPS -> EditGroupsPhoneScreen(
             onBack = onBack,
             modifier = modifier,
         )

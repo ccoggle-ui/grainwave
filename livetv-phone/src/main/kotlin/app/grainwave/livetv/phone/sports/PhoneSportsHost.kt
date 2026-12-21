@@ -21,7 +21,7 @@ import app.grainwave.livetv.sports.SportsSource
 import org.koin.compose.koinInject
 
 /** The screens the Sports tab moves between. */
-internal enum class PhoneSportsScreen { HUB, GAME, CALENDAR }
+internal enum class PhoneSportsScreen { HUB, GAME, CALENDAR, TEAM_BROWSER, TEAM_PAGE }
 
 /**
  * The Sports tab body: the hub, one game's detail and the calendar, switched with local state that
@@ -43,9 +43,11 @@ internal fun PhoneSportsHost(
     val scheduled by reminders.reminders.collectAsState()
     var screen by rememberSaveable { mutableStateOf(PhoneSportsScreen.HUB) }
     var gameId by rememberSaveable { mutableStateOf<String?>(null) }
+    var teamPageLeague by rememberSaveable { mutableStateOf<String?>(null) }
+    var teamPageTeamId by rememberSaveable { mutableStateOf<String?>(null) }
 
     BackHandler(enabled = screen != PhoneSportsScreen.HUB) {
-        screen = PhoneSportsScreen.HUB
+        screen = if (screen == PhoneSportsScreen.TEAM_PAGE) PhoneSportsScreen.TEAM_BROWSER else PhoneSportsScreen.HUB
     }
 
     when (screen) {
@@ -84,6 +86,23 @@ internal fun PhoneSportsHost(
                     screen = PhoneSportsScreen.GAME
                 },
                 onBack = { screen = PhoneSportsScreen.HUB },
+            )
+
+        PhoneSportsScreen.TEAM_BROWSER ->
+            TeamBrowserPhoneScreen(
+                onOpenTeam = { league, teamId ->
+                    teamPageLeague = league
+                    teamPageTeamId = teamId
+                    screen = PhoneSportsScreen.TEAM_PAGE
+                },
+                onBack = { screen = PhoneSportsScreen.HUB },
+            )
+
+        PhoneSportsScreen.TEAM_PAGE ->
+            TeamPagePhoneScreen(
+                league = teamPageLeague.orEmpty(),
+                teamId = teamPageTeamId.orEmpty(),
+                onBack = { screen = PhoneSportsScreen.TEAM_BROWSER },
             )
     }
 }

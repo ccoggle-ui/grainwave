@@ -67,6 +67,7 @@ val channelDataModule: Module = module {
             dao = get(),
             api = get(),
             sessionProvider = get(),
+            availabilityHolder = get(),
         )
     }
 

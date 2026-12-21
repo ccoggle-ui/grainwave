@@ -43,6 +43,14 @@ internal fun rememberLiveTvAvailability(): LiveTvAvailability {
     return availability
 }
 
+/** The active Live TV gateway's advertised feature names, observed from the discovery holder. */
+@Composable
+internal fun rememberLiveTvGatewayFeatures(): Set<String> {
+    val holder: LiveTvAvailabilityHolder = koinInject()
+    val features: Set<String> by holder.features.collectAsState()
+    return features
+}
+
 /**
  * The short state label the phone host Settings row shows as its value.
  */

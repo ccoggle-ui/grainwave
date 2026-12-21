@@ -100,6 +100,7 @@ import app.grainwave.livetv.sports.SportsPlaybackHelper
 import app.grainwave.livetv.sports.SportsScheduleState
 import app.grainwave.livetv.sports.SportsSource
 import app.grainwave.livetv.sports.SportsTuneFailure
+import app.grainwave.livetv.tv.guide.EditGroupsTvScreen
 import app.grainwave.livetv.tv.guide.rememberGuideNowUtcMs
 import app.grainwave.livetv.tv.multiview.MultiViewTvScreen
 import app.grainwave.livetv.tv.multiview.initialMultiViewChannels
@@ -114,6 +115,8 @@ import app.grainwave.livetv.tv.sports.SportsCalendarLoader
 import app.grainwave.livetv.tv.sports.SportsCalendarTvScreen
 import app.grainwave.livetv.tv.sports.SportsCalendarTvState
 import app.grainwave.livetv.tv.sports.SportsHubTvScreen
+import app.grainwave.livetv.tv.sports.TeamBrowserTvScreen
+import app.grainwave.livetv.tv.sports.TeamPageTvScreen
 import app.grainwave.livetv.zap.LastChannelTracker
 import app.grainwave.livetv.zap.RepositoryZapChannelSource
 import kotlinx.coroutines.delay
@@ -124,7 +127,21 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Which Live TV screen the root shows. Upstream navigation is not involved: this is local state. */
-internal enum class LiveTvScreen { Guide, Player, Search, Settings, MultiView, Sports, SportsGame, SportsCalendar, Recordings, Reminders }
+internal enum class LiveTvScreen {
+    Guide,
+    Player,
+    Search,
+    Settings,
+    MultiView,
+    Sports,
+    SportsGame,
+    SportsCalendar,
+    TeamBrowser,
+    TeamPage,
+    EditGroups,
+    Recordings,
+    Reminders,
+}
 
 /**
  * Whether [screen] is a fullscreen Live TV playback surface that must hide the host TV top bar
@@ -357,6 +374,9 @@ private fun LiveTvHome(
     val preferences: LiveTvPreferences = koinInject()
     val activeSourceId by preferences.activeSourceId.collectAsState(initial = preferences.current.activeSourceId)
     val isGatewaySource = !localActive && activeSourceId == SourceId.GATEWAY.value
+    val gatewayFeatures = rememberLiveTvGatewayFeatures()
+    @Suppress("UNUSED_VARIABLE")
+    val activeGatewayFeatures = if (localActive) emptySet() else gatewayFeatures
     val multiViewFourTileLayout by preferences.multiViewFourTileLayout.collectAsState(
         initial = preferences.current.multiViewFourTileLayout,
     )
@@ -421,6 +441,8 @@ private fun LiveTvHome(
     // Where Back from Reminders goes: Sports or Recordings when opened from one of them, else the guide.
     var remindersReturnTo by remember { mutableStateOf(LiveTvScreen.Guide) }
     var sportsGameId by remember { mutableStateOf<String?>(null) }
+    var teamPageLeague by remember { mutableStateOf<String?>(null) }
+    var teamPageTeamId by remember { mutableStateOf<String?>(null) }
 
     // Pressing Home stops the activity without disposing LiveTvHome. Release active live,
     // recording and multi-view streams on ON_STOP so gateway stream slots and audio stop at once,
@@ -490,7 +512,8 @@ private fun LiveTvHome(
     fun leave(next: LiveTvScreen) {
         // Gateway destinations stay unreachable on a local source.
         if (localActive && (next == LiveTvScreen.Sports || next == LiveTvScreen.SportsGame ||
-                next == LiveTvScreen.SportsCalendar || next == LiveTvScreen.Recordings ||
+                next == LiveTvScreen.SportsCalendar || next == LiveTvScreen.TeamBrowser ||
+                next == LiveTvScreen.TeamPage || next == LiveTvScreen.Recordings ||
                 next == LiveTvScreen.Reminders)) return
         // Any transition away from MultiView (other than fullscreenTile, which already nulled
         // multiView after handing off the surviving controller) releases the pool and its slots.
@@ -522,6 +545,10 @@ private fun LiveTvHome(
             !(next == LiveTvScreen.Player && playerReturnTo == LiveTvScreen.SportsGame)
         ) {
             sportsGameId = null
+        }
+        if (next != LiveTvScreen.TeamPage) {
+            teamPageLeague = null
+            teamPageTeamId = null
         }
         returnedToGuide = false
         screen = next
@@ -1219,6 +1246,37 @@ private fun LiveTvHome(
                 onBack = { leave(LiveTvScreen.Sports) },
                 modifier = Modifier.padding(top = contentTopInset),
             )
+
+            LiveTvScreen.TeamBrowser -> {
+                LiveTvBackHandler(enabled = true, reattachKey = null, onBack = { leave(LiveTvScreen.Sports) })
+                TeamBrowserTvScreen(
+                    onOpenTeam = { league, teamId ->
+                        teamPageLeague = league
+                        teamPageTeamId = teamId
+                        leave(LiveTvScreen.TeamPage)
+                    },
+                    onBack = { leave(LiveTvScreen.Sports) },
+                    modifier = Modifier.padding(top = contentTopInset),
+                )
+            }
+
+            LiveTvScreen.TeamPage -> {
+                LiveTvBackHandler(enabled = true, reattachKey = null, onBack = { leave(LiveTvScreen.TeamBrowser) })
+                TeamPageTvScreen(
+                    league = teamPageLeague.orEmpty(),
+                    teamId = teamPageTeamId.orEmpty(),
+                    onBack = { leave(LiveTvScreen.TeamBrowser) },
+                    modifier = Modifier.padding(top = contentTopInset),
+                )
+            }
+
+            LiveTvScreen.EditGroups -> {
+                LiveTvBackHandler(enabled = true, reattachKey = null, onBack = ::showGuide)
+                EditGroupsTvScreen(
+                    onBack = ::showGuide,
+                    modifier = Modifier.padding(top = contentTopInset),
+                )
+            }
         }
         }
     }

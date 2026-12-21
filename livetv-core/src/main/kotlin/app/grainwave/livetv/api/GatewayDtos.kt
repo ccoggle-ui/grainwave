@@ -35,6 +35,14 @@ object GatewayProblemCodes {
     const val RECORDING_CONFLICT: String = "recording_conflict"
 }
 
+/** Well-known feature names advertised by the Live TV gateway in `/api/v1/info` and `/api/v1/me`. */
+object GatewayFeatureNames {
+    const val SPORTS: String = "sports"
+    const val SPORTS_TEAM_CHANNELS: String = "sports.teamChannels"
+    const val SPORTS_TEAMS: String = "sports.teams"
+    const val CHANNELS_GROUP_LAYOUT: String = "channels.groupLayout"
+}
+
 /** Rejection body returned by the stream relay on 429 or 503. */
 @Serializable
 data class StreamRelayErrorDto(

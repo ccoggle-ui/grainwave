@@ -16,6 +16,7 @@ import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.data.LiveChannelOrderEntity
 import app.grainwave.livetv.data.LiveFavoriteEntity
 import app.grainwave.livetv.data.LiveGroupEntity
+import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.session.SiloSessionProvider
 import kotlin.comparisons.nullsLast
 import app.grainwave.livetv.guide.GuideChannelSource
@@ -58,7 +59,11 @@ class ChannelRepository(
     private val sessionProvider: SiloSessionProvider,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clockMs: () -> Long = System::currentTimeMillis,
+    private val availabilityHolder: LiveTvAvailabilityHolder? = null,
 ) : GuideChannelSource {
+    /** Feature names advertised by the active Live TV gateway, or empty when unavailable. */
+    val gatewayFeatures: StateFlow<Set<String>> =
+        availabilityHolder?.features ?: EMPTY_FEATURES
     /** Loading state, last error and freshness of the background revalidation. */
     private data class RefreshStatus(
         val isLoading: Boolean = false,
@@ -531,6 +536,8 @@ class ChannelRepository(
         private const val FAVORITES_NAME: String = "Favorites"
         private const val NO_SESSION_PREFIX: String = "server:"
         private const val NO_SESSION_SCOPE: String = "no-session"
+
+        private val EMPTY_FEATURES: StateFlow<Set<String>> = MutableStateFlow<Set<String>>(emptySet()).asStateFlow()
 
         private val NUMBER_ORDER: Comparator<LiveChannelEntity> =
             compareBy(nullsLast<Double>()) { channel: LiveChannelEntity -> channel.number }

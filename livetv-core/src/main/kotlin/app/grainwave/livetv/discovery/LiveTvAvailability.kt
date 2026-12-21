@@ -40,11 +40,22 @@ class LiveTvAvailabilityHolder {
     /** Live stream of gateway discovery and enablement states. */
     val availability: StateFlow<LiveTvAvailability> = _availability.asStateFlow()
 
+    private val _features = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * Feature names advertised by the active Live TV gateway (`/info` and `/me`).
+     * Empty when availability is unknown, unavailable, or cleared (including local-only M3U use).
+     */
+    val features: StateFlow<Set<String>> = _features.asStateFlow()
+
     @Volatile
     private var activeBaseUrl: String? = null
 
     @Volatile
     private var activeSessionKey: String? = null
+
+    /** True when the active Live TV gateway advertises [feature]. */
+    fun hasFeature(feature: String): Boolean = feature in _features.value
 
     /** Returns the currently active gateway base URL, or null if none is known. */
     fun currentGatewayBaseUrl(): String? = synchronized(lock) {
@@ -80,17 +91,19 @@ class LiveTvAvailabilityHolder {
             LiveTvAvailability.NotEnabled, LiveTvAvailability.Unknown -> discoveredUrl ?: activeBaseUrl
         }
         _availability.value = state
+        _features.value = featuresFor(state)
     }
 
     /**
      * Clears discovery state back to [LiveTvAvailability.Unknown] and drops the active gateway
-     * URL when switching Silo servers/accounts or signing out.
+     * URL and feature set when switching Silo servers/accounts or signing out.
      */
     fun clear(newSessionKey: String? = null) {
         synchronized(lock) {
             activeSessionKey = newSessionKey
             activeBaseUrl = null
             _availability.value = LiveTvAvailability.Unknown
+            _features.value = emptySet()
         }
     }
 
@@ -98,6 +111,15 @@ class LiveTvAvailabilityHolder {
     fun markNotEnabled() {
         synchronized(lock) {
             _availability.value = LiveTvAvailability.NotEnabled
+            _features.value = emptySet()
         }
+    }
+
+    private fun featuresFor(state: LiveTvAvailability): Set<String> = when (state) {
+        is LiveTvAvailability.Enabled -> (state.info.features + state.me.features).toSet()
+        LiveTvAvailability.Unknown,
+        LiveTvAvailability.NoGateway,
+        LiveTvAvailability.NotEnabled,
+        -> emptySet()
     }
 }
