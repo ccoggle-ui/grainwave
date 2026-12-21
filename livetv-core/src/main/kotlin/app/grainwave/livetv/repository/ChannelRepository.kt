@@ -452,19 +452,22 @@ class ChannelRepository(
                 rows.groups
                     .sortedBy { it.sortIndex }
                     .forEach { group ->
-                        add(
-                            ChannelGroupView(
-                                id = group.groupId.toString(),
-                                name = group.name,
-                                order = size,
-                                channels =
-                                    orderByCustomPositions(
-                                        channels = channelsByGroupId[group.groupId].orEmpty(),
-                                        positions = positions,
-                                    ),
-                                gatewayGroupId = group.groupId,
-                            ),
-                        )
+                        val groupChannels =
+                            orderByCustomPositions(
+                                channels = channelsByGroupId[group.groupId].orEmpty(),
+                                positions = positions,
+                            )
+                        if (groupChannels.isNotEmpty()) {
+                            add(
+                                ChannelGroupView(
+                                    id = group.groupId.toString(),
+                                    name = group.name,
+                                    order = size,
+                                    channels = groupChannels,
+                                    gatewayGroupId = group.groupId,
+                                ),
+                            )
+                        }
                     }
             }
         return ChannelsState(

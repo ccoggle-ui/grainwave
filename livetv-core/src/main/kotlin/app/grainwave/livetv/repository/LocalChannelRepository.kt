@@ -547,16 +547,19 @@ class LocalChannelRepository(
                     ),
                 )
                 warmUp.groups.forEach { group ->
-                    add(
-                        ChannelGroupView(
-                            id = group.groupId.toString(),
-                            name = group.name,
-                            order = size,
-                            channels = emptyList(),
-                            gatewayGroupId = group.groupId,
-                            totalCount = warmUp.countsByGroupId[group.groupId] ?: 0,
-                        ),
-                    )
+                    val count = warmUp.countsByGroupId[group.groupId] ?: 0
+                    if (count > 0) {
+                        add(
+                            ChannelGroupView(
+                                id = group.groupId.toString(),
+                                name = group.name,
+                                order = size,
+                                channels = emptyList(),
+                                gatewayGroupId = group.groupId,
+                                totalCount = count,
+                            ),
+                        )
+                    }
                 }
             }
         ChannelsState(
@@ -613,15 +616,18 @@ class LocalChannelRepository(
                 groups
                     .sortedBy { it.sortIndex }
                     .forEach { group ->
-                        add(
-                            ChannelGroupView(
-                                id = group.groupId.toString(),
-                                name = group.name,
-                                order = size,
-                                channels = channelsByGroupId[group.groupId].orEmpty(),
-                                gatewayGroupId = group.groupId,
-                            ),
-                        )
+                        val groupChannels = channelsByGroupId[group.groupId].orEmpty()
+                        if (groupChannels.isNotEmpty()) {
+                            add(
+                                ChannelGroupView(
+                                    id = group.groupId.toString(),
+                                    name = group.name,
+                                    order = size,
+                                    channels = groupChannels,
+                                    gatewayGroupId = group.groupId,
+                                ),
+                            )
+                        }
                     }
             }
         return ChannelsState(
