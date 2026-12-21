@@ -98,4 +98,34 @@ platform :android do
       skip_upload_screenshots: true,
     )
   end
+
+  desc "List Play tracks and releases (read-only)"
+  lane :tracks do
+    require "stringio"
+    require "supply"
+
+    client = Supply::Client.new(
+      service_account_json: StringIO.new(play_json_key_data),
+      params: { timeout: 300 },
+    )
+    client.begin_edit(package_name: PACKAGE_NAME)
+    begin
+      # No track filter: include form-factor tracks such as "tv:alpha".
+      client.tracks.each do |track|
+        UI.message("Track #{track.track}")
+        releases = track.releases || []
+        UI.message("  (no releases)") if releases.empty?
+        releases.each do |release|
+          UI.message(
+            "  release name=#{release.name.inspect} status=#{release.status.inspect} " \
+            "versionCodes=#{Array(release.version_codes).join(',')} " \
+            "userFraction=#{release.user_fraction.inspect}",
+          )
+        end
+      end
+    ensure
+      # Read-only: always discard the edit and never commit.
+      client.abort_current_edit
+    end
+  end
 end

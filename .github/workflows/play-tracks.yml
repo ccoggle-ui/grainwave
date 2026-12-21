@@ -1,0 +1,45 @@
+name: Play tracks
+
+# Read-only diagnostic: lists every Google Play track for the package,
+# including form-factor tracks such as tv:alpha, and each track's releases
+# (name, status, versionCodes, userFraction). It opens a Play edit, reads the
+# tracks, and always aborts the edit; it never commits or changes anything.
+# See docs/releasing.md.
+
+on:
+  workflow_dispatch:
+
+# Shares release.yml's group: both open Play edits.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tracks:
+    name: Play tracks
+    runs-on: ubuntu-latest
+    environment: play-release
+    permissions:
+      contents: read
+    steps:
+      - name: Check out sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          bundler-cache: true
+
+      - name: List Play tracks and releases
+        run: bundle exec fastlane android tracks
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
