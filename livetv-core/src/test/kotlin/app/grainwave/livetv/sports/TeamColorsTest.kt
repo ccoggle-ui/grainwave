@@ -55,10 +55,10 @@ class TeamColorsTest {
     @Test
     fun `only a logo in its own slab's colour is lost on it`() {
         val base = "https://a.espncdn.com/combiner/i?img=/i/teamlogos"
-        for (lost in listOf("nba/500/hou", "nba/500/scoreboard/hou", "mlb/500-dark/pit", "mlb/500/sf")) {
+        for (lost in listOf("nba/500/hou", "nba/500/scoreboard/hou", "nba/500/phi", "mlb/500-dark/pit", "mlb/500/sf", "mlb/500/min")) {
             assertEquals(lost, true, TeamColors.isLogoLostOnSlab("$base/$lost.png&w=64&h=64"))
         }
-        for (seen in listOf("nfl/500/sf", "nfl/500/hou", "nhl/500/pit", "nba/500/utah")) {
+        for (seen in listOf("nfl/500/sf", "nfl/500/hou", "nhl/500/pit", "nba/500/utah", "nfl/500/phi", "nba/500/min")) {
             assertEquals(seen, false, TeamColors.isLogoLostOnSlab("$base/$seen.png&w=64&h=64"))
         }
         assertEquals(false, TeamColors.isLogoLostOnSlab(null))
