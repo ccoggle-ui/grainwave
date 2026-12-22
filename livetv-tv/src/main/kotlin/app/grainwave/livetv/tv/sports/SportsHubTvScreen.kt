@@ -68,6 +68,7 @@ import app.grainwave.livetv.tv.ui.LiveTvSectionHeader
 import app.grainwave.livetv.tv.ui.LiveTvShapes
 import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.api.DetailChannelDto
+import app.grainwave.livetv.api.GatewayFeatureNames
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.SportsContract
 import app.grainwave.livetv.guide.parseGuideInstantMs
@@ -77,9 +78,11 @@ import app.grainwave.livetv.sports.SportsHubEvent
 import app.grainwave.livetv.sports.SportsHubRowKind
 import app.grainwave.livetv.sports.SportsHubUiState
 import app.grainwave.livetv.sports.SportsHubViewModel
+import app.grainwave.livetv.sports.SportsPlaybackHelper
 import app.grainwave.livetv.sports.followKeyFor
 import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
+import app.grainwave.livetv.tv.rememberLiveTvGatewayFeatures
 import app.grainwave.livetv.tv.sports.components.OddsChip
 import app.grainwave.livetv.sports.SportsLabels
 import app.grainwave.livetv.sports.SportsSpoiler
@@ -92,6 +95,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 /** The LivePerf marker written when the first game card of a visit has been placed. */
 internal const val SPORTS_READY_MARK: String = "sports_ready"
@@ -257,10 +261,14 @@ fun SportsHubTvScreen(
         onRetry = viewModel::refreshNow,
     )
 
+    val playback: SportsPlaybackHelper = koinInject()
+    val teamChannels = GatewayFeatureNames.SPORTS_TEAM_CHANNELS in rememberLiveTvGatewayFeatures()
     picker?.let { current ->
         SportsChannelPickerDialog(
             game = current.game,
             channels = current.channels,
+            playback = playback,
+            teamChannels = teamChannels,
             isFollowed = { team ->
                 val key = followKeyFor(team)
                 key != null && state.followedTeams.any { it.league == current.game.league && it.teamKey == key }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Star
@@ -42,6 +43,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,6 +55,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.grainwave.livetv.api.BroadcastDto
 import app.grainwave.livetv.api.DetailChannelDto
+import app.grainwave.livetv.api.GatewayFeatureNames
 import app.grainwave.livetv.api.OddsLineDto
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.ScheduleTeamDto
@@ -63,9 +67,12 @@ import app.grainwave.livetv.sports.GameDetailViewModel
 import app.grainwave.livetv.sports.OddsSectionState
 import app.grainwave.livetv.sports.SportsError
 import app.grainwave.livetv.sports.SportsLabels
+import app.grainwave.livetv.sports.SportsPlaybackHelper
 import app.grainwave.livetv.sports.SportsSpoiler
 import app.grainwave.livetv.sports.followKeyFor
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
+import app.grainwave.livetv.tv.rememberLiveTvGatewayFeatures
 import app.grainwave.livetv.tv.sports.components.OddsChip
 import app.grainwave.livetv.tv.sports.components.SportsPalette
 import app.grainwave.livetv.tv.sports.components.StatusPill
@@ -82,8 +89,10 @@ import app.grainwave.livetv.tv.ui.LiveTvPillVariant
 import app.grainwave.livetv.tv.ui.LiveTvSectionHeader
 import app.grainwave.livetv.tv.ui.LiveTvShapes
 import app.grainwave.livetv.tv.ui.LiveTvType
+import app.grainwave.livetv.tv.ui.liveTvDisplayUppercase
 import app.grainwave.livetv.tv.ui.liveTvInvertedRowColors
 import java.util.Locale
+import org.koin.compose.koinInject
 
 /** Test tag of the Reveal action shown while scores are hidden for this game. */
 internal const val GAME_DETAIL_REVEAL_TAG: String = "livetv_game_reveal"
@@ -105,6 +114,16 @@ fun GameDetailTvScreen(
     reminded: Boolean = false,
 ) {
     val state by viewModel.state.collectAsState()
+    val playback: SportsPlaybackHelper = koinInject()
+    val teamChannels = GatewayFeatureNames.SPORTS_TEAM_CHANNELS in rememberLiveTvGatewayFeatures()
+    val tuneOrder = remember(state.channels, teamChannels) { playback.tuneOrder(state.channels) }
+    val channelGroups =
+        remember(state.channels, tuneOrder, teamChannels) {
+            sportsChannelGroups(
+                channels = if (teamChannels) rankSportsChannels(state.channels, tuneOrder) else state.channels,
+                teamChannels = teamChannels,
+            )
+        }
     DisposableEffect(viewModel) {
         viewModel.setScreenVisible(true)
         onDispose { viewModel.setScreenVisible(false) }
@@ -125,11 +144,17 @@ fun GameDetailTvScreen(
         onBack = onBack,
         onRetry = viewModel::retry,
         modifier = modifier,
+        channelGroups = channelGroups,
+        teamChannels = teamChannels,
+        firstChannelId = tuneOrder.firstOrNull()?.channelId,
     )
 }
 
 /**
  * The stateless body of [GameDetailTvScreen]: draws [state] and reports taps.
+ *
+ * [firstChannelId] is the channel a tune would try first; it takes the initial focus wherever its
+ * section puts it.
  */
 @Composable
 internal fun GameDetailTvContent(
@@ -142,6 +167,9 @@ internal fun GameDetailTvContent(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    channelGroups: List<SportsChannelGroup> = sportsChannelGroups(state.channels, teamChannels = false),
+    teamChannels: Boolean = false,
+    firstChannelId: String? = null,
 ) {
     val palette = rememberSportsPalette()
     val labels = rememberSportsLabels()
@@ -166,6 +194,9 @@ internal fun GameDetailTvContent(
                 GameDetailReady(
                     state = state,
                     game = detail.detail.game,
+                    channelGroups = channelGroups,
+                    teamChannels = teamChannels,
+                    firstChannelId = firstChannelId,
                     reminded = reminded,
                     palette = palette,
                     labels = labels,
@@ -240,6 +271,9 @@ private fun GameDetailErrorBlock(
 private fun GameDetailReady(
     state: GameDetailUiState,
     game: ScheduleGameDto,
+    channelGroups: List<SportsChannelGroup>,
+    teamChannels: Boolean,
+    firstChannelId: String?,
     reminded: Boolean,
     palette: SportsPalette,
     labels: SportsLabels,
@@ -247,10 +281,17 @@ private fun GameDetailReady(
     modifier: Modifier = Modifier,
 ) {
     val firstChannel = remember { FocusRequester() }
+    val listState = rememberLazyListState()
+    val focusRow = channelGroups.flatMap { it.channels }.indexOfFirst { it.id == firstChannelId }.coerceAtLeast(0)
+    val focusItem = channelListItemIndex(channelGroups, focusRow)
     LaunchedEffect(game.id, state.channels.isNotEmpty()) {
         if (state.channels.isNotEmpty()) {
             withFrameNanos { }
-            runCatching { firstChannel.requestFocus() }
+            // A row below the fold is not composed yet, so it cannot take focus until it is scrolled in.
+            if (listState.layoutInfo.visibleItemsInfo.none { it.index == focusItem }) {
+                listState.scrollToItem(focusItem - 1)
+            }
+            requestFocusWhenAttached { firstChannel }
         }
     }
     val metadata =
@@ -258,6 +299,7 @@ private fun GameDetailReady(
             .joinToString(" - ")
 
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(
             start = LiveTvDimens.SafeArea,
             end = LiveTvDimens.SafeArea,
@@ -301,16 +343,31 @@ private fun GameDetailReady(
                 )
             }
         } else {
-            itemsIndexed(
-                items = state.channels,
-                key = { index, channel -> "$index:${channel.id}" },
-            ) { index, channel ->
-                ChannelRow(
-                    channel = channel,
-                    index = index,
-                    onTune = { actions.onTuneChannel(channel) },
-                    focusRequester = if (index == 0) firstChannel else null,
-                )
+            var firstIndex = 0
+            channelGroups.forEach { group ->
+                val offset = firstIndex
+                firstIndex += group.channels.size
+                group.header?.let { section ->
+                    item(key = "section_${section.name}") {
+                        Text(
+                            text = stringResource(section.titleRes).liveTvDisplayUppercase(),
+                            style = LiveTvType.eyebrow(),
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
+                }
+                itemsIndexed(
+                    items = group.channels,
+                    key = { index, channel -> "${offset + index}:${channel.id}" },
+                ) { index, channel ->
+                    ChannelRow(
+                        channel = channel,
+                        index = offset + index,
+                        expected = isExpectedSportsChannel(channel, teamChannels),
+                        onTune = { actions.onTuneChannel(channel) },
+                        focusRequester = if (offset + index == focusRow) firstChannel else null,
+                    )
+                }
             }
         }
 
@@ -339,6 +396,24 @@ private fun GameDetailReady(
             }
         }
     }
+}
+
+/** Items the detail list draws before its first channel section: the header and "Watch on". */
+private const val ITEMS_BEFORE_CHANNELS = 2
+
+/** Where the channel at [row], counted across [groups], sits in the detail list. */
+internal fun channelListItemIndex(
+    groups: List<SportsChannelGroup>,
+    row: Int,
+): Int {
+    var firstRow = 0
+    var headers = 0
+    for (group in groups) {
+        if (group.header != null) headers++
+        firstRow += group.channels.size
+        if (row < firstRow) break
+    }
+    return ITEMS_BEFORE_CHANNELS + headers + row
 }
 
 @Composable
@@ -534,10 +609,17 @@ private fun GameHeader(
 private fun ChannelRow(
     channel: DetailChannelDto,
     index: Int,
+    expected: Boolean,
     onTune: () -> Unit,
     focusRequester: FocusRequester?,
 ) {
-    val isTeamarr = SportsContract.normalizeChannelSource(channel.source) == SportsContract.CHANNEL_SOURCE_TEAMARR
+    val isGameChannel = sportsChannelSection(channel.source) == SportsChannelSection.GAME
+    val detailText =
+        listOfNotNull(
+            if (expected) stringResource(R.string.livetv_sports_channel_expected) else null,
+            sportsChannelLabel(channel),
+            channel.title.takeIf { it.isNotBlank() },
+        ).joinToString(" - ")
     val airText =
         when {
             channel.onNow -> stringResource(R.string.livetv_game_on_now)
@@ -590,9 +672,9 @@ private fun ChannelRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (channel.title.isNotBlank()) {
+                if (detailText.isNotEmpty()) {
                     Text(
-                        text = channel.title,
+                        text = detailText,
                         style = LiveTvType.rowDetail(),
                         color = secondary,
                         maxLines = 1,
@@ -611,7 +693,7 @@ private fun ChannelRow(
             Text(
                 text =
                     stringResource(
-                        if (isTeamarr) R.string.livetv_game_channel_game else R.string.livetv_game_channel_linear,
+                        if (isGameChannel) R.string.livetv_game_channel_game else R.string.livetv_game_channel_linear,
                     ),
                 style = LiveTvType.rowDetail(),
                 color = secondary,

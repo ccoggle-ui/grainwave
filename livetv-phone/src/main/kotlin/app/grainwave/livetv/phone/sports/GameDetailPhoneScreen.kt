@@ -43,17 +43,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.grainwave.livetv.api.BroadcastDto
 import app.grainwave.livetv.api.DetailChannelDto
+import app.grainwave.livetv.api.GatewayFeatureNames
 import app.grainwave.livetv.api.OddsLineDto
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.ScheduleTeamDto
 import app.grainwave.livetv.api.SportsContract
 import app.grainwave.livetv.api.VenueDto
 import app.grainwave.livetv.phone.R
+import app.grainwave.livetv.phone.rememberLiveTvGatewayFeatures
 import app.grainwave.livetv.phone.ui.LiveTvActionButton
 import app.grainwave.livetv.phone.ui.LiveTvButtonKind
 import app.grainwave.livetv.phone.ui.LiveTvControlPill
@@ -90,6 +94,15 @@ internal fun GameDetailPhoneScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
+    val teamChannels = GatewayFeatureNames.SPORTS_TEAM_CHANNELS in rememberLiveTvGatewayFeatures()
+    val channelGroups =
+        remember(state.channels, teamChannels) {
+            val channels = state.channels
+            sportsChannelGroups(
+                channels = if (teamChannels) rankSportsChannels(channels, playback.tuneOrder(channels)) else channels,
+                teamChannels = teamChannels,
+            )
+        }
     var notice by remember { mutableStateOf<Int?>(null) }
     val currentOnTune by rememberUpdatedState(onTune)
 
@@ -142,6 +155,8 @@ internal fun GameDetailPhoneScreen(
             onReveal = { viewModel.revealScores() },
             onRetry = { viewModel.retry() },
             modifier = Modifier.weight(1f),
+            channelGroups = channelGroups,
+            teamChannels = teamChannels,
         )
     }
 }
@@ -156,6 +171,8 @@ internal fun GameDetailPhoneContent(
     onReveal: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    channelGroups: List<SportsChannelGroup> = sportsChannelGroups(state.channels, teamChannels = false),
+    teamChannels: Boolean = false,
 ) {
     val labels = rememberSportsLabels()
     val bottomPadding = rememberLiveTvBottomContentPadding(24.dp)
@@ -171,6 +188,8 @@ internal fun GameDetailPhoneContent(
         is GameDetailLoadState.Ready -> GameDetailReady(
             state = state,
             game = detail.detail.game,
+            channelGroups = channelGroups,
+            teamChannels = teamChannels,
             reminded = reminded,
             labels = labels,
             onTuneChannel = onTuneChannel,
@@ -208,6 +227,8 @@ private fun GameDetailErrorBlock(
 private fun GameDetailReady(
     state: GameDetailUiState,
     game: ScheduleGameDto,
+    channelGroups: List<SportsChannelGroup>,
+    teamChannels: Boolean,
     reminded: Boolean,
     labels: SportsLabels,
     onTuneChannel: (DetailChannelDto) -> Unit,
@@ -258,11 +279,31 @@ private fun GameDetailReady(
                 )
             }
         } else {
-            itemsIndexed(
-                items = state.channels,
-                key = { index, channel -> "$index:${channel.id}" },
-            ) { index, channel ->
-                ChannelRowPhone(channel = channel, index = index, onTune = { onTuneChannel(channel) })
+            var firstIndex = 0
+            channelGroups.forEach { group ->
+                val offset = firstIndex
+                firstIndex += group.channels.size
+                group.header?.let { section ->
+                    item(key = "section_${section.name}") {
+                        Text(
+                            text = stringResource(section.titleRes),
+                            style = LiveTvPhoneText.Subheadline,
+                            color = LiveTvPhoneColors.SecondaryText,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
+                }
+                itemsIndexed(
+                    items = group.channels,
+                    key = { index, channel -> "${offset + index}:${channel.id}" },
+                ) { index, channel ->
+                    ChannelRowPhone(
+                        channel = channel,
+                        index = offset + index,
+                        expected = isExpectedSportsChannel(channel, teamChannels),
+                        onTune = { onTuneChannel(channel) },
+                    )
+                }
             }
         }
 
@@ -447,16 +488,23 @@ private fun GameHeader(
 private fun ChannelRowPhone(
     channel: DetailChannelDto,
     index: Int,
+    expected: Boolean,
     onTune: () -> Unit,
 ) {
-    val isTeamarr = SportsContract.normalizeChannelSource(channel.source) == SportsContract.CHANNEL_SOURCE_TEAMARR
+    val isGameChannel = sportsChannelSection(channel.source) == SportsChannelSection.GAME
+    val detailText =
+        listOfNotNull(
+            if (expected) stringResource(R.string.livetv_phone_sports_channel_expected) else null,
+            sportsChannelLabel(channel),
+            channel.title.takeIf { it.isNotBlank() },
+        ).joinToString(" - ")
     val airText =
         when {
             channel.onNow -> stringResource(R.string.livetv_phone_game_on_now)
             else -> sportsPhoneStart(channel.airStartUtc)?.let { stringResource(R.string.livetv_phone_game_starts_at, it) }
         }
     val kindText =
-        stringResource(if (isTeamarr) R.string.livetv_phone_game_channel_game else R.string.livetv_phone_game_channel_linear)
+        stringResource(if (isGameChannel) R.string.livetv_phone_game_channel_game else R.string.livetv_phone_game_channel_linear)
     Surface(
         onClick = onTune,
         shape = RoundedCornerShape(14.dp),
@@ -487,9 +535,9 @@ private fun ChannelRowPhone(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (channel.title.isNotBlank()) {
+                if (detailText.isNotEmpty()) {
                     Text(
-                        text = channel.title,
+                        text = detailText,
                         style = LiveTvPhoneText.RowDescription,
                         color = LiveTvPhoneColors.SecondaryText,
                         maxLines = 1,

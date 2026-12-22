@@ -21,5 +21,9 @@
     <string name="livetv_sports_game_details">Game details</string>
     <string name="livetv_sports_channel_picker_title">Channels</string>
     <string name="livetv_sports_channels_loading">Loading channels...</string>
+    <string name="livetv_sports_section_game">Game channels</string>
+    <string name="livetv_sports_section_network">Networks</string>
+    <string name="livetv_sports_section_team">Team channels</string>
+    <string name="livetv_sports_channel_expected">Expected</string>
     <string name="livetv_sports_card_channels">%1$d channels</string>
 </resources>
