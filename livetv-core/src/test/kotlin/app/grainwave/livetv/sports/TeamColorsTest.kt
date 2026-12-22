@@ -43,6 +43,27 @@ class TeamColorsTest {
         assertEquals(argb(0xFFFFFF), TeamColors.textOn(argb(0x00143F)))
     }
 
+
+    @Test
+    fun `the logo for dark backgrounds suits red slabs but not light ones`() {
+        assertEquals(true, TeamColors.takesDarkLogo(argb(0xD91244)))
+        assertEquals(true, TeamColors.takesDarkLogo(argb(0xE81828)))
+        assertEquals(false, TeamColors.takesDarkLogo(GOLD))
+        assertEquals(false, TeamColors.takesDarkLogo(argb(0x79A3DC)))
+    }
+
+    @Test
+    fun `only a logo in its own slab's colour is lost on it`() {
+        val base = "https://a.espncdn.com/combiner/i?img=/i/teamlogos"
+        for (lost in listOf("nba/500/hou", "nba/500/scoreboard/hou", "mlb/500-dark/pit", "mlb/500/sf")) {
+            assertEquals(lost, true, TeamColors.isLogoLostOnSlab("$base/$lost.png&w=64&h=64"))
+        }
+        for (seen in listOf("nfl/500/sf", "nfl/500/hou", "nhl/500/pit", "nba/500/utah")) {
+            assertEquals(seen, false, TeamColors.isLogoLostOnSlab("$base/$seen.png&w=64&h=64"))
+        }
+        assertEquals(false, TeamColors.isLogoLostOnSlab(null))
+    }
+
     private companion object {
         fun argb(rgb: Int): Int = 0xFF000000.toInt() or rgb
 

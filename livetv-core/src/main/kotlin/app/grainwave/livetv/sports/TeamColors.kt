@@ -37,6 +37,15 @@ object TeamColors {
     /** Black or white, whichever reads better on a [slab] of that colour. */
     fun textOn(slab: Int): Int = if (contrast(WHITE, slab) >= contrast(BLACK, slab)) WHITE else BLACK
 
+    /** Teams whose logo has the colour of their own slab, and so has its version for dark backgrounds. */
+    private val LOGO_LOST_ON_SLAB = Regex("""/(?:nba/.*/hou|mlb/.*/(?:pit|sf))\.png""")
+
+    /** True when [logo] cannot be seen on its team's colour, so the slab behind it has to be a neutral one. */
+    fun isLogoLostOnSlab(logo: String?): Boolean = logo != null && LOGO_LOST_ON_SLAB.containsMatchIn(logo)
+
+    /** True when a team's logo for dark backgrounds, which is mostly white, reads on a [slab] of that colour. */
+    fun takesDarkLogo(slab: Int): Boolean = contrast(WHITE, slab) >= MIN_CONTRAST
+
     /** The WCAG contrast ratio of two colours, from 1 to 21. */
     fun contrast(
         first: Int,
