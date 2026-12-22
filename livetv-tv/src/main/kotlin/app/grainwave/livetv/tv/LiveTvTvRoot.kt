@@ -116,7 +116,9 @@ import app.grainwave.livetv.tv.sports.SportsCalendarTvScreen
 import app.grainwave.livetv.tv.sports.SportsCalendarTvState
 import app.grainwave.livetv.tv.sports.SportsHubMemory
 import app.grainwave.livetv.tv.sports.SportsHubTvScreen
+import app.grainwave.livetv.tv.sports.TeamBrowserMemory
 import app.grainwave.livetv.tv.sports.TeamBrowserTvScreen
+import app.grainwave.livetv.tv.sports.TeamPageMemory
 import app.grainwave.livetv.tv.sports.TeamPageTvScreen
 import app.grainwave.livetv.tv.sports.components.GameDayColors
 import app.grainwave.livetv.zap.LastChannelTracker
@@ -198,6 +200,10 @@ object LiveTvBackOwnership {
  */
 /** How long one-shot Live TV notices stay visible before clearing automatically. */
 private const val LIVE_TV_NOTICE_TIMEOUT_MS: Long = 4_000L
+
+/** The sports screens Back from the player returns to; every other screen goes back to the guide. */
+private fun returnsFromPlayer(screen: LiveTvScreen): Boolean =
+    screen == LiveTvScreen.Sports || screen == LiveTvScreen.SportsGame || screen == LiveTvScreen.TeamPage
 
 /** Tracks a sports-originated tune so player failures can offer the next channel carrying the game. */
 private data class ActiveSportsTune(
@@ -439,12 +445,14 @@ private fun LiveTvHome(
         }
     }
 
-    // Where Back from the fullscreen player goes: the sports hub or game detail when the player was
-    // opened from one of them, the guide for every other source (guide, search, multi-view, links).
+    // Where Back from the fullscreen player goes: the sports hub, game detail or team page when the
+    // player was opened from one of them, the guide for every other source (guide, search, multi-view, links).
     var playerReturnTo by remember { mutableStateOf(LiveTvScreen.Guide) }
     // Where Back from Reminders goes: Sports or Recordings when opened from one of them, else the guide.
     var remindersReturnTo by remember { mutableStateOf(LiveTvScreen.Guide) }
     var sportsGameId by remember { mutableStateOf<String?>(null) }
+    // Where Back from a game's detail goes: the team page when it was opened there, else the sports hub.
+    var sportsGameReturnTo by remember { mutableStateOf(LiveTvScreen.Sports) }
     var teamPageLeague by remember { mutableStateOf<String?>(null) }
     var teamPageTeamId by remember { mutableStateOf<String?>(null) }
     // Where Back from a team page goes: the sports hub when a team tile opened it, else the team browser.
@@ -487,7 +495,7 @@ private fun LiveTvHome(
                 screen = LiveTvScreen.Recordings
             } else {
                 val origin = playerReturnTo
-                if (origin == LiveTvScreen.Sports || origin == LiveTvScreen.SportsGame) {
+                if (returnsFromPlayer(origin)) {
                     screen = origin
                 } else {
                     screen = LiveTvScreen.Guide
@@ -536,8 +544,7 @@ private fun LiveTvHome(
         }
         // A tune made while the player is already up (next channel offer) keeps the origin it had.
         if (next == LiveTvScreen.Player && screen != LiveTvScreen.Player) {
-            playerReturnTo =
-                if (screen == LiveTvScreen.Sports || screen == LiveTvScreen.SportsGame) screen else LiveTvScreen.Guide
+            playerReturnTo = if (returnsFromPlayer(screen)) screen else LiveTvScreen.Guide
         }
         if (next == LiveTvScreen.Reminders && screen != LiveTvScreen.Reminders) {
             remindersReturnTo =
@@ -552,7 +559,11 @@ private fun LiveTvHome(
         ) {
             sportsGameId = null
         }
-        if (next != LiveTvScreen.TeamPage) {
+        // The team page stays the way back from the player and from a game opened on it.
+        val behind = if (next == LiveTvScreen.Player) playerReturnTo else next
+        if (behind != LiveTvScreen.TeamPage &&
+            !(behind == LiveTvScreen.SportsGame && sportsGameReturnTo == LiveTvScreen.TeamPage)
+        ) {
             teamPageLeague = null
             teamPageTeamId = null
         }
@@ -604,10 +615,10 @@ private fun LiveTvHome(
         returnedToRail = true
     }
 
-    /** Back in the live player: the sports hub or game detail it was opened from, else the guide. */
+    /** Back in the live player: the sports screen it was opened from, else the guide. */
     fun closePlayer() {
         val origin = playerReturnTo
-        if (origin == LiveTvScreen.Sports || origin == LiveTvScreen.SportsGame) {
+        if (returnsFromPlayer(origin)) {
             playback.cancelPending()
             leave(origin)
         } else {
@@ -798,6 +809,8 @@ private fun LiveTvHome(
     var loadingSportsMultiView by remember { mutableStateOf(false) }
     var sportsHubNotice by remember { mutableStateOf<Int?>(null) }
     val sportsHubMemory = remember { SportsHubMemory() }
+    val teamBrowserMemory = remember { TeamBrowserMemory() }
+    val teamPageMemory = remember(teamPageLeague, teamPageTeamId) { TeamPageMemory() }
     val remindedGameIds = remember(remindersList) {
         remindersList.filter { it.kind == ReminderKind.PROGRAMME }.mapTo(HashSet()) { it.refId }
     }
@@ -921,6 +934,7 @@ private fun LiveTvHome(
 
     fun openSportsGame(gameId: String) {
         sportsGameId = gameId
+        sportsGameReturnTo = if (screen == LiveTvScreen.TeamPage) LiveTvScreen.TeamPage else LiveTvScreen.Sports
         leave(LiveTvScreen.SportsGame)
     }
 
@@ -1088,8 +1102,11 @@ private fun LiveTvHome(
         }
     }
 
-    // The sports hub's section tabs sit on the board's ground, so no edge shows between the two.
-    val background = if (screen == LiveTvScreen.Sports) GameDayColors.Ground else LiveTvColors.Background
+    // The space above a sports board has the board's ground, so no edge shows between the two.
+    val background = when (screen) {
+        LiveTvScreen.Sports, LiveTvScreen.TeamBrowser, LiveTvScreen.TeamPage -> GameDayColors.Ground
+        else -> LiveTvColors.Background
+    }
     Column(modifier = modifier.fillMaxSize().background(background)) {
         val activeSection = when (screen) {
             LiveTvScreen.Sports -> LiveTvSection.Sports
@@ -1234,7 +1251,10 @@ private fun LiveTvHome(
                     onTune = ::tuneSportsGame,
                     onOpenGame = ::openSportsGame,
                     onOpenTeam = ::openTeamPage,
-                    onOpenTeams = { leave(LiveTvScreen.TeamBrowser) },
+                    onOpenTeams = {
+                        teamBrowserMemory.forget()
+                        leave(LiveTvScreen.TeamBrowser)
+                    },
                     onOpenCalendar = { leave(LiveTvScreen.SportsCalendar) },
                     onSetReminder = ::saveSportsReminder,
                     onRemoveReminder = ::removeHubReminder,
@@ -1256,14 +1276,14 @@ private fun LiveTvHome(
             }
 
             LiveTvScreen.SportsGame -> {
-                LiveTvBackHandler(enabled = true, reattachKey = null, onBack = { leave(LiveTvScreen.Sports) })
+                LiveTvBackHandler(enabled = true, reattachKey = null, onBack = { leave(sportsGameReturnTo) })
                 gameDetail?.let { detail ->
                     GameDetailTvScreen(
                         viewModel = detail,
                         onTune = {},
                         onFollowToggle = {},
                         onRemind = ::remindSportsGame,
-                        onBack = { leave(LiveTvScreen.Sports) },
+                        onBack = { leave(sportsGameReturnTo) },
                         reminded = gameReminded,
                         modifier = Modifier.padding(top = contentTopInset),
                     )
@@ -1296,6 +1316,8 @@ private fun LiveTvHome(
             LiveTvScreen.TeamBrowser -> {
                 LiveTvBackHandler(enabled = true, reattachKey = null, onBack = { leave(LiveTvScreen.Sports) })
                 TeamBrowserTvScreen(
+                    memory = teamBrowserMemory,
+                    scope = scope,
                     onOpenTeam = ::openTeamPage,
                     onBack = { leave(LiveTvScreen.Sports) },
                     modifier = Modifier.padding(top = contentTopInset),
@@ -1307,6 +1329,10 @@ private fun LiveTvHome(
                 TeamPageTvScreen(
                     league = teamPageLeague.orEmpty(),
                     teamId = teamPageTeamId.orEmpty(),
+                    memory = teamPageMemory,
+                    scope = scope,
+                    onTune = { target -> openPlayer(LiveChannel(id = target.streamId, name = target.name)) },
+                    onOpenGame = ::openSportsGame,
                     onBack = { leave(teamPageReturnTo) },
                     modifier = Modifier.padding(top = contentTopInset),
                 )
