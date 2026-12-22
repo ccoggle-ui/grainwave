@@ -16,6 +16,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +27,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Step size for guide window alignment and 30-minute timeline ticks. */
 const val GUIDE_TIME_STEP_MS: Long = 30L * 60L * 1_000L
@@ -37,6 +42,9 @@ const val GUIDE_HORIZONTAL_WINDOW_RADIUS: Int = 2
 
 /** Vertical prefetch radius around the focused channel row (±30 rows). */
 const val GUIDE_VERTICAL_PREFETCH_ROWS: Int = 30
+
+/** How long a prefetched window waits for others to share its merge while a prefetch round is still loading. */
+internal const val GUIDE_MERGE_COALESCE_MS: Long = 250L
 
 private const val HOUR_MS: Long = 3_600_000L
 private const val GUIDE_WINDOW_SPAN_MS: Long = GUIDE_WINDOW_HOURS * HOUR_MS
@@ -197,10 +205,21 @@ class GuideStateMachine(
     val state: StateFlow<GuideUiState> = _state.asStateFlow()
 
     /*
-     * The channel flow, window shifts, and settled-focus prefetch run on separate coroutines,
-     * so shared coordination state is volatile and rebuildProgrammes() is synchronized to avoid
-     * pairing one group's rows with another group's channel list.
+     * The channel flow, window shifts, settled-focus prefetch and merges run on separate coroutines,
+     * so shared coordination state is volatile, and [shown] changes only together with the state's
+     * channels and programmes, under this object's lock. A merge computed off that lock is applied only
+     * while [shown] is still the one it started from, so it never pairs one group's rows with another's
+     * programmes and never replaces a newer merge.
      */
+    @Volatile
+    private var shown: ShownProgrammes = ShownProgrammes.EMPTY
+
+    /** Asks [mergeJob] to merge the cached windows right away. */
+    private val mergeNow = Channel<Unit>(Channel.CONFLATED)
+
+    /** Asks [mergeJob] to merge within [GUIDE_MERGE_COALESCE_MS], so windows that land together share a merge. */
+    private val mergeSoon = Channel<Unit>(Channel.CONFLATED)
+
     @Volatile
     private var latestChannelsState: ChannelsState = ChannelsState()
 
@@ -215,6 +234,9 @@ class GuideStateMachine(
 
     private var windowLoadJob: Job? = null
     private val configReloadJob: Job
+
+    /** Belongs to the machine, not to a prefetch round: cancelling a round must not lose the windows it loaded. */
+    private val mergeJob: Job
 
     /**
      * True once a user move or the initial now move has placed focus. The initial now move runs only before
@@ -242,6 +264,15 @@ class GuideStateMachine(
     }
 
     init {
+        mergeJob = scope.launch {
+            while (true) {
+                select<Unit> {
+                    mergeNow.onReceive { }
+                    mergeSoon.onReceive { withTimeoutOrNull(GUIDE_MERGE_COALESCE_MS) { mergeNow.receive() } }
+                }
+                mergeCachedWindows()
+            }
+        }
         scope.launch {
             LivePerf.mark("guide_collect_start")
             channelRepository.state.collect { channelsState ->
@@ -253,13 +284,7 @@ class GuideStateMachine(
             guideWindowCache.configVersion.drop(1).collect {
                 val current = _state.value
                 if (current.channels.isNotEmpty()) {
-                    _state.update {
-                        it.copy(
-                            programmesByChannel = emptyMap(),
-                            focusedProgramme = null,
-                            previewProgramme = null,
-                        )
-                    }
+                    clearProgrammes()
                     reloadWindows(
                         position = current.focusedPosition,
                         anchorTimeMs = current.windowStartUtcMs,
@@ -305,6 +330,7 @@ class GuideStateMachine(
      * Switches the active channel group, resets focus to `(0, 0)`, updates visible channel rows
      * immediately, and triggers guide window loading for the new group.
      */
+    @Synchronized
     fun selectGroup(groupId: String) {
         val current = _state.value
         if (groupId == current.selectedGroupId) return
@@ -313,7 +339,9 @@ class GuideStateMachine(
 
         val nextChannels = catalog.channelsForGroup(groupId)
         val resetPosition = GuideFocus(row = 0, column = 0)
-        val mergedProgrammes = mergeCachedProgrammes(nextChannels)
+        // Merged here, not by mergeJob, so the new rows never show empty cells for cached programmes.
+        shown = shown.merge(cachedWindows(), nextChannels)
+        val mergedProgrammes = shown.byChannel
         val nextChannel = nextChannels.firstOrNull()
         val nextProgramme = resolveProgrammeForCell(
             channel = nextChannel,
@@ -407,7 +435,7 @@ class GuideStateMachine(
     /**
      * Focuses the programme airing at [nowMs] on channel [row], for the initial focus of a fresh guide.
      *
-     * The column is read from this machine's own list and applied under the lock [rebuildProgrammes] takes,
+     * The column is read from this machine's own list and applied under the lock [showMerge] takes,
      * so a window merge cannot insert a programme between the read and the move and leave focus on a
      * neighbour. Does nothing once focus has been placed. Returns the column focused, or null when nothing
      * was focused. Emits no effect.
@@ -598,12 +626,20 @@ class GuideStateMachine(
     fun close() {
         focusScheduler.cancel()
         configReloadJob.cancel()
+        mergeJob.cancel()
         windowLoadJob?.cancel()
     }
 
-    private fun onChannelsChanged(channelsState: ChannelsState) {
-        latestChannelsState = channelsState
+    @Synchronized
+    private fun onChannelsChanged(newState: ChannelsState) {
         val current = _state.value
+        // A re-emitted catalog is usually equal but made of new lists. Compose keeps the instance it saw first,
+        // so without this every later recomposition would compare thousands of channels one by one.
+        val channelsState = newState.copy(
+            groups = newState.groups.keepingInstancesOf(current.groups),
+            sportsOnlyGroups = newState.sportsOnlyGroups.keepingInstancesOf(current.sportsOnlyGroups),
+        )
+        latestChannelsState = channelsState
         val effectiveGroupId = when {
             channelsState.groups.isEmpty() -> current.selectedGroupId
             channelsState.group(current.selectedGroupId) != null -> current.selectedGroupId
@@ -612,9 +648,11 @@ class GuideStateMachine(
         }
         val visibleChannels = channelsState.channelsForGroup(effectiveGroupId)
         val clampedRow = if (visibleChannels.isEmpty()) 0 else current.focusedPosition.row.coerceIn(0, visibleChannels.lastIndex)
-        val nextPosition = current.focusedPosition.copy(row = clampedRow)
-        val mergedProgrammes = mergeCachedProgrammes(visibleChannels)
+        shown = shown.merge(cachedWindows(), visibleChannels)
+        val mergedProgrammes = shown.byChannel
         val focusedChannel = visibleChannels.getOrNull(clampedRow)
+        // The merge can include windows that mergeJob has not shown yet, so the column is remapped here too.
+        val nextPosition = GuideFocus(row = clampedRow, column = current.columnAfterMerge(focusedChannel, mergedProgrammes))
         val focusedProgramme = resolveProgrammeForCell(
             channel = focusedChannel,
             column = nextPosition.column,
@@ -712,21 +750,20 @@ class GuideStateMachine(
         val focusedBlock = rowBlocks.first()
 
         try {
-            loadWindow(startUtcMs = centerStart, channelIds = focusedBlock, forceRefresh = forceRefresh, reportCenterError = true)
-            coroutineScope {
-                for (block in rowBlocks.drop(1)) {
-                    launch {
-                        loadWindow(startUtcMs = centerStart, channelIds = block, forceRefresh = forceRefresh, reportCenterError = false)
+            loadWindow(startUtcMs = centerStart, channelIds = focusedBlock, forceRefresh = forceRefresh, focused = true)
+            val prefetched = coroutineScope {
+                val centerLoads = rowBlocks.drop(1).map { block ->
+                    async { loadWindow(startUtcMs = centerStart, channelIds = block, forceRefresh = forceRefresh, focused = false) }
+                }
+                val sideLoads = windowStarts.drop(1).flatMap { windowStart ->
+                    rowBlocks.map { block ->
+                        async { loadWindow(startUtcMs = windowStart, channelIds = block, forceRefresh = forceRefresh, focused = false) }
                     }
                 }
-                for (windowStart in windowStarts.drop(1)) {
-                    for (block in rowBlocks) {
-                        launch {
-                            loadWindow(startUtcMs = windowStart, channelIds = block, forceRefresh = forceRefresh, reportCenterError = false)
-                        }
-                    }
-                }
+                centerLoads.plus(sideLoads).awaitAll()
             }
+            // Everything has landed: show it without waiting out the coalescing delay.
+            if (prefetched.any { it }) mergeNow.trySend(Unit)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -736,23 +773,28 @@ class GuideStateMachine(
         }
     }
 
+    /**
+     * Makes sure the window is cached and asks for a merge. Returns false when it could not be loaded. The
+     * [focused] window is merged at once and reports its load error; the others share merges.
+     */
     private suspend fun loadWindow(
         startUtcMs: Long,
         channelIds: List<Int>,
         forceRefresh: Boolean,
-        reportCenterError: Boolean,
-    ) {
-        if (channelIds.isEmpty()) return
+        focused: Boolean,
+    ): Boolean {
+        if (channelIds.isEmpty()) return false
         val key = GuideWindowCache.Key.of(startUtcMs, channelIds)
         if (!forceRefresh && guideWindowCache.get(key) != null) {
-            rebuildProgrammes(stale = null)
-            return
+            if (focused) mergeNow.trySend(Unit)
+            return true
         }
 
+        val generation = guideWindowCache.generation
         // The loader's CPU work (local id resolution, programme mapping) and its Room queries run
         // on [ioDispatcher], never on the collecting (main) thread, so rows can place with
         // loading cells while the first window is still being read.
-        when (
+        return when (
             val result =
                 withContext(ioDispatcher) {
                     guideWindowLoader.window(startUtcMs, channelIds, forceRefresh = forceRefresh)
@@ -765,80 +807,104 @@ class GuideStateMachine(
                     // the first window is in, so the guide is usable without it.
                     releaseFullCatalog()
                 }
-                _state.update { it.copy(guideError = null) }
-                rebuildProgrammes(stale = result.stale)
+                _state.update { it.copy(guideError = null, isGuideStale = result.stale) }
+                // A changed guide dropped the other windows, and their programmes must leave the screen now.
+                val request = if (focused || guideWindowCache.generation != generation) mergeNow else mergeSoon
+                request.trySend(Unit)
+                true
             }
 
             is GuideWindowLoad.Failed -> {
-                if (reportCenterError) {
+                if (focused) {
                     releaseFullCatalog()
                     _state.update {
                         it.copy(guideError = GuideLoadError(status = result.status, code = result.code))
                     }
                 }
+                false
             }
         }
+    }
+
+    /** Merges the cached windows off the caller's thread and shows them, or does nothing when they are already merged. */
+    private suspend fun mergeCachedWindows() {
+        do {
+            val base = shown
+            val generation = guideWindowCache.generation
+            val windows = cachedWindows()
+            val next = if (base.isMergeOf(windows)) base else withContext(ioDispatcher) { base.merge(windows) }
+        } while (!showMerge(base, next, generation))
+    }
+
+    /**
+     * Shows [next], merged from [base] at cache [generation]. Returns false, and changes nothing, when the rows
+     * or the cached guide have been replaced since. Focus is read here, so a move made during the merge stands.
+     */
+    @Synchronized
+    private fun showMerge(base: ShownProgrammes, next: ShownProgrammes, generation: Long): Boolean {
+        if (shown !== base || guideWindowCache.generation != generation) return false
+        shown = next
+        _state.update { it.withProgrammes(next.byChannel) }
+        return true
     }
 
     @Synchronized
-    private fun rebuildProgrammes(stale: Boolean?) {
-        val current = _state.value
-        val channels = current.channels
-        if (channels.isEmpty()) {
-            _state.update {
-                it.copy(
-                    programmesByChannel = emptyMap(),
-                    isGuideStale = stale ?: false,
-                )
-            }
-            return
-        }
-
-        val merged = mergeCachedProgrammes(channels)
-        val focusedChannel = current.channels.getOrNull(current.focusedPosition.row)
-        val focusedColumn = focusedChannel?.channelId?.toIntOrNull()?.let { channelId ->
-            remapFocusColumn(
-                previous = current.programmesByChannel[channelId].orEmpty(),
-                column = current.focusedPosition.column,
-                merged = merged[channelId].orEmpty(),
+    private fun clearProgrammes() {
+        shown = shown.merge(emptyList())
+        _state.update {
+            it.copy(
+                programmesByChannel = emptyMap(),
+                focusedProgramme = null,
+                previewProgramme = null,
             )
-        } ?: current.focusedPosition.column
-        val focusedProgramme = resolveProgrammeForCell(
-            channel = focusedChannel,
-            column = focusedColumn,
+        }
+    }
+
+    /** This state with [merged] in place of its programmes and focus kept on the same programme. */
+    private fun GuideUiState.withProgrammes(merged: Map<Int, List<GuideProgrammeDto>>): GuideUiState {
+        if (channels.isEmpty()) return copy(programmesByChannel = emptyMap())
+
+        val nextFocusedChannel = channels.getOrNull(focusedPosition.row)
+        val nextColumn = columnAfterMerge(nextFocusedChannel, merged)
+        val nextFocusedProgramme = resolveProgrammeForCell(
+            channel = nextFocusedChannel,
+            column = nextColumn,
             programmesByChannel = merged,
-            windowStartUtcMs = current.windowStartUtcMs,
+            windowStartUtcMs = windowStartUtcMs,
         )
-        val previewChannel = current.previewChannel ?: focusedChannel
-        val previewProgramme = current.previewProgramme?.let { prev ->
-            previewChannel?.channelId?.toIntOrNull()?.let { channelId ->
-                merged[channelId]?.firstOrNull { it.id == prev.id }
+        val nextPreviewChannel = previewChannel ?: nextFocusedChannel
+        val nextPreviewProgramme = previewProgramme?.let { previous ->
+            nextPreviewChannel?.channelId?.toIntOrNull()?.let { channelId ->
+                merged[channelId]?.firstOrNull { it.id == previous.id }
             }
-        } ?: focusedProgramme
+        } ?: nextFocusedProgramme
 
-        _state.update { state ->
-            state.copy(
-                programmesByChannel = merged,
-                focusedPosition = state.focusedPosition.copy(column = focusedColumn),
-                focusedChannel = focusedChannel,
-                focusedProgramme = focusedProgramme,
-                previewChannel = previewChannel,
-                previewProgramme = previewProgramme,
-                isGuideStale = stale ?: state.isGuideStale,
-            )
-        }
+        return copy(
+            programmesByChannel = merged,
+            focusedPosition = focusedPosition.copy(column = nextColumn),
+            focusedChannel = nextFocusedChannel,
+            focusedProgramme = nextFocusedProgramme,
+            previewChannel = nextPreviewChannel,
+            previewProgramme = nextPreviewProgramme,
+        )
     }
 
-    private fun mergeCachedProgrammes(channels: List<LiveChannelEntity>): Map<Int, List<GuideProgrammeDto>> {
-        val visibleIds = channels.mapNotNullTo(HashSet()) { it.channelId.toIntOrNull() }
-        if (visibleIds.isEmpty()) return emptyMap()
-        // Iterate newest-first so fresher windows win in mergeGuideWindows(putIfAbsent).
-        val slices = guideWindowCache.snapshot().asReversed().mapNotNull { (_, entry) ->
-            val filtered = entry.programmesByChannelId.filterKeys { it in visibleIds }
-            if (filtered.isEmpty()) null else GuideWindowSlice(entry.startUtcMs, entry.endUtcMs, filtered)
-        }
-        return mergeGuideWindows(slices)
+    /** The focused column once [merged] replaces this state's programmes on [channel]; see [remapFocusColumn]. */
+    private fun GuideUiState.columnAfterMerge(
+        channel: LiveChannelEntity?,
+        merged: Map<Int, List<GuideProgrammeDto>>,
+    ): Int {
+        val channelId = channel?.channelId?.toIntOrNull() ?: return focusedPosition.column
+        return remapFocusColumn(
+            previous = programmesByChannel[channelId].orEmpty(),
+            column = focusedPosition.column,
+            merged = merged[channelId].orEmpty(),
+        )
     }
+
+    /** The cached windows, most recently used first. */
+    private fun cachedWindows(): List<GuideWindowEntry> =
+        guideWindowCache.snapshot().asReversed().map { (_, entry) -> entry }
 
     private fun rowBlocksForFocus(
         channels: List<LiveChannelEntity>,
@@ -909,6 +975,23 @@ class GuideStateMachine(
         val startMs = parseGuideInstantMs(programme.start) ?: return false
         return startMs > nowMs
     }
+}
+
+/**
+ * These groups, reusing the instance from [previous] for every group and channel list that is equal.
+ * Returns [previous] itself when nothing differs.
+ */
+private fun List<ChannelGroupView>.keepingInstancesOf(previous: List<ChannelGroupView>): List<ChannelGroupView> {
+    if (this === previous || previous.isEmpty()) return this
+    val previousById = previous.associateBy { it.id }
+    val kept = map { group ->
+        val old = previousById[group.id]
+        when {
+            old == null || old.channels != group.channels -> group
+            else -> group.copy(channels = old.channels).let { if (it == old) old else it }
+        }
+    }
+    return if (kept.size == previous.size && kept.indices.all { kept[it] === previous[it] }) previous else kept
 }
 
 /**
