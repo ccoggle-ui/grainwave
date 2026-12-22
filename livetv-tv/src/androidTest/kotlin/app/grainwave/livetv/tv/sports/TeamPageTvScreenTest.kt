@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -27,6 +28,7 @@ import app.grainwave.livetv.sports.SportsTeamPage
 import app.grainwave.livetv.sports.TeamPageLoadState
 import app.grainwave.livetv.sports.TeamPageUiState
 import java.time.LocalDate
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -105,7 +107,11 @@ class TeamPageTvScreenTest {
 
         val channels = composeRule.onAllNodesWithTag(teamPageChannelTag("boxd:7"))
         channels.assertCountEquals(2)
-        channels[0].assertIsFocused()
+        // The focused tile is drawn on top, which also moves it to the end of the node list.
+        val lefts = channels.fetchSemanticsNodes().associate { node ->
+            node.config[SemanticsProperties.Focused] to node.positionInRoot.x
+        }
+        assertTrue(lefts.getValue(true) < lefts.getValue(false))
         composeRule.onAllNodesWithTag(teamPageGameTag("live")).assertCountEquals(2)
     }
 
