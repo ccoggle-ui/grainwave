@@ -27,12 +27,16 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -232,8 +236,9 @@ internal fun GameDetailTvContent(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.weight(1f)) {
                     Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        if (hasSectionTabs(sections)) SectionTabs(sections, focus, gridState)
-                        ChannelGrid(game, sections, teamChannels, today, actions, focus, gridState, Modifier.weight(1f))
+                        val focusedRow = remember { mutableStateOf<String?>(null) }
+                        if (hasSectionTabs(sections)) SectionTabs(sections, focus, gridState, focusedRow)
+                        ChannelGrid(game, sections, teamChannels, today, actions, focus, gridState, focusedRow, Modifier.weight(1f))
                     }
                     if (state.odds != OddsSectionState.Disabled || state.injuries != InjuriesSectionState.Disabled) {
                         GameDetailInfoRail(
@@ -311,19 +316,24 @@ private fun RevealAction(
 }
 
 /**
- * One tab per channel section, underlined while the grid shows it. OK jumps to the section's first
- * channel, so the last section is not hundreds of channels away.
+ * One tab per channel section, underlined while [focusedRow] is in it, or before any channel had focus
+ * while the grid shows it. OK jumps to the section's first channel, so the last section is not hundreds
+ * of channels away.
  */
 @Composable
 private fun SectionTabs(
     sections: List<SportsChannelRows>,
     focus: SportsHubFocus,
     gridState: LazyGridState,
+    focusedRow: State<String?>,
 ) {
     val scope = rememberCoroutineScope()
     val shown by remember(sections, gridState) {
         derivedStateOf {
-            if (gridState.canScrollBackward && !gridState.canScrollForward) {
+            val focused = sections.indexOfFirst { section -> section.rows.any { it.key == focusedRow.value } }
+            if (focused >= 0) {
+                focused
+            } else if (gridState.canScrollBackward && !gridState.canScrollForward) {
                 sections.lastIndex
             } else {
                 sportsChannelSectionAt(sections, gridState.firstVisibleItemIndex)
@@ -366,6 +376,7 @@ private fun ChannelGrid(
     actions: DetailActions,
     focus: SportsHubFocus,
     gridState: LazyGridState,
+    focusedRow: MutableState<String?>,
     modifier: Modifier = Modifier,
 ) {
     val words = sportsChannelWords()
@@ -397,7 +408,11 @@ private fun ChannelGrid(
                     words = words,
                     tag = tagOf(row.channel),
                     onClick = { actions.onTuneChannel(row.channel) },
-                    modifier = Modifier.hubFocus(focus, row.key).testTag(gameDetailChannelTag(row.index)),
+                    modifier =
+                        Modifier
+                            .hubFocus(focus, row.key)
+                            .onFocusChanged { if (it.isFocused) focusedRow.value = row.key }
+                            .testTag(gameDetailChannelTag(row.index)),
                 )
             }
         }

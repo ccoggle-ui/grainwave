@@ -10,6 +10,8 @@ private val LEAGUE_CODES =
         "college-football" to "NCAAF",
         "mens-college-basketball" to "NCAAM",
         "womens-college-basketball" to "NCAAW",
+        "ligaportugal" to "LIGA PT",
+        "coupedefrance" to "COUPE FR",
     )
 
 /** A league as a few letters: its own short name, else its id, else its initials ("EPL"). */
@@ -20,7 +22,7 @@ fun sportsLeagueCode(
     val id = league.trim()
     val name = leagueName.trim()
     LEAGUE_CODES[id.lowercase(Locale.ROOT)]?.let { return it }
-    if (name.length in 1..6) return name.uppercase(Locale.ROOT)
+    if (name.length in 1..7) return name.uppercase(Locale.ROOT)
     if (id.length in 1..5 && id.all { it.isLetterOrDigit() }) return id.uppercase(Locale.ROOT)
     val words = name.ifEmpty { id }.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
     val code =
