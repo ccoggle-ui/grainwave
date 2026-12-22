@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,6 +55,10 @@ import app.grainwave.livetv.sports.FeaturedReason
 import app.grainwave.livetv.sports.FollowedTeamTile
 import app.grainwave.livetv.sports.SportsLabels
 import app.grainwave.livetv.sports.SportsSpoiler
+
+/** How many letters of a team name a slab draws on one line, at a normal and at a large font. */
+private const val SLAB_LINE_LENGTH = 14
+private const val SLAB_LINE_LENGTH_LARGE_TEXT = 10
 
 /** The featured game: a scoreboard that opens the game, its actions, and its channels. */
 @Composable
@@ -103,16 +109,17 @@ internal fun FeaturedGameBlock(
             }
         }
         if (scoresHidden) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            // The button moves below the label when both do not fit on one line.
+            FlowRow(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
                     text = stringResource(R.string.livetv_phone_sports_scores_hidden),
                     style = SportsBoardType.Body,
                     color = SportsBoardColors.TextMuted,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.align(Alignment.CenterVertically).padding(end = 12.dp),
                 )
                 SportsBoardButton(
                     label = stringResource(R.string.livetv_phone_game_action_reveal),
@@ -237,7 +244,7 @@ private fun StackedScoreboard(
     hideScores: Boolean,
     labels: SportsLabels,
 ) {
-    val largeText = sportsBoardLargeText()
+    val names = slabNames(away = away, home = home)
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         BoardStatus(
             game = game,
@@ -245,19 +252,18 @@ private fun StackedScoreboard(
             labels = labels,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         )
-        for (team in listOf(away, home)) {
+        for ((team, name) in listOf(away to names.away, home to names.home)) {
             val score = sportsShownScore(game, team, hideScores)
-            val behind = isSportsTeamBehind(game, team, hideScores)
-            if (largeText) {
-                BoardSlab(team = team, hideScores = hideScores, modifier = Modifier.fillMaxWidth())
-                if (score != null) {
-                    BoardScore(score = score, behind = behind, modifier = Modifier.align(Alignment.End))
-                }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BoardSlab(team = team, hideScores = hideScores, modifier = Modifier.weight(1f))
-                    if (score != null) BoardScore(score = score, behind = behind)
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BoardSlab(
+                    team = team,
+                    name = name,
+                    lines = names.lines,
+                    hideScores = hideScores,
+                    logoSize = if (sportsBoardLargeText()) 40.dp else 48.dp,
+                    modifier = Modifier.weight(1f),
+                )
+                if (score != null) BoardScore(score = score, behind = isSportsTeamBehind(game, team, hideScores))
             }
         }
     }
@@ -274,11 +280,19 @@ private fun RoomyScoreboard(
 ) {
     val awayScore = sportsShownScore(game, away, hideScores)
     val homeScore = sportsShownScore(game, home, hideScores)
+    val names = slabNames(away = away, home = home)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 112.dp),
     ) {
-        BoardSlab(team = away, hideScores = hideScores, logoSize = 56.dp, modifier = Modifier.weight(1f).fillMaxHeight())
+        BoardSlab(
+            team = away,
+            name = names.away,
+            lines = names.lines,
+            hideScores = hideScores,
+            logoSize = 56.dp,
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+        )
         if (awayScore != null) {
             BoardScore(score = awayScore, behind = isSportsTeamBehind(game, away, hideScores), large = true)
         }
@@ -297,6 +311,8 @@ private fun RoomyScoreboard(
         }
         BoardSlab(
             team = home,
+            name = names.home,
+            lines = names.lines,
             hideScores = hideScores,
             logoSize = 56.dp,
             mirrored = true,
@@ -319,12 +335,11 @@ private fun EventBoard(
             labels = labels,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         )
-        Text(
+        SportsFitText(
             text = game.title.boardCaps(),
             style = SportsBoardType.Clock,
             color = SportsBoardColors.Text,
             maxLines = if (sportsBoardLargeText()) 8 else 4,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .fillMaxWidth()
                 .background(SportsBoardColors.CardRaised, SportsSlantShape(slantEnd = true))
@@ -334,15 +349,29 @@ private fun EventBoard(
 }
 
 @Composable
+private fun slabNames(
+    away: ScheduleTeamDto,
+    home: ScheduleTeamDto,
+): SportsSlabNames =
+    sportsSlabNames(
+        away = sportsTeamShortName(away),
+        home = sportsTeamShortName(home),
+        lineLength = if (sportsBoardLargeText()) SLAB_LINE_LENGTH_LARGE_TEXT else SLAB_LINE_LENGTH,
+    )
+
+@Composable
 private fun BoardSlab(
     team: ScheduleTeamDto,
+    name: String,
+    lines: Int,
     hideScores: Boolean,
+    logoSize: Dp,
     modifier: Modifier,
-    logoSize: Dp = 48.dp,
     mirrored: Boolean = false,
 ) {
     SportsTeamSlab(
-        name = sportsTeamName(team),
+        name = name,
+        fixedLines = lines,
         abbr = team.abbr,
         logo = team.logo,
         logoLarge = team.logoLarge,
@@ -367,6 +396,7 @@ private fun BoardScore(
         color = if (behind) SportsBoardColors.TextMuted else SportsBoardColors.Text,
         textAlign = TextAlign.Center,
         maxLines = 1,
+        softWrap = false,
         modifier = modifier.widthIn(min = 72.dp).padding(horizontal = 10.dp),
     )
 }
@@ -397,7 +427,7 @@ private fun BoardStatus(
             ?.takeIf { SportsContract.normalizeGameState(game.state) == SportsContract.STATE_PRE }
             ?.let { sportsOddsSummary(it, stringResource(R.string.livetv_phone_game_odds_over_under)) }
     val facts =
-        listOfNotNull(sportsLeagueLabel(game), clock?.period, game.network?.trim()?.takeIf { it.isNotEmpty() })
+        listOfNotNull(sportsLeagueShortLabel(game), clock?.period, game.network?.trim()?.takeIf { it.isNotEmpty() })
             .joinToString(" \u00B7 ")
     val textAlign = if (centered) TextAlign.Center else TextAlign.Start
     val parts: @Composable (Modifier) -> Unit = { partModifier ->
@@ -514,12 +544,12 @@ internal fun FollowedTeamBlock(
             )
         }
         Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 8.dp)) {
-            Text(
+            SportsFitText(
                 text = name.boardCaps(),
                 style = SportsBoardType.Title,
                 color = SportsBoardColors.Text,
                 maxLines = sportsBoardNameLines(),
-                overflow = TextOverflow.Ellipsis,
+                lineScaleMin = 0.85f,
             )
             Text(
                 text = matchup,
@@ -592,7 +622,7 @@ internal fun UpNextBlock(
     val whenAndWhere =
         listOfNotNull(
             SportsSpoiler.statusLabel(scope.labels, game.state, game.detail, hideScores, formatStart(game.startUtc)),
-            sportsAiringLabel(game) ?: sportsLeagueLabel(game),
+            sportsAiringLabel(game) ?: sportsLeagueShortLabel(game),
         ).joinToString(" \u00B7 ")
     val description =
         listOfNotNull(sportsGameDescription(game, hideScores, scope.labels), sportsAiringLabel(game, spoken = true))
@@ -620,12 +650,13 @@ internal fun UpNextBlock(
                     abbr = team.abbr,
                     name = team.name,
                     size = 28.dp,
+                    logoDark = team.logoDark,
                 )
             }
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = sportsMatchupTitle(game).boardCaps(),
+                text = sportsMatchupTitle(game, short = true).boardCaps(),
                 style = SportsBoardType.Body,
                 color = SportsBoardColors.Text,
                 maxLines = sportsBoardNameLines(),
@@ -637,8 +668,8 @@ internal fun UpNextBlock(
 }
 
 /**
- * Another live game. A tap tunes its first channel; the button at the end and a long press lead to
- * the others. A game without a channel opens its detail instead.
+ * Another live game. A tap tunes its first channel; the channel count and a long press lead to the
+ * others. A game without a channel opens its detail instead.
  */
 @Composable
 internal fun AlsoLiveBlock(
@@ -653,6 +684,22 @@ internal fun AlsoLiveBlock(
     val watchLabel =
         stringResource(if (watchable) R.string.livetv_phone_sports_action_watch else R.string.livetv_phone_sports_action_details)
     val channelsLabel = stringResource(R.string.livetv_phone_sports_action_channels)
+    val tune =
+        Modifier
+            .testTag(sportsPhoneCardTag(game.id))
+            .combinedClickable(
+                role = Role.Button,
+                onClickLabel = watchLabel,
+                onLongClickLabel = if (watchable) channelsLabel else null,
+                onLongClick = if (watchable) ({ actions.onOpenGame(game.id) }) else null,
+                onClick = { if (watchable) actions.onTuneGame(game) else actions.onOpenGame(game.id) },
+            )
+            .semantics { contentDescription = description }
+    if (scope.layout.tight) {
+        TightLiveGame(game = game, hideScores = hideScores, scope = scope, modifier = modifier.background(SportsBoardColors.Card).then(tune))
+        return
+    }
+    val channelsWidth = 76.dp * columnScale()
     Row(
         modifier = modifier
             .height(IntrinsicSize.Min)
@@ -664,106 +711,169 @@ internal fun AlsoLiveBlock(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .testTag(sportsPhoneCardTag(game.id))
-                .combinedClickable(
-                    role = Role.Button,
-                    onClickLabel = watchLabel,
-                    onLongClickLabel = if (watchable) channelsLabel else null,
-                    onLongClick = if (watchable) ({ actions.onOpenGame(game.id) }) else null,
-                    onClick = { if (watchable) actions.onTuneGame(game) else actions.onOpenGame(game.id) },
-                )
-                .semantics { contentDescription = description },
+                .then(tune)
+                // Without channels the column stays empty, so scores and clocks line up in every row.
+                .padding(end = if (watchable) 0.dp else channelsWidth),
         ) {
-            AlsoLiveTeams(game = game, hideScores = hideScores, scope = scope)
+            if (scope.layout.broad) {
+                BroadLiveGame(game = game, hideScores = hideScores, scope = scope)
+            } else {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LeagueTab(game = game, modifier = Modifier)
+                        LiveStatus(game = game, hideScores = hideScores, scope = scope, modifier = Modifier.weight(1f).padding(end = 10.dp))
+                    }
+                    StackedLiveTeams(game = game, hideScores = hideScores)
+                }
+            }
         }
         if (watchable) {
-            val count = pluralStringResource(R.plurals.livetv_phone_sports_channel_count, game.channelCount, game.channelCount)
-            val spokenChannels = listOf(channelsLabel, sportsMatchupTitle(game), count).joinToString(", ")
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .widthIn(min = 72.dp)
-                    .testTag(sportsPhoneChannelsTag(game.id))
-                    .background(SportsBoardColors.CardRaised)
-                    .clickable(role = Role.Button, onClick = { actions.onOpenGame(game.id) })
-                    .semantics { contentDescription = spokenChannels }
-                    .padding(start = 10.dp, end = 4.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.livetv_phone_sports_calendar_channels, game.channelCount).boardCaps(),
-                    style = SportsBoardType.Body,
-                    color = SportsBoardColors.Text,
-                    maxLines = 1,
+            LiveChannelCount(game = game, scope = scope, modifier = Modifier.width(channelsWidth).fillMaxHeight())
+        }
+    }
+}
+
+/** Fixed columns grow with the font, like the widths that [sportsHubLayout] compares. */
+@Composable
+private fun columnScale(): Float = LocalDensity.current.fontScale.coerceAtLeast(1f)
+
+/** One line: the league, both teams over their colours, and the clock. */
+@Composable
+private fun BroadLiveGame(
+    game: ScheduleGameDto,
+    hideScores: Boolean,
+    scope: HubScope,
+) {
+    val away = game.away
+    val home = game.home
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize().padding(end = 14.dp),
+    ) {
+        LeagueTab(game = game, modifier = Modifier.width(84.dp * columnScale()).fillMaxHeight())
+        if (away == null || home == null) {
+            LiveTitle(game = game, modifier = Modifier.weight(1f))
+        } else {
+            for (team in listOf(away, home)) {
+                SportsTeamStrip(
+                    team = team,
+                    score = sportsShownScore(game, team, hideScores),
+                    behind = isSportsTeamBehind(game, team, hideScores),
+                    short = !scope.layout.roomy,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = SportsBoardColors.TextMuted,
-                    modifier = Modifier.size(20.dp),
+            }
+        }
+        LiveStatus(game = game, hideScores = hideScores, scope = scope, modifier = Modifier.width(108.dp * columnScale()))
+    }
+}
+
+/** The league, the clock and the channel count in a strip on top, so that the names get every dp below. */
+@Composable
+private fun TightLiveGame(
+    game: ScheduleGameDto,
+    hideScores: Boolean,
+    scope: HubScope,
+    modifier: Modifier,
+) {
+    Column(modifier = modifier) {
+        Row {
+            FlowRow(modifier = Modifier.weight(1f)) {
+                LeagueTab(game = game, modifier = Modifier)
+                LiveStatus(
+                    game = game,
+                    hideScores = hideScores,
+                    scope = scope,
+                    modifier = Modifier.align(Alignment.CenterVertically).padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                )
+            }
+            if (game.channelCount > 0) {
+                LiveChannelCount(
+                    game = game,
+                    scope = scope,
+                    modifier = Modifier.heightIn(min = SportsBoardDimens.TouchTarget).widthIn(min = 72.dp),
+                )
+            }
+        }
+        StackedLiveTeams(game = game, hideScores = hideScores)
+    }
+}
+
+/** Both teams of a live game, one below the other. */
+@Composable
+private fun StackedLiveTeams(
+    game: ScheduleGameDto,
+    hideScores: Boolean,
+) {
+    val away = game.away
+    val home = game.home
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 10.dp),
+    ) {
+        if (away == null || home == null) {
+            LiveTitle(game = game, modifier = Modifier.fillMaxWidth())
+        } else {
+            for (team in listOf(away, home)) {
+                SportsTeamStrip(
+                    team = team,
+                    score = sportsShownScore(game, team, hideScores),
+                    behind = isSportsTeamBehind(game, team, hideScores),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
     }
 }
 
-/** The league, teams and clock of a live game: one line in a broad column, else stacked. */
 @Composable
-private fun AlsoLiveTeams(
+private fun LiveTitle(
     game: ScheduleGameDto,
-    hideScores: Boolean,
-    scope: HubScope,
+    modifier: Modifier,
 ) {
-    val status = sportsLiveDetail(game, hideScores) ?: scope.labels.live
-    val teams = listOfNotNull(game.away, game.home).takeIf { it.size == 2 }.orEmpty()
-    val strips: @Composable (Modifier) -> Unit = { stripModifier ->
-        for (team in teams) {
-            SportsTeamStrip(
-                team = team,
-                score = sportsShownScore(game, team, hideScores),
-                behind = isSportsTeamBehind(game, team, hideScores),
-                short = scope.layout.broad && !scope.layout.roomy,
-                modifier = stripModifier,
-            )
-        }
-        if (teams.isEmpty()) {
-            Text(
-                text = game.title.boardCaps(),
-                style = SportsBoardType.Title,
-                color = SportsBoardColors.Text,
-                maxLines = sportsBoardNameLines() + 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = stripModifier,
-            )
-        }
-    }
-    if (scope.layout.broad) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxWidth().fillMaxHeight().padding(end = 14.dp),
-        ) {
-            LeagueTab(game = game, modifier = Modifier.width(84.dp).fillMaxHeight())
-            // This row's strips take equal shares, so its scores line up with those above and below.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.weight(1f),
-            ) { strips(Modifier.weight(1f)) }
-            LiveStatus(text = status, modifier = Modifier.width(108.dp))
-        }
-    } else {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LeagueTab(game = game, modifier = Modifier.weight(1f, fill = false))
-                LiveStatus(text = status, modifier = Modifier.padding(end = 10.dp))
-            }
-            Column(
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 10.dp),
-            ) { strips(Modifier.fillMaxWidth()) }
-        }
+    SportsFitText(
+        text = game.title.boardCaps(),
+        style = SportsBoardType.Title,
+        color = SportsBoardColors.Text,
+        maxLines = sportsBoardNameLines() + 1,
+        modifier = modifier,
+    )
+}
+
+/** How many channels a live game has; leads to all of them. */
+@Composable
+private fun LiveChannelCount(
+    game: ScheduleGameDto,
+    scope: HubScope,
+    modifier: Modifier,
+) {
+    val count = pluralStringResource(R.plurals.livetv_phone_sports_channel_count, game.channelCount, game.channelCount)
+    val spokenChannels =
+        listOf(stringResource(R.string.livetv_phone_sports_action_channels), sportsMatchupTitle(game), count).joinToString(", ")
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier
+            .testTag(sportsPhoneChannelsTag(game.id))
+            .background(SportsBoardColors.CardRaised)
+            .clickable(role = Role.Button, onClick = { scope.actions.onOpenGame(game.id) })
+            .semantics { contentDescription = spokenChannels }
+            .padding(start = 8.dp, end = 2.dp),
+    ) {
+        SportsFitText(
+            text = stringResource(R.string.livetv_phone_sports_calendar_channels, game.channelCount).boardCaps(),
+            style = SportsBoardType.Body,
+            color = SportsBoardColors.Text,
+            lineScaleMin = 0f,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = null,
+            tint = SportsBoardColors.TextMuted,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 
@@ -778,19 +888,20 @@ private fun LeagueTab(
             .background(SportsBoardColors.CardRaised, SportsSlantShape(slantEnd = true))
             .padding(start = 12.dp, end = SportsBoardDimens.Slant + 6.dp, top = 5.dp, bottom = 5.dp),
     ) {
-        Text(
-            text = sportsLeagueLabel(game).boardCaps(),
+        SportsFitText(
+            text = sportsLeagueShortLabel(game).boardCaps(),
             style = SportsBoardType.Small,
             color = SportsBoardColors.Text,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            lineScaleMin = 0f,
         )
     }
 }
 
 @Composable
 private fun LiveStatus(
-    text: String,
+    game: ScheduleGameDto,
+    hideScores: Boolean,
+    scope: HubScope,
     modifier: Modifier,
 ) {
     Row(
@@ -799,6 +910,12 @@ private fun LiveStatus(
         modifier = modifier,
     ) {
         SportsLivePulse()
-        Text(text = text.boardCaps(), style = SportsBoardType.Body, color = SportsBoardColors.Text)
+        SportsFitText(
+            text = (sportsLiveDetail(game, hideScores) ?: scope.labels.live).boardCaps(),
+            style = SportsBoardType.Body,
+            color = SportsBoardColors.Text,
+            maxLines = 2,
+            lineScaleMin = 0.85f,
+        )
     }
 }

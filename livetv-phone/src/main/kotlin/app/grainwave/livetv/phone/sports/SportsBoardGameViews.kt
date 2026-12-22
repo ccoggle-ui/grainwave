@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -24,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -41,6 +43,8 @@ import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.phone.R
 import app.grainwave.livetv.sports.SportsLabels
 import app.grainwave.livetv.sports.SportsSpoiler
+import app.grainwave.livetv.sports.compactName
+import app.grainwave.livetv.sports.sportsLeagueCode
 import java.util.Date
 import java.util.Locale
 
@@ -51,11 +55,17 @@ internal fun isSportsGameLive(game: ScheduleGameDto): Boolean =
 /** The team's name, or its abbreviation when it has none. */
 internal fun sportsTeamName(team: ScheduleTeamDto): String = team.name.trim().ifEmpty { team.abbr.trim() }
 
-/** The team's abbreviation, or its name when it has none. */
-internal fun sportsTeamCode(team: ScheduleTeamDto): String = team.abbr.trim().ifEmpty { team.name.trim() }
+/** The team's short name for the screen; a screen reader gets [sportsTeamName]. */
+internal fun sportsTeamShortName(team: ScheduleTeamDto): String = team.compactName.ifEmpty { team.abbr.trim() }
+
+/** The team's abbreviation, or its short name when it has none. */
+internal fun sportsTeamCode(team: ScheduleTeamDto): String = team.abbr.trim().ifEmpty { team.compactName }
 
 internal fun sportsLeagueLabel(game: ScheduleGameDto): String =
     game.leagueName.trim().ifEmpty { game.league.uppercase(Locale.ROOT) }
+
+/** The league as a few letters for the screen; a screen reader gets [sportsLeagueLabel]. */
+internal fun sportsLeagueShortLabel(game: ScheduleGameDto): String = sportsLeagueCode(game.league, game.leagueName)
 
 /** The score [team] may show in [game], or null when it has none or it is hidden. */
 internal fun sportsShownScore(
@@ -92,9 +102,12 @@ internal data class SportsClock(
     val period: String?,
 )
 
-private val CLOCK = Regex("""\d{1,2}:\d{2}(\.\d+)?""")
+private val CLOCK = Regex("""\d{1,2}:\d{2}(\.\d+)?|\d{1,2}\.\d+""")
 
-/** Splits `"4:12 - 4th"` or `"Q4 4:12"`; a detail without a clock (`"Halftime"`) is all period. */
+/**
+ * Splits `"4:12 - 4th"`, `"Q4 4:12"` or, in the last minute, `"0.1 - 2nd"`; a detail without a clock
+ * (`"Halftime"`) is all period.
+ */
 internal fun splitSportsClock(detail: String): SportsClock {
     val match = CLOCK.find(detail) ?: return SportsClock(clock = null, period = detail.trim())
     val period = detail.removeRange(match.range).trim(' ', '-', '\u2013', '\u00B7', ',')
@@ -155,12 +168,46 @@ internal fun sportsGameDescription(
     return describeSportsGame(game, hideScores, labels, start) { away, home -> matchup.format(away, home) }
 }
 
-/** The game as one line without scores: "away at home", or its own title when it has no two teams. */
+/**
+ * The game as one line without scores: "away at home", or its own title when it has no two teams.
+ * [short] is for the screen and takes the teams' short names.
+ */
 @Composable
-internal fun sportsMatchupTitle(game: ScheduleGameDto): String {
+internal fun sportsMatchupTitle(
+    game: ScheduleGameDto,
+    short: Boolean = false,
+): String {
     val away = game.away ?: return game.title
     val home = game.home ?: return game.title
-    return stringResource(R.string.livetv_phone_sports_matchup, sportsTeamName(away), sportsTeamName(home))
+    val name = if (short) ::sportsTeamShortName else ::sportsTeamName
+    return stringResource(R.string.livetv_phone_sports_matchup, name(away), name(home))
+}
+
+/** The names of a scoreboard's two slabs, both broken for the same number of [lines]. */
+internal data class SportsSlabNames(
+    val away: String,
+    val home: String,
+    val lines: Int,
+)
+
+/**
+ * One line for both names while neither is longer than [lineLength], else two where there is a space to
+ * break at. The break is part of the text, so it stays in place when the scores come and go.
+ */
+internal fun sportsSlabNames(
+    away: String,
+    home: String,
+    lineLength: Int,
+): SportsSlabNames {
+    if (maxOf(away.length, home.length) <= lineLength) return SportsSlabNames(away, home, lines = 1)
+    val broken = listOf(away, home).map(::splitSportsName)
+    return SportsSlabNames(broken[0], broken[1], lines = if (broken.any { '\n' in it }) 2 else 1)
+}
+
+/** Breaks [name] where its longer half is shortest, as late as possible, if it has a space to break at. */
+private fun splitSportsName(name: String): String {
+    val at = name.indices.reversed().filter { name[it] == ' ' }.minByOrNull { maxOf(it, name.length - it - 1) } ?: return name
+    return name.replaceRange(at, at + 1, "\n")
 }
 
 /** Remembers a formatter for the time of day alone, for games that are known to be today. */
@@ -190,6 +237,8 @@ internal fun Modifier.sportsTeamStripe(
 /**
  * A team as a solid block in its own colour: logo, name and an optional [detail] line such as the
  * record. The inner edge leans; [mirrored] turns the block around for the home side of a scoreboard.
+ * With [fixedLines] the name comes broken into lines, which shrink rather than wrap once more, and the
+ * block is as tall as that many lines.
  */
 @Composable
 internal fun SportsTeamSlab(
@@ -202,6 +251,7 @@ internal fun SportsTeamSlab(
     detail: String? = null,
     mirrored: Boolean = false,
     logoSize: Dp = 48.dp,
+    fixedLines: Int? = null,
 ) {
     val shape = SportsSlantShape(slantStart = mirrored, slantEnd = !mirrored)
     val logoView: @Composable () -> Unit = {
@@ -225,13 +275,19 @@ internal fun SportsTeamSlab(
             horizontalAlignment = if (mirrored) Alignment.End else Alignment.Start,
             modifier = Modifier.weight(1f),
         ) {
-            Text(
+            val lineHeight = with(LocalDensity.current) { SportsBoardType.Team.lineHeight.toDp() }
+            SportsFitText(
                 text = name.boardCaps(),
-                style = SportsBoardType.Team,
+                style = SportsBoardType.Team.copy(textAlign = if (mirrored) TextAlign.End else TextAlign.Start),
                 color = paint.onSlab,
-                textAlign = if (mirrored) TextAlign.End else TextAlign.Start,
-                maxLines = sportsBoardNameLines(),
-                overflow = TextOverflow.Ellipsis,
+                // Two more than planned: a line too long even when shrunk wraps instead of being cut.
+                maxLines = if (fixedLines == null) sportsBoardNameLines() else fixedLines + 2,
+                lineScaleMin = if (fixedLines == null) 1f else 0f,
+                modifier = if (fixedLines == null) {
+                    Modifier
+                } else {
+                    Modifier.heightIn(min = lineHeight * fixedLines).wrapContentHeight()
+                },
             )
             if (detail != null) {
                 Text(text = detail, style = SportsBoardType.Body, color = paint.onSlab)
@@ -241,7 +297,7 @@ internal fun SportsTeamSlab(
     }
 }
 
-/** A team on one line: logo, name, score at the end, and its colour as an underline. */
+/** A team on one line: logo, short name, score at the end, and its colour as an underline. */
 @Composable
 internal fun SportsTeamStrip(
     team: ScheduleTeamDto,
@@ -272,17 +328,18 @@ internal fun SportsTeamStrip(
             abbr = team.abbr,
             name = team.name,
             size = logoSize,
+            logoDark = team.logoDark,
         )
-        Text(
-            text = (if (short) sportsTeamCode(team) else sportsTeamName(team)).boardCaps(),
+        SportsFitText(
+            text = (if (short) sportsTeamCode(team) else sportsTeamShortName(team)).boardCaps(),
             style = SportsBoardType.Title,
             color = color,
             maxLines = sportsBoardNameLines(),
-            overflow = TextOverflow.Ellipsis,
+            lineScaleMin = 0.85f,
             modifier = Modifier.weight(1f),
         )
         if (score != null) {
-            Text(text = score, style = SportsBoardType.Team, color = color, maxLines = 1)
+            Text(text = score, style = SportsBoardType.Team, color = color, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -324,19 +381,20 @@ internal fun SportsGameTile(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (isSportsGameLive(game)) SportsLivePulse()
-            Text(
+            SportsFitText(
                 text = sportsTileStatus(game, hideScores, labels, formatTime(game.startUtc)).boardCaps(),
                 style = SportsBoardType.Body,
                 color = SportsBoardColors.Text,
+                maxLines = 3,
+                lineScaleMin = 0f,
+                modifier = Modifier.weight(1f),
             )
             Text(
-                text = sportsLeagueLabel(game).boardCaps(),
+                text = sportsLeagueShortLabel(game).boardCaps(),
                 style = SportsBoardType.Small,
                 color = SportsBoardColors.TextMuted,
-                textAlign = TextAlign.End,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                softWrap = false,
             )
         }
         if (away != null && home != null) {
@@ -346,18 +404,16 @@ internal fun SportsGameTile(
                     score = sportsShownScore(game, team, hideScores),
                     behind = isSportsTeamBehind(game, team, hideScores),
                     short = true,
-                    logoSize = 24.dp,
                     underline = false,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         } else {
-            Text(
+            SportsFitText(
                 text = game.title.boardCaps(),
                 style = SportsBoardType.Title,
                 color = SportsBoardColors.Text,
-                maxLines = 5,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = 3,
                 modifier = Modifier.padding(vertical = 4.dp),
             )
         }

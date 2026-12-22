@@ -25,6 +25,9 @@ private const val ROOMY_MIN_DP = 900f
 private const val GUTTER_DP = 16f
 private const val TILE_GAP_DP = 8f
 private const val TILE_MIN_DP = 160f
+
+/** Below this content width a live game's channel count leaves the end of the row to the names. */
+private const val CHANNELS_COLUMN_MIN_DP = 320f
 private const val TILE_COLUMNS_MAX = 5
 
 /** How many "Up next" games the single column lists before the rest are folded away. */
@@ -129,6 +132,8 @@ internal data class SportsHubLayout(
     val broad: Boolean,
     /** True when it also has room for both sides of a scoreboard on one line. */
     val roomy: Boolean,
+    /** True when an "Also live" row needs its whole width for the names. */
+    val tight: Boolean,
 )
 
 /**
@@ -211,6 +216,7 @@ internal fun sportsHubLayout(
         todayColumns = columns,
         broad = mainWidth >= BROAD_MIN_DP * scale,
         roomy = mainWidth >= ROOMY_MIN_DP * scale,
+        tight = mainWidth < CHANNELS_COLUMN_MIN_DP * scale,
     )
 }
 

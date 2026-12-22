@@ -69,6 +69,14 @@ class SportsHubLayoutTest {
     }
 
     @Test
+    fun `live rows give the channel column to the names when the text is too large for both`() {
+        assertFalse(layout(widthDp = 360f).tight)
+        assertTrue(layout(widthDp = 360f, fontScale = 1.3f).tight)
+        assertTrue(layout(widthDp = 360f, fontScale = 2f).tight)
+        assertFalse(layout(widthDp = 800f, fontScale = 2f).tight)
+    }
+
+    @Test
     fun `a rail with nothing to list is left out`() {
         val state = state(SportsHubSections(featured = sections.featured, today = sections.today))
 

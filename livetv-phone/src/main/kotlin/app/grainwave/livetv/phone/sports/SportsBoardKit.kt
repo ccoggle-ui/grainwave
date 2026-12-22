@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -24,7 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,8 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -205,6 +209,32 @@ internal fun Modifier.sportsBoardBackdrop(): Modifier =
         }
     }
 
+/** Fades a sideways list into the page at each edge that has more behind it. */
+internal fun Modifier.sportsFadingEdges(
+    state: LazyListState,
+    width: Dp = 32.dp,
+): Modifier =
+    drawWithContent {
+        drawContent()
+        val edge = Size(width.toPx().coerceAtMost(size.width / 2), size.height)
+        val clear = SportsBoardColors.Page.copy(alpha = 0f)
+        val ltr = layoutDirection == LayoutDirection.Ltr
+        if (if (ltr) state.canScrollBackward else state.canScrollForward) {
+            drawRect(
+                brush = Brush.horizontalGradient(listOf(SportsBoardColors.Page, clear), startX = 0f, endX = edge.width),
+                size = edge,
+            )
+        }
+        if (if (ltr) state.canScrollForward else state.canScrollBackward) {
+            val start = size.width - edge.width
+            drawRect(
+                brush = Brush.horizontalGradient(listOf(clear, SportsBoardColors.Page), startX = start, endX = size.width),
+                topLeft = Offset(start, 0f),
+                size = edge,
+            )
+        }
+    }
+
 /** A team's colour as a solid block, and the text colour that reads on it. */
 @Immutable
 internal data class SportsTeamPaint(
@@ -243,7 +273,27 @@ internal fun sportsLogoUrl(
     return if (sizePx > SMALL_LOGO_MAX_PX) remote(logoLarge) ?: remote(logo) else remote(logo) ?: remote(logoLarge)
 }
 
-/** A bare team logo, or the team's initials on a dark square when there is none or it fails to load. */
+/** The addresses to try in turn: [logoDark], which may not exist, then the one [sportsLogoUrl] picks. */
+internal fun sportsLogoUrls(
+    logo: String?,
+    logoLarge: String?,
+    logoDark: String?,
+    sizePx: Float,
+): List<String> = listOfNotNull(sportsLogoUrl(logoDark, null, sizePx), sportsLogoUrl(logo, logoLarge, sizePx)).distinct()
+
+/** Addresses that failed where the next one loaded, so that scrolling does not ask for them again. */
+private val missingLogos = HashSet<String>()
+
+/** The initials' font size as a share of the logo's edge: as large as [length] letters can be drawn in it. */
+internal fun sportsInitialsScale(length: Int): Float = (0.96f / (INITIAL_WIDTH_EM * length.coerceAtLeast(1))).coerceAtMost(0.5f)
+
+/** Average width of a capital of the board's font. */
+private const val INITIAL_WIDTH_EM = 0.6f
+
+/**
+ * A bare team logo, or the team's initials on a dark square when there is none or it fails to load.
+ * Pass [logoDark] where the logo sits on a dark surface rather than on its team's colour.
+ */
 @Composable
 internal fun SportsBoardLogo(
     logo: String?,
@@ -252,11 +302,16 @@ internal fun SportsBoardLogo(
     name: String,
     size: Dp,
     modifier: Modifier = Modifier,
+    logoDark: String? = null,
 ) {
     val density = LocalDensity.current
-    val url = remember(logo, logoLarge, size, density) { sportsLogoUrl(logo, logoLarge, with(density) { size.toPx() }) }
-    var failed by remember(url) { mutableStateOf(false) }
-    val showLogo = url != null && !failed
+    val urls =
+        remember(logo, logoLarge, logoDark, size, density) {
+            sportsLogoUrls(logo, logoLarge, logoDark, with(density) { size.toPx() }).filterNot { it in missingLogos }
+        }
+    var attempt by remember(urls) { mutableIntStateOf(0) }
+    val current = attempt
+    val showLogo = current < urls.size
     // The team's name is always next to the logo, so a screen reader gets nothing from this.
     Box(
         contentAlignment = Alignment.Center,
@@ -267,17 +322,19 @@ internal fun SportsBoardLogo(
     ) {
         if (showLogo) {
             AsyncImage(
-                model = url,
+                model = urls[current],
                 contentDescription = null,
-                onError = { failed = true },
+                onSuccess = { missingLogos += urls.take(current) },
+                onError = { attempt = current + 1 },
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
             // Sized from the square, not the font scale: the initials have to stay inside it.
-            val fontSize = with(density) { (size * 0.34f).toSp() }
+            val initials = sportsTeamInitials(abbr, name)
+            val fontSize = with(density) { (size * sportsInitialsScale(initials.length)).toSp() }
             Text(
-                text = sportsTeamInitials(abbr, name),
-                style = SportsBoardType.Small.copy(fontSize = fontSize, lineHeight = fontSize),
+                text = initials,
+                style = SportsBoardType.Small.copy(fontSize = fontSize, lineHeight = fontSize, letterSpacing = 0.em),
                 color = SportsBoardColors.Text,
                 maxLines = 1,
                 softWrap = false,
@@ -297,7 +354,7 @@ internal fun SportsLivePulse(
 ) {
     val alpha =
         rememberInfiniteTransition(label = "sportsLive").animateFloat(
-            initialValue = 0.3f,
+            initialValue = 0.65f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(durationMillis = 700), RepeatMode.Reverse),
             label = "sportsLiveAlpha",
@@ -348,7 +405,7 @@ internal fun SportsSectionLabel(
     }
 }
 
-/** A square button; [emphasized] is the one action a block is about. */
+/** A square button; [emphasized] is the one action a block is about, [compact] saves width. */
 @Composable
 internal fun SportsBoardButton(
     label: String,
@@ -356,17 +413,18 @@ internal fun SportsBoardButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     emphasized: Boolean = false,
+    compact: Boolean = false,
 ) {
     val content = if (emphasized) SportsBoardColors.Ink else SportsBoardColors.Text
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp, Alignment.CenterHorizontally),
         modifier = modifier
             .heightIn(min = SportsBoardDimens.TouchTarget)
             .background(if (emphasized) SportsBoardColors.Text else SportsBoardColors.CardRaised)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = if (compact) 8.dp else 14.dp, vertical = 8.dp),
     ) {
         if (icon != null) {
             Icon(imageVector = icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
@@ -375,20 +433,25 @@ internal fun SportsBoardButton(
     }
 }
 
-/** One choice of a filter row: plain uppercase text, underlined when [selected]. */
+/**
+ * One choice of a filter row: plain uppercase text, underlined when [selected]. A screen reader says
+ * [description], for a [label] that is a code.
+ */
 @Composable
 internal fun SportsBoardTab(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    description: String = label,
 ) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .heightIn(min = SportsBoardDimens.TouchTarget)
+            .widthIn(min = SportsBoardDimens.TouchTarget)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .semantics { contentDescription = label }
+            .semantics { contentDescription = description }
             .drawBehind {
                 val height = SportsBoardDimens.Underline.toPx()
                 drawRect(
