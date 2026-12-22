@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Team browser and team page. Names carry the `livetv_team_` or `livetv_teams_` prefix. -->
+    <string name="livetv_teams_follow_hint">Hold OK to follow a team</string>
+    <string name="livetv_teams_no_channel">No channel</string>
+    <string name="livetv_teams_loading">Loading teams...</string>
+    <string name="livetv_teams_load_error">Teams couldn\'t load. Check the connection and try again.</string>
+    <string name="livetv_teams_refresh_failed">Couldn\'t refresh the teams.</string>
+    <string name="livetv_teams_empty">This server has no teams yet.</string>
+    <string name="livetv_teams_unsupported">This server doesn\'t offer team pages.</string>
+    <!-- Read out for a team: its name, whether it is followed, then its channels. -->
+    <string name="livetv_team_description">%1$s, %2$s, %3$s</string>
+    <string name="livetv_team_follow">Follow</string>
+    <string name="livetv_team_following">Following</string>
+    <string name="livetv_team_not_following">Not following</string>
+    <string name="livetv_team_no_channel">No team channel on this server</string>
+    <string name="livetv_team_next_games">Next games</string>
+    <string name="livetv_team_loading">Loading team...</string>
+    <string name="livetv_team_load_error">This team couldn\'t load. Check the connection and try again.</string>
+    <string name="livetv_team_channel_unplayable">This channel can\'t be played.</string>
+</resources>
