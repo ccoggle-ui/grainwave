@@ -128,6 +128,7 @@ private fun GameBoardTeams(
                 abbr = team.abbr,
                 logo = team.logo,
                 logoLarge = team.logoLarge,
+                logoDark = team.logoDark,
                 paint = rememberSportsTeamPaint(team),
                 detail = SportsSpoiler.visibleRecord(team, hideScores),
                 logoSize = when {

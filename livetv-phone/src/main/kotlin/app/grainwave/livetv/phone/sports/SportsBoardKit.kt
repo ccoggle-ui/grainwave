@@ -42,7 +42,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -65,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.grainwave.livetv.api.ScheduleTeamDto
+import app.grainwave.livetv.api.SportsTeamDto
 import app.grainwave.livetv.sports.TeamColors
 import coil3.compose.AsyncImage
 import java.util.Locale
@@ -101,6 +104,9 @@ internal object SportsBoardColors {
 
     /** The tag of a channel that belongs to no team. */
     val NeutralTag = Color(0xFF9AA7B8)
+
+    /** Behind the initials that stand in for a logo; lighter than every dark surface they are drawn on. */
+    val Initials = Color(0xFF3A465A)
 }
 
 internal object SportsBoardDimens {
@@ -111,6 +117,9 @@ internal object SportsBoardDimens {
     /** How far a slanted edge leans over the height of its block. */
     val Slant = 14.dp
     val Underline = 3.dp
+
+    /** The team's colour along the leaning edge of a block with a neutral ground. */
+    val TeamEdge = 6.dp
 }
 
 private val SportsBoardFont =
@@ -235,16 +244,21 @@ internal fun Modifier.sportsFadingEdges(
         }
     }
 
-/** A team's colour as a solid block, and the text colour that reads on it. */
+/**
+ * A team's colour, [slab], and the [ground] its logo and name sit on: the same colour, or a neutral one
+ * for a logo that cannot be seen on it. [onGround] is the text colour that reads there.
+ */
 @Immutable
 internal data class SportsTeamPaint(
     val slab: Color,
-    val onSlab: Color,
+    val ground: Color,
+    val onGround: Color,
 )
 
 internal fun sportsTeamPaint(
     color: String?,
     altColor: String?,
+    logo: String? = null,
 ): SportsTeamPaint {
     val slab =
         TeamColors.accent(
@@ -253,15 +267,48 @@ internal fun sportsTeamPaint(
             card = SportsBoardColors.Card.toArgb(),
             fallback = SportsBoardColors.Neutral.toArgb(),
         )
-    return SportsTeamPaint(slab = Color(slab), onSlab = Color(TeamColors.textOn(slab)))
+    val ground = if (TeamColors.isLogoLostOnSlab(logo)) SportsBoardColors.CardRaised.toArgb() else slab
+    return SportsTeamPaint(slab = Color(slab), ground = Color(ground), onGround = Color(TeamColors.textOn(ground)))
 }
 
 @Composable
 internal fun rememberSportsTeamPaint(team: ScheduleTeamDto?): SportsTeamPaint =
-    remember(team?.color, team?.altColor) { sportsTeamPaint(team?.color, team?.altColor) }
+    remember(team?.color, team?.altColor, team?.logo) { sportsTeamPaint(team?.color, team?.altColor, team?.logo) }
+
+/** The paint of a catalogue team. */
+@Composable
+internal fun rememberSportsTeamPaint(team: SportsTeamDto): SportsTeamPaint =
+    remember(team.color, team.altColor, team.logo) { sportsTeamPaint(team.color, team.altColor, team.logo) }
+
+/** Fills [shape] with the team's ground; a neutral one keeps the team's colour along the leaning edge. */
+internal fun Modifier.sportsTeamGround(
+    paint: SportsTeamPaint,
+    shape: SportsSlantShape,
+): Modifier {
+    val block = background(paint.slab, shape)
+    if (paint.ground == paint.slab) return block
+    return block.drawWithCache {
+        val edge = SportsBoardDimens.TeamEdge.toPx()
+        val inner = shape.createOutline(Size((size.width - edge).coerceAtLeast(0f), size.height), layoutDirection, this)
+        val left = if (shape.slantStart == (layoutDirection == LayoutDirection.Ltr)) edge else 0f
+        onDrawBehind { translate(left = left) { drawOutline(inner, paint.ground) } }
+    }
+}
 
 /** The largest edge, in pixels, the small logo is drawn at. */
 private const val SMALL_LOGO_MAX_PX = 64f
+
+/** The edge, in pixels, the gateway asks for in the address of a large and of a dark logo. */
+private const val LARGE_LOGO_PX = 160f
+private const val SHARP_LOGO_PX = "320"
+private const val SIZED_LOGO_PREFIX = "https://a.espncdn.com/combiner/i?"
+private val LOGO_SIZE = Regex("""(?<=[?&][wh]=)\d+""")
+
+/** Asks for more pixels where a logo is drawn larger than [LARGE_LOGO_PX] and its address names a size. */
+private fun sharpLogoUrl(
+    url: String,
+    sizePx: Float,
+): String = if (sizePx > LARGE_LOGO_PX && url.startsWith(SIZED_LOGO_PREFIX)) url.replace(LOGO_SIZE, SHARP_LOGO_PX) else url
 
 /** The logo to load for an edge of [sizePx]: the large one above 64 px, else whichever exists. */
 internal fun sportsLogoUrl(
@@ -270,16 +317,24 @@ internal fun sportsLogoUrl(
     sizePx: Float,
 ): String? {
     fun remote(url: String?) = url?.trim()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-    return if (sizePx > SMALL_LOGO_MAX_PX) remote(logoLarge) ?: remote(logo) else remote(logo) ?: remote(logoLarge)
+    val url = if (sizePx > SMALL_LOGO_MAX_PX) remote(logoLarge) ?: remote(logo) else remote(logo) ?: remote(logoLarge)
+    return url?.let { sharpLogoUrl(it, sizePx) }
 }
 
-/** The addresses to try in turn: [logoDark], which may not exist, then the one [sportsLogoUrl] picks. */
+/**
+ * The addresses to try in turn: [logoDark], which may not exist, where the [ground] is dark enough for
+ * it, then the one [sportsLogoUrl] picks.
+ */
 internal fun sportsLogoUrls(
     logo: String?,
     logoLarge: String?,
     logoDark: String?,
     sizePx: Float,
-): List<String> = listOfNotNull(sportsLogoUrl(logoDark, null, sizePx), sportsLogoUrl(logo, logoLarge, sizePx)).distinct()
+    ground: Color = SportsBoardColors.Card,
+): List<String> {
+    val dark = logoDark.takeIf { TeamColors.takesDarkLogo(ground.toArgb()) }
+    return listOfNotNull(sportsLogoUrl(dark, null, sizePx), sportsLogoUrl(logo, logoLarge, sizePx)).distinct()
+}
 
 /** Addresses that failed where the next one loaded, so that scrolling does not ask for them again. */
 private val missingLogos = HashSet<String>()
@@ -291,8 +346,8 @@ internal fun sportsInitialsScale(length: Int): Float = (0.96f / (INITIAL_WIDTH_E
 private const val INITIAL_WIDTH_EM = 0.6f
 
 /**
- * A bare team logo, or the team's initials on a dark square when there is none or it fails to load.
- * Pass [logoDark] where the logo sits on a dark surface rather than on its team's colour.
+ * A bare team logo, or the team's initials on a grey square when there is none or it fails to load.
+ * [ground] is the colour behind it, which decides whether [logoDark] is drawn.
  */
 @Composable
 internal fun SportsBoardLogo(
@@ -303,11 +358,12 @@ internal fun SportsBoardLogo(
     size: Dp,
     modifier: Modifier = Modifier,
     logoDark: String? = null,
+    ground: Color = SportsBoardColors.Card,
 ) {
     val density = LocalDensity.current
     val urls =
-        remember(logo, logoLarge, logoDark, size, density) {
-            sportsLogoUrls(logo, logoLarge, logoDark, with(density) { size.toPx() }).filterNot { it in missingLogos }
+        remember(logo, logoLarge, logoDark, size, density, ground) {
+            sportsLogoUrls(logo, logoLarge, logoDark, with(density) { size.toPx() }, ground).filterNot { it in missingLogos }
         }
     var attempt by remember(urls) { mutableIntStateOf(0) }
     val current = attempt
@@ -317,7 +373,7 @@ internal fun SportsBoardLogo(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(size)
-            .then(if (showLogo) Modifier else Modifier.background(SportsBoardColors.Panel))
+            .then(if (showLogo) Modifier else Modifier.background(SportsBoardColors.Initials))
             .clearAndSetSemantics {},
     ) {
         if (showLogo) {
@@ -354,20 +410,23 @@ internal fun SportsLivePulse(
 ) {
     val alpha =
         rememberInfiniteTransition(label = "sportsLive").animateFloat(
-            initialValue = 0.65f,
+            initialValue = 0.8f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(durationMillis = 700), RepeatMode.Reverse),
             label = "sportsLiveAlpha",
         )
-    Box(
-        modifier = modifier
-            .size(8.dp)
-            .graphicsLayer { this.alpha = alpha.value }
-            .background(color, CircleShape),
-    )
+    LiveDot(color = color, modifier = modifier.graphicsLayer { this.alpha = alpha.value })
 }
 
-/** The red LIVE badge. */
+@Composable
+private fun LiveDot(
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.size(8.dp).background(color, CircleShape))
+}
+
+/** The red LIVE badge. Its dot is still: white that fades on red turns pink. */
 @Composable
 internal fun SportsLiveBadge(
     label: String,
@@ -380,7 +439,7 @@ internal fun SportsLiveBadge(
             .background(SportsBoardColors.Live)
             .padding(horizontal = 9.dp, vertical = 3.dp),
     ) {
-        SportsLivePulse(color = Color.White)
+        LiveDot(color = Color.White)
         Text(text = label.boardCaps(), style = SportsBoardType.Label, color = Color.White, maxLines = 1)
     }
 }

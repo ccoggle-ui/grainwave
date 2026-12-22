@@ -209,7 +209,7 @@ private fun TeamPageBody(
     actions: TeamPageActions,
     bottomPadding: Dp,
 ) {
-    val paint = remember(team.color, team.altColor) { sportsTeamPaint(team.color, team.altColor) }
+    val paint = rememberSportsTeamPaint(team)
     val labels = rememberSportsLabels()
     val teamList = rememberLazyListState()
     val gameList = rememberLazyListState()
@@ -345,7 +345,7 @@ private fun TeamPageNote(text: String) {
 
 private val HeaderBand = 14.dp
 
-/** The team as one block in its main colour, with a band in its other colour along the slanted edge. */
+/** The team as one block on its [paint]'s ground, with a band in its other colour along the slanted edge. */
 @Composable
 private fun TeamHeader(
     team: SportsTeamDto,
@@ -379,14 +379,22 @@ private fun TeamHeader(
             Modifier
                 .fillMaxWidth()
                 .padding(end = if (band != null) HeaderBand else 0.dp)
-                .background(paint.slab, SportsSlantShape(slantEnd = true))
+                .sportsTeamGround(paint, SportsSlantShape(slantEnd = true))
                 .heightIn(min = look.logo + 32.dp)
                 .padding(start = 12.dp, end = SportsBoardDimens.Slant + 4.dp, top = 12.dp, bottom = 12.dp)
         val logo: @Composable () -> Unit = {
-            SportsBoardLogo(logo = team.logo, logoLarge = team.logoLarge, abbr = team.abbr, name = name, size = look.logo)
+            SportsBoardLogo(
+                logo = team.logo,
+                logoLarge = team.logoLarge,
+                abbr = team.abbr,
+                name = name,
+                size = look.logo,
+                logoDark = team.logoDark,
+                ground = paint.ground,
+            )
         }
         val title: @Composable (Modifier) -> Unit = { titleModifier ->
-            Text(text = name.boardCaps(), style = look.name, color = paint.onSlab, modifier = titleModifier)
+            Text(text = name.boardCaps(), style = look.name, color = paint.onGround, modifier = titleModifier)
         }
         if (look.stacked) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = slab) {

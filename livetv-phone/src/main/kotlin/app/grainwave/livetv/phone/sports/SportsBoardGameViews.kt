@@ -235,7 +235,7 @@ internal fun Modifier.sportsTeamStripe(
     }
 
 /**
- * A team as a solid block in its own colour: logo, name and an optional [detail] line such as the
+ * A team as a solid block on its [paint]'s ground: logo, name and an optional [detail] line such as the
  * record. The inner edge leans; [mirrored] turns the block around for the home side of a scoreboard.
  * With [fixedLines] the name comes broken into lines, which shrink rather than wrap once more, and the
  * block is as tall as that many lines.
@@ -252,16 +252,25 @@ internal fun SportsTeamSlab(
     mirrored: Boolean = false,
     logoSize: Dp = 48.dp,
     fixedLines: Int? = null,
+    logoDark: String? = null,
 ) {
     val shape = SportsSlantShape(slantStart = mirrored, slantEnd = !mirrored)
     val logoView: @Composable () -> Unit = {
-        SportsBoardLogo(logo = logo, logoLarge = logoLarge, abbr = abbr, name = name, size = logoSize)
+        SportsBoardLogo(
+            logo = logo,
+            logoLarge = logoLarge,
+            abbr = abbr,
+            name = name,
+            size = logoSize,
+            logoDark = logoDark,
+            ground = paint.ground,
+        )
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
-            .background(paint.slab, shape)
+            .sportsTeamGround(paint, shape)
             .heightIn(min = 64.dp)
             .padding(
                 start = if (mirrored) SportsBoardDimens.Slant + 8.dp else 12.dp,
@@ -279,7 +288,7 @@ internal fun SportsTeamSlab(
             SportsFitText(
                 text = name.boardCaps(),
                 style = SportsBoardType.Team.copy(textAlign = if (mirrored) TextAlign.End else TextAlign.Start),
-                color = paint.onSlab,
+                color = paint.onGround,
                 // Two more than planned: a line too long even when shrunk wraps instead of being cut.
                 maxLines = if (fixedLines == null) sportsBoardNameLines() else fixedLines + 2,
                 lineScaleMin = if (fixedLines == null) 1f else 0f,
@@ -290,7 +299,7 @@ internal fun SportsTeamSlab(
                 },
             )
             if (detail != null) {
-                Text(text = detail, style = SportsBoardType.Body, color = paint.onSlab)
+                Text(text = detail, style = SportsBoardType.Body, color = paint.onGround)
             }
         }
         if (mirrored) logoView()

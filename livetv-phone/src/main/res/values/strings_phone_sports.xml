@@ -28,6 +28,7 @@
     <string name="livetv_phone_sports_follow_teams_hint">Their games show up here first.</string>
     <string name="livetv_phone_sports_followed_team">Followed team</string>
     <string name="livetv_phone_sports_no_next_game">No upcoming game</string>
+    <string name="livetv_phone_sports_no_game_today">No game today</string>
     <string name="livetv_phone_sports_versus">vs %1$s</string>
     <string name="livetv_phone_sports_at">at %1$s</string>
     <string name="livetv_phone_sports_matchup">%1$s at %2$s</string>
