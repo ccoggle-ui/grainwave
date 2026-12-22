@@ -362,12 +362,12 @@ private fun GameGrid(
 ) {
     // The strip already names the day, so the cards only say the time.
     val shownDay = remember(view.date, today) { runCatching { LocalDate.parse(view.date) }.getOrDefault(today) }
-    val scrollSpec = rememberGameDayScrollSpec(lead = 12.dp, trail = LiveTvDimens.SafeAreaVertical)
+    val scrollSpec = rememberGameDayScrollSpec(lead = 12.dp, trail = GameDayDimens.BottomClearance)
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(GAME_COLUMNS),
             state = gridState,
-            contentPadding = PaddingValues(top = 6.dp, bottom = LiveTvDimens.SafeAreaVertical),
+            contentPadding = PaddingValues(top = 6.dp, bottom = GameDayDimens.BottomClearance),
             verticalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             horizontalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             modifier = modifier.fillMaxWidth(),

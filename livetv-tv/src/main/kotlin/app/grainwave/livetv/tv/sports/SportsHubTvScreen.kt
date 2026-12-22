@@ -113,8 +113,6 @@ internal fun sportsHubLeagueTag(leagueId: String?): String = "sports_hub_league_
 private val RAIL_WIDTH = 204.dp
 private const val TODAY_COLUMNS = 4
 
-/** Keeps a focused element and its ring inside the TV-safe area at the bottom of the screen. */
-private val BOTTOM_CLEARANCE = LiveTvDimens.SafeAreaVertical + 8.dp
 private const val NOTICE_TIMEOUT_MS: Long = 4_000L
 
 /** How long to wait before asking again for the channels of a featured game that should have some. */
@@ -261,7 +259,7 @@ internal fun SportsHubTvScreen(
                 onOpenPicker = { game -> picker = SportsHubPicker(game) },
                 onOpenGame = { game -> onOpenGame(game.id) },
                 onOpenTeam = { team -> onOpenTeam(team.league, team.id) },
-                onTeamWithoutGame = { notice = R.string.livetv_sports_no_games },
+                onTeamWithoutGame = { notice = R.string.livetv_sports_no_game_today },
                 onOpenTeams = onOpenTeams,
                 onOpenCalendar = onOpenCalendar,
                 onSelectLeague = viewModel::selectLeague,
@@ -505,7 +503,7 @@ private suspend fun LazyListState.showItem(index: Int) {
     if (layoutInfo.visibleItemsInfo.none { it.index == index }) scrollToItem(index)
 }
 
-private val LIST_PADDING = PaddingValues(top = GameDayDimens.Gap, bottom = BOTTOM_CLEARANCE)
+private val LIST_PADDING = PaddingValues(top = GameDayDimens.Gap, bottom = GameDayDimens.BottomClearance)
 
 /** The left column: a tile per followed team, then their next games. */
 @Composable
@@ -519,7 +517,7 @@ private fun HubRail(
     listState: LazyListState,
 ) {
     val sections = state.sections
-    val scrollSpec = rememberGameDayScrollSpec(lead = 36.dp, trail = BOTTOM_CLEARANCE)
+    val scrollSpec = rememberGameDayScrollSpec(lead = 36.dp, trail = GameDayDimens.BottomClearance)
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyColumn(
             state = listState,
@@ -616,7 +614,7 @@ private fun HubMain(
         rememberGameDayScrollSpec(
             // Keeps the whole scoreboard in view while a watch button has focus.
             lead = GameDayDimens.FeaturedHeight + GameDayDimens.Gap * 2,
-            trail = BOTTOM_CLEARANCE,
+            trail = GameDayDimens.BottomClearance,
         )
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyVerticalGrid(

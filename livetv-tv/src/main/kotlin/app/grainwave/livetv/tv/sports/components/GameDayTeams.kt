@@ -52,6 +52,11 @@ import app.grainwave.livetv.tv.ui.liveTvDisplayUppercase
 
 private val BANNER_HEIGHT: Dp = 100.dp
 private val BANNER_SIDE_WIDTH: Dp = 204.dp
+private val BANNER_LOGO_WELL: Dp = 106.dp
+private val TILE_SLAB_WIDTH: Dp = 74.dp
+
+/** Width of the team's color that stays beside a tile's logo well. */
+internal val GameDayTileWellEdge: Dp = 5.dp
 
 /** The name a team goes by on the board: "Bills", or the full name when the gateway sends no short one. */
 private fun SportsTeamDto.boardShortName(): String =
@@ -87,6 +92,7 @@ internal fun GameDayTeamTile(
     modifier: Modifier = Modifier,
 ) {
     val colors = rememberGameDayTeamColors(team.color, team.altColor)
+    val logoStyle = rememberGameDayLogoStyle(colors.accent, team.logo ?: team.logoLarge)
     val name = team.boardShortName()
     val spoken = teamDescription(team, team.followed, team.channelCount)
     val followAction =
@@ -128,10 +134,14 @@ internal fun GameDayTeamTile(
                 contentAlignment = Alignment.CenterStart,
                 modifier =
                     Modifier
-                        .width(74.dp)
+                        .width(TILE_SLAB_WIDTH)
                         .fillMaxHeight()
-                        .gameDaySlab(color = colors.accent, slant = GameDaySlant.End, cut = 16.dp)
-                        .padding(start = 8.dp),
+                        .gameDaySlab(
+                            color = colors.accent,
+                            slant = GameDaySlant.End,
+                            cut = 16.dp,
+                            well = if (logoStyle.well) TILE_SLAB_WIDTH - GameDayTileWellEdge else null,
+                        ).padding(start = 8.dp),
             ) {
                 GameDayLogo(
                     logo = team.logo,
@@ -139,10 +149,12 @@ internal fun GameDayTeamTile(
                     abbr = team.abbr,
                     name = name,
                     size = 48.dp,
-                    tint = colors.onAccent,
+                    tint = logoStyle.tint,
+                    logoDark = team.logoDark.takeIf { logoStyle.dark },
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
+            // The padding keeps three lines clear of the bar.
+            Column(modifier = Modifier.weight(1f).padding(bottom = if (team.followed) 6.dp else 0.dp)) {
                 GameDayTeamName(
                     name = name,
                     large = GameDayType.Name,
@@ -202,6 +214,7 @@ internal fun GameDayTeamBanner(
     followModifier: Modifier = Modifier,
 ) {
     val colors = rememberGameDayTeamColors(team.color, team.altColor)
+    val logoStyle = rememberGameDayLogoStyle(colors.slab, team.logo ?: team.logoLarge)
     val name = team.boardShortName()
     val location = team.location.trim().takeIf { it.isNotEmpty() && !name.contains(it, ignoreCase = true) }
     val spoken = teamDescription(team, followed, channelCount)
@@ -218,6 +231,7 @@ internal fun GameDayTeamBanner(
                         shadeTo = colors.slabShade,
                         slant = GameDaySlant.End,
                         underline = colors.accent,
+                        well = if (logoStyle.well) BANNER_LOGO_WELL else null,
                     ).semantics(mergeDescendants = true) {
                         contentDescription = spoken
                         heading()
@@ -229,7 +243,8 @@ internal fun GameDayTeamBanner(
                 abbr = team.abbr,
                 name = name,
                 size = 72.dp,
-                tint = colors.onSlab,
+                tint = logoStyle.tint,
+                logoDark = team.logoDark.takeIf { logoStyle.dark },
             )
             Column(modifier = Modifier.weight(1f)) {
                 BannerLine(listOfNotNull(gameDayLeagueCode(team.league, ""), location).joinToString(" \u00B7 "), colors.onSlab)

@@ -41,7 +41,6 @@ import app.grainwave.livetv.tv.sports.components.GameDayType
 import app.grainwave.livetv.tv.sports.components.oddsOverUnderText
 import app.grainwave.livetv.tv.sports.components.oddsSpreadText
 import app.grainwave.livetv.tv.sports.components.rememberGameDayScrollSpec
-import app.grainwave.livetv.tv.ui.LiveTvDimens
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -63,10 +62,10 @@ internal fun GameDetailInfoRail(
     focus: SportsHubFocus,
     modifier: Modifier = Modifier,
 ) {
-    val scrollSpec = rememberGameDayScrollSpec(lead = 40.dp, trail = LiveTvDimens.SafeAreaVertical)
+    val scrollSpec = rememberGameDayScrollSpec(lead = 40.dp, trail = GameDayDimens.BottomClearance)
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyColumn(
-            contentPadding = PaddingValues(top = 12.dp, bottom = LiveTvDimens.SafeAreaVertical),
+            contentPadding = PaddingValues(top = 12.dp, bottom = GameDayDimens.BottomClearance),
             verticalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             modifier = modifier.testTag(GAME_DETAIL_INFO_TAG),
         ) {

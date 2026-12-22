@@ -14,8 +14,6 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -171,6 +169,9 @@ internal object GameDayDimens {
     val RowHeight: Dp = 34.dp
     val FocusRingWidth: Dp = 2.5.dp
     val FocusRingGap: Dp = 2.dp
+
+    /** Space below the last row of a list, which leaves 27 dp under the ring of a focused tile. */
+    val BottomClearance: Dp = 34.dp
 }
 
 /** Type of the board. Callers uppercase names and labels with `liveTvDisplayUppercase`. */
@@ -246,7 +247,8 @@ private const val GROUND_LINE_Y = 0.423f
 
 /**
  * Fills the element with a [color] slab whose [slant] edge is cut by [cut]. [shadeTo] fades the slab
- * toward another color at the slanted edge, and [underline] draws a bar along the bottom.
+ * toward another color at the slanted edge, and [underline] draws a bar along the bottom. [well] is the
+ * width of a dark block at the straight edge, for a logo that [gameDayLogoStyle] keeps off the slab.
  */
 internal fun Modifier.gameDaySlab(
     color: Color,
@@ -255,6 +257,7 @@ internal fun Modifier.gameDaySlab(
     shadeTo: Color = color,
     underline: Color? = null,
     underlineHeight: Dp = 5.dp,
+    well: Dp? = null,
 ): Modifier =
     drawWithCache {
         val cutPx = cut.toPx()
@@ -264,19 +267,21 @@ internal fun Modifier.gameDaySlab(
         fun band(
             top: Float,
             bottom: Float,
+            width: Float = size.width,
         ): Path {
             fun inset(y: Float): Float = if (slant == GameDaySlant.None) 0f else cutPx * y / size.height
             return Path().apply {
                 if (cutsRight || slant == GameDaySlant.None) {
                     moveTo(0f, top)
-                    lineTo(size.width - inset(top), top)
-                    lineTo(size.width - inset(bottom), bottom)
+                    lineTo(width - inset(top), top)
+                    lineTo(width - inset(bottom), bottom)
                     lineTo(0f, bottom)
                 } else {
-                    moveTo(cutPx - inset(top), top)
+                    val left = size.width - width + cutPx
+                    moveTo(left - inset(top), top)
                     lineTo(size.width, top)
                     lineTo(size.width, bottom)
-                    lineTo(cutPx - inset(bottom), bottom)
+                    lineTo(left - inset(bottom), bottom)
                 }
                 close()
             }
@@ -286,21 +291,22 @@ internal fun Modifier.gameDaySlab(
         val colors = if (cutsRight || slant == GameDaySlant.None) listOf(color, shadeTo) else listOf(shadeTo, color)
         val brush = Brush.horizontalGradient(colors)
         val bar = underline?.let { it to band(size.height - underlineHeight.toPx(), size.height) }
+        val block = well?.let { band(0f, size.height, it.toPx()) }
         onDrawBehind {
             drawPath(slab, brush)
+            block?.let { drawPath(it, GameDayColors.Well) }
             bar?.let { (barColor, path) -> drawPath(path, barColor) }
         }
     }
 
 /**
- * A team's colors on the board: [slab] is its main color and [accent] the lighter of its two, each
- * with the text color that reads on it. Both stand out from a tile.
+ * A team's colors on the board: [slab] is its main color, with the text color that reads on it, and
+ * [accent] the lighter of its two. Both stand out from a tile, focused or not.
  */
 internal data class GameDayTeamColors(
     val slab: Color,
     val onSlab: Color,
     val accent: Color,
-    val onAccent: Color,
 ) {
     /** Where [slab] may fade to without losing contrast with [onSlab]. */
     val slabShade: Color get() = lerp(slab, if (onSlab == Color.White) Color.Black else Color.White, 0.28f)
@@ -313,14 +319,27 @@ internal fun gameDayTeamColors(
 ): GameDayTeamColors {
     val card = GameDayColors.Tile.toArgb()
     val neutral = GameDayColors.NeutralSlab.toArgb()
-    val accent = TeamColors.accent(color, altColor, card = card, fallback = neutral)
-    val slab = TeamColors.accent(color, null, card = card, fallback = accent)
+    val accent = offWhite(TeamColors.accent(color, altColor, card = card, fallback = neutral))
+    val slab = offWhite(TeamColors.accent(color, null, card = card, fallback = accent))
     return GameDayTeamColors(
         slab = Color(slab),
         onSlab = Color(TeamColors.textOn(slab)),
         accent = Color(accent),
-        onAccent = Color(TeamColors.textOn(accent)),
     )
+}
+
+private const val OFF_WHITE_CONTRAST = 1.55
+private const val OFF_WHITE_MIN_CHANNEL = 0xA0
+
+/** Darkens a white or cream [color] until it stands out from the fill of a focused tile. */
+private fun offWhite(color: Int): Int {
+    val channels = listOf(16, 8, 0).map { (color shr it) and 0xFF }
+    if (channels.min() < OFF_WHITE_MIN_CHANNEL) return color
+    val focus = GameDayColors.Focus.toArgb()
+    return (100 downTo 0)
+        .asSequence()
+        .map { percent -> channels.fold(0xFF) { argb, channel -> (argb shl 8) or (channel * percent / 100) } }
+        .first { TeamColors.contrast(focus, it) >= OFF_WHITE_CONTRAST }
 }
 
 @Composable
@@ -328,6 +347,36 @@ internal fun rememberGameDayTeamColors(
     color: String?,
     altColor: String?,
 ): GameDayTeamColors = remember(color, altColor) { gameDayTeamColors(color, altColor) }
+
+/**
+ * How a team's logo goes on a slab. With [well] it needs a dark block of its own, because it has the
+ * slab's color; with [dark] its version for dark backgrounds goes first. [tint] is for its initials.
+ */
+internal data class GameDayLogoStyle(
+    val well: Boolean,
+    val dark: Boolean,
+    val tint: Color,
+)
+
+/** The style of [logo] on a slab filled with [slab]. */
+internal fun gameDayLogoStyle(
+    slab: Color,
+    logo: String?,
+): GameDayLogoStyle {
+    val well = TeamColors.isLogoLostOnSlab(logo)
+    val ground = (if (well) GameDayColors.Well else slab).toArgb()
+    return GameDayLogoStyle(
+        well = well,
+        dark = TeamColors.takesDarkLogo(ground),
+        tint = Color(TeamColors.textOn(ground)),
+    )
+}
+
+@Composable
+internal fun rememberGameDayLogoStyle(
+    slab: Color,
+    logo: String?,
+): GameDayLogoStyle = remember(slab, logo) { gameDayLogoStyle(slab, logo) }
 
 private object SteadyPulse : State<Float> {
     override val value: Float = 1f
@@ -358,7 +407,7 @@ internal fun GameDayBoard(
 @Composable
 private fun rememberLivePulse(): State<Float> =
     rememberInfiniteTransition(label = "gameDayPulse").animateFloat(
-        initialValue = 0.65f,
+        initialValue = 0.8f,
         targetValue = 1f,
         animationSpec =
             infiniteRepeatable(
@@ -456,26 +505,28 @@ internal fun GameDayTile(
     focusedScale: Float = 1f,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val focused by interactionSource.collectIsFocusedAsState()
+    // Not read from an interaction source, which drops a focus that arrives before the tile listens to it.
+    var focused by remember { mutableStateOf(false) }
+    val fill = if (focused) GameDayColors.Focus else container
+    val ink = GameDayInk.of(focused).primary
     val pressModifier = if (onLongClick != null) Modifier.gameDayLongPress(onClick, onLongClick) else Modifier
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
-        interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(RectangleShape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = container,
-                contentColor = GameDayColors.Text,
-                focusedContainerColor = GameDayColors.Focus,
-                focusedContentColor = GameDayColors.Ink,
+                containerColor = fill,
+                contentColor = ink,
+                focusedContainerColor = fill,
+                focusedContentColor = ink,
                 pressedContainerColor = GameDayColors.Focus,
                 pressedContentColor = GameDayColors.Ink,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier =
             modifier
+                .onFocusChanged { focused = it.isFocused }
                 .semantics { role = Role.Button }
                 .then(pressModifier)
                 .graphicsLayer {
@@ -680,8 +731,9 @@ internal fun GameDayMessage(
  * A team logo without a frame, for a slab or a tile.
  *
  * A slot drawn larger than 64 px loads [logoLarge] at the slot's own size and falls back to [logo].
- * [logoDark] goes first when given; pass it only on a dark fill. Until an image is there, and when
- * none loads, it shows the team's initials in [tint].
+ * [logoDark] goes first when given; pass it only on a dark fill, and on a team's slab as its
+ * [GameDayLogoStyle] says. Until an image is there, and when none loads, it shows the team's initials
+ * in [tint].
  */
 @Composable
 internal fun GameDayLogo(

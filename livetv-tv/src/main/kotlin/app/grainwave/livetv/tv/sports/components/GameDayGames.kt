@@ -63,8 +63,8 @@ private fun ScheduleTeamDto.hasLogo(): Boolean = listOf(logo, logoLarge, logoDar
 
 /**
  * One side of the big scoreboard: the team's slab with its logo, name and [detail] line, which a
- * [followed] team starts with a star. The away side is cut at its end and the home side at its start,
- * so the two lean into the score.
+ * [followed] team starts with a star. Without a detail the star goes beside the name. The away side is
+ * cut at its end and the home side at its start, so the two lean into the score.
  */
 @Composable
 internal fun GameDayTeamBlock(
@@ -75,12 +75,13 @@ internal fun GameDayTeamBlock(
     followed: Boolean = false,
 ) {
     val colors = rememberGameDayTeamColors(team.color, team.altColor)
+    val logoStyle = rememberGameDayLogoStyle(colors.slab, team.logo ?: team.logoLarge)
     val outer = 12.dp
     // The text sits where the slant has not yet taken the whole cut.
     val inner = GameDayDimens.SlantCut - 2.dp
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (logoStyle.well) 14.dp else 8.dp),
         modifier =
             modifier
                 .gameDaySlab(
@@ -88,6 +89,7 @@ internal fun GameDayTeamBlock(
                     shadeTo = colors.slabShade,
                     slant = if (home) GameDaySlant.Start else GameDaySlant.End,
                     underline = colors.accent,
+                    well = if (logoStyle.well) BLOCK_LOGO_WELL else null,
                 ).semantics(mergeDescendants = true) {}
                 .padding(start = if (home) inner else outer, end = if (home) outer else inner),
     ) {
@@ -99,7 +101,16 @@ internal fun GameDayTeamBlock(
                 abbr = team.abbr,
                 name = team.name,
                 size = 52.dp,
+                tint = logoStyle.tint,
+                logoDark = team.logoDark.takeIf { logoStyle.dark },
+            )
+        }
+        val star: @Composable () -> Unit = {
+            Icon(
+                imageVector = Icons.Filled.Star,
+                contentDescription = stringResource(R.string.livetv_sports_followed_team),
                 tint = colors.onSlab,
+                modifier = Modifier.size(14.dp),
             )
         }
         if (!home) logo()
@@ -107,38 +118,38 @@ internal fun GameDayTeamBlock(
             horizontalAlignment = if (home) Alignment.End else Alignment.Start,
             modifier = Modifier.weight(1f),
         ) {
-            GameDayTeamName(
-                name = team.boardName(),
-                large = GameDayType.Name,
-                small = GameDayType.NameSmall,
-                largeMaxChars = NAME_MAX_CHARS,
-                color = colors.onSlab,
-                textAlign = align,
-                fit = true,
-            )
-            if (followed || detail != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                if (followed && detail == null) star()
+                GameDayTeamName(
+                    name = team.boardName(),
+                    large = GameDayType.Name,
+                    small = GameDayType.NameSmall,
+                    largeMaxChars = NAME_MAX_CHARS,
+                    color = colors.onSlab,
+                    textAlign = align,
+                    fit = true,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            if (detail != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.padding(top = 2.dp),
                 ) {
-                    if (followed) {
-                        Icon(
-                            imageVector = Icons.Filled.Star,
-                            contentDescription = stringResource(R.string.livetv_sports_followed_team),
-                            tint = colors.onSlab,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
-                    if (detail != null) {
-                        GameDayFitText(text = detail, style = GameDayType.Detail, color = colors.onSlab)
-                    }
+                    if (followed) star()
+                    GameDayFitText(text = detail, style = GameDayType.Detail, color = colors.onSlab)
                 }
             }
         }
         if (home) logo()
     }
 }
+
+private val BLOCK_LOGO_WELL: Dp = 80.dp
 
 /** Longest name that stays on one line; a longer one is a full name, which breaks into two. */
 internal const val NAME_MAX_CHARS: Int = 14
@@ -183,8 +194,8 @@ internal fun GameDayEventBlock(
 
 /**
  * A large button in the "watch" row: a color [tag], a small [kind] line, the [name] and a channel
- * [number]. Focused, it shows a play mark beside the number. A long name takes two lines and keeps its
- * end, which is what tells two feeds of one game apart.
+ * [number]. Focused, it shows a play mark beside the number. A name longer than [oneLineMaxChars] takes
+ * two lines and keeps its end, which is what tells two feeds of one game apart.
  */
 @Composable
 internal fun GameDayWatchButton(
@@ -195,6 +206,7 @@ internal fun GameDayWatchButton(
     number: String? = null,
     tag: Color = GameDayColors.Steel,
     onLongClick: (() -> Unit)? = null,
+    oneLineMaxChars: Int = if (number == null) WATCH_NAME_MAX_CHARS else WATCH_NAME_MAX_CHARS_WITH_NUMBER,
 ) {
     GameDayTile(
         onClick = onClick,
@@ -204,7 +216,7 @@ internal fun GameDayWatchButton(
     ) { focused ->
         val ink = GameDayInk.of(focused)
         val label = gameDayChannelName(name)
-        val oneLine = label.length <= if (number == null) WATCH_NAME_MAX_CHARS else WATCH_NAME_MAX_CHARS_WITH_NUMBER
+        val oneLine = label.length <= oneLineMaxChars
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -350,7 +362,7 @@ internal fun GameDayGameStrip(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.width(150.dp).padding(start = 10.dp, end = 4.dp),
+                modifier = Modifier.width(144.dp).padding(start = 10.dp, end = 4.dp),
             ) {
                 if (gameDayPhase(game) == GameDayPhase.LIVE) GameDayTileLiveDot(focused)
                 val network = game.network?.trim()?.takeIf { it.isNotEmpty() }
@@ -371,8 +383,9 @@ internal fun GameDayGameStrip(
                     }
                 }
             }
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.width(48.dp)) {
-                GameDayChannelCount(count = game.channelCount, color = ink.muted)
+            // Ends as far from the edge as the league code starts.
+            Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.width(58.dp).padding(end = 15.dp)) {
+                GameDayChannelCount(count = game.channelCount, color = ink.muted, modifier = Modifier.gameDayShrinkToFit())
             }
         }
     }
@@ -425,7 +438,7 @@ private fun RowScope.StripTeam(
                 style = if (score.length <= 3) GameDayType.StripScore else GameDayType.BodySmall,
                 color = color,
                 maxLines = 1,
-                modifier = Modifier.widthIn(max = 64.dp).gameDayShrinkToFit(),
+                modifier = Modifier.padding(start = 4.dp).widthIn(max = 64.dp).gameDayShrinkToFit(),
             )
         }
     }
@@ -434,7 +447,7 @@ private fun RowScope.StripTeam(
 /**
  * One game as a small card for a grid: status, league and channel count on top, the teams below. The
  * count and then the league give way to the status. Upcoming cards carry both teams' colors along the
- * top edge; a final is gray.
+ * top edge, steel for a team without one; a final is gray.
  */
 @Composable
 internal fun GameDayGameCard(
@@ -450,6 +463,14 @@ internal fun GameDayGameCard(
     val final = gameDayPhase(game) == GameDayPhase.FINAL
     val awayAccent = rememberGameDayTeamColors(away?.color, away?.altColor).accent
     val homeAccent = rememberGameDayTeamColors(home?.color, home?.altColor).accent
+
+    fun barColor(accent: Color): Color =
+        when {
+            final -> GameDayColors.FinalBar
+            accent == GameDayColors.NeutralSlab -> GameDayColors.Steel
+            else -> accent
+        }
+
     GameDayTile(
         onClick = onClick,
         onLongClick = onLongClick,
@@ -464,9 +485,9 @@ internal fun GameDayGameCard(
                     .height(GameDayDimens.CardHeight)
                     .drawBehind {
                         val bar = Size(size.width / 2, 4.dp.toPx())
-                        drawRect(if (final) GameDayColors.FinalBar else awayAccent, size = bar)
+                        drawRect(barColor(awayAccent), size = bar)
                         drawRect(
-                            if (final) GameDayColors.FinalBar else homeAccent,
+                            barColor(homeAccent),
                             topLeft = Offset(size.width / 2, 0f),
                             size = bar,
                         )

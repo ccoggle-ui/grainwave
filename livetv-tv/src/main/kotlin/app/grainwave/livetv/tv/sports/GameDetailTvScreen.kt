@@ -370,12 +370,12 @@ private fun ChannelGrid(
     val words = sportsChannelWords()
     val tagOf = rememberSportsChannelTags(game)
     // The lead keeps a section's label in view above its first row.
-    val scrollSpec = rememberGameDayScrollSpec(lead = 48.dp, trail = LiveTvDimens.SafeAreaVertical)
+    val scrollSpec = rememberGameDayScrollSpec(lead = 48.dp, trail = GameDayDimens.BottomClearance)
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(CHANNEL_COLUMNS),
             state = gridState,
-            contentPadding = PaddingValues(top = 12.dp, bottom = LiveTvDimens.SafeAreaVertical),
+            contentPadding = PaddingValues(top = 12.dp, bottom = GameDayDimens.BottomClearance),
             verticalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             horizontalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             modifier = modifier.fillMaxWidth().testTag("livetv_game_detail_list"),

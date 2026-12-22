@@ -5,8 +5,6 @@ package app.grainwave.livetv.tv.sports.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,11 +24,14 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -400,8 +401,7 @@ internal fun GameDayInfoTile(
     modifier: Modifier = Modifier,
     content: @Composable (GameDayInk) -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val focused by interactionSource.collectIsFocusedAsState()
+    var focused by remember { mutableStateOf(false) }
     Box(
         modifier =
             modifier
@@ -419,7 +419,8 @@ internal fun GameDayInfoTile(
                             style = Stroke(width),
                         )
                     }
-                }.focusable(interactionSource = interactionSource),
+                }.onFocusChanged { focused = it.isFocused }
+                .focusable(),
     ) {
         content(GameDayInk.of(focused))
     }
@@ -495,6 +496,7 @@ internal fun GameDayMatchup(
 @Composable
 private fun MatchupTeam(team: ScheduleTeamDto) {
     val colors = rememberGameDayTeamColors(team.color, team.altColor)
+    val logoStyle = rememberGameDayLogoStyle(colors.slab, team.logo ?: team.logoLarge)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -509,6 +511,7 @@ private fun MatchupTeam(team: ScheduleTeamDto) {
                     cut = 11.dp,
                     underline = colors.accent,
                     underlineHeight = 3.dp,
+                    well = if (logoStyle.well) 42.dp else null,
                 ).padding(start = 8.dp, end = 18.dp, bottom = 3.dp),
     ) {
         GameDayLogo(
@@ -517,7 +520,8 @@ private fun MatchupTeam(team: ScheduleTeamDto) {
             abbr = team.abbr,
             name = team.name,
             size = 25.dp,
-            tint = colors.onSlab,
+            tint = logoStyle.tint,
+            logoDark = team.logoDark.takeIf { logoStyle.dark },
         )
         GameDayFitText(
             text = team.compactName.ifEmpty { team.abbr.trim() }.liveTvDisplayUppercase(),

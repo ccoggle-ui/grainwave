@@ -275,13 +275,13 @@ private fun BrowserGrid(
     gridState: LazyGridState,
     modifier: Modifier = Modifier,
 ) {
-    val scrollSpec = rememberGameDayScrollSpec(lead = 12.dp, trail = LiveTvDimens.SafeAreaVertical)
+    val scrollSpec = rememberGameDayScrollSpec(lead = 12.dp, trail = GameDayDimens.BottomClearance)
     val selectedTab = focus.requester(TeamBoardKeys.league(state.selectedLeague))
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(TEAM_COLUMNS),
             state = gridState,
-            contentPadding = PaddingValues(top = 12.dp, bottom = LiveTvDimens.SafeAreaVertical),
+            contentPadding = PaddingValues(top = 12.dp, bottom = GameDayDimens.BottomClearance),
             verticalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             horizontalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             modifier = modifier.fillMaxWidth(),

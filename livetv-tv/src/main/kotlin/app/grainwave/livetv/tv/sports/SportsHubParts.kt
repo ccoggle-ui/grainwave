@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
@@ -72,6 +73,7 @@ import app.grainwave.livetv.tv.sports.components.GameDayTeamBlock
 import app.grainwave.livetv.tv.sports.components.GameDayTeamName
 import app.grainwave.livetv.tv.sports.components.GameDayTile
 import app.grainwave.livetv.tv.sports.components.GameDayTileLiveDot
+import app.grainwave.livetv.tv.sports.components.GameDayTileWellEdge
 import app.grainwave.livetv.tv.sports.components.GameDayType
 import app.grainwave.livetv.tv.sports.components.GameDayWatchButton
 import app.grainwave.livetv.tv.sports.components.NAME_MAX_CHARS
@@ -83,6 +85,7 @@ import app.grainwave.livetv.tv.sports.components.gameDayPhase
 import app.grainwave.livetv.tv.sports.components.gameDaySlab
 import app.grainwave.livetv.tv.sports.components.gameDayStatusText
 import app.grainwave.livetv.tv.sports.components.gameDayTrails
+import app.grainwave.livetv.tv.sports.components.rememberGameDayLogoStyle
 import app.grainwave.livetv.tv.sports.components.rememberGameDayScrollSpec
 import app.grainwave.livetv.tv.sports.components.rememberGameDayTeamColors
 import app.grainwave.livetv.tv.ui.liveTvDisplayUppercase
@@ -94,6 +97,8 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 
 private const val MINUTE_MS: Long = 60_000L
+private val LEAGUE_FADE: Dp = 56.dp
+private val TEAM_SLAB_WIDTH: Dp = 80.dp
 
 /** The hub's own header: the league filter on the left, its tools and the clock on the right. */
 @Composable
@@ -121,7 +126,7 @@ internal fun SportsHubHeader(
                     )
                 },
     ) {
-        LeagueTabs(state, actions, focus, Modifier.weight(1f))
+        LeagueTabs(state, actions, focus, Modifier.weight(1f).padding(end = 14.dp))
         if (SportsHubKeys.MULTI_VIEW in layout.header) {
             val spoken =
                 stringResource(
@@ -173,12 +178,12 @@ private fun LeagueTabs(
     modifier: Modifier = Modifier,
 ) {
     val scroll = rememberScrollState()
-    val scrollSpec = rememberGameDayScrollSpec(lead = 36.dp, trail = 36.dp)
+    val scrollSpec = rememberGameDayScrollSpec(lead = LEAGUE_FADE + 6.dp, trail = LEAGUE_FADE + 6.dp)
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             // The padding keeps the focus ring inside the scrolling row's clip.
-            modifier = modifier.gameDayEdgeFade(scroll).horizontalScroll(scroll).padding(horizontal = 6.dp),
+            modifier = modifier.gameDayEdgeFade(scroll, LEAGUE_FADE).horizontalScroll(scroll).padding(horizontal = 6.dp),
         ) {
             if (state.leagues.isNotEmpty()) {
                 LeagueTab(null, stringResource(R.string.livetv_sports_all_leagues), null, state.selectedLeague, actions, focus)
@@ -570,6 +575,7 @@ internal fun SportsHubTeamTile(
     val team = tile.team
     val game = tile.game
     val colors = rememberGameDayTeamColors(team?.color, team?.altColor)
+    val logoStyle = rememberGameDayLogoStyle(colors.accent, team?.logo ?: team?.logoLarge)
     val name =
         team?.compactName?.takeIf { it.isNotEmpty() }
             ?: stringResource(R.string.livetv_sports_followed_team)
@@ -590,10 +596,14 @@ internal fun SportsHubTeamTile(
                 contentAlignment = Alignment.CenterStart,
                 modifier =
                     Modifier
-                        .width(80.dp)
+                        .width(TEAM_SLAB_WIDTH)
                         .fillMaxHeight()
-                        .gameDaySlab(color = colors.accent, slant = GameDaySlant.End, cut = 16.dp)
-                        .padding(start = 9.dp),
+                        .gameDaySlab(
+                            color = colors.accent,
+                            slant = GameDaySlant.End,
+                            cut = 16.dp,
+                            well = if (logoStyle.well) TEAM_SLAB_WIDTH - GameDayTileWellEdge else null,
+                        ).padding(start = 9.dp),
             ) {
                 GameDayLogo(
                     logo = team?.logo,
@@ -601,7 +611,8 @@ internal fun SportsHubTeamTile(
                     abbr = team?.abbr.orEmpty(),
                     name = name,
                     size = 50.dp,
-                    tint = colors.onAccent,
+                    tint = logoStyle.tint,
+                    logoDark = team?.logoDark.takeIf { logoStyle.dark },
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -614,7 +625,7 @@ internal fun SportsHubTeamTile(
                     fit = true,
                 )
                 if (game == null) {
-                    TileLine(stringResource(R.string.livetv_sports_no_games_short), ink.muted)
+                    TileLine(stringResource(R.string.livetv_sports_no_game_today), ink.muted)
                 } else {
                     tileMatchup(game, sides, hideScores)?.let { TileLine(it, ink.primary) }
                     Row(

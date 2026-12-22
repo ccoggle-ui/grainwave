@@ -85,6 +85,9 @@ internal fun teamPageGameTag(gameId: String): String = "team_page_game_$gameId"
 
 private const val CHANNEL_COLUMNS = 3
 
+/** Longest channel name that fits on one line beside its number. */
+private const val CHANNEL_NAME_ONE_LINE = 28
+
 /** What the team page's elements do. */
 internal data class TeamPageActions(
     val onToggleFollow: () -> Unit = {},
@@ -229,12 +232,12 @@ private fun PageGrid(
     val accent = rememberGameDayTeamColors(team.color, team.altColor).accent
     val follow = focus.requester(TeamBoardKeys.FOLLOW)
     // The lead keeps a section's label in view above its first row.
-    val scrollSpec = rememberGameDayScrollSpec(lead = 48.dp, trail = LiveTvDimens.SafeAreaVertical)
+    val scrollSpec = rememberGameDayScrollSpec(lead = 48.dp, trail = GameDayDimens.BottomClearance)
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(CHANNEL_COLUMNS),
             state = gridState,
-            contentPadding = PaddingValues(top = 14.dp, bottom = LiveTvDimens.SafeAreaVertical),
+            contentPadding = PaddingValues(top = 14.dp, bottom = GameDayDimens.BottomClearance),
             verticalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             horizontalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             modifier = modifier.fillMaxWidth(),
@@ -252,10 +255,18 @@ private fun PageGrid(
                 key = { _, channel -> TeamBoardKeys.channel(channel.id) },
                 contentType = { _, _ -> "channel" },
             ) { index, channel ->
-                val label = channel.label?.trim()?.takeIf { it.isNotEmpty() }
+                val label = channel.label?.trim().orEmpty()
+                val name = channel.name.trim().ifEmpty { label }
                 GameDayWatchButton(
-                    name = channel.name.trim().ifEmpty { label.orEmpty() },
-                    kind = label ?: stringResource(R.string.livetv_sports_kind_team),
+                    name = name,
+                    // Most labels are the team's name, which the channel's own name already has.
+                    kind =
+                        if (name.contains(label, ignoreCase = true)) {
+                            stringResource(R.string.livetv_sports_kind_team)
+                        } else {
+                            label
+                        },
+                    oneLineMaxChars = CHANNEL_NAME_ONE_LINE,
                     number = channel.num.trim().takeIf { it.isNotEmpty() },
                     tag = accent,
                     onClick = { actions.onTuneChannel(channel) },

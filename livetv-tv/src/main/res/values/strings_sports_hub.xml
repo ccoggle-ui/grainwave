@@ -15,8 +15,8 @@
     <string name="livetv_sports_follow_teams_hint">Their games show up here.</string>
     <string name="livetv_sports_followed_team">Followed team</string>
     <string name="livetv_sports_no_games">No games scheduled</string>
-    <!-- Short form of livetv_sports_no_games, for a team tile. -->
-    <string name="livetv_sports_no_games_short">No games soon</string>
+    <!-- On a team tile of the hub, which only knows today's games. -->
+    <string name="livetv_sports_no_game_today">No game today</string>
     <string name="livetv_sports_scores_hidden">Scores hidden</string>
     <!-- A followed team's opponent: at home, then away. -->
     <string name="livetv_sports_vs">vs %1$s</string>
