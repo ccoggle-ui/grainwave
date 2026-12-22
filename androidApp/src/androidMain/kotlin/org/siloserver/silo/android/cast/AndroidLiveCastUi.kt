@@ -59,7 +59,6 @@ import app.grainwave.livetv.phone.LiveCastHandoff
 import app.grainwave.livetv.phone.LiveCastUi
 import app.grainwave.livetv.phone.R as PhoneLiveTvR
 import app.grainwave.livetv.player.LiveChannel
-import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelRepository
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -336,10 +335,7 @@ class AndroidLiveCastUi(
                     endHlsUrlIfCurrent(outcome.streamUrl)
                     return LiveCastStreamOutcome.Cancelled
                 }
-                val logoUrl = channelRepository
-                    .channelsForGroup(ChannelGroupIds.ALL)
-                    .firstOrNull { it.channelId == channel.id.toString() }
-                    ?.logoUrl
+                val logoUrl = channelRepository.findChannel(channel.id.toString())?.logoUrl
                 if (!shouldContinue()) {
                     endHlsUrlIfCurrent(outcome.streamUrl)
                     return LiveCastStreamOutcome.Cancelled
