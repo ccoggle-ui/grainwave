@@ -166,7 +166,11 @@ data class ScheduleSportDto(
     val leagues: List<ScheduleLeagueDto> = emptyList(),
 )
 
-/** Team entry inside [ScheduleGameDto]; [color] and [altColor] are `#RRGGBB`. */
+/**
+ * Team entry inside [ScheduleGameDto]; [color] and [altColor] are `#RRGGBB`.
+ *
+ * [logoDark] is drawn for dark backgrounds and may not exist at its address, so fall back to [logo].
+ */
 @Serializable
 data class ScheduleTeamDto(
     val espnId: String? = null,
@@ -179,6 +183,8 @@ data class ScheduleTeamDto(
     val color: String? = null,
     val altColor: String? = null,
     val logoLarge: String? = null,
+    val logoDark: String? = null,
+    val shortName: String? = null,
 )
 
 /** Betting line snapshot attached to [ScheduleGameDto] or [OddsBlockDto]. */
@@ -304,6 +310,7 @@ data class SportsTeamDto(
     val location: String = "",
     val logo: String? = null,
     val logoLarge: String? = null,
+    val logoDark: String? = null,
     val color: String? = null,
     val altColor: String? = null,
     val followed: Boolean = false,

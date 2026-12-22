@@ -50,32 +50,10 @@ internal fun gameDayLiveDetail(detail: String?): GameDayLiveDetail? {
     return GameDayLiveDetail(clock = match.value, period = period.takeIf { it.isNotEmpty() })
 }
 
-private val LEAGUE_CODES =
-    mapOf(
-        "college-football" to "NCAAF",
-        "mens-college-basketball" to "NCAAM",
-        "womens-college-basketball" to "NCAAW",
-    )
-
-/** A league as a few letters: its own short name, else its id, else its initials ("EPL"). */
 internal fun gameDayLeagueCode(
     league: String,
     leagueName: String,
-): String {
-    val id = league.trim()
-    val name = leagueName.trim()
-    LEAGUE_CODES[id.lowercase(Locale.ROOT)]?.let { return it }
-    if (name.length in 1..6) return name.uppercase(Locale.ROOT)
-    if (id.length in 1..5 && id.all { it.isLetterOrDigit() }) return id.uppercase(Locale.ROOT)
-    val words = name.ifEmpty { id }.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
-    val code =
-        if (words.size >= 2) {
-            words.take(5).joinToString("") { word -> if (word.all(Char::isDigit)) word else word.take(1) }
-        } else {
-            words.firstOrNull().orEmpty().take(6)
-        }
-    return code.uppercase(Locale.ROOT)
-}
+): String = sportsLeagueCode(league, leagueName)
 
 /**
  * A start time as short as it can be on [today]: "8:00 PM", "Tue 8:00 PM" within the week, else
