@@ -10,6 +10,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,6 +27,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +43,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -68,6 +71,7 @@ import app.grainwave.livetv.tv.ui.LiveTvType
 
 internal const val LIVE_GROUP_RAIL_TAG: String = "live_group_rail"
 internal const val LIVE_GROUP_RAIL_HANDLE_TAG: String = "live_group_rail_handle"
+internal const val LIVE_GROUP_RAIL_EDIT_TAG: String = "live_group_rail_edit"
 
 internal fun liveGroupRailItemTag(groupId: String): String = "live_group_rail_item_$groupId"
 
@@ -91,7 +95,9 @@ private const val REVEAL_MAX_FRAMES: Int = 60
  * row visited. Leaving the rail collapses it again. Pressing right from a row moves focus to
  * [guideFocusRequester].
  *
- * [groups] is the `ChannelRepository` group list: Favorites, All, then the gateway groups.
+ * [groups] is the `ChannelRepository` group list: Favorites, All, then the gateway groups. When
+ * [onEditGroups] is set, an Edit groups action stays below the list; [enterOnEditGroups] makes it the
+ * first focus target, for a rail shown again on the way back from the editor.
  */
 @Composable
 fun LiveGroupRail(
@@ -104,6 +110,8 @@ fun LiveGroupRail(
     guideFocusRequester: FocusRequester,
     modifier: Modifier = Modifier,
     backgroundColor: Color = LiveTvColors.Background,
+    onEditGroups: (() -> Unit)? = null,
+    enterOnEditGroups: Boolean = false,
 ) {
     val entryFocusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
@@ -112,6 +120,9 @@ fun LiveGroupRail(
     // Set when the handle takes focus. Opening replaces the handle with the rows, which drops
     // focus from the rail; that blur must not collapse the rail again.
     var reopening by remember { mutableStateOf(false) }
+    // Cleared once focus reaches a group row or the rail collapses, so later visits restore a group as usual.
+    var entryOnEdit by remember { mutableStateOf(enterOnEditGroups && onEditGroups != null) }
+    LaunchedEffect(expanded) { if (!expanded) entryOnEdit = false }
 
     val restoreId = lastFocusedGroupId?.takeIf { id -> groups.any { it.id == id } } ?: selectedGroupId
     val restoreIndex = groups.indexOfFirst { it.id == restoreId }
@@ -167,37 +178,57 @@ fun LiveGroupRail(
                 },
     ) {
         if (expanded) {
-            LazyColumn(
-                state = listState,
-                contentPadding = groupRailContentPadding(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.fillMaxSize().padding(end = 4.dp),
-            ) {
-                itemsIndexed(groups, key = { index, group -> "$index:${group.id}" }) { index, group ->
-                    val label =
-                        when (group.id) {
-                            ChannelGroupIds.FAVORITES -> stringResource(R.string.livetv_group_rail_favorites)
-                            ChannelGroupIds.ALL -> stringResource(R.string.livetv_group_rail_all)
-                            else -> group.name
-                        }
+            Column(modifier = Modifier.fillMaxSize().padding(end = 4.dp)) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = groupRailContentPadding(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                ) {
+                    itemsIndexed(groups, key = { index, group -> "$index:${group.id}" }) { index, group ->
+                        val label =
+                            when (group.id) {
+                                ChannelGroupIds.FAVORITES -> stringResource(R.string.livetv_group_rail_favorites)
+                                ChannelGroupIds.ALL -> stringResource(R.string.livetv_group_rail_all)
+                                else -> group.name
+                            }
+                        GroupRailRow(
+                            label = label,
+                            count = group.count,
+                            selected = group.id == selectedGroupId,
+                            onClick = { onSelectGroup(group.id) },
+                            modifier =
+                                Modifier
+                                    .testTag(liveGroupRailItemTag(group.id))
+                                    .then(
+                                        if (index == restoreIndex && !entryOnEdit) {
+                                            Modifier.focusRequester(entryFocusRequester)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ).onFocusChanged {
+                                        liveRailTrace { "row $index focused=${it.isFocused}" }
+                                        if (it.isFocused) {
+                                            lastFocusedGroupId = group.id
+                                            entryOnEdit = false
+                                        }
+                                    }
+                                    .focusProperties { right = guideFocusRequester },
+                        )
+                    }
+                }
+                if (onEditGroups != null) {
                     GroupRailRow(
-                        label = label,
-                        count = group.count,
-                        selected = group.id == selectedGroupId,
-                        onClick = { onSelectGroup(group.id) },
+                        label = stringResource(R.string.livetv_edit_groups_title),
+                        count = null,
+                        selected = false,
+                        onClick = onEditGroups,
+                        icon = Icons.Outlined.Edit,
                         modifier =
                             Modifier
-                                .testTag(liveGroupRailItemTag(group.id))
-                                .then(
-                                    if (index == restoreIndex) {
-                                        Modifier.focusRequester(entryFocusRequester)
-                                    } else {
-                                        Modifier
-                                    },
-                                ).onFocusChanged {
-                                    liveRailTrace { "row $index focused=${it.isFocused}" }
-                                    if (it.isFocused) lastFocusedGroupId = group.id
-                                }
+                                .padding(start = 2.dp, top = 4.dp, end = 2.dp)
+                                .testTag(LIVE_GROUP_RAIL_EDIT_TAG)
+                                .then(if (entryOnEdit) Modifier.focusRequester(entryFocusRequester) else Modifier)
                                 .focusProperties { right = guideFocusRequester },
                     )
                 }
@@ -272,10 +303,11 @@ private fun CollapsedRailHandle(
 @Composable
 private fun GroupRailRow(
     label: String,
-    count: Int,
+    count: Int?,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
     Surface(
         onClick = onClick,
@@ -314,6 +346,9 @@ private fun GroupRailRow(
                     .heightIn(min = ROW_MIN_HEIGHT)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
+            if (icon != null) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge.copy(
@@ -325,21 +360,23 @@ private fun GroupRailRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Box(
-                modifier =
-                    Modifier
-                        .background(
-                            color = LocalContentColor.current.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(6.dp),
-                        ).padding(horizontal = 6.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = count.coerceAtLeast(0).toString(),
-                    style = LiveTvType.time().copy(fontSize = COUNT_BADGE_FONT_SIZE),
-                    fontWeight = FontWeight.Medium,
-                    color = LocalContentColor.current.copy(alpha = 0.85f),
-                    maxLines = 1,
-                )
+            if (count != null) {
+                Box(
+                    modifier =
+                        Modifier
+                            .background(
+                                color = LocalContentColor.current.copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(6.dp),
+                            ).padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = count.coerceAtLeast(0).toString(),
+                        style = LiveTvType.time().copy(fontSize = COUNT_BADGE_FONT_SIZE),
+                        fontWeight = FontWeight.Medium,
+                        color = LocalContentColor.current.copy(alpha = 0.85f),
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -356,7 +393,7 @@ private fun FocusRequester.tryRequestFocus(): Boolean = runCatching { requestFoc
  * A row already fully visible does not move the list, so a rail that opens with its first rows in
  * view keeps them. A row outside the composed window is pinned to the top first, then revealed.
  */
-private suspend fun LazyListState.revealRow(index: Int) {
+internal suspend fun LazyListState.revealRow(index: Int) {
     // Nothing is measured before the first layout; one frame lets the list measure its items.
     withFrameNanos { }
     if (layoutInfo.visibleItemsInfo.none { it.index == index }) {

@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,6 +47,7 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -79,12 +81,7 @@ internal sealed interface FavoriteListNameDialogMode {
     ) : FavoriteListNameDialogMode
 }
 
-/**
- * Ten-foot name entry dialog for creating or renaming a favorites list or custom group.
- *
- * Uses [LiveTvSelectToShowImeHost] so focusing the field does not auto-open the TV keyboard until
- * the viewer presses SELECT, while reserving IME clearance above the soft keyboard when open.
- */
+/** Name entry for creating or renaming a favorites list or custom group; see [NameEntryTvDialog]. */
 @Composable
 internal fun FavoriteListNameTvDialog(
     mode: FavoriteListNameDialogMode,
@@ -95,24 +92,6 @@ internal fun FavoriteListNameTvDialog(
         is FavoriteListNameDialogMode.Create -> ""
         is FavoriteListNameDialogMode.Rename -> mode.currentName
     }
-    var draft by remember(mode) { mutableStateOf(initialText) }
-    var showBlankError by remember(mode) { mutableStateOf(false) }
-
-    val fieldFocus = remember { FocusRequester() }
-    val cancelFocus = remember { FocusRequester() }
-    val confirmFocus = remember { FocusRequester() }
-    var fieldHasFocus by remember { mutableStateOf(false) }
-
-    LaunchedEffect(mode) {
-        fieldHasFocus = false
-        repeat(12) {
-            withFrameNanos { }
-            if (fieldHasFocus) return@LaunchedEffect
-            runCatching { fieldFocus.requestFocus() }
-            if (fieldHasFocus) return@LaunchedEffect
-        }
-    }
-
     val title = when (mode) {
         is FavoriteListNameDialogMode.Create -> when (mode.kind) {
             FavoriteListKind.FAVORITES -> stringResource(R.string.livetv_fav_lists_create_list_title)
@@ -134,13 +113,61 @@ internal fun FavoriteListNameTvDialog(
         is FavoriteListNameDialogMode.Create -> stringResource(R.string.livetv_fav_lists_action_create)
         is FavoriteListNameDialogMode.Rename -> stringResource(R.string.livetv_fav_lists_action_save)
     }
+    key(mode) {
+        NameEntryTvDialog(
+            title = title,
+            initialText = initialText,
+            hint = hint,
+            confirmLabel = confirmLabel,
+            blankErrorText = stringResource(R.string.livetv_fav_lists_name_error_blank),
+            onConfirm = onConfirm,
+            onDismiss = onDismiss,
+        )
+    }
+}
+
+/**
+ * Ten-foot name entry dialog. [onConfirm] receives the trimmed text. A blank name shows
+ * [blankErrorText] instead of confirming, or is passed on as an empty string when that is null.
+ *
+ * Uses [LiveTvSelectToShowImeHost] so focusing the field does not auto-open the TV keyboard until
+ * the viewer presses SELECT, while reserving IME clearance above the soft keyboard when open.
+ */
+@Composable
+internal fun NameEntryTvDialog(
+    title: String,
+    initialText: String,
+    hint: String,
+    confirmLabel: String,
+    blankErrorText: String?,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    helpText: String? = null,
+) {
+    var draft by remember { mutableStateOf(initialText) }
+    var showBlankError by remember { mutableStateOf(false) }
+
+    val fieldFocus = remember { FocusRequester() }
+    val cancelFocus = remember { FocusRequester() }
+    val confirmFocus = remember { FocusRequester() }
+    var fieldHasFocus by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        fieldHasFocus = false
+        repeat(12) {
+            withFrameNanos { }
+            if (fieldHasFocus) return@LaunchedEffect
+            runCatching { fieldFocus.requestFocus() }
+            if (fieldHasFocus) return@LaunchedEffect
+        }
+    }
+
     val labelText = stringResource(R.string.livetv_fav_lists_name_label)
     val cancelLabel = stringResource(R.string.livetv_fav_lists_action_cancel)
-    val blankErrorText = stringResource(R.string.livetv_fav_lists_name_error_blank)
 
     fun submit() {
         val trimmed = draft.trim()
-        if (trimmed.isEmpty()) {
+        if (trimmed.isEmpty() && blankErrorText != null) {
             showBlankError = true
             runCatching { fieldFocus.requestFocus() }
             return
@@ -198,6 +225,8 @@ internal fun FavoriteListNameTvDialog(
                         Text(
                             text = title,
                             style = LiveTvType.confirmTitle(),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
 
                         Column(
@@ -229,9 +258,12 @@ internal fun FavoriteListNameTvDialog(
                                 nextFocus = confirmFocus,
                                 modifier = Modifier.onFocusChanged { fieldHasFocus = it.hasFocus },
                             )
+                            if (helpText != null) {
+                                Text(text = helpText, style = LiveTvType.rowDetail())
+                            }
                         }
 
-                        if (showBlankError) {
+                        if (showBlankError && blankErrorText != null) {
                             Text(
                                 text = blankErrorText,
                                 style = LiveTvType.rowDetail(),

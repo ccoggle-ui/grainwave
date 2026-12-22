@@ -403,6 +403,8 @@ private fun LiveTvHome(
     var reminderNotice by remember { mutableStateOf<Int?>(null) }
     // True after Back from the player, search or settings, so the guide takes focus back (see LiveTvGuideScreen).
     var returnedToGuide by remember { mutableStateOf(false) }
+    // True after Back from the group editor, which was opened from the guide's rail.
+    var returnedToRail by remember { mutableStateOf(false) }
     // A tune link (a reminder's Watch or SiloCast included) can arrive while Live TV is already
     // showing, so watch requestId and consume the pending request inside a LaunchedEffect (never
     // inside remember during composition, which can discard the request if composition aborts).
@@ -551,6 +553,7 @@ private fun LiveTvHome(
             teamPageTeamId = null
         }
         returnedToGuide = false
+        returnedToRail = false
         screen = next
     }
 
@@ -589,6 +592,12 @@ private fun LiveTvHome(
         screen = LiveTvScreen.Guide
         returnedToGuide = true
         lastChannelId?.let(viewModel::focusChannelById)
+    }
+
+    /** Back in the group editor: the guide, with focus on the rail action that opened it. */
+    fun closeEditGroups() {
+        showGuide()
+        returnedToRail = true
     }
 
     /** Back in the live player: the sports hub or game detail it was opened from, else the guide. */
@@ -1098,6 +1107,8 @@ private fun LiveTvHome(
                 reminderKeys = reminderKeys,
                 scheduledRecordingKeys = scheduledRecordingKeys,
                 suppressPreview = showProScreen || !hostStarted,
+                onEditGroups = { leave(LiveTvScreen.EditGroups) },
+                restoreRailOnEntry = returnedToRail,
             )
 
             LiveTvScreen.Player -> LiveTvPlayerHost(
@@ -1270,13 +1281,11 @@ private fun LiveTvHome(
                 )
             }
 
-            LiveTvScreen.EditGroups -> {
-                LiveTvBackHandler(enabled = true, reattachKey = null, onBack = ::showGuide)
-                EditGroupsTvScreen(
-                    onBack = ::showGuide,
-                    modifier = Modifier.padding(top = contentTopInset),
-                )
-            }
+            LiveTvScreen.EditGroups -> EditGroupsTvScreen(
+                groups = guide.groups,
+                onBack = ::closeEditGroups,
+                modifier = Modifier.padding(top = contentTopInset),
+            )
         }
         }
     }

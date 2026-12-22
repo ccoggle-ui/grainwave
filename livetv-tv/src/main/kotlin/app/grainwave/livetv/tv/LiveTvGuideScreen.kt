@@ -121,6 +121,9 @@ internal fun GuideUiState.findChannel(channelId: String): LiveChannelEntity? =
  * a tune becomes [onPlay], a reminder becomes [onRequestReminder], and a long press opens the
  * channel actions menu, whose Move row opens the channel-order editor for the channel's group.
  *
+ * [restoreRailOnEntry] opens the rail on its Edit groups action instead of taking focus to the grid, for
+ * the way back from the group editor.
+ *
  * Preview: [onPreviewTune] / [onPreviewRelease] map the pane's policy to the shared controller.
  */
 @Composable
@@ -151,6 +154,8 @@ internal fun LiveTvGuideScreen(
     scheduledRecordingKeys: Set<String> = emptySet(),
     suppressPreview: Boolean = false,
     onRefresh: () -> Unit = { viewModel.refresh() },
+    onEditGroups: (() -> Unit)? = null,
+    restoreRailOnEntry: Boolean = false,
 ) {
     DisposableEffect(Unit) {
         LivePerf.mark("guide_open")
@@ -179,7 +184,7 @@ internal fun LiveTvGuideScreen(
             runCatching { sportsSource.refreshFollowsIfDue() }
         }
     }
-    var railExpanded by remember { mutableStateOf(false) }
+    var railExpanded by remember { mutableStateOf(restoreRailOnEntry) }
     var actionsTarget by remember { mutableStateOf<ChannelActionsTarget?>(null) }
     var addToListChannel by remember { mutableStateOf<LiveChannelEntity?>(null) }
     var showProFallback by remember { mutableStateOf(false) }
@@ -252,6 +257,13 @@ internal fun LiveTvGuideScreen(
     val currentFocusActive by rememberUpdatedState(focusActive)
     LaunchedEffect(guideHasFocus, restoreFocusOnEntry, userNavigated) {
         if (!restoreFocusOnEntry || guideHasFocus || userNavigated) return@LaunchedEffect
+        if (restoreRailOnEntry) {
+            requestFocusWhenAttached(
+                traceLabel = "guideRail",
+                stopWhen = { guideHasFocus || userNavigated },
+            ) { railFocus }
+            return@LaunchedEffect
+        }
         requestFocusWhenAttached(
             stopWhen = { guideHasFocus || userNavigated || !currentFocusActive },
         ) { guideEntryFocus }
@@ -297,7 +309,8 @@ internal fun LiveTvGuideScreen(
                         // After a D-pad press, focus re-entering the guide (the rail's handle is replaced and
                         // focus is dropped, then the rail's rows take it) must stay where the user put it.
                         if (!guideHasFocus && !userNavigated && currentGuide.channels.isNotEmpty()) {
-                            val granted = guideEntryFocus.tryRequestFocus()
+                            val entryFocus = if (restoreRailOnEntry) railFocus else guideEntryFocus
+                            val granted = entryFocus.tryRequestFocus()
                             liveRailTrace { "guide onEnter entryRequest granted=$granted" }
                         }
                     }
@@ -376,11 +389,14 @@ internal fun LiveTvGuideScreen(
                     groups = guide.groups,
                     selectedGroupId = guide.selectedGroupId,
                     expanded = railExpanded,
-                    onExpandedChange = { railExpanded = it },
+                    // While the rail is being restored, the shell taking focus for a moment must not close it.
+                    onExpandedChange = { if (it || userNavigated || !restoreRailOnEntry) railExpanded = it },
                     onSelectGroup = { groupId -> viewModel.onAction(GuideAction.SelectGroup(groupId)) },
                     railFocusRequester = railFocus,
                     guideFocusRequester = guideFocus,
                     backgroundColor = guideLook.theme.background,
+                    onEditGroups = onEditGroups,
+                    enterOnEditGroups = restoreRailOnEntry,
                 )
                 Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     val emptyRetryFocus = remember { FocusRequester() }
