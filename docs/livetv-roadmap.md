@@ -73,6 +73,15 @@ These screens need a Silo gateway and have not been captured or checked:
 - No foldable device (needed for pull request evidence, folded and open).
 - The Basement TV was never tested.
 
+## Sports and group overrides (`feat/livetv-sports-groups`)
+
+- TV and phone have a redesigned Sports tab covering games, team browser, team pages, calendar, and game pages with linked channels.
+- Team follows are stored on the gateway for the account through `/me/follows`.
+- Channel group reorder and rename overrides live on the device only (`livetv_group_overrides`) and are excluded from transfer and backup.
+- Sports scores are hidden by default (`hideSportsScores = true`) until the viewer reveals them.
+- Team artwork loads directly from `a.espncdn.com` on the device.
+- Checked against the live gateway on a Google TV device and a phone. A physical tablet has not been checked (emulator only).
+
 ## Before opening a pull request
 
 Follow `AGENTS.md`:
