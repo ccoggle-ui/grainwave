@@ -1250,6 +1250,8 @@ private fun LiveTvHome(
                         },
                     followedLiveMultiViewLoading = loadingSportsMultiView,
                     externalNotice = sportsHubNotice?.let { stringResource(it) },
+                    // The section tabs above already keep clear of the screen's edge.
+                    topMargin = 8.dp,
                 )
             }
 

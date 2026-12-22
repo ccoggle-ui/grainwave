@@ -22,6 +22,43 @@ class GameDayTextTest {
     }
 
     @Test
+    fun `the last minute counts in tenths`() {
+        assertEquals(GameDayLiveDetail(clock = "0.1", period = "2nd"), gameDayLiveDetail("0.1 - 2nd"))
+        assertEquals(GameDayLiveDetail(clock = "45.3", period = "4th"), gameDayLiveDetail("45.3 - 4th"))
+        assertEquals("2nd \u00B7 0.1", gameDayLiveDetail("0.1 - 2nd")?.line)
+        assertEquals(GameDayLiveDetail(clock = null, period = "15.2 ov"), gameDayLiveDetail("15.2 ov"))
+    }
+
+    @Test
+    fun `a final after extra time shortens`() {
+        assertEquals("F/OT", gameDayFinalLabel("Final/OT"))
+        assertEquals("F/2OT", gameDayFinalLabel("Final/2OT"))
+        assertEquals("F/SO", gameDayFinalLabel("Final - SO"))
+        assertEquals("Final", gameDayFinalLabel("Final - After Penalties"))
+        assertEquals("Final", gameDayFinalLabel("Final"))
+        assertEquals("FT", gameDayFinalLabel("FT"))
+    }
+
+    @Test
+    fun `a long name breaks into two even lines`() {
+        assertEquals("New England\nPatriots", gameDayNameLines("New England Patriots"))
+        assertEquals("Portland\nTrail Blazers", gameDayNameLines("Portland Trail Blazers"))
+        assertEquals("NFL | NE/KC\n(Spanish)", gameDayNameLines("NFL | NE/KC (Spanish)"))
+        assertEquals("Timberwolves", gameDayNameLines("Timberwolves"))
+    }
+
+    @Test
+    fun `feeds of one game stay apart when their names are shortened`() {
+        val spanish = gameDayChannelName("NFL | New England Patriots at Kansas City Chiefs (Spanish)")
+        val uhd = gameDayChannelName("NFL | New England Patriots at Kansas City Chiefs (4K)")
+
+        assertTrue(spanish.endsWith("(Spanish)"))
+        assertTrue(uhd.endsWith("(4K)"))
+        assertTrue(spanish.length <= 36)
+        assertEquals("NFL | NE/KC (Spanish)", gameDayChannelName("NFL | NE/KC (Spanish)"))
+    }
+
+    @Test
     fun `a live status that adds nothing is dropped`() {
         assertNull(gameDayLiveDetail(null))
         assertNull(gameDayLiveDetail(" "))

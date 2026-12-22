@@ -10,6 +10,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -30,7 +31,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -40,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -48,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -59,15 +63,22 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -76,6 +87,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -124,7 +137,9 @@ internal object GameDayColors {
 
     val Focus = Color.White
     val Ink = Ground
-    val InkMuted = Ink.copy(alpha = 0.70f)
+
+    /** 8.8:1 on the white of a focused tile. */
+    val InkMuted = Color(0xFF454B55)
     val Text = Color.White
     val TextMuted = Color.White.copy(alpha = 0.70f)
 }
@@ -146,7 +161,7 @@ internal object GameDayDimens {
     val SlantCut: Dp = 20.dp
 
     /** Space between tiles; wide enough for the focus ring. */
-    val Gap: Dp = 9.dp
+    val Gap: Dp = 10.dp
     val HeaderHeight: Dp = 32.dp
     val FeaturedHeight: Dp = 92.dp
     val TeamTileHeight: Dp = 78.dp
@@ -154,8 +169,8 @@ internal object GameDayDimens {
     val StripHeight: Dp = 45.dp
     val CardHeight: Dp = 62.dp
     val RowHeight: Dp = 34.dp
-    val FocusRingWidth: Dp = 3.dp
-    val FocusRingGap: Dp = 3.dp
+    val FocusRingWidth: Dp = 2.5.dp
+    val FocusRingGap: Dp = 2.dp
 }
 
 /** Type of the board. Callers uppercase names and labels with `liveTvDisplayUppercase`. */
@@ -343,7 +358,7 @@ internal fun GameDayBoard(
 @Composable
 private fun rememberLivePulse(): State<Float> =
     rememberInfiniteTransition(label = "gameDayPulse").animateFloat(
-        initialValue = 0.3f,
+        initialValue = 0.65f,
         targetValue = 1f,
         animationSpec =
             infiniteRepeatable(
@@ -353,20 +368,34 @@ private fun rememberLivePulse(): State<Float> =
         label = "gameDayPulseAlpha",
     )
 
-/** The pulsing dot of a live game. */
+/** The dot of a live game, which holds still without [pulsing]. */
 @Composable
 internal fun GameDayLiveDot(
     modifier: Modifier = Modifier,
     size: Dp = 7.dp,
     color: Color = GameDayColors.LiveDot,
+    pulsing: Boolean = true,
 ) {
-    val pulse = LocalGameDayPulse.current
+    val pulse = if (pulsing) LocalGameDayPulse.current else SteadyPulse
     Box(
         modifier =
             modifier
                 .size(size)
                 .graphicsLayer { alpha = pulse.value }
                 .background(color, CircleShape),
+    )
+}
+
+/** The live dot of a tile: solid on the white of a [focused] one, where a faded red turns pink. */
+@Composable
+internal fun GameDayTileLiveDot(
+    focused: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    GameDayLiveDot(
+        color = if (focused) GameDayColors.Live else GameDayColors.LiveDot,
+        pulsing = !focused,
+        modifier = modifier,
     )
 }
 
@@ -378,7 +407,7 @@ internal fun GameDayLiveBadge(modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier.background(GameDayColors.Live).padding(horizontal = 8.dp),
     ) {
-        GameDayLiveDot(color = Color.White)
+        GameDayLiveDot(color = Color.White, pulsing = false)
         Text(
             text = stringResource(R.string.livetv_game_status_live),
             style = GameDayType.Badge,
@@ -536,13 +565,14 @@ private fun Modifier.gameDayLongPress(
         }
 }
 
-/** A text tab, such as a league filter; the [selected] one is underlined. */
+/** A text tab, such as a league filter; the [selected] one is underlined. [spoken] is read out for a short [text]. */
 @Composable
 internal fun GameDayTab(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    spoken: String? = null,
 ) {
     GameDayTile(
         onClick = onClick,
@@ -551,6 +581,7 @@ internal fun GameDayTab(
             modifier.semantics {
                 this.role = Role.Tab
                 this.selected = selected
+                if (spoken != null) contentDescription = spoken
             },
     ) { focused ->
         val underline = if (selected && !focused) GameDayColors.Focus else Color.Transparent
@@ -649,8 +680,8 @@ internal fun GameDayMessage(
  * A team logo without a frame, for a slab or a tile.
  *
  * A slot drawn larger than 64 px loads [logoLarge] at the slot's own size and falls back to [logo].
- * Without a usable image it shows the team's initials in [tint], or a plain [tint] block in a slot
- * too small for text.
+ * [logoDark] goes first when given; pass it only on a dark fill. Until an image is there, and when
+ * none loads, it shows the team's initials in [tint].
  */
 @Composable
 internal fun GameDayLogo(
@@ -661,52 +692,172 @@ internal fun GameDayLogo(
     size: Dp,
     tint: Color,
     modifier: Modifier = Modifier,
+    logoDark: String? = null,
 ) {
     val slotPx = with(LocalDensity.current) { size.roundToPx() }
     val large = slotPx > LOGO_MAX_SIZE_PX
     val sources =
-        remember(logo, logoLarge, large) {
-            (if (large) listOf(logoLarge, logo) else listOf(logo, logoLarge))
+        remember(logo, logoLarge, logoDark, large) {
+            (if (large) listOf(logoDark, logoLarge, logo) else listOf(logoDark, logo, logoLarge))
                 .mapNotNull { (logoModel(it) as? TeamLogoModel.Remote)?.url }
                 .distinct()
         }
-    var failed by remember(sources) { mutableIntStateOf(0) }
-    val url = sources.getOrNull(failed)
+    val failed = remember { mutableStateListOf<String>() }
+    // The image on screen. It stays there while a focus change swaps the dark logo for the plain one.
+    var shownKey by remember(logo, logoLarge) { mutableStateOf<String?>(null) }
+    val url = sources.firstOrNull { it !in failed && it !in missingDarkLogos }
     Box(contentAlignment = Alignment.Center, modifier = modifier.size(size)) {
-        when {
-            url != null -> {
-                val context = LocalContext.current
-                val maxSizePx = if (large) slotPx.coerceAtMost(LOGO_LARGE_MAX_SIZE_PX) else LOGO_MAX_SIZE_PX
-                val request = remember(context, url, maxSizePx) { logoRequest(context, url, maxSizePx) }
-                AsyncImage(
-                    model = request,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    onError = { failed++ },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-            size < LOGO_TEXT_MIN_SIZE -> Box(Modifier.fillMaxSize().padding(2.dp).background(tint))
-
-            else ->
-                Text(
-                    text = remember(abbr, name) { teamLogoInitials(abbr, name) },
-                    style = if (size >= 40.dp) GameDayType.Body else GameDayType.Kind.copy(letterSpacing = 0.em),
-                    color = tint,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+        if (url == null || shownKey == null) {
+            Text(
+                text = remember(abbr, name) { teamLogoInitials(abbr, name) },
+                style = if (size >= 40.dp) GameDayType.Body else GameDayType.Kind.copy(letterSpacing = 0.em),
+                color = tint,
+                maxLines = 1,
+                modifier = Modifier.gameDayShrinkToFit(),
+            )
+        }
+        if (url != null) {
+            val context = LocalContext.current
+            val maxSizePx = if (large) slotPx.coerceAtMost(LOGO_LARGE_MAX_SIZE_PX) else LOGO_MAX_SIZE_PX
+            val request = remember(context, url, maxSizePx) { logoRequest(context, url, maxSizePx, placeholderKey = shownKey) }
+            AsyncImage(
+                model = request,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                onSuccess = { shownKey = logoCacheKey(url, maxSizePx) },
+                onError = {
+                    failed += url
+                    if (url == logoDark?.trim()) missingDarkLogos += url
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }
 
+/** Dark logos that did not load, so a team without one is not asked for again on every focus change. Main thread only. */
+private val missingDarkLogos = HashSet<String>()
+
 private const val LOGO_LARGE_MAX_SIZE_PX: Int = 256
-private val LOGO_TEXT_MIN_SIZE: Dp = 26.dp
+
+/**
+ * Draws an element that is wider than its slot smaller, down to [minScale], instead of cutting it.
+ * It keeps its height, so rows stay even.
+ */
+internal fun Modifier.gameDayShrinkToFit(minScale: Float = 0.55f): Modifier =
+    layout { measurable, constraints ->
+        val slot = constraints.maxWidth
+        val limit = if (constraints.hasBoundedWidth) (slot / minScale).toInt() else slot
+        val placeable = measurable.measure(constraints.copy(maxWidth = limit))
+        val origin = TransformOrigin(if (layoutDirection == LayoutDirection.Rtl) 1f else 0f, 0.5f)
+        layout(placeable.width.coerceAtMost(slot), placeable.height) {
+            if (placeable.width <= slot) {
+                placeable.placeRelative(0, 0)
+            } else {
+                val scale = slot.toFloat() / placeable.width
+                placeable.placeRelativeWithLayer(0, 0) {
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = origin
+                }
+            }
+        }
+    }
+
+/** [text] that shrinks to its slot. Its own line breaks count as lines, and screen readers get [spoken]. */
+@Composable
+internal fun GameDayFitText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    spoken: String = text,
+    maxLines: Int = 1,
+    minScale: Float = 0.55f,
+    textAlign: TextAlign = TextAlign.Start,
+) {
+    Text(
+        text = text,
+        style = style,
+        color = color,
+        textAlign = textAlign,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        modifier =
+            modifier
+                .then(
+                    if (spoken == text) Modifier else Modifier.clearAndSetSemantics { this.text = AnnotatedString(spoken) },
+                ).gameDayShrinkToFit(minScale),
+    )
+}
+
+/**
+ * Its children on one line in falling priority: the first always shows, and the first of the others
+ * that does not fit is left out with all after it. With [pushEnd] the others sit at the end.
+ */
+@Composable
+internal fun GameDayPriorityRow(
+    spacing: Dp,
+    modifier: Modifier = Modifier,
+    pushEnd: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val gap = spacing.roundToPx()
+        val free = constraints.copy(minWidth = 0, minHeight = 0)
+        val shown = ArrayList<Placeable>(measurables.size)
+        var used = 0
+        for (measurable in measurables) {
+            val placeable = measurable.measure(free)
+            val end = if (shown.isEmpty()) placeable.width else used + gap + placeable.width
+            if (shown.isNotEmpty() && end > constraints.maxWidth) break
+            shown += placeable
+            used = end
+        }
+        val width = constraints.constrainWidth(if (pushEnd) constraints.maxWidth else used)
+        val height = constraints.constrainHeight(shown.maxOfOrNull { it.height } ?: 0)
+        layout(width, height) {
+            var x = 0
+            shown.forEachIndexed { index, placeable ->
+                if (index == 1 && pushEnd) x += width - used
+                placeable.placeRelative(x, (height - placeable.height) / 2)
+                x += placeable.width + gap
+            }
+        }
+    }
+}
+
+/** Fades the ends of a row that scrolls with [scroll] into the ground while more of it follows there. */
+internal fun Modifier.gameDayEdgeFade(
+    scroll: ScrollState,
+    length: Dp = 28.dp,
+): Modifier =
+    drawWithContent {
+        drawContent()
+        val fade = length.toPx().coerceAtMost(size.width / 2)
+        val clear = GameDayColors.Ground.copy(alpha = 0f)
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val moreLeft = if (rtl) scroll.canScrollForward else scroll.canScrollBackward
+        val moreRight = if (rtl) scroll.canScrollBackward else scroll.canScrollForward
+        if (moreLeft) {
+            drawRect(
+                Brush.horizontalGradient(listOf(GameDayColors.Ground, clear), startX = 0f, endX = fade),
+                size = Size(fade, size.height),
+            )
+        }
+        if (moreRight) {
+            drawRect(
+                Brush.horizontalGradient(listOf(clear, GameDayColors.Ground), startX = size.width - fade, endX = size.width),
+                topLeft = Offset(size.width - fade, 0f),
+                size = Size(fade, size.height),
+            )
+        }
+    }
 
 /**
  * A team name in [large] when it is at most [largeMaxChars] long, else in [small] over two lines, so
- * "Jazz" reads across the room and "Oklahoma City Thunder" still fits.
+ * "Jazz" reads across the room and "Oklahoma City Thunder" still fits. With [fit] it is never cut: it
+ * shrinks to its slot, and a long one breaks into two even lines.
  */
 @Composable
 internal fun GameDayTeamName(
@@ -717,8 +868,21 @@ internal fun GameDayTeamName(
     color: Color,
     modifier: Modifier = Modifier,
     textAlign: TextAlign = TextAlign.Start,
+    fit: Boolean = false,
 ) {
     val fits = name.length <= largeMaxChars
+    if (fit) {
+        GameDayFitText(
+            text = (if (fits) name else gameDayNameLines(name)).liveTvDisplayUppercase(),
+            spoken = name.liveTvDisplayUppercase(),
+            style = if (fits) large else small,
+            color = color,
+            textAlign = textAlign,
+            maxLines = if (fits) 1 else 2,
+            modifier = modifier,
+        )
+        return
+    }
     Text(
         text = name.liveTvDisplayUppercase(),
         style = if (fits) large else small,

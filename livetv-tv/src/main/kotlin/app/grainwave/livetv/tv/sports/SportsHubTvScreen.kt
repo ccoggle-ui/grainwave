@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
@@ -110,7 +111,10 @@ internal fun sportsHubTeamTag(tileKey: String): String = "sports_hub_$tileKey"
 internal fun sportsHubLeagueTag(leagueId: String?): String = "sports_hub_league_${leagueId ?: "all"}"
 
 private val RAIL_WIDTH = 204.dp
-private const val TODAY_COLUMNS = 5
+private const val TODAY_COLUMNS = 4
+
+/** Keeps a focused element and its ring inside the TV-safe area at the bottom of the screen. */
+private val BOTTOM_CLEARANCE = LiveTvDimens.SafeAreaVertical + 8.dp
 private const val NOTICE_TIMEOUT_MS: Long = 4_000L
 
 /** How long to wait before asking again for the channels of a featured game that should have some. */
@@ -148,7 +152,8 @@ internal data class SportsHubActions(
  *
  * [memory] outlives the screen, so coming back lands on the element the viewer left. The screen is
  * visible while composed: its live-score poll starts on entry and stops on exit. [LivePerf]
- * `sports_ready` is written once per visit, when the first games are placed.
+ * `sports_ready` is written once per visit, when the first games are placed. [topMargin] is the space
+ * above the header, which a host with its own bar above the hub makes smaller.
  */
 @Composable
 internal fun SportsHubTvScreen(
@@ -168,6 +173,7 @@ internal fun SportsHubTvScreen(
     onWatchFollowedLiveMultiView: (() -> Unit)? = null,
     followedLiveMultiViewLoading: Boolean = false,
     externalNotice: String? = null,
+    topMargin: Dp = LiveTvDimens.SafeAreaVertical,
 ) {
     val state by viewModel.state.collectAsState()
     var notice by remember { mutableStateOf<Int?>(null) }
@@ -281,6 +287,7 @@ internal fun SportsHubTvScreen(
         teamChannels = teamChannels,
         remindedGameIds = remindedGameIds,
         multiViewLoading = followedLiveMultiViewLoading,
+        topMargin = topMargin,
     )
 
     picker?.let { current ->
@@ -347,6 +354,7 @@ internal fun SportsHubTvContent(
     teamChannels: Boolean = false,
     remindedGameIds: Set<String> = emptySet(),
     multiViewLoading: Boolean = false,
+    topMargin: Dp = LiveTvDimens.SafeAreaVertical,
 ) {
     val sections = state.sections
     val revealed = memory.revealedGames
@@ -377,7 +385,12 @@ internal fun SportsHubTvContent(
                     false
                 },
     ) {
-        Column(modifier = Modifier.fillMaxSize().padding(horizontal = LiveTvDimens.SafeArea)) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(start = LiveTvDimens.SafeArea, top = topMargin, end = LiveTvDimens.SafeArea),
+        ) {
             SportsHubHeader(state, layout, actions, focus, multiViewLoading)
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.weight(1f)) {
                 if (layout.rail.isNotEmpty()) {
@@ -492,7 +505,7 @@ private suspend fun LazyListState.showItem(index: Int) {
     if (layoutInfo.visibleItemsInfo.none { it.index == index }) scrollToItem(index)
 }
 
-private val LIST_PADDING = PaddingValues(top = 9.dp, bottom = LiveTvDimens.SafeAreaVertical)
+private val LIST_PADDING = PaddingValues(top = GameDayDimens.Gap, bottom = BOTTOM_CLEARANCE)
 
 /** The left column: a tile per followed team, then their next games. */
 @Composable
@@ -506,7 +519,7 @@ private fun HubRail(
     listState: LazyListState,
 ) {
     val sections = state.sections
-    val scrollSpec = rememberGameDayScrollSpec(lead = 36.dp, trail = LiveTvDimens.SafeAreaVertical)
+    val scrollSpec = rememberGameDayScrollSpec(lead = 36.dp, trail = BOTTOM_CLEARANCE)
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyColumn(
             state = listState,
@@ -603,7 +616,7 @@ private fun HubMain(
         rememberGameDayScrollSpec(
             // Keeps the whole scoreboard in view while a watch button has focus.
             lead = GameDayDimens.FeaturedHeight + GameDayDimens.Gap * 2,
-            trail = LiveTvDimens.SafeAreaVertical,
+            trail = BOTTOM_CLEARANCE,
         )
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyVerticalGrid(
@@ -619,6 +632,7 @@ private fun HubMain(
                     SportsHubFeatured(
                         game = game,
                         slots = slots,
+                        followedTeams = sections.yourTeams,
                         layout = layout,
                         hideScores = state.hideScores && game.id !in revealed,
                         reminded = reminded,

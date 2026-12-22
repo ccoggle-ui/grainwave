@@ -8,6 +8,7 @@ import app.grainwave.livetv.api.SportsContract
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.sports.SportsLabels
 import app.grainwave.livetv.sports.SportsSpoiler
+import app.grainwave.livetv.sports.sportsLeagueCode
 import app.grainwave.livetv.tv.R
 import java.time.Instant
 import java.time.LocalDate
@@ -40,12 +41,15 @@ internal data class GameDayLiveDetail(
 
 // A time followed by AM or PM is a start time, not a game clock.
 private val GAME_CLOCK = Regex("""\b\d{1,2}:\d{2}(?:\.\d)?\b(?!\s*[AaPp][Mm])""")
+
+// The last minute counts in tenths ("0.1 - 2nd"). The dash keeps other decimals, such as cricket overs, out.
+private val LAST_MINUTE_CLOCK = Regex("""^[0-5]?\d\.\d(?=\s*[-\u2013])""")
 private val DETAIL_SEPARATORS = charArrayOf(' ', '-', '\u2013', '\u00B7', ',', '|', '/')
 
 /** Splits ESPN's status text ("4:12 - 4th", "Halftime"), or null when it says no more than "live". */
 internal fun gameDayLiveDetail(detail: String?): GameDayLiveDetail? {
     val text = detail?.trim()?.takeIf { it.isNotEmpty() && !it.equals("live", ignoreCase = true) } ?: return null
-    val match = GAME_CLOCK.find(text) ?: return GameDayLiveDetail(clock = null, period = text)
+    val match = GAME_CLOCK.find(text) ?: LAST_MINUTE_CLOCK.find(text) ?: return GameDayLiveDetail(clock = null, period = text)
     val period = text.removeRange(match.range).trim(*DETAIL_SEPARATORS)
     return GameDayLiveDetail(clock = match.value, period = period.takeIf { it.isNotEmpty() })
 }
@@ -75,6 +79,36 @@ internal fun gameDayStartLabel(
             else -> "MMM d h:mm a"
         }
     return DateTimeFormatter.ofPattern(pattern, locale).format(start)
+}
+
+private val FINAL_WITH_SUFFIX = Regex("""^(final)\s*[/\-\u2013(]\s*(.+?)\)?$""", RegexOption.IGNORE_CASE)
+private const val FINAL_SUFFIX_MAX = 4
+
+/** "F/OT" for "Final/OT", or just "Final" when the suffix is too long. Other labels stay as they are. */
+internal fun gameDayFinalLabel(label: String): String {
+    val (final, suffix) = FINAL_WITH_SUFFIX.find(label.trim())?.destructured ?: return label
+    return if (suffix.length <= FINAL_SUFFIX_MAX) "F/$suffix" else final
+}
+
+/** [name] over two lines, broken at the space that keeps them most even. A single word stays whole. */
+internal fun gameDayNameLines(name: String): String {
+    val text = name.trim()
+    val split =
+        text.indices
+            .filter { text[it] == ' ' }
+            .minByOrNull { maxOf(it, text.length - it - 1) } ?: return text
+    return text.substring(0, split).trimEnd() + "\n" + text.substring(split + 1).trimStart()
+}
+
+private const val CHANNEL_NAME_MAX = 36
+private const val CHANNEL_NAME_HEAD = 14
+
+/** A channel name short enough for a button. It loses its middle, since feeds of one game differ at the end. */
+internal fun gameDayChannelName(name: String): String {
+    val text = name.trim()
+    if (text.length <= CHANNEL_NAME_MAX) return text
+    val tail = CHANNEL_NAME_MAX - CHANNEL_NAME_HEAD - 1
+    return text.take(CHANNEL_NAME_HEAD).trimEnd() + "\u2026" + text.takeLast(tail).trimStart()
 }
 
 /** True when [score] is behind [other]; false unless both are plain numbers. */

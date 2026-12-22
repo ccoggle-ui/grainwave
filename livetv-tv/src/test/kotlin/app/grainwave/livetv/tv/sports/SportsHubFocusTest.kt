@@ -127,6 +127,18 @@ class SportsHubFocusTest {
         assertNull(sportsHubTileSides(other))
     }
 
+    @Test
+    fun `only the followed side of a game counts as followed`() {
+        val tiles = listOf(tile(FollowedTeam("nba", "26"), SportsTeamDto(id = "26", league = "nba", name = "Utah Jazz")))
+        val jazz = ScheduleTeamDto(espnId = "26", name = "Utah Jazz", abbr = "UTA")
+        val nuggets = ScheduleTeamDto(espnId = "7", name = "Denver Nuggets", abbr = "DEN")
+
+        assertTrue(isFollowedSide(jazz, "nba", tiles))
+        assertFalse(isFollowedSide(nuggets, "nba", tiles))
+        // ESPN ids repeat across leagues.
+        assertFalse(isFollowedSide(jazz, "nfl", tiles))
+    }
+
     private val playback = SportsPlaybackHelper()
     private val live = sectionsOf(game("1", SportsContract.STATE_IN))
     private val upcoming = sectionsOf(game("1", SportsContract.STATE_PRE))

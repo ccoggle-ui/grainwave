@@ -89,12 +89,14 @@ internal fun logoModel(url: String?): TeamLogoModel {
 
 /**
  * A bounded Coil request for a team logo: decoded at [maxSizePx], kept in memory only and keyed by
- * URL and size, with no crossfade, so a long schedule scrolls smoothly on a low-memory TV.
+ * URL and size, with no crossfade, so a long schedule scrolls smoothly on a low-memory TV. While it
+ * loads, the cached image under [placeholderKey] shows.
  */
 internal fun logoRequest(
     context: Context,
     url: String,
     maxSizePx: Int = LOGO_MAX_SIZE_PX,
+    placeholderKey: String? = null,
 ): ImageRequest =
     ImageRequest
         .Builder(context)
@@ -102,9 +104,15 @@ internal fun logoRequest(
         .size(maxSizePx, maxSizePx)
         .allowHardware(true)
         .crossfade(false)
-        .memoryCacheKey(if (maxSizePx == LOGO_MAX_SIZE_PX) url else "$url#$maxSizePx")
+        .memoryCacheKey(logoCacheKey(url, maxSizePx))
+        .placeholderMemoryCacheKey(placeholderKey)
         .diskCachePolicy(CachePolicy.DISABLED)
         .build()
+
+internal fun logoCacheKey(
+    url: String,
+    maxSizePx: Int,
+): String = if (maxSizePx == LOGO_MAX_SIZE_PX) url else "$url#$maxSizePx"
 
 /** The decode bound of a logo, and the slot size above which a screen asks for the large one. */
 internal const val LOGO_MAX_SIZE_PX: Int = 64
