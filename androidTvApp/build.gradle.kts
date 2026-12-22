@@ -226,10 +226,12 @@ android {
         create("play") {
             dimension = "store"
             buildConfigField("boolean", "PRO_BILLING", "true")
+            buildConfigField("boolean", "ACCOUNT_CREATION_ENABLED", "false")
         }
         create("foss") {
             dimension = "store"
             buildConfigField("boolean", "PRO_BILLING", "false")
+            buildConfigField("boolean", "ACCOUNT_CREATION_ENABLED", "true")
         }
     }
     // Lists the shipped languages in the system per-app language screen

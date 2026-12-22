@@ -273,4 +273,5 @@ val SiloCastControllerState.showsMiniBar: Boolean
     get() = launch != null || isReconnecting || (hasActiveSession && !isAutoResuming)
 
 /** The name a TV goes by before it reports its own; a product name, not translated. */
-internal const val SILO_TV_NAME = "Silo TV"
+// GRAINWAVE-SEAM: Rename default TV display name to Grainwave TV
+internal const val SILO_TV_NAME = "Grainwave TV"

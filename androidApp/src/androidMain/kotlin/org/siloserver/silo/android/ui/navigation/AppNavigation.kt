@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.siloserver.silo.android.BuildConfig
 import org.siloserver.silo.android.auth.ActiveProfileReset
 import org.siloserver.silo.android.profiles.ProfileLaunchAction
 import org.siloserver.silo.android.profiles.profileLaunchAction
@@ -873,8 +874,10 @@ fun AppNavigation(
         composable(Route.ServerSetup.route) {
             ServerSetupScreen(
                 onNavigateToSetup = {
-                    navController.navigate(Route.Setup.route) {
-                        popUpTo(Route.ServerSetup.route) { inclusive = true }
+                    if (BuildConfig.ACCOUNT_CREATION_ENABLED) {
+                        navController.navigate(Route.Setup.route) {
+                            popUpTo(Route.ServerSetup.route) { inclusive = true }
+                        }
                     }
                 },
                 onNavigateToLogin = { _ ->
@@ -896,8 +899,10 @@ fun AppNavigation(
             ServerSetupScreen(
                 prefillUrl = backStackEntry.arguments?.getString("url"),
                 onNavigateToSetup = {
-                    navController.navigate(Route.Setup.route) {
-                        popUpTo(Route.ServerSetupPrefilled.ROUTE) { inclusive = true }
+                    if (BuildConfig.ACCOUNT_CREATION_ENABLED) {
+                        navController.navigate(Route.Setup.route) {
+                            popUpTo(Route.ServerSetupPrefilled.ROUTE) { inclusive = true }
+                        }
                     }
                 },
                 onNavigateToLogin = { _ ->
@@ -914,8 +919,11 @@ fun AppNavigation(
         }
         composable(Route.Login.route) {
             LoginScreen(
+                accountCreationEnabled = BuildConfig.ACCOUNT_CREATION_ENABLED,
                 onNavigateToSignup = {
-                    navController.navigate(Route.Signup.route)
+                    if (BuildConfig.ACCOUNT_CREATION_ENABLED) {
+                        navController.navigate(Route.Signup.route)
+                    }
                 },
                 onNavigateToProfiles = {
                     // A fresh Who's watching for the account just signed in to:
@@ -942,6 +950,25 @@ fun AppNavigation(
             )
         }
         composable(Route.Setup.route) {
+            // GRAINWAVE-SEAM: play build hides in-app account creation
+            if (!BuildConfig.ACCOUNT_CREATION_ENABLED) {
+                LaunchedEffect(Unit) {
+                    if (navController.previousBackStackEntry != null) {
+                        navController.popBackStack()
+                    } else {
+                        val target = if (serverRegistry.activeEntry.value == null) {
+                            Route.ServerSetup.route
+                        } else {
+                            Route.Login.route
+                        }
+                        navController.navigate(target) {
+                            popUpTo(Route.Setup.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+                return@composable
+            }
             SetupScreen(
                 onNavigateToProfiles = {
                     navController.navigate(Route.ProfileSelection.route) {
@@ -951,6 +978,24 @@ fun AppNavigation(
             )
         }
         composable(Route.Signup.route) {
+            if (!BuildConfig.ACCOUNT_CREATION_ENABLED) {
+                LaunchedEffect(Unit) {
+                    if (navController.previousBackStackEntry != null) {
+                        navController.popBackStack()
+                    } else {
+                        val target = if (serverRegistry.activeEntry.value == null) {
+                            Route.ServerSetup.route
+                        } else {
+                            Route.Login.route
+                        }
+                        navController.navigate(target) {
+                            popUpTo(Route.Signup.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+                return@composable
+            }
             SignupScreen(
                 onNavigateToLogin = {
                     navController.popBackStack()
@@ -968,10 +1013,30 @@ fun AppNavigation(
                 navArgument("server") { type = NavType.StringType },
                 navArgument("token") { type = NavType.StringType },
             ),
-            deepLinks = listOf(
-                navDeepLink { uriPattern = "silo://invite?server={server}&token={token}" },
-            ),
+            deepLinks = if (BuildConfig.ACCOUNT_CREATION_ENABLED) {
+                listOf(navDeepLink { uriPattern = "silo://invite?server={server}&token={token}" })
+            } else {
+                emptyList()
+            },
         ) { backStackEntry ->
+            if (!BuildConfig.ACCOUNT_CREATION_ENABLED) {
+                LaunchedEffect(Unit) {
+                    if (navController.previousBackStackEntry != null) {
+                        navController.popBackStack()
+                    } else {
+                        val target = if (serverRegistry.activeEntry.value == null) {
+                            Route.ServerSetup.route
+                        } else {
+                            Route.Login.route
+                        }
+                        navController.navigate(target) {
+                            popUpTo(Route.InviteClaim.ROUTE) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+                return@composable
+            }
             val server = backStackEntry.arguments?.getString("server").orEmpty()
             val claimToken = backStackEntry.arguments?.getString("token").orEmpty()
             InviteClaimScreen(

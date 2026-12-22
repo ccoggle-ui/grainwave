@@ -30,6 +30,9 @@ data class TvSignupUiState(
  */
 class TvSignupViewModel(
     private val authRepository: AuthRepository,
+    // GRAINWAVE-SEAM: play build hides in-app account creation
+    /** Whether in-app account creation is offered in this build. */
+    private val accountCreationEnabled: Boolean = true,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TvSignupUiState())
@@ -48,6 +51,7 @@ class TvSignupViewModel(
         _uiState.update { it.copy(inviteCode = value, error = null) }
 
     fun onSignupClick() {
+        if (!accountCreationEnabled) return
         if (_uiState.value.isLoading) return
         val current = _uiState.value
 

@@ -55,6 +55,9 @@ data class InviteClaimUiState(
 class InviteClaimViewModel(
     private val authRepository: AuthRepository,
     private val cleartextConsentStore: CleartextConsentStore,
+    // GRAINWAVE-SEAM: play build hides in-app account creation
+    /** Whether in-app account creation (invitation acceptance) is offered in this build. */
+    private val accountCreationEnabled: Boolean = true,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(InviteClaimUiState())
@@ -72,6 +75,7 @@ class InviteClaimViewModel(
     private var claimJob: Job? = null
 
     fun load(serverUrl: String, token: String) {
+        if (!accountCreationEnabled) return
         // An invite is identified by server *and* token: the same token can
         // exist on another server, and matching on the token alone would keep
         // the previous server, submitting the password to the wrong one.
@@ -148,6 +152,7 @@ class InviteClaimViewModel(
     }
 
     fun onClaimClick() {
+        if (!accountCreationEnabled) return
         val current = _uiState.value
         if (current.isSubmitting || current.pendingCleartextOrigin != null || current.claimSuccess ||
             current.signInRequiredUsername != null || current.acceptanceUncertain ||
@@ -178,6 +183,7 @@ class InviteClaimViewModel(
     }
 
     fun onConfirmCleartext() {
+        if (!accountCreationEnabled) return
         val current = _uiState.value
         val origin = current.pendingCleartextOrigin ?: return
         if (current.isSubmitting) return

@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import org.siloserver.silo.android.BuildConfig
 import org.siloserver.silo.android.auth.openNativeSignIn
 import org.siloserver.silo.android.ui.components.marquee.MarqueeButton
 import org.siloserver.silo.android.ui.components.marquee.MarqueeButtonKind
@@ -110,6 +111,7 @@ fun LoginScreen(
     onNavigateToSignup: () -> Unit,
     onNavigateToProfiles: () -> Unit,
     onChangeServer: () -> Unit = {},
+    accountCreationEnabled: Boolean = BuildConfig.ACCOUNT_CREATION_ENABLED,
     viewModel: LoginViewModel = koinViewModel(),
     brandingLoader: ServerBrandingLoader = koinInject(),
     serverRegistry: ServerRegistry = koinInject(),
@@ -139,7 +141,9 @@ fun LoginScreen(
         viewModel.onBrowserLaunchHandled(context.openNativeSignIn(url))
     }
 
-    LaunchedEffect(signupEnabled) { viewModel.setSignupEnabled(signupEnabled) }
+    // GRAINWAVE-SEAM: play build hides in-app account creation
+    val effectiveSignupEnabled = signupEnabled && accountCreationEnabled
+    LaunchedEffect(effectiveSignupEnabled) { viewModel.setSignupEnabled(effectiveSignupEnabled) }
     LaunchedEffect(state.loginSuccess) {
         if (state.loginSuccess) {
             viewModel.onLoginSuccessConsumed()
@@ -390,7 +394,7 @@ fun LoginScreen(
 
             Footnote(state)
 
-            if (state.signupEnabled) {
+            if (state.signupEnabled && accountCreationEnabled) {
                 MarqueeButton(
                     text = stringResource(CommonR.string.signIn_createAccount),
                     onClick = onNavigateToSignup,

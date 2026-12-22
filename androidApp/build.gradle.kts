@@ -251,10 +251,15 @@ android {
         create("play") {
             dimension = "store"
             buildConfigField("boolean", "PRO_BILLING", "true")
+            buildConfigField("boolean", "ACCOUNT_CREATION_ENABLED", "false")
+            // Play hides in-app account creation, so it does not claim silo://invite; "device" repeats an existing host.
+            manifestPlaceholders["inviteLinkHost"] = "device"
         }
         create("foss") {
             dimension = "store"
             buildConfigField("boolean", "PRO_BILLING", "false")
+            buildConfigField("boolean", "ACCOUNT_CREATION_ENABLED", "true")
+            manifestPlaceholders["inviteLinkHost"] = "invite"
         }
     }
     // Lists the shipped languages in the system per-app language screen

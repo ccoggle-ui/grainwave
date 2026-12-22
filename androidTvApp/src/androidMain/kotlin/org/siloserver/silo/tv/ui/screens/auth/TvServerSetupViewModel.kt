@@ -103,6 +103,8 @@ class TvServerSetupViewModel(
     private val candidateUrls: (TvServerSetupUiState) -> List<String> = {
         buildServerSetupCandidateUrls(it.serverUrl, it.selectedScheme, it.port)
     },
+    /** Whether in-app account creation (first-admin setup and sign-up) is offered in this build. */
+    private val accountCreationEnabled: Boolean = true,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TvServerSetupUiState())
@@ -198,6 +200,7 @@ class TvServerSetupViewModel(
                 getSetupStatus = getSetupStatus,
                 getSignupStatus = getSignupStatus,
                 probeContract = probeContract,
+                accountCreationEnabled = accountCreationEnabled,
             )) {
                 is TvServerSetupProbeResult.Success -> {
                     handleSuccessfulConnection(result.serverUrl, result.destination, result.contract)
@@ -322,6 +325,7 @@ internal suspend fun probeTvServerSetupCandidates(
     getSetupStatus: suspend (String) -> ApiResult<SetupStatusResponse>,
     getSignupStatus: suspend (String) -> ApiResult<SignupStatusResponse>,
     probeContract: suspend (String) -> ApiV2ProbeResult? = { null },
+    accountCreationEnabled: Boolean = true,
 ): TvServerSetupProbeResult {
     for ((index, candidate) in candidates.withIndex()) {
         val isLastCandidate = index == candidates.lastIndex
@@ -350,6 +354,11 @@ internal suspend fun probeTvServerSetupCandidates(
         when (val result = getSetupStatus(candidate)) {
             is ApiResult.Success -> {
                 if (result.data.needsSetup) {
+                    if (!accountCreationEnabled) {
+                        return TvServerSetupProbeResult.Failure(
+                            message = UiText.Res(CommonR.string.grainwave_server_setup_unavailable),
+                        )
+                    }
                     return TvServerSetupProbeResult.Success(
                         serverUrl = candidate,
                         destination = TvServerSetupDestination.Setup,
@@ -380,9 +389,13 @@ internal suspend fun probeTvServerSetupCandidates(
             }
         }
 
-        val signupEnabled = when (val signupResult = getSignupStatus(candidate)) {
-            is ApiResult.Success -> signupResult.data.enabled
-            else -> false
+        val signupEnabled = if (accountCreationEnabled) {
+            when (val signupResult = getSignupStatus(candidate)) {
+                is ApiResult.Success -> signupResult.data.enabled
+                else -> false
+            }
+        } else {
+            false
         }
         return TvServerSetupProbeResult.Success(
             serverUrl = candidate,
@@ -397,3 +410,5 @@ internal suspend fun probeTvServerSetupCandidates(
 }
 
 private val NETWORK_ERROR_MESSAGE = UiText.Res(CommonR.string.setup_error_unreachable)
+
+// GRAINWAVE-SEAM: play build hides first-admin account creation.
