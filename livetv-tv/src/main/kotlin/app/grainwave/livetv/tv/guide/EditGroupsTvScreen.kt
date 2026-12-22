@@ -105,8 +105,6 @@ private class RepositoryGroupOverrideWriter(
 
     override suspend fun rename(groupId: Int, name: String?) = write { repository.rename(scope, groupId, name) }
 
-    override suspend fun reset(groupId: Int) = write { repository.reset(scope, groupId) }
-
     override suspend fun resetAll() = write { repository.resetAll(scope) }
 
     private suspend fun write(block: suspend () -> Unit): Boolean =
@@ -122,7 +120,7 @@ private class RepositoryGroupOverrideWriter(
  * Moves, renames and resets the active source's channel groups on this device, opened from the group rail.
  *
  * [groups] is the guide's group list, so a stored change comes back through it. OK picks a group up, Up and
- * Down move it, OK drops it. Right from a row reaches Rename and Reset. Focus goes back to the group's row
+ * Down move it, OK drops it. Right from a row reaches Rename and Reset name. Focus goes back to the group's row
  * after either one, and Back cancels a move before it leaves through [onBack].
  */
 @Composable
@@ -143,7 +141,9 @@ internal fun EditGroupsTvScreen(
     val overrides by remember(repository, scopeKey) {
         scopeKey?.let(repository::observeOverrides) ?: flowOf(emptyList())
     }.collectAsState(initial = emptyList())
-    val overriddenIds = remember(overrides) { overrides.mapTo(HashSet()) { it.groupId } }
+    val renamedIds = remember(overrides) {
+        overrides.filter { !it.displayName.isNullOrBlank() }.mapTo(HashSet()) { it.groupId }
+    }
 
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -179,7 +179,7 @@ internal fun EditGroupsTvScreen(
         }
     }
 
-    // A move, a cancel or a reset changes a row's index, not the focus: keep that row on screen.
+    // A move, a cancel or Reset all changes a row's index, not the focus: keep that row on screen.
     val shownIds = remember(model.groups) { model.groups.map { it.groupId } }
     LaunchedEffect(shownIds) {
         val index = shownIds.indexOf(lastRowId)
@@ -312,11 +312,11 @@ internal fun EditGroupsTvScreen(
                                 label = stringResource(R.string.livetv_edit_groups_reset),
                                 description = stringResource(R.string.livetv_edit_groups_reset_description, group.name),
                                 onClick = {
-                                    // Before the write: it disables this button and can move the row.
+                                    // Before the write: it disables this button.
                                     focusRow(group.groupId)
-                                    coroutineScope.launch { state.reset(group.groupId) }
+                                    coroutineScope.launch { state.resetName(group.groupId) }
                                 },
-                                enabled = group.groupId in overriddenIds,
+                                enabled = group.groupId in renamedIds,
                             )
                         }
                     }

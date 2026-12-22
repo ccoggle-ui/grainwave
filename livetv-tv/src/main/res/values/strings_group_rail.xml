@@ -6,11 +6,11 @@
     <string name="livetv_group_rail_all">All</string>
     <string name="livetv_group_rail_expand_description">Show channel groups</string>
     <string name="livetv_edit_groups_title">Edit groups</string>
-    <string name="livetv_edit_groups_hint">OK picks up or drops a group. Up and down move it. Press right to rename or reset it.</string>
+    <string name="livetv_edit_groups_hint">OK picks up or drops a group. Up and down move it. Press right to rename it or reset its name.</string>
     <string name="livetv_edit_groups_rename">Rename</string>
     <string name="livetv_edit_groups_rename_description">Rename %1$s</string>
-    <string name="livetv_edit_groups_reset">Reset</string>
-    <string name="livetv_edit_groups_reset_description">Reset %1$s</string>
+    <string name="livetv_edit_groups_reset">Reset name</string>
+    <string name="livetv_edit_groups_reset_description">Reset the name of %1$s</string>
     <string name="livetv_edit_groups_reset_all">Reset all</string>
     <string name="livetv_edit_groups_reset_all_title">Reset all groups?</string>
     <string name="livetv_edit_groups_reset_all_body">Every group goes back to its server name and position on this device.</string>

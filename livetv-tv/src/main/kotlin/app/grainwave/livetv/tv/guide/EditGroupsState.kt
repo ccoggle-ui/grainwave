@@ -32,8 +32,6 @@ internal interface GroupOverrideWriter {
 
     suspend fun rename(groupId: Int, name: String?): Boolean
 
-    suspend fun reset(groupId: Int): Boolean
-
     suspend fun resetAll(): Boolean
 }
 
@@ -139,8 +137,11 @@ internal class EditGroupsState(
         return write { writer.rename(groupId, name.ifEmpty { null }) }
     }
 
-    /** Removes the group's own name and position. */
-    suspend fun reset(groupId: Int): Boolean = write { writer.reset(groupId) }
+    /**
+     * Goes back to the server name. The position stays: a saved order pins every group, so clearing one
+     * group's position would send it to the end. [resetAll] brings back the server order.
+     */
+    suspend fun resetName(groupId: Int): Boolean = write { writer.rename(groupId, null) }
 
     /** Removes every stored name and position for the source. */
     suspend fun resetAll(): Boolean = write { writer.resetAll() }

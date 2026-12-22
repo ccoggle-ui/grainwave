@@ -151,13 +151,24 @@ class EditGroupsStateTest {
         }
 
     @Test
+    fun resetNameKeepsTheSavedPosition() =
+        runTest {
+            val state = state(1, 2)
+
+            assertTrue(state.resetName(2))
+
+            assertEquals(listOf("rename 2 null"), writer.calls)
+            assertEquals(listOf(1, 2), state.shownIds())
+        }
+
+    @Test
     fun nothingIsRenamedOrResetWhileAGroupIsPickedUp() =
         runTest {
             val state = state(1, 2)
             state.pickUp(1)
 
             assertFalse(state.rename(2, "News"))
-            assertFalse(state.reset(2))
+            assertFalse(state.resetName(2))
             assertFalse(state.resetAll())
 
             assertEquals(emptyList<String>(), writer.calls)
@@ -176,8 +187,6 @@ class EditGroupsStateTest {
         override suspend fun setOrder(orderedGroupIds: List<Int>) = record("order $orderedGroupIds")
 
         override suspend fun rename(groupId: Int, name: String?) = record("rename $groupId $name")
-
-        override suspend fun reset(groupId: Int) = record("reset $groupId")
 
         override suspend fun resetAll() = record("resetAll")
 
