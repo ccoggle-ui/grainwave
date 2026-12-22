@@ -78,7 +78,7 @@ internal fun sportsOddsSummary(
             sportsOddsSpread(line),
             sportsOverUnder(line)?.let { overUnderFormat.format(it) },
         )
-    return parts.takeIf { it.isNotEmpty() }?.joinToString(" - ")
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" \u00B7 ")
 }
 
 private fun sportsCompactNumber(value: Double): String? {

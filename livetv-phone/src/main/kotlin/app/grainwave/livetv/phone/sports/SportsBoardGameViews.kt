@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -24,8 +26,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -33,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -221,7 +226,18 @@ internal fun rememberSportsTimeFormatter(): (String?) -> String? {
     }
 }
 
-/** A stripe in both teams' colours along the top edge; a finished game's is grey. */
+/** The colour of [team]'s half of the stripe on a card of [game]: grey once the game is over or called off. */
+@Composable
+internal fun sportsStripeColor(
+    game: ScheduleGameDto,
+    team: ScheduleTeamDto?,
+): Color =
+    when (SportsContract.normalizeGameState(game.state)) {
+        SportsContract.STATE_POST, SportsContract.STATE_POSTPONED, SportsContract.STATE_CANCELED -> SportsBoardColors.Neutral
+        else -> rememberSportsTeamPaint(team).slab
+    }
+
+/** A stripe in both teams' colours along the top edge; see [sportsStripeColor]. */
 internal fun Modifier.sportsTeamStripe(
     away: Color,
     home: Color,
@@ -354,6 +370,54 @@ internal fun SportsTeamStrip(
 }
 
 /**
+ * Says that scores are hidden, with a button to reveal them at the end of the line. When both do not fit
+ * on one line, the button moves below and takes the full width.
+ */
+@Composable
+internal fun SportsHiddenScoresRow(
+    onReveal: () -> Unit,
+    revealTag: String,
+) {
+    Layout(
+        content = {
+            Text(
+                text = stringResource(R.string.livetv_phone_sports_scores_hidden),
+                style = SportsBoardType.Body,
+                color = SportsBoardColors.TextMuted,
+                modifier = Modifier.padding(end = 12.dp),
+            )
+            SportsBoardButton(
+                label = stringResource(R.string.livetv_phone_game_action_reveal),
+                icon = Icons.Outlined.Visibility,
+                onClick = onReveal,
+                modifier = Modifier.testTag(revealTag),
+            )
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { (label, button), constraints ->
+        val needed = label.maxIntrinsicWidth(Constraints.Infinity) + button.maxIntrinsicWidth(Constraints.Infinity)
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else needed
+        val stacked = needed > width
+        val loose = Constraints(maxWidth = width)
+        val text = label.measure(loose)
+        val reveal = button.measure(if (stacked) Constraints.fixedWidth(width) else loose)
+        if (stacked) {
+            val top = text.height + 4.dp.roundToPx()
+            layout(width, top + reveal.height) {
+                text.placeRelative(0, 0)
+                reveal.placeRelative(0, top)
+            }
+        } else {
+            val height = maxOf(text.height, reveal.height)
+            layout(width, height) {
+                text.placeRelative(0, (height - text.height) / 2)
+                reveal.placeRelative(width - reveal.width, (height - reveal.height) / 2)
+            }
+        }
+    }
+}
+
+/**
  * A game as a small card for a grid: status and league, both teams, and where an unfinished game is
  * on. [showDay] puts the weekday before the start time, for lists that span days.
  */
@@ -373,13 +437,11 @@ internal fun SportsGameTile(
     val airing = if (finished) null else sportsAiringLabel(game)
     val spokenAiring = if (finished) null else sportsAiringLabel(game, spoken = true)
     val description = listOfNotNull(sportsGameDescription(game, hideScores, labels), spokenAiring).joinToString(", ")
-    val awayAccent = if (finished) SportsBoardColors.Neutral else rememberSportsTeamPaint(away).slab
-    val homeAccent = if (finished) SportsBoardColors.Neutral else rememberSportsTeamPaint(home).slab
     Column(
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = modifier
             .background(SportsBoardColors.Card)
-            .sportsTeamStripe(awayAccent, homeAccent)
+            .sportsTeamStripe(sportsStripeColor(game, away), sportsStripeColor(game, home))
             .clickable(
                 role = Role.Button,
                 onClickLabel = stringResource(R.string.livetv_phone_sports_action_details),
