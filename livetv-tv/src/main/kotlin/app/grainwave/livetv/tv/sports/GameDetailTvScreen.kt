@@ -70,6 +70,7 @@ import app.grainwave.livetv.tv.sports.components.GameDayTab
 import app.grainwave.livetv.tv.sports.components.GameDayTopBar
 import app.grainwave.livetv.tv.sports.components.GameDayType
 import app.grainwave.livetv.tv.sports.components.gameDayPhase
+import app.grainwave.livetv.tv.sports.components.gameDayVerticalEdgeFade
 import app.grainwave.livetv.tv.sports.components.rememberGameDayScrollSpec
 import app.grainwave.livetv.tv.ui.LiveTvDimens
 import java.time.LocalDate
@@ -378,7 +379,7 @@ private fun ChannelGrid(
             contentPadding = PaddingValues(top = 12.dp, bottom = GameDayDimens.BottomClearance),
             verticalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             horizontalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
-            modifier = modifier.fillMaxWidth().testTag("livetv_game_detail_list"),
+            modifier = modifier.fillMaxWidth().gameDayVerticalEdgeFade(gridState).testTag("livetv_game_detail_list"),
         ) {
             if (sections.isEmpty()) {
                 item(key = "item:no-channels", span = { GridItemSpan(maxLineSpan) }) { NoChannels(game) }

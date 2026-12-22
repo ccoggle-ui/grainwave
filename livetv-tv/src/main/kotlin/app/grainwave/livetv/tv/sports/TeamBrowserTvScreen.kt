@@ -62,6 +62,7 @@ import app.grainwave.livetv.tv.sports.components.GameDayNotice
 import app.grainwave.livetv.tv.sports.components.GameDayTab
 import app.grainwave.livetv.tv.sports.components.GameDayTeamTile
 import app.grainwave.livetv.tv.sports.components.GameDayType
+import app.grainwave.livetv.tv.sports.components.gameDayVerticalEdgeFade
 import app.grainwave.livetv.tv.sports.components.rememberGameDayScrollSpec
 import app.grainwave.livetv.tv.ui.LiveTvDimens
 import kotlinx.coroutines.CoroutineScope
@@ -275,7 +276,7 @@ private fun BrowserGrid(
     gridState: LazyGridState,
     modifier: Modifier = Modifier,
 ) {
-    val scrollSpec = rememberGameDayScrollSpec(lead = 12.dp, trail = GameDayDimens.BottomClearance)
+    val scrollSpec = rememberGameDayScrollSpec(lead = GameDayDimens.EdgeFadeClearance, trail = GameDayDimens.BottomClearance)
     val selectedTab = focus.requester(TeamBoardKeys.league(state.selectedLeague))
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyVerticalGrid(
@@ -284,7 +285,7 @@ private fun BrowserGrid(
             contentPadding = PaddingValues(top = 12.dp, bottom = GameDayDimens.BottomClearance),
             verticalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             horizontalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth().gameDayVerticalEdgeFade(gridState),
         ) {
             itemsIndexed(
                 state.teams,

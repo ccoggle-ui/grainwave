@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -38,6 +39,7 @@ import app.grainwave.livetv.tv.sports.components.GameDayInfoTile
 import app.grainwave.livetv.tv.sports.components.GameDayLabel
 import app.grainwave.livetv.tv.sports.components.GameDayPriorityRow
 import app.grainwave.livetv.tv.sports.components.GameDayType
+import app.grainwave.livetv.tv.sports.components.gameDayVerticalEdgeFade
 import app.grainwave.livetv.tv.sports.components.oddsOverUnderText
 import app.grainwave.livetv.tv.sports.components.oddsSpreadText
 import app.grainwave.livetv.tv.sports.components.rememberGameDayScrollSpec
@@ -62,12 +64,14 @@ internal fun GameDetailInfoRail(
     focus: SportsHubFocus,
     modifier: Modifier = Modifier,
 ) {
-    val scrollSpec = rememberGameDayScrollSpec(lead = 40.dp, trail = GameDayDimens.BottomClearance)
+    val listState = rememberLazyListState()
+    val scrollSpec = rememberGameDayScrollSpec(lead = 48.dp, trail = GameDayDimens.BottomClearance)
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(top = 12.dp, bottom = GameDayDimens.BottomClearance),
             verticalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
-            modifier = modifier.testTag(GAME_DETAIL_INFO_TAG),
+            modifier = modifier.gameDayVerticalEdgeFade(listState).testTag(GAME_DETAIL_INFO_TAG),
         ) {
             oddsItems(game, odds, focus)
             injuryItems(injuries, focus)

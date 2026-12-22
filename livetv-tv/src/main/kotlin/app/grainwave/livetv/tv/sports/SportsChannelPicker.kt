@@ -66,6 +66,7 @@ import app.grainwave.livetv.tv.sports.components.GameDayMenuRow
 import app.grainwave.livetv.tv.sports.components.GameDayType
 import app.grainwave.livetv.tv.sports.components.followIcon
 import app.grainwave.livetv.tv.sports.components.gameDayFollowSemantics
+import app.grainwave.livetv.tv.sports.components.gameDayVerticalEdgeFade
 import app.grainwave.livetv.tv.sports.components.rememberGameDayScrollSpec
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvSpinner
@@ -327,7 +328,7 @@ private fun PickerChannels(
 ) {
     val words = sportsChannelWords()
     val tagOf = rememberSportsChannelTags(game)
-    val scrollSpec = rememberGameDayScrollSpec(lead = 48.dp, trail = PANEL_PADDING)
+    val scrollSpec = rememberGameDayScrollSpec(lead = 48.dp, trail = GameDayDimens.EdgeFadeClearance)
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(CHANNEL_COLUMNS),
@@ -335,7 +336,7 @@ private fun PickerChannels(
             contentPadding = PaddingValues(vertical = PANEL_PADDING),
             verticalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             horizontalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
-            modifier = modifier.fillMaxHeight(),
+            modifier = modifier.fillMaxHeight().gameDayVerticalEdgeFade(gridState),
         ) {
             sportsChannelItems(
                 sections = sections,

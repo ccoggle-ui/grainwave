@@ -55,6 +55,7 @@ import app.grainwave.livetv.tv.sports.components.GameDayType
 import app.grainwave.livetv.tv.sports.components.gameDayLazyEdgeFade
 import app.grainwave.livetv.tv.sports.components.gameDayLeagueCode
 import app.grainwave.livetv.tv.sports.components.gameDaySpokenGame
+import app.grainwave.livetv.tv.sports.components.gameDayVerticalEdgeFade
 import app.grainwave.livetv.tv.sports.components.rememberGameDayScrollSpec
 import app.grainwave.livetv.tv.ui.LiveTvDimens
 import java.time.LocalDate
@@ -362,7 +363,7 @@ private fun GameGrid(
 ) {
     // The strip already names the day, so the cards only say the time.
     val shownDay = remember(view.date, today) { runCatching { LocalDate.parse(view.date) }.getOrDefault(today) }
-    val scrollSpec = rememberGameDayScrollSpec(lead = 12.dp, trail = GameDayDimens.BottomClearance)
+    val scrollSpec = rememberGameDayScrollSpec(lead = GameDayDimens.EdgeFadeClearance, trail = GameDayDimens.BottomClearance)
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(GAME_COLUMNS),
@@ -370,7 +371,7 @@ private fun GameGrid(
             contentPadding = PaddingValues(top = 6.dp, bottom = GameDayDimens.BottomClearance),
             verticalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             horizontalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth().gameDayVerticalEdgeFade(gridState),
         ) {
             if (view.games.isEmpty()) {
                 item(key = "item:empty", span = { GridItemSpan(maxLineSpan) }) {

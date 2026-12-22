@@ -14,6 +14,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -172,6 +173,12 @@ internal object GameDayDimens {
 
     /** Space below the last row of a list, which leaves 27 dp under the ring of a focused tile. */
     val BottomClearance: Dp = 34.dp
+
+    /** Height of [gameDayVerticalEdgeFade]. */
+    val EdgeFade: Dp = 24.dp
+
+    /** Least distance of a focused tile from the edge of a list, which keeps its ring clear of the fade. */
+    val EdgeFadeClearance: Dp = EdgeFade + 10.dp
 }
 
 /** Type of the board. Callers uppercase names and labels with `liveTvDisplayUppercase`. */
@@ -903,6 +910,25 @@ internal fun Modifier.gameDayEdgeFade(
                 topLeft = Offset(size.width - fade, 0f),
                 size = Size(fade, size.height),
             )
+        }
+    }
+
+/**
+ * [gameDayEdgeFade] for the top and bottom of a list. The list's scroll spec must keep a focused tile
+ * [GameDayDimens.EdgeFadeClearance] from both edges.
+ */
+internal fun Modifier.gameDayVerticalEdgeFade(scroll: ScrollableState): Modifier =
+    drawWithCache {
+        val fade = GameDayDimens.EdgeFade.toPx().coerceAtMost(size.height / 2)
+        val bottom = size.height - fade
+        val clear = GameDayColors.Ground.copy(alpha = 0f)
+        val topBrush = Brush.verticalGradient(listOf(GameDayColors.Ground, clear), startY = 0f, endY = fade)
+        val bottomBrush = Brush.verticalGradient(listOf(clear, GameDayColors.Ground), startY = bottom, endY = size.height)
+        val band = Size(size.width, fade)
+        onDrawWithContent {
+            drawContent()
+            if (scroll.canScrollBackward) drawRect(topBrush, size = band)
+            if (scroll.canScrollForward) drawRect(bottomBrush, topLeft = Offset(0f, bottom), size = band)
         }
     }
 

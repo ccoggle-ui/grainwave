@@ -65,6 +65,7 @@ import app.grainwave.livetv.tv.sports.components.GameDayTeamBanner
 import app.grainwave.livetv.tv.sports.components.GameDayType
 import app.grainwave.livetv.tv.sports.components.GameDayWatchButton
 import app.grainwave.livetv.tv.sports.components.gameDayPhase
+import app.grainwave.livetv.tv.sports.components.gameDayVerticalEdgeFade
 import app.grainwave.livetv.tv.sports.components.rememberGameDayScrollSpec
 import app.grainwave.livetv.tv.sports.components.rememberGameDayTeamColors
 import app.grainwave.livetv.tv.ui.LiveTvDimens
@@ -240,7 +241,7 @@ private fun PageGrid(
             contentPadding = PaddingValues(top = 14.dp, bottom = GameDayDimens.BottomClearance),
             verticalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             horizontalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth().gameDayVerticalEdgeFade(gridState),
         ) {
             item(key = TeamBoardItems.LABEL_CHANNELS, span = { GridItemSpan(maxLineSpan) }) {
                 GameDayLabel(stringResource(R.string.livetv_sports_section_team))

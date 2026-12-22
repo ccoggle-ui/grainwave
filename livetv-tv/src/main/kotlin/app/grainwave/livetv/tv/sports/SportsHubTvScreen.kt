@@ -82,6 +82,7 @@ import app.grainwave.livetv.tv.sports.components.GameDayMessage
 import app.grainwave.livetv.tv.sports.components.GameDayPhase
 import app.grainwave.livetv.tv.sports.components.GameDayType
 import app.grainwave.livetv.tv.sports.components.gameDayPhase
+import app.grainwave.livetv.tv.sports.components.gameDayVerticalEdgeFade
 import app.grainwave.livetv.tv.sports.components.rememberGameDayScrollSpec
 import app.grainwave.livetv.tv.ui.LiveTvDimens
 import java.time.LocalDate
@@ -517,13 +518,13 @@ private fun HubRail(
     listState: LazyListState,
 ) {
     val sections = state.sections
-    val scrollSpec = rememberGameDayScrollSpec(lead = 36.dp, trail = GameDayDimens.BottomClearance)
+    val scrollSpec = rememberGameDayScrollSpec(lead = 48.dp, trail = GameDayDimens.BottomClearance)
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyColumn(
             state = listState,
             contentPadding = LIST_PADDING,
             verticalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
-            modifier = Modifier.width(RAIL_WIDTH).fillMaxHeight(),
+            modifier = Modifier.width(RAIL_WIDTH).fillMaxHeight().gameDayVerticalEdgeFade(listState),
         ) {
             if (SportsHubItems.LABEL_TEAMS in layout.rail) {
                 item(key = SportsHubItems.LABEL_TEAMS) { GameDayLabel(stringResource(R.string.livetv_sports_your_teams)) }
@@ -623,7 +624,7 @@ private fun HubMain(
             contentPadding = LIST_PADDING,
             verticalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
             horizontalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
-            modifier = modifier,
+            modifier = modifier.gameDayVerticalEdgeFade(gridState),
         ) {
             sections.featured?.game?.let { game ->
                 item(key = SportsHubItems.FEATURED, span = { GridItemSpan(maxLineSpan) }) {
