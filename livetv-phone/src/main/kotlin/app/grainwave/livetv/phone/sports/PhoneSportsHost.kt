@@ -19,11 +19,17 @@ import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.reminders.ReminderKind
 import app.grainwave.livetv.reminders.ReminderService
+import app.grainwave.livetv.sports.FollowToggleOutcome
 import app.grainwave.livetv.sports.GameDetailViewModel
 import app.grainwave.livetv.sports.SportsHubViewModel
 import app.grainwave.livetv.sports.SportsPlaybackHelper
 import app.grainwave.livetv.sports.SportsSource
+import app.grainwave.livetv.sports.TeamBrowserViewModel
+import app.grainwave.livetv.sports.TeamPageViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import org.koin.compose.koinInject
+import java.util.Locale
 
 /** The screens the Sports tab moves between. */
 internal enum class PhoneSportsScreen { HUB, GAME, CALENDAR, TEAM_BROWSER, TEAM_PAGE }
@@ -74,6 +80,17 @@ internal class SportsGameChannels(
     }
 }
 
+/** [source] with follow writes that [scope] finishes when the viewer leaves the screen that sent them. */
+private class LastingFollows(
+    private val source: SportsSource,
+    private val scope: CoroutineScope,
+) : SportsSource by source {
+    override suspend fun toggleFollow(
+        league: String,
+        teamKey: String,
+    ): FollowToggleOutcome = scope.async { source.toggleFollow(league = league, teamKey = teamKey) }.await()
+}
+
 /**
  * The Sports tab body: the hub and the screens it leads to, as a back stack that survives a rotation.
  * Back returns to the screen the viewer came from, and each screen below keeps its scroll position.
@@ -96,6 +113,10 @@ internal fun PhoneSportsHost(
     val remindedGameIds =
         remember(scheduled) { scheduled.filter { it.kind == ReminderKind.PROGRAMME }.mapTo(HashSet()) { it.refId } }
     val channels = remember(source, playback) { SportsGameChannels(source, playback) }
+    val hostScope = rememberCoroutineScope()
+    // The host holds it, so the teams are there at once when the viewer comes back from a team's page.
+    val teamBrowser = remember(source) { lazy { TeamBrowserViewModel(repository = source, scope = hostScope) } }
+    val teamSource = remember(source) { LastingFollows(source, hostScope) }
     val screenStates = rememberSaveableStateHolder()
     var stack by rememberSaveable(stateSaver = PhoneSportsStackSaver) {
         mutableStateOf(listOf(PhoneSportsRoute(PhoneSportsScreen.HUB)))
@@ -158,10 +179,20 @@ internal fun PhoneSportsHost(
                     onBack = ::back,
                 )
 
-            PhoneSportsScreen.TEAM_BROWSER -> TeamBrowserPhoneScreen(onOpenTeam = openTeam, onBack = ::back)
+            PhoneSportsScreen.TEAM_BROWSER ->
+                TeamBrowserPhoneScreen(viewModel = teamBrowser.value, onOpenTeam = openTeam, onBack = ::back)
 
             PhoneSportsScreen.TEAM_PAGE ->
-                TeamPagePhoneScreen(league = current.league, teamId = current.id, onBack = ::back)
+                SportsTeamRoute(
+                    league = current.league,
+                    teamId = current.id,
+                    source = teamSource,
+                    preferences = preferences,
+                    playback = playback,
+                    onTune = onTune,
+                    onOpenGame = openGame,
+                    onBack = ::back,
+                )
         }
     }
 }
@@ -196,6 +227,40 @@ private fun SportsGameRoute(
         onTune = onTune,
         onSetReminder = onSetReminder,
         onRemoveReminder = { onRemoveReminder(gameId) },
+        onBack = onBack,
+    )
+}
+
+/** A team's page: builds the page view model for [teamId] for as long as the page is shown. */
+@Composable
+private fun SportsTeamRoute(
+    league: String,
+    teamId: String,
+    source: SportsSource,
+    preferences: LiveTvPreferences,
+    playback: SportsPlaybackHelper,
+    onTune: (streamId: Int, channelName: String) -> Unit,
+    onOpenGame: (gameId: String) -> Unit,
+    onBack: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val viewModel =
+        remember(league, teamId) {
+            TeamPageViewModel(
+                league = league,
+                teamId = teamId,
+                repository = source,
+                preferences = preferences,
+                scope = scope,
+            )
+        }
+    val teams by source.teamsState.collectAsState()
+    TeamPagePhoneScreen(
+        viewModel = viewModel,
+        leagueName = teams.leaguesOrEmpty.firstOrNull { it.id == league }?.name ?: league.uppercase(Locale.ROOT),
+        playback = playback,
+        onTune = onTune,
+        onOpenGame = onOpenGame,
         onBack = onBack,
     )
 }
