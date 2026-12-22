@@ -125,7 +125,7 @@ fun buildSportsHubSections(
         today =
             games
                 .filter { it.day == today && it.id !in shown && !isCalledOff(it) }
-                .sortedWith(SPORTS_DAY_ORDER.then(byStart)),
+                .sortedWith(sportsDayOrder(nowMs).then(byStart)),
     )
 }
 

@@ -54,10 +54,10 @@ import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.phone.R
 import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
-import app.grainwave.livetv.sports.SPORTS_DAY_ORDER
 import app.grainwave.livetv.sports.SportsLeagueOption
 import app.grainwave.livetv.sports.SportsSource
 import app.grainwave.livetv.sports.leagueOptions
+import app.grainwave.livetv.sports.sportsDayOrder
 import app.grainwave.livetv.sports.sportsLeagueCode
 import java.time.Instant
 import java.time.LocalDate
@@ -222,7 +222,7 @@ private fun CalendarBody(
         remember(games, activeDate, activeLeague, columns) {
             games
                 .filter { it.day == activeDate && (activeLeague == null || it.league == activeLeague) }
-                .sortedWith(SPORTS_DAY_ORDER)
+                .sortedWith(sportsDayOrder(System.currentTimeMillis()))
                 .chunked(columns)
         }
     val labels = rememberSportsLabels()

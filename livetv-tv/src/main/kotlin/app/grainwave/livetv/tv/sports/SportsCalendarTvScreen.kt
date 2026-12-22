@@ -40,9 +40,9 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.SportsCalendarDayDto
-import app.grainwave.livetv.sports.SPORTS_DAY_ORDER
 import app.grainwave.livetv.sports.SportsLeagueOption
 import app.grainwave.livetv.sports.leagueOptions
+import app.grainwave.livetv.sports.sportsDayOrder
 import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.sports.components.GameDayBoard
 import app.grainwave.livetv.tv.sports.components.GameDayColors
@@ -173,7 +173,7 @@ private fun calendarView(
             load.games
                 .filter { it.day == date && (league == null || it.league == league) }
                 .distinctBy { it.id }
-                .sortedWith(SPORTS_DAY_ORDER),
+                .sortedWith(sportsDayOrder(System.currentTimeMillis())),
     )
 }
 

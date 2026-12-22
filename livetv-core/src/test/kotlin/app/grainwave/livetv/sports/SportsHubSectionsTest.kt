@@ -179,9 +179,13 @@ class SportsHubSectionsTest {
                 game("called-off", start = "2026-11-29T09:00:00Z", state = SportsContract.STATE_CANCELED),
                 game("later", start = LATER),
                 game("untracked", start = "2026-11-29T19:00:00Z", state = ""),
+                game("aired", start = "2026-11-29T15:00:00Z", state = "").copy(endUtc = "2026-11-29T17:00:00Z"),
                 game("live", state = SportsContract.STATE_IN),
             )
-        assertEquals(listOf("live", "untracked", "later", "called-off", "final"), games.sortedWith(SPORTS_DAY_ORDER).map { it.id })
+        assertEquals(
+            listOf("live", "untracked", "later", "called-off", "final", "aired"),
+            games.sortedWith(sportsDayOrder(NOW)).map { it.id },
+        )
     }
 
     private fun assertFeatured(

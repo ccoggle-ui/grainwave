@@ -413,12 +413,17 @@ internal val SPORTS_GAME_ORDER: Comparator<ScheduleGameDto> =
         .thenBy { it.title }
         .thenBy { it.id }
 
-/** Display order of one calendar day: live games, then those still to come, then the finished ones, each by start. */
-val SPORTS_DAY_ORDER: Comparator<ScheduleGameDto> =
+/**
+ * Display order of one calendar day at [nowMs]: live games, then those still to come, then the finished
+ * ones, each by start. A game ESPN does not track is finished once its programme has ended.
+ */
+fun sportsDayOrder(nowMs: Long): Comparator<ScheduleGameDto> =
     compareBy<ScheduleGameDto> { game ->
         when (SportsContract.normalizeGameState(game.state)) {
             SportsContract.STATE_IN -> 0
             SportsContract.STATE_POST, SportsContract.STATE_POSTPONED, SportsContract.STATE_CANCELED -> 2
+            SportsContract.STATE_UNKNOWN ->
+                if (!game.onNow && (game.endUtc?.let(::parseGuideInstantMs) ?: Long.MAX_VALUE) <= nowMs) 2 else 1
             else -> 1
         }
     }.thenBy { scheduleStartMs(it) }
