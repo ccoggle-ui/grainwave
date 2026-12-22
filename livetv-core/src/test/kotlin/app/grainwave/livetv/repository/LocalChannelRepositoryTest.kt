@@ -549,7 +549,9 @@ class LocalChannelRepositoryTest {
         assertFalse(probe.hasEnabledLocalSource.first())
 
         dao.seedSource(source(id = "src-a", kind = "M3U", enabled = true))
+        assertFalse(probe.lastKnown)
         assertTrue(probe.hasEnabledLocalSource.first { it })
+        assertTrue("a later collector can start from the last answer", probe.lastKnown)
     }
 
     private fun entity(

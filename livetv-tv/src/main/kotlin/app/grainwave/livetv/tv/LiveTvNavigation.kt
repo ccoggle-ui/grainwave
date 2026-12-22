@@ -70,9 +70,11 @@ internal fun rememberLiveTvEntry(): LiveTvEntry {
     val hasSessionFlow = remember(sessionProvider) {
         sessionProvider.sessionSignals.map { it != null }
     }
-    val hasSession by hasSessionFlow.collectAsState(initial = false)
+    // Both start from what is already known: a tab composed afresh must not look unavailable for a frame,
+    // because the shell leaves a tab that is unavailable.
+    val hasSession by hasSessionFlow.collectAsState(initial = sessionProvider.currentServerUrl() != null)
     val probe: EnabledLocalSourceProbe = koinInject()
-    val hasEnabledLocalSource by probe.hasEnabledLocalSource.collectAsState(initial = false)
+    val hasEnabledLocalSource by probe.hasEnabledLocalSource.collectAsState(initial = probe.lastKnown)
     return liveTvEntryDecision(
         hasSession = hasSession,
         availability = availability,

@@ -752,7 +752,13 @@ class LocalChannelRepository(
 /** Whether any enabled non-gateway source exists; the guide-entry probe for todo 11b. */
 class EnabledLocalSourceProbe(dao: LiveCacheDao) {
     /** Emits whenever the enabled-local-source answer changes. */
-    val hasEnabledLocalSource: Flow<Boolean> = dao.observeHasEnabledLocalSource().distinctUntilChanged()
+    val hasEnabledLocalSource: Flow<Boolean> =
+        dao.observeHasEnabledLocalSource().distinctUntilChanged().onEach { lastKnown = it }
+
+    /** The latest answer any collector has seen; false until the first one. */
+    @Volatile
+    var lastKnown: Boolean = false
+        private set
 }
 
 /** Decodes a stored source row into its [SourceConfig], or null when the kind is unrecognized. */
