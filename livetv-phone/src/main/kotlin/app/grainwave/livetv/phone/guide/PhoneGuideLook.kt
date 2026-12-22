@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -359,7 +359,7 @@ internal fun PhoneGuideGenreChips(
                 Box(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .height(30.dp)
+                        .heightIn(min = 30.dp)
                         .clip(CircleShape)
                         .background(look.theme.chipSelectedBg)
                         .toggleable(
@@ -390,7 +390,7 @@ internal fun PhoneGuideGenreChips(
             Row(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .height(30.dp)
+                    .heightIn(min = 30.dp)
                     .clip(CircleShape)
                     .background(bg)
                     .border(1.dp, border, CircleShape)
