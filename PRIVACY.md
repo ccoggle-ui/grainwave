@@ -1,6 +1,6 @@
 # Grainwave Privacy Policy
 
-Effective date: 2026-12-20
+Effective date: 2026-12-22
 
 Grainwave is an Android phone and Android TV client for self-hosted Silo servers, with Live TV through a self-hosted gateway. This policy explains what the app does with your information. It lives with the source at https://github.com/ccoggle-ui/grainwave/blob/main/PRIVACY.md.
 
