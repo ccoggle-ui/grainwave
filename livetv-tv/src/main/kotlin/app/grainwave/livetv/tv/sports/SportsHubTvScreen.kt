@@ -33,6 +33,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -177,6 +178,7 @@ internal fun SportsHubTvScreen(
     val state by viewModel.state.collectAsState()
     var notice by remember { mutableStateOf<Int?>(null) }
     var picker by remember { mutableStateOf<SportsHubPicker?>(null) }
+    var pickerDismissals by remember { mutableIntStateOf(0) }
     val readyMarked = remember { AtomicBoolean(false) }
     val currentOnTune by rememberUpdatedState(onTune)
     val currentLoadChannels by rememberUpdatedState(loadChannels)
@@ -287,7 +289,15 @@ internal fun SportsHubTvScreen(
         remindedGameIds = remindedGameIds,
         multiViewLoading = followedLiveMultiViewLoading,
         topMargin = topMargin,
+        pickerOpen = picker != null,
+        restoreFocusCount = pickerDismissals,
     )
+
+    fun dismissPicker() {
+        if (picker == null) return
+        picker = null
+        pickerDismissals++
+    }
 
     picker?.let { current ->
         SportsChannelPickerDialog(
@@ -311,10 +321,10 @@ internal fun SportsHubTvScreen(
                 onOpenGame(current.game.id)
             },
             onSetReminder = { channelId ->
-                picker = null
+                dismissPicker()
                 onSetReminder(current.game, channelId)
             },
-            onDismiss = { picker = null },
+            onDismiss = ::dismissPicker,
             hidden = hidden,
         )
     }
@@ -354,6 +364,8 @@ internal fun SportsHubTvContent(
     remindedGameIds: Set<String> = emptySet(),
     multiViewLoading: Boolean = false,
     topMargin: Dp = LiveTvDimens.SafeAreaVertical,
+    pickerOpen: Boolean = false,
+    restoreFocusCount: Int = 0,
 ) {
     val sections = state.sections
     val revealed = memory.revealedGames
@@ -372,7 +384,7 @@ internal fun SportsHubTvContent(
     val place = remember { memory.place }
     val mainState = rememberLazyGridState(place?.mainIndex ?: 0, place?.mainOffset ?: 0)
     val railState = rememberLazyListState(place?.railIndex ?: 0, place?.railOffset ?: 0)
-    SportsHubFocusEffect(layout, focus, memory, mainState, railState)
+    SportsHubFocusEffect(layout, focus, memory, mainState, railState, pickerOpen, restoreFocusCount)
 
     GameDayBoard(
         live = sections.alsoLive.isNotEmpty() || (featured != null && gameDayPhase(featured) == GameDayPhase.LIVE),
@@ -447,23 +459,58 @@ private fun SportsHubFocusEffect(
     memory: SportsHubMemory,
     mainState: LazyGridState,
     railState: LazyListState,
+    pickerOpen: Boolean = false,
+    restoreFocusCount: Int = 0,
 ) {
     // Read while composing: once the new layout is applied, a removed element has lost its focus.
-    val held = remember(layout) { focus.focusedKey ?: focus.pendingKey }
-    LaunchedEffect(layout) {
+    val held = remember(layout, pickerOpen, restoreFocusCount) { focus.focusedKey ?: focus.pendingKey }
+    var handledRestore by remember { mutableIntStateOf(restoreFocusCount) }
+    LaunchedEffect(layout, pickerOpen, restoreFocusCount) {
+        val restoring = restoreFocusCount != handledRestore
+        handledRestore = restoreFocusCount
         val before = focus.layout
+        val beforeLast = focus.lastKeyLayout ?: before
         focus.layout = layout
-        if (focus.entered && held == null) return@LaunchedEffect
+        if (pickerOpen) {
+            if (focus.pickerKey == null) {
+                focus.pickerKey = focus.lastKey
+                focus.pickerLayout = beforeLast
+            }
+            val key = focus.pickerKey
+            if (key != null && key in layout.focusable) {
+                focus.pickerLayout = layout
+            }
+            return@LaunchedEffect
+        }
+        val pickerKey = focus.pickerKey
+        val pickerLayout = focus.pickerLayout
+        focus.pickerKey = null
+        focus.pickerLayout = null
+        val lastKey = focus.lastKey
+        if (lastKey != null && lastKey in layout.focusable) {
+            focus.lastKeyLayout = layout
+        }
+        if (pickerKey != null && !restoring) return@LaunchedEffect
+        if (focus.entered && held == null && !restoring) return@LaunchedEffect
         // TalkBack moves focus without a key press, and that is the viewer's choice too.
         if (held != null && focus.placedKey != null && held != focus.placedKey) focus.settled = true
         val place = memory.place
         val target =
             when {
+                restoring -> {
+                    val wanted = pickerKey ?: lastKey
+                    if (wanted != null) {
+                        sportsHubFocusTarget(wanted, pickerLayout ?: beforeLast, layout)
+                    } else {
+                        layout.initial
+                    }
+                }
                 focus.settled && held != null -> sportsHubFocusTarget(held, before, layout)
                 place != null -> sportsHubFocusTarget(place.key, null, layout)
                 else -> layout.initial
             }
         if (place != null && layout.status == null) focus.settled = true
+        if (restoring) focus.settled = true
 
         focus.pendingKey = target
         focus.placedKey = target

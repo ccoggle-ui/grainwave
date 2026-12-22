@@ -575,6 +575,10 @@ private class GameDayPress {
     }
 }
 
+/** Confirm keys that TV Surface treats as a click. */
+internal fun Key.isGameDayConfirmKey(): Boolean =
+    this == Key.DirectionCenter || this == Key.Enter || this == Key.NumPadEnter
+
 /** Times the OK key itself, because not every remote repeats a held key. */
 @Composable
 private fun Modifier.gameDayLongPress(
@@ -591,7 +595,7 @@ private fun Modifier.gameDayLongPress(
     }
     return onFocusChanged { if (!it.isFocused) press.reset() }
         .onPreviewKeyEvent { event ->
-            if (event.key != Key.DirectionCenter && event.key != Key.Enter) return@onPreviewKeyEvent false
+            if (!event.key.isGameDayConfirmKey()) return@onPreviewKeyEvent false
             when (event.type) {
                 KeyEventType.KeyDown -> {
                     val native = event.nativeKeyEvent
@@ -755,13 +759,14 @@ internal fun GameDayLogo(
 ) {
     val slotPx = with(LocalDensity.current) { size.roundToPx() }
     val large = slotPx > LOGO_MAX_SIZE_PX
+    val darkUrl = remember(logoDark) { (logoModel(logoDark) as? TeamLogoModel.Remote)?.url }
     val sources =
-        remember(logo, logoLarge, logoDark, large) {
-            (if (large) listOf(logoDark, logoLarge, logo) else listOf(logoDark, logo, logoLarge))
+        remember(logo, logoLarge, darkUrl, large) {
+            (if (large) listOf(darkUrl, logoLarge, logo) else listOf(darkUrl, logo, logoLarge))
                 .mapNotNull { (logoModel(it) as? TeamLogoModel.Remote)?.url }
                 .distinct()
         }
-    val failed = remember { mutableStateListOf<String>() }
+    val failed = remember(sources) { mutableStateListOf<String>() }
     // The image on screen. It stays there while a focus change swaps the dark logo for the plain one.
     var shownKey by remember(logo, logoLarge) { mutableStateOf<String?>(null) }
     val url = sources.firstOrNull { it !in failed && it !in missingDarkLogos }
@@ -783,18 +788,18 @@ internal fun GameDayLogo(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                onSuccess = { shownKey = logoCacheKey(url, maxSizePx) },
-                onError = {
-                    failed += url
-                    if (url == logoDark?.trim()) missingDarkLogos += url
+                onSuccess = {
+                    shownKey = logoCacheKey(url, maxSizePx)
+                    if (darkUrl != null && darkUrl != url && darkUrl in failed) missingDarkLogos += darkUrl
                 },
+                onError = { failed += url },
                 modifier = Modifier.fillMaxSize(),
             )
         }
     }
 }
 
-/** Dark logos that did not load, so a team without one is not asked for again on every focus change. Main thread only. */
+/** Dark logos that failed while a fallback loaded, so a team without one is not asked for again on every focus change. Main thread only. */
 private val missingDarkLogos = HashSet<String>()
 
 private const val LOGO_LARGE_MAX_SIZE_PX: Int = 256

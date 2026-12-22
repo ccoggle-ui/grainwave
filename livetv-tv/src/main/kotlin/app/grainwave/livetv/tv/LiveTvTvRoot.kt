@@ -1336,6 +1336,7 @@ private fun LiveTvHome(
             LiveTvScreen.EditGroups -> EditGroupsTvScreen(
                 groups = guide.groups,
                 onBack = ::closeEditGroups,
+                commitScope = scope,
                 modifier = Modifier.padding(top = contentTopInset),
             )
         }

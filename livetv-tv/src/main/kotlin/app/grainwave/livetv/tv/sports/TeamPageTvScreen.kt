@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
@@ -229,6 +228,8 @@ private fun PageGrid(
 ) {
     val channels = state.channels
     val games = state.nextGames
+    val channelKeys = remember(channels) { teamPageChannelKeys(channels) }
+    val gameKeys = remember(games) { teamPageGameKeys(games) }
     val hiddenGames = hiddenScoreGames(state, revealed)
     val accent = rememberGameDayTeamColors(team.color, team.altColor).accent
     val follow = focus.requester(TeamBoardKeys.FOLLOW)
@@ -253,9 +254,10 @@ private fun PageGrid(
             }
             itemsIndexed(
                 channels,
-                key = { _, channel -> TeamBoardKeys.channel(channel.id) },
+                key = { index, _ -> channelKeys[index] },
                 contentType = { _, _ -> "channel" },
             ) { index, channel ->
+                val key = channelKeys[index]
                 val label = channel.label?.trim().orEmpty()
                 val name = channel.name.trim().ifEmpty { label }
                 GameDayWatchButton(
@@ -275,7 +277,7 @@ private fun PageGrid(
                         Modifier
                             .fillMaxWidth()
                             .focusProperties { if (index < CHANNEL_COLUMNS) up = follow }
-                            .hubFocus(focus, TeamBoardKeys.channel(channel.id))
+                            .hubFocus(focus, key)
                             .testTag(teamPageChannelTag(channel.id)),
                 )
             }
@@ -304,18 +306,18 @@ private fun PageGrid(
                     PageLine(stringResource(R.string.livetv_sports_no_games))
                 }
             }
-            items(
+            itemsIndexed(
                 games,
-                key = { TeamBoardKeys.game(it.id) },
-                span = { GridItemSpan(maxLineSpan) },
-                contentType = { "game" },
-            ) { game ->
+                key = { index, _ -> gameKeys[index] },
+                span = { _, _ -> GridItemSpan(maxLineSpan) },
+                contentType = { _, _ -> "game" },
+            ) { index, game ->
                 GameDayGameStrip(
                     game = game,
                     hideScores = state.hideScores && game.id !in revealed,
                     today = today,
                     onClick = { actions.onOpenGame(game) },
-                    modifier = Modifier.hubFocus(focus, TeamBoardKeys.game(game.id)).testTag(teamPageGameTag(game.id)),
+                    modifier = Modifier.hubFocus(focus, gameKeys[index]).testTag(teamPageGameTag(game.id)),
                 )
             }
         }

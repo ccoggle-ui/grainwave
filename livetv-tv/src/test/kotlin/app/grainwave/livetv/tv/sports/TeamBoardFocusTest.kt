@@ -11,6 +11,7 @@ import app.grainwave.livetv.sports.TeamBrowserUiState
 import app.grainwave.livetv.sports.TeamPageLoadState
 import app.grainwave.livetv.sports.TeamPageUiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TeamBoardFocusTest {
@@ -45,6 +46,21 @@ class TeamBoardFocusTest {
         assertEquals(TeamBoardKeys.league("nfl"), target("team:nfl:9", null, browser("nfl", listOf("1"))))
     }
 
+    @Test
+    fun `duplicate channel and next-game ids get unique layout keys`() {
+        val layout = page(games = listOf("1", "1", "2"), channels = listOf("a", "a"))
+
+        assertEquals(layout.focusable.size, layout.focusable.distinct().size)
+        assertEquals(layout.items.size, layout.items.distinct().size)
+        assertEquals(listOf("channel:a", "channel:a#2"), layout.focusable.filter { it.startsWith("channel:") })
+        assertEquals(listOf("game:1", "game:1#2", "game:2"), layout.focusable.filter { it.startsWith("game:") })
+        assertTrue(layout.itemIndex("channel:a") >= 0)
+        assertTrue(layout.itemIndex("channel:a#2") > layout.itemIndex("channel:a"))
+        assertTrue(layout.itemIndex("game:1#2") > layout.itemIndex("game:1"))
+        assertEquals("channel:a#2", target("channel:a#2", null, layout))
+        assertEquals("channel:a", target("channel:a#2", layout, page(games = listOf("1"), channels = listOf("a"))))
+    }
+
     private fun target(
         wanted: String,
         before: TeamBoardLayout?,
@@ -66,6 +82,7 @@ class TeamBoardFocusTest {
     private fun page(
         games: List<String>,
         revealed: Set<String> = emptySet(),
+        channels: List<String> = listOf("a"),
     ): TeamBoardLayout =
         teamPageLayout(
             TeamPageUiState(
@@ -73,7 +90,7 @@ class TeamBoardFocusTest {
                     TeamPageLoadState.Ready(
                         SportsTeamPage(
                             team = SportsTeamDto(id = "2", league = "nfl", name = "Buffalo Bills"),
-                            channels = listOf(TeamChannelDto(id = "a")),
+                            channels = channels.map { TeamChannelDto(id = it) },
                         ),
                     ),
                 nextGames =

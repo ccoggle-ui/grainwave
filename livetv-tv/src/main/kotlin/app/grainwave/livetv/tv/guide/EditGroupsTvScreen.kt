@@ -87,6 +87,7 @@ import app.grainwave.livetv.tv.ui.LiveTvPillVariant
 import app.grainwave.livetv.tv.ui.LiveTvSettingsFooterText
 import app.grainwave.livetv.tv.ui.LiveTvShapes
 import app.grainwave.livetv.tv.ui.LiveTvType
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -103,13 +104,15 @@ private val EDIT_GROUPS_MAX_WIDTH: Dp = 720.dp
  *
  * [groups] is the guide's group list, so a stored change comes back through it. OK picks a group up, Up and
  * Down move it, OK drops it. Right from a row reaches Rename and Reset name. Focus goes back to the group's row
- * after either one, and Back cancels a move before it leaves through [onBack].
+ * after either one, and Back cancels a move before it leaves through [onBack]. Writes run in [commitScope], so
+ * pressing Back right after a change keeps it.
  */
 @Composable
 internal fun EditGroupsTvScreen(
     groups: List<ChannelGroupView>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    commitScope: CoroutineScope = rememberCoroutineScope(),
     repository: GroupOverrideRepository = koinInject(),
 ) {
     val scopeKey = remember(groups) { groupOverrideScope(groups) }
@@ -127,7 +130,6 @@ internal fun EditGroupsTvScreen(
         overrides.filter { !it.displayName.isNullOrBlank() }.mapTo(HashSet()) { it.groupId }
     }
 
-    val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var renaming by remember { mutableStateOf<EditableGroup?>(null) }
     var confirmResetAll by remember { mutableStateOf(false) }
@@ -268,7 +270,7 @@ internal fun EditGroupsTvScreen(
                                 selected = selected,
                                 onClick = {
                                     if (selected) {
-                                        coroutineScope.launch { state.drop() }
+                                        commitScope.launch { state.drop() }
                                     } else {
                                         state.pickUp(group.groupId)
                                     }
@@ -296,7 +298,7 @@ internal fun EditGroupsTvScreen(
                                 onClick = {
                                     // Before the write: it disables this button.
                                     focusRow(group.groupId)
-                                    coroutineScope.launch { state.resetName(group.groupId) }
+                                    commitScope.launch { state.resetName(group.groupId) }
                                 },
                                 enabled = group.groupId in renamedIds,
                             )
@@ -321,7 +323,7 @@ internal fun EditGroupsTvScreen(
             blankErrorText = null,
             onConfirm = { name ->
                 close()
-                coroutineScope.launch { state.rename(group.groupId, name) }
+                commitScope.launch { state.rename(group.groupId, name) }
             },
             onDismiss = ::close,
         )
@@ -345,7 +347,7 @@ internal fun EditGroupsTvScreen(
                     label = stringResource(R.string.livetv_edit_groups_reset_all),
                     onClick = {
                         close()
-                        coroutineScope.launch { state.resetAll() }
+                        commitScope.launch { state.resetAll() }
                     },
                     style = LiveTvDialogActionStyle.Destructive,
                 ),

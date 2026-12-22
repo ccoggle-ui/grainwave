@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -88,6 +89,23 @@ class TeamPageTvScreenTest {
         composeRule.onNodeWithTag(teamPageGameTag("live")).assertIsFocused()
     }
 
+    @Test
+    fun duplicateChannelAndGameIdsRenderWithoutCrashing() {
+        composeRule.setContent {
+            Page(
+                page(
+                    channels = listOf(CHANNELS.first(), CHANNELS.first()),
+                    games = listOf(GAMES.first(), GAMES.first()),
+                ),
+            )
+        }
+
+        val channels = composeRule.onAllNodesWithTag(teamPageChannelTag("boxd:7"))
+        channels.assertCountEquals(2)
+        channels[0].assertIsFocused()
+        composeRule.onAllNodesWithTag(teamPageGameTag("live")).assertCountEquals(2)
+    }
+
     @Composable
     private fun Page(
         state: TeamPageUiState,
@@ -97,10 +115,13 @@ class TeamPageTvScreenTest {
         TeamPageTvContent(state = state, today = LocalDate.parse("2026-12-05"), actions = actions, memory = memory)
     }
 
-    private fun page(channels: List<TeamChannelDto> = CHANNELS): TeamPageUiState =
+    private fun page(
+        channels: List<TeamChannelDto> = CHANNELS,
+        games: List<ScheduleGameDto> = GAMES,
+    ): TeamPageUiState =
         TeamPageUiState(
-            load = TeamPageLoadState.Ready(SportsTeamPage(team = JAZZ, channels = channels, games = GAMES)),
-            nextGames = GAMES,
+            load = TeamPageLoadState.Ready(SportsTeamPage(team = JAZZ, channels = channels, games = games)),
+            nextGames = games,
             hideScores = true,
         )
 

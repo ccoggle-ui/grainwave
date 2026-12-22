@@ -288,6 +288,13 @@ internal class SportsHubFocus {
     /** The layout focus was last placed in. */
     var layout: SportsHubLayout? = null
 
+    /** The last layout that still held [lastKey]. */
+    var lastKeyLayout: SportsHubLayout? = null
+
+    /** The element and layout the channel picker was opened from. */
+    var pickerKey: String? = null
+    var pickerLayout: SportsHubLayout? = null
+
     fun requester(key: String): FocusRequester = requesters.getOrPut(key) { FocusRequester() }
 
     fun onKeyPress() {
@@ -303,6 +310,7 @@ internal class SportsHubFocus {
             focusedKey = key
             lastKey = key
             entered = true
+            layout?.takeIf { key in it.focusable }?.let { lastKeyLayout = it }
         } else if (focusedKey == key) {
             focusedKey = null
         }

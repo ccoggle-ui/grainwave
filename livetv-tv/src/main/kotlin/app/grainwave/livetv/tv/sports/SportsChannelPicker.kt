@@ -33,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -67,6 +66,7 @@ import app.grainwave.livetv.tv.sports.components.GameDayType
 import app.grainwave.livetv.tv.sports.components.followIcon
 import app.grainwave.livetv.tv.sports.components.gameDayFollowSemantics
 import app.grainwave.livetv.tv.sports.components.gameDayVerticalEdgeFade
+import app.grainwave.livetv.tv.sports.components.isGameDayConfirmKey
 import app.grainwave.livetv.tv.sports.components.rememberGameDayScrollSpec
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvSpinner
@@ -183,7 +183,7 @@ internal fun SportsChannelPickerContent(
                 .border(1.5.dp, GameDayColors.Rule)
                 .onPreviewKeyEvent { event ->
                     val down = event.type == KeyEventType.KeyDown
-                    if (event.key != Key.DirectionCenter && event.key != Key.Enter) {
+                    if (!event.key.isGameDayConfirmKey()) {
                         if (down) focus.onKeyPress()
                         return@onPreviewKeyEvent false
                     }

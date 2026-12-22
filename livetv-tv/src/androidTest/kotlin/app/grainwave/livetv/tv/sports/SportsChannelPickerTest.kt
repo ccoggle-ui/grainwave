@@ -68,10 +68,32 @@ class SportsChannelPickerTest {
         composeRule.runOnIdle { assertEquals(listOf(FIRST_RANKED), tuned) }
     }
 
+    @Test
+    fun numPadEnterReleaseOfOpeningPressDoesNotTune() {
+        channels = CHANNELS
+        setPicker()
+        val row = composeRule.onNodeWithTag(sportsChannelPickerRowTag(FIRST_RANKED))
+        row.assertIsFocused()
+
+        row.performKeyPress(confirmKey(NativeKeyEvent.KEYCODE_NUMPAD_ENTER, NativeKeyEvent.ACTION_DOWN, repeat = 1))
+        row.performKeyPress(confirmKey(NativeKeyEvent.KEYCODE_NUMPAD_ENTER, NativeKeyEvent.ACTION_UP))
+        composeRule.runOnIdle { assertEquals(emptyList<String>(), tuned) }
+
+        row.performKeyPress(confirmKey(NativeKeyEvent.KEYCODE_NUMPAD_ENTER, NativeKeyEvent.ACTION_DOWN))
+        row.performKeyPress(confirmKey(NativeKeyEvent.KEYCODE_NUMPAD_ENTER, NativeKeyEvent.ACTION_UP))
+        composeRule.runOnIdle { assertEquals(listOf(FIRST_RANKED), tuned) }
+    }
+
     private fun okKey(
         action: Int,
         repeat: Int = 0,
-    ): KeyEvent = KeyEvent(NativeKeyEvent(0L, 0L, action, NativeKeyEvent.KEYCODE_DPAD_CENTER, repeat))
+    ): KeyEvent = confirmKey(NativeKeyEvent.KEYCODE_DPAD_CENTER, action, repeat)
+
+    private fun confirmKey(
+        keyCode: Int,
+        action: Int,
+        repeat: Int = 0,
+    ): KeyEvent = KeyEvent(NativeKeyEvent(0L, 0L, action, keyCode, repeat))
 
     private fun setPicker() {
         composeRule.setContent {

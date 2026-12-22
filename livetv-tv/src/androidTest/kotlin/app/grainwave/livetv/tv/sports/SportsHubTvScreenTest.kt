@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.tv.sports
 
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -101,6 +109,77 @@ class SportsHubTvScreenTest {
         composeRule.onNodeWithTag(sportsHubCardTag(UPCOMING_GAME_ID)).assertIsFocused()
     }
 
+    @Test
+    fun closingPickerAfterFocusedGameMovesFocusesReplacementTile() {
+        var games by mutableStateOf(listOf(liveGame("1"), liveGame("2"), liveGame("3"), liveGame("4")))
+        var pickerGame by mutableStateOf<ScheduleGameDto?>(null)
+        var pickerDismissals by mutableIntStateOf(0)
+        composeRule.setContent {
+            Hub(
+                games = games,
+                pickerOpen = pickerGame != null,
+                restoreFocusCount = pickerDismissals,
+            )
+            pickerGame?.let { current ->
+                SportsChannelPickerDialog(
+                    game = current,
+                    channels = CHANNELS,
+                    playback = SportsPlaybackHelper(),
+                    teamChannels = false,
+                    isFollowed = { false },
+                    onTune = { pickerGame = null },
+                    onFollowTeam = {},
+                    onOpenDetails = { pickerGame = null },
+                    onSetReminder = {
+                        pickerGame = null
+                        pickerDismissals++
+                    },
+                    onDismiss = {
+                        pickerGame = null
+                        pickerDismissals++
+                    },
+                )
+            }
+        }
+        composeRule.onNodeWithTag(sportsHubCardTag("3")).performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.onNodeWithTag(sportsHubCardTag("3")).assertIsFocused()
+
+        composeRule.runOnIdle { pickerGame = liveGame("3") }
+        composeRule.onNodeWithTag(SPORTS_CHANNEL_PICKER_TAG).assertExists()
+
+        composeRule.runOnIdle { games = listOf(liveGame("1"), liveGame("2"), liveGame("4")) }
+        composeRule.runOnIdle { games = listOf(liveGame("1"), liveGame("2"), liveGame("4"), liveGame("5")) }
+
+        composeRule.runOnIdle {
+            pickerGame = null
+            pickerDismissals++
+        }
+
+        composeRule.onNodeWithTag(sportsHubCardTag("4")).assertIsFocused()
+    }
+
+    @Test
+    fun focusOutsideTheHubIsNotStolenOnRefreshOrNavigationClose() {
+        var games by mutableStateOf(listOf(liveGame("1"), liveGame("2"), liveGame("3")))
+        var pickerOpen by mutableStateOf(false)
+        composeRule.setContent {
+            Column {
+                Box(Modifier.size(40.dp).focusable().testTag("outside"))
+                Hub(games = games, modifier = Modifier.weight(1f), pickerOpen = pickerOpen)
+            }
+        }
+        composeRule.onNodeWithTag(sportsHubCardTag("2")).performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.onNodeWithTag("outside").performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.onNodeWithTag("outside").assertIsFocused()
+
+        composeRule.runOnIdle { games = listOf(liveGame("1"), liveGame("3")) }
+        composeRule.onNodeWithTag("outside").assertIsFocused()
+
+        composeRule.runOnIdle { pickerOpen = true }
+        composeRule.runOnIdle { pickerOpen = false }
+        composeRule.onNodeWithTag("outside").assertIsFocused()
+    }
+
     private fun click(tag: String) {
         composeRule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
     }
@@ -118,6 +197,9 @@ class SportsHubTvScreenTest {
         games: List<ScheduleGameDto>,
         memory: SportsHubMemory = remember { SportsHubMemory() },
         actions: SportsHubActions = SportsHubActions(),
+        modifier: Modifier = Modifier,
+        pickerOpen: Boolean = false,
+        restoreFocusCount: Int = 0,
     ) {
         SportsHubTvContent(
             state =
@@ -130,7 +212,10 @@ class SportsHubTvScreenTest {
             slots = featuredSlots(CHANNELS, SportsPlaybackHelper().tuneOrder(CHANNELS)),
             today = LocalDate.parse(TODAY),
             actions = actions,
+            modifier = modifier,
             memory = memory,
+            pickerOpen = pickerOpen,
+            restoreFocusCount = restoreFocusCount,
         )
     }
 

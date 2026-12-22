@@ -10,7 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.SportsTeamDto
+import app.grainwave.livetv.api.TeamChannelDto
 import app.grainwave.livetv.sports.SportsSpoiler
 import app.grainwave.livetv.sports.TeamBrowserUiState
 import app.grainwave.livetv.sports.TeamPageLoadState
@@ -92,6 +94,27 @@ private fun readyBrowserLayout(state: TeamBrowserUiState.Ready): TeamBoardLayout
     )
 }
 
+/** Gives every id a key of its own, also when a gateway lists one twice. */
+private fun uniqueKeys(
+    ids: List<String>,
+    keyOf: (String) -> String,
+): List<String> {
+    val seen = HashMap<String, Int>(ids.size)
+    return ids.map { raw ->
+        val copy = (seen[raw] ?: 0) + 1
+        seen[raw] = copy
+        keyOf(if (copy == 1) raw else "$raw#$copy")
+    }
+}
+
+/** Unique focus and grid item keys for a team page's channels, in order. */
+internal fun teamPageChannelKeys(channels: List<TeamChannelDto>): List<String> =
+    uniqueKeys(channels.map { it.id }, TeamBoardKeys::channel)
+
+/** Unique focus and grid item keys for a team page's next games, in order. */
+internal fun teamPageGameKeys(games: List<ScheduleGameDto>): List<String> =
+    uniqueKeys(games.map { it.id }, TeamBoardKeys::game)
+
 /** Lays out a team page whose viewer has revealed the scores of [revealed]. */
 internal fun teamPageLayout(
     state: TeamPageUiState,
@@ -103,8 +126,8 @@ internal fun teamPageLayout(
         is TeamPageLoadState.Error -> return statusLayout(TeamBoardStatus.ERROR)
         is TeamPageLoadState.Ready -> Unit
     }
-    val channels = state.channels.map { TeamBoardKeys.channel(it.id) }
-    val games = state.nextGames.map { TeamBoardKeys.game(it.id) }
+    val channels = teamPageChannelKeys(state.channels)
+    val games = teamPageGameKeys(state.nextGames)
     return TeamBoardLayout(
         focusable =
             buildList {
