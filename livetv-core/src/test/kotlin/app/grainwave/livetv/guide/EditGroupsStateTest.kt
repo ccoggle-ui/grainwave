@@ -4,6 +4,10 @@ package app.grainwave.livetv.guide
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelGroupView
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +15,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class EditGroupsStateTest {
     private val writer = FakeWriter()
 
@@ -174,6 +179,129 @@ class EditGroupsStateTest {
             assertEquals(emptyList<String>(), writer.calls)
         }
 
+    @Test
+    fun overlappingWriteIsRefusedWhileSaving() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            writer.gate = gate
+            val state = state(1, 2)
+
+            var firstResult: Boolean? = null
+            val first = launch { firstResult = state.rename(1, "Sports") }
+            runCurrent()
+
+            assertTrue(state.model.value.saving)
+            assertFalse(state.rename(2, "News"))
+            assertFalse(state.resetName(1))
+            assertFalse(state.resetAll())
+            state.pickUp(1)
+            assertNull(state.model.value.selectedId)
+            assertEquals(listOf("rename 1 Sports"), writer.calls)
+
+            gate.complete(Unit)
+            first.join()
+
+            assertEquals(true, firstResult)
+            assertFalse(state.model.value.saving)
+            assertFalse(state.model.value.saveFailed)
+        }
+
+    @Test
+    fun savingIsReleasedAfterFailureExceptionAndCancellation() =
+        runTest {
+            val state = state(1, 2)
+
+            writer.succeeds = false
+            assertFalse(state.rename(1, "Sports"))
+            assertFalse(state.model.value.saving)
+            assertTrue(state.model.value.saveFailed)
+
+            val gate = CompletableDeferred<Unit>()
+            writer.succeeds = true
+            writer.gate = gate
+            val retry = launch { state.rename(1, "Sports") }
+            runCurrent()
+            assertTrue(state.model.value.saving)
+            assertFalse(state.model.value.saveFailed)
+            gate.complete(Unit)
+            retry.join()
+            assertFalse(state.model.value.saving)
+            assertFalse(state.model.value.saveFailed)
+
+            writer.gate = null
+            writer.failure = IllegalStateException("disk full")
+            var renameThrown: Throwable? = null
+            try {
+                state.rename(1, "News")
+            } catch (e: IllegalStateException) {
+                renameThrown = e
+            }
+            assertTrue(renameThrown is IllegalStateException)
+            assertFalse(state.model.value.saving)
+            assertTrue(state.model.value.saveFailed)
+
+            state.pickUp(1)
+            state.moveSelected(1)
+            var dropThrown: Throwable? = null
+            try {
+                state.drop()
+            } catch (e: IllegalStateException) {
+                dropThrown = e
+            }
+            assertTrue(dropThrown is IllegalStateException)
+            assertFalse(state.model.value.saving)
+            assertTrue(state.model.value.saveFailed)
+            assertEquals(listOf(1, 2), state.shownIds())
+
+            writer.failure = null
+            val cancelGate = CompletableDeferred<Unit>()
+            writer.gate = cancelGate
+            val cancelled = launch { state.resetAll() }
+            runCurrent()
+            assertTrue(state.model.value.saving)
+            cancelled.cancel()
+            cancelled.join()
+            assertFalse(state.model.value.saving)
+
+            writer.gate = null
+            assertTrue(state.resetAll())
+            assertFalse(state.model.value.saving)
+            assertFalse(state.model.value.saveFailed)
+        }
+
+    @Test
+    fun repositoryEmissionDuringResetAllAndRenameIsDisplayed() =
+        runTest {
+            val resetGate = CompletableDeferred<Unit>()
+            writer.gate = resetGate
+            val state = state(2, 1)
+
+            val reset = launch { state.resetAll() }
+            runCurrent()
+            assertTrue(state.model.value.saving)
+
+            state.submitGroups(listOf(group(1), group(2)))
+            assertEquals(listOf(1, 2), state.shownIds())
+
+            resetGate.complete(Unit)
+            reset.join()
+            assertEquals(listOf(1, 2), state.shownIds())
+            assertFalse(state.model.value.saving)
+
+            val renameGate = CompletableDeferred<Unit>()
+            writer.gate = renameGate
+            val rename = launch { state.rename(1, "Sports") }
+            runCurrent()
+
+            state.submitGroups(listOf(group(1, "Sports"), group(2)))
+            assertEquals("Sports", state.model.value.groups.first().name)
+
+            renameGate.complete(Unit)
+            rename.join()
+            assertEquals("Sports", state.model.value.groups.first().name)
+            assertFalse(state.model.value.saving)
+        }
+
     private fun state(vararg ids: Int) = EditGroupsState(ids.map { group(it) }, writer)
 
     private fun group(id: Int, name: String = "Group $id") = EditableGroup(id, name, channelCount = 1)
@@ -183,6 +311,8 @@ class EditGroupsStateTest {
     private class FakeWriter : GroupOverrideWriter {
         val calls = mutableListOf<String>()
         var succeeds = true
+        var gate: CompletableDeferred<Unit>? = null
+        var failure: Throwable? = null
 
         override suspend fun setOrder(orderedGroupIds: List<Int>) = record("order $orderedGroupIds")
 
@@ -190,8 +320,10 @@ class EditGroupsStateTest {
 
         override suspend fun resetAll() = record("resetAll")
 
-        private fun record(call: String): Boolean {
+        private suspend fun record(call: String): Boolean {
             calls.add(call)
+            gate?.await()
+            failure?.let { throw it }
             return succeeds
         }
     }

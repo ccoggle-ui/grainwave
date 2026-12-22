@@ -66,6 +66,8 @@ class SourceCascadeDeleterInstrumentedTest {
                 "SELECT COUNT(*) FROM livetv_programmes WHERE sourceId = ?" to GATEWAY_SOURCE_ID,
                 "SELECT COUNT(*) FROM livetv_channels WHERE scope = ?" to "gateway",
                 "SELECT COUNT(*) FROM livetv_channels WHERE scope = ?" to "src:$OTHER_SOURCE_ID",
+                "SELECT COUNT(*) FROM livetv_group_overrides WHERE scope = ?" to GATEWAY_SCOPE,
+                "SELECT COUNT(*) FROM livetv_group_overrides WHERE scope = ?" to OTHER_SCOPE,
                 "SELECT COUNT(*) FROM livetv_local_ids WHERE sourceId = ?" to OTHER_SOURCE_ID,
                 "SELECT COUNT(*) FROM livetv_fav_list_items WHERE sourceId = ?" to OTHER_SOURCE_ID,
             )
@@ -119,6 +121,28 @@ class SourceCascadeDeleterInstrumentedTest {
             assertCounterRowIntact()
         }
 
+    @Test
+    fun deleteSourceRemovesGroupOverridesOfTargetScopeOnly() =
+        runBlocking {
+            exec(
+                "INSERT INTO livetv_group_overrides (scope, groupId, position, displayName, missedRefreshes) " +
+                    "VALUES (?, 2, 1, 'Sports', 0)",
+                TARGET_SCOPE,
+            )
+            exec(
+                "INSERT INTO livetv_group_overrides (scope, groupId, position, displayName, missedRefreshes) " +
+                    "VALUES (?, -3, 2, 'Merged', 1)",
+                TARGET_SCOPE,
+            )
+            val deleter = SourceCascadeDeleter(database, chunkSize = TEST_CHUNK_SIZE)
+
+            deleter.deleteSource(TARGET_SOURCE_ID)
+
+            assertEquals(0, countRows("SELECT COUNT(*) FROM livetv_group_overrides WHERE scope = ?", TARGET_SCOPE))
+            assertEquals(1, countRows("SELECT COUNT(*) FROM livetv_group_overrides WHERE scope = ?", OTHER_SCOPE))
+            assertEquals(1, countRows("SELECT COUNT(*) FROM livetv_group_overrides WHERE scope = ?", GATEWAY_SCOPE))
+        }
+
     private fun assertTargetRowsGone() {
         assertCounts(
             0,
@@ -126,6 +150,7 @@ class SourceCascadeDeleterInstrumentedTest {
             "SELECT COUNT(*) FROM livetv_channels WHERE scope = ?" to "src:$TARGET_SOURCE_ID",
             "SELECT COUNT(*) FROM livetv_groups WHERE scope = ?" to "src:$TARGET_SOURCE_ID",
             "SELECT COUNT(*) FROM livetv_favorites WHERE scope = ?" to "src:$TARGET_SOURCE_ID",
+            "SELECT COUNT(*) FROM livetv_group_overrides WHERE scope = ?" to "src:$TARGET_SOURCE_ID",
             "SELECT COUNT(*) FROM livetv_fav_list_items WHERE sourceId = ?" to TARGET_SOURCE_ID,
             "SELECT COUNT(*) FROM livetv_channel_order WHERE scope = ?" to "src:$TARGET_SOURCE_ID",
             "SELECT COUNT(*) FROM livetv_programmes WHERE sourceId = ?" to TARGET_SOURCE_ID,
@@ -274,6 +299,11 @@ class SourceCascadeDeleterInstrumentedTest {
             scope,
             "chan-${channelPrefix}0",
         )
+        exec(
+            "INSERT INTO livetv_group_overrides (scope, groupId, position, displayName, missedRefreshes) " +
+                "VALUES (?, 1, 0, 'Custom News', 0)",
+            scope,
+        )
     }
 
     /** [tableName] is a literal table name from the call sites above (`livetv_programmes[_staging]`). */
@@ -329,8 +359,8 @@ class SourceCascadeDeleterInstrumentedTest {
         const val TARGET_STAGING_COUNT: Int = 3
         const val TARGET_CHANNEL_COUNT: Int = 3
 
-        /** 5 programmes + 3 staging + 3 channels + 1 group + 1 favorite + 1 fav list item + 1 order + 2 local ids + 1 source. */
-        const val TARGET_TOTAL_ROWS: Int = 18
+        /** 5 programmes + 3 staging + 3 channels + 1 group + 1 favorite + 1 group override + 1 fav list item + 1 order + 2 local ids + 1 source. */
+        const val TARGET_TOTAL_ROWS: Int = 19
 
         const val BASE_START_MS: Long = 1_700_000_000_000L
         const val HOUR_MS: Long = 60L * 60L * 1000L

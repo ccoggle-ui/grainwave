@@ -9,8 +9,11 @@ import app.grainwave.livetv.reminders.Reminder
 import app.grainwave.livetv.reminders.ReminderKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -274,11 +277,59 @@ class FollowReminderSyncTest {
         assertEquals(listOf("50"), moved.map { it.channelId })
     }
 
+    @Test
+    fun `a session switch clears tracking state and syncs again without wiping on first emission`() = runTest {
+        val session = MutableStateFlow<String?>("session-1")
+        channels["g1"] = listOf(target(42))
+        channels["g3"] = listOf(target(42), target(50, confirmed = true))
+        publish(
+            game("g1", followed = true),
+            game("g2", followed = true),
+            game("g3", confirmedChannelCount = 1),
+            game("g4", confirmedChannelCount = 1),
+        )
+        reminders.value = listOf(
+            reminder(ReminderKind.GAME, "g3", "42"),
+            reminder(ReminderKind.GAME, "g4", "42"),
+        )
+        val sync = sync(this, sessionSignals = session)
+
+        sync.syncOnce()
+        assertEquals(listOf("g1"), written.map { it.refId })
+        assertEquals(listOf("g3" to "50"), moved.map { it.refId to it.channelId })
+
+        // Make g2 and g4 ready and reset g3's reminder without advancing past the retry delay.
+        channels["g2"] = listOf(target(43))
+        channels["g4"] = listOf(target(42), target(50, confirmed = true))
+        reminders.value = listOf(
+            reminder(ReminderKind.GAME, "g3", "42"),
+            reminder(ReminderKind.GAME, "g4", "42"),
+        )
+
+        sync.start()
+        runCurrent()
+        assertEquals("first emission must not clear created or retry state", listOf("g1"), written.map { it.refId })
+        assertEquals(
+            "first emission must not clear settled or move-retry state",
+            listOf("g3" to "50"),
+            moved.map { it.refId to it.channelId },
+        )
+
+        session.value = "session-2"
+        runCurrent()
+        assertEquals(listOf("g1", "g1", "g2"), written.map { it.refId })
+        assertEquals(
+            listOf("g3" to "50", "g3" to "50", "g4" to "50"),
+            moved.map { it.refId to it.channelId },
+        )
+    }
+
     // --- helpers -----------------------------------------------------------------------------
 
     private fun sync(
         scope: TestScope,
         onWritten: (Reminder) -> Unit = {},
+        sessionSignals: Flow<String?> = emptyFlow(),
     ): FollowReminderSync =
         FollowReminderSync(
             schedule = schedule,
@@ -305,6 +356,7 @@ class FollowReminderSyncTest {
                 accept
             },
             scope = scope.backgroundScope,
+            sessionSignals = sessionSignals,
             clockMs = { nowMs },
         )
 

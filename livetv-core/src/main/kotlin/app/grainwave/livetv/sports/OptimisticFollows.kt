@@ -67,9 +67,22 @@ internal class OptimisticFollows(
         scope.launch {
             val outcome =
                 try {
-                    // An older follow may be stored under the team's name; removing it needs that key.
-                    val storedKey = team.followIn(repository.followedTeams.value)?.teamKey
-                    repository.toggleFollow(league = team.league, teamKey = storedKey ?: team.id)
+                    if (!repository.followsLoaded.value) repository.onScreenOpened()
+                    if (!repository.followsLoaded.value) {
+                        FollowToggleOutcome.Failed
+                    } else {
+                        // An older follow may be stored under the team's name; removing it needs that key.
+                        val existing = team.followIn(repository.followedTeams.value)
+                        if ((existing != null) == wanted) {
+                            FollowToggleOutcome.Updated(
+                                teamKey = existing?.teamKey ?: team.id,
+                                following = wanted,
+                                teams = repository.followedTeams.value,
+                            )
+                        } else {
+                            repository.toggleFollow(league = team.league, teamKey = existing?.teamKey ?: team.id)
+                        }
+                    }
                 } finally {
                     pending.update { it - ref }
                 }

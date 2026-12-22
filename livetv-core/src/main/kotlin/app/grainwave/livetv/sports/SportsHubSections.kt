@@ -41,12 +41,11 @@ data class FollowedTeamTile(
     val follow: FollowedTeam,
     val team: SportsTeamDto?,
     val game: ScheduleGameDto?,
+    /** True when [game] is in progress rather than upcoming. */
+    val isLive: Boolean = game != null && SportsContract.normalizeGameState(game.state) == SportsContract.STATE_IN,
 ) {
     /** Stable Compose list key. */
     val key: String get() = "team:${follow.league}:${follow.teamKey}"
-
-    /** True when [game] is in progress rather than upcoming. */
-    val isLive: Boolean get() = game != null && isInProgress(game)
 }
 
 /**
@@ -76,7 +75,7 @@ fun selectFeaturedGame(
     nowMs: Long,
     priority: List<String> = SportsLeagues.DEFAULT_PRIORITY,
 ): FeaturedGame? {
-    val live = games.filter(::isInProgress).sortedWith(liveOrder(priority))
+    val live = games.filter { isInProgress(it, nowMs) }.sortedWith(liveOrder(priority))
     val next = games.filter { isUpcoming(it, nowMs) }.sortedWith(startOrder(priority))
     live.firstOrNull { it.followed }?.let { return FeaturedGame(it, FeaturedReason.LIVE_FOLLOWED) }
     live.firstOrNull()?.let { return FeaturedGame(it, FeaturedReason.LIVE) }
@@ -114,7 +113,7 @@ fun buildSportsHubSections(
             .sortedWith(byStart)
     upNext.mapTo(shown) { it.id }
 
-    val alsoLive = games.filter { isInProgress(it) && it.id !in shown }.sortedWith(liveOrder(priority))
+    val alsoLive = games.filter { isInProgress(it, nowMs) && it.id !in shown }.sortedWith(liveOrder(priority))
     alsoLive.mapTo(shown) { it.id }
 
     return SportsHubSections(
@@ -140,6 +139,7 @@ private fun followedTeamTiles(
         .map { follow ->
             val own = listOf(follow)
             val ownGames = games.filter { gameIsFollowed(it, own) }
+            val nextGame = liveAndUpcomingGames(ownGames, nowMs, priority).firstOrNull()
             FollowedTeamTile(
                 follow = follow,
                 team =
@@ -149,7 +149,8 @@ private fun followedTeamTiles(
                                 .firstOrNull { teamMatchesFollow(it, game.league, own) }
                                 ?.toSportsTeam(follow)
                         },
-                game = liveAndUpcomingGames(ownGames, nowMs, priority).firstOrNull(),
+                game = nextGame,
+                isLive = nextGame != null && isInProgress(nextGame, nowMs),
             )
         }
         // The same team can be followed twice, once by id and once by name.
@@ -170,8 +171,8 @@ internal fun liveAndUpcomingGames(
     priority: List<String> = SportsLeagues.DEFAULT_PRIORITY,
 ): List<ScheduleGameDto> =
     games
-        .filter { isInProgress(it) || isUpcoming(it, nowMs) }
-        .sortedWith(compareByDescending<ScheduleGameDto>(::isInProgress).then(startOrder(priority)))
+        .filter { isInProgress(it, nowMs) || isUpcoming(it, nowMs) }
+        .sortedWith(compareByDescending<ScheduleGameDto> { isInProgress(it, nowMs) }.then(startOrder(priority)))
 
 /** The local day of [nowMs] in [timeZoneId], in the `yyyy-MM-dd` form of [ScheduleGameDto.day]. */
 internal fun localDayOf(
@@ -190,27 +191,39 @@ internal fun localDayOf(
 }
 
 /**
- * True when ESPN says [game] is being played. Narrower than [isLiveGame], which also accepts a
- * programme on air: a pre-game show or a replay of a finished game would pass that.
+ * True when [game] is being played at [nowMs]: ESPN reports it in progress, or an untracked game
+ * (`STATE_UNKNOWN`) has reached its start and is on air. `pre` and `post` games stay excluded even
+ * when `onNow` (pre-game shows and replays).
  */
-internal fun isInProgress(game: ScheduleGameDto): Boolean =
-    SportsContract.normalizeGameState(game.state) == SportsContract.STATE_IN
+internal fun isInProgress(
+    game: ScheduleGameDto,
+    nowMs: Long,
+): Boolean =
+    when (SportsContract.normalizeGameState(game.state)) {
+        SportsContract.STATE_IN -> true
+        SportsContract.STATE_UNKNOWN -> game.onNow && scheduleStartMs(game) <= nowMs
+        else -> false
+    }
 
 /**
- * True when [game] has not been played yet. A game ESPN does not track has no usable state, so its
- * start time decides.
+ * True when [game] has not been played yet. `pre` and `delayed` games stop counting once [game]'s
+ * `endUtc` has passed; an untracked game (`STATE_UNKNOWN`) is upcoming until its start time.
  */
 private fun isUpcoming(
     game: ScheduleGameDto,
     nowMs: Long,
 ): Boolean =
     when (SportsContract.normalizeGameState(game.state)) {
-        SportsContract.STATE_PRE, SportsContract.STATE_DELAYED ->
-            (game.endUtc?.let(::parseGuideInstantMs) ?: Long.MAX_VALUE) > nowMs
-
+        SportsContract.STATE_PRE, SportsContract.STATE_DELAYED -> !hasEnded(game, nowMs)
         SportsContract.STATE_UNKNOWN -> scheduleStartMs(game) > nowMs
         else -> false
     }
+
+/** True when [game] carries an `endUtc` at or before [nowMs]. */
+internal fun hasEnded(
+    game: ScheduleGameDto,
+    nowMs: Long,
+): Boolean = (game.endUtc?.let(::parseGuideInstantMs) ?: Long.MAX_VALUE) <= nowMs
 
 private fun isCalledOff(game: ScheduleGameDto): Boolean =
     when (SportsContract.normalizeGameState(game.state)) {

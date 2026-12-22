@@ -10,6 +10,7 @@ import app.grainwave.livetv.api.SportsCalendarResponse
 import app.grainwave.livetv.api.SportsContract
 import app.grainwave.livetv.api.SportsLiveResponse
 import app.grainwave.livetv.api.SportsScheduleResponse
+import app.grainwave.livetv.api.SportsTeamDto
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.testing.InMemoryPreferencesDataStore
 import kotlinx.coroutines.CompletableDeferred
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -274,6 +276,67 @@ class SportsHubViewModelTest {
             assertTrue(nba.sections.alsoLive.isEmpty())
         }
 
+    @Test
+    fun `late teamsSupported loads the team catalogue once while visible and stops when hidden`() =
+        runTest {
+            val bills = SportsTeamDto(id = "2", league = "nfl", name = "Buffalo Bills")
+            val source =
+                FakeSportsSource(
+                    payload = schedule(),
+                    follows = listOf(FollowedTeam(league = "nfl", teamKey = "2")),
+                    teamsSupported = false,
+                ).apply {
+                    teamsAnswer = SportsTeamsState.Ready(listOf(SportsTeamLeague("nfl", "NFL", listOf(bills))))
+                }
+            val viewModel = hub(source)
+
+            viewModel.setScreenVisible(true)
+            runCurrent()
+            assertEquals(0, source.teamRefreshes.value)
+
+            source.teamsSupported.value = true
+            runCurrent()
+            assertEquals(1, source.teamRefreshes.value)
+            assertEquals("Buffalo Bills", viewModel.state.value.sections.yourTeams.single().team?.name)
+
+            source.followedTeams.value =
+                listOf(FollowedTeam(league = "nfl", teamKey = "2"), FollowedTeam(league = "nba", teamKey = "18"))
+            runCurrent()
+            assertEquals("additional follows do not reload the catalogue", 1, source.teamRefreshes.value)
+
+            viewModel.setScreenVisible(false)
+            runCurrent()
+            source.followedTeams.value = emptyList()
+            runCurrent()
+            source.followedTeams.value = listOf(FollowedTeam(league = "nfl", teamKey = "2"))
+            runCurrent()
+            assertEquals("hidden hub stops loading the catalogue", 1, source.teamRefreshes.value)
+        }
+
+    @Test
+    fun `following a first team while visible loads the team catalogue once`() =
+        runTest {
+            val bills = SportsTeamDto(id = "2", league = "nfl", name = "Buffalo Bills")
+            val source =
+                FakeSportsSource(
+                    payload = schedule(),
+                    follows = emptyList(),
+                    teamsSupported = true,
+                ).apply {
+                    teamsAnswer = SportsTeamsState.Ready(listOf(SportsTeamLeague("nfl", "NFL", listOf(bills))))
+                }
+            val viewModel = hub(source)
+
+            viewModel.setScreenVisible(true)
+            runCurrent()
+            assertEquals(0, source.teamRefreshes.value)
+
+            source.followedTeams.value = listOf(FollowedTeam(league = "nfl", teamKey = "2"))
+            runCurrent()
+            assertEquals(1, source.teamRefreshes.value)
+            assertEquals("Buffalo Bills", viewModel.state.value.sections.yourTeams.single().team?.name)
+        }
+
     private fun TestScope.hub(
         source: SportsSource,
         preferences: LiveTvPreferences = LiveTvPreferences(InMemoryPreferencesDataStore()),
@@ -394,6 +457,7 @@ internal class FakeSportsSource(
     val screenOpens = MutableStateFlow(0)
     val scheduleRefreshes = MutableStateFlow(0)
     val liveRefreshes = MutableStateFlow(0)
+    val teamRefreshes = MutableStateFlow(0)
     val followWrites = MutableStateFlow<List<Pair<String, String>>>(emptyList())
 
     override fun deviceTimeZone(): String = "America/New_York"
@@ -427,6 +491,7 @@ internal class FakeSportsSource(
     ): GatewayResult<SportsCalendarResponse> = GatewayResult.Success(SportsCalendarResponse(from = from, to = to))
 
     override suspend fun refreshTeams(force: Boolean) {
+        teamRefreshes.update { it + 1 }
         teamsState.value = teamsAnswer
     }
 

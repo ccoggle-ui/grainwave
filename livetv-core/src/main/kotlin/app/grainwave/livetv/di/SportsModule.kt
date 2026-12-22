@@ -4,6 +4,7 @@ package app.grainwave.livetv.di
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.reminders.ReminderService
 import app.grainwave.livetv.repository.ChannelRepository
+import app.grainwave.livetv.session.SiloSessionProvider
 import app.grainwave.livetv.sports.FollowReminderSync
 import app.grainwave.livetv.sports.SportsHubViewModel
 import app.grainwave.livetv.sports.SportsPlaybackHelper
@@ -68,6 +69,7 @@ val sportsModule: Module =
                 addReminder = { reminder -> reminders.addReminder(reminder) },
                 moveReminder = { reminder, channelId -> reminders.moveReminder(reminder, channelId) },
                 scope = get(LIVETV_SPORTS_SCOPE),
+                sessionSignals = get<SiloSessionProvider>().sessionSignals,
                 refresh = {
                     source.refreshFollowsIfDue()
                     source.refreshSchedule()

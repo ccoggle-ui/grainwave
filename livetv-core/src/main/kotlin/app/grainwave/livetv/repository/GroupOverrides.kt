@@ -148,21 +148,7 @@ class GroupOverrideRepository(
         groupId: Int,
         position: Int?,
     ) = withContext(ioDispatcher) {
-        val existing = dao.get(scope, groupId)
-        val displayName = existing?.displayName?.trim()?.takeIf { it.isNotEmpty() }
-        if (position == null && displayName == null) {
-            dao.delete(scope, groupId)
-        } else {
-            dao.upsert(
-                LiveGroupOverrideEntity(
-                    scope = scope,
-                    groupId = groupId,
-                    position = position,
-                    displayName = displayName,
-                    missedRefreshes = existing?.missedRefreshes ?: 0,
-                ),
-            )
-        }
+        dao.setPosition(scope = scope, groupId = groupId, position = position)
     }
 
     /**
@@ -176,23 +162,8 @@ class GroupOverrideRepository(
         scope: String,
         orderedGroupIds: List<Int>,
     ) = withContext(ioDispatcher) {
-        val distinctIds = orderedGroupIds.distinct()
-        if (distinctIds.isEmpty()) return@withContext
-        val existingById = dao.getForScope(scope).associateBy { it.groupId }
-        val heldPositions = (existingById - distinctIds.toSet()).values.mapNotNullTo(HashSet()) { it.position }
-        val freePositions = generateSequence(0) { it + 1 }.filterNot { it in heldPositions }
-        val upserts =
-            distinctIds.asSequence().zip(freePositions) { groupId, position ->
-                val existing = existingById[groupId]
-                LiveGroupOverrideEntity(
-                    scope = scope,
-                    groupId = groupId,
-                    position = position,
-                    displayName = existing?.displayName?.trim()?.takeIf { it.isNotEmpty() },
-                    missedRefreshes = existing?.missedRefreshes ?: 0,
-                )
-            }.toList()
-        dao.upsertAll(upserts)
+        if (orderedGroupIds.isEmpty()) return@withContext
+        dao.setOrder(scope = scope, orderedGroupIds = orderedGroupIds)
     }
 
     /**
@@ -204,21 +175,7 @@ class GroupOverrideRepository(
         groupId: Int,
         name: String?,
     ) = withContext(ioDispatcher) {
-        val normalized = name?.trim()?.takeIf { it.isNotEmpty() }
-        val existing = dao.get(scope, groupId)
-        if (normalized == null && existing?.position == null) {
-            dao.delete(scope, groupId)
-        } else {
-            dao.upsert(
-                LiveGroupOverrideEntity(
-                    scope = scope,
-                    groupId = groupId,
-                    position = existing?.position,
-                    displayName = normalized,
-                    missedRefreshes = existing?.missedRefreshes ?: 0,
-                ),
-            )
-        }
+        dao.rename(scope = scope, groupId = groupId, name = name)
     }
 
     /** Deletes the override for ([scope], [groupId]). */
@@ -243,23 +200,6 @@ class GroupOverrideRepository(
         if (!isRefreshCountable) {
             return@withContext GroupOverrideReconcileResult(emptyList(), emptyList())
         }
-        val existing = dao.getForScope(scope)
-        if (existing.isEmpty()) {
-            return@withContext GroupOverrideReconcileResult(emptyList(), emptyList())
-        }
-        val result =
-            reconcileGroupOverrides(
-                existing = existing,
-                presentGroupIds = presentGroupIds,
-                isRefreshCountable = true,
-            )
-        if (result.upserts.isNotEmpty() || result.deletedGroupIds.isNotEmpty()) {
-            dao.applyReconcile(
-                scope = scope,
-                upserts = result.upserts,
-                deletedGroupIds = result.deletedGroupIds,
-            )
-        }
-        result
+        dao.reconcile(scope = scope, presentGroupIds = presentGroupIds)
     }
 }

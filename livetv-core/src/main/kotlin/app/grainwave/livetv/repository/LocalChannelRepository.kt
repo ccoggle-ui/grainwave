@@ -354,8 +354,7 @@ class LocalChannelRepository(
     private suspend fun reconcileGroupOverridesForScope() {
         val overrideDao = groupOverrideDao ?: return
         withContext(ioDispatcher) {
-            val existing = overrideDao.getForScope(cacheScope)
-            if (existing.isEmpty()) return@withContext
+            if (overrideDao.getForScope(cacheScope).isEmpty()) return@withContext
             val nonEmptyGroupIds = dao.getGroupChannelCounts(cacheScope).mapTo(HashSet()) { it.groupId }
             val presentGroupIds =
                 dao.getGroups(cacheScope)
@@ -363,19 +362,7 @@ class LocalChannelRepository(
                     .map { it.groupId }
                     .filter { it in nonEmptyGroupIds }
                     .toSet()
-            val result =
-                reconcileGroupOverrides(
-                    existing = existing,
-                    presentGroupIds = presentGroupIds,
-                    isRefreshCountable = true,
-                )
-            if (result.upserts.isNotEmpty() || result.deletedGroupIds.isNotEmpty()) {
-                overrideDao.applyReconcile(
-                    scope = cacheScope,
-                    upserts = result.upserts,
-                    deletedGroupIds = result.deletedGroupIds,
-                )
-            }
+            overrideDao.reconcile(scope = cacheScope, presentGroupIds = presentGroupIds)
         }
     }
 

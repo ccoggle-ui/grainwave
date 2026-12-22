@@ -5,10 +5,13 @@ import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.reminders.Reminder
 import app.grainwave.livetv.reminders.ReminderKind
 import app.grainwave.livetv.reminders.reminderKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -27,16 +30,17 @@ const val FOLLOW_REMINDER_RETRY_MS: Long = 10L * 60L * 1000L
  * `/me/reminders`, on the game's first playable channel, so the in-app banner (or the system
  * notification) fires without the viewer opening the game. A game is handled once: a reminder that
  * already exists for it (a game reminder, or the programme-kind reminder the sports screens save by
- * hand) or that this process already created is never added again, and a game of an unfollowed team
+ * hand) or that this session already created is never added again, and a game of an unfollowed team
  * is ignored.
  *
  * That first channel may only be a guess, so once a game reports a confirmed channel every upcoming
  * reminder for it - followed or set by hand - that sits on an unconfirmed one is moved to the
- * first-ranked confirmed channel. Each game and channel pair is settled once per process, so a viewer
+ * first-ranked confirmed channel. Each game and channel pair is settled once per session, so a viewer
  * who picks the old channel again keeps it.
  *
- * A removed auto-created reminder is not recreated while this process lives; the created set is not
- * persisted, so it can return after a restart if the team is still followed.
+ * A removed auto-created reminder is not recreated while this session lives; the created set is not
+ * persisted, so it can return after a restart or a profile/server switch if the team is still
+ * followed.
  *
  * Plain on purpose: the schedule, follows, reminders, channel lookup and write are passed in, so
  * the class runs on the JVM with no Ktor, Room or WorkManager; the Koin `sportsModule` wires it to the
@@ -47,6 +51,8 @@ const val FOLLOW_REMINDER_RETRY_MS: Long = 10L * 60L * 1000L
  * @param moveReminder rewrites an existing reminder onto another stream id (as a string); true when
  * the gateway accepted it.
  * @param scope runs the collector and the refresh loop once [start] is called.
+ * @param sessionSignals emits the active Silo session key; a change clears per-session state and
+ * re-runs the sync for the new session.
  * @param refresh optional pull that keeps the schedule current while the app runs (see [start]).
  */
 class FollowReminderSync(
@@ -57,6 +63,7 @@ class FollowReminderSync(
     private val addReminder: suspend (Reminder) -> Boolean,
     private val moveReminder: suspend (reminder: Reminder, channelId: String) -> Boolean,
     private val scope: CoroutineScope,
+    private val sessionSignals: Flow<String?> = emptyFlow(),
     private val refresh: (suspend () -> Unit)? = null,
     private val clockMs: () -> Long = System::currentTimeMillis,
     private val refreshIntervalMs: Long = SPORTS_SCHEDULE_POLL_INTERVAL_MS,
@@ -66,14 +73,17 @@ class FollowReminderSync(
     private val retryAtMs = mutableMapOf<String, Long>()
     private val settledChannels = mutableSetOf<GameChannel>()
     private val moveRetryAtMs = mutableMapOf<GameChannel, Long>()
+    private var hasSessionKey: Boolean = false
+    private var lastSessionKey: String? = null
 
     @Volatile
     private var started: Boolean = false
 
     /**
      * Starts following the schedule on the constructor's scope; idempotent. Each change of the
-     * schedule, the follows or the reminders runs [syncOnce], and [refresh] (when given) re-reads the
-     * schedule every [refreshIntervalMs].
+     * schedule, the follows or the reminders runs [syncOnce], [sessionSignals] clears per-session
+     * state on a profile or server switch, and [refresh] (when given) re-reads the schedule every
+     * [refreshIntervalMs].
      */
     @Synchronized
     fun start() {
@@ -81,6 +91,9 @@ class FollowReminderSync(
         started = true
         scope.launch {
             combine(schedule, followedTeams, reminders) { _, _, _ -> }.collect { syncOnce() }
+        }
+        scope.launch {
+            sessionSignals.collect { sessionKey -> onSessionChanged(sessionKey) }
         }
         val pull = refresh ?: return
         scope.launch {
@@ -172,6 +185,35 @@ class FollowReminderSync(
         } else if (moved) {
             settledChannels += from
             settledChannels += from.copy(streamId = toStreamId)
+        }
+    }
+
+    private suspend fun onSessionChanged(sessionKey: String?) {
+        val changed = lock.withLock {
+            if (!hasSessionKey) {
+                hasSessionKey = true
+                lastSessionKey = sessionKey
+                return@withLock false
+            }
+            if (sessionKey == lastSessionKey) return@withLock false
+            lastSessionKey = sessionKey
+            created.clear()
+            retryAtMs.clear()
+            settledChannels.clear()
+            moveRetryAtMs.clear()
+            true
+        }
+        if (changed && sessionKey != null) {
+            refresh?.let { pull ->
+                try {
+                    pull()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Throwable) {
+                    // The periodic refresh loop will retry.
+                }
+            }
+            syncOnce()
         }
     }
 

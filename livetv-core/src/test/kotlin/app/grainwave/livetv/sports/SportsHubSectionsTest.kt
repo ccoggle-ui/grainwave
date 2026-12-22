@@ -188,6 +188,60 @@ class SportsHubSectionsTest {
         )
     }
 
+    @Test
+    fun `ended pre and delayed games sort with finished games`() {
+        val games =
+            listOf(
+                game("upcoming", start = "2026-11-29T19:00:00Z").copy(endUtc = "2026-11-29T22:00:00Z"),
+                game("delayed-active", start = "2026-11-29T17:00:00Z", state = SportsContract.STATE_DELAYED)
+                    .copy(endUtc = "2026-11-29T20:00:00Z"),
+                game("ended-pre", start = "2026-11-29T11:00:00Z").copy(endUtc = "2026-11-29T14:00:00Z"),
+                game("ended-delayed", start = "2026-11-29T12:00:00Z", state = SportsContract.STATE_DELAYED)
+                    .copy(endUtc = "2026-11-29T16:00:00Z"),
+                game("final", start = "2026-11-29T10:00:00Z", state = SportsContract.STATE_POST),
+            )
+        assertEquals(
+            listOf("delayed-active", "upcoming", "final", "ended-pre", "ended-delayed"),
+            games.sortedWith(sportsDayOrder(NOW)).map { it.id },
+        )
+    }
+
+    @Test
+    fun `an untracked on-now game that has started is live in the hub and sorts first`() {
+        val bills = team("2", "Buffalo Bills")
+        val untrackedLive =
+            game("untracked-live", start = "2026-11-29T17:00:00Z", state = SportsContract.STATE_UNKNOWN, followed = true)
+                .copy(onNow = true, home = bills)
+        val untrackedAlso =
+            game("untracked-also", start = "2026-11-29T17:30:00Z", state = SportsContract.STATE_UNKNOWN)
+                .copy(onNow = true)
+        val untrackedFuture =
+            game("untracked-future", start = LATER, state = SportsContract.STATE_UNKNOWN)
+                .copy(onNow = true)
+        val preOnNow =
+            game("pre-on-now", start = "2026-11-29T19:00:00Z", state = SportsContract.STATE_PRE)
+                .copy(onNow = true)
+        val postOnNow =
+            game("post-on-now", start = "2026-11-29T14:00:00Z", state = SportsContract.STATE_POST)
+                .copy(onNow = true)
+        val games = listOf(postOnNow, preOnNow, untrackedFuture, untrackedAlso, untrackedLive)
+
+        val sections = buildSportsHubSections(games, listOf(FollowedTeam("nfl", "2")), NOW, TODAY)
+
+        assertEquals("untracked-live", sections.featured?.game?.id)
+        assertEquals(FeaturedReason.LIVE_FOLLOWED, sections.featured?.reason)
+        assertEquals(listOf("untracked-also"), sections.alsoLive.map { it.id })
+        assertTrue(sections.yourTeams.single().isLive)
+        assertEquals("untracked-live", sections.yourTeams.single().game?.id)
+        assertEquals(listOf("pre-on-now", "untracked-future", "post-on-now"), sections.today.map { it.id })
+        assertEquals(
+            listOf("untracked-live", "untracked-also", "pre-on-now", "untracked-future", "post-on-now"),
+            games.sortedWith(sportsDayOrder(NOW)).map { it.id },
+        )
+        assertFeatured("pre-on-now", FeaturedReason.NEXT, postOnNow, preOnNow, untrackedFuture)
+        assertFeatured("untracked-future", FeaturedReason.NEXT, postOnNow, untrackedFuture)
+    }
+
     private fun assertFeatured(
         id: String,
         reason: FeaturedReason,

@@ -421,6 +421,136 @@ class GroupOverridesTest {
         assertNull(overrideDao.get(localScope, 102))
     }
 
+    @Test
+    fun `reconcile preserves a rename landing between read and write`() = runTest {
+        val dao = FakeGroupOverrideDao()
+        val repo = GroupOverrideRepository(dao = dao, ioDispatcher = StandardTestDispatcher(testScheduler))
+        dao.upsert(LiveGroupOverrideEntity(SCOPE, groupId = -7, position = 0, displayName = "Old Name"))
+
+        dao.onAfterGetForScope = { repo.rename(SCOPE, -7, "New Name") }
+        repo.reconcile(SCOPE, presentGroupIds = setOf(10), isRefreshCountable = true)
+
+        val row = dao.get(SCOPE, -7)
+        assertEquals("New Name", row?.displayName)
+        assertEquals(0, row?.position)
+        assertEquals(1, row?.missedRefreshes)
+    }
+
+    @Test
+    fun `reconcile does not resurrect overrides cleared by resetAll between read and write`() = runTest {
+        val dao = FakeGroupOverrideDao()
+        val repo = GroupOverrideRepository(dao = dao, ioDispatcher = StandardTestDispatcher(testScheduler))
+        dao.upsert(LiveGroupOverrideEntity(SCOPE, groupId = -7, position = 0, displayName = "Old Name"))
+        dao.upsert(LiveGroupOverrideEntity(SCOPE, groupId = 10, position = 1, displayName = "Sports", missedRefreshes = 2))
+
+        dao.onAfterGetForScope = { repo.resetAll(SCOPE) }
+        repo.reconcile(SCOPE, presentGroupIds = setOf(10), isRefreshCountable = true)
+
+        assertTrue(dao.getForScope(SCOPE).isEmpty())
+    }
+
+    @Test
+    fun `reconcile chunks updates and deletes under SQLite bind limit`() = runTest {
+        val dao = FakeGroupOverrideDao()
+        val repo = GroupOverrideRepository(dao = dao, ioDispatcher = StandardTestDispatcher(testScheduler))
+        dao.upsertAll(
+            (1..1_050).map { id ->
+                LiveGroupOverrideEntity(SCOPE, groupId = id, position = id, missedRefreshes = 0)
+            },
+        )
+
+        repo.reconcile(SCOPE, presentGroupIds = emptySet(), isRefreshCountable = true)
+        assertEquals(listOf(900, 150), dao.updateBatchSizes)
+
+        repo.reconcile(SCOPE, presentGroupIds = emptySet(), isRefreshCountable = true)
+        repo.reconcile(SCOPE, presentGroupIds = emptySet(), isRefreshCountable = true)
+        assertEquals(listOf(900, 150), dao.deleteBatchSizes)
+        assertTrue(dao.getForScope(SCOPE).isEmpty())
+    }
+
+    @Test
+    fun `repeated 304 responses do not delete an override after a single missing 200`() = runTest {
+        val cacheDao = FakeCacheDao()
+        val overrideDao = FakeGroupOverrideDao()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        overrideDao.upsert(
+            LiveGroupOverrideEntity(SCOPE, groupId = -7, position = 0, displayName = "Merged Away"),
+        )
+        overrideDao.upsert(
+            LiveGroupOverrideEntity(SCOPE, groupId = 10, position = 1, displayName = "Pro Sports"),
+        )
+
+        var forceInitial304 = false
+        var serverEtag = "e1"
+        val client =
+            HttpClient(MockEngine { request ->
+                when (request.url.encodedPath) {
+                    "/livetv/api/v1/channels" -> {
+                        val ifNoneMatch = request.headers[HttpHeaders.IfNoneMatch]?.trim('"')
+                        if (forceInitial304) {
+                            forceInitial304 = false
+                            respond("", HttpStatusCode.NotModified)
+                        } else if (ifNoneMatch == serverEtag) {
+                            respond("", HttpStatusCode.NotModified)
+                        } else {
+                            respond(
+                                content = gatewayBody(etag = serverEtag, stale = false, includeMerged = false),
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                        }
+                    }
+
+                    "/livetv/api/v1/me/favorites",
+                    "/livetv/api/v1/me/channel-order",
+                    -> respond(
+                        content = """{"etag":"u1","channelIds":[]}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                    )
+
+                    else -> respond("", HttpStatusCode.NotFound)
+                }
+            }) {
+                install(ContentNegotiation) { json(LiveTvJson) }
+            }
+        try {
+            val api =
+                LiveTvApi(
+                    httpClient = client,
+                    sessionProvider = FakeSessionProvider(),
+                    baseUrlProvider = { "https://silo.example.invalid/livetv" },
+                )
+            val repo =
+                ChannelRepository(
+                    dao = cacheDao,
+                    api = api,
+                    sessionProvider = FakeSessionProvider(),
+                    ioDispatcher = dispatcher,
+                    clockMs = { 1_000L },
+                    groupOverrideDao = overrideDao,
+                )
+
+            assertEquals(ChannelsRefreshResult.Updated, repo.refresh())
+            assertEquals(1, overrideDao.get(SCOPE, -7)?.missedRefreshes)
+
+            repeat(4) {
+                assertEquals(ChannelsRefreshResult.NotModified, repo.refresh())
+            }
+            assertEquals(1, overrideDao.get(SCOPE, -7)?.missedRefreshes)
+            assertEquals("Merged Away", overrideDao.get(SCOPE, -7)?.displayName)
+
+            // Retry path after a 304 on a blank cache token reconciles on the 200 retry.
+            cacheDao.upsertMeta(cacheDao.getMeta(SCOPE)!!.copy(token = ""))
+            forceInitial304 = true
+            serverEtag = "e2"
+            assertEquals(ChannelsRefreshResult.Updated, repo.refresh())
+            assertEquals(2, overrideDao.get(SCOPE, -7)?.missedRefreshes)
+        } finally {
+            client.close()
+        }
+    }
+
     private fun virtualGroup(id: String, name: String, order: Int): ChannelGroupView =
         ChannelGroupView(id = id, name = name, order = order, isVirtual = true)
 
@@ -455,12 +585,22 @@ class GroupOverridesTest {
 
     private class FakeGroupOverrideDao : GroupOverrideDao {
         private val rows = MutableStateFlow<List<LiveGroupOverrideEntity>>(emptyList())
+        var onAfterGetForScope: (suspend () -> Unit)? = null
+        val updateBatchSizes = mutableListOf<Int>()
+        val deleteBatchSizes = mutableListOf<Int>()
 
         override fun observeForScope(scope: String): Flow<List<LiveGroupOverrideEntity>> =
             rows.map { list -> sortedForScope(list, scope) }
 
-        override suspend fun getForScope(scope: String): List<LiveGroupOverrideEntity> =
-            sortedForScope(rows.value, scope)
+        override suspend fun getForScope(scope: String): List<LiveGroupOverrideEntity> {
+            val snapshot = sortedForScope(rows.value, scope)
+            val hook = onAfterGetForScope
+            if (hook != null) {
+                onAfterGetForScope = null
+                hook()
+            }
+            return snapshot
+        }
 
         override suspend fun get(scope: String, groupId: Int): LiveGroupOverrideEntity? =
             rows.value.firstOrNull { it.scope == scope && it.groupId == groupId }
@@ -477,26 +617,42 @@ class GroupOverridesTest {
             this.rows.value = current
         }
 
+        override suspend fun updateMissedRefreshes(
+            scope: String,
+            groupIds: List<Int>,
+            missedRefreshes: Int,
+        ) {
+            updateBatchSizes.add(groupIds.size)
+            val idSet = groupIds.toSet()
+            rows.value =
+                rows.value.map { row ->
+                    if (row.scope == scope && row.groupId in idSet) {
+                        row.copy(missedRefreshes = missedRefreshes)
+                    } else {
+                        row
+                    }
+                }
+        }
+
         override suspend fun delete(scope: String, groupId: Int) {
             rows.value = rows.value.filterNot { it.scope == scope && it.groupId == groupId }
         }
 
-        override suspend fun deleteForScope(scope: String) {
-            rows.value = rows.value.filterNot { it.scope == scope }
+        override suspend fun deleteOrphaned(
+            scope: String,
+            groupIds: List<Int>,
+            minMissedRefreshes: Int,
+        ) {
+            deleteBatchSizes.add(groupIds.size)
+            val idSet = groupIds.toSet()
+            rows.value =
+                rows.value.filterNot { row ->
+                    row.scope == scope && row.groupId in idSet && row.missedRefreshes >= minMissedRefreshes
+                }
         }
 
-        override suspend fun applyReconcile(
-            scope: String,
-            upserts: List<LiveGroupOverrideEntity>,
-            deletedGroupIds: List<Int>,
-        ) {
-            var current = rows.value
-            val deletedSet = deletedGroupIds.toSet()
-            current = current.filterNot { it.scope == scope && it.groupId in deletedSet }
-            for (row in upserts) {
-                current = current.filterNot { it.scope == row.scope && it.groupId == row.groupId } + row
-            }
-            rows.value = current
+        override suspend fun deleteForScope(scope: String) {
+            rows.value = rows.value.filterNot { it.scope == scope }
         }
 
         private fun sortedForScope(list: List<LiveGroupOverrideEntity>, scope: String): List<LiveGroupOverrideEntity> =

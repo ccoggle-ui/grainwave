@@ -285,9 +285,6 @@ class ChannelRepository(
                         else -> failedResult(retry)
                     }
                 } else {
-                    if (!meta.stale) {
-                        reconcileGroupOverridesFromCache(scope)
-                    }
                     syncUserLists(scope)
                     ChannelsRefreshResult.NotModified
                 }
@@ -306,52 +303,13 @@ class ChannelRepository(
             .toSet()
     }
 
-    private suspend fun reconcileGroupOverridesFromCache(scope: String) {
-        val overrideDao = groupOverrideDao ?: return
-        val existing = withContext(ioDispatcher) { overrideDao.getForScope(scope) }
-        if (existing.isEmpty()) return
-        val present =
-            withContext(ioDispatcher) {
-                val nonEmpty = dao.getGroupChannelCounts(scope).mapTo(HashSet()) { it.groupId }
-                dao.getGroups(scope)
-                    .asSequence()
-                    .map { it.groupId }
-                    .filter { it in nonEmpty }
-                    .toSet()
-            }
-        applyReconcileResult(overrideDao, scope, existing, present)
-    }
-
     private suspend fun reconcileGroupOverrides(
         scope: String,
         presentGroupIds: Set<Int>,
     ) {
         val overrideDao = groupOverrideDao ?: return
-        val existing = withContext(ioDispatcher) { overrideDao.getForScope(scope) }
-        if (existing.isEmpty()) return
-        applyReconcileResult(overrideDao, scope, existing, presentGroupIds)
-    }
-
-    private suspend fun applyReconcileResult(
-        overrideDao: GroupOverrideDao,
-        scope: String,
-        existing: List<LiveGroupOverrideEntity>,
-        presentGroupIds: Set<Int>,
-    ) {
-        val result =
-            reconcileGroupOverrides(
-                existing = existing,
-                presentGroupIds = presentGroupIds,
-                isRefreshCountable = true,
-            )
-        if (result.upserts.isNotEmpty() || result.deletedGroupIds.isNotEmpty()) {
-            withContext(ioDispatcher) {
-                overrideDao.applyReconcile(
-                    scope = scope,
-                    upserts = result.upserts,
-                    deletedGroupIds = result.deletedGroupIds,
-                )
-            }
+        withContext(ioDispatcher) {
+            overrideDao.reconcile(scope = scope, presentGroupIds = presentGroupIds)
         }
     }
 

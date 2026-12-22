@@ -6,6 +6,7 @@ import app.grainwave.livetv.api.GatewayInfoDto
 import app.grainwave.livetv.api.LiveTvApi
 import app.grainwave.livetv.api.LiveTvJson
 import app.grainwave.livetv.api.MeDto
+import app.grainwave.livetv.api.SportsTeamDto
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.hidden.FakeHiddenDao
@@ -23,12 +24,15 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +44,7 @@ import org.junit.Test
 class SportsRepositoryTeamsTest {
     private val requests = mutableListOf<HttpRequestData>()
     private var followsStatus = HttpStatusCode.OK
+    private var followsBody = """{"etag":"f1","follows":[{"teamKey":"2","league":"nfl"}]}"""
 
     @Test
     fun `a gateway without the feature is never asked for teams`() =
@@ -105,6 +110,68 @@ class SportsRepositoryTeamsTest {
             assertTrue(repository.followedTeams.value.isEmpty())
         }
 
+    @Test
+    fun `unfollowing a legacy key before follows load sends one DELETE for the stored key and no POST`() =
+        runTest {
+            followsBody = """{"etag":"f1","follows":[{"teamKey":"buffalo-bills","league":"nfl"}]}"""
+            val repository = repository()
+            val follows = OptimisticFollows(repository = repository, scope = backgroundScope)
+            val bills =
+                SportsTeamDto(id = "2", league = "nfl", name = "Buffalo Bills", abbr = "BUF", followed = true)
+            val event = backgroundScope.async(start = CoroutineStart.UNDISPATCHED) { follows.events.first() }
+
+            follows.toggle(bills)
+            runCurrent()
+
+            assertEquals(listOf(HttpMethod.Get, HttpMethod.Delete), requests.map { it.method })
+            assertEquals("buffalo-bills", requests.last().url.parameters["teamKey"])
+            assertEquals("nfl", requests.last().url.parameters["league"])
+            assertFalse(follows.isFollowed(bills))
+            assertTrue(repository.followedTeams.value.isEmpty())
+            assertEquals(TeamFollowEvent.Updated(league = "nfl", teamId = "2", following = false), event.await())
+        }
+
+    @Test
+    fun `an optimistic toggle respects wanted direction and fails cleanly if follows cannot load`() =
+        runTest {
+            val bills =
+                SportsTeamDto(id = "2", league = "nfl", name = "Buffalo Bills", abbr = "BUF", followed = true)
+
+            followsStatus = HttpStatusCode.ServiceUnavailable
+            val failingRepo = repository()
+            val failingFollows = OptimisticFollows(repository = failingRepo, scope = backgroundScope)
+            val failedEvent = backgroundScope.async(start = CoroutineStart.UNDISPATCHED) { failingFollows.events.first() }
+            failingFollows.toggle(bills)
+            runCurrent()
+            assertEquals(listOf(HttpMethod.Get), requests.map { it.method })
+            assertTrue("rolled back when follows fail to load", failingFollows.isFollowed(bills))
+            assertEquals(TeamFollowEvent.Failed(league = "nfl", teamId = "2"), failedEvent.await())
+
+            requests.clear()
+            followsStatus = HttpStatusCode.OK
+            followsBody = """{"etag":"f1","follows":[]}"""
+            val alreadyUnfollowedRepo = repository()
+            val alreadyUnfollowed = OptimisticFollows(repository = alreadyUnfollowedRepo, scope = backgroundScope)
+            val unfollowEvent = backgroundScope.async(start = CoroutineStart.UNDISPATCHED) { alreadyUnfollowed.events.first() }
+            alreadyUnfollowed.toggle(bills)
+            runCurrent()
+            assertEquals("no POST when loaded list already matches unfollow", listOf(HttpMethod.Get), requests.map { it.method })
+            assertFalse(alreadyUnfollowed.isFollowed(bills))
+            assertEquals(TeamFollowEvent.Updated(league = "nfl", teamId = "2", following = false), unfollowEvent.await())
+
+            requests.clear()
+            followsBody = """{"etag":"f1","follows":[{"teamKey":"buffalo-bills","league":"nfl"}]}"""
+            val alreadyFollowedRepo = repository()
+            val alreadyFollowed = OptimisticFollows(repository = alreadyFollowedRepo, scope = backgroundScope)
+            val staleUnfollowedBills = bills.copy(followed = false)
+            val followEvent = backgroundScope.async(start = CoroutineStart.UNDISPATCHED) { alreadyFollowed.events.first() }
+            alreadyFollowed.toggle(staleUnfollowedBills)
+            runCurrent()
+            assertEquals("no DELETE or duplicate POST when loaded list already matches follow", listOf(HttpMethod.Get), requests.map { it.method })
+            assertTrue(alreadyFollowed.isFollowed(staleUnfollowedBills))
+            assertEquals(TeamFollowEvent.Updated(league = "nfl", teamId = "2", following = true), followEvent.await())
+        }
+
     private fun TestScope.repository(
         features: List<String> = listOf(GatewayFeatureNames.SPORTS, GatewayFeatureNames.SPORTS_TEAMS),
         hidden: HiddenChannels? = null,
@@ -160,7 +227,7 @@ class SportsRepositoryTeamsTest {
                 if (request.method == HttpMethod.Delete) {
                     Triple(HttpStatusCode.OK, """{"etag":"f2","follows":[]}""", null)
                 } else {
-                    Triple(followsStatus, """{"etag":"f1","follows":[{"teamKey":"2","league":"nfl"}]}""", null)
+                    Triple(followsStatus, followsBody, null)
                 }
 
             else -> Triple(HttpStatusCode.NotFound, "", null)

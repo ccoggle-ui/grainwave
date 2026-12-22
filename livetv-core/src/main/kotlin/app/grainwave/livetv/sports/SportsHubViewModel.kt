@@ -10,6 +10,7 @@ import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,7 +18,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -227,11 +230,17 @@ class SportsHubViewModel(
         }
     }
 
-    private suspend fun pollWhileVisible() {
+    private suspend fun pollWhileVisible() = coroutineScope {
+        // Only the tiles of followed teams need the catalogue: it names a team without a game.
+        launch {
+            combine(repository.teamsSupported, repository.followedTeams) { supported, followed ->
+                supported && followed.isNotEmpty()
+            }.distinctUntilChanged().collectLatest { needed ->
+                if (needed) repository.refreshTeams()
+            }
+        }
         repository.onScreenOpened()
         repository.refreshSchedule()
-        // Only the tiles of followed teams need the catalogue: it names a team without a game.
-        if (repository.followedTeams.value.isNotEmpty()) repository.refreshTeams()
         var sinceScheduleMs = 0L
         while (true) {
             delay(SPORTS_LIVE_POLL_INTERVAL_MS)
@@ -413,17 +422,20 @@ internal val SPORTS_GAME_ORDER: Comparator<ScheduleGameDto> =
         .thenBy { it.title }
         .thenBy { it.id }
 
+private val FINISHED_OR_CALLED_OFF: Set<String> =
+    setOf(SportsContract.STATE_POST, SportsContract.STATE_POSTPONED, SportsContract.STATE_CANCELED)
+
 /**
- * Display order of one calendar day at [nowMs]: live games, then those still to come, then the finished
- * ones, each by start. A game ESPN does not track is finished once its programme has ended.
+ * Display order of one calendar day at [nowMs]: live games (including untracked games that have
+ * started and are on air), then those still to come, then finished or called-off ones, each by
+ * start. A `pre`, `delayed` or untracked game whose programme has ended sorts with finished games.
  */
 fun sportsDayOrder(nowMs: Long): Comparator<ScheduleGameDto> =
     compareBy<ScheduleGameDto> { game ->
-        when (SportsContract.normalizeGameState(game.state)) {
-            SportsContract.STATE_IN -> 0
-            SportsContract.STATE_POST, SportsContract.STATE_POSTPONED, SportsContract.STATE_CANCELED -> 2
-            SportsContract.STATE_UNKNOWN ->
-                if (!game.onNow && (game.endUtc?.let(::parseGuideInstantMs) ?: Long.MAX_VALUE) <= nowMs) 2 else 1
+        when {
+            isInProgress(game, nowMs) -> 0
+            SportsContract.normalizeGameState(game.state) in FINISHED_OR_CALLED_OFF -> 2
+            hasEnded(game, nowMs) -> 2
             else -> 1
         }
     }.thenBy { scheduleStartMs(it) }
