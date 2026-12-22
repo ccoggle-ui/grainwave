@@ -107,10 +107,12 @@ private data class ChannelActionsTarget(
     val programme: GuideProgrammeDto?,
 )
 
-/** The cached channel with [channelId], from the all-channels group, or null when it is not cached. */
-internal fun GuideUiState.findChannel(channelId: String): LiveChannelEntity? =
-    groups.firstOrNull { it.id == ChannelGroupIds.ALL }?.channels?.firstOrNull { it.channelId == channelId }
-        ?: channels.firstOrNull { it.channelId == channelId }
+/**
+ * The groups whose channels can be reordered. A sports-only group is one of them: its channels open the
+ * actions menu from Favorites and custom lists.
+ */
+private val GuideUiState.orderableGroups: List<ChannelGroupView>
+    get() = groups.filter { !it.isVirtual } + sportsOnlyGroups
 
 /**
  * The Live TV guide: a toolbar, then the group rail on the left and, on the right, the timeline
@@ -212,7 +214,7 @@ internal fun LiveTvGuideScreen(
         }
     }
 
-    val editing = editingGroupId?.let { id -> guide.groups.firstOrNull { it.id == id } }
+    val editing = editingGroupId?.let { id -> guide.orderableGroups.firstOrNull { it.id == id } }
     val overlaysOpen = actionsTarget != null || addToListChannel != null || showProFallback || editing != null
     val focusActive = !railExpanded && !overlaysOpen
     val shortcutHandler = rememberRemoteShortcutKeyHandler(
@@ -593,8 +595,8 @@ internal fun LiveTvGuideScreen(
                 channel = target.channel,
                 onDismiss = { actionsTarget = null },
                 onMove = {
-                    editingGroupId = guide.groups
-                        .firstOrNull { !it.isVirtual && it.gatewayGroupId == target.channel.groupId }
+                    editingGroupId = guide.orderableGroups
+                        .firstOrNull { it.gatewayGroupId == target.channel.groupId }
                         ?.id
                     actionsTarget = null
                 },

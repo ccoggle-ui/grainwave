@@ -194,6 +194,21 @@ class GroupOverridesTest {
     }
 
     @Test
+    fun `setOrder keeps the saved position of a group it does not list`() = runTest {
+        val dao = FakeGroupOverrideDao()
+        val repo = GroupOverrideRepository(dao = dao, ioDispatcher = StandardTestDispatcher(testScheduler))
+        repo.setOrder(SCOPE, listOf(10, 20, 30))
+        repo.rename(SCOPE, 20, "Match Day")
+
+        // Group 20 is sports-only now, so the editor lists the other two only.
+        repo.setOrder(SCOPE, listOf(30, 10))
+
+        val rows = repo.observeOverrides(SCOPE).first()
+        assertEquals(mapOf(30 to 0, 20 to 1, 10 to 2), rows.associate { it.groupId to it.position })
+        assertEquals("Match Day", dao.get(SCOPE, 20)?.displayName)
+    }
+
+    @Test
     fun `gateway refresh skips stale and failed refreshes and deletes orphan on 3rd non-stale success`() = runTest {
         val cacheDao = FakeCacheDao()
         val overrideDao = FakeGroupOverrideDao()

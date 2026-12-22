@@ -1335,15 +1335,15 @@ private fun SportsCalendarRoute(
     }
 }
 
-/** The lowest-numbered channel of the cached catalog, refreshing once if the cache is empty. */
+/** The lowest-numbered guide channel of the cached catalog, refreshing once if the cache is empty. */
 private suspend fun lowestNumberedChannel(channelSource: GuideChannelSource): LiveChannelEntity? {
     var snapshot = channelSource.state.first()
     if (snapshot.channels.isEmpty()) {
         channelSource.refresh()
         snapshot = channelSource.state.first()
     }
-    return snapshot.channels.filter { it.number != null }.minByOrNull { it.number!! }
-        ?: snapshot.channels.firstOrNull()
+    return snapshot.guideChannels.filter { it.number != null }.minByOrNull { it.number!! }
+        ?: snapshot.guideChannels.firstOrNull()
 }
 
 private fun LiveErrorKind.toSportsTuneFailureOrNull(): SportsTuneFailure? = when (this) {

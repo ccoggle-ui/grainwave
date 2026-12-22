@@ -114,6 +114,7 @@ internal fun PhoneLivePlayerScreen(
     state: LiveState,
     previewChannel: LiveChannel?,
     channels: List<LiveChannelEntity>,
+    allChannels: List<LiveChannelEntity>,
     programmesByChannel: Map<Int, List<GuideProgrammeDto>>,
     nowUtcMs: Long,
     inPipMode: Boolean,
@@ -173,7 +174,7 @@ internal fun PhoneLivePlayerScreen(
         activeChannel.id >= 0 &&
         (state as? LiveState.Error)?.kind != LiveErrorKind.ChannelHidden
     val channelEntity = activeChannel?.let { ch ->
-        channels.firstOrNull { it.channelId == ch.id.toString() }
+        allChannels.firstOrNull { it.channelId == ch.id.toString() }
     }
     val programmes = activeChannel?.let { programmesByChannel[it.id].orEmpty() }.orEmpty()
     val nowNext = remember(programmes, nowUtcMs) { nowNextFor(programmes, nowUtcMs) }

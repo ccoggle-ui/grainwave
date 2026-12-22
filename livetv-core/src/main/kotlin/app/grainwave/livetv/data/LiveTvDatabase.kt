@@ -37,7 +37,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * `livetv_fav_list_items` (with `ON DELETE CASCADE` on `listId`) for device-local extra favorites
  * lists and custom channel groups. Version 9 adds indices on `livetv_local_ids(localId)` and
  * `livetv_fav_list_items(listId)`. Version 10 adds `livetv_group_overrides` for per-device
- * channel group position and display name overrides.
+ * channel group position and display name overrides, and the `sportsOnly` column on `livetv_groups`.
  */
 @Database(
     entities = [
@@ -331,7 +331,10 @@ abstract class LiveTvDatabase : RoomDatabase() {
         /**
          * v9→v10: adds `livetv_group_overrides` for per-device channel group position and display
          * name overrides, keyed by `(scope, groupId)` matching `livetv_groups`, with
-         * `missedRefreshes` defaulting to `0`.
+         * `missedRefreshes` defaulting to `0`, and the `sportsOnly` column (default `0`) on
+         * `livetv_groups`. The gateway scopes' catalog ETag is cleared too: a catalog stored by v9
+         * dropped the flag, and a `304` for that ETag would keep it dropped. Local sources
+         * (`src:` scopes) have no flag and keep their token.
          */
         val MIGRATION_9_10 =
             object : Migration(9, 10) {
@@ -342,6 +345,10 @@ abstract class LiveTvDatabase : RoomDatabase() {
                             "`missedRefreshes` INTEGER NOT NULL DEFAULT 0, " +
                             "PRIMARY KEY(`scope`, `groupId`))",
                     )
+                    db.execSQL(
+                        "ALTER TABLE `livetv_groups` ADD COLUMN `sportsOnly` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL("UPDATE `livetv_meta` SET `token` = '' WHERE `scope` NOT LIKE 'src:%'")
                 }
             }
 

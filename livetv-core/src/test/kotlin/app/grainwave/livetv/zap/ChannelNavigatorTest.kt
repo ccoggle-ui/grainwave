@@ -3,8 +3,15 @@
 package app.grainwave.livetv.zap
 
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.guide.GuideChannelSource
+import app.grainwave.livetv.repository.ChannelGroupIds
+import app.grainwave.livetv.repository.ChannelGroupView
+import app.grainwave.livetv.repository.ChannelsRefreshResult
+import app.grainwave.livetv.repository.ChannelsState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -125,6 +132,63 @@ class ChannelNavigatorTest {
     }
 
     @Test
+    fun `up and down from a sports-only channel wrap within its own group`() {
+        val nav = catalogNavigator(sportsCatalog())
+
+        assertEquals("902", nav.next("901")?.channelId)
+        assertEquals("901", nav.next("902")?.channelId)
+        assertEquals("902", nav.previous("901")?.channelId)
+    }
+
+    @Test
+    fun `up and down in a one-channel sports-only group stay on it`() {
+        val nav = catalogNavigator(sportsCatalog())
+
+        assertNull(nav.next("950"))
+        assertNull(nav.previous("950"))
+    }
+
+    @Test
+    fun `up and down from a guide channel skip sports-only channels`() {
+        val nav = catalogNavigator(sportsCatalog())
+
+        assertEquals("910", nav.next("5")?.channelId)
+        assertEquals("1", nav.next("910")?.channelId)
+        assertEquals("910", nav.previous("1")?.channelId)
+        assertEquals("1", nav.next(null)?.channelId)
+    }
+
+    @Test
+    fun `a sports-only favorite is an ordinary stop while zapping favorites`() {
+        val nav = catalogNavigator(sportsCatalog(), groupId = ChannelGroupIds.FAVORITES)
+
+        assertEquals("901", nav.next("1")?.channelId)
+        assertEquals("5", nav.next("901")?.channelId)
+        assertEquals("a sports-only channel outside the favorites uses its own group", "901", nav.next("902")?.channelId)
+    }
+
+    @Test
+    fun `a typed number reaches a sports-only channel by its exact number only`() {
+        val nav = catalogNavigator(sportsCatalog())
+
+        assertEquals("902", nav.jumpTo(902.0)?.channelId)
+        assertEquals("rounding stays among guide channels", "910", nav.jumpTo(903.0)?.channelId)
+        assertEquals("rounding stays among guide channels", "910", nav.jumpTo(900.0)?.channelId)
+        assertNull(nav.jumpTo(949.0))
+        assertEquals("950", nav.jumpTo(950.0)?.channelId)
+        assertEquals("a guide channel wins its own number", "5", nav.jumpTo(5.0)?.channelId)
+    }
+
+    @Test
+    fun `a watched group that becomes sports-only keeps the playing channel zapping in it`() {
+        val nav = catalogNavigator(sportsCatalog(), groupId = "90")
+
+        assertEquals("902", nav.next("901")?.channelId)
+        assertEquals("a guide channel zaps through All", "2", nav.next("1")?.channelId)
+        assertEquals(listOf("1", "2", "5", "910"), nav.channelIds())
+    }
+
+    @Test
     fun `the debounce collapses rapid zaps into one tune`() =
         runTest {
             val tuned = mutableListOf<String>()
@@ -230,7 +294,62 @@ class ChannelNavigatorTest {
             name = name,
             groupId = 1,
         )
+
+        /** Group 1 is in the guide; groups 90, 91 and 92 are sports-only. */
+        private fun sportsCatalog(): ChannelsState {
+            val guide =
+                listOf(
+                    channel("1", 1.0, "BBC One"),
+                    channel("2", 2.0, "BBC Two"),
+                    channel("5", 5.0, "Channel 5"),
+                    channel("910", 910.0, "News"),
+                )
+            val games = listOf(channel("901", 901.0, "Game 1"), channel("902", 902.0, "Game 2"))
+            val single = listOf(channel("950", 950.0, "Only game"))
+            val sameNumber = listOf(channel("55", 5.0, "Same number"))
+            return ChannelsState(
+                groups =
+                    listOf(
+                        ChannelGroupView(
+                            id = ChannelGroupIds.FAVORITES,
+                            name = "Favorites",
+                            order = 0,
+                            channels = listOf(guide[0], games[0], guide[2]),
+                            isVirtual = true,
+                        ),
+                        ChannelGroupView(ChannelGroupIds.ALL, "All", order = 1, channels = guide, isVirtual = true),
+                        ChannelGroupView("1", "General", order = 2, channels = guide, gatewayGroupId = 1),
+                    ),
+                channels = guide + games + single + sameNumber,
+                sportsOnlyGroups =
+                    listOf(
+                        ChannelGroupView("90", "Games", order = 0, channels = games, gatewayGroupId = 90),
+                        ChannelGroupView("91", "Single", order = 1, channels = single, gatewayGroupId = 91),
+                        ChannelGroupView("92", "Same", order = 2, channels = sameNumber, gatewayGroupId = 92),
+                    ),
+            )
+        }
+
+        private fun catalogNavigator(
+            catalog: ChannelsState,
+            groupId: String = ChannelGroupIds.ALL,
+        ) = ChannelNavigator(RepositoryZapChannelSource(CatalogSource(catalog)) { groupId })
     }
+}
+
+/** A [GuideChannelSource] that serves one fixed catalog. */
+private class CatalogSource(
+    private val catalog: ChannelsState,
+) : GuideChannelSource {
+    override val state: Flow<ChannelsState> = flowOf(catalog)
+
+    override fun channelsForGroup(groupId: String): List<LiveChannelEntity> = catalog.channelsForGroup(groupId)
+
+    override fun sportsOnlyGroups(): List<ChannelGroupView> = catalog.sportsOnlyGroups
+
+    override suspend fun setFavorites(channelIds: List<String>): Boolean = false
+
+    override suspend fun refresh(): ChannelsRefreshResult = ChannelsRefreshResult.NotModified
 }
 
 /** A [ZapScheduler] that records its waits and only elapses when the test says so. */

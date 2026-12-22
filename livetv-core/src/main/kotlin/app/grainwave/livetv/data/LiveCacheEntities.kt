@@ -61,7 +61,10 @@ data class LiveChannelEntity(
         }
 }
 
-/** Cached channel group row for one cache [scope]; [sortIndex] is the gateway's `order`. */
+/**
+ * Cached channel group row for one cache [scope]; [sortIndex] is the gateway's `order`.
+ * [sportsOnly] keeps the group out of the guide; it is always false for a local source.
+ */
 @Entity(
     tableName = "livetv_groups",
     primaryKeys = ["scope", "groupId"],
@@ -71,6 +74,8 @@ data class LiveGroupEntity(
     val groupId: Int,
     val sortIndex: Int,
     val name: String,
+    @ColumnInfo(defaultValue = "0")
+    val sportsOnly: Boolean = false,
 )
 
 /**

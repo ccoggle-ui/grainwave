@@ -112,6 +112,39 @@ class GuideStateMachineTest {
     }
 
     @Test
+    fun `full custom order keeps a sports-only group's saved order`() = runTest {
+        val fixture = Fixture(this)
+        fixture.publishSportsOnly("10") { group -> group.copy(channels = group.channels.reversed()) }
+        fixture.machine.state.first { it.sportsOnlyGroups.isNotEmpty() }
+
+        assertEquals(listOf("2", "3", "1"), fixture.machine.fullCustomOrder(editedGroupId = "20", editedIds = listOf("2")))
+        assertEquals(
+            "a sports-only group reordered from a favorite takes the edited ids",
+            listOf("2", "1", "3"),
+            fixture.machine.fullCustomOrder(editedGroupId = "10", editedIds = listOf("1", "3")),
+        )
+    }
+
+    @Test
+    fun `a selected group that becomes sports-only falls back to All and stays reachable by id`() = runTest {
+        val fixture = Fixture(this)
+        fixture.machine.state.first { it.groups.isNotEmpty() }
+        fixture.machine.selectGroup("10")
+
+        fixture.publishSportsOnly("10")
+
+        val state = fixture.machine.state.first { it.sportsOnlyGroups.isNotEmpty() }
+        assertEquals(ChannelGroupIds.ALL, state.selectedGroupId)
+        assertEquals(listOf("2"), state.channels.map { it.channelId })
+        assertFalse(state.groups.any { it.id == "10" })
+        assertEquals("the banner still names a playing channel", "Channel 1", state.findChannel("1")?.name)
+        assertEquals("Channel 2", state.findChannel("2")?.name)
+
+        fixture.machine.selectGroup("10")
+        assertEquals("a sports-only group cannot be selected", ChannelGroupIds.ALL, fixture.machine.state.value.selectedGroupId)
+    }
+
+    @Test
     fun `setting the window start aligns it and fetches the new window`() = runTest {
         val fixture = Fixture(this)
         fixture.machine.state.first { it.programmesByChannel.containsKey(2) }
@@ -323,6 +356,19 @@ class GuideStateMachineTest {
                     groups = state.groups.map { group ->
                         if (group.id == ChannelGroupIds.ALL) group.copy(channels = group.channels + four) else group
                     },
+                )
+            }
+        }
+
+        /** Moves [groupId] out of the guide, as a refresh does when the gateway marks it sports-only. */
+        fun publishSportsOnly(groupId: String, edit: (ChannelGroupView) -> ChannelGroupView = { it }) {
+            source.catalog.update { state ->
+                val group = edit(state.group(groupId)!!)
+                state.copy(
+                    groups = state.groups.filterNot { it.id == groupId }.map { shown ->
+                        if (shown.id == ChannelGroupIds.ALL) shown.copy(channels = shown.channels - group.channels.toSet()) else shown
+                    },
+                    sportsOnlyGroups = listOf(group),
                 )
             }
         }

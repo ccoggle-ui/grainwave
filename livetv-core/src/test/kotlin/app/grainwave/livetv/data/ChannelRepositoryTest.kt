@@ -350,6 +350,86 @@ class ChannelRepositoryTest {
         assertEquals("pending restore pushes unconditionally", null, pushedOrder)
     }
 
+    @Test
+    fun `a sports-only group leaves the guide while its channels stay cached and reachable`() = runTest {
+        val repository = repository { request -> catalog(request, sportsOnly = true) }
+        val states = collectStates(repository)
+        val state = states.await(::settled)
+
+        assertEquals(listOf(ChannelGroupIds.FAVORITES, ChannelGroupIds.ALL, "20"), state.groups.map { it.id })
+        assertEquals(listOf(0, 1, 2), state.groups.map { it.order })
+        assertEquals(listOf("2"), state.channelsForGroup(ChannelGroupIds.ALL).map { it.channelId })
+        assertEquals("the All count leaves the group out", 1, state.group(ChannelGroupIds.ALL)?.count)
+        assertEquals(listOf("2"), state.guideChannels.map { it.channelId })
+
+        assertEquals(listOf("10"), state.sportsOnlyGroups.map { it.id })
+        assertEquals(listOf("3", "1"), state.sportsOnlyGroups.single().channels.map { it.channelId })
+        assertEquals("every channel is still in the catalog", listOf("2", "3", "1"), state.channels.map { it.channelId })
+        assertEquals(
+            "favorites hold sports-only channels like any other",
+            listOf("3", "1"),
+            state.channelsForGroup(ChannelGroupIds.FAVORITES).map { it.channelId },
+        )
+        assertEquals("ESPN", repository.findChannel("1")?.name)
+        assertEquals("BBC One", repository.findChannel("2")?.name)
+        assertEquals(null, repository.findChannel("99"))
+    }
+
+    @Test
+    fun `the sports-only flag applies and lifts at the next refresh`() = runTest {
+        var etag = "v1"
+        var sportsOnly = false
+        val repository = repository { request -> catalog(request, etag = etag, sportsOnly = sportsOnly) }
+        val states = collectStates(repository)
+        val before = states.await(::settled)
+        assertTrue("a gateway without the flag has no sports-only group", before.sportsOnlyGroups.isEmpty())
+        assertEquals(before.channels, before.channelsForGroup(ChannelGroupIds.ALL))
+        assertEquals(before.channels, before.guideChannels)
+
+        etag = "v2"
+        sportsOnly = true
+        repository.refresh()
+        states.await { it.sportsOnlyGroups.isNotEmpty() && it.group("10") == null }
+
+        etag = "v3"
+        sportsOnly = false
+        repository.refresh()
+        val after = states.await { it.sportsOnlyGroups.isEmpty() && !it.isLoading }
+        assertEquals("lifting the flag brings back the same guide", before.groups, after.groups)
+    }
+
+    @Test
+    fun `the cached lineup keeps the sports-only split offline`() = runTest {
+        val online = repository { request -> catalog(request, sportsOnly = true) }
+        online.refresh()
+        client.close()
+
+        val offline = repository { throw IOException("offline") }
+        val state = collectStates(offline).await { it.stale && !it.isLoading }
+
+        assertTrue(state.isFromCache)
+        assertEquals(listOf(ChannelGroupIds.FAVORITES, ChannelGroupIds.ALL, "20"), state.groups.map { it.id })
+        assertEquals(listOf("2"), state.channelsForGroup(ChannelGroupIds.ALL).map { it.channelId })
+        assertEquals(listOf("3", "1"), state.sportsOnlyGroups.single().channels.map { it.channelId })
+    }
+
+    /** The v10 migration blanks the catalog token so that the flag a v9 cache dropped is fetched. */
+    @Test
+    fun `a blank catalog token fetches the whole catalog again`() = runTest {
+        val repository = repository { request -> catalog(request, sportsOnly = true) }
+        repository.refresh()
+        dao.replaceCatalog(
+            scope = SCOPE,
+            meta = dao.getMeta(SCOPE)!!.copy(token = ""),
+            groups = dao.getGroups(SCOPE).map { it.copy(sportsOnly = false) },
+            channels = dao.getChannels(SCOPE),
+        )
+
+        assertEquals(ChannelsRefreshResult.Updated, repository.refresh())
+
+        assertEquals(listOf(10), dao.getGroups(SCOPE).filter { it.sportsOnly }.map { it.groupId })
+    }
+
     /**
      * The state a test may read mirrored values from: channels to draw, no refresh in flight, and
      * rows a refresh of this session produced.
@@ -404,13 +484,15 @@ class ChannelRepositoryTest {
         stale: Boolean = false,
         favorites: List<String> = listOf("3", "1"),
         order: List<String> = emptyList(),
+        sportsOnly: Boolean = false,
     ): HttpResponseData = when (request.url.encodedPath) {
         "/livetv/api/v1/channels" -> {
             val ifNoneMatch = request.headers[HttpHeaders.IfNoneMatch]?.trim('"')
             if (ifNoneMatch == etag) {
                 respond("", HttpStatusCode.NotModified)
             } else {
-                jsonOk(CHANNELS_BODY.replace("\"etag\":\"v1\"", "\"etag\":\"$etag\"").replace("\"stale\":false", "\"stale\":$stale"))
+                val body = if (sportsOnly) CHANNELS_BODY.replace("\"order\":0", "\"order\":0,\"sportsOnly\":true") else CHANNELS_BODY
+                jsonOk(body.replace("\"etag\":\"v1\"", "\"etag\":\"$etag\"").replace("\"stale\":false", "\"stale\":$stale"))
             }
         }
 
