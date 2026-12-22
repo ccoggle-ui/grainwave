@@ -69,9 +69,9 @@ internal fun FeaturedGameBlock(
     val game = featured.game
     val actions = scope.actions
     val hideScores = scope.hidesScores(game)
-    val gameState = SportsContract.normalizeGameState(game.state)
+    val nowMs = System.currentTimeMillis()
     val scoresHidden = SportsSpoiler.isScoreHidden(game.state, hideScores)
-    val upcoming = gameState == SportsContract.STATE_PRE || gameState == SportsContract.STATE_UNKNOWN
+    val canRemind = canRemindSportsGame(game, nowMs)
     Column(verticalArrangement = Arrangement.spacedBy(SportsBoardDimens.Gap), modifier = modifier) {
         SportsSectionLabel(
             text = stringResource(
@@ -84,7 +84,7 @@ internal fun FeaturedGameBlock(
             ),
             modifier = Modifier.padding(top = 4.dp),
         )
-        val description = sportsGameDescription(game, hideScores, scope.labels)
+        val description = sportsGameDescription(game, hideScores, scope.labels, nowMs)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -100,17 +100,32 @@ internal fun FeaturedGameBlock(
             val away = game.away
             val home = game.home
             when {
-                away == null || home == null -> EventBoard(game = game, hideScores = hideScores, labels = scope.labels)
+                away == null || home == null ->
+                    EventBoard(game = game, hideScores = hideScores, labels = scope.labels, nowMs = nowMs)
                 scope.layout.roomy ->
-                    RoomyScoreboard(game = game, away = away, home = home, hideScores = hideScores, labels = scope.labels)
+                    RoomyScoreboard(
+                        game = game,
+                        away = away,
+                        home = home,
+                        hideScores = hideScores,
+                        labels = scope.labels,
+                        nowMs = nowMs,
+                    )
                 else ->
-                    StackedScoreboard(game = game, away = away, home = home, hideScores = hideScores, labels = scope.labels)
+                    StackedScoreboard(
+                        game = game,
+                        away = away,
+                        home = home,
+                        hideScores = hideScores,
+                        labels = scope.labels,
+                        nowMs = nowMs,
+                    )
             }
         }
         if (scoresHidden) {
             SportsHiddenScoresRow(onReveal = { actions.onReveal(game.id) }, revealTag = SPORTS_PHONE_HUB_REVEAL_TAG)
         }
-        if (upcoming) {
+        if (canRemind) {
             val reminded = game.id in scope.extras.remindedGameIds
             SportsBoardButton(
                 label = stringResource(
@@ -224,6 +239,7 @@ private fun StackedScoreboard(
     home: ScheduleTeamDto,
     hideScores: Boolean,
     labels: SportsLabels,
+    nowMs: Long,
 ) {
     val names = slabNames(away = away, home = home)
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -231,6 +247,7 @@ private fun StackedScoreboard(
             game = game,
             hideScores = hideScores,
             labels = labels,
+            nowMs = nowMs,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         )
         for ((team, name) in listOf(away to names.away, home to names.home)) {
@@ -258,6 +275,7 @@ private fun RoomyScoreboard(
     home: ScheduleTeamDto,
     hideScores: Boolean,
     labels: SportsLabels,
+    nowMs: Long,
 ) {
     val awayScore = sportsShownScore(game, away, hideScores)
     val homeScore = sportsShownScore(game, home, hideScores)
@@ -281,6 +299,7 @@ private fun RoomyScoreboard(
             game = game,
             hideScores = hideScores,
             labels = labels,
+            nowMs = nowMs,
             centered = true,
             // Scores take their width from the names, so the status gives some of it back.
             modifier = Modifier
@@ -308,12 +327,14 @@ private fun EventBoard(
     game: ScheduleGameDto,
     hideScores: Boolean,
     labels: SportsLabels,
+    nowMs: Long,
 ) {
     Column {
         BoardStatus(
             game = game,
             hideScores = hideScores,
             labels = labels,
+            nowMs = nowMs,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         )
         SportsFitText(
@@ -392,17 +413,19 @@ private fun BoardStatus(
     game: ScheduleGameDto,
     hideScores: Boolean,
     labels: SportsLabels,
+    nowMs: Long,
     modifier: Modifier,
     centered: Boolean = false,
 ) {
     val live = isSportsGameLive(game)
     val clock = sportsLiveDetail(game, hideScores)?.let(::splitSportsClock)
     val formatStart = rememberSportsStartFormatter()
+    val onNow = stringResource(R.string.livetv_phone_game_on_now)
     val headline =
         if (live) {
             clock?.clock
         } else {
-            SportsSpoiler.statusLabel(labels, game.state, game.detail, hideScores, formatStart(game.startUtc))
+            sportsStatusLabel(game, hideScores, labels, formatStart(game.startUtc), onNow, nowMs)
         }
     val odds =
         game.odds
@@ -478,11 +501,13 @@ internal fun FollowedTeamBlock(
                     sportsTeamCode(side.opponent),
                 )
         }
+    val nowMs = System.currentTimeMillis()
     val formatStart = rememberSportsStartFormatter()
-    val status = game?.let { sportsTileStatus(it, hideScores, scope.labels, formatStart(it.startUtc)) }
+    val onNow = stringResource(R.string.livetv_phone_game_on_now)
+    val status = game?.let { sportsTileStatus(it, hideScores, scope.labels, formatStart(it.startUtc), onNow, nowMs) }
     val spokenStatus =
         game?.let {
-            SportsSpoiler.statusLabel(scope.labels, it.state, it.detail, hideScores, formatStart(it.startUtc))
+            sportsStatusLabel(it, hideScores, scope.labels, formatStart(it.startUtc), onNow, nowMs)
         }
     val description = listOfNotNull(name, matchup, spokenStatus).joinToString(", ")
     val paint = remember(team?.color, team?.altColor, team?.logo) { sportsTeamPaint(team?.color, team?.altColor, team?.logo) }
@@ -601,15 +626,17 @@ internal fun UpNextBlock(
     val away = game.away
     val home = game.home
     val hideScores = scope.hidesScores(game)
+    val nowMs = System.currentTimeMillis()
     val formatStart = rememberSportsStartFormatter()
+    val onNow = stringResource(R.string.livetv_phone_game_on_now)
 
     val whenAndWhere =
         listOfNotNull(
-            SportsSpoiler.statusLabel(scope.labels, game.state, game.detail, hideScores, formatStart(game.startUtc)),
+            sportsStatusLabel(game, hideScores, scope.labels, formatStart(game.startUtc), onNow, nowMs),
             sportsAiringLabel(game) ?: sportsLeagueShortLabel(game),
         ).joinToString(" \u00B7 ")
     val description =
-        listOfNotNull(sportsGameDescription(game, hideScores, scope.labels), sportsAiringLabel(game, spoken = true))
+        listOfNotNull(sportsGameDescription(game, hideScores, scope.labels, nowMs), sportsAiringLabel(game, spoken = true))
             .joinToString(", ")
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -663,8 +690,9 @@ internal fun AlsoLiveBlock(
 ) {
     val actions = scope.actions
     val hideScores = scope.hidesScores(game)
+    val nowMs = System.currentTimeMillis()
     val watchable = game.channelCount > 0
-    val description = sportsGameDescription(game, hideScores, scope.labels)
+    val description = sportsGameDescription(game, hideScores, scope.labels, nowMs)
     val watchLabel =
         stringResource(if (watchable) R.string.livetv_phone_sports_action_watch else R.string.livetv_phone_sports_action_details)
     val channelsLabel = stringResource(R.string.livetv_phone_sports_action_channels)
@@ -680,7 +708,13 @@ internal fun AlsoLiveBlock(
             )
             .semantics { contentDescription = description }
     if (scope.layout.tight) {
-        TightLiveGame(game = game, hideScores = hideScores, scope = scope, modifier = modifier.background(SportsBoardColors.Card).then(tune))
+        TightLiveGame(
+            game = game,
+            hideScores = hideScores,
+            scope = scope,
+            nowMs = nowMs,
+            modifier = modifier.background(SportsBoardColors.Card).then(tune),
+        )
         return
     }
     val channelsWidth = 76.dp * columnScale()
@@ -700,12 +734,18 @@ internal fun AlsoLiveBlock(
                 .padding(end = if (watchable) 0.dp else channelsWidth),
         ) {
             if (scope.layout.broad) {
-                BroadLiveGame(game = game, hideScores = hideScores, scope = scope)
+                BroadLiveGame(game = game, hideScores = hideScores, scope = scope, nowMs = nowMs)
             } else {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         LeagueTab(game = game, modifier = Modifier)
-                        LiveStatus(game = game, hideScores = hideScores, scope = scope, modifier = Modifier.weight(1f).padding(end = 10.dp))
+                        LiveStatus(
+                            game = game,
+                            hideScores = hideScores,
+                            scope = scope,
+                            nowMs = nowMs,
+                            modifier = Modifier.weight(1f).padding(end = 10.dp),
+                        )
                     }
                     StackedLiveTeams(game = game, hideScores = hideScores)
                 }
@@ -727,6 +767,7 @@ private fun BroadLiveGame(
     game: ScheduleGameDto,
     hideScores: Boolean,
     scope: HubScope,
+    nowMs: Long,
 ) {
     val away = game.away
     val home = game.home
@@ -749,7 +790,13 @@ private fun BroadLiveGame(
                 )
             }
         }
-        LiveStatus(game = game, hideScores = hideScores, scope = scope, modifier = Modifier.width(108.dp * columnScale()))
+        LiveStatus(
+            game = game,
+            hideScores = hideScores,
+            scope = scope,
+            nowMs = nowMs,
+            modifier = Modifier.width(108.dp * columnScale()),
+        )
     }
 }
 
@@ -759,6 +806,7 @@ private fun TightLiveGame(
     game: ScheduleGameDto,
     hideScores: Boolean,
     scope: HubScope,
+    nowMs: Long,
     modifier: Modifier,
 ) {
     Column(modifier = modifier) {
@@ -769,6 +817,7 @@ private fun TightLiveGame(
                     game = game,
                     hideScores = hideScores,
                     scope = scope,
+                    nowMs = nowMs,
                     modifier = Modifier.align(Alignment.CenterVertically).padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
                 )
             }
@@ -886,8 +935,16 @@ private fun LiveStatus(
     game: ScheduleGameDto,
     hideScores: Boolean,
     scope: HubScope,
+    nowMs: Long,
     modifier: Modifier,
 ) {
+    val onNow = stringResource(R.string.livetv_phone_game_on_now)
+    val status =
+        if (isSportsGameOnAir(game, nowMs)) {
+            onNow
+        } else {
+            sportsLiveDetail(game, hideScores) ?: scope.labels.live
+        }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -895,7 +952,7 @@ private fun LiveStatus(
     ) {
         SportsLivePulse()
         SportsFitText(
-            text = (sportsLiveDetail(game, hideScores) ?: scope.labels.live).boardCaps(),
+            text = status.boardCaps(),
             style = SportsBoardType.Body,
             color = SportsBoardColors.Text,
             maxLines = 2,

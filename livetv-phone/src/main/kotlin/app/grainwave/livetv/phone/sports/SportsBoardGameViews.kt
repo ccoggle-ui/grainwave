@@ -53,9 +53,38 @@ import app.grainwave.livetv.sports.sportsLeagueCode
 import java.util.Date
 import java.util.Locale
 
-/** True while [game] is being played. */
+/** True while ESPN tracks [game] in progress, so it carries the LIVE badge, clock and score. */
 internal fun isSportsGameLive(game: ScheduleGameDto): Boolean =
     SportsContract.normalizeGameState(game.state) == SportsContract.STATE_IN
+
+/**
+ * True when [game] is an untracked event (`STATE_UNKNOWN`) that has started at [nowMs] and is on
+ * air. Matches core's `isInProgress` without counting `pre` or `post` games whose programmes air.
+ */
+internal fun isSportsGameOnAir(
+    game: ScheduleGameDto,
+    nowMs: Long = System.currentTimeMillis(),
+): Boolean =
+    SportsContract.normalizeGameState(game.state) == SportsContract.STATE_UNKNOWN &&
+        game.onNow &&
+        (parseGuideInstantMs(game.startUtc) ?: Long.MAX_VALUE) <= nowMs
+
+/** True while [game] is in progress at [nowMs]: ESPN-tracked live, or an untracked event on air. */
+internal fun isSportsGameInProgress(
+    game: ScheduleGameDto,
+    nowMs: Long = System.currentTimeMillis(),
+): Boolean = isSportsGameLive(game) || isSportsGameOnAir(game, nowMs)
+
+/** True when a reminder makes sense for [game]: scheduled (`pre`), or untracked and not yet on air. */
+internal fun canRemindSportsGame(
+    game: ScheduleGameDto,
+    nowMs: Long = System.currentTimeMillis(),
+): Boolean =
+    when (SportsContract.normalizeGameState(game.state)) {
+        SportsContract.STATE_PRE -> true
+        SportsContract.STATE_UNKNOWN -> !isSportsGameOnAir(game, nowMs)
+        else -> false
+    }
 
 /** The team's name, or its abbreviation when it has none. */
 internal fun sportsTeamName(team: ScheduleTeamDto): String = team.name.trim().ifEmpty { team.abbr.trim() }
@@ -119,17 +148,39 @@ internal fun splitSportsClock(detail: String): SportsClock {
     return SportsClock(clock = match.value, period = period.ifEmpty { null })
 }
 
-/** The one-word or one-time status of a tile: LIVE or its clock, FINAL, or the start [time]. */
+private const val DEFAULT_ON_NOW = "On now"
+
+/**
+ * The status text of [game]: [onNow] for an untracked event on air, otherwise
+ * [SportsSpoiler.statusLabel].
+ */
+internal fun sportsStatusLabel(
+    game: ScheduleGameDto,
+    hideScores: Boolean,
+    labels: SportsLabels,
+    start: String?,
+    onNow: String = DEFAULT_ON_NOW,
+    nowMs: Long = System.currentTimeMillis(),
+): String =
+    if (isSportsGameOnAir(game, nowMs)) {
+        onNow
+    } else {
+        SportsSpoiler.statusLabel(labels, game.state, game.detail, hideScores, start)
+    }
+
+/** The one-word or one-time status of a tile: LIVE or its clock, On now, FINAL, or the start [time]. */
 internal fun sportsTileStatus(
     game: ScheduleGameDto,
     hideScores: Boolean,
     labels: SportsLabels,
     time: String?,
+    onNow: String = DEFAULT_ON_NOW,
+    nowMs: Long = System.currentTimeMillis(),
 ): String =
     if (isSportsGameLive(game)) {
         sportsLiveDetail(game, hideScores) ?: labels.live
     } else {
-        SportsSpoiler.statusLabel(labels, game.state, game.detail, hideScores, time)
+        sportsStatusLabel(game, hideScores, labels, time, onNow, nowMs)
     }
 
 /**
@@ -141,6 +192,8 @@ internal fun describeSportsGame(
     hideScores: Boolean,
     labels: SportsLabels,
     start: String?,
+    onNow: String = DEFAULT_ON_NOW,
+    nowMs: Long = System.currentTimeMillis(),
     matchup: (away: String, home: String) -> String,
 ): String {
     val away = game.away
@@ -157,7 +210,7 @@ internal fun describeSportsGame(
                 matchup(sportsTeamName(away), sportsTeamName(home))
             }
         }
-    val status = SportsSpoiler.statusLabel(labels, game.state, game.detail, hideScores, start)
+    val status = sportsStatusLabel(game, hideScores, labels, start, onNow, nowMs)
     return listOf(sportsLeagueLabel(game), teams, status).filter { it.isNotBlank() }.joinToString(", ")
 }
 
@@ -167,10 +220,14 @@ internal fun sportsGameDescription(
     game: ScheduleGameDto,
     hideScores: Boolean,
     labels: SportsLabels,
+    nowMs: Long = System.currentTimeMillis(),
 ): String {
     val start = rememberSportsStartFormatter()(game.startUtc)
+    val onNow = stringResource(R.string.livetv_phone_game_on_now)
     val matchup = stringResource(R.string.livetv_phone_sports_matchup)
-    return describeSportsGame(game, hideScores, labels, start) { away, home -> matchup.format(away, home) }
+    return describeSportsGame(game, hideScores, labels, start, onNow, nowMs) { away, home ->
+        matchup.format(away, home)
+    }
 }
 
 /**
@@ -432,11 +489,13 @@ internal fun SportsGameTile(
 ) {
     val away = game.away
     val home = game.home
+    val nowMs = System.currentTimeMillis()
     val finished = SportsContract.normalizeGameState(game.state) == SportsContract.STATE_POST
     val formatTime = if (showDay) rememberSportsStartFormatter() else rememberSportsTimeFormatter()
+    val onNow = stringResource(R.string.livetv_phone_game_on_now)
     val airing = if (finished) null else sportsAiringLabel(game)
     val spokenAiring = if (finished) null else sportsAiringLabel(game, spoken = true)
-    val description = listOfNotNull(sportsGameDescription(game, hideScores, labels), spokenAiring).joinToString(", ")
+    val description = listOfNotNull(sportsGameDescription(game, hideScores, labels, nowMs), spokenAiring).joinToString(", ")
     Column(
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = modifier
@@ -451,9 +510,9 @@ internal fun SportsGameTile(
             .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (isSportsGameLive(game)) SportsLivePulse()
+            if (isSportsGameInProgress(game, nowMs)) SportsLivePulse()
             SportsFitText(
-                text = sportsTileStatus(game, hideScores, labels, formatTime(game.startUtc)).boardCaps(),
+                text = sportsTileStatus(game, hideScores, labels, formatTime(game.startUtc), onNow, nowMs).boardCaps(),
                 style = SportsBoardType.Body,
                 color = SportsBoardColors.Text,
                 maxLines = 3,

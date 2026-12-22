@@ -95,9 +95,12 @@ internal fun GameDetailPhoneScreen(
     onRemoveReminder: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    teamChannels: Boolean = GatewayFeatureNames.SPORTS_TEAM_CHANNELS in rememberLiveTvGatewayFeatures(),
 ) {
     val state by viewModel.state.collectAsState()
-    val teamChannels = GatewayFeatureNames.SPORTS_TEAM_CHANNELS in rememberLiveTvGatewayFeatures()
+    // The view model is rebuilt with the activity, so a reveal is kept here per game and handed back to it.
+    var revealedGameId by rememberSaveable(viewModel.gameId) { mutableStateOf<String?>(null) }
+    val revealed = revealedGameId == viewModel.gameId
     val channelGroups =
         remember(state.channels, teamChannels) {
             val channels = state.channels
@@ -110,6 +113,7 @@ internal fun GameDetailPhoneScreen(
     val currentOnTune by rememberUpdatedState(onTune)
 
     DisposableEffect(viewModel) {
+        if (revealed) viewModel.revealScores()
         viewModel.setScreenVisible(true)
         onDispose { viewModel.setScreenVisible(false) }
     }
@@ -143,7 +147,7 @@ internal fun GameDetailPhoneScreen(
     }
 
     GameDetailPhoneContent(
-        state = state,
+        state = if (revealed && !state.revealing) state.copy(revealing = true) else state,
         channelGroups = channelGroups,
         teamChannels = teamChannels,
         reminded = reminded,
@@ -152,7 +156,10 @@ internal fun GameDetailPhoneScreen(
                 onTuneChannel = viewModel::playChannel,
                 onToggleFollow = viewModel::toggleFollow,
                 onToggleReminder = toggleReminder,
-                onReveal = viewModel::revealScores,
+                onReveal = {
+                    revealedGameId = viewModel.gameId
+                    viewModel.revealScores()
+                },
                 onRetry = viewModel::retry,
                 onBack = onBack,
             ),

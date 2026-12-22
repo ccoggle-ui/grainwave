@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -118,6 +120,20 @@ private fun localDay(
         ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
         ?: game.day
 
+/**
+ * The last calendar read while the viewer stays inside Sports, so Back from a game draws it at once
+ * instead of flashing a loading spinner. Held by [PhoneSportsHost] and cleared when the calendar is
+ * opened anew from the hub.
+ */
+@Stable
+internal class PhoneCalendarMemory {
+    var load: PhoneCalendarLoad by mutableStateOf(PhoneCalendarLoad.Loading)
+
+    fun forget() {
+        load = PhoneCalendarLoad.Loading
+    }
+}
+
 @Composable
 internal fun SportsCalendarPhoneRoute(
     source: SportsSource,
@@ -125,20 +141,44 @@ internal fun SportsCalendarPhoneRoute(
     onOpenGame: (gameId: String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    memory: PhoneCalendarMemory = remember(source) { PhoneCalendarMemory() },
 ) {
-    var load by remember(source) { mutableStateOf<PhoneCalendarLoad>(PhoneCalendarLoad.Loading) }
-    var attempt by remember(source) { mutableIntStateOf(0) }
-    LaunchedEffect(source, attempt) {
-        load = PhoneCalendarLoad.Loading
-        load = loadPhoneCalendar(source)
-    }
     val hideScores by preferences.hideSportsScores.collectAsState(initial = preferences.current.hideSportsScores)
-
-    SportsCalendarPhoneContent(
-        load = load,
+    SportsCalendarPhoneRoute(
+        source = source,
         hideScores = hideScores,
         onOpenGame = onOpenGame,
-        onRetry = { attempt++ },
+        onBack = onBack,
+        modifier = modifier,
+        memory = memory,
+    )
+}
+
+@Composable
+internal fun SportsCalendarPhoneRoute(
+    source: SportsSource,
+    hideScores: Boolean,
+    onOpenGame: (gameId: String) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    memory: PhoneCalendarMemory = remember(source) { PhoneCalendarMemory() },
+) {
+    var attempt by remember(source, memory) { mutableIntStateOf(0) }
+    LaunchedEffect(source, memory, attempt) {
+        val loaded = loadPhoneCalendar(source)
+        if (loaded != PhoneCalendarLoad.Failed || memory.load !is PhoneCalendarLoad.Loaded) {
+            memory.load = loaded
+        }
+    }
+
+    SportsCalendarPhoneContent(
+        load = memory.load,
+        hideScores = hideScores,
+        onOpenGame = onOpenGame,
+        onRetry = {
+            memory.load = PhoneCalendarLoad.Loading
+            attempt++
+        },
         onBack = onBack,
         modifier = modifier,
     )
@@ -155,6 +195,12 @@ internal fun SportsCalendarPhoneContent(
     modifier: Modifier = Modifier,
 ) {
     val bottomPadding = rememberLiveTvBottomContentPadding(16.dp)
+    // Kept outside the load branch so saving state while loading keeps the day, league and scroll.
+    var pickedDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickedLeague by rememberSaveable { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
+    val daysListState = rememberLazyListState()
+    val leaguesListState = rememberLazyListState()
     BoxWithConstraints(modifier = modifier.fillMaxSize().sportsBoardBackdrop()) {
         val columns = calendarColumns(widthDp = maxWidth.value, fontScale = LocalDensity.current.fontScale)
         Column(modifier = Modifier.fillMaxSize()) {
@@ -178,6 +224,13 @@ internal fun SportsCalendarPhoneContent(
                     CalendarBody(
                         days = load.days,
                         games = load.games,
+                        pickedDate = pickedDate,
+                        onPickDate = { pickedDate = it },
+                        pickedLeague = pickedLeague,
+                        onPickLeague = { pickedLeague = it },
+                        listState = listState,
+                        daysListState = daysListState,
+                        leaguesListState = leaguesListState,
                         hideScores = hideScores,
                         columns = columns,
                         bottomPadding = bottomPadding,
@@ -205,15 +258,19 @@ private fun calendarColumns(
 private fun CalendarBody(
     days: List<SportsCalendarDayDto>,
     games: List<ScheduleGameDto>,
+    pickedDate: String?,
+    onPickDate: (String) -> Unit,
+    pickedLeague: String?,
+    onPickLeague: (String?) -> Unit,
+    listState: LazyListState,
+    daysListState: LazyListState,
+    leaguesListState: LazyListState,
     hideScores: Boolean,
     columns: Int,
     bottomPadding: Dp,
     onOpenGame: (gameId: String) -> Unit,
 ) {
     val leagues = remember(games) { leagueOptions(games) }
-    // Saved, so the viewer comes back from a game to the day it was picked from.
-    var pickedDate by rememberSaveable { mutableStateOf<String?>(null) }
-    var pickedLeague by rememberSaveable { mutableStateOf<String?>(null) }
     val activeDate =
         pickedDate?.takeIf { picked -> days.any { it.date == picked } }
             ?: days.firstOrNull()?.date.orEmpty()
@@ -222,22 +279,31 @@ private fun CalendarBody(
         remember(games, activeDate, activeLeague, columns) {
             games
                 .filter { it.day == activeDate && (activeLeague == null || it.league == activeLeague) }
+                .distinctBy { it.id }
                 .sortedWith(sportsDayOrder(System.currentTimeMillis()))
                 .chunked(columns)
         }
     val labels = rememberSportsLabels()
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(SportsBoardDimens.Gap),
         modifier = Modifier.fillMaxSize().testTag(SPORTS_PHONE_CALENDAR_LIST_TAG),
     ) {
         if (days.isNotEmpty()) {
-            item(key = "days") { CalendarDays(days = days, selected = activeDate, onSelect = { pickedDate = it }) }
+            item(key = "days") {
+                CalendarDays(days = days, selected = activeDate, listState = daysListState, onSelect = onPickDate)
+            }
         }
         // One league leaves nothing to filter.
         if (leagues.size > 1) {
             item(key = "leagues") {
-                CalendarLeagues(leagues = leagues, selected = activeLeague, onSelect = { pickedLeague = it })
+                CalendarLeagues(
+                    leagues = leagues,
+                    selected = activeLeague,
+                    listState = leaguesListState,
+                    onSelect = onPickLeague,
+                )
             }
         }
         if (rows.isEmpty()) {
@@ -282,9 +348,9 @@ private fun CalendarBody(
 private fun CalendarDays(
     days: List<SportsCalendarDayDto>,
     selected: String,
+    listState: LazyListState,
     onSelect: (date: String) -> Unit,
 ) {
-    val listState = rememberLazyListState()
     LazyRow(
         state = listState,
         horizontalArrangement = Arrangement.spacedBy(SportsBoardDimens.Gap),
@@ -357,9 +423,9 @@ private fun CalendarDayChip(
 private fun CalendarLeagues(
     leagues: List<SportsLeagueOption>,
     selected: String?,
+    listState: LazyListState,
     onSelect: (leagueId: String?) -> Unit,
 ) {
-    val listState = rememberLazyListState()
     LazyRow(
         state = listState,
         contentPadding = PaddingValues(horizontal = SportsBoardDimens.Gutter),

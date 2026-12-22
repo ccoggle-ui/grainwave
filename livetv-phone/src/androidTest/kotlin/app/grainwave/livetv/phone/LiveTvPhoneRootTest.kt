@@ -3,12 +3,20 @@
 
 package app.grainwave.livetv.phone
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -17,13 +25,22 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.guide.GuideUiState
 import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.phone.ui.LiveTvControlPill
+import app.grainwave.livetv.phone.ui.LiveTvFilterChip
+import app.grainwave.livetv.phone.ui.LiveTvPhoneDimens
+import app.grainwave.livetv.phone.ui.LiveTvPhoneTheme
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelGroupView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -204,5 +221,64 @@ class LiveTvPhoneRootTest {
         composeRule.onNodeWithText("Evening News").assertIsDisplayed()
         composeRule.onNodeWithText("Earlier").assertIsDisplayed()
         composeRule.onNodeWithText("Later").assertIsDisplayed()
+    }
+
+    @Test
+    fun pillsAndChipsFitTextAtDoubleFontScale() {
+        var pillHeightPx = 0
+        var chipHeightPx = 0
+        var pillMinPx = 0
+        var chipMinPx = 0
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            pillMinPx = with(baseDensity) { LiveTvPhoneDimens.ControlPillHeight.roundToPx() }
+            chipMinPx = with(baseDensity) { LiveTvPhoneDimens.FilterChipHeight.roundToPx() }
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = baseDensity.density, fontScale = 2f),
+                LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
+            ) {
+                LiveTvPhoneTheme {
+                    Surface {
+                        Column {
+                            LiveTvControlPill(
+                                label = "Reset all",
+                                onClick = {},
+                                modifier = Modifier.onSizeChanged { pillHeightPx = it.height },
+                            )
+                            LiveTvFilterChip(
+                                label = "Sports",
+                                detail = "12",
+                                selected = true,
+                                onClick = {},
+                                modifier = Modifier.onSizeChanged { chipHeightPx = it.height },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        val pillText = textLayoutOf("Reset all")
+        val chipText = textLayoutOf("Sports")
+
+        assertFalse(pillText.didOverflowHeight)
+        assertTrue(pillHeightPx >= pillText.size.height)
+        assertTrue(pillHeightPx > pillMinPx)
+
+        assertFalse(chipText.didOverflowHeight)
+        assertTrue(chipHeightPx >= chipText.size.height)
+        assertTrue(chipHeightPx > chipMinPx)
+    }
+
+    private fun textLayoutOf(text: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        composeRule
+            .onNodeWithText(text, useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(results)
+        return results.single()
     }
 }

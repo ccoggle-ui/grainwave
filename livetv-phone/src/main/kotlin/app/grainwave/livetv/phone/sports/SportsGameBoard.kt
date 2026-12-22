@@ -53,6 +53,7 @@ internal fun SportsGameBoard(
     facts: SportsBoardFacts,
     modifier: Modifier = Modifier,
     large: Boolean = false,
+    nowMs: Long = System.currentTimeMillis(),
 ) {
     val away = game.away
     val home = game.home
@@ -63,7 +64,7 @@ internal fun SportsGameBoard(
             SportsSpoiler.visibleRecord(team, hideScores)?.let { recordFormat.format(sportsTeamName(team), it) }
         }
     val description =
-        (listOfNotNull(sportsGameDescription(game, hideScores, labels), facts.network, facts.odds, facts.venue) + records)
+        (listOfNotNull(sportsGameDescription(game, hideScores, labels, nowMs), facts.network, facts.odds, facts.venue) + records)
             .joinToString(", ")
     Column(
         verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -74,7 +75,7 @@ internal fun SportsGameBoard(
                 contentDescription = description
             },
     ) {
-        GameBoardStatus(game = game, hideScores = hideScores, labels = labels, facts = facts)
+        GameBoardStatus(game = game, hideScores = hideScores, labels = labels, facts = facts, nowMs = nowMs)
         if (away == null || home == null) {
             SportsFitText(
                 text = game.title.boardCaps(),
@@ -160,15 +161,17 @@ private fun GameBoardStatus(
     hideScores: Boolean,
     labels: SportsLabels,
     facts: SportsBoardFacts,
+    nowMs: Long,
 ) {
     val live = isSportsGameLive(game)
     val clock = sportsLiveDetail(game, hideScores)?.let(::splitSportsClock)
     val formatStart = rememberSportsStartFormatter()
+    val onNow = stringResource(R.string.livetv_phone_game_on_now)
     val headline =
         if (live) {
             clock?.clock
         } else {
-            SportsSpoiler.statusLabel(labels, game.state, game.detail, hideScores, formatStart(game.startUtc))
+            sportsStatusLabel(game, hideScores, labels, formatStart(game.startUtc), onNow, nowMs)
         }
     val line = listOfNotNull(sportsLeagueShortLabel(game), clock?.period, facts.network).joinToString(" \u00B7 ")
     FlowRow(

@@ -211,6 +211,7 @@ private fun TeamPageBody(
 ) {
     val paint = rememberSportsTeamPaint(team)
     val labels = rememberSportsLabels()
+    val nowMs = System.currentTimeMillis()
     val teamList = rememberLazyListState()
     val gameList = rememberLazyListState()
     val games: LazyListScope.() -> Unit = {
@@ -219,6 +220,7 @@ private fun TeamPageBody(
             hidesScores = { state.hideScores && it.id !in revealedGameIds },
             labels = labels,
             actions = actions,
+            nowMs = nowMs,
         )
     }
     val padding = PaddingValues(
@@ -296,11 +298,12 @@ private fun LazyListScope.teamGames(
     hidesScores: (ScheduleGameDto) -> Boolean,
     labels: SportsLabels,
     actions: TeamPageActions,
+    nowMs: Long,
 ) {
-    val (live, upcoming) = games.partition(::isSportsGameLive)
+    val (live, upcoming) = games.partition { isSportsGameInProgress(it, nowMs) }
     val block: LazyListScope.(List<ScheduleGameDto>) -> Unit = { section ->
         items(items = section, key = { "game:${it.id}" }) { game ->
-            TeamGameBlock(game = game, hideScores = hidesScores(game), labels = labels, actions = actions)
+            TeamGameBlock(game = game, hideScores = hidesScores(game), labels = labels, actions = actions, nowMs = nowMs)
         }
     }
     if (live.isNotEmpty()) {
@@ -451,19 +454,21 @@ private fun TeamGameBlock(
     hideScores: Boolean,
     labels: SportsLabels,
     actions: TeamPageActions,
+    nowMs: Long,
 ) {
     val teams = listOfNotNull(game.away, game.home).takeIf { it.size == 2 }.orEmpty()
     val live = isSportsGameLive(game)
     val formatStart = rememberSportsStartFormatter()
+    val onNow = stringResource(R.string.livetv_phone_game_on_now)
     val headline =
         if (live) {
             sportsLiveDetail(game, hideScores)
         } else {
-            SportsSpoiler.statusLabel(labels, game.state, game.detail, hideScores, formatStart(game.startUtc))
+            sportsStatusLabel(game, hideScores, labels, formatStart(game.startUtc), onNow, nowMs)
         }
     val airing = sportsAiringLabel(game)
     val description =
-        listOfNotNull(sportsGameDescription(game, hideScores, labels), sportsAiringLabel(game, spoken = true))
+        listOfNotNull(sportsGameDescription(game, hideScores, labels, nowMs), sportsAiringLabel(game, spoken = true))
             .joinToString(", ")
     Column(verticalArrangement = Arrangement.spacedBy(SportsBoardDimens.Gap)) {
         Column(

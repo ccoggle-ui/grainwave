@@ -49,7 +49,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -628,41 +627,46 @@ internal fun LiveTvControlPill(
     enabled: Boolean = true,
     destructive: Boolean = false,
 ) {
-    val contentColor = when {
+    val baseContentColor = when {
         destructive -> LiveTvPhoneColors.Destructive
         else -> LiveTvPhoneColors.OnSurface
     }
-    val containerColor = when {
+    val baseContainerColor = when {
         destructive -> LiveTvPhoneColors.Destructive.copy(alpha = 0.12f)
         active -> LiveTvPhoneColors.ControlPillActiveBg
         else -> LiveTvPhoneColors.ControlPillBg
     }
+    val contentColor = if (enabled) baseContentColor else baseContentColor.copy(alpha = LiveTvPhoneDimens.DisabledAlpha)
+    val containerColor = if (enabled) baseContainerColor else baseContainerColor.copy(alpha = 0.5f)
     val borderColor = when {
         destructive -> LiveTvPhoneColors.Destructive.copy(alpha = 0.30f)
         else -> LiveTvPhoneColors.Outline
     }
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = CircleShape,
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        border = BorderStroke(1.dp, borderColor),
-        colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = contentColor,
-            containerColor = containerColor,
-            disabledContentColor = contentColor.copy(alpha = LiveTvPhoneDimens.DisabledAlpha),
-            disabledContainerColor = containerColor.copy(alpha = 0.5f),
-        ),
+    Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .height(LiveTvPhoneDimens.ControlPillHeight),
+            .widthIn(min = ButtonDefaults.MinWidth)
+            .heightIn(min = LiveTvPhoneDimens.ControlPillHeight)
+            .clip(CircleShape)
+            .background(containerColor)
+            .border(1.dp, borderColor, CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(16.dp),
+            )
             Spacer(modifier = Modifier.width(6.dp))
         }
         Text(
             text = label,
+            color = contentColor,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -694,12 +698,12 @@ internal fun LiveTvFilterChip(
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .height(LiveTvPhoneDimens.FilterChipHeight)
+            .heightIn(min = LiveTvPhoneDimens.FilterChipHeight)
             .clip(CircleShape)
             .background(bg)
             .then(if (!selected) Modifier.border(1.dp, borderColor, CircleShape) else Modifier)
             .selectable(selected = selected, role = role, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(

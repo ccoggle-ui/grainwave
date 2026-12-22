@@ -4,6 +4,7 @@ package app.grainwave.livetv.phone.sports
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.ScheduleTeamDto
 import app.grainwave.livetv.api.SportsContract
+import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.sports.SportsLabels
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +39,88 @@ class SportsBoardGameTextTest {
         val race = live.copy(leagueName = "", league = "f1", title = "Abu Dhabi Grand Prix", away = null, home = null)
 
         assertEquals("F1, Abu Dhabi Grand Prix, Live", describe(race, hideScores = true))
+    }
+
+    @Test
+    fun `an untracked game that has started and is on now says on now without scores, clock or remind`() {
+        val started =
+            live.copy(
+                state = SportsContract.STATE_UNKNOWN,
+                onNow = true,
+                startUtc = "2026-12-21T19:00:00Z",
+                detail = "Q4 4:12",
+            )
+        val atBoundary = started.copy(state = "", startUtc = "2026-12-21T20:00:00Z")
+
+        for (game in listOf(started, atBoundary)) {
+            assertTrue(isSportsGameOnAir(game, NOW))
+            assertTrue(isSportsGameInProgress(game, NOW))
+            assertFalse(isSportsGameLive(game))
+            assertFalse(canRemindSportsGame(game, NOW))
+            assertNull(sportsLiveDetail(game, hideScores = false))
+            assertNull(sportsShownScore(game, game.away, hideScores = false))
+
+            for (hide in listOf(true, false)) {
+                assertEquals("On now", sportsStatusLabel(game, hide, LABELS, start = "Mon 7:00 PM", onNow = "On now", nowMs = NOW))
+                assertEquals("On now", sportsTileStatus(game, hide, LABELS, time = "7:00 PM", onNow = "On now", nowMs = NOW))
+                assertEquals(
+                    "NBA, Utah Jazz at Denver Nuggets, On now",
+                    describeSportsGame(game, hide, LABELS, start = "Mon 7:00 PM", onNow = "On now", nowMs = NOW) { away, home ->
+                        "$away at $home"
+                    },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `an untracked game before start or off air still shows its start time and allows remind`() {
+        val future =
+            live.copy(
+                state = SportsContract.STATE_UNKNOWN,
+                onNow = true,
+                startUtc = "2026-12-21T21:00:00Z",
+                detail = null,
+            )
+        val offAir = future.copy(onNow = false, startUtc = "2026-12-21T19:00:00Z")
+        val noStart = future.copy(startUtc = "")
+
+        for (game in listOf(future, offAir, noStart)) {
+            assertFalse(isSportsGameOnAir(game, NOW))
+            assertFalse(isSportsGameInProgress(game, NOW))
+            assertTrue(canRemindSportsGame(game, NOW))
+            assertEquals("Mon 9:00 PM", sportsStatusLabel(game, hideScores = false, LABELS, start = "Mon 9:00 PM", onNow = "On now", nowMs = NOW))
+            assertEquals("9:00 PM", sportsTileStatus(game, hideScores = false, LABELS, time = "9:00 PM", onNow = "On now", nowMs = NOW))
+            assertEquals(
+                "NBA, Utah Jazz at Denver Nuggets, Mon 9:00 PM",
+                describeSportsGame(game, hideScores = false, LABELS, start = "Mon 9:00 PM", onNow = "On now", nowMs = NOW) { away, home ->
+                    "$away at $home"
+                },
+            )
+        }
+    }
+
+    @Test
+    fun `pre and post games with onNow stay unchanged and tracked live games stay live`() {
+        val preOnNow = live.copy(state = SportsContract.STATE_PRE, onNow = true, detail = null)
+        val postOnNow = final.copy(onNow = true)
+
+        assertFalse(isSportsGameOnAir(preOnNow, NOW))
+        assertFalse(isSportsGameInProgress(preOnNow, NOW))
+        assertTrue(canRemindSportsGame(preOnNow, NOW))
+        assertEquals("Mon 7:00 PM", sportsStatusLabel(preOnNow, hideScores = false, LABELS, start = "Mon 7:00 PM", onNow = "On now", nowMs = NOW))
+        assertEquals("7:00 PM", sportsTileStatus(preOnNow, hideScores = false, LABELS, time = "7:00 PM", onNow = "On now", nowMs = NOW))
+
+        assertFalse(isSportsGameOnAir(postOnNow, NOW))
+        assertFalse(isSportsGameInProgress(postOnNow, NOW))
+        assertFalse(canRemindSportsGame(postOnNow, NOW))
+        assertEquals("Final/OT", sportsStatusLabel(postOnNow, hideScores = false, LABELS, start = "Mon 7:00 PM", onNow = "On now", nowMs = NOW))
+        assertEquals("Final/OT", sportsTileStatus(postOnNow, hideScores = false, LABELS, time = "7:00 PM", onNow = "On now", nowMs = NOW))
+
+        assertTrue(isSportsGameLive(live))
+        assertTrue(isSportsGameInProgress(live, NOW))
+        assertFalse(isSportsGameOnAir(live, NOW))
+        assertFalse(canRemindSportsGame(live, NOW))
     }
 
     @Test
@@ -169,6 +252,7 @@ class SportsBoardGameTextTest {
         const val SMALL = "https://example.test/50/uta.png"
         const val LARGE = "https://example.test/500/uta.png"
         const val DARK = "https://example.test/500-dark/uta.png"
+        val NOW: Long = requireNotNull(parseGuideInstantMs("2026-12-21T20:00:00Z"))
         val LABELS =
             SportsLabels(
                 live = "LIVE",

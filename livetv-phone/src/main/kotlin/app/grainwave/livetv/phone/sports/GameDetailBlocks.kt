@@ -74,6 +74,7 @@ internal fun GameDetailHeader(
     actions: GameDetailActions,
     modifier: Modifier = Modifier,
 ) {
+    val nowMs = System.currentTimeMillis()
     val hideScores = !state.showScores
     val gameState = SportsContract.normalizeGameState(game.state)
     val overUnder = stringResource(R.string.livetv_phone_game_odds_over_under)
@@ -90,13 +91,14 @@ internal fun GameDetailHeader(
                     odds = line?.takeIf { gameState == SportsContract.STATE_PRE }?.let { sportsOddsSummary(it, overUnder) },
                 ),
             large = large,
+            nowMs = nowMs,
             modifier = Modifier.fillMaxWidth().testTag(GAME_DETAIL_PHONE_BOARD_TAG),
         )
         if (SportsSpoiler.isScoreHidden(game.state, hideScores)) {
             SportsHiddenScoresRow(onReveal = actions.onReveal, revealTag = GAME_DETAIL_PHONE_REVEAL_TAG)
         }
-        // The hub offers a reminder for both, so one set there can be removed here.
-        if (gameState == SportsContract.STATE_PRE || gameState == SportsContract.STATE_UNKNOWN) {
+        // The hub offers a reminder for the same games, so one set there can be removed here.
+        if (canRemindSportsGame(game, nowMs)) {
             SportsBoardButton(
                 label = stringResource(
                     if (reminded) R.string.livetv_phone_game_action_remove_reminder else R.string.livetv_phone_game_action_remind,

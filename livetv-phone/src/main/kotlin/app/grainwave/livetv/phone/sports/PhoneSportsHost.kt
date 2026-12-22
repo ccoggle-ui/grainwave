@@ -3,6 +3,7 @@ package app.grainwave.livetv.phone.sports
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -14,9 +15,11 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import app.grainwave.livetv.api.GatewayFeatureNames
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.phone.rememberLiveTvGatewayFeatures
 import app.grainwave.livetv.reminders.ReminderKind
 import app.grainwave.livetv.reminders.ReminderService
 import app.grainwave.livetv.sports.FollowToggleOutcome
@@ -113,6 +116,7 @@ internal fun PhoneSportsHost(
     val remindedGameIds =
         remember(scheduled) { scheduled.filter { it.kind == ReminderKind.PROGRAMME }.mapTo(HashSet()) { it.refId } }
     val channels = remember(source, playback) { SportsGameChannels(source, playback) }
+    val calendar = remember(source) { PhoneCalendarMemory() }
     val hostScope = rememberCoroutineScope()
     // The host holds it, so the teams are there at once when the viewer comes back from a team's page.
     val teamBrowser = remember(source) { lazy { TeamBrowserViewModel(repository = source, scope = hostScope) } }
@@ -129,8 +133,10 @@ internal fun PhoneSportsHost(
 
     fun back() {
         if (stack.size < 2) return
+        val leaving = stack.last()
         // Opened again, a screen starts at the top.
-        screenStates.removeState(stack.last().key)
+        screenStates.removeState(leaving.key)
+        if (leaving.screen == PhoneSportsScreen.CALENDAR) calendar.forget()
         stack = stack.dropLast(1)
     }
     val openGame: (String) -> Unit = { id -> open(PhoneSportsRoute(PhoneSportsScreen.GAME, id = id)) }
@@ -153,7 +159,10 @@ internal fun PhoneSportsHost(
                     onOpenGame = openGame,
                     onOpenTeam = openTeam,
                     onOpenTeams = { open(PhoneSportsRoute(PhoneSportsScreen.TEAM_BROWSER)) },
-                    onOpenCalendar = { open(PhoneSportsRoute(PhoneSportsScreen.CALENDAR)) },
+                    onOpenCalendar = {
+                        calendar.forget()
+                        open(PhoneSportsRoute(PhoneSportsScreen.CALENDAR))
+                    },
                     onSetReminder = onSetReminder,
                     onRemoveReminder = onRemoveReminder,
                 )
@@ -175,6 +184,7 @@ internal fun PhoneSportsHost(
                 SportsCalendarPhoneRoute(
                     source = source,
                     preferences = preferences,
+                    memory = calendar,
                     onOpenGame = openGame,
                     onBack = ::back,
                 )
@@ -198,7 +208,7 @@ internal fun PhoneSportsHost(
 }
 /** A game's detail: builds the detail view model for [gameId] for as long as the detail is shown. */
 @Composable
-private fun SportsGameRoute(
+internal fun SportsGameRoute(
     gameId: String,
     source: SportsSource,
     preferences: LiveTvPreferences,
@@ -208,6 +218,7 @@ private fun SportsGameRoute(
     onSetReminder: (ScheduleGameDto, String) -> Unit,
     onRemoveReminder: (gameId: String) -> Unit,
     onBack: () -> Unit,
+    teamChannels: Boolean = GatewayFeatureNames.SPORTS_TEAM_CHANNELS in rememberLiveTvGatewayFeatures(),
 ) {
     val scope = rememberCoroutineScope()
     val viewModel =
@@ -220,6 +231,9 @@ private fun SportsGameRoute(
                 scope = scope,
             )
         }
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.close() }
+    }
     GameDetailPhoneScreen(
         viewModel = viewModel,
         playback = playback,
@@ -228,6 +242,7 @@ private fun SportsGameRoute(
         onSetReminder = onSetReminder,
         onRemoveReminder = { onRemoveReminder(gameId) },
         onBack = onBack,
+        teamChannels = teamChannels,
     )
 }
 

@@ -95,5 +95,8 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    // SportsGameDetailPhoneScreenTest builds LiveTvPreferences to drive SportsGameRoute across
+    // StateRestorationTester recreation; :livetv-core keeps datastore as implementation.
+    androidTestImplementation(libs.datastore.preferences)
     debugImplementation(libs.compose.ui.test.manifest)
 }

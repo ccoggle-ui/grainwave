@@ -374,7 +374,7 @@ internal fun EditGroupsPhoneScreen(
 }
 
 /** The end of the area rows can rest in: the list's bottom padding lies under the app's navigation. */
-private val LazyListLayoutInfo.contentEnd: Int get() = viewportEndOffset - afterContentPadding
+private val LazyListLayoutInfo.contentEnd: Int get() = (viewportEndOffset - afterContentPadding).coerceAtLeast(0)
 
 private fun LazyListLayoutInfo.row(groupId: Int): LazyListItemInfo? =
     visibleItemsInfo.firstOrNull { it.key == groupId }
