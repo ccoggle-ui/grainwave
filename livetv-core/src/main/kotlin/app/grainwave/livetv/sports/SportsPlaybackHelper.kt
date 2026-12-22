@@ -5,6 +5,7 @@ package app.grainwave.livetv.sports
 import app.grainwave.livetv.api.DetailChannelDto
 import app.grainwave.livetv.api.GatewayFeatureNames
 import app.grainwave.livetv.api.SportsContract
+import app.grainwave.livetv.api.TeamChannelDto
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.player.LiveFailure
 import app.grainwave.livetv.player.LiveFailureKind
@@ -113,6 +114,19 @@ class SportsPlaybackHelper(
             teamarr = source == SportsContract.CHANNEL_SOURCE_TEAMARR,
             source = source,
             confirmed = channel.confirmed,
+            label = channel.label,
+        )
+    }
+
+    /** One channel of a team page as a tune target, or null when its id carries no numeric channel id. */
+    fun target(channel: TeamChannelDto): SportsTuneTarget? {
+        val streamId = streamChannelId(channel.id) ?: return null
+        return SportsTuneTarget(
+            channelId = channel.id,
+            streamId = streamId,
+            name = channel.name.ifBlank { channel.label.orEmpty() },
+            teamarr = false,
+            source = SportsContract.CHANNEL_SOURCE_TEAM,
             label = channel.label,
         )
     }

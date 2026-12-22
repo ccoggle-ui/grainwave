@@ -39,6 +39,12 @@ object SportsSpoiler {
         }
     }
 
+    /** True when a game in [state] has a score that only [hideScores] keeps off the screen. */
+    fun isScoreHidden(
+        state: String,
+        hideScores: Boolean,
+    ): Boolean = hideScores && shouldShowScore(state = state, hideScores = false)
+
     /** True when [team] won a finished game and its emphasis may be drawn. */
     fun isWinnerEmphasis(
         team: ScheduleTeamDto?,

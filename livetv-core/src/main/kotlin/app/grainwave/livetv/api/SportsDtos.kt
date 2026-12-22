@@ -288,6 +288,60 @@ data class BroadcastDto(
     val names: List<String> = emptyList(),
 )
 
+/**
+ * One team of the catalogue, inside [SportsTeamLeagueDto] and [SportsTeamPageResponse].
+ *
+ * [id] is the ESPN team id, which is also the key `/me/follows` stores. [color] and [altColor] are
+ * `#RRGGBB`. [channelCount] is the gateway's own count, so it includes channels hidden on this device.
+ */
+@Serializable
+data class SportsTeamDto(
+    val id: String = "",
+    val league: String = "",
+    val name: String = "",
+    val shortName: String = "",
+    val abbr: String = "",
+    val location: String = "",
+    val logo: String? = null,
+    val logoLarge: String? = null,
+    val color: String? = null,
+    val altColor: String? = null,
+    val followed: Boolean = false,
+    val channelCount: Int = 0,
+)
+
+/** One league and its teams inside [SportsTeamsResponse]. */
+@Serializable
+data class SportsTeamLeagueDto(
+    val id: String = "",
+    val name: String = "",
+    val teams: List<SportsTeamDto> = emptyList(),
+)
+
+/** Team catalogue response from `GET /livetv/api/v1/sports/teams`. */
+@Serializable
+data class SportsTeamsResponse(
+    val leagues: List<SportsTeamLeagueDto> = emptyList(),
+)
+
+/** A channel that carries a team, inside [SportsTeamPageResponse]; named like [DetailChannelDto]. */
+@Serializable
+data class TeamChannelDto(
+    val id: String = "",
+    val num: String = "",
+    val name: String = "",
+    val label: String? = null,
+    val logo: String? = null,
+)
+
+/** One team's page from `GET /livetv/api/v1/sports/teams/{league}/{teamId}`. */
+@Serializable
+data class SportsTeamPageResponse(
+    val team: SportsTeamDto = SportsTeamDto(),
+    val channels: List<TeamChannelDto> = emptyList(),
+    val games: List<ScheduleGameDto> = emptyList(),
+)
+
 /** Venue metadata inside [GameDetailResponse]. */
 @Serializable
 data class VenueDto(

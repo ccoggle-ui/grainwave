@@ -12,6 +12,7 @@ import app.grainwave.livetv.api.SportsLiveResponse
 import app.grainwave.livetv.api.SportsScheduleResponse
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.testing.InMemoryPreferencesDataStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -249,6 +250,30 @@ class SportsHubViewModelTest {
             assertTrue("the preference itself was updated", preferences.hideSportsScores.first())
         }
 
+    @Test
+    fun `the hub's sections follow the league filter`() =
+        runTest {
+            val source =
+                FakeSportsSource(
+                    payload =
+                        schedule(
+                            game("g-nfl", "nfl", "2026-11-29T17:00:00Z", state = SportsContract.STATE_IN),
+                            game("g-nba", "nba", "2026-11-29T17:00:00Z", state = SportsContract.STATE_IN),
+                        ),
+                )
+            val viewModel = hub(source)
+
+            val all = viewModel.state.first { it.rows.isNotEmpty() }
+            assertEquals("g-nfl", all.sections.featured?.game?.id)
+            assertEquals(listOf("g-nba"), all.sections.alsoLive.map { it.id })
+            assertFalse("a gateway without the feature has no team browser", all.teamsSupported)
+
+            viewModel.selectLeague("nba")
+            val nba = viewModel.state.first { it.selectedLeague == "nba" }
+            assertEquals("g-nba", nba.sections.featured?.game?.id)
+            assertTrue(nba.sections.alsoLive.isEmpty())
+        }
+
     private fun TestScope.hub(
         source: SportsSource,
         preferences: LiveTvPreferences = LiveTvPreferences(InMemoryPreferencesDataStore()),
@@ -344,15 +369,27 @@ private class EventLog {
  * In-memory [SportsSource]: the hub's rows, fallback order and polling are what is under test, not
  * the HTTP calls, so the schedule, the follows and the game detail are handed in already shaped.
  */
-private class FakeSportsSource(
+internal class FakeSportsSource(
     private val payload: SportsScheduleResponse = SportsScheduleResponse(),
     follows: List<FollowedTeam> = emptyList(),
     private val detail: GameDetailResponse? = null,
+    teamsSupported: Boolean = false,
 ) : SportsSource {
     override val scheduleState: MutableStateFlow<SportsScheduleState> =
         MutableStateFlow(SportsScheduleState.Ready(schedule = payload, fetchedAtMs = 1_000L))
 
     override val followedTeams: MutableStateFlow<List<FollowedTeam>> = MutableStateFlow(follows)
+    override val followsLoaded: MutableStateFlow<Boolean> = MutableStateFlow(true)
+    override val teamsSupported: MutableStateFlow<Boolean> = MutableStateFlow(teamsSupported)
+    override val teamsState: MutableStateFlow<SportsTeamsState> = MutableStateFlow(SportsTeamsState.Loading)
+
+    /** What [refreshTeams] publishes, and what [teamPage] and [refreshLive] answer. */
+    var teamsAnswer: SportsTeamsState = SportsTeamsState.Ready(emptyList())
+    var pageAnswer: TeamPageLoadState = TeamPageLoadState.Error(SportsError.Unavailable())
+    var liveAnswer: SportsLiveResponse = SportsLiveResponse(now = "2026-11-29T18:00:00Z")
+
+    /** When set, [toggleFollow] waits for it and then succeeds or fails with its value. */
+    var followGate: CompletableDeferred<Boolean>? = null
 
     val screenOpens = MutableStateFlow(0)
     val scheduleRefreshes = MutableStateFlow(0)
@@ -374,7 +411,7 @@ private class FakeSportsSource(
 
     override suspend fun refreshLive(force: Boolean): GatewayResult<SportsLiveResponse> {
         liveRefreshes.update { it + 1 }
-        return GatewayResult.Success(SportsLiveResponse(now = "2026-11-29T18:00:00Z"))
+        return GatewayResult.Success(liveAnswer)
     }
 
     override suspend fun gameDetail(gameId: String): GatewayResult<GameDetailResponse> =
@@ -389,11 +426,27 @@ private class FakeSportsSource(
         to: String,
     ): GatewayResult<SportsCalendarResponse> = GatewayResult.Success(SportsCalendarResponse(from = from, to = to))
 
+    override suspend fun refreshTeams(force: Boolean) {
+        teamsState.value = teamsAnswer
+    }
+
+    override suspend fun teamPage(
+        league: String,
+        teamId: String,
+    ): TeamPageLoadState = pageAnswer
+
     override suspend fun toggleFollow(
         league: String,
         teamKey: String,
     ): FollowToggleOutcome {
         followWrites.update { it + (league to teamKey) }
+        followGate?.let { gate ->
+            if (!gate.await()) return FollowToggleOutcome.Failed
+            val follow = FollowedTeam(league = league, teamKey = teamKey)
+            val following = follow !in followedTeams.value
+            followedTeams.update { if (following) it + follow else it - follow }
+            return FollowToggleOutcome.Updated(teamKey = teamKey, following = following, teams = followedTeams.value)
+        }
         return FollowToggleOutcome.Updated(
             teamKey = teamKey,
             following = true,

@@ -36,6 +36,8 @@ The card-overlay glyphs in `android-shared/src/androidMain/kotlin/org/siloserver
 
 The phone and TV apps bundle [Inter](https://github.com/rsms/inter) (`res/font/inter_*`, including Inter Tight) and [Outfit](https://github.com/Outfitio/Outfit-Fonts) (`res/font/outfit_*.ttf`). Both are distributed under the SIL Open Font License 1.1.
 
+Live TV bundles [Roboto Condensed](https://fonts.google.com/specimen/Roboto+Condensed) 3.008 SemiBold and Bold (`livetv-core/src/main/res/font/roboto_condensed_*.ttf`), Copyright 2011 The Roboto Project Authors, distributed under the SIL Open Font License 1.1, whose full text ships in both apps as `livetv-core/src/main/res/raw/roboto_condensed_license.txt`. They are the unmodified `static/` files of the Google Fonts family download (`fonts.gstatic.com/s/robotocondensed/v31`). The license name records inside the files still name the Apache License 2.0 of older Roboto releases; the family has been under the Open Font License since 2023, as its `METADATA.pb` in [google/fonts](https://github.com/google/fonts/tree/main/ofl/robotocondensed) records.
+
 ## Bouncy Castle
 
 Grainwave uses [Bouncy Castle](https://www.bouncycastle.org/) (`org.bouncycastle:bcprov-jdk18on` and `org.bouncycastle:bctls-jdk18on` 1.87 in `gradle/libs.versions.toml`) under the Bouncy Castle License (MIT-style) for the TLS-PSK server used in local companion pairing.

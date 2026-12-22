@@ -173,11 +173,19 @@ fun filterDetailChannels(
     channels: List<DetailChannelDto>,
     hidden: HiddenSet,
     groupIdsByChannel: Map<Int, Int> = emptyMap(),
-): List<DetailChannelDto> {
+): List<DetailChannelDto> = filterSportsChannels(channels, hidden, groupIdsByChannel) { it.id }
+
+/** [filterDetailChannels] for any sports channel type whose [channelId] is a `backend:id` detail id. */
+internal fun <T> filterSportsChannels(
+    channels: List<T>,
+    hidden: HiddenSet,
+    groupIdsByChannel: Map<Int, Int>,
+    channelId: (T) -> String,
+): List<T> {
     val gatewayId = SourceId.GATEWAY.value
     if (hidden.isEmptyForSource(gatewayId) || channels.isEmpty()) return channels
     return channels.filterNot { channel ->
-        val streamId = SportsPlaybackHelper.streamChannelId(channel.id) ?: return@filterNot false
+        val streamId = SportsPlaybackHelper.streamChannelId(channelId(channel)) ?: return@filterNot false
         hidden.isChannelHidden(
             sourceId = gatewayId,
             channelKey = streamId.toString(),

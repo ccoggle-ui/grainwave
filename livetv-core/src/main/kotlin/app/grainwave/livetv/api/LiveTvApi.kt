@@ -478,6 +478,39 @@ class LiveTvApi(
             parseSuccess = { it.body() },
         )
 
+    /** Fetches the team catalogue, grouped by league. */
+    suspend fun sportsTeams(ifNoneMatch: String? = null): GatewayResult<SportsTeamsResponse> =
+        executeAuthenticated(
+            buildRequest = { base, authorization ->
+                httpClient.get {
+                    header(HttpHeaders.Authorization, authorization)
+                    applyGatewayUrl(base, "api", "v1", "sports", "teams")
+                    applyIfNoneMatch(ifNoneMatch)
+                }
+            },
+            parseSuccess = { it.body() },
+        )
+
+    /** Fetches one team with its channels and its games in the schedule window. */
+    suspend fun sportsTeam(
+        league: String,
+        teamId: String,
+        tz: String? = null,
+        ifNoneMatch: String? = null,
+    ): GatewayResult<SportsTeamPageResponse> =
+        executeAuthenticated(
+            buildRequest = { base, authorization ->
+                httpClient.get {
+                    header(HttpHeaders.Authorization, authorization)
+                    applyGatewayUrl(base, "api", "v1", "sports", "teams", league, teamId) {
+                        tz?.let { parameters.append("tz", it) }
+                    }
+                    applyIfNoneMatch(ifNoneMatch)
+                }
+            },
+            parseSuccess = { it.body() },
+        )
+
     /** Fetches per-day game counts between [from] and [to] inclusive. */
     suspend fun sportsCalendar(
         from: String,

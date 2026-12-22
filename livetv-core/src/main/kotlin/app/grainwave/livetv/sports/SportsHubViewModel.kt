@@ -5,7 +5,9 @@ package app.grainwave.livetv.sports
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.SportsContract
+import app.grainwave.livetv.api.SportsTeamDto
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.guide.parseGuideInstantMs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -49,6 +51,12 @@ class SportsHubViewModel(
         val order: List<SportsTuneTarget>,
     )
 
+    /** What the gateway's team catalogue adds to the hub. */
+    private data class Teams(
+        val supported: Boolean,
+        val catalogue: List<SportsTeamDto>,
+    )
+
     private val selection = MutableStateFlow(Selection())
 
     private val _state =
@@ -71,18 +79,27 @@ class SportsHubViewModel(
     private var tuned: TunedGame? = null
 
     init {
+        val teams =
+            combine(repository.teamsSupported, repository.teamsState) { supported, state ->
+                Teams(
+                    supported = supported,
+                    catalogue = if (supported) state.leaguesOrEmpty.flatMap { it.teams } else emptyList(),
+                )
+            }
         scope.launch {
             combine(
                 repository.scheduleState,
                 repository.followedTeams,
                 preferences.hideSportsScores,
                 selection,
-            ) { scheduleState, followedTeams, hideScores, current ->
+                teams,
+            ) { scheduleState, followedTeams, hideScores, current, teamData ->
                 buildUiState(
                     scheduleState = scheduleState,
                     followedTeams = followedTeams,
                     hideScores = hideScores,
                     current = current,
+                    teams = teamData,
                 )
             }.collect { uiState -> _state.value = uiState }
         }
@@ -213,6 +230,8 @@ class SportsHubViewModel(
     private suspend fun pollWhileVisible() {
         repository.onScreenOpened()
         repository.refreshSchedule()
+        // Only the tiles of followed teams need the catalogue: it names a team without a game.
+        if (repository.followedTeams.value.isNotEmpty()) repository.refreshTeams()
         var sinceScheduleMs = 0L
         while (true) {
             delay(SPORTS_LIVE_POLL_INTERVAL_MS)
@@ -231,6 +250,7 @@ class SportsHubViewModel(
         followedTeams: List<FollowedTeam>,
         hideScores: Boolean,
         current: Selection,
+        teams: Teams,
     ): SportsHubUiState {
         val schedule = scheduleState.scheduleOrNull
         val games = schedule?.games.orEmpty()
@@ -253,6 +273,24 @@ class SportsHubViewModel(
             staleSinceMs = scheduleState.staleSinceOrNull,
             enrichment = schedule?.enrichment ?: SportsContract.UNKNOWN,
             espnAsOfUtc = schedule?.espnAsOfUtc,
+            sections =
+                if (schedule == null) {
+                    SportsHubSections()
+                } else {
+                    // The gateway's clock, so the sections only move when the payload does.
+                    val nowMs = parseGuideInstantMs(schedule.now) ?: System.currentTimeMillis()
+                    buildSportsHubSections(
+                        games = games.filter { selectedLeague == null || it.league == selectedLeague },
+                        followedTeams =
+                            followedTeams.filter {
+                                selectedLeague == null || it.league.equals(selectedLeague, ignoreCase = true)
+                            },
+                        nowMs = nowMs,
+                        today = localDayOf(nowMs, schedule.tz.ifBlank { repository.deviceTimeZone() }),
+                        teams = teams.catalogue,
+                    )
+                },
+            teamsSupported = teams.supported,
         )
     }
 }

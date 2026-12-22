@@ -357,7 +357,7 @@ class HiddenChannelGateTest {
     }
 }
 
-private class FakeHiddenDao : HiddenDao {
+internal class FakeHiddenDao : HiddenDao {
     private val rows = MutableStateFlow<List<LiveHiddenEntity>>(emptyList())
 
     override fun observeAll(): Flow<List<LiveHiddenEntity>> = rows

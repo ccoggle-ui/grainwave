@@ -5,8 +5,10 @@ package app.grainwave.livetv.sports
 import app.grainwave.livetv.api.FollowsResponse
 import app.grainwave.livetv.api.GameDetailResponse
 import app.grainwave.livetv.api.GameEnrichmentResponse
+import app.grainwave.livetv.api.GatewayFeatureNames
 import app.grainwave.livetv.api.GatewayProblemCodes
 import app.grainwave.livetv.api.GatewayResult
+import app.grainwave.livetv.api.LiveGameStateDto
 import app.grainwave.livetv.api.LiveTvApi
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.SportsCalendarResponse
@@ -15,15 +17,18 @@ import app.grainwave.livetv.api.SportsScheduleResponse
 import app.grainwave.livetv.data.LiveCacheDao
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.hidden.HiddenChannels
-import app.grainwave.livetv.hidden.filterDetailChannels
+import app.grainwave.livetv.hidden.filterSportsChannels
 import app.grainwave.livetv.hidden.resolveGatewayGroupIds
 import app.grainwave.livetv.session.SiloSessionProvider
 import app.grainwave.livetv.source.SourceId
 import java.util.TimeZone
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -39,6 +44,15 @@ interface SportsSource {
 
     /** The caller's followed teams as `/me/follows` holds them. */
     val followedTeams: StateFlow<List<FollowedTeam>>
+
+    /** False until `/me/follows` has answered; until then an empty [followedTeams] means "not known". */
+    val followsLoaded: StateFlow<Boolean>
+
+    /** True while the gateway advertises the team catalogue and the team pages. */
+    val teamsSupported: Flow<Boolean>
+
+    /** The single team catalogue held in memory; only meaningful while [teamsSupported] is true. */
+    val teamsState: StateFlow<SportsTeamsState>
 
     /** The device's IANA time zone id, which the gateway needs to group games by local day. */
     fun deviceTimeZone(): String
@@ -67,6 +81,15 @@ interface SportsSource {
         to: String,
     ): GatewayResult<SportsCalendarResponse>
 
+    /** Revalidates `/sports/teams`; does nothing on a gateway without the team catalogue. */
+    suspend fun refreshTeams(force: Boolean = false)
+
+    /** Reads one team's page from `/sports/teams/{league}/{teamId}`; never [TeamPageLoadState.Loading]. */
+    suspend fun teamPage(
+        league: String,
+        teamId: String,
+    ): TeamPageLoadState
+
     /** Follows or unfollows [teamKey] in [league] through `/me/follows`. */
     suspend fun toggleFollow(
         league: String,
@@ -76,7 +99,8 @@ interface SportsSource {
 
 /**
  * Single-copy repository for the v2 sports endpoints: `/sports/schedule`, `/sports/live`,
- * `/sports/games/{id}`, `/sports/games/{id}/enrichment`, `/sports/calendar` and `/me/follows`.
+ * `/sports/games/{id}`, `/sports/games/{id}/enrichment`, `/sports/calendar`, `/sports/teams`,
+ * `/sports/teams/{league}/{teamId}` and `/me/follows`.
  *
  * One in-memory [SportsScheduleResponse] is held inside [scheduleState]; `/sports/live` deltas are
  * merged into it by game id, so only the games that changed are rebuilt and the hub never draws two
@@ -108,7 +132,8 @@ class SportsRepository(
     private var scheduleEtag: String? = null
     private var liveEtag: String? = null
     private var followsEtag: String? = null
-    private var followsLoaded: Boolean = false
+    private var teamsEtag: String? = null
+    private var lastTeamPage: CachedTeamPage? = null
     private var lastFollowsFetchMs: Long? = null
     private var lastSuccessMs: Long? = null
     private var scheduleFailure: SportsError? = null
@@ -119,6 +144,15 @@ class SportsRepository(
 
     private val _followedTeams = MutableStateFlow<List<FollowedTeam>>(emptyList())
     override val followedTeams: StateFlow<List<FollowedTeam>> = _followedTeams.asStateFlow()
+
+    private val _followsLoaded = MutableStateFlow(false)
+    override val followsLoaded: StateFlow<Boolean> = _followsLoaded.asStateFlow()
+
+    override val teamsSupported: Flow<Boolean> =
+        gatewayFeatures.map { GatewayFeatureNames.SPORTS_TEAMS in it }.distinctUntilChanged()
+
+    private val _teamsState = MutableStateFlow<SportsTeamsState>(SportsTeamsState.Loading)
+    override val teamsState: StateFlow<SportsTeamsState> = _teamsState.asStateFlow()
 
     override fun deviceTimeZone(): String = tzProvider()
 
@@ -150,7 +184,7 @@ class SportsRepository(
                     // follow list, that list is the newer truth (a follow write updates it here
                     // first) so the payload is re-stamped before it is published.
                     val schedule =
-                        if (followsLoaded) result.data.withAppliedFollows(_followedTeams.value) else result.data
+                        if (_followsLoaded.value) result.data.withAppliedFollows(_followedTeams.value) else result.data
                     emitReadyLocked(schedule)
                 }
 
@@ -191,21 +225,26 @@ class SportsRepository(
     override suspend fun gameDetail(gameId: String): GatewayResult<GameDetailResponse> {
         val result = api.sportsGame(gameId = gameId, tz = deviceTimeZone())
         val success = result as? GatewayResult.Success ?: return result
-        val hiddenSource = hiddenChannels ?: return result
+        val visibleChannels = withoutHidden(success.data.channels) { it.id }
+        if (visibleChannels.size == success.data.channels.size) return result
+        return success.copy(data = success.data.copy(channels = visibleChannels))
+    }
+
+    /** Drops the channels the viewer has hidden, directly or through their group. */
+    private suspend fun <T> withoutHidden(
+        channels: List<T>,
+        channelId: (T) -> String,
+    ): List<T> {
+        val hiddenSource = hiddenChannels ?: return channels
         val hidden = hiddenSource.currentSnapshot()
-        if (hidden.isEmptyForSource(SourceId.GATEWAY.value) || success.data.channels.isEmpty()) {
-            return result
-        }
-        val streamIds = success.data.channels.mapNotNull { SportsPlaybackHelper.streamChannelId(it.id) }
+        if (hidden.isEmptyForSource(SourceId.GATEWAY.value) || channels.isEmpty()) return channels
         val groupIds = resolveGatewayGroupIds(
-            channelIds = streamIds,
+            channelIds = channels.mapNotNull { SportsPlaybackHelper.streamChannelId(channelId(it)) },
             hidden = hidden,
             dao = dao,
             gatewayScopeProvider = gatewayScopeProvider,
         )
-        val filteredChannels = filterDetailChannels(success.data.channels, hidden, groupIds)
-        if (filteredChannels.size == success.data.channels.size) return result
-        return success.copy(data = success.data.copy(channels = filteredChannels))
+        return filterSportsChannels(channels, hidden, groupIds, channelId)
     }
 
     override suspend fun gameEnrichment(gameId: String): GatewayResult<GameEnrichmentResponse> =
@@ -216,6 +255,62 @@ class SportsRepository(
         to: String,
     ): GatewayResult<SportsCalendarResponse> = api.sportsCalendar(from = from, to = to, tz = deviceTimeZone())
 
+    override suspend fun refreshTeams(force: Boolean) {
+        if (!hasTeamsFeature()) return
+        mutex.withLock {
+            resetIfSessionChangedLocked()
+            val previous = _teamsState.value as? SportsTeamsState.Ready
+            if (previous == null) _teamsState.value = SportsTeamsState.Loading
+            val etag = if (force || previous == null) null else teamsEtag
+            when (val result = api.sportsTeams(ifNoneMatch = etag)) {
+                is GatewayResult.Success -> {
+                    teamsEtag = result.etag
+                    _teamsState.value = SportsTeamsState.Ready(result.data.toTeamLeagues())
+                }
+
+                GatewayResult.NotModified -> previous?.let { _teamsState.value = it.copy(error = null) }
+
+                else -> {
+                    val error = result.toSportsErrorOrNull() ?: SportsError.Unavailable()
+                    _teamsState.value = previous?.copy(error = error) ?: SportsTeamsState.Error(error)
+                }
+            }
+        }
+    }
+
+    override suspend fun teamPage(
+        league: String,
+        teamId: String,
+    ): TeamPageLoadState {
+        if (!hasTeamsFeature()) return TeamPageLoadState.Unsupported
+        val key = TeamPageKey(league = league, teamId = teamId, tz = deviceTimeZone())
+        // The request itself runs outside the lock, so a slow page never holds up a follow write.
+        val (session, cached) =
+            mutex.withLock {
+                resetIfSessionChangedLocked()
+                sessionKey to lastTeamPage?.takeIf { it.key == key }
+            }
+        val result =
+            api.sportsTeam(league = league, teamId = teamId, tz = key.tz, ifNoneMatch = cached?.etag)
+        val page =
+            when (result) {
+                is GatewayResult.Success ->
+                    result.data.toTeamPage(league = league, teamId = teamId).also { loaded ->
+                        mutex.withLock {
+                            if (sessionKey == session) {
+                                lastTeamPage = result.etag?.let { CachedTeamPage(key = key, etag = it, page = loaded) }
+                            }
+                        }
+                    }
+
+                GatewayResult.NotModified -> cached?.page
+                else -> null
+            } ?: return TeamPageLoadState.Error(result.toSportsErrorOrNull() ?: SportsError.Unavailable())
+        return TeamPageLoadState.Ready(page.copy(channels = withoutHidden(page.channels) { it.id }))
+    }
+
+    private fun hasTeamsFeature(): Boolean = GatewayFeatureNames.SPORTS_TEAMS in gatewayFeatures.value
+
     override suspend fun toggleFollow(
         league: String,
         teamKey: String,
@@ -224,6 +319,10 @@ class SportsRepository(
         val key = teamKey.trim()
         val leagueId = league.trim()
         if (key.isEmpty() || leagueId.isEmpty()) return@withLock FollowToggleOutcome.Failed
+        // The direction of a toggle comes from the current list, so an unread list is read first:
+        // guessing "not followed" would follow a team the viewer meant to drop.
+        if (!_followsLoaded.value) refreshFollowsLocked(force = true)
+        if (!_followsLoaded.value) return@withLock FollowToggleOutcome.Failed
 
         val following =
             _followedTeams.value.any { it.league.equals(leagueId, ignoreCase = true) && it.teamKey == key }
@@ -274,15 +373,15 @@ class SportsRepository(
             is GatewayResult.Success -> {
                 followsEtag =
                     result.data.etag.takeIf { it.isNotBlank() } ?: result.etag?.takeIf { it.isNotBlank() }
-                followsLoaded = true
                 lastFollowsFetchMs = clockMs()
                 publishFollowsLocked(
                     result.data.follows.map { FollowedTeam(league = it.league, teamKey = it.teamKey) },
                 )
+                _followsLoaded.value = true
             }
 
             GatewayResult.NotModified -> {
-                followsLoaded = true
+                _followsLoaded.value = true
                 lastFollowsFetchMs = clockMs()
             }
 
@@ -370,19 +469,35 @@ class SportsRepository(
         scheduleEtag = null
         liveEtag = null
         followsEtag = null
-        followsLoaded = false
+        teamsEtag = null
+        lastTeamPage = null
+        _followsLoaded.value = false
         lastFollowsFetchMs = null
         lastSuccessMs = null
         scheduleFailure = null
         liveFailure = null
         _followedTeams.value = emptyList()
         _scheduleState.value = SportsScheduleState.Loading
+        _teamsState.value = SportsTeamsState.Loading
     }
 
     private suspend fun currentScopeKey(): String =
         sessionProvider.sessionSignals.first()?.takeIf { it.isNotBlank() }
             ?: sessionProvider.currentServerUrl()?.let { "$SERVER_PREFIX$it" }
             ?: NO_SESSION_SCOPE
+
+    private data class TeamPageKey(
+        val league: String,
+        val teamId: String,
+        val tz: String,
+    )
+
+    /** The last team page as the gateway sent it, kept only to answer a `304`. */
+    private data class CachedTeamPage(
+        val key: TeamPageKey,
+        val etag: String,
+        val page: SportsTeamPage,
+    )
 
     companion object {
         /** Days the hub asks the gateway for: today plus the coming week. */
@@ -416,10 +531,24 @@ internal fun mergeLiveIntoSchedule(
             schedule
         }
     }
-    val updatesById = live.games.associateBy { it.id }
+    val updatedGames = schedule.games.withLiveStates(live.games)
+    val anyChanged = updatedGames !== schedule.games
+    return if (!anyChanged && (live.now.isBlank() || live.now == schedule.now)) {
+        schedule
+    } else {
+        schedule.copy(
+            now = live.now.ifBlank { schedule.now },
+            games = updatedGames,
+        )
+    }
+}
+
+/** Applies the live [updates] by game id, returning the same list when none of them matches. */
+internal fun List<ScheduleGameDto>.withLiveStates(updates: List<LiveGameStateDto>): List<ScheduleGameDto> {
+    val updatesById = updates.associateBy { it.id }
     var anyChanged = false
     val updatedGames =
-        schedule.games.map { game ->
+        map { game ->
             val update = updatesById[game.id] ?: return@map game
             anyChanged = true
             game.copy(
@@ -437,14 +566,7 @@ internal fun mergeLiveIntoSchedule(
                     ),
             )
         }
-    return if (!anyChanged && (live.now.isBlank() || live.now == schedule.now)) {
-        schedule
-    } else {
-        schedule.copy(
-            now = live.now.ifBlank { schedule.now },
-            games = if (anyChanged) updatedGames else schedule.games,
-        )
-    }
+    return if (anyChanged) updatedGames else this
 }
 
 /** Re-stamps every game's `followed` flag from [followed], returning the same payload when nothing changed. */

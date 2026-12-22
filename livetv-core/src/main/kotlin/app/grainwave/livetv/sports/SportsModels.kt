@@ -219,6 +219,10 @@ data class SportsHubUiState(
     val staleSinceMs: Long? = null,
     val enrichment: String = SportsContract.UNKNOWN,
     val espnAsOfUtc: String? = null,
+    /** The featured game, team tiles and game sections; see [buildSportsHubSections]. */
+    val sections: SportsHubSections = SportsHubSections(),
+    /** True when the gateway serves the team browser and the team pages. */
+    val teamsSupported: Boolean = false,
 ) {
     /** The row with [rowId], or null after a refresh dropped it. */
     fun row(rowId: String): SportsHubRow? = rows.firstOrNull { it.id == rowId }
