@@ -9,7 +9,6 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,9 +49,6 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDimens
-import app.grainwave.livetv.tv.ui.LiveTvErrorView
-import app.grainwave.livetv.tv.ui.LiveTvLoadingView
-import app.grainwave.livetv.tv.ui.LiveTvShapes
 import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.RecordingDto
@@ -109,11 +105,12 @@ import app.grainwave.livetv.tv.multiview.resolveFollowedLiveMultiViewChannels
 import app.grainwave.livetv.tv.reminders.LiveReminderBannerHost
 import app.grainwave.livetv.tv.reminders.RemindersTvScreen
 import app.grainwave.livetv.tv.search.LiveSearchRoute
+import app.grainwave.livetv.tv.sports.GameDetailMemory
 import app.grainwave.livetv.tv.sports.GameDetailTvScreen
 import app.grainwave.livetv.tv.sports.SportsCalendarLoad
 import app.grainwave.livetv.tv.sports.SportsCalendarLoader
-import app.grainwave.livetv.tv.sports.SportsCalendarTvScreen
-import app.grainwave.livetv.tv.sports.SportsCalendarTvState
+import app.grainwave.livetv.tv.sports.SportsCalendarMemory
+import app.grainwave.livetv.tv.sports.SportsCalendarTvContent
 import app.grainwave.livetv.tv.sports.SportsHubMemory
 import app.grainwave.livetv.tv.sports.SportsHubTvScreen
 import app.grainwave.livetv.tv.sports.TeamBrowserMemory
@@ -123,6 +120,7 @@ import app.grainwave.livetv.tv.sports.TeamPageTvScreen
 import app.grainwave.livetv.tv.sports.components.GameDayColors
 import app.grainwave.livetv.zap.LastChannelTracker
 import app.grainwave.livetv.zap.RepositoryZapChannelSource
+import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -451,7 +449,7 @@ private fun LiveTvHome(
     // Where Back from Reminders goes: Sports or Recordings when opened from one of them, else the guide.
     var remindersReturnTo by remember { mutableStateOf(LiveTvScreen.Guide) }
     var sportsGameId by remember { mutableStateOf<String?>(null) }
-    // Where Back from a game's detail goes: the team page when it was opened there, else the sports hub.
+    // Where Back from a game's detail goes: the team page or calendar when it was opened there, else the sports hub.
     var sportsGameReturnTo by remember { mutableStateOf(LiveTvScreen.Sports) }
     var teamPageLeague by remember { mutableStateOf<String?>(null) }
     var teamPageTeamId by remember { mutableStateOf<String?>(null) }
@@ -811,6 +809,8 @@ private fun LiveTvHome(
     val sportsHubMemory = remember { SportsHubMemory() }
     val teamBrowserMemory = remember { TeamBrowserMemory() }
     val teamPageMemory = remember(teamPageLeague, teamPageTeamId) { TeamPageMemory() }
+    val sportsCalendarMemory = remember { SportsCalendarMemory() }
+    val gameDetailMemory = remember(sportsGameId) { GameDetailMemory() }
     val remindedGameIds = remember(remindersList) {
         remindersList.filter { it.kind == ReminderKind.PROGRAMME }.mapTo(HashSet()) { it.refId }
     }
@@ -934,7 +934,8 @@ private fun LiveTvHome(
 
     fun openSportsGame(gameId: String) {
         sportsGameId = gameId
-        sportsGameReturnTo = if (screen == LiveTvScreen.TeamPage) LiveTvScreen.TeamPage else LiveTvScreen.Sports
+        sportsGameReturnTo =
+            if (screen == LiveTvScreen.TeamPage || screen == LiveTvScreen.SportsCalendar) screen else LiveTvScreen.Sports
         leave(LiveTvScreen.SportsGame)
     }
 
@@ -1104,7 +1105,12 @@ private fun LiveTvHome(
 
     // The space above a sports board has the board's ground, so no edge shows between the two.
     val background = when (screen) {
-        LiveTvScreen.Sports, LiveTvScreen.TeamBrowser, LiveTvScreen.TeamPage -> GameDayColors.Ground
+        LiveTvScreen.Sports,
+        LiveTvScreen.TeamBrowser,
+        LiveTvScreen.TeamPage,
+        LiveTvScreen.SportsGame,
+        LiveTvScreen.SportsCalendar,
+        -> GameDayColors.Ground
         else -> LiveTvColors.Background
     }
     Column(modifier = modifier.fillMaxSize().background(background)) {
@@ -1255,7 +1261,10 @@ private fun LiveTvHome(
                         teamBrowserMemory.forget()
                         leave(LiveTvScreen.TeamBrowser)
                     },
-                    onOpenCalendar = { leave(LiveTvScreen.SportsCalendar) },
+                    onOpenCalendar = {
+                        sportsCalendarMemory.forget()
+                        leave(LiveTvScreen.SportsCalendar)
+                    },
                     onSetReminder = ::saveSportsReminder,
                     onRemoveReminder = ::removeHubReminder,
                     loadChannels = { gameId -> loadSportsChannels(gameId) },
@@ -1286,28 +1295,14 @@ private fun LiveTvHome(
                         onBack = { leave(sportsGameReturnTo) },
                         reminded = gameReminded,
                         modifier = Modifier.padding(top = contentTopInset),
+                        memory = gameDetailMemory,
+                        notice = sportsNotice?.let { stringResource(it) },
                     )
-                }
-                sportsNotice?.let { notice ->
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = LiveTvDimens.SafeAreaVertical)
-                            .clip(LiveTvShapes.PillShape)
-                            .background(LiveTvColors.Smoke)
-                            .border(1.dp, LiveTvColors.PanelStroke, LiveTvShapes.PillShape)
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
-                    ) {
-                        Text(
-                            text = stringResource(notice),
-                            style = LiveTvType.optionRow(),
-                            color = LiveTvColors.Paper,
-                        )
-                    }
                 }
             }
 
             LiveTvScreen.SportsCalendar -> SportsCalendarRoute(
+                memory = sportsCalendarMemory,
                 onOpenGame = ::openSportsGame,
                 onBack = { leave(LiveTvScreen.Sports) },
                 modifier = Modifier.padding(top = contentTopInset),
@@ -1355,11 +1350,13 @@ private fun LiveTvHome(
 
 /**
  * The Sports calendar: loads today to +6 from the sports repository once on entry, then draws it.
+ * Coming back from a game, it shows what [memory] holds while it loads again.
  * Back returns to the sports hub. Opening a game goes to its detail screen, which the root shows.
  * Scores follow the same hide-scores preference the hub reads.
  */
 @Composable
 private fun SportsCalendarRoute(
+    memory: SportsCalendarMemory,
     onOpenGame: (gameId: String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1368,28 +1365,27 @@ private fun SportsCalendarRoute(
     val source: SportsSource = koinInject()
     val preferences: LiveTvPreferences = koinInject()
     val loader = remember(source) { SportsCalendarLoader(source) }
-    var load by remember(loader) { mutableStateOf<SportsCalendarLoad>(SportsCalendarLoad.Loading) }
-    LaunchedEffect(loader) { load = loader.load() }
+    var attempt by remember { mutableStateOf(0) }
+    LaunchedEffect(loader, attempt) {
+        val loaded = loader.load()
+        // A failed read keeps the calendar that is already on screen.
+        if (loaded != SportsCalendarLoad.Failed || memory.load !is SportsCalendarLoad.Loaded) memory.load = loaded
+    }
     val hideScores by preferences.hideSportsScores.collectAsState(initial = preferences.current.hideSportsScores)
 
-    when (val current = load) {
-        is SportsCalendarLoad.Loaded -> SportsCalendarTvScreen(
-            viewModel = SportsCalendarTvState(days = current.days, games = current.games, hideScores = hideScores),
-            onOpenGame = onOpenGame,
-            onBack = onBack,
-            modifier = modifier,
-        )
-
-        SportsCalendarLoad.Loading -> LiveTvLoadingView(
-            message = stringResource(R.string.livetv_sports_loading),
-            modifier = modifier,
-        )
-
-        SportsCalendarLoad.Failed -> LiveTvErrorView(
-            message = stringResource(R.string.livetv_sports_load_error),
-            modifier = modifier,
-        )
-    }
+    SportsCalendarTvContent(
+        load = memory.load,
+        hideScores = hideScores,
+        today = remember(memory.load) { LocalDate.now() },
+        onOpenGame = onOpenGame,
+        onRetry = {
+            memory.load = SportsCalendarLoad.Loading
+            attempt++
+        },
+        onBack = onBack,
+        modifier = modifier,
+        memory = memory,
+    )
 }
 
 /** The lowest-numbered guide channel of the cached catalog, refreshing once if the cache is empty. */

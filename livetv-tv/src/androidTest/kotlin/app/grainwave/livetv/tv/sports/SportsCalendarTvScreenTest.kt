@@ -2,8 +2,16 @@
 package app.grainwave.livetv.tv.sports
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
@@ -76,15 +84,43 @@ class SportsCalendarTvScreenTest {
         composeRule.onNodeWithTag(sportsCalendarLeagueTag(manyLeague(MANY_LEAGUES - 1))).assertExists()
     }
 
+    @Test
+    fun hiddenScoresAreNeitherShownNorReadOut() {
+        composeRule.setContent { CalendarHost(onOpenGame = {}, state = liveState()) }
+
+        composeRule.onNodeWithTag(sportsCalendarGameTag(GAME_DAY_ONE_NFL)).assertExists()
+        listOf("88", "91", "4:12").forEach { hidden ->
+            composeRule.onAllNodesWithText(hidden, substring = true, useUnmergedTree = true).assertCountEquals(0)
+            composeRule.onAllNodesWithContentDescription(hidden, substring = true, useUnmergedTree = true).assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun focusStartsOnTheSelectedDayAndComesBackToTheGameLeft() {
+        val memory = SportsCalendarMemory()
+        var shown by mutableStateOf(true)
+        composeRule.setContent { if (shown) CalendarHost(onOpenGame = {}, memory = memory) }
+        composeRule.onNodeWithTag(sportsCalendarDayTag(DAY_ONE)).assertIsFocused()
+
+        composeRule.onNodeWithTag(sportsCalendarDayTag(DAY_TWO)).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithTag(sportsCalendarGameTag(GAME_DAY_TWO_NFL)).performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.runOnIdle { shown = false }
+        composeRule.runOnIdle { shown = true }
+
+        composeRule.onNodeWithTag(sportsCalendarGameTag(GAME_DAY_TWO_NFL)).assertIsFocused()
+    }
+
     @Composable
     private fun CalendarHost(
         onOpenGame: (String) -> Unit,
         state: SportsCalendarTvState = calendarState(),
+        memory: SportsCalendarMemory = remember { SportsCalendarMemory() },
     ) {
         SportsCalendarTvScreen(
             viewModel = state,
             onOpenGame = onOpenGame,
             onBack = {},
+            memory = memory,
         )
     }
 
@@ -112,6 +148,20 @@ class SportsCalendarTvScreenTest {
                     game(GAME_DAY_ONE_NFL, league = "nfl", day = DAY_ONE, startUtc = "2026-12-05T18:00:00Z"),
                     game(GAME_DAY_ONE_NBA, league = "nba", day = DAY_ONE, startUtc = "2026-12-05T23:00:00Z"),
                     game(GAME_DAY_TWO_NFL, league = "nfl", day = DAY_TWO, startUtc = "2026-12-06T18:00:00Z"),
+                ),
+        )
+
+    private fun liveState(): SportsCalendarTvState =
+        SportsCalendarTvState(
+            days = listOf(SportsCalendarDayDto(date = DAY_ONE, games = 1, liveGames = 1)),
+            games =
+                listOf(
+                    game(GAME_DAY_ONE_NFL, league = "nfl", day = DAY_ONE, startUtc = "2026-12-05T18:00:00Z").copy(
+                        away = ScheduleTeamDto(name = "Away Team", abbr = "AWY", score = "88"),
+                        home = ScheduleTeamDto(name = "Home Team", abbr = "HOM", score = "91"),
+                        state = SportsContract.STATE_IN,
+                        detail = "4:12 - 4th",
+                    ),
                 ),
         )
 

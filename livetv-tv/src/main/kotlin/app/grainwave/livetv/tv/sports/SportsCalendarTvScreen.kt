@@ -1,61 +1,62 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-@file:OptIn(ExperimentalTvMaterial3Api::class)
+@file:OptIn(ExperimentalFoundationApi::class, ExperimentalTvMaterial3Api::class)
 
 package app.grainwave.livetv.tv.sports
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.SportsCalendarDayDto
 import app.grainwave.livetv.guide.parseGuideInstantMs
-import app.grainwave.livetv.sports.SportsLabels
-import app.grainwave.livetv.sports.SportsSpoiler
+import app.grainwave.livetv.sports.SportsLeagueOption
 import app.grainwave.livetv.sports.leagueOptions
 import app.grainwave.livetv.tv.R
-import app.grainwave.livetv.tv.sports.components.SportsPalette
-import app.grainwave.livetv.tv.sports.components.StatusPill
-import app.grainwave.livetv.tv.sports.components.TeamLine
-import app.grainwave.livetv.tv.sports.components.formatSportsStart
-import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.sports.components.GameDayBoard
+import app.grainwave.livetv.tv.sports.components.GameDayColors
+import app.grainwave.livetv.tv.sports.components.GameDayDayTile
+import app.grainwave.livetv.tv.sports.components.GameDayDimens
+import app.grainwave.livetv.tv.sports.components.GameDayGameCard
+import app.grainwave.livetv.tv.sports.components.GameDayTab
+import app.grainwave.livetv.tv.sports.components.GameDayTopBar
+import app.grainwave.livetv.tv.sports.components.GameDayType
+import app.grainwave.livetv.tv.sports.components.gameDayLazyEdgeFade
+import app.grainwave.livetv.tv.sports.components.gameDayLeagueCode
+import app.grainwave.livetv.tv.sports.components.gameDaySpokenGame
+import app.grainwave.livetv.tv.sports.components.rememberGameDayScrollSpec
 import app.grainwave.livetv.tv.ui.LiveTvDimens
-import app.grainwave.livetv.tv.ui.LiveTvFilterChip
-import app.grainwave.livetv.tv.ui.LiveTvHeroActionPill
-import app.grainwave.livetv.tv.ui.LiveTvPillVariant
-import app.grainwave.livetv.tv.ui.LiveTvType
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -63,20 +64,31 @@ import java.util.Locale
 /** Test tag of the calendar root. */
 internal const val SPORTS_CALENDAR_TAG: String = "livetv_sports_calendar"
 
+internal const val SPORTS_CALENDAR_BACK_TAG: String = "livetv_sports_calendar_back"
+
+/** Test tag of the loading or error message. */
+internal const val SPORTS_CALENDAR_STATUS_TAG: String = "livetv_sports_calendar_status"
+
 /** Test tag of the empty-day message. */
 internal const val SPORTS_CALENDAR_EMPTY_TAG: String = "livetv_sports_calendar_empty"
 
-/** Test tag of the league chip row (a horizontal list: it scrolls, so late chips sit off screen). */
+/** Test tag of the league tab row (a horizontal list: it scrolls, so late tabs sit off screen). */
 internal const val SPORTS_CALENDAR_LEAGUE_ROW_TAG: String = "livetv_sports_calendar_leagues"
 
-/** Test tag of the day chip for [date] (ISO `yyyy-MM-dd`). */
+/** Test tag of the day tile for [date] (ISO `yyyy-MM-dd`). */
 internal fun sportsCalendarDayTag(date: String): String = "livetv_calendar_day_$date"
 
-/** Test tag of the league chip for [leagueId]; null is the "All" chip. */
+/** Test tag of the league tab for [leagueId]; null is the "All" tab. */
 internal fun sportsCalendarLeagueTag(leagueId: String?): String = "livetv_calendar_league_${leagueId ?: "all"}"
 
-/** Test tag of the game row for [gameId]. */
+/** Test tag of the game card for [gameId]. */
 internal fun sportsCalendarGameTag(gameId: String): String = "livetv_calendar_game_$gameId"
+
+private const val GAME_COLUMNS = 5
+
+private fun dayKey(date: String): String = "day:$date"
+
+private const val BACK_KEY = "header:back"
 
 /**
  * What [SportsCalendarTvScreen] draws.
@@ -88,282 +100,307 @@ data class SportsCalendarTvState(
 )
 
 /**
- * The multi-day sports calendar: a day strip (today to +6), league filter chips, and the games of
- * the selected day with their start time and channel count.
+ * What the calendar keeps while a game's detail covers it, so Back returns to the same card. The host
+ * holds it for the Live TV visit and calls [forget] when the calendar is opened anew.
+ */
+internal class SportsCalendarMemory {
+    /** The last calendar read, drawn again at once on the way back. */
+    var load: SportsCalendarLoad by mutableStateOf(SportsCalendarLoad.Loading)
+
+    /** The day and league the viewer picked. */
+    var date: String? by mutableStateOf(null)
+    var league: String? by mutableStateOf(null)
+
+    var place: TeamBoardPlace? = null
+
+    fun forget() {
+        load = SportsCalendarLoad.Loading
+        date = null
+        league = null
+        place = null
+    }
+}
+
+/**
+ * The multi-day sports calendar: a day strip (today to +6), league tabs, and the games of the
+ * selected day in the order they start.
  */
 @Composable
-fun SportsCalendarTvScreen(
+internal fun SportsCalendarTvScreen(
     viewModel: SportsCalendarTvState,
     onOpenGame: (gameId: String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    memory: SportsCalendarMemory = remember { SportsCalendarMemory() },
+    today: LocalDate = remember(viewModel) { LocalDate.now() },
 ) {
-    val days = viewModel.days
-    val leagues = remember(viewModel.games) { leagueOptions(viewModel.games) }
-    var pickedDate by remember(days) { mutableStateOf<String?>(null) }
-    var pickedLeague by remember(leagues) { mutableStateOf<String?>(null) }
-    val activeDate =
-        pickedDate?.takeIf { picked -> days.any { it.date == picked } }
-            ?: days.firstOrNull()?.date.orEmpty()
-    val activeLeague = pickedLeague?.takeIf { picked -> leagues.any { it.id == picked } }
-    val games =
-        remember(viewModel.games, activeDate, activeLeague) {
-            viewModel.games
-                .filter { it.day == activeDate && (activeLeague == null || it.league == activeLeague) }
-                .sortedBy { parseGuideInstantMs(it.startUtc) ?: Long.MAX_VALUE }
-        }
-    val palette = calendarPalette()
-    val focusedPalette = calendarFocusedPalette()
-    val labels = calendarLabels()
+    SportsCalendarTvContent(
+        load = remember(viewModel) { SportsCalendarLoad.Loaded(days = viewModel.days, games = viewModel.games) },
+        hideScores = viewModel.hideScores,
+        today = today,
+        onOpenGame = onOpenGame,
+        onRetry = {},
+        onBack = onBack,
+        modifier = modifier,
+        memory = memory,
+    )
+}
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier
-            .fillMaxSize()
-            .background(LiveTvColors.Background)
-            .padding(horizontal = LiveTvDimens.SafeArea, vertical = 16.dp)
-            .testTag(SPORTS_CALENDAR_TAG),
-    ) {
-        LiveTvHeroActionPill(
-            label = stringResource(R.string.livetv_game_back),
-            icon = Icons.AutoMirrored.Filled.ArrowBack,
-            onClick = onBack,
-            variant = LiveTvPillVariant.Hollow,
-            heightOverride = 36.dp,
-            horizontalPaddingOverride = 14.dp,
-            iconSizeOverride = 16.dp,
-            iconLabelSpacingOverride = 6.dp,
-            labelStyle = LiveTvType.tabLabel(),
+/** The days, leagues and games of the calendar as the viewer has filtered them. */
+private data class CalendarView(
+    val days: List<SportsCalendarDayDto>,
+    val leagues: List<SportsLeagueOption>,
+    val date: String,
+    val league: String?,
+    val games: List<ScheduleGameDto>,
+)
+
+private fun calendarView(
+    load: SportsCalendarLoad.Loaded,
+    pickedDate: String?,
+    pickedLeague: String?,
+): CalendarView {
+    val leagues = leagueOptions(load.games)
+    val date = pickedDate?.takeIf { picked -> load.days.any { it.date == picked } } ?: load.days.firstOrNull()?.date.orEmpty()
+    val league = pickedLeague?.takeIf { picked -> leagues.any { it.id == picked } }
+    return CalendarView(
+        days = load.days,
+        leagues = leagues,
+        date = date,
+        league = league,
+        games =
+            load.games
+                .filter { it.day == date && (league == null || it.league == league) }
+                .distinctBy { it.id }
+                .sortedBy { parseGuideInstantMs(it.startUtc) ?: Long.MAX_VALUE },
+    )
+}
+
+/** Focus starts on the selected day, or on the message that stands in for a missing [view]. */
+private fun calendarLayout(
+    view: CalendarView?,
+    failed: Boolean,
+): TeamBoardLayout {
+    if (view == null) {
+        return TeamBoardLayout(
+            focusable = listOf(BACK_KEY, TeamBoardKeys.STATUS),
+            items = emptyList(),
+            initial = TeamBoardKeys.STATUS,
+            status = if (failed) TeamBoardStatus.ERROR else TeamBoardStatus.LOADING,
         )
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            items(items = days, key = { it.date }) { day ->
-                val selected = day.date == activeDate
-                LiveTvFilterChip(
-                    text = "${calendarDayLabel(day.date)} (${day.games})",
-                    selected = selected,
-                    onClick = { pickedDate = day.date },
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
-                    textStyle = LiveTvType.tabLabel().copy(
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    ),
-                    modifier = Modifier.testTag(sportsCalendarDayTag(day.date)),
+    }
+    val games = view.games.map { TeamBoardKeys.game(it.id) }
+    return TeamBoardLayout(
+        focusable =
+            buildList {
+                add(BACK_KEY)
+                add(TeamBoardKeys.league(""))
+                view.leagues.mapTo(this) { TeamBoardKeys.league(it.id) }
+                view.days.mapTo(this) { dayKey(it.date) }
+                addAll(games)
+            },
+        items = games,
+        initial = if (view.days.isEmpty()) BACK_KEY else dayKey(view.date),
+    )
+}
+
+/** The stateless body of the calendar: draws [load] and reports presses. The picked day and league live in [memory]. */
+@Composable
+internal fun SportsCalendarTvContent(
+    load: SportsCalendarLoad,
+    hideScores: Boolean,
+    today: LocalDate,
+    onOpenGame: (gameId: String) -> Unit,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    memory: SportsCalendarMemory = remember { SportsCalendarMemory() },
+) {
+    val view =
+        remember(load, memory.date, memory.league) {
+            (load as? SportsCalendarLoad.Loaded)?.let { calendarView(it, memory.date, memory.league) }
+        }
+    val failed = load == SportsCalendarLoad.Failed
+    val layout = remember(view, failed) { calendarLayout(view, failed) }
+    val focus = remember { SportsHubFocus() }
+    val place = remember { memory.place }
+    val gridState = rememberLazyGridState(place?.index ?: 0, place?.offset ?: 0)
+    TeamBoardFocusEffect(layout, focus, gridState, place, onLeave = { memory.place = it })
+
+    GameDayBoard(
+        live = view != null && view.days.any { it.liveGames > 0 },
+        modifier =
+            modifier
+                .testTag(SPORTS_CALENDAR_TAG)
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown) focus.onKeyPress()
+                    false
+                },
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = LiveTvDimens.SafeArea)) {
+            GameDayTopBar(
+                onBack = onBack,
+                backModifier = Modifier.hubFocus(focus, BACK_KEY).testTag(SPORTS_CALENDAR_BACK_TAG),
+            ) {
+                if (view != null) {
+                    LeagueTabs(
+                        view = view,
+                        onSelect = { league ->
+                            gridState.requestScrollToItem(0)
+                            memory.league = league
+                        },
+                        focus = focus,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            if (view == null) {
+                TeamBoardMessage(
+                    status = layout.status,
+                    text = if (failed) R.string.livetv_sports_load_error else R.string.livetv_sports_loading,
+                    onRetry = onRetry,
+                    onBack = onBack,
+                    focus = focus,
+                    modifier = Modifier.weight(1f).fillMaxWidth().testTag(SPORTS_CALENDAR_STATUS_TAG),
                 )
+            } else {
+                DayStrip(
+                    view = view,
+                    today = today,
+                    onSelect = { date ->
+                        gridState.requestScrollToItem(0)
+                        memory.date = date
+                    },
+                    focus = focus,
+                )
+                GameGrid(view, hideScores, today, onOpenGame, focus, gridState, Modifier.weight(1f))
             }
         }
+    }
+}
+
+@Composable
+private fun LeagueTabs(
+    view: CalendarView,
+    onSelect: (leagueId: String?) -> Unit,
+    focus: SportsHubFocus,
+    modifier: Modifier = Modifier,
+) {
+    val listState =
+        rememberLazyListState(
+            initialFirstVisibleItemIndex = remember { view.leagues.indexOfFirst { it.id == view.league }.coerceAtLeast(0) },
+        )
+    val scrollSpec = rememberGameDayScrollSpec(lead = 36.dp, trail = 36.dp)
+    CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(SPORTS_CALENDAR_LEAGUE_ROW_TAG),
+            state = listState,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            // The padding keeps the focus ring inside the scrolling row's clip.
+            contentPadding = PaddingValues(horizontal = 6.dp),
+            modifier = modifier.gameDayLazyEdgeFade(listState).testTag(SPORTS_CALENDAR_LEAGUE_ROW_TAG),
         ) {
             item(key = "all") {
-                LiveTvFilterChip(
-                    text = "All",
-                    selected = activeLeague == null,
-                    onClick = { pickedLeague = null },
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
-                    textStyle = LiveTvType.tabLabel(),
-                    modifier = Modifier.testTag(sportsCalendarLeagueTag(null)),
+                GameDayTab(
+                    text = stringResource(R.string.livetv_sports_all_leagues),
+                    selected = view.league == null,
+                    onClick = { onSelect(null) },
+                    modifier = Modifier.hubFocus(focus, TeamBoardKeys.league("")).testTag(sportsCalendarLeagueTag(null)),
                 )
             }
-            items(items = leagues, key = { it.id }) { league ->
-                LiveTvFilterChip(
-                    text = league.name,
-                    selected = activeLeague == league.id,
-                    onClick = { pickedLeague = league.id },
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
-                    textStyle = LiveTvType.tabLabel(),
-                    modifier = Modifier.testTag(sportsCalendarLeagueTag(league.id)),
+            items(items = view.leagues, key = { "league:${it.id}" }) { league ->
+                GameDayTab(
+                    text = gameDayLeagueCode(league.id, league.name),
+                    spoken = league.name.ifBlank { null },
+                    selected = view.league == league.id,
+                    onClick = { onSelect(league.id) },
+                    modifier =
+                        Modifier
+                            .hubFocus(focus, TeamBoardKeys.league(league.id))
+                            .testTag(sportsCalendarLeagueTag(league.id)),
                 )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-        ) {
-            if (games.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "No games on this day",
-                        style = LiveTvType.dialogBody(),
-                        color = LiveTvColors.SecondaryText,
-                        modifier = Modifier.testTag(SPORTS_CALENDAR_EMPTY_TAG),
-                    )
-                }
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = LiveTvDimens.SafeAreaVertical),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(items = games, key = { it.id }) { game ->
-                        CalendarGameRow(
-                            game = game,
-                            hideScores = viewModel.hideScores,
-                            restPalette = palette,
-                            focusedPalette = focusedPalette,
-                            labels = labels,
-                            onOpen = { onOpenGame(game.id) },
-                        )
-                    }
-                }
             }
         }
     }
 }
 
 @Composable
-private fun CalendarGameRow(
-    game: ScheduleGameDto,
-    hideScores: Boolean,
-    restPalette: SportsPalette,
-    focusedPalette: SportsPalette,
-    labels: SportsLabels,
-    onOpen: () -> Unit,
+private fun DayStrip(
+    view: CalendarView,
+    today: LocalDate,
+    onSelect: (date: String) -> Unit,
+    focus: SportsHubFocus,
 ) {
-    val away = game.away
-    val home = game.home
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
-    val activePalette = if (isFocused) focusedPalette else restPalette
-    val primaryInk = if (isFocused) LiveTvColors.DarkInk else LiveTvColors.Paper
-    val secondaryInk = if (isFocused) LiveTvColors.InkMuted else LiveTvColors.SecondaryText
-    val shape = RoundedCornerShape(10.dp)
-
-    Surface(
-        onClick = onOpen,
-        interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = LiveTvColors.CardRest,
-            contentColor = LiveTvColors.Paper,
-            focusedContainerColor = LiveTvColors.Paper,
-            focusedContentColor = LiveTvColors.DarkInk,
-            pressedContainerColor = LiveTvColors.Paper,
-            pressedContentColor = LiveTvColors.DarkInk,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, LiveTvColors.CardBorder), shape = shape),
-            focusedBorder = Border.None,
-            pressedBorder = Border.None,
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(sportsCalendarGameTag(game.id)),
+    val todayLabel = stringResource(R.string.livetv_sports_today)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
+        modifier = Modifier.fillMaxWidth().padding(top = GameDayDimens.Gap, bottom = 6.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Text(
-                text = formatSportsStart(game.startUtc) ?: labels.tbd,
-                style = LiveTvType.time(),
-                color = secondaryInk,
-                maxLines = 1,
-            )
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    text = game.leagueName.ifBlank { game.league.uppercase(Locale.ROOT) },
-                    style = LiveTvType.rowDetail(),
-                    fontWeight = FontWeight.SemiBold,
-                    color = secondaryInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (away != null && home != null) {
-                    TeamLine(
-                        team = away,
-                        showScore = SportsSpoiler.shouldShowScore(game.state, hideScores),
-                        isWinnerEmphasis = SportsSpoiler.isWinnerEmphasis(away, game.state, hideScores),
-                        hideScores = hideScores,
-                        palette = activePalette,
-                        logoSize = 24.dp,
-                        useFullName = true,
-                    )
-                    TeamLine(
-                        team = home,
-                        showScore = SportsSpoiler.shouldShowScore(game.state, hideScores),
-                        isWinnerEmphasis = SportsSpoiler.isWinnerEmphasis(home, game.state, hideScores),
-                        hideScores = hideScores,
-                        palette = activePalette,
-                        logoSize = 24.dp,
-                        useFullName = true,
-                    )
-                } else {
-                    Text(
-                        text = game.title,
-                        style = LiveTvType.optionRow(),
-                        color = primaryInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            StatusPill(
-                state = game.state,
-                detail = game.detail,
-                startUtc = game.startUtc,
-                hideScores = hideScores,
-                labels = labels,
-                palette = activePalette,
-            )
-            Text(
-                text = "${game.channelCount} ch",
-                style = LiveTvType.time(),
-                color = secondaryInk,
-                maxLines = 1,
+        view.days.forEach { day ->
+            val date = remember(day.date) { runCatching { LocalDate.parse(day.date) }.getOrNull() }
+            GameDayDayTile(
+                label = if (date == today) todayLabel else calendarDayLabel(date, "EEE d") ?: day.date,
+                spokenDay = if (date == today) todayLabel else calendarDayLabel(date, "EEEE, MMMM d") ?: day.date,
+                games = day.games,
+                liveGames = day.liveGames,
+                selected = day.date == view.date,
+                onClick = { onSelect(day.date) },
+                modifier = Modifier.weight(1f).hubFocus(focus, dayKey(day.date)).testTag(sportsCalendarDayTag(day.date)),
             )
         }
     }
 }
 
 @Composable
-private fun calendarPalette(): SportsPalette =
-    SportsPalette(
-        onSurface = LiveTvColors.Paper,
-        onSurfaceVariant = LiveTvColors.SecondaryText,
-        surfaceVariant = Color.White.copy(alpha = 0.10f),
-        live = LiveTvColors.Stop,
-        onLive = Color.White,
-    )
+private fun GameGrid(
+    view: CalendarView,
+    hideScores: Boolean,
+    today: LocalDate,
+    onOpenGame: (gameId: String) -> Unit,
+    focus: SportsHubFocus,
+    gridState: LazyGridState,
+    modifier: Modifier = Modifier,
+) {
+    // The strip already names the day, so the cards only say the time.
+    val shownDay = remember(view.date, today) { runCatching { LocalDate.parse(view.date) }.getOrDefault(today) }
+    val scrollSpec = rememberGameDayScrollSpec(lead = 12.dp, trail = LiveTvDimens.SafeAreaVertical)
+    CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(GAME_COLUMNS),
+            state = gridState,
+            contentPadding = PaddingValues(top = 6.dp, bottom = LiveTvDimens.SafeAreaVertical),
+            verticalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
+            horizontalArrangement = Arrangement.spacedBy(GameDayDimens.Gap),
+            modifier = modifier.fillMaxWidth(),
+        ) {
+            if (view.games.isEmpty()) {
+                item(key = "item:empty", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        text = stringResource(R.string.livetv_sports_no_games_day),
+                        style = GameDayType.Message,
+                        color = GameDayColors.Text,
+                        modifier = Modifier.padding(top = 6.dp).testTag(SPORTS_CALENDAR_EMPTY_TAG),
+                    )
+                }
+            }
+            items(view.games, key = { TeamBoardKeys.game(it.id) }, contentType = { "game" }) { game ->
+                val spoken = gameDaySpokenGame(game, hideScores, shownDay)
+                GameDayGameCard(
+                    game = game,
+                    hideScores = hideScores,
+                    today = shownDay,
+                    onClick = { onOpenGame(game.id) },
+                    modifier =
+                        Modifier
+                            .hubFocus(focus, TeamBoardKeys.game(game.id))
+                            .testTag(sportsCalendarGameTag(game.id))
+                            .semantics { contentDescription = spoken },
+                )
+            }
+        }
+    }
+}
 
-@Composable
-private fun calendarFocusedPalette(): SportsPalette =
-    SportsPalette(
-        onSurface = LiveTvColors.DarkInk,
-        onSurfaceVariant = LiveTvColors.InkMuted,
-        surfaceVariant = Color.Black.copy(alpha = 0.08f),
-        live = LiveTvColors.Stop,
-        onLive = Color.White,
-    )
-
-@Composable
-private fun calendarLabels(): SportsLabels =
-    SportsLabels(
-        live = stringResource(R.string.livetv_game_status_live),
-        liveHidden = stringResource(R.string.livetv_game_status_live_hidden),
-        final = stringResource(R.string.livetv_game_status_final),
-        postponed = stringResource(R.string.livetv_game_status_postponed),
-        canceled = stringResource(R.string.livetv_game_status_canceled),
-        delayed = stringResource(R.string.livetv_game_status_delayed),
-        tbd = stringResource(R.string.livetv_game_status_tbd),
-    )
-
-/** Short day label such as "Sun 6", or the raw date when it does not parse. */
-private fun calendarDayLabel(date: String): String =
-    runCatching { DateTimeFormatter.ofPattern("EEE d", Locale.getDefault()).format(LocalDate.parse(date)) }
-        .getOrDefault(date)
+private fun calendarDayLabel(
+    date: LocalDate?,
+    pattern: String,
+): String? = date?.let { DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).format(it) }

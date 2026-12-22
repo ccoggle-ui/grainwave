@@ -91,19 +91,35 @@ class SportsChannelSectionsTest {
     }
 
     @Test
-    fun `the detail list position counts the section headers above a channel`() {
+    fun `grid items count the section labels, and a first section named above the grid has none`() {
         val channels = listOf(
             channel(0, SportsContract.CHANNEL_SOURCE_TEAMARR),
             channel(1, SportsContract.CHANNEL_SOURCE_LINEAR),
             channel(2, SportsContract.CHANNEL_SOURCE_LINEAR),
         )
-        val sections = sportsChannelGroups(channels, teamChannels = true)
-        val whole = sportsChannelGroups(channels, teamChannels = false)
+        val sections = sportsChannelRows(sportsChannelGroups(channels, teamChannels = true))
+        val whole = sportsChannelRows(sportsChannelGroups(channels, teamChannels = false))
 
-        assertEquals(listOf(3, 5, 6), listOf(0, 1, 2).map { channelListItemIndex(sections, it) })
-        assertEquals(listOf(2, 3, 4), listOf(0, 1, 2).map { channelListItemIndex(whole, it) })
+        fun positions(
+            rows: List<SportsChannelRows>,
+            labelFirst: Boolean,
+        ): List<Int> = rows.flatMap { it.rows }.map { sportsChannelItemKeys(rows, labelFirst).indexOf(it.key) }
+
+        assertEquals(listOf(0, 2, 3), positions(sections, labelFirst = false))
+        assertEquals(listOf(1, 3, 4), positions(sections, labelFirst = true))
+        assertEquals(listOf(1, 2, 3), positions(whole, labelFirst = true))
+        assertEquals(listOf(0, 1, 1, 1), listOf(0, 1, 2, 3).map { sportsChannelSectionAt(sections, it) })
     }
 
+    @Test
+    fun `a channel listed twice gets two keys`() {
+        val channel = channel(0, SportsContract.CHANNEL_SOURCE_LINEAR)
+
+        val rows = sportsChannelRows(sportsChannelGroups(listOf(channel, channel), teamChannels = true)).single().rows
+
+        assertEquals(2, rows.map { it.key }.distinct().size)
+        assertEquals(listOf(0, 1), rows.map { it.index })
+    }
     private fun channel(
         idx: Int,
         source: String,
