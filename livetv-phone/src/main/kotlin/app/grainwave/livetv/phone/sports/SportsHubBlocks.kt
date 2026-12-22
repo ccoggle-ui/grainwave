@@ -27,7 +27,6 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -109,25 +108,7 @@ internal fun FeaturedGameBlock(
             }
         }
         if (scoresHidden) {
-            // The button moves below the label when both do not fit on one line.
-            FlowRow(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = stringResource(R.string.livetv_phone_sports_scores_hidden),
-                    style = SportsBoardType.Body,
-                    color = SportsBoardColors.TextMuted,
-                    modifier = Modifier.align(Alignment.CenterVertically).padding(end = 12.dp),
-                )
-                SportsBoardButton(
-                    label = stringResource(R.string.livetv_phone_game_action_reveal),
-                    icon = Icons.Outlined.Visibility,
-                    onClick = { actions.onReveal(game.id) },
-                    modifier = Modifier.testTag(SPORTS_PHONE_HUB_REVEAL_TAG),
-                )
-            }
+            SportsHiddenScoresRow(onReveal = { actions.onReveal(game.id) }, revealTag = SPORTS_PHONE_HUB_REVEAL_TAG)
         }
         if (upcoming) {
             val reminded = game.id in scope.extras.remindedGameIds

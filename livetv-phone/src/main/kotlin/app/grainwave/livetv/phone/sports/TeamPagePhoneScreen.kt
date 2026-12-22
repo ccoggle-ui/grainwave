@@ -472,7 +472,7 @@ private fun TeamGameBlock(
                 .fillMaxWidth()
                 .testTag(sportsPhoneCardTag(game.id))
                 .background(SportsBoardColors.Card)
-                .sportsTeamStripe(rememberSportsTeamPaint(game.away).slab, rememberSportsTeamPaint(game.home).slab)
+                .sportsTeamStripe(sportsStripeColor(game, game.away), sportsStripeColor(game, game.home))
                 .clickable(
                     role = Role.Button,
                     onClickLabel = stringResource(R.string.livetv_phone_sports_action_details),

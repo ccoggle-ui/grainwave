@@ -6,6 +6,7 @@ package app.grainwave.livetv.phone.sports
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -24,7 +25,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -93,25 +93,7 @@ internal fun GameDetailHeader(
             modifier = Modifier.fillMaxWidth().testTag(GAME_DETAIL_PHONE_BOARD_TAG),
         )
         if (SportsSpoiler.isScoreHidden(game.state, hideScores)) {
-            // The button moves below the label when both do not fit on one line.
-            FlowRow(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = stringResource(R.string.livetv_phone_sports_scores_hidden),
-                    style = SportsBoardType.Body,
-                    color = SportsBoardColors.TextMuted,
-                    modifier = Modifier.align(Alignment.CenterVertically).padding(end = 12.dp),
-                )
-                SportsBoardButton(
-                    label = stringResource(R.string.livetv_phone_game_action_reveal),
-                    icon = Icons.Outlined.Visibility,
-                    onClick = actions.onReveal,
-                    modifier = Modifier.testTag(GAME_DETAIL_PHONE_REVEAL_TAG),
-                )
-            }
+            SportsHiddenScoresRow(onReveal = actions.onReveal, revealTag = GAME_DETAIL_PHONE_REVEAL_TAG)
         }
         // The hub offers a reminder for both, so one set there can be removed here.
         if (gameState == SportsContract.STATE_PRE || gameState == SportsContract.STATE_UNKNOWN) {
@@ -457,7 +439,10 @@ private fun InjuryTeamCard(
             maxLines = sportsBoardNameLines(),
         )
         if (report.entries.isEmpty()) GameDetailFootnote(stringResource(R.string.livetv_phone_game_injuries_none))
-        for (entry in report.entries) InjuryRow(entry)
+        report.entries.forEachIndexed { index, entry ->
+            if (index > 0) Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SportsBoardColors.Line))
+            InjuryRow(entry)
+        }
     }
 }
 
@@ -477,7 +462,7 @@ private fun InjuryRow(entry: InjuryEntryDto) {
         }
     }
     val how: @Composable () -> Unit = {
-        Text(text = status.boardCaps(), style = SportsBoardType.Body, color = SportsBoardColors.Text)
+        Text(text = status.boardCaps(), style = SportsBoardType.Body, color = SportsBoardColors.NeutralTag)
     }
     val row = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = description }
     if (sportsBoardLargeText()) {
