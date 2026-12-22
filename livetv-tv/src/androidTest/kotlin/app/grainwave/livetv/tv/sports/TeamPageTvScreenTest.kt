@@ -91,13 +91,16 @@ class TeamPageTvScreenTest {
 
     @Test
     fun duplicateChannelAndGameIdsRenderWithoutCrashing() {
-        composeRule.setContent {
-            Page(
+        var state by mutableStateOf(TeamPageUiState())
+        composeRule.setContent { Page(state) }
+        composeRule.onNodeWithTag(TEAM_PAGE_STATUS_TAG).assertIsDisplayed()
+
+        composeRule.runOnIdle {
+            state =
                 page(
                     channels = listOf(CHANNELS.first(), CHANNELS.first()),
                     games = listOf(GAMES.first(), GAMES.first()),
-                ),
-            )
+                )
         }
 
         val channels = composeRule.onAllNodesWithTag(teamPageChannelTag("boxd:7"))
