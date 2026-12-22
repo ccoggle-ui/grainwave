@@ -7,13 +7,14 @@ import app.grainwave.livetv.api.SportsContract
 import app.grainwave.livetv.phone.R
 import app.grainwave.livetv.sports.SportsTuneTarget
 
-/** The sections a game's channels are listed in, in display order. */
+/** The sections a game's channels are listed in, in display order; [kindRes] names a single channel of one. */
 internal enum class SportsChannelSection(
     @param:StringRes val titleRes: Int,
+    @param:StringRes val kindRes: Int,
 ) {
-    GAME(R.string.livetv_phone_sports_section_game),
-    NETWORK(R.string.livetv_phone_sports_section_network),
-    TEAM(R.string.livetv_phone_sports_section_team),
+    GAME(R.string.livetv_phone_sports_section_game, R.string.livetv_phone_game_channel_game),
+    NETWORK(R.string.livetv_phone_sports_section_network, R.string.livetv_phone_sports_kind_network),
+    TEAM(R.string.livetv_phone_sports_section_team, R.string.livetv_phone_sports_kind_team),
 }
 
 /** Channels listed together under [header], or without a header when it is null. */
