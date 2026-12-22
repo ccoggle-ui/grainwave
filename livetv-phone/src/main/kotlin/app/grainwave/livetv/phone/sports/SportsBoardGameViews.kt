@@ -1,0 +1,438 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.grainwave.livetv.phone.sports
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import app.grainwave.livetv.api.ScheduleGameDto
+import app.grainwave.livetv.api.ScheduleTeamDto
+import app.grainwave.livetv.api.SportsContract
+import app.grainwave.livetv.guide.parseGuideInstantMs
+import app.grainwave.livetv.phone.R
+import app.grainwave.livetv.sports.SportsLabels
+import app.grainwave.livetv.sports.SportsSpoiler
+import java.util.Date
+import java.util.Locale
+
+/** True while [game] is being played. */
+internal fun isSportsGameLive(game: ScheduleGameDto): Boolean =
+    SportsContract.normalizeGameState(game.state) == SportsContract.STATE_IN
+
+/** The team's name, or its abbreviation when it has none. */
+internal fun sportsTeamName(team: ScheduleTeamDto): String = team.name.trim().ifEmpty { team.abbr.trim() }
+
+/** The team's abbreviation, or its name when it has none. */
+internal fun sportsTeamCode(team: ScheduleTeamDto): String = team.abbr.trim().ifEmpty { team.name.trim() }
+
+internal fun sportsLeagueLabel(game: ScheduleGameDto): String =
+    game.leagueName.trim().ifEmpty { game.league.uppercase(Locale.ROOT) }
+
+/** The score [team] may show in [game], or null when it has none or it is hidden. */
+internal fun sportsShownScore(
+    game: ScheduleGameDto,
+    team: ScheduleTeamDto?,
+    hideScores: Boolean,
+): String? =
+    if (SportsSpoiler.shouldShowScore(game.state, hideScores)) SportsSpoiler.visibleScore(team, hideScores) else null
+
+/** True when [team] lost, or is behind in a live game. Never true while scores are hidden. */
+internal fun isSportsTeamBehind(
+    game: ScheduleGameDto,
+    team: ScheduleTeamDto?,
+    hideScores: Boolean,
+): Boolean {
+    val own = sportsShownScore(game, team, hideScores) ?: return false
+    if (!isSportsGameLive(game)) return team?.winner == false
+    val other = sportsShownScore(game, if (team == game.home) game.away else game.home, hideScores)
+    return (own.toIntOrNull() ?: return false) < (other?.toIntOrNull() ?: return false)
+}
+
+/** A live game's clock and period, or null when it is not live, scores are hidden or it has none. */
+internal fun sportsLiveDetail(
+    game: ScheduleGameDto,
+    hideScores: Boolean,
+): String? {
+    if (hideScores || !isSportsGameLive(game)) return null
+    return game.detail?.trim()?.takeIf { it.isNotEmpty() && !it.equals("live", ignoreCase = true) }
+}
+
+/** A live detail split for drawing: [clock] large and [period] small. Either may be missing. */
+internal data class SportsClock(
+    val clock: String?,
+    val period: String?,
+)
+
+private val CLOCK = Regex("""\d{1,2}:\d{2}(\.\d+)?""")
+
+/** Splits `"4:12 - 4th"` or `"Q4 4:12"`; a detail without a clock (`"Halftime"`) is all period. */
+internal fun splitSportsClock(detail: String): SportsClock {
+    val match = CLOCK.find(detail) ?: return SportsClock(clock = null, period = detail.trim())
+    val period = detail.removeRange(match.range).trim(' ', '-', '\u2013', '\u00B7', ',')
+    return SportsClock(clock = match.value, period = period.ifEmpty { null })
+}
+
+/** The one-word or one-time status of a tile: LIVE or its clock, FINAL, or the start [time]. */
+internal fun sportsTileStatus(
+    game: ScheduleGameDto,
+    hideScores: Boolean,
+    labels: SportsLabels,
+    time: String?,
+): String =
+    if (isSportsGameLive(game)) {
+        sportsLiveDetail(game, hideScores) ?: labels.live
+    } else {
+        SportsSpoiler.statusLabel(labels, game.state, game.detail, hideScores, time)
+    }
+
+/**
+ * What a screen reader says for [game]: league, teams, then status. Scores and the clock are in it
+ * only when [hideScores] lets them on screen. [matchup] joins the away and the home name.
+ */
+internal fun describeSportsGame(
+    game: ScheduleGameDto,
+    hideScores: Boolean,
+    labels: SportsLabels,
+    start: String?,
+    matchup: (away: String, home: String) -> String,
+): String {
+    val away = game.away
+    val home = game.home
+    val teams =
+        if (away == null || home == null) {
+            game.title
+        } else {
+            val awayScore = sportsShownScore(game, away, hideScores)
+            val homeScore = sportsShownScore(game, home, hideScores)
+            if (awayScore != null && homeScore != null) {
+                "${sportsTeamName(away)} $awayScore, ${sportsTeamName(home)} $homeScore"
+            } else {
+                matchup(sportsTeamName(away), sportsTeamName(home))
+            }
+        }
+    val status = SportsSpoiler.statusLabel(labels, game.state, game.detail, hideScores, start)
+    return listOf(sportsLeagueLabel(game), teams, status).filter { it.isNotBlank() }.joinToString(", ")
+}
+
+/** [describeSportsGame] with the phone's words and the device's time format. */
+@Composable
+internal fun sportsGameDescription(
+    game: ScheduleGameDto,
+    hideScores: Boolean,
+    labels: SportsLabels,
+): String {
+    val start = rememberSportsStartFormatter()(game.startUtc)
+    val matchup = stringResource(R.string.livetv_phone_sports_matchup)
+    return describeSportsGame(game, hideScores, labels, start) { away, home -> matchup.format(away, home) }
+}
+
+/** The game as one line without scores: "away at home", or its own title when it has no two teams. */
+@Composable
+internal fun sportsMatchupTitle(game: ScheduleGameDto): String {
+    val away = game.away ?: return game.title
+    val home = game.home ?: return game.title
+    return stringResource(R.string.livetv_phone_sports_matchup, sportsTeamName(away), sportsTeamName(home))
+}
+
+/** Remembers a formatter for the time of day alone, for games that are known to be today. */
+@Composable
+internal fun rememberSportsTimeFormatter(): (String?) -> String? {
+    val context = LocalContext.current
+    return remember(context) {
+        val format = android.text.format.DateFormat.getTimeFormat(context)
+        val formatter: (String?) -> String? = { utc -> utc?.let(::parseGuideInstantMs)?.let { format.format(Date(it)) } }
+        formatter
+    }
+}
+
+/** A stripe in both teams' colours along the top edge; a finished game's is grey. */
+internal fun Modifier.sportsTeamStripe(
+    away: Color,
+    home: Color,
+): Modifier =
+    drawBehind {
+        val height = 4.dp.toPx()
+        val half = Size(size.width / 2, height)
+        val ltr = layoutDirection == LayoutDirection.Ltr
+        drawRect(if (ltr) away else home, topLeft = Offset.Zero, size = half)
+        drawRect(if (ltr) home else away, topLeft = Offset(size.width / 2, 0f), size = half)
+    }
+
+/**
+ * A team as a solid block in its own colour: logo, name and an optional [detail] line such as the
+ * record. The inner edge leans; [mirrored] turns the block around for the home side of a scoreboard.
+ */
+@Composable
+internal fun SportsTeamSlab(
+    name: String,
+    abbr: String,
+    logo: String?,
+    logoLarge: String?,
+    paint: SportsTeamPaint,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    mirrored: Boolean = false,
+    logoSize: Dp = 48.dp,
+) {
+    val shape = SportsSlantShape(slantStart = mirrored, slantEnd = !mirrored)
+    val logoView: @Composable () -> Unit = {
+        SportsBoardLogo(logo = logo, logoLarge = logoLarge, abbr = abbr, name = name, size = logoSize)
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier
+            .background(paint.slab, shape)
+            .heightIn(min = 64.dp)
+            .padding(
+                start = if (mirrored) SportsBoardDimens.Slant + 8.dp else 12.dp,
+                end = if (mirrored) 12.dp else SportsBoardDimens.Slant + 8.dp,
+                top = 8.dp,
+                bottom = 8.dp,
+            ),
+    ) {
+        if (!mirrored) logoView()
+        Column(
+            horizontalAlignment = if (mirrored) Alignment.End else Alignment.Start,
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(
+                text = name.boardCaps(),
+                style = SportsBoardType.Team,
+                color = paint.onSlab,
+                textAlign = if (mirrored) TextAlign.End else TextAlign.Start,
+                maxLines = sportsBoardNameLines(),
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (detail != null) {
+                Text(text = detail, style = SportsBoardType.Body, color = paint.onSlab)
+            }
+        }
+        if (mirrored) logoView()
+    }
+}
+
+/** A team on one line: logo, name, score at the end, and its colour as an underline. */
+@Composable
+internal fun SportsTeamStrip(
+    team: ScheduleTeamDto,
+    score: String?,
+    behind: Boolean,
+    modifier: Modifier = Modifier,
+    short: Boolean = false,
+    logoSize: Dp = 28.dp,
+    underline: Boolean = true,
+) {
+    val accent = rememberSportsTeamPaint(team).slab
+    val color = if (behind) SportsBoardColors.TextMuted else SportsBoardColors.Text
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+            .drawBehind {
+                if (underline) {
+                    val height = SportsBoardDimens.Underline.toPx()
+                    drawRect(accent, topLeft = Offset(0f, size.height - height), size = Size(size.width, height))
+                }
+            }
+            .padding(top = 4.dp, bottom = if (underline) 7.dp else 4.dp),
+    ) {
+        SportsBoardLogo(
+            logo = team.logo,
+            logoLarge = team.logoLarge,
+            abbr = team.abbr,
+            name = team.name,
+            size = logoSize,
+        )
+        Text(
+            text = (if (short) sportsTeamCode(team) else sportsTeamName(team)).boardCaps(),
+            style = SportsBoardType.Title,
+            color = color,
+            maxLines = sportsBoardNameLines(),
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (score != null) {
+            Text(text = score, style = SportsBoardType.Team, color = color, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * A game as a small card for a grid: status and league, both teams, and where an unfinished game is
+ * on. [showDay] puts the weekday before the start time, for lists that span days.
+ */
+@Composable
+internal fun SportsGameTile(
+    game: ScheduleGameDto,
+    hideScores: Boolean,
+    labels: SportsLabels,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    showDay: Boolean = false,
+) {
+    val away = game.away
+    val home = game.home
+    val finished = SportsContract.normalizeGameState(game.state) == SportsContract.STATE_POST
+    val formatTime = if (showDay) rememberSportsStartFormatter() else rememberSportsTimeFormatter()
+    val airing = if (finished) null else sportsAiringLabel(game)
+    val spokenAiring = if (finished) null else sportsAiringLabel(game, spoken = true)
+    val description = listOfNotNull(sportsGameDescription(game, hideScores, labels), spokenAiring).joinToString(", ")
+    val awayAccent = if (finished) SportsBoardColors.Neutral else rememberSportsTeamPaint(away).slab
+    val homeAccent = if (finished) SportsBoardColors.Neutral else rememberSportsTeamPaint(home).slab
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = modifier
+            .background(SportsBoardColors.Card)
+            .sportsTeamStripe(awayAccent, homeAccent)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.livetv_phone_sports_action_details),
+                onClick = onClick,
+            )
+            .semantics { contentDescription = description }
+            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (isSportsGameLive(game)) SportsLivePulse()
+            Text(
+                text = sportsTileStatus(game, hideScores, labels, formatTime(game.startUtc)).boardCaps(),
+                style = SportsBoardType.Body,
+                color = SportsBoardColors.Text,
+            )
+            Text(
+                text = sportsLeagueLabel(game).boardCaps(),
+                style = SportsBoardType.Small,
+                color = SportsBoardColors.TextMuted,
+                textAlign = TextAlign.End,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (away != null && home != null) {
+            for (team in listOf(away, home)) {
+                SportsTeamStrip(
+                    team = team,
+                    score = sportsShownScore(game, team, hideScores),
+                    behind = isSportsTeamBehind(game, team, hideScores),
+                    short = true,
+                    logoSize = 24.dp,
+                    underline = false,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        } else {
+            Text(
+                text = game.title.boardCaps(),
+                style = SportsBoardType.Title,
+                color = SportsBoardColors.Text,
+                maxLines = 5,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+        }
+        if (airing != null) {
+            Text(text = airing.boardCaps(), style = SportsBoardType.Small, color = SportsBoardColors.TextMuted)
+        }
+    }
+}
+
+/**
+ * Where [game] is on: its network and how many channels carry it, or null when neither is known.
+ * [spoken] writes the count out for a screen reader.
+ */
+@Composable
+internal fun sportsAiringLabel(
+    game: ScheduleGameDto,
+    spoken: Boolean = false,
+): String? {
+    val count = game.channelCount
+    val channels =
+        when {
+            count <= 0 -> null
+            spoken -> pluralStringResource(R.plurals.livetv_phone_sports_channel_count, count, count)
+            else -> stringResource(R.string.livetv_phone_sports_calendar_channels, count)
+        }
+    return listOfNotNull(game.network?.trim()?.takeIf { it.isNotEmpty() }, channels)
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(if (spoken) ", " else " \u00B7 ")
+}
+
+/** A channel to watch: its [kind] over its [name], the [number] at the end, and a coloured [tag]. */
+@Composable
+internal fun SportsChannelButton(
+    kind: String?,
+    name: String,
+    number: String,
+    tag: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onClickLabel: String? = null,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .height(IntrinsicSize.Min)
+            .heightIn(min = 56.dp)
+            .background(SportsBoardColors.Card)
+            .clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+            .semantics { contentDescription = listOfNotNull(kind, name, number.ifBlank { null }).joinToString(", ") },
+    ) {
+        Box(modifier = Modifier.width(8.dp).fillMaxHeight().background(tag))
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp)) {
+            if (kind != null) {
+                Text(
+                    text = kind.boardCaps(),
+                    style = SportsBoardType.Small,
+                    color = SportsBoardColors.TextMuted,
+                )
+            }
+            Text(
+                text = name,
+                style = SportsBoardType.Title,
+                color = SportsBoardColors.Text,
+                maxLines = sportsBoardNameLines(),
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (number.isNotBlank()) {
+            Text(
+                text = number,
+                style = SportsBoardType.Title,
+                color = SportsBoardColors.TextMuted,
+                maxLines = 1,
+                modifier = Modifier.padding(end = 14.dp),
+            )
+        }
+    }
+}

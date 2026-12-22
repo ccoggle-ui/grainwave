@@ -2,7 +2,6 @@
 <resources>
     <!-- Phone sports hub, game detail and calendar (todo 56). The livetv_phone_ prefix keeps them clear of the TV sports strings. -->
     <string name="livetv_phone_sports_calendar">Calendar</string>
-    <string name="livetv_phone_sports_later_today">Later today</string>
     <string name="livetv_phone_sports_loading">Loading sports...</string>
     <string name="livetv_phone_sports_empty">No games on the schedule right now.</string>
     <string name="livetv_phone_sports_load_error">Sports couldn\'t load. Try again later.</string>
@@ -16,7 +15,38 @@
     <string name="livetv_phone_sports_section_network">Networks</string>
     <string name="livetv_phone_sports_section_team">Team channels</string>
     <string name="livetv_phone_sports_channel_expected">Expected</string>
-    <string name="livetv_phone_sports_card_channels">%1$d channels</string>
+    <string name="livetv_phone_sports_teams">Teams</string>
+    <string name="livetv_phone_sports_your_teams">Your teams</string>
+    <string name="livetv_phone_sports_up_next">Up next</string>
+    <string name="livetv_phone_sports_also_live">Also live</string>
+    <string name="livetv_phone_sports_today">Today</string>
+    <string name="livetv_phone_sports_featured_live_followed">Your team is live</string>
+    <string name="livetv_phone_sports_featured_live">Live now</string>
+    <string name="livetv_phone_sports_featured_next_followed">Your next game</string>
+    <string name="livetv_phone_sports_featured_next">Next game</string>
+    <string name="livetv_phone_sports_follow_teams">Follow teams</string>
+    <string name="livetv_phone_sports_follow_teams_hint">Their games show up here first.</string>
+    <string name="livetv_phone_sports_followed_team">Followed team</string>
+    <string name="livetv_phone_sports_no_next_game">No upcoming game</string>
+    <string name="livetv_phone_sports_versus">vs %1$s</string>
+    <string name="livetv_phone_sports_at">at %1$s</string>
+    <string name="livetv_phone_sports_matchup">%1$s at %2$s</string>
+    <string name="livetv_phone_sports_scores_hidden">Scores hidden</string>
+    <string name="livetv_phone_sports_show_all">Show %1$d more</string>
+    <string name="livetv_phone_sports_kind_network">Network</string>
+    <string name="livetv_phone_sports_kind_team">Team channel</string>
+    <string name="livetv_phone_sports_action_watch">Watch</string>
+    <string name="livetv_phone_sports_action_details">Open game</string>
+    <string name="livetv_phone_sports_action_team">Open team</string>
+    <string name="livetv_phone_sports_action_channels">Choose a channel</string>
+    <plurals name="livetv_phone_sports_channel_count">
+        <item quantity="one">%d channel</item>
+        <item quantity="other">%d channels</item>
+    </plurals>
+    <plurals name="livetv_phone_sports_all_channels">
+        <item quantity="one">%d channel</item>
+        <item quantity="other">All %d channels</item>
+    </plurals>
     <string name="livetv_phone_sports_reminder_remove_failed">Reminder could not be removed</string>
     <string name="livetv_phone_sports_day_count">%1$s (%2$d)</string>
     <string name="livetv_phone_sports_calendar_empty">No games on this day</string>

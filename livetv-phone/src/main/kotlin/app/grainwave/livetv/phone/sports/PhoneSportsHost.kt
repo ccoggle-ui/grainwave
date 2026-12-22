@@ -3,13 +3,18 @@ package app.grainwave.livetv.phone.sports
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.reminders.ReminderKind
@@ -23,11 +28,58 @@ import org.koin.compose.koinInject
 /** The screens the Sports tab moves between. */
 internal enum class PhoneSportsScreen { HUB, GAME, CALENDAR, TEAM_BROWSER, TEAM_PAGE }
 
+/** One step into the Sports tab: a screen with the game, or the [league]'s team, it shows. */
+internal data class PhoneSportsRoute(
+    val screen: PhoneSportsScreen,
+    val id: String = "",
+    val league: String = "",
+) {
+    /** Names the screen's saved state. */
+    val key: String get() = "${screen.name}:$league:$id"
+}
+
+private val PhoneSportsStackSaver =
+    listSaver<List<PhoneSportsRoute>, String>(
+        save = { stack -> stack.flatMap { listOf(it.screen.name, it.id, it.league) } },
+        restore = { saved ->
+            saved.chunked(3) { (screen, id, league) ->
+                PhoneSportsRoute(screen = PhoneSportsScreen.valueOf(screen), id = id, league = league)
+            }
+        },
+    )
+
 /**
- * The Sports tab body: the hub, one game's detail and the calendar, switched with local state that
- * survives a rotation. A tune goes to [onTune], which is the phone player path the Guide uses.
- * Reminders go to [onSetReminder] and [onRemoveReminder], which the Live TV root owns so their
- * outcome reaches its snackbar.
+ * The channels of the games the hub features, in the order they are tried. The host holds it, so the
+ * hub still has its channel buttons when the viewer comes back from another screen.
+ */
+@Stable
+internal class SportsGameChannels(
+    private val source: SportsSource,
+    private val playback: SportsPlaybackHelper,
+) {
+    private val loads = mutableStateMapOf<String, SportsChannelLoad>()
+
+    fun of(gameId: String?): SportsChannelLoad = gameId?.let { loads[it] } ?: SportsChannelLoad.Loading
+
+    /** Reads the channels of [gameId]; a failed refresh keeps the ones already read. */
+    suspend fun load(gameId: String): SportsChannelLoad {
+        val result = source.gameDetail(gameId)
+        if (result is GatewayResult.Success) {
+            val channels = result.data.channels
+            loads[gameId] = SportsChannelLoad.Ready(rankSportsChannels(channels, playback.tuneOrder(channels)))
+        } else if (loads[gameId] !is SportsChannelLoad.Ready) {
+            loads[gameId] = SportsChannelLoad.Failed
+        }
+        return of(gameId)
+    }
+}
+
+/**
+ * The Sports tab body: the hub and the screens it leads to, as a back stack that survives a rotation.
+ * Back returns to the screen the viewer came from, and each screen below keeps its scroll position.
+ * A tune goes to [onTune], which is the phone player path the Guide uses. Reminders go to
+ * [onSetReminder] and [onRemoveReminder], which the Live TV root owns so their outcome reaches its
+ * snackbar.
  */
 @Composable
 internal fun PhoneSportsHost(
@@ -41,72 +93,78 @@ internal fun PhoneSportsHost(
     val playback: SportsPlaybackHelper = koinInject()
     val reminders: ReminderService = koinInject()
     val scheduled by reminders.reminders.collectAsState()
-    var screen by rememberSaveable { mutableStateOf(PhoneSportsScreen.HUB) }
-    var gameId by rememberSaveable { mutableStateOf<String?>(null) }
-    var teamPageLeague by rememberSaveable { mutableStateOf<String?>(null) }
-    var teamPageTeamId by rememberSaveable { mutableStateOf<String?>(null) }
+    val remindedGameIds =
+        remember(scheduled) { scheduled.filter { it.kind == ReminderKind.PROGRAMME }.mapTo(HashSet()) { it.refId } }
+    val channels = remember(source, playback) { SportsGameChannels(source, playback) }
+    val screenStates = rememberSaveableStateHolder()
+    var stack by rememberSaveable(stateSaver = PhoneSportsStackSaver) {
+        mutableStateOf(listOf(PhoneSportsRoute(PhoneSportsScreen.HUB)))
+    }
+    val current = stack.last()
 
-    BackHandler(enabled = screen != PhoneSportsScreen.HUB) {
-        screen = if (screen == PhoneSportsScreen.TEAM_PAGE) PhoneSportsScreen.TEAM_BROWSER else PhoneSportsScreen.HUB
+    fun open(route: PhoneSportsRoute) {
+        if (route != stack.last()) stack = stack + route
     }
 
-    when (screen) {
-        PhoneSportsScreen.HUB ->
-            SportsHubPhoneScreen(
-                viewModel = hub,
-                onTune = onTune,
-                onOpenGame = { id ->
-                    gameId = id
-                    screen = PhoneSportsScreen.GAME
-                },
-                onOpenCalendar = { screen = PhoneSportsScreen.CALENDAR },
-            )
+    fun back() {
+        if (stack.size < 2) return
+        // Opened again, a screen starts at the top.
+        screenStates.removeState(stack.last().key)
+        stack = stack.dropLast(1)
+    }
+    val openGame: (String) -> Unit = { id -> open(PhoneSportsRoute(PhoneSportsScreen.GAME, id = id)) }
+    val openTeam: (String, String) -> Unit = { league, teamId ->
+        open(PhoneSportsRoute(PhoneSportsScreen.TEAM_PAGE, id = teamId, league = league))
+    }
 
-        PhoneSportsScreen.GAME ->
-            gameId?.let { id ->
+    BackHandler(enabled = stack.size > 1) { back() }
+
+    screenStates.SaveableStateProvider(current.key) {
+        when (current.screen) {
+            PhoneSportsScreen.HUB ->
+                SportsHubPhoneScreen(
+                    viewModel = hub,
+                    source = source,
+                    playback = playback,
+                    channels = channels,
+                    remindedGameIds = remindedGameIds,
+                    onTune = onTune,
+                    onOpenGame = openGame,
+                    onOpenTeam = openTeam,
+                    onOpenTeams = { open(PhoneSportsRoute(PhoneSportsScreen.TEAM_BROWSER)) },
+                    onOpenCalendar = { open(PhoneSportsRoute(PhoneSportsScreen.CALENDAR)) },
+                    onSetReminder = onSetReminder,
+                    onRemoveReminder = onRemoveReminder,
+                )
+
+            PhoneSportsScreen.GAME ->
                 SportsGameRoute(
-                    gameId = id,
+                    gameId = current.id,
                     source = source,
                     preferences = preferences,
                     playback = playback,
-                    reminded = scheduled.any { it.kind == ReminderKind.PROGRAMME && it.refId == id },
+                    reminded = current.id in remindedGameIds,
                     onTune = onTune,
                     onSetReminder = onSetReminder,
                     onRemoveReminder = onRemoveReminder,
-                    onBack = { screen = PhoneSportsScreen.HUB },
+                    onBack = ::back,
                 )
-            }
 
-        PhoneSportsScreen.CALENDAR ->
-            SportsCalendarPhoneRoute(
-                source = source,
-                preferences = preferences,
-                onOpenGame = { id ->
-                    gameId = id
-                    screen = PhoneSportsScreen.GAME
-                },
-                onBack = { screen = PhoneSportsScreen.HUB },
-            )
+            PhoneSportsScreen.CALENDAR ->
+                SportsCalendarPhoneRoute(
+                    source = source,
+                    preferences = preferences,
+                    onOpenGame = openGame,
+                    onBack = ::back,
+                )
 
-        PhoneSportsScreen.TEAM_BROWSER ->
-            TeamBrowserPhoneScreen(
-                onOpenTeam = { league, teamId ->
-                    teamPageLeague = league
-                    teamPageTeamId = teamId
-                    screen = PhoneSportsScreen.TEAM_PAGE
-                },
-                onBack = { screen = PhoneSportsScreen.HUB },
-            )
+            PhoneSportsScreen.TEAM_BROWSER -> TeamBrowserPhoneScreen(onOpenTeam = openTeam, onBack = ::back)
 
-        PhoneSportsScreen.TEAM_PAGE ->
-            TeamPagePhoneScreen(
-                league = teamPageLeague.orEmpty(),
-                teamId = teamPageTeamId.orEmpty(),
-                onBack = { screen = PhoneSportsScreen.TEAM_BROWSER },
-            )
+            PhoneSportsScreen.TEAM_PAGE ->
+                TeamPagePhoneScreen(league = current.league, teamId = current.id, onBack = ::back)
+        }
     }
 }
-
 /** A game's detail: builds the detail view model for [gameId] for as long as the detail is shown. */
 @Composable
 private fun SportsGameRoute(
