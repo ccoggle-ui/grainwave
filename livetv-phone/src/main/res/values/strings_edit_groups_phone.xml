@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <!-- Phone channel group chips, the All groups sheet and Edit groups. -->
+    <string name="livetv_all_groups_title">All groups</string>
+    <string name="livetv_group_chip_description">%1$s, %2$s</string>
+
+    <string name="livetv_edit_groups_title">Edit groups</string>
+    <string name="livetv_edit_groups_hint">Drag a group\'s handle to move it. The order saves when you let go. Changes stay on this device.</string>
+    <string name="livetv_edit_groups_options_description">Options for %1$s</string>
+    <string name="livetv_edit_groups_position">Position %1$d of %2$d</string>
+    <string name="livetv_edit_groups_move_up">Move up</string>
+    <string name="livetv_edit_groups_move_down">Move down</string>
+    <string name="livetv_edit_groups_rename">Rename</string>
+    <string name="livetv_edit_groups_rename_description">Rename %1$s</string>
+    <string name="livetv_edit_groups_reset">Reset name</string>
+    <string name="livetv_edit_groups_reset_all">Reset all</string>
+    <string name="livetv_edit_groups_reset_all_title">Reset all groups?</string>
+    <string name="livetv_edit_groups_reset_all_body">Every group goes back to its server name and position on this device.</string>
+    <string name="livetv_edit_groups_name_help">Leave blank to use the server name.</string>
+    <string name="livetv_edit_groups_save_failed">That change could not be saved.</string>
+    <string name="livetv_edit_groups_empty">This source has no groups to edit.</string>
+</resources>

@@ -493,6 +493,7 @@ private fun LiveTvPhoneGuide(
             onSelectTab = { selectedTab = it },
             onToggleGrid = { gridVisible = !gridVisible },
             onSelectGroup = { groupId -> machine.selectGroup(groupId) },
+            onEditGroups = { overlay = LiveTvPhoneOverlayScreen.EDIT_GROUPS },
             onPlay = play,
             onActivateProgramme = { channel, programme ->
                 if (programme != null && !airingAt(programme, nowMs)) {
@@ -666,6 +667,7 @@ internal fun LiveTvPhoneContent(
     showGenreFilterChips: Boolean = false,
     onToggleGenreFilter: (GuideGenre) -> Unit = {},
     onClearGenreFilters: () -> Unit = {},
+    onEditGroups: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val activeTab = if (selectedTab in tabs) selectedTab else LiveTvPhoneTab.GUIDE
@@ -789,6 +791,7 @@ internal fun LiveTvPhoneContent(
                             onToggleGenreFilter = onToggleGenreFilter,
                             onClearGenreFilters = onClearGenreFilters,
                             onSelectGroup = onSelectGroup,
+                            onEditGroups = onEditGroups,
                             onPlay = onPlay,
                             onActivateProgramme = onActivateProgramme,
                             onLongPress = onLongPress,
@@ -900,6 +903,7 @@ private fun GuideBody(
     onToggleGenreFilter: (GuideGenre) -> Unit,
     onClearGenreFilters: () -> Unit,
     onSelectGroup: (String) -> Unit,
+    onEditGroups: (() -> Unit)?,
     onPlay: (LiveChannelEntity) -> Unit,
     onActivateProgramme: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
     onLongPress: (LiveChannelEntity, GuideProgrammeDto?) -> Unit,
@@ -915,6 +919,7 @@ private fun GuideBody(
     }
     var rowPlaced by remember { mutableStateOf(false) }
     var usableMarked by remember { mutableStateOf(false) }
+    var allGroupsOpen by rememberSaveable { mutableStateOf(false) }
     val programmesLoaded = state.channels.any { state.programmesFor(it).isNotEmpty() }
     LaunchedEffect(rowPlaced, programmesLoaded) {
         if (rowPlaced && programmesLoaded && !usableMarked) {
@@ -927,6 +932,7 @@ private fun GuideBody(
             groups = state.groups,
             selectedGroupId = state.selectedGroupId,
             onSelectGroup = onSelectGroup,
+            onShowAllGroups = { allGroupsOpen = true },
         )
         if (showGenreFilterChips) {
             PhoneGuideGenreChips(
@@ -1011,6 +1017,15 @@ private fun GuideBody(
                 )
             }
         }
+    }
+    if (allGroupsOpen && state.groups.isNotEmpty()) {
+        AllGroupsPhoneSheet(
+            groups = state.groups,
+            selectedGroupId = state.selectedGroupId,
+            onSelectGroup = onSelectGroup,
+            onEditGroups = onEditGroups,
+            onDismiss = { allGroupsOpen = false },
+        )
     }
 }
 

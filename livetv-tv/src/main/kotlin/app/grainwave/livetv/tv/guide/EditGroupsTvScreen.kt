@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.tv.guide
 
-import android.database.SQLException
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -65,6 +64,11 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import app.grainwave.livetv.guide.EditGroupsState
+import app.grainwave.livetv.guide.EditableGroup
+import app.grainwave.livetv.guide.RepositoryGroupOverrideWriter
+import app.grainwave.livetv.guide.editableGroups
+import app.grainwave.livetv.guide.groupOverrideScope
 import app.grainwave.livetv.repository.ChannelGroupView
 import app.grainwave.livetv.repository.GroupOverrideRepository
 import app.grainwave.livetv.tv.LiveTvBackHandler
@@ -83,10 +87,8 @@ import app.grainwave.livetv.tv.ui.LiveTvPillVariant
 import app.grainwave.livetv.tv.ui.LiveTvSettingsFooterText
 import app.grainwave.livetv.tv.ui.LiveTvShapes
 import app.grainwave.livetv.tv.ui.LiveTvType
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 internal const val EDIT_GROUPS_TAG: String = "edit_groups"
@@ -95,26 +97,6 @@ internal fun editGroupRowTag(groupId: Int): String = "edit_group_row_$groupId"
 
 /** Wider than a settings pane: a row holds the group's name and count next to its two actions. */
 private val EDIT_GROUPS_MAX_WIDTH: Dp = 720.dp
-
-/** Stores overrides for [scope]. A write finishes even when the screen closes right after it starts. */
-private class RepositoryGroupOverrideWriter(
-    private val repository: GroupOverrideRepository,
-    private val scope: String,
-) : GroupOverrideWriter {
-    override suspend fun setOrder(orderedGroupIds: List<Int>) = write { repository.setOrder(scope, orderedGroupIds) }
-
-    override suspend fun rename(groupId: Int, name: String?) = write { repository.rename(scope, groupId, name) }
-
-    override suspend fun resetAll() = write { repository.resetAll(scope) }
-
-    private suspend fun write(block: suspend () -> Unit): Boolean =
-        try {
-            withContext(NonCancellable) { block() }
-            true
-        } catch (_: SQLException) {
-            false
-        }
-}
 
 /**
  * Moves, renames and resets the active source's channel groups on this device, opened from the group rail.

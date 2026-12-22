@@ -82,6 +82,8 @@ internal object LiveTvPhoneColors {
     val Separator = Color.White.copy(alpha = 0.08f)
     val GlassFill = Color.White.copy(alpha = 0.08f)
     val Overlay = Color.Black.copy(alpha = 0.60f)
+    val SheetScrim = Color.Black.copy(alpha = 0.45f)
+    val SheetHandle = Color.White.copy(alpha = 0.24f)
 
     val Destructive = Color(0xFFEF4444)
     val Error = Color(0xFFB00020)

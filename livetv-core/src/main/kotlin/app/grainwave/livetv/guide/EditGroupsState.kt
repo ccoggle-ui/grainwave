@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-package app.grainwave.livetv.tv.guide
+package app.grainwave.livetv.guide
 
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelGroupView
@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /** One group the user can move and rename. [groupId] is the id overrides are stored under. */
-internal data class EditableGroup(
+data class EditableGroup(
     val groupId: Int,
     val name: String,
     val channelCount: Int,
@@ -19,7 +19,7 @@ internal data class EditableGroup(
  * What the editor shows: the order being edited, the picked-up group, and the save state.
  * [saveFailed] is true after a failed write until the next pick-up or write.
  */
-internal data class EditGroupsModel(
+data class EditGroupsModel(
     val groups: List<EditableGroup>,
     val selectedId: Int? = null,
     val saving: Boolean = false,
@@ -27,7 +27,7 @@ internal data class EditGroupsModel(
 )
 
 /** Stores group overrides for one source. Each call returns false when the write failed. */
-internal interface GroupOverrideWriter {
+interface GroupOverrideWriter {
     suspend fun setOrder(orderedGroupIds: List<Int>): Boolean
 
     suspend fun rename(groupId: Int, name: String?): Boolean
@@ -39,7 +39,7 @@ internal interface GroupOverrideWriter {
  * The groups that can be edited, in shown order. Favorites, All and custom lists are left out: overrides
  * never apply to them. Ids resolve as in `applyGroupOverrides`, so merged groups keep their negative id.
  */
-internal fun editableGroups(groups: List<ChannelGroupView>): List<EditableGroup> =
+fun editableGroups(groups: List<ChannelGroupView>): List<EditableGroup> =
     groups
         .filterNot { group ->
             group.isVirtual ||
@@ -55,18 +55,18 @@ internal fun editableGroups(groups: List<ChannelGroupView>): List<EditableGroup>
  * The scope the shown catalog was read from, which is also the scope its overrides are stored under: a
  * channel row carries the cache partition its repository uses for both. Null until a channel is loaded.
  */
-internal fun groupOverrideScope(groups: List<ChannelGroupView>): String? =
+fun groupOverrideScope(groups: List<ChannelGroupView>): String? =
     groups.firstNotNullOfOrNull { group -> group.channels.firstOrNull()?.scope }
 
 /**
- * D-pad edit state for a source's channel groups, with no Compose or Android types.
+ * Edit state for a source's channel groups, shared by TV and phone, with no Compose or Android types.
  *
  * Moving works as in `ChannelOrderEditorState`: [pickUp], [moveSelected], then [drop] to save or [cancel]
  * to restore the saved order. A drop that leaves the order as it was saves nothing, because saving an
  * order pins every group. [submitGroups] feeds in what the repository emits, including the result of
  * this editor's own writes.
  */
-internal class EditGroupsState(
+class EditGroupsState(
     groups: List<EditableGroup>,
     private val writer: GroupOverrideWriter,
 ) {

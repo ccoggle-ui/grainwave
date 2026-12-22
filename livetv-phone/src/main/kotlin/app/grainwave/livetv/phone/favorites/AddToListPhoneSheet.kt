@@ -417,7 +417,10 @@ internal fun favoriteListSummary(list: ChannelListView): String {
     return stringResource(R.string.livetv_fav_lists_summary, kindLabel, countLabel)
 }
 
-/** Shared create / rename prompt dialog for extra favorites lists and custom channel groups. */
+/**
+ * Shared create / rename prompt dialog for extra favorites lists and channel groups. With
+ * [blankHelpText] a blank name is accepted, and the text says what it does.
+ */
 @Composable
 internal fun FavoriteListNameDialog(
     title: String,
@@ -426,6 +429,7 @@ internal fun FavoriteListNameDialog(
     enabled: Boolean,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
+    blankHelpText: String? = null,
 ) {
     var name by rememberSaveable(title, initialName) { mutableStateOf(initialName) }
     var blankError by remember { mutableStateOf(false) }
@@ -440,7 +444,7 @@ internal fun FavoriteListNameDialog(
                 enabled = enabled,
                 onClick = {
                     val trimmed = name.trim()
-                    if (trimmed.isEmpty()) {
+                    if (trimmed.isEmpty() && blankHelpText == null) {
                         blankError = true
                     } else {
                         blankError = false
@@ -471,6 +475,13 @@ internal fun FavoriteListNameDialog(
         )
         if (blankError) {
             LiveTvErrorText(text = stringResource(R.string.livetv_fav_lists_name_error_blank))
+        }
+        if (blankHelpText != null) {
+            Text(
+                text = blankHelpText,
+                style = LiveTvPhoneText.RowDescription,
+                color = LiveTvPhoneColors.DialogBody,
+            )
         }
     }
 }
