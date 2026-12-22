@@ -159,7 +159,7 @@ class SportsTeamPhoneScreensTest {
 
     @Test
     fun onlyAWideWindowPutsTheGamesInTheirOwnColumn() {
-        setPage(widthDp = 1280)
+        setPage(widthDp = 1800)
         composeRule.onNodeWithTag(SPORTS_PHONE_TEAM_GAMES_TAG).assertExists()
     }
 

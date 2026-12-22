@@ -137,7 +137,7 @@ class SportsHubPhoneScreenTest {
     @Test
     fun aViewerWithoutFollowsIsLedToTheTeams() {
         var opened = 0
-        setHub(hideScores = true, actions = SportsHubActions(onOpenTeams = { opened++ }))
+        setHub(hideScores = true, actions = SportsHubActions(onOpenTeams = { opened++ }), widthDp = 360)
 
         composeRule.onNodeWithTag(SPORTS_PHONE_TEAMS_TAG).performClick()
         scrollTo(SPORTS_PHONE_FOLLOW_TEAMS_TAG).performClick()
@@ -162,7 +162,7 @@ class SportsHubPhoneScreenTest {
 
     @Test
     fun aWideWindowPutsTheTeamsInARail() {
-        setHub(hideScores = true, widthDp = 1280)
+        setHub(hideScores = true, widthDp = 1800)
 
         composeRule.onNodeWithTag(SPORTS_PHONE_RAIL_TAG).assertExists()
         composeRule.onNodeWithTag(SPORTS_PHONE_FOLLOW_TEAMS_TAG).assertExists()

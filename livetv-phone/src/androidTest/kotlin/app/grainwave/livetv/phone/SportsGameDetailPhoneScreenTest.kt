@@ -170,7 +170,7 @@ class SportsGameDetailPhoneScreenTest {
 
     @Test
     fun switchedOffInjuriesAreAbsent() {
-        setDetail(state = detailState().copy(injuries = InjuriesSectionState.Disabled), widthDp = 1280)
+        setDetail(state = detailState().copy(injuries = InjuriesSectionState.Disabled), widthDp = 1800)
 
         composeRule.onNodeWithTag(GAME_DETAIL_PHONE_INJURIES_TAG).assertDoesNotExist()
     }
@@ -194,7 +194,7 @@ class SportsGameDetailPhoneScreenTest {
 
     @Test
     fun onlyAWideWindowHasAChannelColumn() {
-        setDetail(widthDp = 1280)
+        setDetail(widthDp = 1800)
         composeRule.onNodeWithTag(GAME_DETAIL_PHONE_CHANNELS_TAG).assertExists()
     }
 
