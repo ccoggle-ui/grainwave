@@ -1,33 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-@file:OptIn(ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalFoundationApi::class)
 
 package app.grainwave.livetv.phone.sports
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.NotificationsOff
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -35,52 +25,65 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.grainwave.livetv.api.BroadcastDto
 import app.grainwave.livetv.api.DetailChannelDto
 import app.grainwave.livetv.api.GatewayFeatureNames
-import app.grainwave.livetv.api.OddsLineDto
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.ScheduleTeamDto
 import app.grainwave.livetv.api.SportsContract
-import app.grainwave.livetv.api.VenueDto
 import app.grainwave.livetv.phone.R
 import app.grainwave.livetv.phone.rememberLiveTvGatewayFeatures
-import app.grainwave.livetv.phone.ui.LiveTvActionButton
-import app.grainwave.livetv.phone.ui.LiveTvButtonKind
-import app.grainwave.livetv.phone.ui.LiveTvControlPill
-import app.grainwave.livetv.phone.ui.LiveTvErrorState
-import app.grainwave.livetv.phone.ui.LiveTvLoadingState
-import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
-import app.grainwave.livetv.phone.ui.LiveTvPhoneText
 import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
 import app.grainwave.livetv.sports.GameDetailEvent
 import app.grainwave.livetv.sports.GameDetailLoadState
 import app.grainwave.livetv.sports.GameDetailUiState
 import app.grainwave.livetv.sports.GameDetailViewModel
-import app.grainwave.livetv.sports.OddsSectionState
 import app.grainwave.livetv.sports.SportsError
 import app.grainwave.livetv.sports.SportsLabels
 import app.grainwave.livetv.sports.SportsPlaybackHelper
-import app.grainwave.livetv.sports.SportsSpoiler
-import app.grainwave.livetv.sports.followKeyFor
-import java.util.Locale
+import kotlinx.coroutines.launch
 
 internal const val GAME_DETAIL_PHONE_REVEAL_TAG: String = "sports_phone_reveal"
 
+/** Test tag of the detail's list; in a wide window, of the column with everything but the channels. */
+internal const val GAME_DETAIL_PHONE_LIST_TAG: String = "sports_phone_game_list"
+
+/** Test tag of the second column, which a wide window shows the channels in. */
+internal const val GAME_DETAIL_PHONE_CHANNELS_TAG: String = "sports_phone_game_channels"
+internal const val GAME_DETAIL_PHONE_BOARD_TAG: String = "sports_phone_game_board"
+internal const val GAME_DETAIL_PHONE_ODDS_TAG: String = "sports_phone_game_odds"
+internal const val GAME_DETAIL_PHONE_INFO_TAG: String = "sports_phone_game_info"
+internal const val GAME_DETAIL_PHONE_INJURIES_TAG: String = "sports_phone_game_injuries"
+
 internal fun gameDetailPhoneChannelTag(index: Int): String = "sports_phone_channel_$index"
+
+/** Test tag of the button that shows every channel of [section]; null is a list without sections. */
+internal fun gameDetailPhoneAllChannelsTag(section: SportsChannelSection?): String =
+    "sports_phone_game_all_${sportsChannelFoldKey(section)}"
+
+/** Test tag of the button that folds [section] again. */
+internal fun gameDetailPhoneFoldTag(section: SportsChannelSection?): String =
+    "sports_phone_game_fold_${sportsChannelFoldKey(section)}"
+
+/** What the game detail does when it is touched. */
+internal data class GameDetailActions(
+    val onTuneChannel: (DetailChannelDto) -> Unit = {},
+    val onToggleFollow: (ScheduleTeamDto) -> Unit = {},
+    val onToggleReminder: () -> Unit = {},
+    val onReveal: () -> Unit = {},
+    val onRetry: () -> Unit = {},
+    val onBack: () -> Unit = {},
+)
 
 @Composable
 internal fun GameDetailPhoneScreen(
@@ -103,7 +106,7 @@ internal fun GameDetailPhoneScreen(
                 teamChannels = teamChannels,
             )
         }
-    var notice by remember { mutableStateOf<Int?>(null) }
+    val notices = rememberTeamNoticeState()
     val currentOnTune by rememberUpdatedState(onTune)
 
     DisposableEffect(viewModel) {
@@ -116,588 +119,269 @@ internal fun GameDetailPhoneScreen(
             when (event) {
                 is GameDetailEvent.Tune -> currentOnTune(event.streamId, event.channelName)
                 is GameDetailEvent.OfferNextChannel -> currentOnTune(event.streamId, event.channelName)
-                is GameDetailEvent.ChannelsExhausted -> notice = R.string.livetv_phone_sports_channels_exhausted
-                is GameDetailEvent.NoChannelsAvailable -> notice = R.string.livetv_phone_sports_no_channels
+                is GameDetailEvent.ChannelsExhausted -> notices.show(R.string.livetv_phone_sports_channels_exhausted)
+                // Sent for the one channel that was tapped, not for the game.
+                is GameDetailEvent.NoChannelsAvailable -> notices.show(R.string.livetv_phone_sports_channel_unplayable)
                 is GameDetailEvent.FollowUpdated ->
-                    notice = if (event.following) R.string.livetv_phone_sports_followed else R.string.livetv_phone_sports_unfollowed
-                GameDetailEvent.FollowFailed -> notice = R.string.livetv_phone_sports_follow_failed
+                    notices.show(
+                        if (event.following) R.string.livetv_phone_sports_followed else R.string.livetv_phone_sports_unfollowed,
+                    )
+                GameDetailEvent.FollowFailed -> notices.show(R.string.livetv_phone_sports_follow_failed)
             }
         }
     }
 
-    val onRemindToggle: () -> Unit = {
+    val toggleReminder: () -> Unit = {
         val game = state.game
         val channelId = playback.tuneOrder(state.channels).firstOrNull()?.streamId?.toString()
         when {
             reminded -> onRemoveReminder()
             game == null -> Unit
-            channelId == null -> notice = R.string.livetv_phone_sports_no_channels
+            channelId == null -> notices.show(R.string.livetv_phone_sports_no_channels)
             else -> onSetReminder(game, channelId)
         }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        SportsBackRow(title = state.game?.title.orEmpty(), onBack = onBack)
-        notice?.let {
-            Text(
-                text = stringResource(it),
-                style = LiveTvPhoneText.RowDescription,
-                color = LiveTvPhoneColors.SecondaryText,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-        }
-        GameDetailPhoneContent(
-            state = state,
-            reminded = reminded,
-            onTuneChannel = { channel -> viewModel.playChannel(channel) },
-            onToggleFollow = { team -> viewModel.toggleFollow(team) },
-            onRemindToggle = onRemindToggle,
-            onReveal = { viewModel.revealScores() },
-            onRetry = { viewModel.retry() },
-            modifier = Modifier.weight(1f),
-            channelGroups = channelGroups,
-            teamChannels = teamChannels,
-        )
-    }
-}
-
-@Composable
-internal fun GameDetailPhoneContent(
-    state: GameDetailUiState,
-    reminded: Boolean,
-    onTuneChannel: (DetailChannelDto) -> Unit,
-    onToggleFollow: (ScheduleTeamDto) -> Unit,
-    onRemindToggle: () -> Unit,
-    onReveal: () -> Unit,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-    channelGroups: List<SportsChannelGroup> = sportsChannelGroups(state.channels, teamChannels = false),
-    teamChannels: Boolean = false,
-) {
-    val labels = rememberSportsLabels()
-    val bottomPadding = rememberLiveTvBottomContentPadding(24.dp)
-    when (val detail = state.detail) {
-        GameDetailLoadState.Loading -> LiveTvLoadingState(modifier = modifier.padding(bottom = bottomPadding))
-
-        is GameDetailLoadState.Error -> GameDetailErrorBlock(
-            error = detail.error,
-            onRetry = onRetry,
-            modifier = modifier.padding(bottom = bottomPadding),
-        )
-
-        is GameDetailLoadState.Ready -> GameDetailReady(
-            state = state,
-            game = detail.detail.game,
-            channelGroups = channelGroups,
-            teamChannels = teamChannels,
-            reminded = reminded,
-            labels = labels,
-            onTuneChannel = onTuneChannel,
-            onToggleFollow = onToggleFollow,
-            onRemindToggle = onRemindToggle,
-            onReveal = onReveal,
-            modifier = modifier,
-        )
-    }
-}
-
-@Composable
-private fun GameDetailErrorBlock(
-    error: SportsError,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val message =
-        stringResource(
-            if (error == SportsError.NotReady) {
-                R.string.livetv_phone_game_detail_not_ready
-            } else {
-                R.string.livetv_phone_game_detail_load_error
-            },
-        )
-    LiveTvErrorState(
-        message = message,
-        onRetry = onRetry,
-        retryLabel = stringResource(R.string.livetv_phone_game_retry),
-        modifier = modifier.testTag("sports_phone_game_error"),
+    GameDetailPhoneContent(
+        state = state,
+        channelGroups = channelGroups,
+        teamChannels = teamChannels,
+        reminded = reminded,
+        actions =
+            GameDetailActions(
+                onTuneChannel = viewModel::playChannel,
+                onToggleFollow = viewModel::toggleFollow,
+                onToggleReminder = toggleReminder,
+                onReveal = viewModel::revealScores,
+                onRetry = viewModel::retry,
+                onBack = onBack,
+            ),
+        notice = notices.current?.let { stringResource(it.textRes) },
+        modifier = modifier,
     )
 }
 
+/**
+ * The stateless game detail: the scoreboard, the channels and what else is known about the game in one
+ * column, or with the channels in a second one when the window is wide. See [gameDetailLayout].
+ *
+ * @param teamChannels true when the gateway says whether a channel is confirmed; see [isExpectedSportsChannel].
+ */
 @Composable
-private fun GameDetailReady(
+internal fun GameDetailPhoneContent(
     state: GameDetailUiState,
-    game: ScheduleGameDto,
-    channelGroups: List<SportsChannelGroup>,
-    teamChannels: Boolean,
-    reminded: Boolean,
-    labels: SportsLabels,
-    onTuneChannel: (DetailChannelDto) -> Unit,
-    onToggleFollow: (ScheduleTeamDto) -> Unit,
-    onRemindToggle: () -> Unit,
-    onReveal: () -> Unit,
+    actions: GameDetailActions,
     modifier: Modifier = Modifier,
+    teamChannels: Boolean = false,
+    channelGroups: List<SportsChannelGroup> = sportsChannelGroups(state.channels, teamChannels),
+    reminded: Boolean = false,
+    notice: String? = null,
 ) {
-    val metadata = listOfNotNull(networkLabel(game, state.broadcasts), venueLabel(state.venue)).joinToString(" - ")
-    val bottomPadding = rememberLiveTvBottomContentPadding(24.dp)
+    val bottomPadding = rememberLiveTvBottomContentPadding(16.dp)
+    BoxWithConstraints(modifier = modifier.fillMaxSize().sportsBoardBackdrop()) {
+        // A window counts as narrower the larger its font is.
+        val width = maxWidth.value / LocalDensity.current.fontScale.coerceAtLeast(1f)
+        Column(modifier = Modifier.fillMaxSize()) {
+            TeamScreenBar(
+                title = state.game?.let { sportsMatchupTitle(it, short = true) } ?: stringResource(R.string.livetv_phone_tab_sports),
+                onBack = actions.onBack,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            when (val detail = state.detail) {
+                GameDetailLoadState.Loading -> TeamScreenLoading()
 
+                is GameDetailLoadState.Error ->
+                    TeamScreenMessage(
+                        text = stringResource(
+                            if (detail.error == SportsError.NotReady) {
+                                R.string.livetv_phone_game_detail_not_ready
+                            } else {
+                                R.string.livetv_phone_game_detail_load_error
+                            },
+                        ),
+                        icon = Icons.Outlined.ErrorOutline,
+                        bottomPadding = bottomPadding,
+                        onRetry = actions.onRetry,
+                        modifier = Modifier.testTag("sports_phone_game_error"),
+                    )
+
+                is GameDetailLoadState.Ready ->
+                    GameDetailBody(
+                        scope =
+                            GameDetailScope(
+                                state = state,
+                                game = detail.detail.game,
+                                labels = rememberSportsLabels(),
+                                teamChannels = teamChannels,
+                                reminded = reminded,
+                                actions = actions,
+                            ),
+                        channelGroups = channelGroups,
+                        widthDp = width,
+                        bottomPadding = bottomPadding,
+                    )
+            }
+        }
+        if (notice != null) TeamScreenNotice(text = notice, bottomPadding = bottomPadding)
+    }
+}
+
+/** What every block of the detail draws from. */
+private class GameDetailScope(
+    val state: GameDetailUiState,
+    val game: ScheduleGameDto,
+    val labels: SportsLabels,
+    val teamChannels: Boolean,
+    val reminded: Boolean,
+    val actions: GameDetailActions,
+)
+
+/** From this column width, in dp at the normal font size, the scoreboard takes its large size. */
+private const val LARGE_BOARD_MIN_DP = 520f
+
+@Composable
+private fun GameDetailBody(
+    scope: GameDetailScope,
+    channelGroups: List<SportsChannelGroup>,
+    widthDp: Float,
+    bottomPadding: Dp,
+) {
+    val wide = widthDp >= SPORTS_HUB_WIDE_MIN_DP
+    val mainList = rememberLazyListState()
+    val channelList = rememberLazyListState()
+    var unfolded by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val layout =
+        remember(scope.state, channelGroups, wide, unfolded) {
+            gameDetailLayout(state = scope.state, channelGroups = channelGroups, wide = wide, unfolded = unfolded)
+        }
+    val list: @Composable (List<GameDetailItem>, LazyListState, Dp, Modifier) -> Unit = { items, listState, start, modifier ->
+        GameDetailList(
+            items = items,
+            scope = scope,
+            listState = listState,
+            largeBoard = (if (wide) widthDp / 2 else widthDp) >= LARGE_BOARD_MIN_DP,
+            onUnfold = { section -> unfolded = unfolded + sportsChannelFoldKey(section) },
+            onFold = { section -> unfolded = unfolded - sportsChannelFoldKey(section) },
+            contentPadding = PaddingValues(start = start, end = SportsBoardDimens.Gutter, bottom = bottomPadding),
+            modifier = modifier,
+        )
+    }
+    Row(modifier = Modifier.fillMaxSize()) {
+        val column = Modifier.weight(1f).fillMaxHeight()
+        list(layout.main, mainList, SportsBoardDimens.Gutter, column.testTag(GAME_DETAIL_PHONE_LIST_TAG))
+        // The first column's end gutter is the space between the two.
+        if (wide) list(layout.channels, channelList, 0.dp, column.testTag(GAME_DETAIL_PHONE_CHANNELS_TAG))
+    }
+}
+
+@Composable
+private fun GameDetailList(
+    items: List<GameDetailItem>,
+    scope: GameDetailScope,
+    listState: LazyListState,
+    largeBoard: Boolean,
+    onUnfold: (SportsChannelSection?) -> Unit,
+    onFold: (SportsChannelSection?) -> Unit,
+    contentPadding: PaddingValues,
+    modifier: Modifier,
+) {
+    val coroutines = rememberCoroutineScope()
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = modifier.fillMaxSize(),
+        state = listState,
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(SportsBoardDimens.Gap),
+        modifier = modifier,
     ) {
-        item(key = "header") {
-            GameHeader(
+        items.forEachIndexed { index, item ->
+            if (item is GameDetailItem.ChannelsTitle && item.unfolded) {
+                // Pinned, so that folding is in reach from anywhere in a list of hundreds.
+                stickyHeader(key = item.key, contentType = item::class) {
+                    GameChannelsTitle(
+                        title = item,
+                        onFold = {
+                            coroutines.launch {
+                                // Back to the title first: the channels on screen are about to go.
+                                if (listState.firstVisibleItemIndex >= index) listState.scrollToItem(index)
+                                onFold(item.section)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else {
+                item(key = item.key, contentType = item::class) {
+                    GameDetailItemView(item = item, scope = scope, largeBoard = largeBoard, onUnfold = onUnfold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameDetailItemView(
+    item: GameDetailItem,
+    scope: GameDetailScope,
+    largeBoard: Boolean,
+    onUnfold: (SportsChannelSection?) -> Unit,
+) {
+    val state = scope.state
+    val game = scope.game
+    val modifier = Modifier.fillMaxWidth()
+    when (item) {
+        GameDetailItem.Header ->
+            GameDetailHeader(
                 state = state,
                 game = game,
-                metadata = metadata,
-                reminded = reminded,
-                labels = labels,
-                onToggleFollow = onToggleFollow,
-                onRemindToggle = onRemindToggle,
-                onReveal = onReveal,
+                labels = scope.labels,
+                reminded = scope.reminded,
+                large = largeBoard,
+                actions = scope.actions,
+                modifier = modifier.padding(top = 4.dp),
+            )
+
+        is GameDetailItem.ChannelsTitle -> GameChannelsTitle(title = item, onFold = {}, modifier = modifier)
+
+        is GameDetailItem.Channel ->
+            GameChannelRow(
+                item = item,
+                game = game,
+                expected = isExpectedSportsChannel(item.channel, scope.teamChannels),
+                onTune = { scope.actions.onTuneChannel(item.channel) },
+                modifier = modifier.testTag(gameDetailPhoneChannelTag(item.index)),
+            )
+
+        is GameDetailItem.AllChannels ->
+            SportsBoardButton(
+                label = pluralStringResource(R.plurals.livetv_phone_sports_all_channels, item.count, item.count),
+                onClick = { onUnfold(item.section) },
+                modifier = modifier.testTag(gameDetailPhoneAllChannelsTag(item.section)),
+            )
+
+        GameDetailItem.NoChannels -> {
+            val pending = SportsContract.normalizeAvailability(game.availability) == SportsContract.AVAILABILITY_PENDING
+            GameDetailNote(
+                text = stringResource(
+                    if (pending) R.string.livetv_phone_game_channels_pending else R.string.livetv_phone_game_no_channels,
+                ),
             )
         }
 
-        item(key = "watch_on") {
-            Text(
-                text = stringResource(R.string.livetv_phone_game_watch_on),
-                style = LiveTvPhoneText.TitleBold,
-                color = LiveTvPhoneColors.OnSurface,
+        GameDetailItem.Odds ->
+            GameOddsBlock(game = game, odds = state.odds, modifier = modifier.testTag(GAME_DETAIL_PHONE_ODDS_TAG))
+
+        GameDetailItem.Info ->
+            GameInfoBlock(
+                game = game,
+                broadcasts = state.broadcasts,
+                venue = state.venue,
+                modifier = modifier.testTag(GAME_DETAIL_PHONE_INFO_TAG),
             )
-        }
 
-        if (state.channels.isEmpty()) {
-            item(key = "no_channels") {
-                val pending =
-                    SportsContract.normalizeAvailability(game.availability) == SportsContract.AVAILABILITY_PENDING
-                Text(
-                    text = stringResource(
-                        if (pending) R.string.livetv_phone_game_channels_pending else R.string.livetv_phone_game_no_channels,
-                    ),
-                    style = LiveTvPhoneText.Body,
-                    color = LiveTvPhoneColors.SecondaryText,
-                )
-            }
-        } else {
-            var firstIndex = 0
-            channelGroups.forEach { group ->
-                val offset = firstIndex
-                firstIndex += group.channels.size
-                group.header?.let { section ->
-                    item(key = "section_${section.name}") {
-                        Text(
-                            text = stringResource(section.titleRes),
-                            style = LiveTvPhoneText.Subheadline,
-                            color = LiveTvPhoneColors.SecondaryText,
-                            modifier = Modifier.semantics { heading() },
-                        )
-                    }
-                }
-                itemsIndexed(
-                    items = group.channels,
-                    key = { index, channel -> "${offset + index}:${channel.id}" },
-                ) { index, channel ->
-                    ChannelRowPhone(
-                        channel = channel,
-                        index = offset + index,
-                        expected = isExpectedSportsChannel(channel, teamChannels),
-                        onTune = { onTuneChannel(channel) },
-                    )
-                }
-            }
-        }
-
-        state.venue?.let { venue ->
-            item(key = "venue") {
-                SectionCardPhone {
-                    Text(
-                        text = stringResource(R.string.livetv_phone_game_venue),
-                        style = LiveTvPhoneText.Subheadline,
-                        color = LiveTvPhoneColors.SecondaryText,
-                    )
-                    Text(
-                        text = listOfNotNull(
-                            venue.name.trim().takeIf { it.isNotEmpty() },
-                            venue.city?.trim()?.takeIf { it.isNotEmpty() },
-                        ).joinToString(", "),
-                        style = LiveTvPhoneText.RowLabel,
-                        color = LiveTvPhoneColors.OnSurface,
-                    )
-                }
-            }
-        }
-
-        if (state.odds != OddsSectionState.Disabled) {
-            item(key = "odds") {
-                OddsBlockPhone(game = game, odds = state.odds)
-            }
-        }
+        GameDetailItem.Injuries ->
+            GameInjuriesBlock(
+                game = game,
+                injuries = state.injuries,
+                modifier = modifier.testTag(GAME_DETAIL_PHONE_INJURIES_TAG),
+            )
     }
 }
-
-@Composable
-private fun GameHeader(
-    state: GameDetailUiState,
-    game: ScheduleGameDto,
-    metadata: String,
-    reminded: Boolean,
-    labels: SportsLabels,
-    onToggleFollow: (ScheduleTeamDto) -> Unit,
-    onRemindToggle: () -> Unit,
-    onReveal: () -> Unit,
-) {
-    val masked = !state.showScores
-    val showScore = SportsSpoiler.shouldShowScore(game.state, hideScores = masked)
-    val canReveal =
-        state.hideScores && !state.revealing && SportsSpoiler.shouldShowScore(game.state, hideScores = false)
-    val showRemind = SportsContract.normalizeGameState(game.state) == SportsContract.STATE_PRE
-    val away = game.away
-    val home = game.home
-    val oddsLine = (state.odds as? OddsSectionState.Available)?.line
-    val leagueLabel = game.leagueName.ifBlank { game.league.uppercase(Locale.ROOT) }
-    val cardShape = RoundedCornerShape(18.dp)
-
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(cardShape)
-            .background(LiveTvPhoneColors.GroupedCell)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), cardShape)
-            .padding(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = leagueLabel,
-                style = LiveTvPhoneText.Subheadline.copy(fontWeight = FontWeight.SemiBold),
-                color = LiveTvPhoneColors.SecondaryText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            SportsStatusPill(
-                state = game.state,
-                detail = game.detail,
-                startUtc = game.startUtc,
-                hideScores = masked,
-                labels = labels,
-            )
-        }
-        if (metadata.isNotEmpty()) {
-            Text(
-                text = metadata,
-                style = LiveTvPhoneText.RowDescription,
-                color = LiveTvPhoneColors.SecondaryText,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        if (away != null && home != null) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SportsTeamLine(
-                    team = away,
-                    showScore = showScore,
-                    isWinnerEmphasis = SportsSpoiler.isWinnerEmphasis(away, game.state, hideScores = masked),
-                    hideScores = masked,
-                    logoSize = 36.dp,
-                    useFullName = true,
-                )
-                SportsTeamLine(
-                    team = home,
-                    showScore = showScore,
-                    isWinnerEmphasis = SportsSpoiler.isWinnerEmphasis(home, game.state, hideScores = masked),
-                    hideScores = masked,
-                    logoSize = 36.dp,
-                    useFullName = true,
-                )
-            }
-        } else {
-            Text(
-                text = game.title,
-                style = LiveTvPhoneText.TitleBold,
-                color = LiveTvPhoneColors.OnSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        if (oddsLine != null && SportsContract.normalizeGameState(game.state) == SportsContract.STATE_PRE) {
-            SportsOddsChip(line = oddsLine, overUnderFormat = stringResource(R.string.livetv_phone_game_odds_over_under))
-        }
-
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            if (away != null && followKeyFor(away) != null) {
-                val following = state.isFollowed(away)
-                LiveTvActionButton(
-                    text = stringResource(
-                        if (following) R.string.livetv_phone_game_action_unfollow else R.string.livetv_phone_game_action_follow,
-                        away.name,
-                    ),
-                    onClick = { onToggleFollow(away) },
-                    kind = if (following) LiveTvButtonKind.Glass else LiveTvButtonKind.Primary,
-                    fullWidth = false,
-                    compact = true,
-                    icon = if (following) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    modifier = Modifier.testTag("sports_phone_follow_away"),
-                )
-            }
-            if (home != null && followKeyFor(home) != null) {
-                val following = state.isFollowed(home)
-                LiveTvActionButton(
-                    text = stringResource(
-                        if (following) R.string.livetv_phone_game_action_unfollow else R.string.livetv_phone_game_action_follow,
-                        home.name,
-                    ),
-                    onClick = { onToggleFollow(home) },
-                    kind = if (following) LiveTvButtonKind.Glass else LiveTvButtonKind.Primary,
-                    fullWidth = false,
-                    compact = true,
-                    icon = if (following) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    modifier = Modifier.testTag("sports_phone_follow_home"),
-                )
-            }
-            if (showRemind) {
-                LiveTvControlPill(
-                    label = stringResource(
-                        if (reminded) R.string.livetv_phone_game_action_remove_reminder else R.string.livetv_phone_game_action_remind,
-                    ),
-                    icon = if (reminded) Icons.Outlined.NotificationsOff else Icons.Outlined.Notifications,
-                    active = reminded,
-                    onClick = onRemindToggle,
-                    modifier = Modifier.testTag("sports_phone_remind"),
-                )
-            }
-            if (canReveal) {
-                LiveTvControlPill(
-                    label = stringResource(R.string.livetv_phone_game_action_reveal),
-                    icon = Icons.Outlined.Visibility,
-                    onClick = onReveal,
-                    modifier = Modifier.testTag(GAME_DETAIL_PHONE_REVEAL_TAG),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChannelRowPhone(
-    channel: DetailChannelDto,
-    index: Int,
-    expected: Boolean,
-    onTune: () -> Unit,
-) {
-    val isGameChannel = sportsChannelSection(channel.source) == SportsChannelSection.GAME
-    val detailText =
-        listOfNotNull(
-            if (expected) stringResource(R.string.livetv_phone_sports_channel_expected) else null,
-            sportsChannelLabel(channel),
-            channel.title.takeIf { it.isNotBlank() },
-        ).joinToString(" - ")
-    val airText =
-        when {
-            channel.onNow -> stringResource(R.string.livetv_phone_game_on_now)
-            else -> sportsPhoneStart(channel.airStartUtc)?.let { stringResource(R.string.livetv_phone_game_starts_at, it) }
-        }
-    val kindText =
-        stringResource(if (isGameChannel) R.string.livetv_phone_game_channel_game else R.string.livetv_phone_game_channel_linear)
-    Surface(
-        onClick = onTune,
-        shape = RoundedCornerShape(14.dp),
-        color = LiveTvPhoneColors.GroupedCell,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(gameDetailPhoneChannelTag(index)),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Text(
-                text = channel.num.ifBlank { "--" },
-                style = LiveTvPhoneText.Headline.copy(fontFeatureSettings = "tnum"),
-                color = LiveTvPhoneColors.OnSurface,
-                maxLines = 1,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
-                Text(
-                    text = channel.name,
-                    style = LiveTvPhoneText.RowLabel,
-                    color = LiveTvPhoneColors.OnSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (detailText.isNotEmpty()) {
-                    Text(
-                        text = detailText,
-                        style = LiveTvPhoneText.RowDescription,
-                        color = LiveTvPhoneColors.SecondaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                if (airText != null) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = airText,
-                            style = LiveTvPhoneText.Caption.copy(fontWeight = FontWeight.Medium),
-                            color = LiveTvPhoneColors.OnSurface,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                Text(
-                    text = kindText,
-                    style = LiveTvPhoneText.Caption,
-                    color = LiveTvPhoneColors.SecondaryText,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun OddsBlockPhone(
-    game: ScheduleGameDto,
-    odds: OddsSectionState,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.livetv_phone_game_odds_title),
-            style = LiveTvPhoneText.TitleBold,
-            color = LiveTvPhoneColors.OnSurface,
-        )
-        when (odds) {
-            OddsSectionState.Loading ->
-                Text(
-                    text = stringResource(R.string.livetv_phone_game_odds_loading),
-                    style = LiveTvPhoneText.Body,
-                    color = LiveTvPhoneColors.SecondaryText,
-                )
-
-            OddsSectionState.NotAvailable ->
-                Text(
-                    text = stringResource(R.string.livetv_phone_game_odds_unavailable),
-                    style = LiveTvPhoneText.Body,
-                    color = LiveTvPhoneColors.SecondaryText,
-                )
-
-            OddsSectionState.Disabled -> Unit
-
-            is OddsSectionState.Available -> OddsCardPhone(game = game, line = odds.line)
-        }
-    }
-}
-
-@Composable
-private fun OddsCardPhone(
-    game: ScheduleGameDto,
-    line: OddsLineDto,
-) {
-    val spread = sportsOddsSpread(line)
-    val overUnder = sportsOverUnder(line)
-    val moneylines = moneylinesText(game, line)
-    SectionCardPhone {
-        Text(
-            text = line.provider.ifBlank { stringResource(R.string.livetv_phone_game_odds_title) },
-            style = LiveTvPhoneText.Subheadline,
-            color = LiveTvPhoneColors.SecondaryText,
-        )
-        if (spread != null) {
-            Text(
-                text = stringResource(R.string.livetv_phone_game_odds_spread, spread),
-                style = LiveTvPhoneText.RowLabel.copy(fontFeatureSettings = "tnum"),
-                color = LiveTvPhoneColors.OnSurface,
-            )
-        }
-        if (overUnder != null) {
-            Text(
-                text = stringResource(R.string.livetv_phone_game_odds_over_under, overUnder),
-                style = LiveTvPhoneText.RowLabel.copy(fontFeatureSettings = "tnum"),
-                color = LiveTvPhoneColors.OnSurface,
-            )
-        }
-        if (moneylines != null) {
-            Text(
-                text = stringResource(R.string.livetv_phone_game_odds_moneylines, moneylines),
-                style = LiveTvPhoneText.RowLabel.copy(fontFeatureSettings = "tnum"),
-                color = LiveTvPhoneColors.OnSurface,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SectionCardPhone(content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(LiveTvPhoneColors.GroupedCell)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
-            .padding(16.dp),
-    ) {
-        content()
-    }
-}
-
-private fun networkLabel(
-    game: ScheduleGameDto,
-    broadcasts: List<BroadcastDto>,
-): String? =
-    game.network?.trim()?.takeIf { it.isNotEmpty() }
-        ?: broadcasts
-            .flatMap { it.names }
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .takeIf { it.isNotEmpty() }
-            ?.joinToString(", ")
-
-private fun venueLabel(venue: VenueDto?): String? =
-    venue
-        ?.let { v ->
-            listOfNotNull(
-                v.name.trim().takeIf { it.isNotEmpty() },
-                v.city?.trim()?.takeIf { it.isNotEmpty() },
-            ).joinToString(", ")
-        }?.takeIf { it.isNotEmpty() }
-
-private fun moneylinesText(
-    game: ScheduleGameDto,
-    line: OddsLineDto,
-): String? {
-    val away = line.awayMoneyline?.let(::signedMoneyline)
-    val home = line.homeMoneyline?.let(::signedMoneyline)
-    if (away == null && home == null) return null
-    return listOfNotNull(
-        away?.let { "${teamPrefix(game.away)} $it".trim() },
-        home?.let { "${teamPrefix(game.home)} $it".trim() },
-    ).joinToString(" - ")
-}
-
-private fun teamPrefix(team: ScheduleTeamDto?): String =
-    team?.abbr?.trim()?.takeIf { it.isNotEmpty() } ?: team?.name?.trim().orEmpty()
-
-private fun signedMoneyline(value: Int): String = if (value > 0) "+$value" else value.toString()
