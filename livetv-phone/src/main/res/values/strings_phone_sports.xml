@@ -47,6 +47,17 @@
         <item quantity="one">%d channel</item>
         <item quantity="other">All %d channels</item>
     </plurals>
+    <string name="livetv_phone_sports_no_channel">No channel</string>
+    <string name="livetv_phone_sports_follow">Follow</string>
+    <string name="livetv_phone_sports_following">Following</string>
+    <string name="livetv_phone_sports_not_following">Not following</string>
+    <string name="livetv_phone_sports_teams_empty">No teams to show.</string>
+    <string name="livetv_phone_sports_teams_unsupported">This server doesn\'t have team pages.</string>
+    <string name="livetv_phone_sports_teams_load_error">Couldn\'t load the teams. Check the connection and try again.</string>
+    <string name="livetv_phone_sports_teams_refresh_failed">Couldn\'t refresh the teams.</string>
+    <string name="livetv_phone_sports_team_load_error">Couldn\'t load this team. Check the connection and try again.</string>
+    <string name="livetv_phone_sports_team_no_channel">No team channel on this server</string>
+    <string name="livetv_phone_sports_channel_unplayable">This channel can\'t be played.</string>
     <string name="livetv_phone_sports_reminder_remove_failed">Reminder could not be removed</string>
     <string name="livetv_phone_sports_day_count">%1$s (%2$d)</string>
     <string name="livetv_phone_sports_calendar_empty">No games on this day</string>
