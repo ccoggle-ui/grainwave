@@ -148,7 +148,7 @@ internal fun sportsChannelNotes(
     val notes =
         listOfNotNull(
             words.expected.takeIf { expected },
-            if (channel.onNow) words.onNow else start,
+            if (channel.onNow) words.onNow.takeUnless { expected } else start,
             sportsChannelLabel(channel),
         )
     return if (grouped && notes.isNotEmpty()) notes else listOf(words.kind(channel)) + notes

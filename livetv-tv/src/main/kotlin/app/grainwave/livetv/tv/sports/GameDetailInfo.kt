@@ -188,7 +188,7 @@ private fun InjuryTile(
                     text = notes.joinToString(" \u00B7 "),
                     style = GameDayType.Detail,
                     color = ink.muted,
-                    maxLines = 3,
+                    maxLines = 8,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

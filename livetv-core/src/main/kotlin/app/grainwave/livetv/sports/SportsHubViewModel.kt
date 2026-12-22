@@ -412,3 +412,13 @@ internal val SPORTS_GAME_ORDER: Comparator<ScheduleGameDto> =
         .thenBy { it.league }
         .thenBy { it.title }
         .thenBy { it.id }
+
+/** Display order of one calendar day: live games, then those still to come, then the finished ones, each by start. */
+val SPORTS_DAY_ORDER: Comparator<ScheduleGameDto> =
+    compareBy<ScheduleGameDto> { game ->
+        when (SportsContract.normalizeGameState(game.state)) {
+            SportsContract.STATE_IN -> 0
+            SportsContract.STATE_POST, SportsContract.STATE_POSTPONED, SportsContract.STATE_CANCELED -> 2
+            else -> 1
+        }
+    }.thenBy { scheduleStartMs(it) }

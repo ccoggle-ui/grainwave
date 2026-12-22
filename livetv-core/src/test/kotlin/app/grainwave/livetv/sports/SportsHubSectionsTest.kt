@@ -171,6 +171,19 @@ class SportsHubSectionsTest {
         assertEquals("2026-12-01", localDayOf(lateEvening, "UTC"))
     }
 
+    @Test
+    fun `a calendar day lists live games, then coming ones, then finished ones`() {
+        val games =
+            listOf(
+                game("final", start = "2026-11-29T10:00:00Z", state = SportsContract.STATE_POST),
+                game("called-off", start = "2026-11-29T09:00:00Z", state = SportsContract.STATE_CANCELED),
+                game("later", start = LATER),
+                game("untracked", start = "2026-11-29T19:00:00Z", state = ""),
+                game("live", state = SportsContract.STATE_IN),
+            )
+        assertEquals(listOf("live", "untracked", "later", "called-off", "final"), games.sortedWith(SPORTS_DAY_ORDER).map { it.id })
+    }
+
     private fun assertFeatured(
         id: String,
         reason: FeaturedReason,
