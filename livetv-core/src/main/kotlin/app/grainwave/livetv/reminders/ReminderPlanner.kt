@@ -32,6 +32,7 @@ data class ReminderPlan(
  * Rules, all of them testable without Android or a wall clock:
  * - the stable identity is ([ReminderKind], `refId`), so scheduling is idempotent per identity —
  *   a second pass over an unchanged list produces no [ReminderScheduleAction.Schedule];
+ * - a moved start or a changed channel schedules again, because the queued work carries both;
  * - the delay is `start - 2 min - now`, floored at 0, so a reminder already inside its lead window
  *   fires immediately;
  * - a reminder whose start is at or before now is dropped: it is neither mirrored nor scheduled;
@@ -69,7 +70,11 @@ class ReminderPlanner(
             if (reminder.fireKey in firedKeys) continue
             active[reminder.key] = reminder
             val previous = previouslyActive[reminder.key]
-            if (previous == null || previous.startUtc != reminder.startUtc) {
+            if (
+                previous == null ||
+                previous.startUtc != reminder.startUtc ||
+                previous.channelId != reminder.channelId
+            ) {
                 val delayMs = ((reminder.startMs() ?: nowMs) - leadTimeMs - nowMs).coerceAtLeast(0L)
                 scheduled += ReminderScheduleAction.Schedule(reminder = reminder, delayMs = delayMs)
             }

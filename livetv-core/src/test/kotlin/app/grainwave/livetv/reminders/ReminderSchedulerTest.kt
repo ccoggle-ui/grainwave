@@ -2,7 +2,9 @@
 package app.grainwave.livetv.reminders
 
 import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -131,6 +133,51 @@ class ReminderSchedulerTest {
 
         assertEquals(2, scheduler.scheduleCalls.size)
         assertEquals(18 * MINUTE, scheduler.scheduled.getValue("programme/p1"))
+    }
+
+    @Test
+    fun `a changed channel reschedules with the same delay`() {
+        val before = programme(startInMs = 10 * MINUTE, channelId = "101")
+        val after = before.copy(channelId = "202")
+
+        val plan = ReminderPlanner(clockMs = { nowMs }).plan(mapOf(before.key to before), listOf(after))
+
+        assertEquals(listOf(ReminderScheduleAction.Schedule(after, 8 * MINUTE)), plan.actions)
+        assertEquals(after, plan.active.getValue(before.key))
+    }
+
+    @Test
+    fun `move rewrites only the channel`() = runTest {
+        val reminder = game(startInMs = 10 * MINUTE, channelId = "101")
+        val source = FakeSource(listOf(reminder))
+        val service = reminderService(source)
+        service.sync()
+
+        assertTrue(service.moveReminder(reminder, "202"))
+
+        assertEquals(listOf(reminder.copy(channelId = "202")), source.created)
+        assertEquals(listOf(reminder.copy(channelId = "202")), service.reminders.value)
+    }
+
+    @Test
+    fun `move does not bring back a reminder whose removal is in flight`() = runTest {
+        val reminder = game(startInMs = 10 * MINUTE)
+        val source = FakeSource(listOf(reminder))
+        val service = reminderService(source)
+        service.sync()
+        val gate = CompletableDeferred<Unit>()
+        source.beforeRemove = { gate.await() }
+
+        val removal = async { service.removeReminder(ReminderKind.GAME, "g1") }
+        runCurrent()
+        val move = async { service.moveReminder(reminder, "202") }
+        runCurrent()
+        gate.complete(Unit)
+
+        assertTrue(removal.await())
+        assertFalse(move.await())
+        assertTrue(source.created.isEmpty())
+        assertTrue(service.reminders.value.isEmpty())
     }
 
     @Test
@@ -397,6 +444,7 @@ class ReminderSchedulerTest {
         var reminders: List<Reminder> = emptyList(),
     ) : ReminderSource {
         var fail: Boolean = false
+        var beforeRemove: suspend () -> Unit = {}
         val created = mutableListOf<Reminder>()
         val removed = mutableListOf<Pair<ReminderKind, String>>()
 
@@ -422,6 +470,7 @@ class ReminderSchedulerTest {
             refId: String,
             ifMatch: String?,
         ): ReminderSourceResult {
+            beforeRemove()
             if (fail) return ReminderSourceResult.Failure(ReminderSourceResult.Failure.NETWORK_ERROR)
             removed += kind to refId
             reminders = reminders.filterNot { it.key == reminderKey(kind, refId) }

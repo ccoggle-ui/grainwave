@@ -3,7 +3,9 @@
 package app.grainwave.livetv.sports
 
 import app.grainwave.livetv.api.DetailChannelDto
+import app.grainwave.livetv.api.GatewayFeatureNames
 import app.grainwave.livetv.api.SportsContract
+import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.player.LiveFailure
 import app.grainwave.livetv.player.LiveFailureKind
 
@@ -13,12 +15,16 @@ import app.grainwave.livetv.player.LiveFailureKind
  * [channelId] is the gateway's detail channel id (`"boxd:42"`); [streamId] is the Dispatcharr
  * channel id the stream endpoint signs, decoded from it. A detail channel whose id carries no
  * numeric channel is dropped from every tune order, because playback could not ask for it.
+ * [source], [confirmed] and [label] are the gateway's own description of the match.
  */
 data class SportsTuneTarget(
     val channelId: String,
     val streamId: Int,
     val name: String,
     val teamarr: Boolean,
+    val source: String = SportsContract.UNKNOWN,
+    val confirmed: Boolean = false,
+    val label: String? = null,
 )
 
 /**
@@ -64,31 +70,50 @@ data class SportsTuneFailure(
 /**
  * Chooses which channel a game is tuned on and which channel is offered when that one fails.
  *
- * A game is carried by the Teamarr event channels the game index provisioned for it and by the
- * linear channels whose EPG matched it. The Teamarr channel is the one that was created for the
- * event, so it is always the first channel tried, even when a linear channel has a lower number;
- * the rest keep the gateway's own order (favorites, then channel number), which is what `idx`
- * records.
+ * A gateway that advertises [GatewayFeatureNames.SPORTS_TEAM_CHANNELS] ranks the channels itself, so
+ * its `idx` is the tune order as sent.
+ *
+ * On an older gateway a game is carried by the Teamarr event channels the game index provisioned for
+ * it and by the linear channels whose EPG matched it. The Teamarr channel is the one that was created
+ * for the event, so it is always the first channel tried, even when a linear channel has a lower
+ * number; the rest keep the gateway's own order (favorites, then channel number), which is what
+ * `idx` records.
  *
  * Stateless: the caller keeps the order it got from [tuneOrder] and passes it back to
  * [nextChannel] when a tune fails, so nothing here holds a screen's state.
  */
-class SportsPlaybackHelper {
-    /** The playable channels of [channels], in tune order: Teamarr first, then `idx`. */
-    fun tuneOrder(channels: List<DetailChannelDto>): List<SportsTuneTarget> =
-        channels
+class SportsPlaybackHelper(
+    private val availabilityHolder: LiveTvAvailabilityHolder? = null,
+) {
+    /**
+     * The playable channels of [channels], in tune order: the gateway's `idx` when it ranks channels
+     * itself, otherwise Teamarr first, then `idx`.
+     */
+    fun tuneOrder(channels: List<DetailChannelDto>): List<SportsTuneTarget> {
+        val gatewayRanked = availabilityHolder?.hasFeature(GatewayFeatureNames.SPORTS_TEAM_CHANNELS) == true
+        return channels
             .mapNotNull { channel -> target(channel)?.let { channel.idx to it } }
-            .sortedWith(compareBy<Pair<Int, SportsTuneTarget>>({ if (it.second.teamarr) 0 else 1 }, { it.first }))
+            .sortedWith(
+                compareBy<Pair<Int, SportsTuneTarget>>(
+                    { if (gatewayRanked || it.second.teamarr) 0 else 1 },
+                    { it.first },
+                ),
+            )
             .map { it.second }
+    }
 
     /** One detail channel as a tune target, or null when its id carries no numeric channel id. */
     fun target(channel: DetailChannelDto): SportsTuneTarget? {
         val streamId = streamChannelId(channel.id) ?: return null
+        val source = SportsContract.normalizeChannelSource(channel.source)
         return SportsTuneTarget(
             channelId = channel.id,
             streamId = streamId,
             name = channel.name.ifBlank { channel.title },
-            teamarr = SportsContract.normalizeChannelSource(channel.source) == SportsContract.CHANNEL_SOURCE_TEAMARR,
+            teamarr = source == SportsContract.CHANNEL_SOURCE_TEAMARR,
+            source = source,
+            confirmed = channel.confirmed,
+            label = channel.label,
         )
     }
 

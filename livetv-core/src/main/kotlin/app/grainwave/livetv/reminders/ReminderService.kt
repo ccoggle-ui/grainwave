@@ -163,18 +163,18 @@ class ReminderService(
      * call; nothing is written to the mirror in that case, because the gateway is the source of
      * truth.
      */
-    suspend fun addReminder(reminder: Reminder): Boolean = stateLock.withLock {
-        val startMs = reminder.startMs()
-        if (startMs == null || startMs <= clockMs()) return@withLock false
-        when (val result = source.create(reminder)) {
-            is ReminderSourceResult.Success -> {
-                lastEtag = result.etag
-                applyPlan(planReminders(active, result.reminders))
-                true
-            }
+    suspend fun addReminder(reminder: Reminder): Boolean = stateLock.withLock { createLocked(reminder) }
 
-            else -> false
-        }
+    /**
+     * Moves [reminder] to [channelId], keeping its kind, start and title.
+     *
+     * The gateway write is an upsert, so [reminder] is looked up again under the lock a removal holds:
+     * one that was removed or changed in the meantime is left alone. Returns false then, and when the
+     * reminder already started or the gateway rejected the call.
+     */
+    suspend fun moveReminder(reminder: Reminder, channelId: String): Boolean = stateLock.withLock {
+        if (reminder !in _reminders.value) return@withLock false
+        createLocked(reminder.copy(channelId = channelId))
     }
 
     /**
@@ -265,6 +265,20 @@ class ReminderService(
     /** Records that the UI asked for `POST_NOTIFICATIONS`, so later reminders do not ask again. */
     fun markPermissionRequested() {
         notificationPermissionRequested = true
+    }
+
+    private suspend fun createLocked(reminder: Reminder): Boolean {
+        val startMs = reminder.startMs()
+        if (startMs == null || startMs <= clockMs()) return false
+        return when (val result = source.create(reminder)) {
+            is ReminderSourceResult.Success -> {
+                lastEtag = result.etag
+                applyPlan(planReminders(active, result.reminders))
+                true
+            }
+
+            else -> false
+        }
     }
 
     private suspend fun restoreMirror() {

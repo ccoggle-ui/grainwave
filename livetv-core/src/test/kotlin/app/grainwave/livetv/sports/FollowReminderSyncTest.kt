@@ -17,10 +17,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Which games of followed teams get a reminder.
+ * Which games of followed teams get a reminder, and which reminders move to a confirmed channel.
  *
  * Everything is plain state: the schedule, the follows and the reminders are [MutableStateFlow]s, the
- * clock is a variable, and the channel lookup and the write are recording lambdas. [syncOnce] is
+ * clock is a variable, and the channel lookup and the writes are recording lambdas. [syncOnce] is
  * called directly, so nothing waits for a dispatcher; the one test that goes through [start] suspends
  * on a [Channel] the fake write sends to, so it resumes exactly when the reminder exists.
  */
@@ -31,12 +31,15 @@ class FollowReminderSyncTest {
     private val follows = MutableStateFlow<List<FollowedTeam>>(emptyList())
     private val reminders = MutableStateFlow<List<Reminder>>(emptyList())
     private val written = mutableListOf<Reminder>()
-    private val channels = mutableMapOf<String, String?>()
+    private val moved = mutableListOf<Reminder>()
+    private val channels = mutableMapOf<String, List<SportsTuneTarget>>()
+    private val reads = mutableListOf<String>()
+    private var onRead: () -> Unit = {}
     private var accept: Boolean = true
 
     @Test
     fun `a followed team's upcoming game gets a game reminder on its first channel`() = runTest {
-        channels["g1"] = "42"
+        channels["g1"] = listOf(target(42))
         publish(game("g1", home = knicks))
         follows.value = listOf(FollowedTeam(league = "nba", teamKey = "18"))
 
@@ -59,7 +62,7 @@ class FollowReminderSyncTest {
 
     @Test
     fun `the gateway's followed flag is enough when the follow list is empty`() = runTest {
-        channels["g1"] = "42"
+        channels["g1"] = listOf(target(42))
         publish(game("g1", followed = true))
 
         assertEquals(listOf("g1"), sync(this).syncOnce().map { it.refId })
@@ -67,8 +70,8 @@ class FollowReminderSyncTest {
 
     @Test
     fun `games of unfollowed teams create nothing`() = runTest {
-        channels["g1"] = "42"
-        channels["g2"] = "43"
+        channels["g1"] = listOf(target(42))
+        channels["g2"] = listOf(target(43))
         publish(game("g1", home = knicks), game("g2", home = celtics, followed = false))
         follows.value = listOf(FollowedTeam(league = "nba", teamKey = "99"))
 
@@ -78,7 +81,7 @@ class FollowReminderSyncTest {
 
     @Test
     fun `the same game is reminded once even when the reminder list lags behind`() = runTest {
-        channels["g1"] = "42"
+        channels["g1"] = listOf(target(42))
         publish(game("g1", followed = true), game("g1", followed = true))
         val sync = sync(this)
 
@@ -90,9 +93,9 @@ class FollowReminderSyncTest {
 
     @Test
     fun `a game that already has a reminder is not reminded again`() = runTest {
-        channels["g1"] = "42"
-        channels["g2"] = "43"
-        channels["g3"] = "44"
+        channels["g1"] = listOf(target(42))
+        channels["g2"] = listOf(target(43))
+        channels["g3"] = listOf(target(44))
         publish(game("g1", followed = true), game("g2", followed = true), game("g3", followed = true))
         reminders.value = listOf(
             Reminder(ReminderKind.GAME, "g1", "42", startIn(60), "g1 matchup"),
@@ -105,7 +108,7 @@ class FollowReminderSyncTest {
 
     @Test
     fun `a game that has started is not reminded`() = runTest {
-        channels["g1"] = "42"
+        channels["g1"] = listOf(target(42))
         publish(game("g1", followed = true, startUtc = startIn(-5)))
 
         assertTrue(sync(this).syncOnce().isEmpty())
@@ -118,7 +121,7 @@ class FollowReminderSyncTest {
 
         assertTrue(sync.syncOnce().isEmpty())
 
-        channels["g1"] = "42"
+        channels["g1"] = listOf(target(42))
         nowMs += FOLLOW_REMINDER_RETRY_MS - 1
         assertTrue("still inside the retry delay", sync.syncOnce().isEmpty())
 
@@ -128,7 +131,7 @@ class FollowReminderSyncTest {
 
     @Test
     fun `a refused write is retried after the retry delay`() = runTest {
-        channels["g1"] = "42"
+        channels["g1"] = listOf(target(42))
         publish(game("g1", followed = true))
         val sync = sync(this)
         accept = false
@@ -142,7 +145,7 @@ class FollowReminderSyncTest {
 
     @Test
     fun `a game that appears in the schedule after start is reminded`() = runTest {
-        channels["g1"] = "42"
+        channels["g1"] = listOf(target(42))
         follows.value = listOf(FollowedTeam(league = "nba", teamKey = "18"))
         val arrived = Channel<Reminder>(Channel.UNLIMITED)
         val sync = sync(this, onWritten = { arrived.trySend(it) })
@@ -151,6 +154,124 @@ class FollowReminderSyncTest {
         publish(game("g1", home = knicks))
 
         assertEquals("g1", arrived.receive().refId)
+    }
+
+    @Test
+    fun `a followed game's reminder moves to the first confirmed channel`() = runTest {
+        channels["g1"] = listOf(target(42), target(50, confirmed = true), target(51, confirmed = true))
+        publish(game("g1", confirmedChannelCount = 2))
+        val reminder = reminder(ReminderKind.GAME, "g1", "42")
+        reminders.value = listOf(reminder)
+
+        sync(this).syncOnce()
+
+        assertEquals(listOf(reminder.copy(channelId = "50")), moved)
+    }
+
+    @Test
+    fun `a hand-set game reminder moves to the first confirmed channel`() = runTest {
+        channels["g1"] = listOf(target(42), target(50, confirmed = true))
+        publish(game("g1", confirmedChannelCount = 1))
+        val reminder = reminder(ReminderKind.PROGRAMME, "g1", "42")
+        reminders.value = listOf(reminder)
+
+        sync(this).syncOnce()
+
+        assertEquals(listOf(reminder.copy(channelId = "50")), moved)
+    }
+
+    @Test
+    fun `both reminders of one game on the same channel move with one read`() = runTest {
+        channels["g1"] = listOf(target(42), target(50, confirmed = true))
+        publish(game("g1", confirmedChannelCount = 1))
+        reminders.value = listOf(
+            reminder(ReminderKind.GAME, "g1", "42"),
+            reminder(ReminderKind.PROGRAMME, "g1", "42"),
+        )
+        val sync = sync(this)
+
+        sync.syncOnce()
+        sync.syncOnce()
+
+        assertEquals(listOf(ReminderKind.GAME, ReminderKind.PROGRAMME), moved.map { it.kind })
+        assertEquals(listOf("g1"), reads)
+    }
+
+    @Test
+    fun `a reminder on a confirmed channel stays and is checked once`() = runTest {
+        channels["g1"] = listOf(target(50, confirmed = true), target(51, confirmed = true))
+        publish(game("g1", confirmedChannelCount = 2))
+        reminders.value = listOf(reminder(ReminderKind.PROGRAMME, "g1", "51"))
+        val sync = sync(this)
+
+        sync.syncOnce()
+        sync.syncOnce()
+
+        assertTrue(moved.isEmpty())
+        assertEquals(listOf("g1"), reads)
+    }
+
+    @Test
+    fun `a reminder moves once a confirmed channel appears`() = runTest {
+        channels["g1"] = listOf(target(42))
+        publish(game("g1"))
+        reminders.value = listOf(reminder(ReminderKind.GAME, "g1", "42"))
+        val sync = sync(this)
+
+        sync.syncOnce()
+        assertTrue("no confirmed channel, nothing to read", reads.isEmpty())
+
+        channels["g1"] = listOf(target(50, confirmed = true), target(42))
+        publish(game("g1", confirmedChannelCount = 1))
+        sync.syncOnce()
+
+        assertEquals(listOf("50"), moved.map { it.channelId })
+    }
+
+    @Test
+    fun `a reminder deleted while the channels are read is not written`() = runTest {
+        channels["g1"] = listOf(target(42), target(50, confirmed = true))
+        publish(game("g1", confirmedChannelCount = 1))
+        reminders.value = listOf(reminder(ReminderKind.PROGRAMME, "g1", "42"))
+        onRead = { reminders.value = emptyList() }
+
+        sync(this).syncOnce()
+
+        assertEquals(listOf("g1"), reads)
+        assertTrue(moved.isEmpty())
+    }
+
+    @Test
+    fun `a failed channel read is retried after the retry delay`() = runTest {
+        publish(game("g1", confirmedChannelCount = 1))
+        reminders.value = listOf(reminder(ReminderKind.GAME, "g1", "42"))
+        val sync = sync(this)
+        sync.syncOnce()
+
+        channels["g1"] = listOf(target(42), target(50, confirmed = true))
+        nowMs += FOLLOW_REMINDER_RETRY_MS - 1
+        sync.syncOnce()
+        assertTrue("still inside the retry delay", moved.isEmpty())
+
+        nowMs += 1
+        sync.syncOnce()
+        assertEquals(listOf("50"), moved.map { it.channelId })
+    }
+
+    @Test
+    fun `a refused move is retried after the retry delay`() = runTest {
+        channels["g1"] = listOf(target(42), target(50, confirmed = true))
+        publish(game("g1", confirmedChannelCount = 1))
+        reminders.value = listOf(reminder(ReminderKind.GAME, "g1", "42"))
+        val sync = sync(this)
+        accept = false
+        sync.syncOnce()
+        assertTrue(moved.isEmpty())
+
+        accept = true
+        nowMs += FOLLOW_REMINDER_RETRY_MS
+        sync.syncOnce()
+        assertEquals(listOf("50"), moved.map { it.channelId })
     }
 
     // --- helpers -----------------------------------------------------------------------------
@@ -163,11 +284,23 @@ class FollowReminderSyncTest {
             schedule = schedule,
             followedTeams = follows,
             reminders = reminders,
-            channelFor = { gameId -> channels[gameId] },
+            channelsFor = { gameId ->
+                reads += gameId
+                onRead()
+                channels[gameId]
+            },
             addReminder = { reminder ->
                 if (accept) {
                     written += reminder
                     onWritten(reminder)
+                }
+                accept
+            },
+            moveReminder = { reminder, channelId ->
+                if (accept) {
+                    val replacement = reminder.copy(channelId = channelId)
+                    moved += replacement
+                    reminders.value = reminders.value.map { if (it == reminder) replacement else it }
                 }
                 accept
             },
@@ -182,6 +315,24 @@ class FollowReminderSyncTest {
         )
     }
 
+    private fun target(
+        streamId: Int,
+        confirmed: Boolean = false,
+    ): SportsTuneTarget =
+        SportsTuneTarget(
+            channelId = "boxd:$streamId",
+            streamId = streamId,
+            name = "Channel $streamId",
+            teamarr = false,
+            confirmed = confirmed,
+        )
+
+    private fun reminder(
+        kind: ReminderKind,
+        gameId: String,
+        channelId: String,
+    ): Reminder = Reminder(kind, gameId, channelId, startIn(60), "$gameId matchup")
+
     private fun startIn(minutes: Long): String =
         java.time.Instant.ofEpochMilli(nowMs + minutes * 60_000L).toString()
 
@@ -190,6 +341,7 @@ class FollowReminderSyncTest {
         home: ScheduleTeamDto? = null,
         followed: Boolean = false,
         startUtc: String = startIn(60),
+        confirmedChannelCount: Int = 0,
     ): ScheduleGameDto =
         ScheduleGameDto(
             id = id,
@@ -200,6 +352,7 @@ class FollowReminderSyncTest {
             startUtc = startUtc,
             state = SportsContract.STATE_PRE,
             followed = followed,
+            confirmedChannelCount = confirmedChannelCount,
         )
 
     private val knicks = ScheduleTeamDto(espnId = "18", name = "New York Knicks", abbr = "NY")

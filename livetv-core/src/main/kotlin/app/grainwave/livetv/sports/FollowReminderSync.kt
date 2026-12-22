@@ -14,7 +14,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** How long a game that could not get a reminder (no channel yet, gateway refused) waits before the next try. */
+/**
+ * How long a game that could not get a reminder (no channel yet, gateway refused), or a reminder that
+ * could not be moved, waits before the next try.
+ */
 const val FOLLOW_REMINDER_RETRY_MS: Long = 10L * 60L * 1000L
 
 /**
@@ -27,6 +30,11 @@ const val FOLLOW_REMINDER_RETRY_MS: Long = 10L * 60L * 1000L
  * hand) or that this process already created is never added again, and a game of an unfollowed team
  * is ignored.
  *
+ * That first channel may only be a guess, so once a game reports a confirmed channel every upcoming
+ * reminder for it - followed or set by hand - that sits on an unconfirmed one is moved to the
+ * first-ranked confirmed channel. Each game and channel pair is settled once per process, so a viewer
+ * who picks the old channel again keeps it.
+ *
  * A removed auto-created reminder is not recreated while this process lives; the created set is not
  * persisted, so it can return after a restart if the team is still followed.
  *
@@ -34,9 +42,10 @@ const val FOLLOW_REMINDER_RETRY_MS: Long = 10L * 60L * 1000L
  * the class runs on the JVM with no Ktor, Room or WorkManager; the Koin `sportsModule` wires it to the
  * real ones.
  *
- * @param channelFor the stream id (as a string) of the channel to remind on, or null when the game
- * has no playable channel yet.
+ * @param channelsFor the game's playable channels in tune order, or null when they could not be read.
  * @param addReminder creates the reminder; true when the gateway accepted it.
+ * @param moveReminder rewrites an existing reminder onto another stream id (as a string); true when
+ * the gateway accepted it.
  * @param scope runs the collector and the refresh loop once [start] is called.
  * @param refresh optional pull that keeps the schedule current while the app runs (see [start]).
  */
@@ -44,8 +53,9 @@ class FollowReminderSync(
     private val schedule: StateFlow<SportsScheduleState>,
     private val followedTeams: StateFlow<List<FollowedTeam>>,
     private val reminders: StateFlow<List<Reminder>>,
-    private val channelFor: suspend (gameId: String) -> String?,
+    private val channelsFor: suspend (gameId: String) -> List<SportsTuneTarget>?,
     private val addReminder: suspend (Reminder) -> Boolean,
+    private val moveReminder: suspend (reminder: Reminder, channelId: String) -> Boolean,
     private val scope: CoroutineScope,
     private val refresh: (suspend () -> Unit)? = null,
     private val clockMs: () -> Long = System::currentTimeMillis,
@@ -54,6 +64,8 @@ class FollowReminderSync(
     private val lock = Mutex()
     private val created = mutableSetOf<String>()
     private val retryAtMs = mutableMapOf<String, Long>()
+    private val settledChannels = mutableSetOf<GameChannel>()
+    private val moveRetryAtMs = mutableMapOf<GameChannel, Long>()
 
     @Volatile
     private var started: Boolean = false
@@ -79,7 +91,16 @@ class FollowReminderSync(
         }
     }
 
-    /** Reminds every upcoming game of a followed team that has no reminder yet; returns the ones added. */
+    /** One game on one stream id, the unit a reminder's channel is checked in. */
+    private data class GameChannel(
+        val gameId: String,
+        val streamId: Int?,
+    )
+
+    /**
+     * Reminds every upcoming game of a followed team that has no reminder yet, then moves reminders
+     * onto confirmed channels; returns the ones added.
+     */
     suspend fun syncOnce(): List<Reminder> = lock.withLock {
         val games = schedule.value.scheduleOrNull?.games ?: return@withLock emptyList()
         val followed = followedTeams.value
@@ -103,11 +124,59 @@ class FollowReminderSync(
                 retryAtMs[game.id] = now + FOLLOW_REMINDER_RETRY_MS
             }
         }
+        moveToConfirmedChannels(games.filter { it.confirmedChannelCount > 0 }, now)
         added
     }
 
+    private suspend fun moveToConfirmedChannels(
+        games: List<ScheduleGameDto>,
+        now: Long,
+    ) {
+        if (games.isEmpty()) return
+        // Grouped, because a game can hold a followed and a hand-set reminder on the same channel.
+        val pending = LinkedHashMap<GameChannel, MutableList<Reminder>>()
+        for (reminder in reminders.value) {
+            val startMs = reminder.startMs() ?: continue
+            if (startMs <= now) continue
+            val game = games.firstOrNull { it.id == reminder.refId || reminder.refId in it.aliases } ?: continue
+            val current = GameChannel(game.id, SportsPlaybackHelper.streamChannelId(reminder.channelId))
+            if (current in settledChannels) continue
+            if ((moveRetryAtMs[current] ?: Long.MIN_VALUE) > now) continue
+            pending.getOrPut(current) { mutableListOf() } += reminder
+        }
+        for ((current, onChannel) in pending) {
+            val confirmed = channelsFor(current.gameId).orEmpty().filter { it.confirmed }
+            when {
+                confirmed.isEmpty() -> moveRetryAtMs[current] = now + FOLLOW_REMINDER_RETRY_MS
+                confirmed.any { it.streamId == current.streamId } -> settledChannels += current
+                else -> moveAll(onChannel, from = current, toStreamId = confirmed.first().streamId, now = now)
+            }
+        }
+    }
+
+    private suspend fun moveAll(
+        onChannel: List<Reminder>,
+        from: GameChannel,
+        toStreamId: Int,
+        now: Long,
+    ) {
+        var moved = false
+        var refused = false
+        for (reminder in onChannel) {
+            // Removed or changed while the channels were read: writing it now would bring it back.
+            if (reminder !in reminders.value) continue
+            if (moveReminder(reminder, toStreamId.toString())) moved = true else refused = true
+        }
+        if (refused) {
+            moveRetryAtMs[from] = now + FOLLOW_REMINDER_RETRY_MS
+        } else if (moved) {
+            settledChannels += from
+            settledChannels += from.copy(streamId = toStreamId)
+        }
+    }
+
     private suspend fun remindOn(game: ScheduleGameDto): Reminder? {
-        val channelId = channelFor(game.id) ?: return null
+        val channelId = channelsFor(game.id)?.firstOrNull()?.streamId?.toString() ?: return null
         return Reminder(
             kind = ReminderKind.GAME,
             refId = game.id,

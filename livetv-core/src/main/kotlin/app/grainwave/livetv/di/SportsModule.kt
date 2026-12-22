@@ -48,7 +48,7 @@ val sportsModule: Module =
             )
         }
 
-        single { SportsPlaybackHelper() }
+        single { SportsPlaybackHelper(availabilityHolder = get()) }
 
         // Not started here: the Live TV host calls start() once Live TV is enabled for the account.
         single {
@@ -59,15 +59,14 @@ val sportsModule: Module =
                 schedule = source.scheduleState,
                 followedTeams = source.followedTeams,
                 reminders = reminders.reminders,
-                channelFor = { gameId ->
+                channelsFor = { gameId ->
                     when (val result = source.gameDetail(gameId)) {
-                        is GatewayResult.Success ->
-                            playback.tuneOrder(result.data.channels).firstOrNull()?.streamId?.toString()
-
+                        is GatewayResult.Success -> playback.tuneOrder(result.data.channels)
                         else -> null
                     }
                 },
                 addReminder = { reminder -> reminders.addReminder(reminder) },
+                moveReminder = { reminder, channelId -> reminders.moveReminder(reminder, channelId) },
                 scope = get(LIVETV_SPORTS_SCOPE),
                 refresh = {
                     source.refreshFollowsIfDue()

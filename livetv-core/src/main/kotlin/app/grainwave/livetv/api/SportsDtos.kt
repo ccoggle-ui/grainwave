@@ -45,6 +45,9 @@ object SportsContract {
 
     const val CHANNEL_SOURCE_TEAMARR: String = "teamarr"
     const val CHANNEL_SOURCE_LINEAR: String = "linear"
+    const val CHANNEL_SOURCE_EVENT: String = "event"
+    const val CHANNEL_SOURCE_BROADCAST: String = "broadcast"
+    const val CHANNEL_SOURCE_TEAM: String = "team"
 
     const val ENRICHMENT_STATE_OK: String = "ok"
     const val ENRICHMENT_STATE_UNAVAILABLE: String = "unavailable"
@@ -62,7 +65,13 @@ object SportsContract {
         STATE_UNKNOWN,
     )
     private val AVAILABILITIES = setOf(AVAILABILITY_AVAILABLE, AVAILABILITY_NONE, AVAILABILITY_PENDING)
-    private val CHANNEL_SOURCES = setOf(CHANNEL_SOURCE_TEAMARR, CHANNEL_SOURCE_LINEAR)
+    private val CHANNEL_SOURCES = setOf(
+        CHANNEL_SOURCE_TEAMARR,
+        CHANNEL_SOURCE_LINEAR,
+        CHANNEL_SOURCE_EVENT,
+        CHANNEL_SOURCE_BROADCAST,
+        CHANNEL_SOURCE_TEAM,
+    )
     private val ENRICHMENT_BLOCK_STATES = setOf(
         ENRICHMENT_STATE_OK,
         ENRICHMENT_STATE_UNAVAILABLE,
@@ -157,7 +166,7 @@ data class ScheduleSportDto(
     val leagues: List<ScheduleLeagueDto> = emptyList(),
 )
 
-/** Team entry inside [ScheduleGameDto]. */
+/** Team entry inside [ScheduleGameDto]; [color] and [altColor] are `#RRGGBB`. */
 @Serializable
 data class ScheduleTeamDto(
     val espnId: String? = null,
@@ -167,6 +176,9 @@ data class ScheduleTeamDto(
     val record: String? = null,
     val score: String? = null,
     val winner: Boolean? = null,
+    val color: String? = null,
+    val altColor: String? = null,
+    val logoLarge: String? = null,
 )
 
 /** Betting line snapshot attached to [ScheduleGameDto] or [OddsBlockDto]. */
@@ -207,6 +219,8 @@ data class ScheduleGameDto(
     val onNow: Boolean = false,
     @Serializable(with = AvailabilitySerializer::class)
     val availability: String = SportsContract.UNKNOWN,
+    /** How many of [channelCount] are known to carry the game; 0 from a gateway that does not say. */
+    val confirmedChannelCount: Int = 0,
 )
 
 /** Sports schedule hub response from `GET /livetv/api/v1/sports/schedule`. */
@@ -244,7 +258,12 @@ data class SportsLiveResponse(
     val games: List<LiveGameStateDto> = emptyList(),
 )
 
-/** Matched channel airing a game inside [GameDetailResponse]. */
+/**
+ * Matched channel airing a game inside [GameDetailResponse].
+ *
+ * [idx] is the final rank when the gateway advertises [GatewayFeatureNames.SPORTS_TEAM_CHANNELS].
+ * [confirmed], [label] and [teamId] keep their defaults on a gateway that does not send them.
+ */
 @Serializable
 data class DetailChannelDto(
     val idx: Int,
@@ -257,6 +276,9 @@ data class DetailChannelDto(
     val airStartUtc: String? = null,
     val airEndUtc: String? = null,
     val onNow: Boolean = false,
+    val confirmed: Boolean = false,
+    val label: String? = null,
+    val teamId: String? = null,
 )
 
 /** Broadcast market entry inside [GameDetailResponse]. */
