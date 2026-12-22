@@ -375,6 +375,7 @@ private fun BoardSlab(
         abbr = team.abbr,
         logo = team.logo,
         logoLarge = team.logoLarge,
+        logoDark = team.logoDark,
         paint = rememberSportsTeamPaint(team),
         detail = SportsSpoiler.visibleRecord(team, hideScores),
         logoSize = logoSize,
@@ -487,7 +488,7 @@ internal fun FollowedTeamBlock(
     val opponentScore = if (game != null) sportsShownScore(game, side?.opponent, hideScores) else null
     val matchup =
         when {
-            game == null -> stringResource(R.string.livetv_phone_sports_no_next_game)
+            game == null -> stringResource(R.string.livetv_phone_sports_no_game_today)
             side == null -> game.title
             ownScore != null && opponentScore != null -> "$ownScore \u00B7 ${sportsTeamCode(side.opponent)} $opponentScore"
             else ->
@@ -503,7 +504,7 @@ internal fun FollowedTeamBlock(
             SportsSpoiler.statusLabel(scope.labels, it.state, it.detail, hideScores, formatStart(it.startUtc))
         }
     val description = listOfNotNull(name, matchup, spokenStatus).joinToString(", ")
-    val paint = remember(team?.color, team?.altColor) { sportsTeamPaint(team?.color, team?.altColor) }
+    val paint = remember(team?.color, team?.altColor, team?.logo) { sportsTeamPaint(team?.color, team?.altColor, team?.logo) }
     val clickLabel =
         stringResource(
             if (target is SportsTeamTarget.Page) {
@@ -532,7 +533,7 @@ internal fun FollowedTeamBlock(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxHeight()
-                .background(paint.slab, SportsSlantShape(slantEnd = true))
+                .sportsTeamGround(paint, SportsSlantShape(slantEnd = true))
                 .padding(start = 12.dp, end = SportsBoardDimens.Slant + 6.dp),
         ) {
             SportsBoardLogo(
@@ -541,6 +542,8 @@ internal fun FollowedTeamBlock(
                 abbr = team?.abbr.orEmpty(),
                 name = name,
                 size = 48.dp,
+                logoDark = team?.logoDark,
+                ground = paint.ground,
             )
         }
         Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 8.dp)) {

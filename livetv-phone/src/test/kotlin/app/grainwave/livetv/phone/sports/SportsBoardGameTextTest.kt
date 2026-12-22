@@ -109,6 +109,36 @@ class SportsBoardGameTextTest {
         assertEquals(emptyList<String>(), sportsLogoUrls(null, null, logoDark = " ", sizePx = 24f))
     }
 
+    @Test
+    fun `the ground behind a logo picks its version, and is neutral for a logo lost on its own colour`() {
+        val espn = "https://a.espncdn.com/combiner/i?img=/i/teamlogos"
+
+        fun urls(
+            paint: SportsTeamPaint,
+            sizePx: Float = 160f,
+            dark: String = DARK,
+        ) = sportsLogoUrls(SMALL, LARGE, dark, sizePx, paint.ground)
+
+        val raptors = sportsTeamPaint("#D91244", "#000000", "$espn/nba/500/tor.png&w=64&h=64")
+        assertEquals(raptors.slab, raptors.ground)
+        assertEquals(listOf(DARK, LARGE), urls(raptors))
+
+        val chiefs = sportsTeamPaint("#E31837", "#FFB612", "$espn/nfl/500/kc.png&w=64&h=64")
+        assertEquals("a light slab keeps the usual logo", listOf(LARGE), urls(chiefs))
+
+        val pirates = sportsTeamPaint("#000000", "#FDB827", "$espn/mlb/500/pit.png&w=64&h=64")
+        assertEquals("the edge keeps the colour", sportsTeamPaint("#000000", "#FDB827").slab, pirates.slab)
+        assertEquals(SportsBoardColors.CardRaised, pirates.ground)
+        assertEquals(SportsBoardColors.Text, pirates.onGround)
+        assertEquals(listOf(DARK, LARGE), urls(pirates))
+
+        assertEquals(
+            "a slot larger than the image asks for more pixels",
+            "$espn/nba/500-dark/tor.png&w=320&h=320",
+            urls(raptors, sizePx = 161f, dark = "$espn/nba/500-dark/tor.png&w=160&h=160").first(),
+        )
+    }
+
     private fun describe(
         game: ScheduleGameDto,
         hideScores: Boolean,

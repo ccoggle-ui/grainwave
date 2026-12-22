@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
@@ -65,6 +66,7 @@ import app.grainwave.livetv.sports.SportsLeagueOption
 import app.grainwave.livetv.sports.TeamBrowserUiState
 import app.grainwave.livetv.sports.TeamBrowserViewModel
 import app.grainwave.livetv.sports.TeamFollowEvent
+import app.grainwave.livetv.sports.sportsLeagueCode
 
 internal const val SPORTS_PHONE_TEAM_GRID_TAG: String = "sports_phone_team_grid"
 
@@ -245,13 +247,16 @@ private fun LeagueSwitcher(
     onSelect: (String) -> Unit,
     modifier: Modifier,
 ) {
+    val listState = rememberLazyListState()
     LazyRow(
+        state = listState,
         contentPadding = PaddingValues(horizontal = SportsBoardDimens.Gutter),
-        modifier = modifier.selectableGroup(),
+        modifier = modifier.selectableGroup().sportsFadingEdges(listState),
     ) {
         items(items = state.leagues, key = SportsLeagueOption::id) { league ->
             SportsBoardTab(
-                label = league.name,
+                label = sportsLeagueCode(league.id, league.name),
+                description = league.name,
                 selected = league.id == state.selectedLeague,
                 onClick = { onSelect(league.id) },
                 modifier = Modifier.testTag(sportsPhoneLeagueTag(league.id)),
@@ -383,14 +388,22 @@ private fun TileSlab(
     name: String,
     modifier: Modifier,
 ) {
-    val paint = remember(team.color, team.altColor) { sportsTeamPaint(team.color, team.altColor) }
+    val paint = rememberSportsTeamPaint(team)
     Box(
         contentAlignment = Alignment.CenterStart,
         modifier = modifier
-            .background(paint.slab, SportsSlantShape(slantEnd = true))
+            .sportsTeamGround(paint, SportsSlantShape(slantEnd = true))
             .padding(start = 12.dp, end = SportsBoardDimens.Slant + 6.dp),
     ) {
-        SportsBoardLogo(logo = team.logo, logoLarge = team.logoLarge, abbr = team.abbr, name = name, size = 48.dp)
+        SportsBoardLogo(
+            logo = team.logo,
+            logoLarge = team.logoLarge,
+            abbr = team.abbr,
+            name = name,
+            size = 48.dp,
+            logoDark = team.logoDark,
+            ground = paint.ground,
+        )
     }
 }
 
