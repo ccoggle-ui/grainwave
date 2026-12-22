@@ -76,6 +76,8 @@ data class GuideUiState(
     val isGuideStale: Boolean = false,
     val error: ChannelsError? = null,
     val guideError: GuideLoadError? = null,
+    /** Groups the guide does not show but whose channels can play; see [ChannelsState.sportsOnlyGroups]. */
+    val sportsOnlyGroups: List<ChannelGroupView> = emptyList(),
 ) {
     /** The active [ChannelGroupView], or `null` before the catalog loads. */
     val selectedGroup: ChannelGroupView?
@@ -95,9 +97,18 @@ data class GuideUiState(
         return programmesByChannel[numericId].orEmpty()
     }
 
+    /** The cached channel with [channelId], shown in the guide or sports-only, or null when it is not cached. */
+    fun findChannel(channelId: String): LiveChannelEntity? =
+        groups.firstOrNull { it.id == ChannelGroupIds.ALL }?.channels?.firstOrNull { it.channelId == channelId }
+            ?: channels.firstOrNull { it.channelId == channelId }
+            ?: sportsOnlyGroups.findChannel(channelId)
+
     /** True when [channelId] is in the caller's favorites. */
     fun isFavorite(channelId: String): Boolean = channelId in favoriteIds
 }
+
+private fun List<ChannelGroupView>.findChannel(channelId: String): LiveChannelEntity? =
+    firstNotNullOfOrNull { group -> group.channels.firstOrNull { it.channelId == channelId } }
 
 /**
  * The channel catalog and favorites the guide reads and writes.
@@ -130,6 +141,17 @@ interface GuideChannelSource {
      * before the first emission. Never suspends or queries disk.
      */
     fun channelsForGroup(groupId: String): List<LiveChannelEntity> = emptyList()
+
+    /**
+     * [ChannelsState.sportsOnlyGroups] as of the most recent state emitted by [state].
+     * [channelsForGroup] does not know their ids. Local sources have none.
+     */
+    fun sportsOnlyGroups(): List<ChannelGroupView> = emptyList()
+
+    /** The channel with [channelId], shown in the guide or sports-only, or null when it is not cached. */
+    fun findChannel(channelId: String): LiveChannelEntity? =
+        channelsForGroup(ChannelGroupIds.ALL).firstOrNull { it.channelId == channelId }
+            ?: sportsOnlyGroups().findChannel(channelId)
 }
 
 /**
@@ -270,10 +292,11 @@ class GuideStateMachine(
      *
      * Walks the gateway groups in group order and puts [editedIds] in place of the edited group's
      * segment; every other group keeps its current order, so saving one group cannot drop another's.
+     * Sports-only groups are not shown but follow at the end for the same reason; a position only
+     * orders channels within one group, so where a segment sits does not matter.
      */
     fun fullCustomOrder(editedGroupId: String, editedIds: List<String>): List<String> =
-        latestChannelsState.groups
-            .filter { !it.isVirtual }
+        (latestChannelsState.groups.filter { !it.isVirtual } + latestChannelsState.sportsOnlyGroups)
             .flatMap { group ->
                 if (group.id == editedGroupId) editedIds else group.channels.map { it.channelId }
             }
@@ -608,6 +631,7 @@ class GuideStateMachine(
         _state.update { state ->
             state.copy(
                 groups = channelsState.groups,
+                sportsOnlyGroups = channelsState.sportsOnlyGroups,
                 selectedGroupId = effectiveGroupId,
                 channels = visibleChannels,
                 favoriteIds = channelsState.favoriteIds,

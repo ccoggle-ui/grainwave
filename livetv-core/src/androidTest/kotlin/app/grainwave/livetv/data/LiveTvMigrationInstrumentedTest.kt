@@ -558,12 +558,17 @@ class LiveTvMigrationInstrumentedTest {
     }
 
     @Test
-    fun migration9To10CreatesGroupOverridesTable() {
+    fun migration9To10CreatesGroupOverridesTableAndSportsOnlyColumn() {
         val gatewayScope = SourceId.GATEWAY.value
+        val m3uScope = "src:$M3U_SOURCE_ID"
         migrationHelper.createDatabase(MIGRATION_9_TO_10_DATABASE_NAME, 9).use { database ->
             database.execSQL(
                 "INSERT INTO livetv_groups (scope, groupId, sortIndex, name) VALUES " +
                     "('$gatewayScope', -7, 0, 'Merged Sports')",
+            )
+            database.execSQL(
+                "INSERT INTO livetv_meta (scope, token, fetchedAtMs, stale, favoritesEtag) VALUES " +
+                    "('$gatewayScope', 'catalog-v1', 1000, 0, 'favorites-v1'), ('$m3uScope', '3:1000', 1000, 0, NULL)",
             )
         }
 
@@ -575,7 +580,24 @@ class LiveTvMigrationInstrumentedTest {
         ).use { database ->
             assertEquals(
                 1,
-                countRows(database, "SELECT COUNT(*) FROM livetv_groups WHERE scope = '$gatewayScope' AND groupId = -7"),
+                countRows(
+                    database,
+                    "SELECT COUNT(*) FROM livetv_groups WHERE scope = '$gatewayScope' AND groupId = -7 AND sportsOnly = 0",
+                ),
+            )
+            assertEquals(
+                "the gateway catalog is fetched again for the flag; its favorites etag stays",
+                1,
+                countRows(
+                    database,
+                    "SELECT COUNT(*) FROM livetv_meta " +
+                        "WHERE scope = '$gatewayScope' AND token = '' AND favoritesEtag = 'favorites-v1'",
+                ),
+            )
+            assertEquals(
+                "a local source keeps its refresh token",
+                1,
+                countRows(database, "SELECT COUNT(*) FROM livetv_meta WHERE scope = '$m3uScope' AND token = '3:1000'"),
             )
             database.execSQL(
                 "INSERT INTO livetv_group_overrides (scope, groupId, position, displayName) VALUES " +

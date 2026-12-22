@@ -91,6 +91,9 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private var pipAllowed by mutableStateOf(false)
     private var previewChannel by mutableStateOf<LiveChannel?>(null)
     private var channels by mutableStateOf<List<LiveChannelEntity>>(emptyList())
+
+    /** Every cached channel, sports-only ones included: where the playing channel's row is looked up. */
+    private var allChannels by mutableStateOf<List<LiveChannelEntity>>(emptyList())
     private var programmesByChannel by mutableStateOf<Map<Int, List<GuideProgrammeDto>>>(emptyMap())
     private var nowUtcMs by mutableLongStateOf(System.currentTimeMillis())
 
@@ -174,6 +177,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                         state = playerState,
                         previewChannel = previewChannel,
                         channels = channels,
+                        allChannels = allChannels,
                         programmesByChannel = programmesByChannel,
                         nowUtcMs = nowUtcMs,
                         inPipMode = inPipMode,
@@ -403,7 +407,8 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         }
         activityScope.launch {
             channelSource.state.collect { snapshot ->
-                channels = channelSource.channelsForGroup(currentGroupId).ifEmpty { snapshot.channels }
+                channels = channelSource.channelsForGroup(currentGroupId).ifEmpty { snapshot.guideChannels }
+                allChannels = snapshot.channels
                 refreshNowNextProgrammes()
             }
         }
@@ -453,8 +458,8 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             channelSource.refresh()
             snapshot = channelSource.state.first()
         }
-        val entity = snapshot.channels.filter { it.number != null }.minByOrNull { it.number!! }
-            ?: snapshot.channels.firstOrNull()
+        val entity = snapshot.guideChannels.filter { it.number != null }.minByOrNull { it.number!! }
+            ?: snapshot.guideChannels.firstOrNull()
         return entity?.toLiveChannel()
     }
 

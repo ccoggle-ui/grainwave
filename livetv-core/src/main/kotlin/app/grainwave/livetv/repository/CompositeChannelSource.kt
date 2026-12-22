@@ -10,6 +10,7 @@ import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.hidden.HiddenSet
 import app.grainwave.livetv.hidden.filterChannelsState
 import app.grainwave.livetv.hidden.filterGroupChannels
+import app.grainwave.livetv.hidden.filterSportsOnlyGroups
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.source.SourceId
 import java.util.concurrent.ConcurrentHashMap
@@ -149,10 +150,7 @@ class CompositeChannelSource(
      * emission, or an empty list before the first emission. Never suspends or queries Room.
      */
     override fun channelsForGroup(groupId: String): List<LiveChannelEntity> {
-        val activeSourceId =
-            latestEffectiveSourceId
-                ?: preferences.currentActiveSourceIdIfLoaded
-                ?: SourceId.GATEWAY.value
+        val activeSourceId = latestActiveSourceId()
         val raw =
             if (ChannelGroupIds.isCustomList(groupId)) {
                 latestCustomGroupChannels
@@ -171,6 +169,19 @@ class CompositeChannelSource(
             hidden = hidden,
         )
     }
+
+    /** The current effective source's sports-only groups, without hidden groups and channels. */
+    override fun sportsOnlyGroups(): List<ChannelGroupView> {
+        val activeSourceId = latestActiveSourceId()
+        val raw = delegateFor(activeSourceId).sportsOnlyGroups()
+        val hidden = hiddenChannels?.snapshot?.value ?: return raw
+        return filterSportsOnlyGroups(groups = raw, sourceId = activeSourceId, hidden = hidden)
+    }
+
+    private fun latestActiveSourceId(): String =
+        latestEffectiveSourceId
+            ?: preferences.currentActiveSourceIdIfLoaded
+            ?: SourceId.GATEWAY.value
 
     /** Replaces the active source's favorites through its own repository. */
     override suspend fun setFavorites(channelIds: List<String>): Boolean =

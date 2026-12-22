@@ -13,7 +13,8 @@ import kotlinx.coroutines.launch
  * active group. A single-channel group returns `null` when already on that channel, so pressing
  * Up/Down does not re-open the active stream. An unknown current id — nothing playing yet, or the
  * channel was just removed from the group by a catalog refresh — enters at the start when stepping
- * forward and at the end when stepping backward.
+ * forward and at the end when stepping backward. A sports-only channel steps within its own group,
+ * see [ZapChannelSource.channelsAround].
  *
  * Time lives only in [ChannelZapDebouncer]: [next], [previous], [step] and [jumpTo] only read the
  * ordering. Wire a debouncer into the constructor and [zap] also waits it out before tuning, so a
@@ -37,7 +38,7 @@ class ChannelNavigator(
 
     /** The channel [delta] places away from [currentId], cyclically; `null` when it cannot move. */
     fun step(currentId: String?, delta: Int): ZapTarget? {
-        val channels = source.channels()
+        val channels = source.channelsAround(currentId)
         if (channels.isEmpty() || delta == 0) return null
         val index = channels.indexOfFirst { it.channelId == currentId }
         if (index < 0) {
@@ -56,15 +57,24 @@ class ChannelNavigator(
      * `null` means no channel in the group is numbered at or above [number] (or the group has no
      * numbered channels): the caller stays on the current stream and shows its not-found state
      * rather than wrapping to the lowest channel, which would look like a random tune.
+     *
+     * A sports-only channel answers to its exact number only, and after an exact match in the group,
+     * so a number is never rounded to a channel the guide does not show.
      */
-    fun jumpTo(number: Double): ZapTarget? =
-        source
-            .channels()
-            .mapNotNull { channel -> channel.number?.let { value -> value to channel } }
-            .filter { (value, _) -> value >= number }
-            .minByOrNull { (value, _) -> value }
-            ?.second
-            ?.let(ZapTarget::from)
+    fun jumpTo(number: Double): ZapTarget? {
+        val inGroup =
+            source
+                .channels()
+                .mapNotNull { channel -> channel.number?.let { value -> value to channel } }
+                .filter { (value, _) -> value >= number }
+                .minByOrNull { (value, _) -> value }
+                ?.second
+        val target =
+            inGroup?.takeIf { it.number == number }
+                ?: source.sportsOnlyChannels().firstOrNull { it.number == number }
+                ?: inGroup
+        return target?.let(ZapTarget::from)
+    }
 
     /**
      * Steps one channel [direction] and schedules its tune when a [ChannelZapDebouncer] is wired in.

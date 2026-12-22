@@ -469,7 +469,7 @@ private fun LiveTvPhoneGuide(
             saveOrder = { groupId, ids -> guideChannelSource.setChannelOrder(machine.fullCustomOrder(groupId, ids)) },
             onTuneChannel = { channel -> tune(channel.id, channel.name) },
             onTuneProgramme = { hit ->
-                val name = state.channels.firstOrNull { it.channelId == hit.channelId.toString() }?.name.orEmpty()
+                val name = state.findChannel(hit.channelId.toString())?.name.orEmpty()
                 tune(hit.channelId, name)
             },
             onRequestReminder = { hit -> sink.requestReminder(hit.channelId.toString(), "", hit.programme) },
@@ -1139,14 +1139,14 @@ private fun LiveTvDebugTuner(
     }
 }
 
-/** The lowest-numbered channel of the cached catalog, refreshing once if the cache is empty. */
+/** The lowest-numbered guide channel of the cached catalog, refreshing once if the cache is empty. */
 private suspend fun lowestNumberedChannelId(channelSource: GuideChannelSource): Int? {
     var snapshot = channelSource.state.first()
     if (snapshot.channels.isEmpty()) {
         channelSource.refresh()
         snapshot = channelSource.state.first()
     }
-    val ordered = snapshot.channels.filter { it.number != null }.minByOrNull { it.number!! }
-        ?: snapshot.channels.firstOrNull()
+    val ordered = snapshot.guideChannels.filter { it.number != null }.minByOrNull { it.number!! }
+        ?: snapshot.guideChannels.firstOrNull()
     return ordered?.channelId?.toIntOrNull()
 }

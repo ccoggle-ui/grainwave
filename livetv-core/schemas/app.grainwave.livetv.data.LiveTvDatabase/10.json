@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 10,
-    "identityHash": "552434865adbfd25079676573db6dded",
+    "identityHash": "e6aa1b69886e1742199130308ed6f7bf",
     "entities": [
       {
         "tableName": "livetv_channels",
@@ -100,7 +100,7 @@
       },
       {
         "tableName": "livetv_groups",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scope` TEXT NOT NULL, `groupId` INTEGER NOT NULL, `sortIndex` INTEGER NOT NULL, `name` TEXT NOT NULL, PRIMARY KEY(`scope`, `groupId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scope` TEXT NOT NULL, `groupId` INTEGER NOT NULL, `sortIndex` INTEGER NOT NULL, `name` TEXT NOT NULL, `sportsOnly` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`scope`, `groupId`))",
         "fields": [
           {
             "fieldPath": "scope",
@@ -125,6 +125,13 @@
             "columnName": "name",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "sportsOnly",
+            "columnName": "sportsOnly",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -777,7 +784,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '552434865adbfd25079676573db6dded')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e6aa1b69886e1742199130308ed6f7bf')"
     ]
   }
 }

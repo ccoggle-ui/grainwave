@@ -93,7 +93,25 @@ fun filterChannelsState(
         groups = rebuiltGroups,
         channels = visibleChannels,
         favoriteIds = filteredFavoriteIds,
+        sportsOnlyGroups = filterSportsOnlyGroups(state.sportsOnlyGroups, sourceId, hidden),
     )
+}
+
+/** Pure filter removing hidden groups and hidden channels from [ChannelsState.sportsOnlyGroups]. */
+fun filterSportsOnlyGroups(
+    groups: List<ChannelGroupView>,
+    sourceId: String,
+    hidden: HiddenSet,
+): List<ChannelGroupView> {
+    if (groups.isEmpty() || hidden.isEmptyForSource(sourceId)) return groups
+    return groups
+        .filterNot { group -> hidden.isGroupHidden(sourceId, group.gatewayGroupId?.toString() ?: group.id) }
+        .mapIndexed { index, group ->
+            group.copy(
+                order = index,
+                channels = group.channels.filterNot { isChannelEntityHidden(sourceId, it, hidden) },
+            )
+        }
 }
 
 /**

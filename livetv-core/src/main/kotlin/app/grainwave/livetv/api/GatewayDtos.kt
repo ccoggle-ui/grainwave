@@ -81,6 +81,8 @@ data class ChannelGroupDto(
     val id: Int,
     val name: String,
     val order: Int,
+    /** True for a group reached from Sports and not from the guide; an older gateway sends nothing. */
+    val sportsOnly: Boolean = false,
 )
 
 /** Channel entry inside [ChannelsResponse] and [SearchResponse]. */

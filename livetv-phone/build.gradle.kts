@@ -41,6 +41,11 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
 
+    installation {
+        // Android 13+ covers the first test activity with a notification permission prompt otherwise.
+        installOptions += "-g"
+    }
+
     testOptions {
         unitTests {
             // Koin and AndroidX Lifecycle touch android.* on paths a plain JVM test can

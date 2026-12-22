@@ -98,9 +98,11 @@ sealed interface ChannelsRefreshResult {
  * Snapshot of the channel cache emitted by [ChannelRepository.state].
  *
  * [channels] holds every channel by number, [favoriteIds] the caller's favorites in the order the
- * gateway stores them. [isFromCache] is true while the shown rows come from `livetv.db` instead of
- * a refresh in this session, and [stale] is set when the last refresh failed (or the gateway
- * reported its own upstream data as stale).
+ * gateway stores them. [groups] is what the guide shows. [sportsOnlyGroups] holds the gateway groups
+ * marked `sportsOnly`: their channels are in [channels] and stay ordinary favorites and list
+ * entries, but neither [groups] nor its "All" group lists them. [isFromCache] is true while the
+ * shown rows come from `livetv.db` instead of a refresh in this session, and [stale] is set when the
+ * last refresh failed (or the gateway reported its own upstream data as stale).
  */
 data class ChannelsState(
     val groups: List<ChannelGroupView> = emptyList(),
@@ -111,7 +113,12 @@ data class ChannelsState(
     val stale: Boolean = false,
     val error: ChannelsError? = null,
     val capabilities: SourceCapabilities = SourceCapabilities.GATEWAY,
+    val sportsOnlyGroups: List<ChannelGroupView> = emptyList(),
 ) {
+    /** [channels] without the channels of [sportsOnlyGroups]: what a default channel is picked from. */
+    val guideChannels: List<LiveChannelEntity>
+        get() = if (sportsOnlyGroups.isEmpty()) channels else channelsForGroup(ChannelGroupIds.ALL)
+
     /** True once there are channels to draw, cached or fresh. */
     val readyForFirstPaint: Boolean get() = channels.isNotEmpty()
 

@@ -180,6 +180,37 @@ class SourceSchemaTest {
     }
 
     @Test
+    fun `MIGRATION_9_10 adds the sportsOnly column the v10 schema declares and clears gateway etags`() {
+        val executedSql = mutableListOf<String>()
+        val db = Proxy.newProxyInstance(
+            SupportSQLiteDatabase::class.java.classLoader,
+            arrayOf(SupportSQLiteDatabase::class.java),
+        ) { _, method, args ->
+            if (method.name == "execSQL" && args != null && args.isNotEmpty()) {
+                executedSql.add(args[0] as String)
+            }
+            null
+        } as SupportSQLiteDatabase
+
+        LiveTvDatabase.MIGRATION_9_10.migrate(db)
+
+        assertEquals(
+            listOf(
+                "ALTER TABLE `livetv_groups` ADD COLUMN `sportsOnly` INTEGER NOT NULL DEFAULT 0",
+                "UPDATE `livetv_meta` SET `token` = '' WHERE `scope` NOT LIKE 'src:%'",
+            ),
+            executedSql.drop(1),
+        )
+        val column =
+            entity(database(10), "livetv_groups")["fields"]!!.jsonArray
+                .map { it.jsonObject }
+                .single { it["columnName"]!!.jsonPrimitive.content == "sportsOnly" }
+        assertEquals("INTEGER", column["affinity"]!!.jsonPrimitive.content)
+        assertEquals("true", column["notNull"]!!.jsonPrimitive.content)
+        assertEquals("0", column["defaultValue"]!!.jsonPrimitive.content)
+    }
+
+    @Test
     fun `SourceCascadeDeleter default chunk size is 25000`() {
         assertEquals(25_000, SourceCascadeDeleter.DEFAULT_CHUNK_SIZE)
     }

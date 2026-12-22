@@ -166,8 +166,11 @@ class GroupOverrideRepository(
     }
 
     /**
-     * Assigns sequential positions `0, 1, ...` to [orderedGroupIds] for [scope], preserving any
+     * Assigns ascending positions from `0` to [orderedGroupIds] for [scope], preserving any
      * existing display name overrides and miss counters.
+     *
+     * A group left out of [orderedGroupIds] (sports-only, hidden, or missing from the catalog) keeps
+     * its stored position, and that position is skipped, so it comes back where it was.
      */
     suspend fun setOrder(
         scope: String,
@@ -176,17 +179,19 @@ class GroupOverrideRepository(
         val distinctIds = orderedGroupIds.distinct()
         if (distinctIds.isEmpty()) return@withContext
         val existingById = dao.getForScope(scope).associateBy { it.groupId }
+        val heldPositions = (existingById - distinctIds.toSet()).values.mapNotNullTo(HashSet()) { it.position }
+        val freePositions = generateSequence(0) { it + 1 }.filterNot { it in heldPositions }
         val upserts =
-            distinctIds.mapIndexed { index, groupId ->
+            distinctIds.asSequence().zip(freePositions) { groupId, position ->
                 val existing = existingById[groupId]
                 LiveGroupOverrideEntity(
                     scope = scope,
                     groupId = groupId,
-                    position = index,
+                    position = position,
                     displayName = existing?.displayName?.trim()?.takeIf { it.isNotEmpty() },
                     missedRefreshes = existing?.missedRefreshes ?: 0,
                 )
-            }
+            }.toList()
         dao.upsertAll(upserts)
     }
 

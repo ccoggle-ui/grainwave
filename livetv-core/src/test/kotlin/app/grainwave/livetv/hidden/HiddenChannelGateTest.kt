@@ -230,6 +230,42 @@ class HiddenChannelGateTest {
     }
 
     @Test
+    fun `hiding wins over sports-only`() {
+        fun channel(id: String, groupId: Int) =
+            LiveChannelEntity(
+                scope = "srv",
+                channelId = id,
+                sortIndex = 0,
+                number = id.toDouble(),
+                name = "Channel $id",
+                groupId = groupId,
+            )
+        val games = listOf(channel("901", 90), channel("902", 90))
+        val hiddenGroup = listOf(channel("950", 91))
+        val state =
+            ChannelsState(
+                groups = listOf(ChannelGroupView(ChannelGroupIds.ALL, "All", order = 0, isVirtual = true)),
+                channels = games + hiddenGroup,
+                sportsOnlyGroups =
+                    listOf(
+                        ChannelGroupView("91", "Hidden", order = 0, channels = hiddenGroup, gatewayGroupId = 91),
+                        ChannelGroupView("90", "Games", order = 1, channels = games, gatewayGroupId = 90),
+                    ),
+            )
+        val hidden =
+            HiddenSet(
+                channelsBySource = mapOf(GATEWAY to setOf("902")),
+                groupsBySource = mapOf(GATEWAY to setOf("91")),
+            )
+
+        val filtered = filterChannelsState(state = state, sourceId = GATEWAY, hidden = hidden)
+
+        assertEquals(listOf("90"), filtered.sportsOnlyGroups.map { it.id })
+        assertEquals(listOf("901"), filtered.sportsOnlyGroups.single().channels.map { it.channelId })
+        assertEquals(listOf("901"), filtered.channels.map { it.channelId })
+    }
+
+    @Test
     fun `filterGatewaySearchResponse drops hidden channels and programme hits on hidden channels`() {
         val visible = ChannelDto(id = 10, name = "Visible", groupId = 1)
         val hiddenByKey = ChannelDto(id = 20, name = "Hidden Direct", groupId = 1)

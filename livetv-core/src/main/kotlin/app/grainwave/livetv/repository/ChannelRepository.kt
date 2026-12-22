@@ -212,6 +212,8 @@ class ChannelRepository(
      */
     override fun channelsForGroup(groupId: String): List<LiveChannelEntity> = latest.value.channelsForGroup(groupId)
 
+    override fun sportsOnlyGroups(): List<ChannelGroupView> = latest.value.sportsOnlyGroups
+
     /**
      * Replaces the caller's favorites with [channelIds] and mirrors them locally.
      *
@@ -367,6 +369,7 @@ class ChannelRepository(
                     groupId = group.id,
                     sortIndex = group.order,
                     name = group.name,
+                    sportsOnly = group.sportsOnly,
                 )
             }
         val meta =
@@ -512,7 +515,8 @@ class ChannelRepository(
             rows.channelOrder.associate { normalizeChannelId(it.channelId) to it.position }
         val allChannels = rows.channels.sortedWith(NUMBER_ORDER)
         val channelsByGroupId = rows.channels.groupBy { it.groupId }
-        val groups =
+        val sportsOnlyIds = rows.groups.filter { it.sportsOnly }.mapTo(HashSet()) { it.groupId }
+        val orderedGroups =
             applyGroupOverrides(
                 groups =
                     buildList {
@@ -530,7 +534,7 @@ class ChannelRepository(
                                 id = ChannelGroupIds.ALL,
                                 name = ALL_NAME,
                                 order = size,
-                                channels = allChannels,
+                                channels = allChannels.filterNot { it.groupId in sportsOnlyIds },
                                 isVirtual = true,
                             ),
                         )
@@ -557,16 +561,22 @@ class ChannelRepository(
                     },
                 overrides = groupOverrides,
             )
+        // Split after the overrides, so a sports-only group keeps its device name and position.
+        val (sportsOnlyGroups, guideGroups) = orderedGroups.partition { it.gatewayGroupId in sportsOnlyIds }
         return ChannelsState(
-            groups = groups,
+            groups = guideGroups.withSequentialOrder(),
             channels = allChannels,
             favoriteIds = favoriteChannels.mapTo(LinkedHashSet()) { it.channelId },
             isLoading = refreshStatus.isLoading,
             isFromCache = rows.meta != null && !refreshStatus.fresh,
             stale = rows.meta?.stale == true || refreshStatus.error != null,
             error = refreshStatus.error,
+            sportsOnlyGroups = sportsOnlyGroups.withSequentialOrder(),
         )
     }
+
+    private fun List<ChannelGroupView>.withSequentialOrder(): List<ChannelGroupView> =
+        mapIndexed { index, group -> if (group.order == index) group else group.copy(order = index) }
 
     private fun orderByCustomPositions(
         channels: List<LiveChannelEntity>,

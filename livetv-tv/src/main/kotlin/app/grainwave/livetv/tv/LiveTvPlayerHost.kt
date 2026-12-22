@@ -245,7 +245,7 @@ internal class LiveTvPlayback(
     /** The channel that was playing before this one, or null when none is available. */
     suspend fun previousChannel(): LiveChannel? {
         val previousId = lastChannels.previousAllowed() ?: return null
-        val name = source.channels().firstOrNull { it.channelId == previousId }?.name.orEmpty()
+        val name = source.findChannel(previousId)?.name.orEmpty()
         return previousId.toIntOrNull()?.let { LiveChannel(id = it, name = name) }
     }
 

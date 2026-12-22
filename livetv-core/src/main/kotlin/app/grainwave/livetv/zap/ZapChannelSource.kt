@@ -3,6 +3,7 @@ package app.grainwave.livetv.zap
 
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.guide.GuideChannelSource
+import app.grainwave.livetv.repository.ChannelGroupIds
 
 /** The way a channel up/down press moves through the group. */
 enum class ZapDirection {
@@ -48,6 +49,18 @@ data class ZapTarget(
 fun interface ZapChannelSource {
     /** The group's channels in zap order. */
     fun channels(): List<LiveChannelEntity>
+
+    /**
+     * The channels an up/down press from [currentId] moves through: [channels], or its own group when
+     * [currentId] is a sports-only channel that [channels] does not hold.
+     */
+    fun channelsAround(currentId: String?): List<LiveChannelEntity> = channels()
+
+    /** Channels outside every guide group that a typed number still reaches. */
+    fun sportsOnlyChannels(): List<LiveChannelEntity> = emptyList()
+
+    /** The channel with [channelId], in the group or not, or `null` when it is not cached. */
+    fun findChannel(channelId: String): LiveChannelEntity? = channels().firstOrNull { it.channelId == channelId }
 }
 
 /**
@@ -55,10 +68,32 @@ fun interface ZapChannelSource {
  *
  * [groupId] is a supplier so switching the guide rail's group needs no new navigator; it is called
  * on every step and returns one of `ChannelGroupIds` or a source group id.
+ *
+ * A sports-only group is never the watched group: a [groupId] that a refresh made sports-only reads
+ * as "All". Up/down from a sports-only channel moves through its own group, unless the watched
+ * group (favorites or a custom list) holds the channel as one of its own.
  */
 class RepositoryZapChannelSource(
     private val repository: GuideChannelSource,
     private val groupId: () -> String,
 ) : ZapChannelSource {
-    override fun channels(): List<LiveChannelEntity> = repository.channelsForGroup(groupId())
+    override fun channels(): List<LiveChannelEntity> {
+        val id = groupId()
+        val isSportsOnly = repository.sportsOnlyGroups().any { it.id == id }
+        return repository.channelsForGroup(if (isSportsOnly) ChannelGroupIds.ALL else id)
+    }
+
+    override fun channelsAround(currentId: String?): List<LiveChannelEntity> {
+        val channels = channels()
+        if (channels.any { it.channelId == currentId }) return channels
+        return repository
+            .sportsOnlyGroups()
+            .firstOrNull { group -> group.channels.any { it.channelId == currentId } }
+            ?.channels
+            ?: channels
+    }
+
+    override fun sportsOnlyChannels(): List<LiveChannelEntity> = repository.sportsOnlyGroups().flatMap { it.channels }
+
+    override fun findChannel(channelId: String): LiveChannelEntity? = repository.findChannel(channelId)
 }
