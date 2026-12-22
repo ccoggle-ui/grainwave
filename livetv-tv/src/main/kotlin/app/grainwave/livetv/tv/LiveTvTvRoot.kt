@@ -114,9 +114,11 @@ import app.grainwave.livetv.tv.sports.SportsCalendarLoad
 import app.grainwave.livetv.tv.sports.SportsCalendarLoader
 import app.grainwave.livetv.tv.sports.SportsCalendarTvScreen
 import app.grainwave.livetv.tv.sports.SportsCalendarTvState
+import app.grainwave.livetv.tv.sports.SportsHubMemory
 import app.grainwave.livetv.tv.sports.SportsHubTvScreen
 import app.grainwave.livetv.tv.sports.TeamBrowserTvScreen
 import app.grainwave.livetv.tv.sports.TeamPageTvScreen
+import app.grainwave.livetv.tv.sports.components.GameDayColors
 import app.grainwave.livetv.zap.LastChannelTracker
 import app.grainwave.livetv.zap.RepositoryZapChannelSource
 import kotlinx.coroutines.delay
@@ -445,6 +447,8 @@ private fun LiveTvHome(
     var sportsGameId by remember { mutableStateOf<String?>(null) }
     var teamPageLeague by remember { mutableStateOf<String?>(null) }
     var teamPageTeamId by remember { mutableStateOf<String?>(null) }
+    // Where Back from a team page goes: the sports hub when a team tile opened it, else the team browser.
+    var teamPageReturnTo by remember { mutableStateOf(LiveTvScreen.TeamBrowser) }
 
     // Pressing Home stops the activity without disposing LiveTvHome. Release active live,
     // recording and multi-view streams on ON_STOP so gateway stream slots and audio stop at once,
@@ -793,6 +797,10 @@ private fun LiveTvHome(
     }
     var loadingSportsMultiView by remember { mutableStateOf(false) }
     var sportsHubNotice by remember { mutableStateOf<Int?>(null) }
+    val sportsHubMemory = remember { SportsHubMemory() }
+    val remindedGameIds = remember(remindersList) {
+        remindersList.filter { it.kind == ReminderKind.PROGRAMME }.mapTo(HashSet()) { it.refId }
+    }
     val gameDetail = remember(sportsGameId) {
         sportsGameId?.let { id ->
             GameDetailViewModel(gameId = id, repository = sportsSource, preferences = preferences, playback = sportsPlayback, scope = scope)
@@ -937,6 +945,20 @@ private fun LiveTvHome(
         }
     }
 
+    fun removeHubReminder(gameId: String) {
+        scope.launch {
+            val removed = reminders.removeReminder(ReminderKind.PROGRAMME, gameId)
+            if (!removed) sportsHubNotice = R.string.livetv_root_reminder_failed
+        }
+    }
+
+    fun openTeamPage(league: String, teamId: String) {
+        teamPageLeague = league
+        teamPageTeamId = teamId
+        teamPageReturnTo = if (screen == LiveTvScreen.Sports) LiveTvScreen.Sports else LiveTvScreen.TeamBrowser
+        leave(LiveTvScreen.TeamPage)
+    }
+
     /** Reminder toggle from game detail: removes if already reminded, else sets on first playable channel. */
     fun remindSportsGame() {
         val state = gameDetail?.state?.value ?: return
@@ -1040,7 +1062,10 @@ private fun LiveTvHome(
         if (localActive && section != LiveTvSection.Guide) return
         when (section) {
             LiveTvSection.Guide -> if (screen != LiveTvScreen.Guide) showGuide()
-            LiveTvSection.Sports -> leave(LiveTvScreen.Sports)
+            LiveTvSection.Sports -> {
+                sportsHubMemory.forgetPlace()
+                leave(LiveTvScreen.Sports)
+            }
             LiveTvSection.Recordings -> leave(LiveTvScreen.Recordings)
             LiveTvSection.Reminders -> leave(LiveTvScreen.Reminders)
         }
@@ -1053,6 +1078,7 @@ private fun LiveTvHome(
 
     fun openSportsFromPlayer() {
         playback.cancelPending()
+        sportsHubMemory.forgetPlace()
         leave(LiveTvScreen.Sports)
     }
 
@@ -1062,7 +1088,9 @@ private fun LiveTvHome(
         }
     }
 
-    Column(modifier = modifier.fillMaxSize().background(LiveTvColors.Background)) {
+    // The sports hub's section tabs sit on the board's ground, so no edge shows between the two.
+    val background = if (screen == LiveTvScreen.Sports) GameDayColors.Ground else LiveTvColors.Background
+    Column(modifier = modifier.fillMaxSize().background(background)) {
         val activeSection = when (screen) {
             LiveTvScreen.Sports -> LiveTvSection.Sports
             LiveTvScreen.Recordings -> LiveTvSection.Recordings
@@ -1202,13 +1230,18 @@ private fun LiveTvHome(
                 LiveTvBackHandler(enabled = true, reattachKey = null, onBack = ::showGuide)
                 SportsHubTvScreen(
                     viewModel = sportsHub,
+                    memory = sportsHubMemory,
                     onTune = ::tuneSportsGame,
                     onOpenGame = ::openSportsGame,
+                    onOpenTeam = ::openTeamPage,
+                    onOpenTeams = { leave(LiveTvScreen.TeamBrowser) },
                     onOpenCalendar = { leave(LiveTvScreen.SportsCalendar) },
                     onSetReminder = ::saveSportsReminder,
+                    onRemoveReminder = ::removeHubReminder,
                     loadChannels = { gameId -> loadSportsChannels(gameId) },
                     modifier = Modifier.fillMaxSize(),
                     hidden = hidden,
+                    remindedGameIds = remindedGameIds,
                     onWatchFollowedLiveMultiView =
                         if (isGatewaySource && multiViewLimits.isAvailable && followedLiveGames.isNotEmpty()) {
                             ::openFollowedLiveMultiViewFromSports
@@ -1261,22 +1294,18 @@ private fun LiveTvHome(
             LiveTvScreen.TeamBrowser -> {
                 LiveTvBackHandler(enabled = true, reattachKey = null, onBack = { leave(LiveTvScreen.Sports) })
                 TeamBrowserTvScreen(
-                    onOpenTeam = { league, teamId ->
-                        teamPageLeague = league
-                        teamPageTeamId = teamId
-                        leave(LiveTvScreen.TeamPage)
-                    },
+                    onOpenTeam = ::openTeamPage,
                     onBack = { leave(LiveTvScreen.Sports) },
                     modifier = Modifier.padding(top = contentTopInset),
                 )
             }
 
             LiveTvScreen.TeamPage -> {
-                LiveTvBackHandler(enabled = true, reattachKey = null, onBack = { leave(LiveTvScreen.TeamBrowser) })
+                LiveTvBackHandler(enabled = true, reattachKey = null, onBack = { leave(teamPageReturnTo) })
                 TeamPageTvScreen(
                     league = teamPageLeague.orEmpty(),
                     teamId = teamPageTeamId.orEmpty(),
-                    onBack = { leave(LiveTvScreen.TeamBrowser) },
+                    onBack = { leave(teamPageReturnTo) },
                     modifier = Modifier.padding(top = contentTopInset),
                 )
             }

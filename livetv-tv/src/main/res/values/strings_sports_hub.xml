@@ -4,7 +4,23 @@
     <string name="livetv_section_guide">Guide</string>
     <string name="livetv_sports_tab">Sports</string>
     <string name="livetv_sports_calendar">Calendar</string>
-    <string name="livetv_sports_later_today">Later today</string>
+    <string name="livetv_sports_teams">Teams</string>
+    <string name="livetv_sports_multi_view">Multi-view</string>
+    <string name="livetv_sports_all_leagues">All</string>
+    <string name="livetv_sports_your_teams">Your teams</string>
+    <string name="livetv_sports_up_next">Up next</string>
+    <string name="livetv_sports_also_live">Also live</string>
+    <string name="livetv_sports_today">Today</string>
+    <string name="livetv_sports_follow_teams">Follow teams</string>
+    <string name="livetv_sports_follow_teams_hint">Their games show up here.</string>
+    <string name="livetv_sports_followed_team">Followed team</string>
+    <string name="livetv_sports_no_games">No games scheduled</string>
+    <string name="livetv_sports_scores_hidden">Scores hidden</string>
+    <!-- A followed team's opponent: at home, then away. -->
+    <string name="livetv_sports_vs">vs %1$s</string>
+    <string name="livetv_sports_at">at %1$s</string>
+    <!-- Away team, then home team. -->
+    <string name="livetv_sports_matchup">%1$s @ %2$s</string>
     <string name="livetv_sports_loading">Loading sports...</string>
     <string name="livetv_sports_empty">No games on the schedule right now.</string>
     <string name="livetv_sports_load_error">Sports couldn\'t load. Try again later.</string>
@@ -25,5 +41,14 @@
     <string name="livetv_sports_section_network">Networks</string>
     <string name="livetv_sports_section_team">Team channels</string>
     <string name="livetv_sports_channel_expected">Expected</string>
-    <string name="livetv_sports_card_channels">%1$d channels</string>
+    <string name="livetv_sports_kind_network">Network</string>
+    <string name="livetv_sports_kind_team">Team channel</string>
+    <string name="livetv_sports_all_channels">All %1$d channels</string>
+    <string name="livetv_sports_no_channels_short">No channels</string>
+    <!-- Short form of livetv_sports_channel_count, for narrow slots. -->
+    <string name="livetv_sports_channel_count_short">%1$d CH</string>
+    <plurals name="livetv_sports_channel_count">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
 </resources>

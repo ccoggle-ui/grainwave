@@ -1,19 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.tv.sports
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import app.grainwave.livetv.api.DetailChannelDto
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.ScheduleTeamDto
 import app.grainwave.livetv.api.SportsContract
 import app.grainwave.livetv.sports.SportsHubUiState
-import app.grainwave.livetv.sports.SportsRowIds
+import app.grainwave.livetv.sports.SportsPlaybackHelper
+import app.grainwave.livetv.sports.buildSportsHubSections
 import app.grainwave.livetv.sports.buildSportsRows
 import java.time.Instant
-import java.time.ZoneOffset
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -23,104 +34,152 @@ class SportsHubTvScreenTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun rowsAreLiveThenTeamsThenLeaguesThenLaterToday() {
-        val state = SportsHubUiState(loading = false, rows = buildSportsRows(scheduleGames()))
+    fun focusStartsOnTheFirstChannelOfTheFeaturedGame() {
+        setHub(listOf(liveGame("1"), upcomingGame()))
 
-        val rows = sportsHubDisplayRows(state, NOW_MS, LATER_TODAY, ZoneOffset.UTC)
+        composeRule.onNodeWithTag(SPORTS_HUB_FEATURED_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(sportsHubSlotTag(0)).assertIsFocused()
+    }
 
-        assertEquals(
-            listOf(SportsRowIds.LIVE, SportsRowIds.YOUR_TEAMS, SportsRowIds.league("nfl"), SportsRowIds.league("nba"), SPORTS_HUB_LATER_TODAY_ROW_ID),
-            rows.map { it.id },
+    @Test
+    fun okTunesALiveGameAndOpensAnUpcomingOne() {
+        val tuned = mutableListOf<String>()
+        val opened = mutableListOf<String>()
+        setHub(
+            games = listOf(liveGame("1"), liveGame("2"), upcomingGame()),
+            actions = SportsHubActions(onTuneGame = { tuned.add(it.id) }, onOpenGame = { opened.add(it.id) }),
         )
-        assertEquals(listOf("Live now", "Your teams", "NFL", "NBA", LATER_TODAY), rows.map { it.title })
+
+        click(sportsHubSlotTag(0))
+        click(sportsHubCardTag("2"))
+        click(sportsHubCardTag(UPCOMING_GAME_ID))
+
+        composeRule.runOnIdle {
+            assertEquals(listOf("1", "2"), tuned)
+            assertEquals(listOf(UPCOMING_GAME_ID), opened)
+        }
     }
 
     @Test
-    fun okOnACardReportsItsGame() {
-        val activated = mutableListOf<String>()
-        composeRule.setContent {
-            SportsHubTvContent(
-                state = SportsHubUiState(loading = false, rows = buildSportsRows(scheduleGames())),
-                nowMs = NOW_MS,
-                laterTodayTitle = LATER_TODAY,
-                notice = null,
-                onActivate = { activated.add(it.id) },
-                onLongPress = {},
-                onOpenCalendar = {},
-                onFirstCardPlaced = {},
-            )
+    fun hiddenScoresAreNotComposedUntilRevealed() {
+        val memory = SportsHubMemory()
+        setHub(
+            games = listOf(liveGame("1"), finalGame()),
+            memory = memory,
+            actions = SportsHubActions(onReveal = { memory.revealedGames += it.id }),
+        )
+
+        listOf("88", "91", "4:12", "27", "24").forEach { hidden ->
+            composeRule.onAllNodesWithText(hidden, substring = true).assertCountEquals(0)
         }
 
-        // A live game is listed in "Live now" and in its league row, so its tag matches two cards.
-        // "Live now" is the first row, so the first match is the card the screen focuses and tunes first.
-        composeRule.onAllNodesWithTag(sportsHubCardTag(LIVE_GAME_ID))[0].performSemanticsAction(SemanticsActions.OnClick)
+        click(SPORTS_HUB_REVEAL_TAG)
 
-        composeRule.runOnIdle { assertEquals(listOf(LIVE_GAME_ID), activated) }
+        composeRule.onNodeWithText("88").assertExists()
+        composeRule.onNodeWithText("4:12").assertExists()
+        composeRule.onAllNodesWithText("27", substring = true).assertCountEquals(0)
     }
 
     @Test
-    fun hiddenScoresNeverRenderDigits() {
-        composeRule.setContent {
-            SportsHubTvContent(
-                state = SportsHubUiState(loading = false, hideScores = true, rows = buildSportsRows(listOf(finalGame()))),
-                nowMs = NOW_MS,
-                laterTodayTitle = LATER_TODAY,
-                notice = null,
-                onActivate = {},
-                onLongPress = {},
-                onOpenCalendar = {},
-                onFirstCardPlaced = {},
-            )
-        }
+    fun aRefreshDoesNotMoveFocus() {
+        var games by mutableStateOf(listOf(liveGame("1"), liveGame("2")))
+        composeRule.setContent { Hub(games = games) }
+        composeRule.onNodeWithTag(sportsHubCardTag("2")).performSemanticsAction(SemanticsActions.RequestFocus)
 
-        composeRule.onNodeWithText("Final").assertExists()
-        composeRule.onNodeWithText("27").assertDoesNotExist()
-        composeRule.onNodeWithText("24").assertDoesNotExist()
+        composeRule.runOnIdle { games = listOf(liveGame("1"), liveGame("0"), liveGame("2")) }
+
+        composeRule.onNodeWithTag(sportsHubCardTag("2")).assertIsFocused()
     }
 
-    private fun scheduleGames(): List<ScheduleGameDto> =
-        listOf(
-            game(id = LIVE_GAME_ID, league = "nfl", state = SportsContract.STATE_IN, startUtc = "2026-12-05T13:00:00Z", onNow = true),
-            game(id = "2", league = "nba", state = SportsContract.STATE_PRE, startUtc = "2026-12-05T20:00:00Z", followed = true),
-            game(id = "3", league = "nfl", state = SportsContract.STATE_PRE, startUtc = "2026-12-05T18:00:00Z"),
+    @Test
+    fun comingBackFocusesTheElementLeft() {
+        val memory = SportsHubMemory()
+        memory.place = SportsHubPlace(SportsHubKeys.today(UPCOMING_GAME_ID), mainIndex = 0, mainOffset = 0, railIndex = 0, railOffset = 0)
+
+        setHub(listOf(liveGame("1"), upcomingGame()), memory = memory)
+
+        composeRule.onNodeWithTag(sportsHubCardTag(UPCOMING_GAME_ID)).assertIsFocused()
+    }
+
+    private fun click(tag: String) {
+        composeRule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    private fun setHub(
+        games: List<ScheduleGameDto>,
+        memory: SportsHubMemory = SportsHubMemory(),
+        actions: SportsHubActions = SportsHubActions(),
+    ) {
+        composeRule.setContent { Hub(games, memory, actions) }
+    }
+
+    @Composable
+    private fun Hub(
+        games: List<ScheduleGameDto>,
+        memory: SportsHubMemory = remember { SportsHubMemory() },
+        actions: SportsHubActions = SportsHubActions(),
+    ) {
+        SportsHubTvContent(
+            state =
+                SportsHubUiState(
+                    loading = false,
+                    hideScores = true,
+                    rows = buildSportsRows(games),
+                    sections = buildSportsHubSections(games = games, followedTeams = emptyList(), nowMs = NOW_MS, today = TODAY),
+                ),
+            slots = featuredSlots(CHANNELS, SportsPlaybackHelper().tuneOrder(CHANNELS)),
+            today = LocalDate.parse(TODAY),
+            actions = actions,
+            memory = memory,
+        )
+    }
+
+    private fun liveGame(id: String): ScheduleGameDto =
+        ScheduleGameDto(
+            id = id,
+            league = "nba",
+            leagueName = "NBA",
+            title = "Jazz at Nuggets",
+            away = ScheduleTeamDto(espnId = "26", name = "Utah Jazz", abbr = "UTA", score = "88"),
+            home = ScheduleTeamDto(espnId = "7", name = "Denver Nuggets", abbr = "DEN", score = "91"),
+            day = TODAY,
+            startUtc = "2026-12-05T13:00:00Z",
+            state = SportsContract.STATE_IN,
+            detail = "4:12 - 4th",
+            channelCount = 1,
+            onNow = true,
+        )
+
+    private fun upcomingGame(): ScheduleGameDto =
+        ScheduleGameDto(
+            id = UPCOMING_GAME_ID,
+            league = "nfl",
+            leagueName = "NFL",
+            title = "49ers at Seahawks",
+            day = TODAY,
+            startUtc = "2026-12-05T20:00:00Z",
+            state = SportsContract.STATE_PRE,
         )
 
     private fun finalGame(): ScheduleGameDto =
         ScheduleGameDto(
-            id = FINAL_GAME_ID,
+            id = "final",
             league = "nfl",
             leagueName = "NFL",
             title = "Chiefs at Bills",
-            away = ScheduleTeamDto(espnId = "12", name = "Kansas City Chiefs", abbr = "KC", record = "11-1", score = "27", winner = true),
-            home = ScheduleTeamDto(espnId = "2", name = "Buffalo Bills", abbr = "BUF", record = "9-3", score = "24", winner = false),
-            startUtc = "2026-12-04T23:00:00Z",
+            away = ScheduleTeamDto(espnId = "12", name = "Kansas City Chiefs", abbr = "KC", score = "27", winner = true),
+            home = ScheduleTeamDto(espnId = "2", name = "Buffalo Bills", abbr = "BUF", score = "24", winner = false),
+            day = TODAY,
+            startUtc = "2026-12-05T01:00:00Z",
             state = SportsContract.STATE_POST,
             detail = "Final",
         )
 
-    private fun game(
-        id: String,
-        league: String,
-        state: String,
-        startUtc: String,
-        onNow: Boolean = false,
-        followed: Boolean = false,
-    ): ScheduleGameDto =
-        ScheduleGameDto(
-            id = id,
-            league = league,
-            leagueName = league.uppercase(),
-            title = "Game $id",
-            startUtc = startUtc,
-            state = state,
-            onNow = onNow,
-            followed = followed,
-        )
-
     private companion object {
         val NOW_MS: Long = Instant.parse("2026-12-05T15:00:00Z").toEpochMilli()
-        const val LATER_TODAY = "Later today"
-        const val LIVE_GAME_ID = "1"
-        const val FINAL_GAME_ID = "4"
+        const val TODAY = "2026-12-05"
+        const val UPCOMING_GAME_ID = "upcoming"
+        val CHANNELS =
+            listOf(DetailChannelDto(idx = 0, id = "boxd:7", num = "620", name = "ESPN", title = "Jazz at Nuggets", onNow = true))
     }
 }

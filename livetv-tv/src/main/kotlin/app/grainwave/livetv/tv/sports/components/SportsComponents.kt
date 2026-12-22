@@ -88,24 +88,26 @@ internal fun logoModel(url: String?): TeamLogoModel {
 }
 
 /**
- * A bounded Coil request for a team logo: decoded at 64 px, kept in memory only and keyed by URL,
- * with no crossfade, so a long schedule scrolls smoothly on a low-memory TV.
+ * A bounded Coil request for a team logo: decoded at [maxSizePx], kept in memory only and keyed by
+ * URL and size, with no crossfade, so a long schedule scrolls smoothly on a low-memory TV.
  */
 internal fun logoRequest(
     context: Context,
     url: String,
+    maxSizePx: Int = LOGO_MAX_SIZE_PX,
 ): ImageRequest =
     ImageRequest
         .Builder(context)
         .data(url)
-        .size(LOGO_MAX_SIZE_PX, LOGO_MAX_SIZE_PX)
+        .size(maxSizePx, maxSizePx)
         .allowHardware(true)
         .crossfade(false)
-        .memoryCacheKey(url)
+        .memoryCacheKey(if (maxSizePx == LOGO_MAX_SIZE_PX) url else "$url#$maxSizePx")
         .diskCachePolicy(CachePolicy.DISABLED)
         .build()
 
-private const val LOGO_MAX_SIZE_PX: Int = 64
+/** The decode bound of a logo, and the slot size above which a screen asks for the large one. */
+internal const val LOGO_MAX_SIZE_PX: Int = 64
 
 /** Uppercase initials for a team without a usable logo: the abbreviation, else the name's initials. */
 internal fun teamLogoInitials(
