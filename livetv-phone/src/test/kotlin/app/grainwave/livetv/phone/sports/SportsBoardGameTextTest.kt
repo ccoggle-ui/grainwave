@@ -49,6 +49,38 @@ class SportsBoardGameTextTest {
     }
 
     @Test
+    fun `the last minute's clock has no colon`() {
+        assertEquals(SportsClock("0.1", "2nd"), splitSportsClock("0.1 - 2nd"))
+        assertEquals(SportsClock("38.4", "Q4"), splitSportsClock("Q4 38.4"))
+    }
+
+    @Test
+    fun `slab names take the same number of lines on both sides`() {
+        assertEquals(SportsSlabNames("Patriots", "Chiefs", lines = 1), sportsSlabNames("Patriots", "Chiefs", lineLength = 14))
+        assertEquals(
+            SportsSlabNames("New England\nPatriots", "Kansas City\nChiefs", lines = 2),
+            sportsSlabNames("New England Patriots", "Kansas City Chiefs", lineLength = 14),
+        )
+        assertEquals("a single word cannot break", 1, sportsSlabNames("Timberwolves", "Heat", lineLength = 10).lines)
+    }
+
+    @Test
+    fun `a text shrinks to keep its lines, then wraps, and is cut only for a word too long`() {
+        fun fit(
+            line: Float,
+            word: Float,
+            lineScaleMin: Float = 1f,
+        ) = sportsTextFit(line, word, maxWidth = 100f, lineScaleMin = lineScaleMin, scaleMin = 0.5f)
+
+        assertEquals(SportsTextFit(1f, wraps = true), fit(line = 100f, word = 60f))
+        assertEquals(SportsTextFit(1f, wraps = true), fit(line = 125f, word = 60f))
+        assertEquals(SportsTextFit(0.8f, wraps = true), fit(line = 125f, word = 60f, lineScaleMin = 0.8f))
+        assertEquals("not below the smallest scale", SportsTextFit(1f, wraps = true), fit(line = 250f, word = 60f, lineScaleMin = 0f))
+        assertEquals(SportsTextFit(0.8f, wraps = true), fit(line = 400f, word = 125f))
+        assertEquals(SportsTextFit(0.5f, wraps = false), fit(line = 400f, word = 250f))
+    }
+
+    @Test
     fun `the trailing side and the loser are dimmed, and a tie dims nobody`() {
         assertTrue(isSportsTeamBehind(live, live.away, hideScores = false))
         assertFalse(isSportsTeamBehind(live, live.home, hideScores = false))
@@ -67,6 +99,14 @@ class SportsBoardGameTextTest {
         assertEquals(SMALL, sportsLogoUrl(SMALL, null, sizePx = 200f))
         assertEquals(LARGE, sportsLogoUrl(" ", LARGE, sizePx = 24f))
         assertNull(sportsLogoUrl("file:///logo.png", null, sizePx = 24f))
+    }
+
+    @Test
+    fun `a dark logo is tried first and the size rule still picks what follows`() {
+        assertEquals(listOf(DARK, SMALL), sportsLogoUrls(SMALL, LARGE, DARK, sizePx = 64f))
+        assertEquals(listOf(DARK, LARGE), sportsLogoUrls(SMALL, LARGE, DARK, sizePx = 65f))
+        assertEquals(listOf(SMALL), sportsLogoUrls(SMALL, null, logoDark = null, sizePx = 24f))
+        assertEquals(emptyList<String>(), sportsLogoUrls(null, null, logoDark = " ", sizePx = 24f))
     }
 
     private fun describe(
@@ -98,6 +138,7 @@ class SportsBoardGameTextTest {
     private companion object {
         const val SMALL = "https://example.test/50/uta.png"
         const val LARGE = "https://example.test/500/uta.png"
+        const val DARK = "https://example.test/500-dark/uta.png"
         val LABELS =
             SportsLabels(
                 live = "LIVE",

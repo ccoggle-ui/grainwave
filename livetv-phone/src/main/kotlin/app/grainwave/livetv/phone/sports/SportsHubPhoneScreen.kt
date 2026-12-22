@@ -72,6 +72,7 @@ import app.grainwave.livetv.sports.SportsLabels
 import app.grainwave.livetv.sports.SportsLeagueOption
 import app.grainwave.livetv.sports.SportsPlaybackHelper
 import app.grainwave.livetv.sports.SportsSource
+import app.grainwave.livetv.sports.sportsLeagueCode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -498,6 +499,8 @@ private fun HubHeader(
     modifier: Modifier,
 ) {
     val leagues = scope.state.leagues
+    // Narrower buttons keep both on one line of a phone at a large font.
+    val compact = sportsBoardLargeText()
     val entries: @Composable (Modifier) -> Unit = { entriesModifier ->
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(SportsBoardDimens.Gap),
@@ -508,6 +511,7 @@ private fun HubHeader(
                 SportsBoardButton(
                     label = stringResource(R.string.livetv_phone_sports_teams),
                     icon = Icons.Outlined.StarOutline,
+                    compact = compact,
                     onClick = scope.actions.onOpenTeams,
                     modifier = Modifier.testTag(SPORTS_PHONE_TEAMS_TAG),
                 )
@@ -515,6 +519,7 @@ private fun HubHeader(
             SportsBoardButton(
                 label = stringResource(R.string.livetv_phone_sports_calendar),
                 icon = Icons.Outlined.CalendarMonth,
+                compact = compact,
                 onClick = scope.actions.onOpenCalendar,
                 modifier = Modifier.testTag(SPORTS_PHONE_CALENDAR_TAG),
             )
@@ -553,7 +558,12 @@ private fun LeagueFilter(
     onSelect: (String?) -> Unit,
     modifier: Modifier,
 ) {
-    LazyRow(contentPadding = PaddingValues(horizontal = SportsBoardDimens.Gutter), modifier = modifier) {
+    val listState = rememberLazyListState()
+    LazyRow(
+        state = listState,
+        contentPadding = PaddingValues(horizontal = SportsBoardDimens.Gutter),
+        modifier = modifier.sportsFadingEdges(listState),
+    ) {
         item(key = "all") {
             SportsBoardTab(
                 label = stringResource(R.string.livetv_phone_group_all),
@@ -564,7 +574,8 @@ private fun LeagueFilter(
         }
         items(items = leagues, key = { "league:${it.id}" }) { league ->
             SportsBoardTab(
-                label = league.name,
+                label = sportsLeagueCode(league.id, league.name),
+                description = league.name,
                 selected = selected == league.id,
                 onClick = { onSelect(league.id) },
                 modifier = Modifier.testTag(sportsPhoneLeagueTag(league.id)),
