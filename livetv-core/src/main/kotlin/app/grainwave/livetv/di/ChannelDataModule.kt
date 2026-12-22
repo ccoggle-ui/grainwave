@@ -19,6 +19,7 @@ import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.repository.CompositeChannelSource
 import app.grainwave.livetv.repository.EffectiveSourceResolver
 import app.grainwave.livetv.repository.EnabledLocalSourceProbe
+import app.grainwave.livetv.repository.GroupOverrideRepository
 import app.grainwave.livetv.repository.LiveSearchRepository
 import app.grainwave.livetv.repository.LocalChannelRepository
 import app.grainwave.livetv.security.CredentialVault
@@ -62,12 +63,15 @@ val channelDataModule: Module = module {
     single { get<LiveTvDatabase>().liveCacheDao() }
     single { get<LiveTvDatabase>().hiddenDao() }
     single { get<LiveTvDatabase>().favoriteListsDao() }
+    single { get<LiveTvDatabase>().groupOverrideDao() }
+    single { GroupOverrideRepository(dao = get()) }
     single<ChannelRepository> {
         ChannelRepository(
             dao = get(),
             api = get(),
             sessionProvider = get(),
             availabilityHolder = get(),
+            groupOverrideDao = get(),
         )
     }
 
@@ -184,6 +188,7 @@ val channelDataModule: Module = module {
                     fetcherFactory = { config -> credentialAwareFetcher(config) { credentialVault } },
                     scope = channelScope,
                     refreshCoordinator = refreshCoordinator,
+                    groupOverrideDao = database.groupOverrideDao(),
                 )
             },
         )

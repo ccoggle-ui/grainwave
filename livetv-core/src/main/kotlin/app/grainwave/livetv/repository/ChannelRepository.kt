@@ -9,6 +9,7 @@ import app.grainwave.livetv.api.FavoritesResponse
 import app.grainwave.livetv.api.GatewayProblemCodes
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.LiveTvApi
+import app.grainwave.livetv.data.GroupOverrideDao
 import app.grainwave.livetv.data.LiveCacheDao
 import app.grainwave.livetv.data.LiveCacheMeta
 import app.grainwave.livetv.data.LiveCacheSnapshot
@@ -16,6 +17,7 @@ import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.data.LiveChannelOrderEntity
 import app.grainwave.livetv.data.LiveFavoriteEntity
 import app.grainwave.livetv.data.LiveGroupEntity
+import app.grainwave.livetv.data.LiveGroupOverrideEntity
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.session.SiloSessionProvider
 import kotlin.comparisons.nullsLast
@@ -33,6 +35,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEmpty
 import kotlinx.coroutines.flow.update
@@ -60,6 +63,7 @@ class ChannelRepository(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clockMs: () -> Long = System::currentTimeMillis,
     private val availabilityHolder: LiveTvAvailabilityHolder? = null,
+    private val groupOverrideDao: GroupOverrideDao? = null,
 ) : GuideChannelSource {
     /** Feature names advertised by the active Live TV gateway, or empty when unavailable. */
     val gatewayFeatures: StateFlow<Set<String>> =
@@ -135,11 +139,14 @@ class ChannelRepository(
         suspend fun publish() {
             while (true) {
                 val refreshStatus = status.value
-                val rows = CacheRows(withContext(ioDispatcher) { dao.getSnapshot(scope) })
+                val (rows, groupOverrides) =
+                    withContext(ioDispatcher) {
+                        CacheRows(dao.getSnapshot(scope)) to groupOverrideDao?.getForScope(scope).orEmpty()
+                    }
                 // A refresh that started or finished while the rows were read leaves the pair
                 // inconsistent, so read both again instead of publishing the mix.
                 if (status.value != refreshStatus) continue
-                val next = buildState(rows = rows, refreshStatus = refreshStatus)
+                val next = buildState(rows = rows, refreshStatus = refreshStatus, groupOverrides = groupOverrides)
                 if (next != published) {
                     published = next
                     latest.value = next
@@ -161,8 +168,10 @@ class ChannelRepository(
         }
         trigger.trySend(Unit)
 
-        // The five cache tables and the refresh status are change signals only: [publish] re-reads
-        // the rows they point at in one transaction, so no emission can mix tables.
+        // The cache tables, group overrides, and refresh status are change signals only: [publish]
+        // re-reads the rows they point at in one transaction, so no emission can mix tables.
+        val overrideChanges: Flow<Unit> =
+            groupOverrideDao?.observeForScope(scope)?.map { } ?: flowOf(Unit)
         combine(
             dao.observeMeta(scope),
             dao.observeGroups(scope),
@@ -170,6 +179,7 @@ class ChannelRepository(
             dao.observeFavorites(scope),
             dao.observeChannelOrder(scope),
         ) { _, _, _, _, _ -> }
+            .combine(overrideChanges) { _, _ -> }
             .combine(status) { _, _ -> }
             .collect { publish() }
     }.distinctUntilChanged()
@@ -249,6 +259,9 @@ class ChannelRepository(
         when (val result = api.channels(ifNoneMatch = meta?.token)) {
             is GatewayResult.Success -> {
                 persistCatalog(scope, result.data, result.data.etag.ifEmpty { result.etag.orEmpty() })
+                if (!result.data.stale) {
+                    reconcileGroupOverrides(scope, presentGroupIds(result.data))
+                }
                 syncUserLists(scope)
                 ChannelsRefreshResult.Updated
             }
@@ -260,6 +273,9 @@ class ChannelRepository(
                     when (val retry = api.channels(ifNoneMatch = null)) {
                         is GatewayResult.Success -> {
                             persistCatalog(scope, retry.data, retry.data.etag.ifEmpty { retry.etag.orEmpty() })
+                            if (!retry.data.stale) {
+                                reconcileGroupOverrides(scope, presentGroupIds(retry.data))
+                            }
                             syncUserLists(scope)
                             ChannelsRefreshResult.Updated
                         }
@@ -267,12 +283,73 @@ class ChannelRepository(
                         else -> failedResult(retry)
                     }
                 } else {
+                    if (!meta.stale) {
+                        reconcileGroupOverridesFromCache(scope)
+                    }
                     syncUserLists(scope)
                     ChannelsRefreshResult.NotModified
                 }
             }
 
             else -> failedResult(result)
+        }
+    }
+
+    private fun presentGroupIds(response: ChannelsResponse): Set<Int> {
+        val nonEmptyChannelGroupIds = response.channels.mapTo(HashSet()) { it.groupId }
+        return response.groups
+            .asSequence()
+            .map { it.id }
+            .filter { it in nonEmptyChannelGroupIds }
+            .toSet()
+    }
+
+    private suspend fun reconcileGroupOverridesFromCache(scope: String) {
+        val overrideDao = groupOverrideDao ?: return
+        val existing = withContext(ioDispatcher) { overrideDao.getForScope(scope) }
+        if (existing.isEmpty()) return
+        val present =
+            withContext(ioDispatcher) {
+                val nonEmpty = dao.getGroupChannelCounts(scope).mapTo(HashSet()) { it.groupId }
+                dao.getGroups(scope)
+                    .asSequence()
+                    .map { it.groupId }
+                    .filter { it in nonEmpty }
+                    .toSet()
+            }
+        applyReconcileResult(overrideDao, scope, existing, present)
+    }
+
+    private suspend fun reconcileGroupOverrides(
+        scope: String,
+        presentGroupIds: Set<Int>,
+    ) {
+        val overrideDao = groupOverrideDao ?: return
+        val existing = withContext(ioDispatcher) { overrideDao.getForScope(scope) }
+        if (existing.isEmpty()) return
+        applyReconcileResult(overrideDao, scope, existing, presentGroupIds)
+    }
+
+    private suspend fun applyReconcileResult(
+        overrideDao: GroupOverrideDao,
+        scope: String,
+        existing: List<LiveGroupOverrideEntity>,
+        presentGroupIds: Set<Int>,
+    ) {
+        val result =
+            reconcileGroupOverrides(
+                existing = existing,
+                presentGroupIds = presentGroupIds,
+                isRefreshCountable = true,
+            )
+        if (result.upserts.isNotEmpty() || result.deletedGroupIds.isNotEmpty()) {
+            withContext(ioDispatcher) {
+                overrideDao.applyReconcile(
+                    scope = scope,
+                    upserts = result.upserts,
+                    deletedGroupIds = result.deletedGroupIds,
+                )
+            }
         }
     }
 
@@ -426,6 +503,7 @@ class ChannelRepository(
     private fun buildState(
         rows: CacheRows,
         refreshStatus: RefreshStatus,
+        groupOverrides: List<LiveGroupOverrideEntity>,
     ): ChannelsState {
         val byId = rows.channels.associateBy { it.channelId }
         val favoriteChannels =
@@ -435,46 +513,50 @@ class ChannelRepository(
         val allChannels = rows.channels.sortedWith(NUMBER_ORDER)
         val channelsByGroupId = rows.channels.groupBy { it.groupId }
         val groups =
-            buildList {
-                add(
-                    ChannelGroupView(
-                        id = ChannelGroupIds.FAVORITES,
-                        name = FAVORITES_NAME,
-                        order = size,
-                        channels = favoriteChannels,
-                        isVirtual = true,
-                    ),
-                )
-                add(
-                    ChannelGroupView(
-                        id = ChannelGroupIds.ALL,
-                        name = ALL_NAME,
-                        order = size,
-                        channels = allChannels,
-                        isVirtual = true,
-                    ),
-                )
-                rows.groups
-                    .sortedBy { it.sortIndex }
-                    .forEach { group ->
-                        val groupChannels =
-                            orderByCustomPositions(
-                                channels = channelsByGroupId[group.groupId].orEmpty(),
-                                positions = positions,
-                            )
-                        if (groupChannels.isNotEmpty()) {
-                            add(
-                                ChannelGroupView(
-                                    id = group.groupId.toString(),
-                                    name = group.name,
-                                    order = size,
-                                    channels = groupChannels,
-                                    gatewayGroupId = group.groupId,
-                                ),
-                            )
-                        }
-                    }
-            }
+            applyGroupOverrides(
+                groups =
+                    buildList {
+                        add(
+                            ChannelGroupView(
+                                id = ChannelGroupIds.FAVORITES,
+                                name = FAVORITES_NAME,
+                                order = size,
+                                channels = favoriteChannels,
+                                isVirtual = true,
+                            ),
+                        )
+                        add(
+                            ChannelGroupView(
+                                id = ChannelGroupIds.ALL,
+                                name = ALL_NAME,
+                                order = size,
+                                channels = allChannels,
+                                isVirtual = true,
+                            ),
+                        )
+                        rows.groups
+                            .sortedBy { it.sortIndex }
+                            .forEach { group ->
+                                val groupChannels =
+                                    orderByCustomPositions(
+                                        channels = channelsByGroupId[group.groupId].orEmpty(),
+                                        positions = positions,
+                                    )
+                                if (groupChannels.isNotEmpty()) {
+                                    add(
+                                        ChannelGroupView(
+                                            id = group.groupId.toString(),
+                                            name = group.name,
+                                            order = size,
+                                            channels = groupChannels,
+                                            gatewayGroupId = group.groupId,
+                                        ),
+                                    )
+                                }
+                            }
+                    },
+                overrides = groupOverrides,
+            )
         return ChannelsState(
             groups = groups,
             channels = allChannels,

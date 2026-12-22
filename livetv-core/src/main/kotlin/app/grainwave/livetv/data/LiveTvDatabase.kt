@@ -36,7 +36,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * `livetv_programmes` and `livetv_programmes_staging`. Version 8 adds `livetv_fav_lists` and
  * `livetv_fav_list_items` (with `ON DELETE CASCADE` on `listId`) for device-local extra favorites
  * lists and custom channel groups. Version 9 adds indices on `livetv_local_ids(localId)` and
- * `livetv_fav_list_items(listId)`.
+ * `livetv_fav_list_items(listId)`. Version 10 adds `livetv_group_overrides` for per-device
+ * channel group position and display name overrides.
  */
 @Database(
     entities = [
@@ -52,8 +53,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LiveHiddenEntity::class,
         LiveFavListEntity::class,
         LiveFavListItemEntity::class,
+        LiveGroupOverrideEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class LiveTvDatabase : RoomDatabase() {
@@ -66,6 +68,8 @@ abstract class LiveTvDatabase : RoomDatabase() {
     abstract fun hiddenDao(): HiddenDao
 
     abstract fun favoriteListsDao(): FavoriteListsDao
+
+    abstract fun groupOverrideDao(): GroupOverrideDao
 
     companion object {
         const val DATABASE_NAME: String = "livetv.db"
@@ -324,12 +328,29 @@ abstract class LiveTvDatabase : RoomDatabase() {
                 }
             }
 
+        /**
+         * v9→v10: adds `livetv_group_overrides` for per-device channel group position and display
+         * name overrides, keyed by `(scope, groupId)` matching `livetv_groups`, with
+         * `missedRefreshes` defaulting to `0`.
+         */
+        val MIGRATION_9_10 =
+            object : Migration(9, 10) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `livetv_group_overrides` (`scope` TEXT NOT NULL, " +
+                            "`groupId` INTEGER NOT NULL, `position` INTEGER, `displayName` TEXT, " +
+                            "`missedRefreshes` INTEGER NOT NULL DEFAULT 0, " +
+                            "PRIMARY KEY(`scope`, `groupId`))",
+                    )
+                }
+            }
+
         /** Builds the on-device database; the caller owns the instance and closes it. */
         fun build(context: Context): LiveTvDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 LiveTvDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10).build()
     }
 }

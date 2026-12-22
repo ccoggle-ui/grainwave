@@ -557,6 +557,45 @@ class LiveTvMigrationInstrumentedTest {
         }
     }
 
+    @Test
+    fun migration9To10CreatesGroupOverridesTable() {
+        val gatewayScope = SourceId.GATEWAY.value
+        migrationHelper.createDatabase(MIGRATION_9_TO_10_DATABASE_NAME, 9).use { database ->
+            database.execSQL(
+                "INSERT INTO livetv_groups (scope, groupId, sortIndex, name) VALUES " +
+                    "('$gatewayScope', -7, 0, 'Merged Sports')",
+            )
+        }
+
+        migrationHelper.runMigrationsAndValidate(
+            MIGRATION_9_TO_10_DATABASE_NAME,
+            10,
+            true,
+            LiveTvDatabase.MIGRATION_9_10,
+        ).use { database ->
+            assertEquals(
+                1,
+                countRows(database, "SELECT COUNT(*) FROM livetv_groups WHERE scope = '$gatewayScope' AND groupId = -7"),
+            )
+            database.execSQL(
+                "INSERT INTO livetv_group_overrides (scope, groupId, position, displayName) VALUES " +
+                    "('$gatewayScope', -7, 0, 'Top Sports')",
+            )
+            database.query(
+                "SELECT scope, groupId, position, displayName, missedRefreshes " +
+                    "FROM livetv_group_overrides WHERE scope = '$gatewayScope' AND groupId = -7",
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(gatewayScope, cursor.getString(0))
+                assertEquals(-7, cursor.getInt(1))
+                assertEquals(0, cursor.getInt(2))
+                assertEquals("Top Sports", cursor.getString(3))
+                assertEquals(0, cursor.getInt(4))
+                assertFalse(cursor.moveToNext())
+            }
+        }
+    }
+
     private fun countRows(
         database: androidx.sqlite.db.SupportSQLiteDatabase,
         sql: String,
@@ -575,6 +614,7 @@ class LiveTvMigrationInstrumentedTest {
         const val MIGRATION_6_TO_7_DATABASE_NAME = "migration-6-to-7"
         const val MIGRATION_7_TO_8_DATABASE_NAME = "migration-7-to-8"
         const val MIGRATION_8_TO_9_DATABASE_NAME = "migration-8-to-9"
+        const val MIGRATION_9_TO_10_DATABASE_NAME = "migration-9-to-10"
         const val XTREAM_SOURCE_ID = "xtream-legacy"
         const val M3U_SOURCE_ID = "m3u-keep"
     }

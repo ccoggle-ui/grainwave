@@ -152,6 +152,7 @@ class RoomLocalStreamLookupColdStartTest {
 
         override fun hiddenDao(): HiddenDao = error("unused in this test")
         override fun favoriteListsDao(): app.grainwave.livetv.data.FavoriteListsDao = error("unused in this test")
+        override fun groupOverrideDao(): app.grainwave.livetv.data.GroupOverrideDao = error("unused in this test")
 
         override fun createInvalidationTracker(): InvalidationTracker = error("unused in this test")
 
