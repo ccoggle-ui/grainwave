@@ -200,6 +200,9 @@ data class GuideWindowEntry(
     val etag: String?,
     val fetchedAtMs: Long,
 ) {
+    /** [programmesByChannelId] with the times parsed: once per loaded window, by whichever merge needs it first. */
+    internal val timedProgrammes: Map<Int, List<TimedProgramme>> by lazy { programmesByChannelId.withTimes() }
+
     /** `true` when this entry was fetched less than [ttlMs] before [nowMs]. */
     fun isFreshAt(
         nowMs: Long,
@@ -283,13 +286,13 @@ class GuideWindowLoader(
             return GuideWindowLoad.Loaded(emptyMap(), stale = false)
         }
 
-        val slices = ArrayList<GuideWindowSlice>()
+        val entries = ArrayList<GuideWindowEntry>()
         var stale = false
         var failure: GuideWindowLoad.Failed? = null
         for (chunk in guideChannelChunks(channelIds, maxChannelsPerRequest)) {
             when (val chunkLoad = windowChunk(start, chunk, forceRefresh)) {
                 is ChunkLoad.Loaded -> {
-                    slices.add(chunkLoad.entry.toSlice())
+                    entries.add(chunkLoad.entry)
                     stale = stale || chunkLoad.stale
                 }
 
@@ -297,8 +300,8 @@ class GuideWindowLoader(
             }
         }
 
-        if (slices.isEmpty() && failure != null) return failure
-        return GuideWindowLoad.Loaded(mergeGuideWindows(slices), stale)
+        if (entries.isEmpty() && failure != null) return failure
+        return GuideWindowLoad.Loaded(mergeTimedWindows(entries.map { it.timedProgrammes }), stale)
     }
 
     private suspend fun windowChunk(

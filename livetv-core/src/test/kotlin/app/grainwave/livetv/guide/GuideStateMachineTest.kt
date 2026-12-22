@@ -11,7 +11,13 @@ import app.grainwave.livetv.repository.ChannelsRefreshResult
 import app.grainwave.livetv.repository.ChannelsState
 import java.util.Collections
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
@@ -19,13 +25,18 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,6 +48,11 @@ private const val AIRING_END = "2026-12-03T19:00:00Z"
 private const val PREFETCHED_START = "2026-12-03T12:00:00Z"
 private const val EARLIER_WINDOW_START = "2026-12-03T09:00:00Z"
 private const val EARLIER_MERGED_START = "2026-12-03T06:00:00Z"
+private const val HELD_PREFETCH_START = "2026-12-03T15:00:00Z"
+private const val NEXT_DAY_START = "2026-12-04T18:00:00Z"
+
+/** Virtual time that outlasts the focus debounce and any merge delay. */
+private const val SETTLE_MS = 2_000L
 
 /**
  * Virtual-time budget for a state or request the test asserts must arrive. Bounded so a window the
@@ -45,6 +61,7 @@ private const val EARLIER_MERGED_START = "2026-12-03T06:00:00Z"
  */
 private const val AWAIT_MS = 5_000L
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class GuideStateMachineTest {
 
     @Test
@@ -285,6 +302,187 @@ class GuideStateMachineTest {
         }
     }
 
+    @Test
+    fun `settling where every window is cached merges nothing and emits nothing`() = runTest {
+        val fixture = Fixture(this)
+        awaitLoadedAiringRow(fixture)
+        advanceTimeBy(SETTLE_MS)
+        val readsBefore = fixture.fetcher.programmeReads.get()
+        assertEquals(
+            "each loaded programme is read once, however many merges it takes part in",
+            fixture.fetcher.starts.value.size * fixture.machine.state.value.channels.size,
+            readsBefore,
+        )
+
+        fixture.machine.moveFocus(row = 1, column = 0)
+        val moved = fixture.machine.state.value
+        advanceTimeBy(SETTLE_MS)
+
+        assertEquals("a settled focus on cached windows must not go through the programmes", readsBefore, fixture.fetcher.programmeReads.get())
+        assertSame(moved, fixture.machine.state.value)
+    }
+
+    @Test
+    fun `a full prefetch round shows its windows in two merges`() = runTest {
+        val fixture = Fixture(this)
+        val merges = mutableListOf<Map<Int, List<GuideProgrammeDto>>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            fixture.machine.state.collect { state ->
+                val programmes = state.programmesByChannel
+                if (programmes.isNotEmpty() && merges.lastOrNull() !== programmes) merges.add(programmes)
+            }
+        }
+
+        advanceTimeBy(SETTLE_MS)
+
+        assertEquals("the focused window shows first, on its own", listOf(AIRING_START), merges.first().getValue(1).map { it.start })
+        assertEquals("the four windows around it follow together", listOf(1, 5), merges.map { it.getValue(1).size })
+    }
+
+    @Test
+    fun `a slow window does not hold back the others`() = runTest {
+        val fetcher = FakeGuideFetcher().apply { hold(HELD_PREFETCH_START) }
+        val fixture = Fixture(this, fetcher = fetcher)
+
+        advanceTimeBy(GUIDE_MERGE_COALESCE_MS + 1)
+
+        val starts = fixture.shownStarts(channelId = 1)
+        assertTrue("$PREFETCHED_START has landed and must show: $starts", PREFETCHED_START in starts)
+        assertFalse(HELD_PREFETCH_START in starts)
+    }
+
+    @Test
+    fun `windows loaded by a prefetch that is then cancelled still show`() = runTest {
+        val fetcher = FakeGuideFetcher().apply {
+            hold(HELD_PREFETCH_START)
+            hold(NEXT_DAY_START)
+        }
+        val fixture = Fixture(this, fetcher = fetcher)
+        runCurrent()
+        assertEquals("only the focused window is merged so far", listOf(AIRING_START), fixture.shownStarts(channelId = 1))
+
+        fixture.machine.setWindowStart(parseGuideInstantMs(NEXT_DAY_START)!!)
+        advanceTimeBy(SETTLE_MS)
+
+        val starts = fixture.shownStarts(channelId = 1)
+        assertTrue("$PREFETCHED_START was loaded before the cancel: $starts", PREFETCHED_START in starts)
+    }
+
+    @Test
+    fun `focus moved while a merge runs stays on the programme it moved to`() = runTest {
+        val (fixture, io) = fixtureWithHeldMerge()
+
+        val before = fixture.machine.state.value.programmesByChannel.getValue(2).indexOfFirst { it.start == AIRING_START }
+        fixture.machine.moveFocus(row = 1, column = before)
+        io.release()
+        advanceTimeBy(SETTLE_MS)
+
+        val state = fixture.machine.state.value
+        val after = state.programmesByChannel.getValue(2).indexOfFirst { it.start == AIRING_START }
+        assertTrue("the merge must shift the focused programme's index", after != before)
+        assertEquals(GuideFocus(row = 1, column = after), state.focusedPosition)
+        assertEquals("2", state.focusedChannel?.channelId)
+        assertEquals(AIRING_START, state.focusedProgramme?.start)
+    }
+
+    @Test
+    fun `a group switched while a merge runs never shows the old group's programmes`() = runTest {
+        val (fixture, io) = fixtureWithHeldMerge()
+
+        fixture.machine.selectGroup("20")
+
+        val switched = fixture.machine.state.value
+        assertEquals(setOf(2), switched.programmesByChannel.keys)
+        assertTrue("cached programmes show with the switch", EARLIER_WINDOW_START in fixture.shownStarts(channelId = 2))
+
+        io.release()
+        advanceTimeBy(SETTLE_MS)
+        assertEquals(setOf(2), fixture.machine.state.value.programmesByChannel.keys)
+    }
+
+    @Test
+    fun `windows dropped from the cache while a merge runs are not shown`() = runTest {
+        val (fixture, io) = fixtureWithHeldMerge()
+
+        fixture.cache.invalidateAll()
+        var droppedWindowShown = false
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            fixture.machine.state.collect {
+                if (EARLIER_WINDOW_START in fixture.shownStarts(channelId = 1)) droppedWindowShown = true
+            }
+        }
+        io.release()
+        advanceTimeBy(SETTLE_MS)
+
+        val cached = fixture.cache.snapshot().map { (_, entry) -> formatGuideInstantUtc(entry.startUtcMs) }
+        assertFalse("the invalidated window is gone from the cache", EARLIER_WINDOW_START in cached)
+        assertFalse("not even until the next merge", droppedWindowShown)
+        assertEquals(cached.sorted(), fixture.shownStarts(channelId = 1))
+    }
+
+    @Test
+    fun `a channel whose programmes did not change keeps its list when other rows load`() = runTest {
+        val channels = (1..90).map { entity(it, groupId = 10) }
+        val fixture = Fixture(this, catalog = allGroup(channels))
+        advanceTimeBy(SETTLE_MS)
+        val before = fixture.machine.state.value.programmesByChannel
+
+        fixture.machine.moveFocus(row = 80, column = 0)
+        advanceTimeBy(SETTLE_MS)
+
+        val after = fixture.machine.state.value.programmesByChannel
+        assertTrue("the move must load more rows", after.size > before.size)
+        assertSame(before.getValue(1), after.getValue(1))
+    }
+
+    @Test
+    fun `an equal catalog made of new lists keeps the lists already shown`() = runTest {
+        val fixture = Fixture(this, catalog = allGroup((1..3).map { entity(it, groupId = 10) }))
+        advanceTimeBy(SETTLE_MS)
+        val before = fixture.machine.state.value
+
+        fixture.source.catalog.value = allGroup((1..3).map { entity(it, groupId = 10) }).copy(stale = true)
+        advanceTimeBy(SETTLE_MS)
+
+        val after = fixture.machine.state.value
+        assertSame(before.channels, after.channels)
+        assertSame(before.groups, after.groups)
+        assertSame(before.programmesByChannel, after.programmesByChannel)
+    }
+
+    /**
+     * A guide that has loaded the [EARLIER_WINDOW_START] window, with the merge that would show it held on the
+     * io dispatcher until [HoldingDispatcher.release].
+     */
+    private suspend fun TestScope.fixtureWithHeldMerge(): Pair<Fixture, HoldingDispatcher> {
+        val io = HoldingDispatcher(StandardTestDispatcher(testScheduler))
+        val fetcher = FakeGuideFetcher()
+        val earlier = fetcher.hold(EARLIER_WINDOW_START)
+        val fixture = Fixture(this, fetcher = fetcher, ioDispatcher = io)
+        awaitLoadedAiringRow(fixture)
+        fixture.machine.setWindowStart(parseGuideInstantMs(EARLIER_WINDOW_START)!!)
+        runCurrent()
+
+        // One more dispatch lets the fetch return; the merge it asks for is the next.
+        io.holdAfter(1)
+        earlier.complete(Unit)
+        runCurrent()
+
+        val cached = fixture.cache.snapshot().map { (_, entry) -> formatGuideInstantUtc(entry.startUtcMs) }
+        assertTrue("the window must be loaded", EARLIER_WINDOW_START in cached)
+        assertFalse("its merge must be held", EARLIER_WINDOW_START in fixture.shownStarts(channelId = 1))
+        return fixture to io
+    }
+
+    /** A catalog whose only group is All, made of [channels]. */
+    private fun allGroup(channels: List<LiveChannelEntity>) = ChannelsState(
+        groups = listOf(
+            ChannelGroupView(id = ChannelGroupIds.ALL, name = "All", order = 0, channels = channels, isVirtual = true),
+        ),
+        channels = channels,
+        favoriteIds = emptySet(),
+    )
+
     private fun minimalCatalog(): ChannelsState {
         fun channel(id: Int) = LiveChannelEntity(
             scope = "scope",
@@ -327,12 +525,16 @@ class GuideStateMachineTest {
     )
 
     /** In-memory wiring of the state machine: a fixed clock, a fake catalog, a fake gateway. */
-    private class Fixture(testScope: kotlinx.coroutines.test.TestScope) {
-        val source = FakeChannelSource(catalog())
-        val fetcher = FakeGuideFetcher()
+    private class Fixture(
+        testScope: TestScope,
+        catalog: ChannelsState = catalog(),
+        val fetcher: FakeGuideFetcher = FakeGuideFetcher(),
+        ioDispatcher: CoroutineDispatcher = StandardTestDispatcher(testScope.testScheduler),
+    ) {
+        val source = FakeChannelSource(catalog)
         val sink = RecordingSink()
         private val clockMs = parseGuideInstantMs(NOW_UTC)!!
-        private val cache = GuideWindowCache(clock = { clockMs })
+        val cache = GuideWindowCache(clock = { clockMs })
         private val loader = GuideWindowLoader(cache = cache, fetcher = fetcher, clock = { clockMs })
 
         val machine = GuideStateMachine(
@@ -341,9 +543,13 @@ class GuideStateMachineTest {
             guideWindowCache = cache,
             guideWindowLoader = loader,
             clockMs = { clockMs },
-            ioDispatcher = StandardTestDispatcher(testScope.testScheduler),
+            ioDispatcher = ioDispatcher,
             effects = sink,
         )
+
+        /** Start times of the programmes shown for [channelId], in row order. */
+        fun shownStarts(channelId: Int): List<String> =
+            machine.state.value.programmesByChannel[channelId].orEmpty().map { it.start }
 
         fun channel(id: Int): LiveChannelEntity = source.catalog.value.channels.first { it.channelId == id.toString() }
 
@@ -401,15 +607,6 @@ class GuideStateMachineTest {
                     favoriteIds = setOf("3", "1"),
                 )
             }
-
-            fun entity(id: Int, groupId: Int) = LiveChannelEntity(
-                scope = "scope",
-                channelId = id.toString(),
-                sortIndex = id,
-                number = id.toDouble(),
-                name = "Channel $id",
-                groupId = groupId,
-            )
         }
     }
 
@@ -434,6 +631,14 @@ class GuideStateMachineTest {
         /** Threads that ran [fetch] calls, for the off-the-collecting-thread assertion. */
         val fetchThreads: MutableList<Thread> = Collections.synchronizedList(mutableListOf())
 
+        /** How often a programme was read from a fetched list, by the loader or by a merge. */
+        val programmeReads = AtomicInteger()
+
+        private val held = HashMap<String, CompletableDeferred<Unit>>()
+
+        /** Makes fetches of the window at [start] wait until the returned deferred completes. */
+        fun hold(start: String): CompletableDeferred<Unit> = CompletableDeferred<Unit>().also { held[start] = it }
+
         override suspend fun fetch(
             start: String,
             end: String,
@@ -442,14 +647,43 @@ class GuideStateMachineTest {
         ): GatewayResult<GuideResponse> {
             fetchThreads.add(Thread.currentThread())
             starts.update { it + start }
+            held[start]?.await()
             val startMs = parseGuideInstantMs(start) ?: 0L
             val endUtc = formatGuideInstantUtc(startMs + 3_600_000L)
             val programmes = channelIds.associate { id ->
-                id.toString() to listOf(
-                    GuideProgrammeDto(id = "prog-$start-$id", start = start, end = endUtc, title = "Show $id @ $start"),
-                )
+                val programme = GuideProgrammeDto(id = "prog-$start-$id", start = start, end = endUtc, title = "Show $id @ $start")
+                id.toString() to object : AbstractList<GuideProgrammeDto>() {
+                    override val size = 1
+
+                    override fun get(index: Int): GuideProgrammeDto = programme.also { programmeReads.incrementAndGet() }
+                }
             }
             return GatewayResult.Success(GuideResponse(programmes = programmes, stale = false), etag = "guide-v1")
+        }
+    }
+
+    /** Runs blocks on [target], or keeps them back once [holdAfter] has let its share through. */
+    private class HoldingDispatcher(private val target: CoroutineDispatcher) : CoroutineDispatcher() {
+        private val held = ArrayList<Pair<CoroutineContext, Runnable>>()
+        private var passes = Int.MAX_VALUE
+
+        fun holdAfter(dispatches: Int) {
+            passes = dispatches
+        }
+
+        fun release() {
+            passes = Int.MAX_VALUE
+            held.forEach { (context, block) -> target.dispatch(context, block) }
+            held.clear()
+        }
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            if (passes > 0) {
+                passes--
+                target.dispatch(context, block)
+            } else {
+                held.add(context to block)
+            }
         }
     }
 
@@ -470,3 +704,12 @@ class GuideStateMachineTest {
         }
     }
 }
+
+private fun entity(id: Int, groupId: Int) = LiveChannelEntity(
+    scope = "scope",
+    channelId = id.toString(),
+    sortIndex = id,
+    number = id.toDouble(),
+    name = "Channel $id",
+    groupId = groupId,
+)

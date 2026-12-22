@@ -107,41 +107,50 @@ fun GuideWindowEntry.toSlice(): GuideWindowSlice =
  * Duplicate ids that disagree (the backend edited the programme between the two fetches) keep the
  * first occurrence, i.e. the one from the earlier window in [slices].
  */
-fun mergeGuideWindows(slices: List<GuideWindowSlice>): Map<Int, List<GuideProgrammeDto>> {
-    if (slices.isEmpty()) return emptyMap()
+fun mergeGuideWindows(slices: List<GuideWindowSlice>): Map<Int, List<GuideProgrammeDto>> =
+    mergeTimedWindows(slices.map { it.programmesByChannelId.withTimes() })
 
-    val byChannel = LinkedHashMap<Int, LinkedHashMap<String, GuideProgrammeDto>>()
-    for (slice in slices) {
-        for ((channelId, programmes) in slice.programmesByChannelId) {
-            val forChannel = byChannel.getOrPut(channelId) { LinkedHashMap() }
-            for (programme in programmes) {
-                forChannel.putIfAbsent(programme.id, programme)
-            }
-        }
-    }
-
-    val merged = LinkedHashMap<Int, List<GuideProgrammeDto>>(byChannel.size)
-    for ((channelId, programmes) in byChannel) {
-        merged[channelId] =
-            programmes.values
-                .map { programme ->
-                    OrderedProgramme(
-                        startMs = parseGuideInstantMs(programme.start) ?: Long.MAX_VALUE,
-                        endMs = parseGuideInstantMs(programme.end) ?: Long.MAX_VALUE,
-                        programme = programme,
-                    )
-                }.sortedWith(
-                    compareBy({ it.startMs }, { it.endMs }, { it.programme.title }),
-                ).map { it.programme }
-    }
-    return merged
+/** A programme with its times parsed; a time that does not parse sorts last. */
+internal class TimedProgramme(
+    val programme: GuideProgrammeDto,
+) {
+    val startMs: Long = parseGuideInstantMs(programme.start) ?: Long.MAX_VALUE
+    val endMs: Long = parseGuideInstantMs(programme.end) ?: Long.MAX_VALUE
 }
 
-private data class OrderedProgramme(
-    val startMs: Long,
-    val endMs: Long,
-    val programme: GuideProgrammeDto,
-)
+private val CHRONOLOGICAL: Comparator<TimedProgramme> =
+    compareBy({ it.startMs }, { it.endMs }, { it.programme.title })
+
+/** One window's programmes per channel with their times parsed. */
+internal fun Map<Int, List<GuideProgrammeDto>>.withTimes(): Map<Int, List<TimedProgramme>> =
+    mapValues { (_, programmes) -> programmes.map { TimedProgramme(it) } }
+
+/** [mergeGuideWindows] for windows whose times are already parsed. */
+internal fun mergeTimedWindows(windows: List<Map<Int, List<TimedProgramme>>>): Map<Int, List<GuideProgrammeDto>> =
+    timedListsByChannel(windows) { true }.mapValues { (_, lists) -> mergeTimedLists(lists) }
+
+/** The lists the [windows] hold for each channel that [includes] accepts, in window order. */
+internal fun timedListsByChannel(
+    windows: List<Map<Int, List<TimedProgramme>>>,
+    includes: (Int) -> Boolean,
+): Map<Int, List<List<TimedProgramme>>> {
+    val byChannel = LinkedHashMap<Int, MutableList<List<TimedProgramme>>>()
+    for (window in windows) {
+        for ((channelId, programmes) in window) {
+            if (includes(channelId)) byChannel.getOrPut(channelId) { ArrayList() }.add(programmes)
+        }
+    }
+    return byChannel
+}
+
+/** One channel's [lists] merged: chronological, and the first occurrence of an id wins. */
+internal fun mergeTimedLists(lists: List<List<TimedProgramme>>): List<GuideProgrammeDto> {
+    val byId = LinkedHashMap<String, TimedProgramme>()
+    for (list in lists) {
+        for (timed in list) byId.putIfAbsent(timed.programme.id, timed)
+    }
+    return byId.values.sortedWith(CHRONOLOGICAL).map { it.programme }
+}
 
 /**
  * Formats [epochMs] as the `yyyy-MM-ddTHH:mm:ssZ` UTC timestamp the gateway accepts for
