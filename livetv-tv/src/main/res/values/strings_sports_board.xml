@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Game detail, calendar and channel picker of the sports board, on top of strings_game_detail.xml and strings_sports_hub.xml. -->
+    <!-- %1$s is a team's abbreviation, such as "NE". -->
+    <string name="livetv_game_following">Following %1$s</string>
+    <string name="livetv_game_injuries_title">Injuries</string>
+    <string name="livetv_game_injuries_loading">Loading injuries...</string>
+    <string name="livetv_game_injuries_unavailable">No injuries reported for this game.</string>
+    <!-- %1$s is a date, such as "Jan 4". -->
+    <string name="livetv_game_injury_return">Back %1$s</string>
+    <string name="livetv_sports_no_games_day">No games on this day</string>
+    <!-- Short form of livetv_sports_no_games_day, for a day of the calendar. -->
+    <string name="livetv_sports_no_games_day_short">No games</string>
+    <string name="livetv_sports_live_count">%1$d live</string>
+    <!-- Read out for a game: the away team, then the home team, each with its score when shown. -->
+    <string name="livetv_sports_spoken_matchup">%1$s at %2$s</string>
+    <plurals name="livetv_sports_game_count">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+</resources>
