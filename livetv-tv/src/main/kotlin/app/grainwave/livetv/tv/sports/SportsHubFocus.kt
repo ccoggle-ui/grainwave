@@ -282,6 +282,9 @@ internal class SportsHubFocus {
     /** The element focus is on its way to, while it waits for that element to be composed. */
     var pendingKey: String? = null
 
+    /** The element the hub itself last sent focus to. */
+    var placedKey: String? = null
+
     /** The layout focus was last placed in. */
     var layout: SportsHubLayout? = null
 

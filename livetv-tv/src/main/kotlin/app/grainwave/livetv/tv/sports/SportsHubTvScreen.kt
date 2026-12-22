@@ -424,7 +424,7 @@ internal fun SportsHubTvContent(
 /**
  * Puts focus where the viewer expects it whenever the hub's elements change.
  *
- * Until the viewer presses a key, focus follows the initial element, which moves as data arrives.
+ * Until the viewer presses a key or moves focus, it follows the initial element, which moves as data arrives.
  * After that it only moves when the focused element is gone. It never comes back from outside the
  * hub, such as from the section tabs.
  */
@@ -442,6 +442,8 @@ private fun SportsHubFocusEffect(
         val before = focus.layout
         focus.layout = layout
         if (focus.entered && held == null) return@LaunchedEffect
+        // TalkBack moves focus without a key press, and that is the viewer's choice too.
+        if (held != null && focus.placedKey != null && held != focus.placedKey) focus.settled = true
         val place = memory.place
         val target =
             when {
@@ -452,6 +454,7 @@ private fun SportsHubFocusEffect(
         if (place != null && layout.status == null) focus.settled = true
 
         focus.pendingKey = target
+        focus.placedKey = target
         mainState.showItem(layout.main.indexOf(SportsHubItems.of(target)))
         railState.showItem(layout.rail.indexOf(target))
         val presses = focus.keyPresses
