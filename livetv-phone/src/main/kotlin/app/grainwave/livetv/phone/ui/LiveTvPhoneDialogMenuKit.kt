@@ -674,7 +674,8 @@ internal fun LiveTvControlPill(
 /**
  * Capsule selection chip matching host `PersonDetailScreen.FilterChip` / `SiloNavPillSelected`:
  * solid `#EDEDED` / `#0B0B0C` when selected, translucent `White@0.08` + `1.dp` `White@0.12` border
- * when unselected, inside a `48.dp` minimum touch target.
+ * when unselected, inside a `48.dp` minimum touch target. [detail] is a short value after the label,
+ * such as a count; it stays whole when a long label is cut.
  */
 @Composable
 internal fun LiveTvFilterChip(
@@ -685,6 +686,7 @@ internal fun LiveTvFilterChip(
     role: Role = Role.RadioButton,
     selectedBackgroundColor: Color = LiveTvPhoneColors.Paper,
     selectedContentColor: Color = LiveTvPhoneColors.Ink,
+    detail: String? = null,
 ) {
     val bg = if (selected) selectedBackgroundColor else LiveTvPhoneColors.ChipUnselectedBg
     val fg = if (selected) selectedContentColor else LiveTvPhoneColors.SecondaryText
@@ -700,14 +702,29 @@ internal fun LiveTvFilterChip(
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            color = fg,
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                color = fg,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    color = fg,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Normal,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 

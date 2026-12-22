@@ -38,7 +38,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
-/** The full-screen Live TV tools opened from the guide's top bar. */
+/** The full-screen Live TV tools opened from the guide's top bar or its All groups sheet. */
 internal enum class LiveTvPhoneOverlayScreen {
     SEARCH,
     ORDER,
@@ -179,7 +179,10 @@ internal fun LiveTvPhoneOverlayContent(
         )
 
         LiveTvPhoneOverlayScreen.EDIT_GROUPS -> EditGroupsPhoneScreen(
+            groups = state.groups,
+            isLoading = state.isLoading,
             onBack = onBack,
+            commitScope = commitScope,
             modifier = modifier,
         )
     }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-package app.grainwave.livetv.tv.guide
+package app.grainwave.livetv.guide
 
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.repository.ChannelGroupIds
