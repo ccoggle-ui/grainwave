@@ -90,8 +90,8 @@ fun selectFeaturedGame(
  * - "Your teams": one tile per entry of [followedTeams], live teams first, then by next game.
  * - "Up next": the upcoming games of followed teams, except the featured one.
  * - "Also live": every live game, except the featured one.
- * - "Today": the finals and upcoming games of the local day [today] (`yyyy-MM-dd`) that no section
- *   above shows, by start time. Postponed and canceled games are left out.
+ * - "Today": the upcoming games and finals of the local day [today] (`yyyy-MM-dd`) that no section
+ *   above shows, upcoming first, each by start time. Postponed and canceled games are left out.
  *
  * [teams] is the team catalogue; it names a followed team that has no game in [games].
  */
@@ -125,7 +125,7 @@ fun buildSportsHubSections(
         today =
             games
                 .filter { it.day == today && it.id !in shown && !isCalledOff(it) }
-                .sortedWith(byStart),
+                .sortedWith(SPORTS_DAY_ORDER.then(byStart)),
     )
 }
 

@@ -93,7 +93,7 @@ class SportsHubSectionsTest {
     }
 
     @Test
-    fun `no game is in two sections and today runs in time order`() {
+    fun `no game is in two sections and today lists coming games before finals`() {
         val games =
             listOf(
                 game("live-mine", state = SportsContract.STATE_IN, followed = true),
@@ -111,7 +111,7 @@ class SportsHubSectionsTest {
         assertEquals("live-mine", sections.featured?.game?.id)
         assertEquals(listOf("mine-tonight", "mine-tomorrow"), sections.upNext.map { it.id })
         assertEquals(listOf("live-other"), sections.alsoLive.map { it.id })
-        assertEquals(listOf("final", "tonight"), sections.today.map { it.id })
+        assertEquals(listOf("tonight", "final"), sections.today.map { it.id })
     }
 
     @Test
