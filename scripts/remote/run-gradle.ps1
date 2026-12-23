@@ -146,6 +146,14 @@ if ($code -ne 0) {
     exit $code
 }
 
+# A run that asked only for tests, lint or compilation has no APK to collect; that is a pass, not exit 94.
+$requestedApk = @($rest | Where-Object { $_ -notmatch '^-' -and $_ -match '(assemble|package|install|bundle)|(^|:)build$' }).Count -gt 0
+if (-not $requestedApk) {
+    Write-Output 'run-gradle: no APK task requested; nothing to collect'
+    Write-Marker 'exit=0 no-apk-task'
+    exit 0
+}
+
 New-Item -Force -ItemType Directory $Outbox | Out-Null
 Get-ChildItem -LiteralPath $Outbox -Filter '*.apk' -File -ErrorAction SilentlyContinue |
     Remove-Item -Force -ErrorAction SilentlyContinue
