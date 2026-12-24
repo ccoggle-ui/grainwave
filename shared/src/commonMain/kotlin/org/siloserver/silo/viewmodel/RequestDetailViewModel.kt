@@ -86,10 +86,17 @@ data class RequestDetailUiState(
     val followNotice: RequestActionMessage? = null,
     /** Bumped when the server accepts a new request, for the success haptic. */
     val submittedCount: Int = 0,
+    // GRAINWAVE-SEAM: cancel sent requests. The screen sets both.
+    /** A sent request that can still be cancelled. */
+    val canStopSent: Boolean = false,
+    /** Replaces the status while a sent request is being cancelled. */
+    val stoppingLabel: UiText? = null,
 ) {
     val primaryAction: RequestPrimaryAction
         get() {
             val detail = detail ?: return RequestPrimaryAction.Loading
+            // GRAINWAVE-SEAM: cancel sent requests
+            if (stoppingLabel != null) return RequestPrimaryAction.Status(RequestDisplayState.OnTheWay)
             // The same state as the title's card: a title in the library opens
             // only when no active request says otherwise.
             val state = RequestDisplayState.of(detail.availability, detail.request)
@@ -136,8 +143,11 @@ data class RequestDetailUiState(
     /** Cancel is the requester's action, offered while the request is still pending. */
     val canCancel: Boolean
         get() {
+            // GRAINWAVE-SEAM: cancel sent requests
+            if (stoppingLabel != null) return false
             val record = record ?: return false
             if (isCancelling || isCancelUnconfirmed) return false
+            if (canStopSent) return true // GRAINWAVE-SEAM: cancel sent requests
             return RequestDisplayState.of(record).isCancelable
         }
 
@@ -184,7 +194,7 @@ data class RequestDetailUiState(
 
     /** The primary action's label. */
     val primaryActionTitle: UiText
-        get() = when (val action = primaryAction) {
+        get() = stoppingLabel ?: when (val action = primaryAction) { // GRAINWAVE-SEAM: cancel sent requests
             RequestPrimaryAction.Loading -> UiText.Raw("")
             RequestPrimaryAction.Request ->
                 UiText.Key(if (endedRequest == null) SharedString.RequestActionRequest else SharedString.RequestActionRequestAgain)
@@ -202,7 +212,8 @@ data class RequestDetailUiState(
 
     /** Whether the status card belongs on the page. */
     val showsStatus: Boolean
-        get() = progress?.let { it.display != RequestDisplayState.InLibrary } == true
+        get() = stoppingLabel == null && // GRAINWAVE-SEAM: cancel sent requests
+            progress?.let { it.display != RequestDisplayState.InLibrary } == true
 
     /**
      * The user's record while it's still the latest word on the title. A failed

@@ -127,16 +127,20 @@ class SentRequestCancelsTest {
 
             store.start(request())
             store.start(request())
-            assertTrue(store.state.value.isCancelling("req-1"))
+            assertTrue(store.state.value.isCancelling(request()))
             runCurrent()
 
             api.list = listOf(cancellation(CancellationState.Cancelling))
             held.complete(CancelCall.Ok(CancellationState.Cancelling))
             runCurrent()
 
+            store.start(request())
+            runCurrent()
+
             assertEquals(1, api.count("cancel"))
-            assertTrue(store.state.value.isCancelling("req-1"))
+            assertTrue(store.state.value.isCancelling(request()))
             assertEquals(listOf<SentCancelEvent>(SentCancelEvent.Started), events)
+            assertEquals(0, store.state.value.changes)
         }
 
     @Test
@@ -149,8 +153,47 @@ class SentRequestCancelsTest {
             store.start(request())
             runCurrent()
 
-            assertFalse(store.state.value.isCancelling("req-1"))
-            assertEquals(listOf(SentCancelEvent.Cancelled, SentCancelEvent.RequestsChanged), events)
+            assertEquals(listOf<SentCancelEvent>(SentCancelEvent.Cancelled), events)
+            assertEquals(1, store.state.value.changes)
+        }
+
+    @Test
+    fun `a request read before its cancel went through offers nothing until it is read again`() =
+        runTest {
+            api.list = listOf(cancellation(CancellationState.Cancelled, finishedAt = "2026-01-02T00:00:00Z"))
+            val store = store()
+            screen(store)
+            val state = store.state.value
+            val old = request()
+            val oldFailed = old.copy(outcome = "failed", updatedAt = "2026-01-01T23:59:59.5Z")
+
+            assertFalse(state.canStop(old))
+            assertTrue(state.isCancelling(old))
+            assertFalse(state.mask(oldFailed).isRemovableFailure)
+
+            val cancelled = old.copy(outcome = "cancelled")
+            assertSame(cancelled, state.mask(cancelled))
+            val triedAgain = old.copy(updatedAt = "2026-01-03T00:00:00Z")
+            assertTrue(state.canStop(triedAgain))
+            assertSame(triedAgain, state.mask(triedAgain))
+
+            store.start(old)
+            runCurrent()
+            assertEquals(0, api.count("cancel"))
+        }
+
+    @Test
+    fun `one that arrived is not offered again, one that gave up is`() =
+        runTest {
+            api.list = listOf(cancellation(CancellationState.Arrived, finishedAt = "2026-01-02T00:00:00Z"))
+            val store = store()
+            screen(store).cancel()
+            assertFalse(store.state.value.canStop(request()))
+            assertFalse(store.state.value.isCancelling(request()))
+
+            api.list = listOf(cancellation(CancellationState.GaveUp, finishedAt = "2026-01-02T00:00:00Z"))
+            screen(store)
+            assertTrue(store.state.value.canStop(request()))
         }
 
     @Test
@@ -167,11 +210,9 @@ class SentRequestCancelsTest {
             runCurrent()
 
             assertEquals(1, api.count("cancel"))
-            assertTrue(store.state.value.isCancelling("req-1"))
-            assertEquals(
-                listOf(SentCancelEvent.Refused(CancelRefusal.Unavailable), SentCancelEvent.RequestsChanged),
-                events,
-            )
+            assertTrue(store.state.value.isCancelling(request()))
+            assertEquals(listOf<SentCancelEvent>(SentCancelEvent.Refused(CancelRefusal.Unavailable)), events)
+            assertEquals(1, store.state.value.changes)
         }
 
     @Test
@@ -192,11 +233,13 @@ class SentRequestCancelsTest {
                 api.list = listOf(cancellation(CancellationState.Cancelling))
                 screen(store).cancel()
                 events.clear()
+                val before = store.state.value.changes
 
                 api.list = listOfNotNull(ending?.let { cancellation(it) })
                 advanceTimeBy(CANCEL_POLL_INTERVAL_MS * 3)
 
-                assertEquals("$ending", listOfNotNull(message, SentCancelEvent.RequestsChanged), events)
+                assertEquals("$ending", listOfNotNull(message), events)
+                assertEquals("$ending", before + 1, store.state.value.changes)
             }
         }
 
@@ -231,9 +274,13 @@ class SentRequestCancelsTest {
             assertEquals(4, api.count("list"))
 
             screen(store)
+            val second = screen(store)
             api.listFails = true
+            val whileFailing = api.count("list")
             advanceTimeBy(CANCEL_POLL_INTERVAL_MS + 1)
-            assertTrue("a failed poll keeps the last state", store.state.value.isCancelling("req-1"))
+            assertTrue("a failed poll keeps the last state", store.state.value.isCancelling(request()))
+            assertEquals("two screens share one poll", whileFailing + 1, api.count("list"))
+            second.cancel()
 
             api.listFails = false
             api.list = emptyList()
@@ -263,6 +310,29 @@ class SentRequestCancelsTest {
 
             assertEquals(SentCancelState(), store.state.value)
             assertTrue(events.isEmpty())
+        }
+
+    @Test
+    fun `news reaches one screen, and none after the identity changed`() =
+        runTest {
+            api.post = { CancelCall.Ok(CancellationState.Cancelled) }
+            val store = store()
+            val elsewhere = mutableListOf<SentCancelEvent>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { store.events.collect { elsewhere += it } }
+            screen(store)
+            store.start(request())
+            runCurrent()
+            assertEquals(1, events.size + elsewhere.size)
+
+            for (kind in listOf(IdentityTransitionKind.SERVER_SWITCH, IdentityTransitionKind.SIGN_OUT)) {
+                tokens.current = scopeOf("main")
+                screen(store).cancel()
+                store.start(request(id = "$kind"))
+                barrier.changing(kind) { tokens.current = null }
+                runCurrent()
+                assertFalse(store.state.value.available)
+                assertEquals("nothing was sent for $kind", 1, api.count("cancel"))
+            }
         }
 
     @Test
@@ -322,8 +392,10 @@ class SentRequestCancelsTest {
         updatedAt = "2026-01-01T00:00:00Z",
     )
 
-    private fun cancellation(state: CancellationState) =
-        Cancellation(requestId = "req-1", mediaType = "movie", tmdbId = 5, state = state)
+    private fun cancellation(
+        state: CancellationState,
+        finishedAt: String? = null,
+    ) = Cancellation(requestId = "req-1", mediaType = "movie", tmdbId = 5, state = state, finishedAt = finishedAt)
 
     private class FakeApi : SentCancelApi {
         val calls = mutableListOf<String>()

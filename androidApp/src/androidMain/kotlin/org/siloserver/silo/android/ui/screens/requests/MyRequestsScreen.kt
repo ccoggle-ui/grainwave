@@ -29,6 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState // GRAINWAVE-SEAM: cancel sent requests
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,7 +69,10 @@ fun MyRequestsScreen(
     onLibraryItemClick: (String) -> Unit,
     viewModel: MyRequestsViewModel = koinViewModel(),
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val loaded by viewModel.uiState.collectAsState()
+    // GRAINWAVE-SEAM: cancel sent requests
+    val sentCancels = rememberSentRequestCancelUi(viewModel::load)
+    val state by rememberUpdatedState(sentCancels.list(loaded))
     val router = rememberRequestRouter(koinInject(), onLibraryItemClick, onRequestDetailClick)
     var filter by remember { mutableStateOf<MyRequestsBucket?>(null) }
     var removeTarget by remember { mutableStateOf<MediaRequest?>(null) }
@@ -136,7 +140,10 @@ fun MyRequestsScreen(
                             showDivider = showDivider,
                             onOpen = { router.openRecord(record) },
                             onOpenInLibrary = record.libraryContentId?.takeIf { it.isNotBlank() }?.let { id -> { onLibraryItemClick(id) } },
-                            onCancel = if (state.canCancel(record)) ({ viewModel.cancel(record) }) else null,
+                            onCancel = if (state.canCancel(record)) ({ viewModel.cancel(record) }) else sentCancels.cancelAction(record), // GRAINWAVE-SEAM: cancel sent requests
+                            // GRAINWAVE-SEAM: cancel sent requests
+                            sentLine = sentCancels.statusLine(record),
+                            showCancel = !state.canCancel(record),
                             onRemove = if (state.canRemove(record)) ({ removeTarget = record }) else null,
                         )
                     }
@@ -144,6 +151,8 @@ fun MyRequestsScreen(
             }
         }
     }
+
+    sentCancels.Confirmation(state.requests) // GRAINWAVE-SEAM: cancel sent requests
 
     removeTarget?.let { record ->
         SiloConfirmDialog(

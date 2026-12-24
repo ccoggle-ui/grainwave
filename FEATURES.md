@@ -92,7 +92,7 @@ On by default across debug and release builds under Settings → General → Fea
 | Release calendar | ✅ | ✅ | Top-level mobile tab and TV top-menu tab |
 | Live home refresh (events websocket) | ✅ | ✅ | `HomeRealtimeCoordinator`: user_state/catalog channels, 2s debounce; TV also refreshes on resume |
 | System "Watch Next" row integration | ➖ | ✅ | `WatchNextRepository` (tvprovider) |
-| Requests | ✅ | ✅ | Server-gated by `requests_enabled`, re-checked when the app returns to the foreground and when the server refuses a requests call as off (open Requests screens close once it answers off, never on a failed check); phone: profile menu + search; TV: profile menu + search; "Notify me when available" on titles someone else requested (when the server reports `follow_supported`); request administration stays in web admin |
+| Requests | ✅ | ✅ | Server-gated by `requests_enabled`, re-checked when the app returns to the foreground and when the server refuses a requests call as off (open Requests screens close once it answers off, never on a failed check); phone: profile menu + search; TV: profile menu + search; "Notify me when available" on titles someone else requested (when the server reports `follow_supported`); cancelling your own request after it was sent, with a confirmation, when the server runs the My Requests plugin (`ccoggle.myrequests` 0.2.0 or newer); request administration stays in web admin |
 
 ## Live TV
 

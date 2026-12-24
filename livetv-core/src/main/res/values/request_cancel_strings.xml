@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Cancelling a request that was already sent. Same wording as the website. -->
+<resources>
+    <string name="grainwave_cancel_label">Cancelling...</string>
+    <string name="grainwave_cancel_title">Cancel this request?</string>
+    <string name="grainwave_cancel_message">This stops the download for everyone who asked for it. Anything already in your library stays.</string>
+    <string name="grainwave_cancel_confirm">Cancel request</string>
+    <string name="grainwave_cancel_keep">Keep request</string>
+    <string name="grainwave_cancel_started">Cancelling. This can take a few minutes.</string>
+    <string name="grainwave_cancel_done">Request cancelled</string>
+    <string name="grainwave_cancel_arrived">This arrived before it could be stopped.</string>
+    <string name="grainwave_cancel_gaveUp">Couldn\'t stop this one. Try again.</string>
+    <string name="grainwave_cancel_refused_jellyseerr">Someone asked for this in Jellyseerr too, so it can\'t be cancelled here.</string>
+    <string name="grainwave_cancel_refused_delivered">This has already arrived.</string>
+    <string name="grainwave_cancel_refused_otherSeasons">This show has other seasons on the way, so it can\'t be cancelled here yet.</string>
+    <string name="grainwave_cancel_refused_closed">This request can\'t be cancelled any more.</string>
+    <string name="grainwave_cancel_refused_notSupported">This request can\'t be cancelled here.</string>
+    <string name="grainwave_cancel_refused_limited">Too many cancels in a row. Try again in a few minutes.</string>
+    <plurals name="grainwave_cancel_refused_limitedMinutes">
+        <item quantity="one">Too many cancels in a row. Try again in %d minute.</item>
+        <item quantity="other">Too many cancels in a row. Try again in %d minutes.</item>
+    </plurals>
+    <string name="grainwave_cancel_refused_unavailable">Couldn\'t stop it just now. Try again in a minute.</string>
+</resources>

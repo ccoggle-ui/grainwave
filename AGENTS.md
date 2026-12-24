@@ -12,8 +12,9 @@ fixes separate. See `docs/playback/` for playback decisions.
 - TV keeps search on the left, then Home, the available media tabs, For You
   with Watchlist and Favorites, Calendar and the profile avatar on the right.
 - When `requests_enabled` is set, expose Requests in search and the profile
-  menu on both devices. Allow requesting, canceling one's own pending requests
-  and checking status. Administration and moderation stay on the web. Keep
+  menu on both devices. Allow requesting, canceling one's own requests
+  (one already sent only through the `ccoggle.myrequests` server plugin) and
+  checking status. Administration and moderation stay on the web. Keep
   pairing. Adding STATS, other admin tools or login session management
   requires a product decision.
 - Expose Watch Party under Settings → General → Features → Watch Party on both

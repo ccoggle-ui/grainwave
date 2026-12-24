@@ -1,6 +1,7 @@
 package org.siloserver.silo.tv.ui.screens.requests
 
 import org.siloserver.silo.common.i18n.text
+import org.siloserver.silo.common.i18n.UiText // GRAINWAVE-SEAM: cancel sent requests
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -106,8 +107,11 @@ fun TvRequestRecordCard(
     onLongClick: (() -> Unit)? = null,
     focusRequester: FocusRequester? = null,
     width: Dp = tvRequestCardWidth(),
+    // GRAINWAVE-SEAM: cancel sent requests
+    statusText: UiText? = null,
 ) {
     TvRequestPosterCard(
+        statusText = statusText, // GRAINWAVE-SEAM: cancel sent requests
         title = record.title,
         year = record.year,
         posterPath = record.posterPath,
@@ -135,12 +139,13 @@ private fun TvRequestPosterCard(
     modifier: Modifier,
     width: Dp,
     cardModifier: Modifier = Modifier,
+    statusText: UiText? = null, // GRAINWAVE-SEAM: cancel sent requests
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val shape = RoundedCornerShape(8.dp)
     val focus = siloCardDefaults(shape = shape)
-    val label = listOfNotNull(title, year?.takeIf { it > 0 }?.let { LocaleFormat.integer(it, currentNumberLocale()) }, progress?.shortText?.text()).joinToString(", ")
+    val label = listOfNotNull(title, year?.takeIf { it > 0 }?.let { LocaleFormat.integer(it, currentNumberLocale()) }, (statusText ?: progress?.shortText)?.text()).joinToString(", ") // GRAINWAVE-SEAM: cancel sent requests
     Column(modifier = modifier.width(width)) {
         Card(
             onClick = onClick,
@@ -190,6 +195,7 @@ private fun TvRequestPosterCard(
         when {
             showsStatusInCaption && progress != null -> TvRequestStatusLabel(
                 progress = progress,
+                text = (statusText ?: progress.shortText).text(), // GRAINWAVE-SEAM: cancel sent requests
                 fontSize = 14.sp,
                 color = Color.White.copy(alpha = 0.70f),
             )

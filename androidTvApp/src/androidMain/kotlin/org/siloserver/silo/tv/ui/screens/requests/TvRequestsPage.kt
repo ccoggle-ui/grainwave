@@ -160,7 +160,7 @@ fun TvRequestsPage(
 
     val mineTitle = stringResource(CommonR.string.requests_yourRequests)
     val discoverLabel = stringResource(CommonR.string.requests_hub_discover)
-    val rows = if (hasLoaded) tvRequestRows(hubState.myRequests, hubState.sections, mineTitle, discoverLabel) else emptyList()
+
     // A failed cancel's or removal's reason, or a removal's confirmation, shows
     // for a few seconds. The view models outlive this page's composition (a
     // detail push and Back re-enter it), so remember what was already shown
@@ -192,6 +192,9 @@ fun TvRequestsPage(
         showTransient(notice.message.text)
     }
     val actionMessage = transientMessage
+    // GRAINWAVE-SEAM: cancel sent requests
+    val sent = rememberSentCancelList(hubState.myRequests, onMessage = { showTransient(it) }, onChanged = { hub.fetch() })
+    val rows = if (hasLoaded) tvRequestRows(sent.records, hubState.sections, mineTitle, discoverLabel) else emptyList()
 
     val router = rememberRequestRouter(repository, onOpenLibraryItem, onOpenRequestDetail)
     fun open(item: TvRequestItem) {
@@ -202,7 +205,7 @@ fun TvRequestsPage(
     }
 
     fun actionsFor(item: TvRequestItem): List<TvRequestAction> =
-        item.actions(canCancel = mineState::canCancel, canRemove = mineState::canRemove)
+        item.actions(canCancel = { sent.canCancel(it, mineState::canCancel) }, canRemove = { sent.canRemove(it, mineState::canRemove) }) // GRAINWAVE-SEAM: cancel sent requests
 
     val target = actionTarget
     val targetActions = target?.let(::actionsFor).orEmpty()
@@ -220,7 +223,8 @@ fun TvRequestsPage(
                 actionTarget = null
                 when (action) {
                     // The hub's list shows the row; it settles an uncertain cancel.
-                    TvRequestAction.Cancel -> mine.cancel(record, refresh = { hub.fetch() })
+                    // GRAINWAVE-SEAM: cancel sent requests
+                    TvRequestAction.Cancel -> sent.cancel(record) { mine.cancel(it, refresh = { hub.fetch() }) }
                     TvRequestAction.Remove -> removeTarget = record
                 }
             },
@@ -263,6 +267,7 @@ fun TvRequestsPage(
         } else {
             TvRequestsFeed(
                 rows = rows,
+                sent = sent, // GRAINWAVE-SEAM: cancel sent requests
                 focusRequest = focusRequest,
                 onOpen = ::open,
                 // A card with nothing to offer ignores the long-press.
@@ -337,6 +342,7 @@ private fun tvRequestRows(
 @Composable
 private fun TvRequestsFeed(
     rows: List<TvRequestRow>,
+    sent: SentCancelList, // GRAINWAVE-SEAM: cancel sent requests
     focusRequest: Int,
     onOpen: (TvRequestItem) -> Unit,
     onLongPress: (TvRequestItem) -> Unit,
@@ -434,9 +440,9 @@ private fun TvRequestsFeed(
     // here and must follow an in-place language change.
     val configuration = LocalConfiguration.current
     val resources = LocalContext.current.resources
-    val preview = remember(previewKey, rows, configuration) {
+    val preview = remember(previewKey, rows, configuration, sent) { // GRAINWAVE-SEAM: cancel sent requests
         val key = previewKey ?: rows.first().let { it.key(it.items.first()) }
-        locate(key)?.let { (rowIndex, itemIndex) -> rows[rowIndex].let { row -> TvRequestPreview.of(resources, row.items[itemIndex], row) } }
+        locate(key)?.let { (rowIndex, itemIndex) -> rows[rowIndex].let { row -> TvRequestPreview.of(resources, row.items[itemIndex], row).let { shown -> sent.previewStatus(row.items[itemIndex])?.let { shown.copy(statusText = it.text(resources)) } ?: shown } } }
     }
     LaunchedEffect(preview?.content?.heroBackdropUrl) {
         preview?.let { tintState.set(it.content.source, it.content.heroBackdropUrl) }
@@ -520,6 +526,7 @@ private fun TvRequestsFeed(
                                     when (item) {
                                         is TvRequestItem.Record -> TvRequestRecordCard(
                                             record = item.record,
+                                            statusText = sent.cardStatus(item.record), // GRAINWAVE-SEAM: cancel sent requests
                                             onClick = { openFrom(key, item) },
                                             onLongClick = { onLongPress(item) },
                                             focusRequester = requesterFor(key),

@@ -77,6 +77,9 @@ internal fun MyRequestRow(
     /** Offered only on a failed request that delivered nothing; the caller confirms first. */
     onRemove: (() -> Unit)? = null,
     showDivider: Boolean = false,
+    // GRAINWAVE-SEAM: cancel sent requests
+    sentLine: String? = null,
+    showCancel: Boolean = false,
 ) {
     val progress = RequestProgress.of(record)
     val latestCancel by rememberUpdatedState(onCancel)
@@ -150,10 +153,10 @@ internal fun MyRequestRow(
                         RequestStageTrack(progress = progress, modifier = Modifier.padding(top = 9.dp))
                         RequestStatusLabel(
                             progress = progress,
-                            text = RequestRowCopy.status(record, progress).text(),
+                            text = sentLine ?: RequestRowCopy.status(record, progress).text(), // GRAINWAVE-SEAM: cancel sent requests
                             fontWeight = FontWeight.SemiBold,
                             color = SiloOnSurface,
-                            maxLines = 2,
+                            maxLines = if (sentLine == null) 2 else 4, // GRAINWAVE-SEAM: cancel sent requests
                             modifier = Modifier.padding(top = 6.dp),
                         )
                     }
@@ -163,6 +166,8 @@ internal fun MyRequestRow(
                         RequestCapsuleButton(title = stringResource(CommonR.string.requests_row_open), icon = Icons.AutoMirrored.Filled.OpenInNew, onClick = onOpenInLibrary)
                     onRemove != null && !isBusy ->
                         RequestCapsuleButton(title = stringResource(CommonR.string.requests_row_remove), icon = Icons.Outlined.Delete, onClick = onRemove)
+                    // GRAINWAVE-SEAM: cancel sent requests
+                    showCancel && onCancel != null && !isBusy -> RequestRowCancelButton(onClick = onCancel)
                     else -> Text(text = forwardChevron(), fontSize = 20.sp, color = SiloSecondaryText.copy(alpha = 0.7f))
                 }
             }

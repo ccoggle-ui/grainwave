@@ -1,6 +1,7 @@
 package org.siloserver.silo.tv.ui.screens.requests
 
 import org.siloserver.silo.common.i18n.text
+import org.siloserver.silo.common.i18n.UiText // GRAINWAVE-SEAM: cancel sent requests
 import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.common.requests.rememberRequestRouter
 import org.siloserver.silo.model.request.RequestMediaResult
@@ -123,13 +124,16 @@ fun TvRequestDetailScreen(
     viewModel: RequestDetailViewModel = koinViewModel { parametersOf(mediaType, tmdbId) },
     repository: RequestsRepository = koinInject(),
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val loaded by viewModel.uiState.collectAsStateWithLifecycle() // GRAINWAVE-SEAM: cancel sent requests
     val router = rememberRequestRouter(repository, onOpenLibraryItem, onOpenRequestDetail)
     val loadingFocusRequester = remember { FocusRequester() }
     val primaryActionFocusRequester = remember { FocusRequester() }
     var pageHasFocus by remember { mutableStateOf(false) }
     var pageHadFocus by remember { mutableStateOf(false) }
     var primaryHasFocus by remember { mutableStateOf(false) }
+    // GRAINWAVE-SEAM: cancel sent requests
+    val sent = rememberSentCancelDetail(mediaType, tmdbId, loaded, viewModel, repository, primaryActionFocusRequester) { primaryHasFocus }
+    val state = sent.state
     val showsLoading = state.detail == null && state.error == null
     // The title, not the loaded detail: refreshes after an action replace the
     // detail and must not re-run the claim below.
@@ -212,7 +216,8 @@ fun TvRequestDetailScreen(
                         else -> Unit
                     }
                 },
-                onCancel = viewModel::cancel,
+                onCancel = { sent.cancel(viewModel::cancel) }, // GRAINWAVE-SEAM: cancel sent requests
+                cancelLine = sent.line(), // GRAINWAVE-SEAM: cancel sent requests
                 onToggleFollow = viewModel::toggleFollow,
                 actionFocusFallback = actionFocusFallback,
                 onOpenRecommendation = router::openResult,
@@ -249,6 +254,7 @@ private fun RequestDetailContent(
     onPrimaryFocusChanged: (Boolean) -> Unit,
     onPrimary: () -> Unit,
     onCancel: () -> Unit,
+    cancelLine: UiText?, // GRAINWAVE-SEAM: cancel sent requests
     onToggleFollow: () -> Unit,
     actionFocusFallback: RequestActionFocusFallback,
     onOpenRecommendation: (RequestMediaResult) -> Unit,
@@ -300,9 +306,10 @@ private fun RequestDetailContent(
                                 )
                             }
                         }
-                        (state.actionErrorMessage ?: state.shownFollowNotice)?.let { message ->
+                        // GRAINWAVE-SEAM: cancel sent requests
+                        cancelLine?.let { message ->
                             Text(
-                                text = message.text.text(),
+                                text = message.text(),
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
                                 color = SiloOnSurface.copy(alpha = 0.72f),
                                 maxLines = 2,

@@ -38,6 +38,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState // GRAINWAVE-SEAM: cancel sent requests
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -114,7 +115,11 @@ fun RequestDetailScreen(
         parameters = { parametersOf(mediaType to tmdbId) },
     ),
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val loaded by viewModel.uiState.collectAsState()
+    // GRAINWAVE-SEAM: cancel sent requests
+    val sentCancels = rememberSentRequestCancelPageUi(viewModel::load)
+    // Read as State: Crossfade keeps its first content lambda.
+    val state by rememberUpdatedState(sentCancels.page(loaded, mediaType, tmdbId))
     val router = rememberRequestRouter(koinInject(), onLibraryItemClick, onRequestDetailClick)
     val scroll = remember { DetailScrollState() }
     val view = LocalView.current
@@ -148,7 +153,8 @@ fun RequestDetailScreen(
                                 else -> Unit
                             }
                         },
-                        onCancel = viewModel::cancel,
+                        // GRAINWAVE-SEAM: cancel sent requests
+                        onCancel = { if (state.canStopSent) state.record?.let(sentCancels::confirm) else viewModel.cancel() },
                         onToggleFollow = viewModel::toggleFollow,
                         router = router,
                     )
@@ -158,6 +164,7 @@ fun RequestDetailScreen(
             }
         }
         DetailTopChrome(title = state.detail?.title.orEmpty(), scroll = scroll, onBackClick = onBackClick)
+        sentCancels.Confirmation(listOfNotNull(state.record)) // GRAINWAVE-SEAM: cancel sent requests
     }
 }
 
@@ -264,6 +271,7 @@ private fun RequestDetailActions(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        if (message == null) SentCancelNoteLine(state.record) // GRAINWAVE-SEAM: cancel sent requests
         val progress = state.progress
         if (progress != null && state.showsStatus) {
             RequestStatusCard(progress = progress, record = state.record)

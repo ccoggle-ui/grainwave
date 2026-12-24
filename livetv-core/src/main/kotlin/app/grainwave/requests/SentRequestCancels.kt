@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.requests
 
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -31,6 +33,7 @@ internal const val CANCEL_POLL_INTERVAL_MS: Long = 5_000L
 /**
  * Cancelling requests that were already sent, through the server's `ccoggle.myrequests` plugin.
  * One per process. A screen collects [state] and [events], and runs [observe] while it is visible.
+ * It reads its request lists again when [SentCancelState.changes] moves.
  *
  * Everything belongs to one identity (a [Session]). The barrier's gate drops the session *before*
  * the identity moves, a new one is made only under the barrier's lock, and every write checks that
@@ -64,6 +67,11 @@ class SentRequestCancels internal constructor(
         var isPrimary: Boolean? = null
     }
 
+    /** An event for the screens of one session. [taken] by the first that shows it. */
+    private class News(val session: Session, val event: SentCancelEvent) {
+        val taken = AtomicBoolean(false)
+    }
+
     private class Holder(val session: Session?)
 
     /** Guards [current] together with writes to [_state] and [_events]. */
@@ -74,8 +82,13 @@ class SentRequestCancels internal constructor(
     val state: StateFlow<SentCancelState> = _state.asStateFlow()
 
     private val _events =
-        MutableSharedFlow<SentCancelEvent>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    val events: SharedFlow<SentCancelEvent> = _events.asSharedFlow()
+        MutableSharedFlow<News>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Each event reaches one screen, and none once its identity is gone. */
+    val events: Flow<SentCancelEvent> =
+        _events
+            .filter { news -> synchronized(lock) { current === news.session } && news.taken.compareAndSet(false, true) }
+            .map { it.event }
 
     private val screens = MutableStateFlow(0)
 
@@ -180,16 +193,17 @@ class SentRequestCancels internal constructor(
                     .filter { it.state == CancellationState.Cancelling }
                     .map { before -> next.firstOrNull { it.requestId == before.requestId } }
                     .filter { it?.state != CancellationState.Cancelling }
-            _state.update { it.copy(records = next) }
+            _state.update {
+                it.copy(records = next, changes = if (ended.isEmpty()) it.changes else it.changes + 1)
+            }
             ended.forEach { after ->
                 when (after?.state) {
-                    CancellationState.Cancelled -> _events.tryEmit(SentCancelEvent.Cancelled)
-                    CancellationState.Arrived -> _events.tryEmit(SentCancelEvent.Arrived)
-                    CancellationState.GaveUp -> _events.tryEmit(SentCancelEvent.GaveUp)
+                    CancellationState.Cancelled -> tell(session, SentCancelEvent.Cancelled)
+                    CancellationState.Arrived -> tell(session, SentCancelEvent.Arrived)
+                    CancellationState.GaveUp -> tell(session, SentCancelEvent.GaveUp)
                     CancellationState.Cancelling, null -> Unit
                 }
             }
-            if (ended.isNotEmpty()) _events.tryEmit(SentCancelEvent.RequestsChanged)
         }
     }
 
@@ -200,28 +214,21 @@ class SentRequestCancels internal constructor(
             val pinned = pin(session) ?: return
             when (val result = api.cancel(pinned, installation, record.id)) {
                 is CancelCall.Ok -> {
-                    if (result.value == CancellationState.Cancelling) {
-                        val shown =
-                            Cancellation(
-                                requestId = record.id,
-                                mediaType = record.mediaType,
-                                tmdbId = record.tmdbId,
-                                title = record.title,
-                                state = CancellationState.Cancelling,
-                            )
-                        commit(session, SentCancelEvent.Started) { state ->
-                            state.copy(
-                                records = listOf(shown) + state.records.filter { it.requestId != record.id },
-                                starting = state.starting - record.id,
-                            )
-                        }
-                    } else {
-                        commit(session, SentCancelEvent.Cancelled, SentCancelEvent.RequestsChanged) { state ->
-                            state.copy(
-                                records = state.records.filter { it.requestId != record.id },
-                                starting = state.starting - record.id,
-                            )
-                        }
+                    val stopping = result.value == CancellationState.Cancelling
+                    val shown =
+                        Cancellation(
+                            requestId = record.id,
+                            mediaType = record.mediaType,
+                            tmdbId = record.tmdbId,
+                            title = record.title,
+                            state = if (stopping) CancellationState.Cancelling else CancellationState.Cancelled,
+                        )
+                    commit(session, if (stopping) SentCancelEvent.Started else SentCancelEvent.Cancelled) { state ->
+                        state.copy(
+                            records = listOf(shown) + state.records.filter { it.requestId != record.id },
+                            starting = state.starting - record.id,
+                            changes = if (stopping) state.changes else state.changes + 1,
+                        )
                     }
                     readLocked(session)
                 }
@@ -229,11 +236,9 @@ class SentRequestCancels internal constructor(
                     // The answer may only be unclear, so the list says what really happened. Read
                     // it first: a cancel the server did take never stops showing as cancelling.
                     readLocked(session)
-                    commit(
-                        session,
-                        SentCancelEvent.Refused(result.reason, result.retryAfterSeconds),
-                        SentCancelEvent.RequestsChanged,
-                    ) { it.copy(starting = it.starting - record.id) }
+                    commit(session, SentCancelEvent.Refused(result.reason, result.retryAfterSeconds)) {
+                        it.copy(starting = it.starting - record.id, changes = it.changes + 1)
+                    }
                 }
             }
         } finally {
@@ -243,20 +248,25 @@ class SentRequestCancels internal constructor(
 
     private fun commit(
         session: Session,
-        vararg events: SentCancelEvent,
+        event: SentCancelEvent? = null,
         change: (SentCancelState) -> SentCancelState,
     ) {
         synchronized(lock) {
             if (current !== session) return
             _state.update(change)
-            events.forEach { _events.tryEmit(it) }
+            event?.let { tell(session, it) }
         }
+    }
+
+    /** Call only with [lock] held, for the current session. */
+    private fun tell(session: Session, event: SentCancelEvent) {
+        _events.tryEmit(News(session, event))
     }
 
     /** Call only with [lock] held. */
     private fun replace(next: Session?) {
         current = next
-        _state.value = SentCancelState(profileId = next?.identity?.profileId)
+        _state.value = SentCancelState(profileId = next?.identity?.profileId, changes = _state.value.changes)
     }
 
     /** The session of the identity in effect, making one when it changed; null when signed out. */
