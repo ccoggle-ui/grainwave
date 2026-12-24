@@ -10,6 +10,7 @@ import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.discovery.NetworkChangeMonitor
 import app.grainwave.livetv.session.SiloAuthSessionProvider
 import app.grainwave.livetv.session.SiloSessionProvider
+import app.grainwave.requests.sentRequestCancelsModule
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,13 +31,14 @@ private val LIVETV_DISCOVERY_SCOPE = named("livetv_discovery_scope")
  * modules instead of asking each app for another seam line: [channelDataModule] (channel cache),
  * [guideModule] (guide windows), [playerModule] (live player), [remindersModule] (synced
  * reminders), [sportsModule] (sports hub and game detail), [transferModule] (device setup
- * transfer codes) and [profileAccessModule] (restricted-profile gate).
+ * transfer codes), [profileAccessModule] (restricted-profile gate) and [sentRequestCancelsModule]
+ * (cancelling requests that were already sent).
  *
  * Nothing in the resulting graph may be `createdAtStart`: `LiveTvCoreModuleTest` starts this module
  * on the JVM with no Android context, so `createEagerInstances()` has to instantiate nothing.
  */
 val liveTvCoreModule: Module = module {
-    includes(channelDataModule, guideModule, playerModule, recordingsModule, remindersModule, sportsModule, zapModule, sourceModule, transferModule, pinModule, profileAccessModule)
+    includes(channelDataModule, guideModule, playerModule, recordingsModule, remindersModule, sportsModule, zapModule, sourceModule, transferModule, pinModule, profileAccessModule, sentRequestCancelsModule)
 
     single<HttpClient>(LIVETV_HTTP_CLIENT) { createLiveTvHttpClient() }
 
