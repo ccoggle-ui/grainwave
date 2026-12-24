@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.recordings
 
+import app.grainwave.livetv.access.LiveTvProfileAccess
+import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.api.CreateRecordingRequest
 import app.grainwave.livetv.api.GatewayProblemCodes
 import app.grainwave.livetv.api.GatewayResult
@@ -9,6 +11,7 @@ import app.grainwave.livetv.api.RecordingDto
 import app.grainwave.livetv.api.RecordingPlayResponse
 import app.grainwave.livetv.api.RecordingsListResponse
 import app.grainwave.livetv.guide.formatGuideInstantUtc
+import app.grainwave.livetv.testing.FakeLiveTvProfileGate
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -150,6 +153,22 @@ class RecordingsViewModelTest {
         }
 
     @Test
+    fun `a blocked profile gets no playback url`() =
+        runTest {
+            val source = FakeRecordingsSource(listed = listOf(recording("done", STATUS_COMPLETED, START_MS)))
+            val viewModel = viewModel(source, FakeLiveTvProfileGate(LiveTvProfileAccess.Blocked))
+            val log = recordEvents(viewModel)
+            viewModel.refresh()
+            viewModel.state.first { it.completed.isNotEmpty() }
+
+            viewModel.play("done")
+
+            val failed = log.await { it is RecordingsEvent.PlayFailed } as RecordingsEvent.PlayFailed
+            assertEquals("done", failed.recordingId)
+            assertEquals("the gateway is never asked", 0, source.playCalls)
+        }
+
+    @Test
     fun `a future programme is recorded by id and an airing one from now to its end`() {
         val upcoming = programme("p-future", NOW_MS + MINUTE_MS, NOW_MS + HOUR_MS)
         val future = recordingRequestFor(channelId = 7, programme = upcoming, programmesOnChannel = emptyList(), nowMs = NOW_MS)
@@ -176,8 +195,11 @@ class RecordingsViewModelTest {
         assertNull(recordingRequestFor(channelId = 7, programme = null, programmesOnChannel = listOf(ended), nowMs = NOW_MS))
     }
 
-    private fun TestScope.viewModel(source: RecordingsSource): RecordingsViewModel =
-        RecordingsViewModel(source = source, scope = backgroundScope)
+    private fun TestScope.viewModel(
+        source: RecordingsSource,
+        profileGate: LiveTvProfileGate = FakeLiveTvProfileGate(),
+    ): RecordingsViewModel =
+        RecordingsViewModel(source = source, scope = backgroundScope, profileGate = profileGate)
 
     /**
      * Collects the ViewModel's events into a list. Launched with [CoroutineStart.UNDISPATCHED] so the
@@ -248,5 +270,11 @@ private class FakeRecordingsSource(
 
     override suspend fun delete(recordingId: String): GatewayResult<Unit> = deleteResult
 
-    override suspend fun play(recordingId: String): GatewayResult<RecordingPlayResponse> = playResult
+    var playCalls: Int = 0
+        private set
+
+    override suspend fun play(recordingId: String): GatewayResult<RecordingPlayResponse> {
+        playCalls++
+        return playResult
+    }
 }

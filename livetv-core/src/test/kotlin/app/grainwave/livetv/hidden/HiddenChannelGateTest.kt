@@ -23,6 +23,7 @@ import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.repository.ChannelGroupView
 import app.grainwave.livetv.repository.ChannelsState
 import app.grainwave.livetv.source.SourceId
+import app.grainwave.livetv.testing.FakeLiveTvProfileGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -325,6 +326,7 @@ class HiddenChannelGateTest {
                     streamSource = streamSource,
                     engine = engine,
                     scope = scope,
+                    profileGate = FakeLiveTvProfileGate(),
                     hiddenGate = gate,
                 )
 
@@ -349,6 +351,7 @@ class HiddenChannelGateTest {
                             streamSource = tileStreams,
                             engine = tileEngine,
                             scope = scope,
+                            profileGate = FakeLiveTvProfileGate(),
                             hiddenGate = gate,
                         )
                     },

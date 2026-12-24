@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.transfer
 
+import app.grainwave.livetv.access.LiveTvProfileAccess
+import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.data.HiddenDao
 import app.grainwave.livetv.data.LiveHiddenEntity
 import app.grainwave.livetv.data.LiveSourceEntity
@@ -8,7 +10,9 @@ import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.source.DEFAULT_ADULT_KEYWORDS
+import app.grainwave.livetv.testing.FakeLiveTvProfileGate
 import app.grainwave.livetv.testing.InMemoryPreferencesDataStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -208,11 +212,13 @@ class ConfigTransferRepositoryTest {
         preferences: LiveTvPreferences,
         store: FakeSourceStore,
         hiddenChannels: HiddenChannels? = null,
+        profileGate: LiveTvProfileGate = FakeLiveTvProfileGate(),
     ): ConfigTransferRepository = ConfigTransferRepository(
         api = api,
         serverRegistry = registry,
         preferences = preferences,
         sourceStore = store,
+        profileGate = profileGate,
         hiddenChannels = hiddenChannels,
         kdfIterations = TEST_ITERATIONS,
         nowEpochMsProvider = { NOW_MS },
@@ -1004,7 +1010,137 @@ class ConfigTransferRepositoryTest {
         assertTrue(merged.isChannelKeyHidden("m3u-existing", "keep-me"))
     }
 
+    @Test
+    fun `a blocked profile previews and imports only the server`() = runTest {
+        val api = FakeConfigTransferApi()
+        val code = exportEverything(api, backgroundScope)
+        val device = Device(api, FakeLiveTvProfileGate(LiveTvProfileAccess.Blocked), backgroundScope)
+
+        val preview = (device.repository.previewImport(code) as ImportPreviewOutcome.Success).preview
+
+        assertEquals("https://silo.example.com", preview.payload.siloServer?.serverUrl)
+        assertNull(preview.payload.liveTvPrefs)
+        assertTrue(preview.payload.m3uSources.isEmpty())
+        assertNull(preview.payload.hidden)
+        assertEquals(0, preview.hiddenCount)
+        assertEquals(emptyList<String>(), preview.warnings)
+
+        val summary = device.repository.applyImport(preview, SELECT_EVERYTHING)
+
+        assertEquals("https://silo.example.com", summary.appliedServerUrl)
+        device.assertNoLiveTvWritten()
+    }
+
+    @Test
+    fun `a profile blocked after the preview imports only the server`() = runTest {
+        val api = FakeConfigTransferApi()
+        val code = exportEverything(api, backgroundScope)
+        val gate = FakeLiveTvProfileGate(LiveTvProfileAccess.Allowed)
+        val device = Device(api, gate, backgroundScope)
+        val preview = (device.repository.previewImport(code) as ImportPreviewOutcome.Success).preview
+        assertEquals(1, preview.payload.m3uSources.size)
+
+        gate.access.value = LiveTvProfileAccess.Blocked
+        val summary = device.repository.applyImport(preview, SELECT_EVERYTHING)
+
+        assertTrue(summary.liveTvWithheld)
+        assertEquals("https://silo.example.com", summary.appliedServerUrl)
+        assertEquals(listOf("https://silo.example.com"), device.registry.addedServers.map { it.first })
+        assertFalse(summary.appliedPrefs)
+        assertTrue(summary.insertedSources.isEmpty())
+        device.assertNoLiveTvWritten()
+    }
+
+    @Test
+    fun `an unknown or allowed profile imports everything`() = runTest {
+        for (access in listOf(LiveTvProfileAccess.Unknown, LiveTvProfileAccess.Allowed)) {
+            val api = FakeConfigTransferApi()
+            val code = exportEverything(api, backgroundScope)
+            val device = Device(api, FakeLiveTvProfileGate(access), backgroundScope)
+
+            val preview = (device.repository.previewImport(code) as ImportPreviewOutcome.Success).preview
+            assertEquals("$access", 1, preview.hiddenCount)
+            assertFalse("$access", preview.warnings.isEmpty())
+            val summary = device.repository.applyImport(preview, SELECT_EVERYTHING)
+
+            assertFalse("$access", summary.liveTvWithheld)
+            assertEquals("$access", "https://silo.example.com", summary.appliedServerUrl)
+            assertTrue("$access", summary.appliedPrefs)
+            assertEquals("$access", GATEWAY_URL, device.preferences.state.first().manualOverrideUrl)
+            assertEquals("$access", 1, device.store.entities.size)
+            assertTrue("$access", device.hidden.currentSnapshot().isChannelKeyHidden("gateway", "gw-ch-1"))
+        }
+    }
+
+    @Test
+    fun `a code with only Live TV settings gives a blocked profile nothing to preview`() = runTest {
+        val api = FakeConfigTransferApi()
+        val code = exportEverything(api, backgroundScope, includeSiloServer = false)
+        val gate = FakeLiveTvProfileGate(LiveTvProfileAccess.Blocked)
+        val device = Device(api, gate, backgroundScope)
+
+        assertEquals(ImportPreviewOutcome.LiveTvNotAllowed, device.repository.previewImport(code))
+
+        gate.access.value = LiveTvProfileAccess.Allowed
+        assertTrue(device.repository.previewImport(code) is ImportPreviewOutcome.Success)
+    }
+
+    /** A receiving device with nothing set up yet. */
+    private inner class Device(
+        api: FakeConfigTransferApi,
+        gate: LiveTvProfileGate,
+        scope: CoroutineScope,
+    ) {
+        val registry = FakeServerRegistry(null)
+        val preferences = LiveTvPreferences(InMemoryPreferencesDataStore())
+        val store = FakeSourceStore()
+        val hidden = HiddenChannels(dao = FakeHiddenDao(), scope = scope)
+        val repository: ConfigTransferRepository =
+            this@ConfigTransferRepositoryTest.repository(api, registry, preferences, store, hidden, gate)
+
+        suspend fun assertNoLiveTvWritten() {
+            val untouched = LiveTvPreferences(InMemoryPreferencesDataStore()).state.first()
+            val current = preferences.state.first()
+            assertNull(current.manualOverrideUrl)
+            assertEquals(untouched.reminderLeadMinutes, current.reminderLeadMinutes)
+            assertTrue(store.entities.isEmpty())
+            assertTrue(hidden.currentSnapshot().isEmpty)
+        }
+    }
+
+    /** A code good for two lookups, with every Live TV part and one that raises warnings. */
+    private suspend fun exportEverything(
+        api: FakeConfigTransferApi,
+        scope: CoroutineScope,
+        includeSiloServer: Boolean = true,
+    ): String {
+        val preferences = LiveTvPreferences(InMemoryPreferencesDataStore())
+        preferences.setManualOverrideUrl(GATEWAY_URL)
+        preferences.setReminderLeadMinutes(5)
+        val exporter = exporterRepository(
+            api = api,
+            store = FakeSourceStore(
+                listOf(entity(sourceId = "m3u-one", playlistUrl = "http://provider.example.com/list.m3u8")),
+            ),
+            preferences = preferences,
+            hiddenChannels = HiddenChannels(
+                dao = FakeHiddenDao(listOf(LiveHiddenEntity("gateway", "CHANNEL", "gw-ch-1", NOW_MS))),
+                scope = scope,
+            ),
+        )
+        val outcome = exporter.exportConfig(
+            ExportOptions(includeSiloServer = includeSiloServer, includeM3uSources = true, maxRedemptions = 2),
+        )
+        return (outcome as ExportOutcome.Success).result.formattedCode
+    }
+
     private companion object {
+        const val GATEWAY_URL: String = "https://gateway.example.com:8443"
+        val SELECT_EVERYTHING = ImportSelection(
+            applySiloServer = true,
+            applyLiveTvPrefs = true,
+            selectedSourceIndices = setOf(0),
+        )
         const val TEST_ITERATIONS: Int = 2_000
         const val NOW_MS: Long = 1_700_000_000_000L
     }

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.reminders
 
+import app.grainwave.livetv.access.LiveTvProfileAccess
+import app.grainwave.livetv.access.LiveTvProfileGate
+import app.grainwave.livetv.testing.FakeLiveTvProfileGate
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -333,6 +336,157 @@ class ReminderSchedulerTest {
         assertNull(service.reminders.value.firstOrNull())
     }
 
+    @Test
+    fun `a blocked profile sees no banner and the reminder waits for an allowed one`() = runTest {
+        val scheduler = FakeScheduler()
+        val mirror = FakeMirror()
+        val gate = FakeLiveTvProfileGate(LiveTvProfileAccess.Blocked)
+        val service = reminderService(
+            FakeSource(listOf(programme(startInMs = 10 * MINUTE))),
+            scheduler = scheduler,
+            mirror = mirror,
+            profileGate = gate,
+        )
+        service.sync()
+        nowMs = baseMs + 8 * MINUTE
+
+        assertTrue(service.dispatchDueEvents().isEmpty())
+        gate.access.value = LiveTvProfileAccess.Unknown
+        assertTrue(service.dispatchDueEvents().isEmpty())
+        assertEquals("the reminder stays saved", 1, mirror.stored.size)
+        assertTrue("and scheduled", scheduler.scheduled.containsKey("programme/p1"))
+
+        gate.access.value = LiveTvProfileAccess.Allowed
+        assertEquals(1, service.dispatchDueEvents().size)
+    }
+
+    @Test
+    fun `the background worker posts only for an allowed profile`() = runTest {
+        val reminder = programme()
+        val notifications = FakeNotifications()
+        val gate = FakeLiveTvProfileGate(LiveTvProfileAccess.Blocked)
+        val mirror = FakeMirror(listOf(reminder))
+        val deps = ReminderWorkerDependencySet(
+            mirror = mirror,
+            notifications = notifications,
+            profileGate = gate,
+            clockMs = { nowMs },
+        )
+
+        deps.postIfStillDue(reminder)
+        gate.access.value = LiveTvProfileAccess.Unknown
+        deps.postIfStillDue(reminder)
+        assertTrue(notifications.posted.isEmpty())
+        assertEquals(listOf(reminder), mirror.stored)
+
+        gate.access.value = LiveTvProfileAccess.Allowed
+        deps.postIfStillDue(reminder)
+        assertEquals(listOf(reminder), notifications.posted)
+    }
+
+    @Test
+    fun `blocking the profile clears a notification whose programme already started`() = runTest {
+        val source = FakeSource(listOf(programme(startInMs = 10 * MINUTE)))
+        val notifications = FakeNotifications()
+        val gate = FakeLiveTvProfileGate()
+        val service = reminderService(source, notifications = notifications, profileGate = gate)
+        service.start()
+        runCurrent()
+        nowMs = baseMs + 11 * MINUTE
+        service.sync()
+        // Posted late by the worker, after the reminder left the list.
+        notifications.shade += "programme/p1"
+        assertTrue(service.reminders.value.isEmpty())
+
+        gate.access.value = LiveTvProfileAccess.Unknown
+        runCurrent()
+        gate.access.value = LiveTvProfileAccess.Allowed
+        runCurrent()
+        assertEquals(setOf("programme/p1"), notifications.shade)
+
+        gate.access.value = LiveTvProfileAccess.Blocked
+        runCurrent()
+        assertTrue(notifications.shade.isEmpty())
+    }
+
+    @Test
+    fun `a notification from an earlier process is cleared only for a blocked profile`() = runTest {
+        for (access in LiveTvProfileAccess.entries) {
+            val notifications = FakeNotifications().apply { shade += "programme/p-old" }
+            val gate = FakeLiveTvProfileGate(LiveTvProfileAccess.Unknown)
+            reminderService(
+                FakeSource(),
+                mirror = FakeMirror(listOf(programme(refId = "p-old", startInMs = -MINUTE))),
+                notifications = notifications,
+                profileGate = gate,
+            ).start()
+            runCurrent()
+            gate.access.value = access
+            runCurrent()
+
+            assertEquals("$access", access == LiveTvProfileAccess.Blocked, notifications.shade.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a reminder that arrives while blocked is kept but leaves no notification`() = runTest {
+        val source = FakeSource()
+        val notifications = FakeNotifications()
+        val scheduler = FakeScheduler()
+        val service = reminderService(
+            source,
+            scheduler = scheduler,
+            notifications = notifications,
+            profileGate = FakeLiveTvProfileGate(LiveTvProfileAccess.Blocked),
+        )
+        service.start()
+        runCurrent()
+
+        notifications.shade += "programme/p1"
+        source.reminders = listOf(programme())
+        service.sync()
+        runCurrent()
+
+        assertTrue(notifications.shade.isEmpty())
+        assertEquals(listOf("programme/p1"), service.reminders.value.map { it.key })
+        assertTrue(scheduler.scheduled.containsKey("programme/p1"))
+    }
+
+    @Test
+    fun `the background worker takes its notification back when the profile changes meanwhile`() = runTest {
+        val reminder = programme()
+        for (access in listOf(LiveTvProfileAccess.Blocked, LiveTvProfileAccess.Unknown)) {
+            val notifications = FakeNotifications()
+            val gate = FakeLiveTvProfileGate()
+            // The service reacts to the change, and clears the shade, before the worker's post lands.
+            notifications.beforePost = {
+                gate.access.value = access
+                notifications.cancelAll()
+            }
+
+            ReminderWorkerDependencySet(
+                mirror = FakeMirror(listOf(reminder)),
+                notifications = notifications,
+                profileGate = gate,
+                clockMs = { nowMs },
+            ).postIfStillDue(reminder)
+
+            assertEquals("$access", listOf(reminder), notifications.posted)
+            assertTrue("$access", notifications.shade.isEmpty())
+        }
+    }
+
+    @Test
+    fun `reminder notifications are told apart from other ones in the app`() {
+        val id = AndroidReminderNotifications.reminderNotificationId("programme/p1")
+
+        assertTrue(AndroidReminderNotifications.isReminderNotification(id, AndroidReminderNotifications.CHANNEL_ID))
+        assertFalse(AndroidReminderNotifications.isReminderNotification(id, "another_channel"))
+        // Before Android O there is no channel to go by.
+        assertTrue(AndroidReminderNotifications.isReminderNotification(id, null))
+        assertFalse(AndroidReminderNotifications.isReminderNotification("delivery-1".hashCode(), null))
+    }
+
     // --- helpers -----------------------------------------------------------------------------
 
     private fun TestScope.reminderService(
@@ -341,12 +495,14 @@ class ReminderSchedulerTest {
         mirror: ReminderMirror = FakeMirror(),
         notifications: ReminderNotifications = FakeNotifications(),
         sessionSignals: Flow<String?> = emptyFlow(),
+        profileGate: LiveTvProfileGate = FakeLiveTvProfileGate(),
     ): ReminderService = ReminderService(
         source = source,
         mirror = mirror,
         scheduler = scheduler,
         notifications = notifications,
         scope = backgroundScope,
+        profileGate = profileGate,
         sessionSignals = sessionSignals,
         clockMs = { nowMs },
     )
@@ -427,16 +583,27 @@ class ReminderSchedulerTest {
         val posted = mutableListOf<Reminder>()
         val cancelled = mutableListOf<String>()
 
+        /** Keys of the notifications that are up now. */
+        val shade = mutableSetOf<String>()
+        var beforePost: () -> Unit = {}
+
         override fun needsPermission(): Boolean = permissionNeeded
 
         override fun ensureChannel() = Unit
 
         override fun post(reminder: Reminder) {
+            beforePost()
             posted += reminder
+            shade += reminder.key
         }
 
         override fun cancel(key: String) {
             cancelled += key
+            shade -= key
+        }
+
+        override fun cancelAll() {
+            shade.clear()
         }
     }
 

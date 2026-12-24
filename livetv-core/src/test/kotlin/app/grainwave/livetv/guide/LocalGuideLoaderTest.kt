@@ -11,6 +11,7 @@ import app.grainwave.livetv.data.LocalChannelIdDao
 import app.grainwave.livetv.data.ProgrammeDao
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.source.SourceId
+import app.grainwave.livetv.testing.FakeLiveTvProfileGate
 import app.grainwave.livetv.testing.InMemoryPreferencesDataStore
 import app.grainwave.livetv.zap.LastChannelStore
 import app.grainwave.livetv.zap.LastChannelTracker
@@ -226,7 +227,7 @@ class LocalGuideLoaderTest {
                 gateway = RecordingGatewayFetcher(),
                 loader = LocalGuideLoader(localIds, programmes),
                 cache = cache,
-                tracker = LastChannelTracker(FakeLastChannelStore()),
+                tracker = LastChannelTracker(FakeLastChannelStore(), FakeLiveTvProfileGate()),
                 preferences = preferences,
             )
         val loader = GuideWindowLoader(cache = cache, fetcher = composite)
@@ -256,7 +257,7 @@ class LocalGuideLoaderTest {
                 gateway = gateway,
                 loader = LocalGuideLoader(localIds, programmes),
                 cache = GuideWindowCache(),
-                tracker = LastChannelTracker(FakeLastChannelStore()),
+                tracker = LastChannelTracker(FakeLastChannelStore(), FakeLiveTvProfileGate()),
                 preferences = LiveTvPreferences(InMemoryPreferencesDataStore()),
             )
 
@@ -287,7 +288,7 @@ class LocalGuideLoaderTest {
                 gateway = gateway,
                 loader = LocalGuideLoader(localIds, programmes),
                 cache = GuideWindowCache(),
-                tracker = LastChannelTracker(FakeLastChannelStore()),
+                tracker = LastChannelTracker(FakeLastChannelStore(), FakeLiveTvProfileGate()),
                 preferences = preferences,
             )
 
@@ -305,7 +306,7 @@ class LocalGuideLoaderTest {
     fun `active source change invalidates the cache and clears the last channel tracker`() = runTest {
         val preferences = LiveTvPreferences(InMemoryPreferencesDataStore())
         val store = FakeLastChannelStore()
-        val tracker = LastChannelTracker(store)
+        val tracker = LastChannelTracker(store, FakeLiveTvProfileGate())
         val cache = GuideWindowCache()
         newComposite(
             gateway = RecordingGatewayFetcher(),
@@ -367,7 +368,7 @@ class LocalGuideLoaderTest {
             val preferences = LiveTvPreferences(InMemoryPreferencesDataStore())
             preferences.setActiveSourceId("src-a")
             val store = FakeLastChannelStore()
-            val tracker = LastChannelTracker(store)
+            val tracker = LastChannelTracker(store, FakeLiveTvProfileGate())
             val cache = GuideWindowCache()
             val composite =
                 newComposite(
@@ -436,7 +437,7 @@ class LocalGuideLoaderTest {
         val preferences = LiveTvPreferences(InMemoryPreferencesDataStore())
         preferences.setActiveSourceId("src-a")
         val store = FakeLastChannelStore()
-        val tracker = LastChannelTracker(store)
+        val tracker = LastChannelTracker(store, FakeLiveTvProfileGate())
         val cache = GuideWindowCache()
         val composite =
             newComposite(
@@ -487,7 +488,7 @@ class LocalGuideLoaderTest {
                 gateway = gateway,
                 loader = LocalGuideLoader(localIds, programmes),
                 cache = cache,
-                tracker = LastChannelTracker(FakeLastChannelStore()),
+                tracker = LastChannelTracker(FakeLastChannelStore(), FakeLiveTvProfileGate()),
                 preferences = preferences,
             )
         runCurrent()
@@ -541,7 +542,7 @@ class LocalGuideLoaderTest {
                 gateway = gateway,
                 loader = LocalGuideLoader(localIds, programmes),
                 cache = cache,
-                tracker = LastChannelTracker(FakeLastChannelStore()),
+                tracker = LastChannelTracker(FakeLastChannelStore(), FakeLiveTvProfileGate()),
                 preferences = preferences,
             )
         runCurrent()
@@ -578,7 +579,7 @@ class LocalGuideLoaderTest {
                 gateway = RecordingGatewayFetcher(),
                 loader = loader,
                 cache = GuideWindowCache(),
-                tracker = LastChannelTracker(FakeLastChannelStore()),
+                tracker = LastChannelTracker(FakeLastChannelStore(), FakeLiveTvProfileGate()),
                 preferences = preferences,
             )
         runCurrent()

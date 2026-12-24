@@ -2,6 +2,8 @@
 package app.grainwave.livetv.transfer
 
 import android.database.Cursor
+import app.grainwave.livetv.access.LiveTvProfileAccess
+import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.data.HiddenKind
 import app.grainwave.livetv.data.LiveHiddenEntity
 import app.grainwave.livetv.data.LiveSourceEntity
@@ -127,6 +129,9 @@ sealed interface ImportPreviewOutcome {
         val warnings: List<String> = emptyList(),
     ) : ImportPreviewOutcome
 
+    /** The code holds only Live TV settings, and the active profile may not use Live TV. */
+    data object LiveTvNotAllowed : ImportPreviewOutcome
+
     data class RateLimited(val retryAfterSeconds: Long? = null) : ImportPreviewOutcome
 
     data object ServerUnavailable : ImportPreviewOutcome
@@ -160,6 +165,8 @@ data class ApplySummary(
     val skippedDuplicateCount: Int,
     val preservedAdultFilterCount: Int,
     val appliedHiddenCount: Int = 0,
+    /** True when the Live TV parts were left out because the active profile may not use Live TV. */
+    val liveTvWithheld: Boolean = false,
 )
 
 /**
@@ -182,6 +189,9 @@ interface ConfigTransferSourceStore {
  * import preview; applying is an additive merge only (existing servers and sources are never
  * deleted or rewritten).
  *
+ * While [profileGate] blocks the active profile, an import covers the Silo server only. An unknown
+ * profile imports everything, because that is how a new device is set up before sign-in.
+ *
  * Secrets discipline: lookupIds, code secrets, salts, ciphertexts and delete tokens are never
  * logged here, and error outcomes carry no request material.
  */
@@ -190,6 +200,7 @@ class ConfigTransferRepository(
     private val serverRegistry: ServerRegistry,
     private val preferences: LiveTvPreferences,
     private val sourceStore: ConfigTransferSourceStore,
+    private val profileGate: LiveTvProfileGate,
     private val hiddenChannels: HiddenChannels? = null,
     private val kdfIterations: Int = ConfigTransferCrypto.DEFAULT_KDF_ITERATIONS,
     private val nowEpochMsProvider: () -> Long = { System.currentTimeMillis() },
@@ -200,6 +211,7 @@ class ConfigTransferRepository(
         serverRegistry: ServerRegistry,
         preferences: LiveTvPreferences,
         database: LiveTvDatabase,
+        profileGate: LiveTvProfileGate,
         hiddenChannels: HiddenChannels? = null,
         kdfIterations: Int = ConfigTransferCrypto.DEFAULT_KDF_ITERATIONS,
         nowEpochMsProvider: () -> Long = { System.currentTimeMillis() },
@@ -208,6 +220,7 @@ class ConfigTransferRepository(
         serverRegistry = serverRegistry,
         preferences = preferences,
         sourceStore = RoomConfigTransferSourceStore(database),
+        profileGate = profileGate,
         hiddenChannels = hiddenChannels,
         kdfIterations = kdfIterations,
         nowEpochMsProvider = nowEpochMsProvider,
@@ -322,6 +335,7 @@ class ConfigTransferRepository(
     /**
      * Redeems [codeInput] (POST, never GET), decrypts and validates the payload, then inspects
      * this device's server registry and sources to build the [ImportPreview]. Nothing is applied.
+     * For a blocked profile the preview holds no trace of the Live TV parts.
      */
     suspend fun previewImport(codeInput: String): ImportPreviewOutcome {
         val parsed = ConfigTransferCrypto.parseSplitCode(codeInput)
@@ -383,7 +397,7 @@ class ConfigTransferRepository(
         } catch (_: IllegalArgumentException) {
             return ImportPreviewOutcome.DecryptionFailed
         }
-        val payload = try {
+        val decoded = try {
             ConfigTransferJson.decodeFromString(
                 ConfigTransferPayload.serializer(),
                 plaintext.decodeToString(),
@@ -393,6 +407,10 @@ class ConfigTransferRepository(
         } catch (_: Exception) {
             return ImportPreviewOutcome.ValidationFailed(listOf("decrypted payload is not valid transfer JSON"))
         }
+        // Dropped before validation, whose errors and warnings would name the Live TV parts too.
+        val withholdLiveTv = decoded.hasLiveTvParts && isLiveTvBlocked()
+        if (withholdLiveTv && decoded.siloServer == null) return ImportPreviewOutcome.LiveTvNotAllowed
+        val payload = if (withholdLiveTv) decoded.withoutLiveTvParts() else decoded
         val validation = ConfigTransferValidator.validate(payload, plaintext)
         if (!validation.isValid) {
             return ImportPreviewOutcome.ValidationFailed(validation.errors, validation.warnings)
@@ -437,6 +455,9 @@ class ConfigTransferRepository(
      * with fresh `m3u-<12hex>` ids, and selected preferences are saved. When this device already
      * hides adult groups anywhere, incoming sources keep `hideAdultGroups = true` unless the user
      * explicitly allowed weakening that filter.
+     *
+     * The profile may have changed since the preview, so it is checked again before anything of
+     * Live TV is written.
      */
     suspend fun applyImport(
         preview: ImportPreview,
@@ -454,6 +475,17 @@ class ConfigTransferRepository(
                 }
                 appliedServerUrl = url
             }
+        }
+
+        if (payload.hasLiveTvParts && isLiveTvBlocked()) {
+            return ApplySummary(
+                appliedServerUrl = appliedServerUrl,
+                appliedPrefs = false,
+                insertedSources = emptyList(),
+                skippedDuplicateCount = 0,
+                preservedAdultFilterCount = 0,
+                liveTvWithheld = true,
+            )
         }
 
         var appliedPrefs = false
@@ -564,6 +596,8 @@ class ConfigTransferRepository(
             appliedHiddenCount = appliedHiddenCount,
         )
     }
+
+    private suspend fun isLiveTvBlocked(): Boolean = profileGate.check() == LiveTvProfileAccess.Blocked
 
     private data class BuiltPayload(
         val payload: ConfigTransferPayload,

@@ -3,6 +3,8 @@ package app.grainwave.livetv.player
 
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import app.grainwave.livetv.access.LiveTvProfileAccess
+import app.grainwave.livetv.testing.FakeLiveTvProfileGate
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,6 +38,7 @@ class MultiViewPlayerPoolTest {
     private val engines = mutableListOf<FakeTileEngine>()
     private val streamSource = FakeTileStreamSource()
     private val clock = FakeTileClock()
+    private val profileGate = FakeLiveTvProfileGate()
 
     @Before
     fun setUp() {
@@ -240,6 +243,43 @@ class MultiViewPlayerPoolTest {
         assertFalse(isDecoderUnavailable(0, null))
     }
 
+    @Test
+    fun `a blocked profile tunes no tile`() =
+        withPool(maxTiles = 3) { pool ->
+            profileGate.access.value = LiveTvProfileAccess.Blocked
+
+            tuneAll(pool)
+
+            assertTrue(streamSource.requested.isEmpty())
+            assertTrue(engines.all { it.prepared.isEmpty() })
+            assertEquals(MultiViewTileState.Failed(CHANNEL_ONE, LiveErrorKind.NotEnabled), pool.state(0).value)
+        }
+
+    @Test
+    fun `becoming blocked stops every tile`() =
+        withPool(maxTiles = 3) { pool ->
+            tuneAll(pool)
+            engines.forEach { it.playing() }
+            val stopsBefore = engines.map { it.stops }
+
+            profileGate.access.value = LiveTvProfileAccess.Blocked
+
+            assertEquals(stopsBefore.map { it + 1 }, engines.map { it.stops })
+            assertEquals(MultiViewTileState.Failed(CHANNEL_THREE, LiveErrorKind.NotEnabled), pool.state(2).value)
+        }
+
+    @Test
+    fun `the tile handed to fullscreen still stops when the profile becomes blocked`() =
+        withPool(maxTiles = 2) { pool ->
+            pool.tune(0, CHANNEL_ONE)
+            engines[0].playing()
+            val survivor = checkNotNull(pool.leave())
+
+            profileGate.access.value = LiveTvProfileAccess.Blocked
+
+            assertEquals(LiveState.Error(CHANNEL_ONE, LiveErrorKind.NotEnabled), survivor.state.value)
+        }
+
     private fun tuneAll(pool: MultiViewPlayerPool) {
         pool.tune(0, CHANNEL_ONE)
         pool.tune(1, CHANNEL_TWO)
@@ -264,6 +304,7 @@ class MultiViewPlayerPoolTest {
                         streamSource = streamSource,
                         engine = engine,
                         scope = scope,
+                        profileGate = profileGate,
                         clock = clock,
                         delay = SystemLiveDelay,
                     )
@@ -323,7 +364,12 @@ private class FakeTileEngine : LivePlayerEngine {
 
     override fun play() = Unit
 
-    override fun stop() = Unit
+    var stops: Int = 0
+        private set
+
+    override fun stop() {
+        stops++
+    }
 
     override fun clearMediaItems() = Unit
 

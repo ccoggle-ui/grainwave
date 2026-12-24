@@ -3,6 +3,8 @@ package app.grainwave.livetv.player
 
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import app.grainwave.livetv.access.LiveTvProfileAccess
+import app.grainwave.livetv.testing.FakeLiveTvProfileGate
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +38,7 @@ class LivePlayerControllerTest {
     private val streamSource = FakeLiveStreamSource()
     private val clock = FakeLiveClock()
     private val waits = FakeLiveDelay()
+    private val profileGate = FakeLiveTvProfileGate()
     private val perfMarks = mutableListOf<Pair<String, Int?>>()
 
     @After
@@ -539,6 +542,65 @@ class LivePlayerControllerTest {
             assertNull(controller.recording.value)
         }
 
+    @Test
+    fun `a blocked or unknown profile opens no channel and no recording`() =
+        withController { controller ->
+            for (access in listOf(LiveTvProfileAccess.Blocked, LiveTvProfileAccess.Unknown)) {
+                profileGate.access.value = access
+
+                controller.tune(CHANNEL)
+                assertEquals(LiveState.Error(CHANNEL, LiveErrorKind.NotEnabled), controller.state.value)
+
+                controller.playRecording(title = "Game", url = "https://gateway.test/rec/1", hls = true)
+                assertEquals(LiveState.Error(null, LiveErrorKind.NotEnabled), controller.state.value)
+                assertNull(controller.recording.value)
+            }
+
+            assertTrue("no stream url is even requested", streamSource.requested.isEmpty())
+            assertTrue(engine.prepared.isEmpty())
+        }
+
+    @Test
+    fun `becoming blocked closes the playing channel and leaves no retry behind`() =
+        withController { controller ->
+            controller.tune(CHANNEL)
+            engine.playing()
+            engine.calls.clear()
+
+            profileGate.access.value = LiveTvProfileAccess.Blocked
+
+            assertEquals(listOf("stop", "clearMediaItems"), engine.calls)
+            assertEquals(LiveState.Error(CHANNEL, LiveErrorKind.NotEnabled), controller.state.value)
+
+            engine.error(LiveFailure(LiveFailureKind.IO))
+            waits.releaseAll()
+            assertEquals(1, engine.prepared.size)
+        }
+
+    @Test
+    fun `becoming blocked closes the playing recording and its url refresh`() =
+        withController { controller ->
+            var refreshes = 0
+            controller.playRecording(
+                title = "Game",
+                url = "https://gateway.test/rec/1",
+                hls = true,
+                expiresAtMs = 300_000L,
+                refresh = {
+                    refreshes++
+                    RecordingPlayTarget("https://gateway.test/rec/2", hls = true, expiresAtMs = 600_000L)
+                },
+            )
+            engine.calls.clear()
+
+            profileGate.access.value = LiveTvProfileAccess.Blocked
+            waits.releaseAll()
+
+            assertEquals(listOf("stop", "clearMediaItems"), engine.calls)
+            assertNull(controller.recording.value)
+            assertEquals(0, refreshes)
+        }
+
     private fun collectPerfMarks() {
         LivePerf.markMatcher = { name, channelId ->
             perfMarks += name to channelId
@@ -558,6 +620,7 @@ class LivePlayerControllerTest {
                 streamSource = streamSource,
                 engine = engine,
                 scope = scope,
+                profileGate = profileGate,
                 clock = clock,
                 delay = waits,
             )

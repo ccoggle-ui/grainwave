@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.reminders
 
+import app.grainwave.livetv.testing.FakeLiveTvProfileGate
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -145,6 +146,7 @@ class ReminderLeadTimeTest {
         scheduler = scheduler,
         notifications = FakeNotifications(),
         scope = backgroundScope,
+        profileGate = FakeLiveTvProfileGate(),
         clockMs = { nowMs },
         leadTimeMsProvider = { leadMs },
     )
@@ -192,6 +194,8 @@ class ReminderLeadTimeTest {
         override fun post(reminder: Reminder) = Unit
 
         override fun cancel(key: String) = Unit
+
+        override fun cancelAll() = Unit
     }
 
     private class FakeSource(

@@ -6,6 +6,9 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import app.grainwave.livetv.access.LiveTvProfileGate
+import app.grainwave.livetv.access.allows
+import app.grainwave.livetv.access.isAllowedNow
 import app.grainwave.livetv.hidden.HiddenChannelGate
 
 /** How late a notification may still be posted after the programme has started. */
@@ -18,7 +21,8 @@ const val REMINDER_NOTIFICATION_GRACE_MS: Long = 30L * 60L * 1000L
  * The worker re-checks the local mirror before posting: a reminder that was removed on another
  * device (or whose start moved) is dropped silently, and a reminder that fired while the app was
  * in the foreground was already cancelled by [ReminderService], so the in-app banner stays the only
- * surface in that case.
+ * surface in that case. Nothing is posted while the active profile may not use Live TV; the
+ * reminder itself stays saved for the account's other profiles.
  */
 class ReminderNotificationWorker(
     context: Context,
@@ -27,18 +31,7 @@ class ReminderNotificationWorker(
 
     override suspend fun doWork(): Result {
         val scheduled = inputReminder() ?: return Result.failure()
-        val deps = ReminderWorkerDeps.snapshot() ?: return Result.success()
-
-        val current = deps.mirror.load().firstOrNull { it.key == scheduled.key }
-        if (current == null || current.startUtc != scheduled.startUtc) return Result.success()
-
-        val startMs = current.startMs() ?: return Result.success()
-        if (deps.clockMs() > startMs + REMINDER_NOTIFICATION_GRACE_MS) return Result.success()
-        if (deps.hiddenGate != null && !deps.hiddenGate.allowsChannelId(current.channelId)) {
-            return Result.success()
-        }
-
-        deps.notifications.post(current)
+        ReminderWorkerDeps.snapshot()?.postIfStillDue(scheduled)
         return Result.success()
     }
 
@@ -79,9 +72,26 @@ class ReminderNotificationWorker(
 data class ReminderWorkerDependencySet(
     val mirror: ReminderMirror,
     val notifications: ReminderNotifications,
+    val profileGate: LiveTvProfileGate,
     val clockMs: () -> Long,
     val hiddenGate: HiddenChannelGate? = null,
 )
+
+/** Posts [scheduled] unless it was removed, moved, is too late, or may not be shown now. */
+internal suspend fun ReminderWorkerDependencySet.postIfStillDue(scheduled: Reminder) {
+    val current = mirror.load().firstOrNull { it.key == scheduled.key }
+    if (current == null || current.startUtc != scheduled.startUtc) return
+
+    val startMs = current.startMs() ?: return
+    if (clockMs() > startMs + REMINDER_NOTIFICATION_GRACE_MS) return
+    if (hiddenGate != null && !hiddenGate.allowsChannelId(current.channelId)) return
+    if (!profileGate.allows()) return
+
+    notifications.post(current)
+    // The profile may have changed since the check above, and ReminderService may have cleared the
+    // notifications before this one was up. A block that lands after this line clears it there.
+    if (!profileGate.isAllowedNow()) notifications.cancel(current.key)
+}
 
 /**
  * Process-wide access point for the collaborators a WorkManager-instantiated
@@ -101,12 +111,14 @@ object ReminderWorkerDeps {
     fun install(
         mirror: ReminderMirror,
         notifications: ReminderNotifications,
+        profileGate: LiveTvProfileGate,
         clockMs: () -> Long = System::currentTimeMillis,
         hiddenGate: HiddenChannelGate? = null,
     ) {
         dependencies = ReminderWorkerDependencySet(
             mirror = mirror,
             notifications = notifications,
+            profileGate = profileGate,
             clockMs = clockMs,
             hiddenGate = hiddenGate,
         )

@@ -2,6 +2,9 @@
 // Ported from JellyLive (owner-authored, relicensed by the author).
 package app.grainwave.livetv.reminders
 
+import app.grainwave.livetv.access.LiveTvProfileAccess
+import app.grainwave.livetv.access.LiveTvProfileGate
+import app.grainwave.livetv.access.isAllowedNow
 import app.grainwave.livetv.hidden.HiddenChannelGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -13,6 +16,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -44,6 +49,9 @@ const val REMINDER_MIN_SYNC_INTERVAL_MS: Long = 60L * 1000L
  * - the in-app [ReminderEvent] flow while a Live TV screen is in front (`setForeground(true)`),
  *   which cancels the background copy so the user is never notified twice.
  *
+ * Neither surface fires while [profileGate] does not allow the active profile. Reminders belong to
+ * the account, so they stay mirrored and scheduled for its other profiles.
+ *
  * Time is injected ([clockMs]) so scheduling, dropping and firing are unit-testable without
  * sleeping or touching the wall clock.
  */
@@ -53,6 +61,7 @@ class ReminderService(
     private val scheduler: ReminderScheduler,
     private val notifications: ReminderNotifications,
     private val scope: CoroutineScope,
+    private val profileGate: LiveTvProfileGate,
     private val sessionSignals: Flow<String?> = emptyFlow(),
     private val clockMs: () -> Long = System::currentTimeMillis,
     leadTimeMs: Long = REMINDER_LEAD_TIME_MS,
@@ -124,6 +133,17 @@ class ReminderService(
             sync()
         }
         scope.launch { sessionSignals.collect { sessionKey -> onSessionChanged(sessionKey) } }
+        // Take down notifications already posted for a profile that was allowed. All of them, because
+        // a reminder leaves the mirror when its programme starts and its notification may outlive that.
+        // Repeated when the mirror changes, so one that arrives while blocked leaves nothing behind either.
+        scope.launch {
+            combine(profileGate.access, _reminders, ::Pair).collect { (access, reminders) ->
+                if (access != LiveTvProfileAccess.Blocked) return@collect
+                // By key as well: one Android is still putting up is not among the active ones yet.
+                reminders.forEach { notifications.cancel(it.key) }
+                notifications.cancelAll()
+            }
+        }
         scope.launch {
             while (isActive) {
                 delay(syncIntervalMs.coerceAtLeast(REMINDER_MIN_SYNC_INTERVAL_MS))
@@ -216,9 +236,12 @@ class ReminderService(
         foregroundJob = null
         if (!isForeground) return
         foregroundJob = scope.launch {
-            while (isActive) {
-                dispatchDueEvents()
-                delay(nextForegroundWaitMs())
+            // Restarted on every answer, so a reminder held back while it was unknown fires at once.
+            profileGate.access.collectLatest {
+                while (isActive) {
+                    dispatchDueEvents()
+                    delay(nextForegroundWaitMs())
+                }
             }
         }
     }
@@ -226,12 +249,14 @@ class ReminderService(
     /**
      * Emits an [ReminderEvent] for every active reminder whose lead time has passed, at most once
      * per firing, and hands those reminders over to the in-app surface by cancelling their
-     * background work.
+     * background work. While the profile may not use Live TV nothing fires, and nothing is marked as
+     * fired either.
      *
      * Returns the reminders that fired. The foreground loop calls this on its own; it is public so
      * a host that manages its own tick (and the tests) can drive it directly.
      */
     suspend fun dispatchDueEvents(): List<Reminder> {
+        if (!profileGate.isAllowedNow()) return emptyList()
         val due = stateLock.withLock {
             val nowMs = clockMs()
             val lead = schedulingLeadTimeMs
@@ -248,7 +273,7 @@ class ReminderService(
         if (due.isEmpty()) return due
         val emittedAtMs = clockMs()
         for (reminder in due) {
-            if (hiddenGate == null || hiddenGate.allowsChannelId(reminder.channelId)) {
+            if ((hiddenGate == null || hiddenGate.allowsChannelId(reminder.channelId)) && profileGate.isAllowedNow()) {
                 _events.emit(ReminderEvent(reminder = reminder, emittedAtMs = emittedAtMs))
             }
         }

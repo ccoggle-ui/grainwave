@@ -89,6 +89,9 @@ internal fun multiViewTileState(state: LiveState): MultiViewTileState =
  * - [leave] releases every tile but the focused one and returns that controller for the
  *   fullscreen player to adopt, with audio and full quality restored — the way out of
  *   multi-view that keeps the channel playing.
+ * - Each tile's controller enforces the restricted-profile gate itself, so a tile that is
+ *   refused or stopped by it becomes [MultiViewTileState.Failed], and a controller handed
+ *   back by [leave] stays covered.
  *
  * All methods are main-thread calls, as Media3 requires, and [scope] is the main scope
  * the state mirroring and the deferred releases run on.

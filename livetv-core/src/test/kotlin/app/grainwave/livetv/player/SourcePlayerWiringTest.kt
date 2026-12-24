@@ -12,6 +12,7 @@ import app.grainwave.livetv.source.SourceConfig
 import app.grainwave.livetv.source.SourceHttpClients
 import app.grainwave.livetv.source.SourceId
 import app.grainwave.livetv.source.SourceKind
+import app.grainwave.livetv.testing.FakeLiveTvProfileGate
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import java.io.IOException
@@ -442,6 +443,7 @@ class SourcePlayerWiringTest {
                     streamSource = composite,
                     engine = engine,
                     scope = scope,
+                    profileGate = FakeLiveTvProfileGate(),
                     clock = object : LiveClock {
                         override fun elapsedMs(): Long = 0L
                     },

@@ -35,6 +35,7 @@ val recordingsModule: Module =
             RecordingsViewModel(
                 source = get(),
                 scope = get(LIVETV_RECORDINGS_SCOPE),
+                profileGate = get(),
                 hiddenChannels = get(),
                 dao = get(),
                 gatewayScopeProvider = { gatewayRepo.currentScope() },

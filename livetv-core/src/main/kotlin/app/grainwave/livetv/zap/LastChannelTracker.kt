@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import app.grainwave.livetv.access.LiveTvProfileGate
+import app.grainwave.livetv.access.allows
 import app.grainwave.livetv.hidden.HiddenChannelGate
 import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.player.LiveChannel
@@ -78,9 +80,13 @@ class PreferencesLastChannelStore(
  * channels and the pair survives a restart through [restore]. Recording the channel that is
  * already current is a no-op, so a retry or a re-emit of the same tune never loses the previous
  * channel.
+ *
+ * While the active profile may not use Live TV nothing is recorded or handed out. The saved channel
+ * is kept, because it belongs to the device's other profiles too.
  */
 class LastChannelTracker(
     private val store: LastChannelStore,
+    private val profileGate: LiveTvProfileGate,
     private val hiddenGate: HiddenChannelGate? = null,
     hiddenChannels: HiddenChannels? = null,
     scope: CoroutineScope? = null,
@@ -106,8 +112,9 @@ class LastChannelTracker(
     }
 
     /** Loads the persisted previous channel; call once per process, before the first tune. */
-    suspend fun restore(): String? =
-        mutex.withLock {
+    suspend fun restore(): String? {
+        if (!profileGate.allows()) return null
+        return mutex.withLock {
             val stored = store.load()
             if (stored != null && !isAllowed(stored)) {
                 _previous.value = null
@@ -117,10 +124,12 @@ class LastChannelTracker(
             _previous.value = stored
             stored
         }
+    }
 
     /** Returns [previous] only when it is not hidden, scrubbing it otherwise. */
-    suspend fun previousAllowed(): String? =
-        mutex.withLock {
+    suspend fun previousAllowed(): String? {
+        if (!profileGate.allows()) return null
+        return mutex.withLock {
             val prev = _previous.value ?: return@withLock null
             if (!isAllowed(prev)) {
                 _previous.value = null
@@ -129,11 +138,12 @@ class LastChannelTracker(
             }
             prev
         }
+    }
 
     /** Records that [channelId] is now playing; the channel being left becomes [previous]. */
     suspend fun record(channelId: String) {
         val next = channelId.trim()
-        if (next.isEmpty()) return
+        if (next.isEmpty() || !profileGate.allows()) return
         mutex.withLock {
             if (!isAllowed(next)) {
                 if (current == next) current = null

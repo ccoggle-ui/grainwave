@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.zap
 
+import app.grainwave.livetv.access.LiveTvProfileAccess
+import app.grainwave.livetv.testing.FakeLiveTvProfileGate
 import app.grainwave.livetv.testing.InMemoryPreferencesDataStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -19,7 +21,7 @@ class LastChannelTrackerTest {
     @Test
     fun `the first tune has no previous channel`() =
         runTest {
-            val tracker = LastChannelTracker(store)
+            val tracker = LastChannelTracker(store, FakeLiveTvProfileGate())
 
             tracker.record("1")
 
@@ -30,7 +32,7 @@ class LastChannelTrackerTest {
     @Test
     fun `recording a tune remembers the channel being left`() =
         runTest {
-            val tracker = LastChannelTracker(store)
+            val tracker = LastChannelTracker(store, FakeLiveTvProfileGate())
 
             tracker.record("1")
             tracker.record("2")
@@ -42,7 +44,7 @@ class LastChannelTrackerTest {
     @Test
     fun `last channel toggles between the two most recent channels`() =
         runTest {
-            val tracker = LastChannelTracker(store)
+            val tracker = LastChannelTracker(store, FakeLiveTvProfileGate())
 
             tracker.record("1")
             tracker.record("2")
@@ -61,7 +63,7 @@ class LastChannelTrackerTest {
     @Test
     fun `recording the channel that is already playing keeps the previous one`() =
         runTest {
-            val tracker = LastChannelTracker(store)
+            val tracker = LastChannelTracker(store, FakeLiveTvProfileGate())
 
             tracker.record("1")
             tracker.record("2")
@@ -74,12 +76,12 @@ class LastChannelTrackerTest {
     @Test
     fun `the previous channel survives a restart`() =
         runTest {
-            LastChannelTracker(store).apply {
+            LastChannelTracker(store, FakeLiveTvProfileGate()).apply {
                 record("1")
                 record("2")
             }
 
-            val restarted = LastChannelTracker(store)
+            val restarted = LastChannelTracker(store, FakeLiveTvProfileGate())
             assertEquals("1", restarted.restore())
             assertEquals("1", restarted.previous.value)
             // After a restart the first tune only re-establishes the current channel.
@@ -92,7 +94,7 @@ class LastChannelTrackerTest {
     @Test
     fun `clear forgets the last channel`() =
         runTest {
-            val tracker = LastChannelTracker(store)
+            val tracker = LastChannelTracker(store, FakeLiveTvProfileGate())
             tracker.record("1")
             tracker.record("2")
 
@@ -100,7 +102,25 @@ class LastChannelTrackerTest {
 
             assertNull(tracker.previous.value)
             assertNull(store.stored)
-            assertNull(LastChannelTracker(store).restore())
+            assertNull(LastChannelTracker(store, FakeLiveTvProfileGate()).restore())
+        }
+
+    @Test
+    fun `a blocked profile neither uses nor changes the saved pair`() =
+        runTest {
+            val gate = FakeLiveTvProfileGate()
+            val tracker = LastChannelTracker(store, gate)
+            tracker.record("1")
+            tracker.record("2")
+
+            gate.access.value = LiveTvProfileAccess.Blocked
+            tracker.record("3")
+            assertNull(tracker.previousAllowed())
+            assertNull(tracker.restore())
+            assertEquals("1", store.stored)
+
+            gate.access.value = LiveTvProfileAccess.Allowed
+            assertEquals("1", tracker.previousAllowed())
         }
 
     @Test

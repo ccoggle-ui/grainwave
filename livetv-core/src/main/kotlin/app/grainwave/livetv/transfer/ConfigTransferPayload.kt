@@ -36,6 +36,14 @@ data class ConfigTransferPayload(
     val hidden: List<TransferredHidden>? = null,
 )
 
+/** True when the payload carries anything besides the Silo server. */
+internal val ConfigTransferPayload.hasLiveTvParts: Boolean
+    get() = liveTvPrefs != null || m3uSources.isNotEmpty() || !hidden.isNullOrEmpty()
+
+/** The payload as a profile that may not use Live TV gets it: the Silo server and nothing else. */
+internal fun ConfigTransferPayload.withoutLiveTvParts(): ConfigTransferPayload =
+    copy(liveTvPrefs = null, m3uSources = emptyList(), hidden = null)
+
 /**
  * One hidden channel or channel-group entry carried inside [ConfigTransferPayload.hidden].
  *

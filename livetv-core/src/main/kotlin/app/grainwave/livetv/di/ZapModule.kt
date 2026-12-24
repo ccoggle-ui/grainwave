@@ -40,6 +40,7 @@ val zapModule: Module =
         single {
             LastChannelTracker(
                 store = get(),
+                profileGate = get(),
                 hiddenGate = get(),
                 hiddenChannels = get(),
                 scope = get(LIVETV_ZAP_SCOPE),

@@ -26,6 +26,9 @@ interface ReminderNotifications {
 
     /** Removes the notification for the reminder identified by [key], if one is up. */
     fun cancel(key: String)
+
+    /** Removes every posted reminder notification, including ones from an earlier process. */
+    fun cancelAll()
 }
 
 /**
@@ -113,11 +116,34 @@ class AndroidReminderNotifications(
         manager.cancel(reminderNotificationId(key))
     }
 
+    override fun cancelAll() {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        for (posted in manager.activeNotifications) {
+            val channelId =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) posted.notification.channelId else null
+            if (isReminderNotification(posted.id, channelId)) manager.cancel(posted.tag, posted.id)
+        }
+    }
+
     companion object {
         /** Notification channel id for reminders; created on first notification. */
         const val CHANNEL_ID: String = "livetv_reminders"
 
+        /** The upper 16 bits every reminder notification id shares. */
+        private const val NOTIFICATION_ID_BASE: Int = 0x4C560000
+
         /** Stable per-reminder notification id, so a reschedule replaces its notification. */
-        fun reminderNotificationId(key: String): Int = 0x4C560000 xor (key.hashCode() and 0xFFFF)
+        fun reminderNotificationId(key: String): Int = NOTIFICATION_ID_BASE xor (key.hashCode() and 0xFFFF)
+
+        /** Tells reminders from the app's other notifications, by id where there are no channels. */
+        internal fun isReminderNotification(
+            id: Int,
+            channelId: String?,
+        ): Boolean =
+            if (channelId != null) {
+                channelId == CHANNEL_ID
+            } else {
+                (id and 0xFFFF.inv()) == NOTIFICATION_ID_BASE
+            }
     }
 }

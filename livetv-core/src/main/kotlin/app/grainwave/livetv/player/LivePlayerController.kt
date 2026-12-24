@@ -31,6 +31,9 @@ import androidx.media3.exoplayer.source.BehindLiveWindowException
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import app.grainwave.livetv.access.LiveTvProfileGate
+import app.grainwave.livetv.access.allows
+import app.grainwave.livetv.access.isAllowedNow
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.LiveTvApi
 import app.grainwave.livetv.api.LiveTvJson
@@ -967,12 +970,16 @@ internal fun <T> deprioritizeGoldfishDecoders(
  * channel can never re-prepare after a newer [tune] or a [stop], because its generation
  * no longer matches.
  *
+ * Nothing plays, live or recorded, unless [profileGate] allows the active profile. Playback stops
+ * with [LiveErrorKind.NotEnabled] as soon as it no longer does.
+ *
  * All methods are main-thread calls, as Media3 requires.
  */
 class LivePlayerController(
     private val streamSource: LiveStreamSource,
     private val engine: LivePlayerEngine,
     private val scope: CoroutineScope,
+    private val profileGate: LiveTvProfileGate,
     private val policy: LiveRetryPolicy = LiveRetryPolicy(),
     private val clock: LiveClock = SystemLiveClock,
     private val delay: LiveDelay = SystemLiveDelay,
@@ -991,6 +998,7 @@ class LivePlayerController(
     private var generation: Long = 0L
     private var tuneJob: Job? = null
     private var retryJob: Job? = null
+    private var profileJob: Job? = null
     private var history: LiveRetryHistory = LiveRetryHistory()
     private var current: LiveChannel? = null
     private var lastUrl: String? = null
@@ -1196,6 +1204,8 @@ class LivePlayerController(
         tuneJob = null
         retryJob?.cancel()
         retryJob = null
+        profileJob?.cancel()
+        profileJob = null
         current = null
         history = LiveRetryHistory()
         lastUrl = null
@@ -1209,6 +1219,24 @@ class LivePlayerController(
         engine.clearMediaItems()
         leaveRecordingMode()
         _state.value = LiveState.Idle
+    }
+
+    /** Stops playback as soon as the active profile may no longer use Live TV. */
+    private fun watchProfile() {
+        profileJob?.cancel()
+        profileJob =
+            scope.launch {
+                profileGate.awaitDenied()
+                denyPlayback()
+            }
+    }
+
+    /** Closes the stream, or never opens it, because the active profile may not use Live TV. */
+    private fun denyPlayback() {
+        val channel = current
+        stop()
+        Log.i(TAG, "live playback refused (profile): channel=${channel?.id}")
+        _state.value = LiveState.Error(channel, LiveErrorKind.NotEnabled)
     }
 
     /** Selects the audio track with [id] (from [audioTracks]) using a Media3 `TrackSelectionOverride`. */
@@ -1259,11 +1287,13 @@ class LivePlayerController(
         refresh: (suspend () -> RecordingPlayTarget?)? = null,
     ) {
         if (released) return
-        generation++
+        val expected = ++generation
         tuneJob?.cancel()
         tuneJob = null
         retryJob?.cancel()
         retryJob = null
+        profileJob?.cancel()
+        profileJob = null
         recordingRefreshJob?.cancel()
         recordingRefreshJob = null
         recordingRefreshFailures = 0
@@ -1285,11 +1315,21 @@ class LivePlayerController(
         recordingRefresh = refresh
         _recording.value = RecordingPlayback(title = title)
         _state.value = LiveState.Idle
-        engine.prepareRecording(url, hls)
-        engine.play()
-        if (refresh != null) {
-            scheduleProactiveRecordingRefresh(generation, expiresAtMs)
-        }
+        tuneJob =
+            scope.launch {
+                val allowed = profileGate.allows()
+                if (expected != generation || released) return@launch
+                if (!allowed) {
+                    denyPlayback()
+                    return@launch
+                }
+                engine.prepareRecording(url, hls)
+                engine.play()
+                watchProfile()
+                if (refresh != null) {
+                    scheduleProactiveRecordingRefresh(expected, expiresAtMs)
+                }
+            }
     }
 
     /** Moves the recording by [deltaMs], clamped to its start and, once the player knows it, its end. Ignored in live mode. */
@@ -1351,6 +1391,10 @@ class LivePlayerController(
                 null
             }
             if (expected != generation || !recordingMode || released) return
+            if (!profileGate.isAllowedNow()) {
+                denyPlayback()
+                return
+            }
             if (target != null) {
                 recordingRefreshFailures = 0
                 if (!isReactive) recordingAuthAttempts = 0
@@ -1391,6 +1435,8 @@ class LivePlayerController(
         tuneJob = null
         retryJob?.cancel()
         retryJob = null
+        profileJob?.cancel()
+        profileJob = null
         current = channel
         history = LiveRetryHistory()
         lastUrl = null
@@ -1406,6 +1452,12 @@ class LivePlayerController(
         expected: Long,
     ) {
         if (expected != generation || released) return
+        val profileAllowed = profileGate.allows()
+        if (expected != generation || released) return
+        if (!profileAllowed) {
+            denyPlayback()
+            return
+        }
         val gate = hiddenGate
         if (gate != null && !gate.allows(channel)) {
             if (expected != generation || released) return
@@ -1415,6 +1467,10 @@ class LivePlayerController(
             _state.value = LiveState.Error(channel, LiveErrorKind.ChannelHidden)
             return
         }
+        if (expected != generation || released) return
+        watchProfile()
+        // Denied while the hidden check ran: the watcher has already stopped this session.
+        if (expected != generation) return
         val issued =
             if (variant == StreamVariants.SOURCE) {
                 streamSource.issue(channel.id)
@@ -1432,15 +1488,7 @@ class LivePlayerController(
                 }
                 lastUrl = issue.url
                 lastDataSourceFactory = issue.dataSourceFactory
-                // Back to Tuning: a retry that now has a URL is preparing a stream again,
-                // not waiting out a backoff, so the overlay must stop counting.
-                _state.value = LiveState.Tuning(channel)
-                // A local issue carries its source's pinned factory; a gateway
-                // issue (null) restores the engine's generic client, so a zap
-                // between the two never plays through the wrong client.
-                engine.setDataSourceFactory(issue.dataSourceFactory)
-                engine.prepare(issue.url)
-                engine.play()
+                openStream(channel, issue.url, issue.dataSourceFactory)
             }
 
             is LiveStreamIssue.Rejected -> {
@@ -1451,6 +1499,27 @@ class LivePlayerController(
                 handleFailure(expected, LiveFailure(LiveFailureKind.IO))
             }
         }
+    }
+
+    /** Attaches [url] and plays it, unless the profile was denied while the URL was being issued. */
+    private fun openStream(
+        channel: LiveChannel,
+        url: String,
+        dataSourceFactory: HttpDataSource.Factory?,
+    ) {
+        if (!profileGate.isAllowedNow()) {
+            denyPlayback()
+            return
+        }
+        // Back to Tuning: a retry that now has a URL is preparing a stream again,
+        // not waiting out a backoff, so the overlay must stop counting.
+        _state.value = LiveState.Tuning(channel)
+        // A local issue carries its source's pinned factory; a gateway
+        // issue (null) restores the engine's generic client, so a zap
+        // between the two never plays through the wrong client.
+        engine.setDataSourceFactory(dataSourceFactory)
+        engine.prepare(url)
+        engine.play()
     }
 
     /**
@@ -1494,10 +1563,7 @@ class LivePlayerController(
                             if (url == null) {
                                 issueAndPrepare(channel, expected)
                             } else {
-                                _state.value = LiveState.Tuning(channel)
-                                engine.setDataSourceFactory(lastDataSourceFactory)
-                                engine.prepare(url)
-                                engine.play()
+                                openStream(channel, url, lastDataSourceFactory)
                             }
                         }
                     }

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.recordings
 
+import app.grainwave.livetv.access.LiveTvProfileGate
+import app.grainwave.livetv.access.allows
+import app.grainwave.livetv.access.isAllowedNow
 import app.grainwave.livetv.api.CreateRecordingRequest
 import app.grainwave.livetv.api.GatewayProblemCodes
 import app.grainwave.livetv.api.GatewayResult
@@ -82,6 +85,7 @@ sealed interface RecordingsEvent {
 class RecordingsViewModel(
     private val source: RecordingsSource,
     private val scope: CoroutineScope,
+    private val profileGate: LiveTvProfileGate,
     private val hiddenChannels: HiddenChannels? = null,
     private val dao: LiveCacheDao? = null,
     private val gatewayScopeProvider: (suspend () -> String)? = null,
@@ -164,17 +168,17 @@ class RecordingsViewModel(
         }
     }
 
-    /** Asks the gateway for a signed playback URL for [recordingId]. */
+    /** Asks the gateway for a signed playback URL for [recordingId]; fails when the profile may not use Live TV. */
     fun play(recordingId: String) {
         scope.launch {
             stateLock.withLock { publishLocked(pendingId = recordingId) }
-            val result = source.play(recordingId)
+            val result = if (profileGate.allows()) source.play(recordingId) else null
             val recording = stateLock.withLock {
                 publishLocked(pendingId = null)
                 all.firstOrNull { it.id == recordingId }
             }
             when {
-                result is GatewayResult.Success && recording != null ->
+                result is GatewayResult.Success && recording != null && profileGate.isAllowedNow() ->
                     _events.tryEmit(RecordingsEvent.Ready(recording, result.data))
 
                 else -> _events.tryEmit(RecordingsEvent.PlayFailed(recordingId))

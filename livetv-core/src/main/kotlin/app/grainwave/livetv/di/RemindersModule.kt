@@ -2,6 +2,7 @@
 package app.grainwave.livetv.di
 
 import androidx.work.WorkManager
+import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.hidden.HiddenChannelGate
 import app.grainwave.livetv.reminders.AndroidReminderNotifications
@@ -61,13 +62,20 @@ val remindersModule: Module = module {
         val notifications: ReminderNotifications = get()
         val preferences: LiveTvPreferences = get()
         val hiddenGate: HiddenChannelGate = get()
-        ReminderWorkerDeps.install(mirror = mirror, notifications = notifications, hiddenGate = hiddenGate)
+        val profileGate: LiveTvProfileGate = get()
+        ReminderWorkerDeps.install(
+            mirror = mirror,
+            notifications = notifications,
+            profileGate = profileGate,
+            hiddenGate = hiddenGate,
+        )
         ReminderService(
             source = get(),
             mirror = mirror,
             scheduler = get(),
             notifications = notifications,
             scope = get(LIVETV_REMINDERS_SCOPE),
+            profileGate = profileGate,
             sessionSignals = get<SiloSessionProvider>().sessionSignals,
             clockMs = System::currentTimeMillis,
             // Read on every reconcile pass, so a lead time picked in Settings applies to the next

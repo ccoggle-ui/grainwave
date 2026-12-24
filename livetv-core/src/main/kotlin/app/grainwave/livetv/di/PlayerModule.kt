@@ -4,6 +4,7 @@
 package app.grainwave.livetv.di
 
 import android.content.Context
+import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.hidden.HiddenChannelGate
 import app.grainwave.livetv.player.AndroidMultiViewDeviceProbe
@@ -89,6 +90,7 @@ val playerModule: Module = module {
                     startBufferMs = preferences.current.startBufferPreset.bufferForPlaybackMs,
                 ),
             scope = get(LIVETV_PLAYER_SCOPE),
+            profileGate = get(),
             hiddenGate = get(),
         )
     }
@@ -111,6 +113,7 @@ val playerModule: Module = module {
         val startBufferMs: Int = preferences.current.startBufferPreset.bufferForPlaybackMs
         val streamSource: LiveStreamSource = get()
         val playerScope: CoroutineScope = get(LIVETV_PLAYER_SCOPE)
+        val profileGate: LiveTvProfileGate = get()
         val hiddenGate: HiddenChannelGate = get()
         MultiViewPlayerPoolFactory { maxTiles: Int ->
             MultiViewPlayerPool(
@@ -127,6 +130,7 @@ val playerModule: Module = module {
                         streamSource = streamSource,
                         engine = engine,
                         scope = playerScope,
+                        profileGate = profileGate,
                         hiddenGate = hiddenGate,
                     )
                 },
