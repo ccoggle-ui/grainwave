@@ -112,6 +112,7 @@ Grainwave ships no channels, playlists, or streams. Live TV comes from a self-ho
 | Per-source EPG time offset | ✅ | ✅ | `epgOffsetMinutes` per source |
 | Local M3U/XMLTV sources with channel numbers and manual order | ✅ | ✅ | User-added sources only; the app ships none |
 | Hide channels and channel groups, protected by an app-wide Live TV PIN | ✅ | ✅ | PIN guards the management screens |
+| Hidden from restricted profiles (child profiles or any parental limit) | ✅ | ✅ | Covers the gateway and local sources, links, reminders, and casting. This is an app rule: the gateway knows accounts, not profiles, so another client signed in to the same account is not blocked |
 
 ## Grainwave Pro
 
