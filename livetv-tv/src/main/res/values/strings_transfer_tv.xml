@@ -65,6 +65,7 @@
     <string name="livetv_tv_transfer_import_error_not_found">Code not found, expired, or already used.</string>
     <string name="livetv_tv_transfer_import_error_decryption">Could not decrypt setup. Check every character of the code.</string>
     <string name="livetv_tv_transfer_import_error_validation">Setup data failed validation: %1$s</string>
+    <string name="livetv_tv_transfer_import_error_live_tv_only">This code only has Live TV settings, and Live TV isn\'t available for this profile.</string>
 
     <!-- Import dialog: Step 2 (Preview & consent) -->
     <string name="livetv_tv_transfer_preview_title">Review setup before applying</string>

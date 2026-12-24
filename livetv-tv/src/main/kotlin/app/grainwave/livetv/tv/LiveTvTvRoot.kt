@@ -50,6 +50,8 @@ import androidx.tv.material3.Text
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDimens
 import app.grainwave.livetv.tv.ui.LiveTvType
+import app.grainwave.livetv.access.LiveTvProfileAccess
+import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.RecordingDto
 import app.grainwave.livetv.api.RecordingPlayResponse
@@ -218,6 +220,12 @@ fun LiveTvTvRoot(
     contentTopInset: Dp = 0.dp,
     castRegistrar: LiveTvCastPlayerRegistrar? = null,
 ) {
+    // Nothing of Live TV, not even a message, for a profile that is restricted or not known yet. This
+    // disposes LiveTvHome, and with it the player, multi-view, every dialog and the shell flags it set.
+    if (rememberLiveTvProfileAccess() != LiveTvProfileAccess.Allowed) {
+        Box(modifier = modifier.fillMaxSize().background(LiveTvColors.Background))
+        return
+    }
     val availability = rememberLiveTvAvailability()
     val entry = rememberLiveTvEntry()
     val sessionProvider: SiloSessionProvider = koinInject()
@@ -415,6 +423,7 @@ private fun LiveTvHome(
     // showing, so watch requestId and consume the pending request inside a LaunchedEffect (never
     // inside remember during composition, which can discard the request if composition aborts).
     val launchRequestId = LiveTvLaunch.requestId
+    val profileGate: LiveTvProfileGate = koinInject()
     var activeCastLaunchId by remember { mutableStateOf<String?>(null) }
     var activeSportsTune by remember { mutableStateOf<ActiveSportsTune?>(null) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -784,7 +793,7 @@ private fun LiveTvHome(
     }
 
     LaunchedEffect(launchRequestId) {
-        val req = LiveTvLaunch.takeRequest() ?: return@LaunchedEffect
+        val req = LiveTvLaunch.takeRequestWhenAllowed(profileGate) ?: return@LaunchedEffect
         val resolvedName = req.channelName?.takeIf { it.isNotBlank() }
             ?: viewModel.state.value.findChannel(req.channelId.toString())?.name.orEmpty()
         openCastPlayer(

@@ -5,4 +5,6 @@
     <string name="livetv_root_settings">Live TV settings</string>
     <string name="livetv_root_reminder_saved">Reminder set</string>
     <string name="livetv_root_reminder_failed">Reminder not saved. Try again.</string>
+    <!-- Shown once when a Live TV link is opened on a child profile or one with a parental limit. -->
+    <string name="livetv_root_profile_blocked">Live TV isn\'t available for this profile.</string>
 </resources>

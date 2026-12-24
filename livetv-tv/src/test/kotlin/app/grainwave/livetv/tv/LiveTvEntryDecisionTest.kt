@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.tv
 
+import app.grainwave.livetv.access.LiveTvProfileAccess
 import app.grainwave.livetv.api.GatewayInfoDto
 import app.grainwave.livetv.api.MeDto
 import app.grainwave.livetv.discovery.LiveTvAvailability
@@ -19,7 +20,7 @@ class LiveTvEntryDecisionTest {
     fun noSessionStaysUnavailableEvenWithEnabledGatewayAndLocalSource() {
         assertEquals(
             LiveTvEntry.Unavailable,
-            liveTvEntryDecision(hasSession = false, availability = enabled, hasEnabledLocalSource = true),
+            entry(hasSession = false, availability = enabled, hasEnabledLocalSource = true),
         )
     }
 
@@ -27,7 +28,7 @@ class LiveTvEntryDecisionTest {
     fun sessionWithEnabledGatewayOpensGatewayGuide() {
         assertEquals(
             LiveTvEntry.GatewayGuide,
-            liveTvEntryDecision(hasSession = true, availability = enabled, hasEnabledLocalSource = false),
+            entry(hasSession = true, availability = enabled, hasEnabledLocalSource = false),
         )
     }
 
@@ -35,7 +36,7 @@ class LiveTvEntryDecisionTest {
     fun sessionWithNoGatewayAndLocalSourceOpensLocalGuide() {
         assertEquals(
             LiveTvEntry.LocalGuide,
-            liveTvEntryDecision(
+            entry(
                 hasSession = true,
                 availability = LiveTvAvailability.NoGateway,
                 hasEnabledLocalSource = true,
@@ -47,7 +48,7 @@ class LiveTvEntryDecisionTest {
     fun sessionWithNotEnabledAndLocalSourceOpensLocalGuide() {
         assertEquals(
             LiveTvEntry.LocalGuide,
-            liveTvEntryDecision(
+            entry(
                 hasSession = true,
                 availability = LiveTvAvailability.NotEnabled,
                 hasEnabledLocalSource = true,
@@ -59,7 +60,7 @@ class LiveTvEntryDecisionTest {
     fun sessionWithUnknownAvailabilityAndLocalSourceOpensLocalGuide() {
         assertEquals(
             LiveTvEntry.LocalGuide,
-            liveTvEntryDecision(
+            entry(
                 hasSession = true,
                 availability = LiveTvAvailability.Unknown,
                 hasEnabledLocalSource = true,
@@ -71,11 +72,42 @@ class LiveTvEntryDecisionTest {
     fun sessionWithNoGatewayAndNoLocalSourceStaysUnavailable() {
         assertEquals(
             LiveTvEntry.Unavailable,
-            liveTvEntryDecision(
+            entry(
                 hasSession = true,
                 availability = LiveTvAvailability.NoGateway,
                 hasEnabledLocalSource = false,
             ),
         )
     }
+
+    /** The tab and the reminder banner are both composed only for an entry other than Unavailable. */
+    @Test
+    fun profileThatIsNotAllowedBeatsEnabledGatewayAndLocalSource() {
+        for (access in listOf(LiveTvProfileAccess.Blocked, LiveTvProfileAccess.Unknown)) {
+            for (availability in listOf(enabled, LiveTvAvailability.NoGateway)) {
+                assertEquals(
+                    "$access $availability",
+                    LiveTvEntry.Unavailable,
+                    entry(
+                        hasSession = true,
+                        availability = availability,
+                        hasEnabledLocalSource = true,
+                        profileAccess = access,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun entry(
+        hasSession: Boolean,
+        availability: LiveTvAvailability,
+        hasEnabledLocalSource: Boolean,
+        profileAccess: LiveTvProfileAccess = LiveTvProfileAccess.Allowed,
+    ): LiveTvEntry = liveTvEntryDecision(
+        profileAccess = profileAccess,
+        hasSession = hasSession,
+        availability = availability,
+        hasEnabledLocalSource = hasEnabledLocalSource,
+    )
 }

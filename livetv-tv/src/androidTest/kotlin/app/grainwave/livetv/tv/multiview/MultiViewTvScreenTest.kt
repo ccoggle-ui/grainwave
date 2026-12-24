@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.media3.common.Player
+import app.grainwave.livetv.access.LiveTvProfileAccess
+import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LivePlayerEngine
@@ -20,7 +22,9 @@ import app.grainwave.livetv.player.MultiViewPlayerPool
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -108,7 +112,12 @@ class MultiViewTvScreenTest {
             maxTiles = maxTiles,
             engineFactory = { FakeEngine().also { engines += it } },
             controllerFactory = { engine ->
-                LivePlayerController(streamSource = InstantStreamSource, engine = engine, scope = scope)
+                LivePlayerController(
+                    streamSource = InstantStreamSource,
+                    engine = engine,
+                    scope = scope,
+                    profileGate = AllowedProfileGate,
+                )
             },
             scope = scope,
         ).also { pools += it }
@@ -152,4 +161,13 @@ class MultiViewTvScreenTest {
         override suspend fun issue(channelId: Int): LiveStreamIssue =
             LiveStreamIssue.Issued("https://multi-view.test/$channelId.ts")
     }
+}
+
+/** Every profile may watch: these tests are about the grid. */
+private object AllowedProfileGate : LiveTvProfileGate {
+    override val access = MutableStateFlow(LiveTvProfileAccess.Allowed)
+
+    override suspend fun check(): LiveTvProfileAccess = access.value
+
+    override suspend fun awaitDenied(): Unit = awaitCancellation()
 }

@@ -4,11 +4,13 @@ package org.siloserver.silo.tv.cast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavHostController
+import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.discovery.GatewayLocator
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.hidden.HiddenChannelGate
 import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.tv.LiveTvLaunch
+import app.grainwave.livetv.tv.LiveTvRefusedLaunchEffect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -19,9 +21,11 @@ import org.siloserver.silo.tv.ui.navigation.TvRoute
 private const val LIVE_CAST_VALIDATE_TIMEOUT_MS = 5_000L
 
 /**
- * Validates Live TV availability and the requested channel against the active profile's gateway
- * catalog, then routes to the fullscreen Live TV player (or replies with a wire Error and shows
- * nothing).
+ * Validates the active profile, Live TV availability and the requested channel against that
+ * profile's gateway catalog, then routes to the fullscreen Live TV player (or replies with a wire
+ * Error and shows nothing).
+ *
+ * It is composed at the app's root, above every screen, so it also hosts [LiveTvRefusedLaunchEffect].
  */
 @Composable
 internal fun TvLiveCastLaunchEffect(
@@ -32,6 +36,15 @@ internal fun TvLiveCastLaunchEffect(
     val liveTvGatewayLocator: GatewayLocator = koinInject()
     val liveTvChannelRepository: ChannelRepository = koinInject()
     val liveTvHiddenGate: HiddenChannelGate = koinInject()
+    val liveTvProfileGate: LiveTvProfileGate = koinInject()
+
+    LiveTvRefusedLaunchEffect { castLaunchId ->
+        // A launch whose identity changed gives up its place here; only a current one is answered.
+        if (siloCastReceiver.confirmLaunch(castLaunchId)) {
+            val error = TvLiveCastPolicy.profileNotAllowedError()
+            siloCastReceiver.rejectLaunch(castLaunchId, error.code, error.message)
+        }
+    }
 
     LaunchedEffect(siloCastReceiver) {
         siloCastReceiver.liveLaunchRequests.collect { launch ->
@@ -42,6 +55,7 @@ internal fun TvLiveCastLaunchEffect(
                 liveTvGatewayLocator = liveTvGatewayLocator,
                 liveTvChannelRepository = liveTvChannelRepository,
                 liveTvHiddenGate = liveTvHiddenGate,
+                liveTvProfileGate = liveTvProfileGate,
                 navController = navController,
             )
         }
@@ -55,11 +69,17 @@ private suspend fun handleLiveCastLaunch(
     liveTvGatewayLocator: GatewayLocator,
     liveTvChannelRepository: ChannelRepository,
     liveTvHiddenGate: HiddenChannelGate,
+    liveTvProfileGate: LiveTvProfileGate,
     navController: NavHostController,
 ) {
     if (!siloCastReceiver.confirmLaunch(launch.id)) return
     if (launch.request.channelId <= 0) {
         val error = TvLiveCastPolicy.channelNotFoundError()
+        siloCastReceiver.rejectLaunch(launch.id, error.code, error.message)
+        return
+    }
+    // A phone's lent profile is already in effect here, so this judges that one, not the TV's own.
+    TvLiveCastPolicy.profileError(liveTvProfileGate)?.let { error ->
         siloCastReceiver.rejectLaunch(launch.id, error.code, error.message)
         return
     }
@@ -121,6 +141,11 @@ private suspend fun handleLiveCastLaunch(
     }
     TvLiveCastPolicy.hiddenChannelError(liveTvHiddenGate, resolved)?.let {
         siloCastReceiver.rejectLaunch(launch.id, it.code, it.message)
+        return
+    }
+    // Again, last of the suspending checks: the profile may have been restricted while they ran.
+    TvLiveCastPolicy.profileError(liveTvProfileGate)?.let { error ->
+        siloCastReceiver.rejectLaunch(launch.id, error.code, error.message)
         return
     }
     if (!siloCastReceiver.confirmLaunch(launch.id)) return

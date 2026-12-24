@@ -1056,7 +1056,8 @@ private fun TvGeneralSettingsPane(
     var showAppLanguagePicker by remember { mutableStateOf(false) }
     var showMetadataLanguagePicker by remember { mutableStateOf(false) }
     var confirmDisableWatchParty by remember { mutableStateOf(false) }
-    var showLiveTvSettings by remember { mutableStateOf(false) } // GRAINWAVE-SEAM: live tv
+    val liveTvAllowed = app.grainwave.livetv.tv.rememberLiveTvAllowed() // GRAINWAVE-SEAM: live tv
+    var showLiveTvSettings by remember(liveTvAllowed) { mutableStateOf(false) } // GRAINWAVE-SEAM: live tv
     var showProScreen by remember { mutableStateOf(false) } // GRAINWAVE-SEAM: pro
     val entitlements: app.grainwave.livetv.pro.Entitlements = koinInject() // GRAINWAVE-SEAM: pro
     val isPro by entitlements.isPro.collectAsState() // GRAINWAVE-SEAM: pro
@@ -1158,7 +1159,7 @@ private fun TvGeneralSettingsPane(
                 )
             }
         }
-        item {
+        if (liveTvAllowed) item { // GRAINWAVE-SEAM: live tv
             // GRAINWAVE-SEAM: live tv
             SettingsGroup(title = stringResource(app.grainwave.livetv.tv.R.string.livetv_settings_title)) {
                 SettingsValueRow(

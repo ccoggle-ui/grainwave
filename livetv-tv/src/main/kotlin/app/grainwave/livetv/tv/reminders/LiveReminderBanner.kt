@@ -47,6 +47,8 @@ import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
 import app.grainwave.livetv.tv.ui.LiveTvDialogButton
 import app.grainwave.livetv.tv.ui.LiveTvDimens
 import app.grainwave.livetv.tv.ui.LiveTvType
+import app.grainwave.livetv.access.LiveTvProfileGate
+import app.grainwave.livetv.access.isAllowedNow
 import app.grainwave.livetv.hidden.HiddenChannelGate
 import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.reminders.ReminderEvent
@@ -89,7 +91,7 @@ private val composedHosts = mutableStateListOf<Any>()
 /**
  * The app-wide "starting now" overlay: one host, placed once in the shell and once in the Live TV
  * root (see [composedHosts]). It shows nothing, and does nothing, unless Live TV is enabled for the
- * account.
+ * account and the active profile is allowed to use it; a banner on screen goes as soon as it is not.
  *
  * While it draws, it also tells [ReminderService] the app is in front (so due reminders become
  * events instead of system notifications, and only while the activity is resumed) and starts
@@ -117,6 +119,13 @@ fun LiveReminderBannerHost(
     }
 }
 
+/**
+ * The banner's Watch: hands [event]'s link to [LiveTvLaunch] and returns whether it was accepted. A
+ * press in the moment the profile changes is ignored, so it cannot open Live TV for the next one.
+ */
+internal fun watchReminder(event: ReminderEvent, gate: LiveTvProfileGate): Boolean =
+    gate.isAllowedNow() && LiveTvLaunch.offer(event.deepLink)
+
 @Composable
 private fun LiveReminderBannerOverlay(
     modifier: Modifier,
@@ -125,6 +134,7 @@ private fun LiveReminderBannerOverlay(
     val reminders: ReminderService = koinInject()
     val channelRepository: ChannelRepository = koinInject()
     val followSync: FollowReminderSync = koinInject()
+    val profileGate: LiveTvProfileGate = koinInject()
     val hiddenGate: HiddenChannelGate = koinInject()
     val hiddenChannels: HiddenChannels = koinInject()
     val hiddenSnapshot by hiddenChannels.snapshot.collectAsState()
@@ -205,7 +215,7 @@ private fun LiveReminderBannerOverlay(
                 onWatch = {
                     savedContentFocus = false
                     bannerHasFocus = false
-                    LiveTvLaunch.offer(event.deepLink)
+                    watchReminder(event, profileGate)
                     current = null
                 },
                 onDismiss = ::dismissBanner,

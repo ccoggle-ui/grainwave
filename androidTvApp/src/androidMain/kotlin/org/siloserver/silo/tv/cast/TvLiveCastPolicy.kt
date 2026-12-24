@@ -1,5 +1,7 @@
 package org.siloserver.silo.tv.cast
 
+import app.grainwave.livetv.access.LiveTvProfileGate
+import app.grainwave.livetv.access.allows
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.repository.ChannelsError
@@ -42,6 +44,16 @@ internal object TvLiveCastPolicy {
         availability: LiveTvAvailability,
         usedBorrowedIdentity: Boolean,
     ): Boolean = usedBorrowedIdentity || availability is LiveTvAvailability.Unknown
+
+    /** The wire error for a profile that is restricted, or whose limits could not be read. */
+    fun profileNotAllowedError(): SiloCastError = SiloCastError(
+        code = ERROR_LIVETV_NOT_ENABLED,
+        message = "Live TV is not enabled for this profile.",
+    )
+
+    /** [profileNotAllowedError] unless the profile in effect, lent by a phone or the TV's own, may use Live TV. */
+    suspend fun profileError(gate: LiveTvProfileGate): SiloCastError? =
+        if (gate.allows()) null else profileNotAllowedError()
 
     /** Returns a stable wire error when Live TV cannot be opened for the active profile, or null when enabled. */
     fun availabilityError(availability: LiveTvAvailability): SiloCastError? = when (availability) {

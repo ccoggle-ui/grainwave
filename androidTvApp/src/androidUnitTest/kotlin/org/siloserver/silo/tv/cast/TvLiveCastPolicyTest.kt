@@ -1,5 +1,7 @@
 package org.siloserver.silo.tv.cast
 
+import app.grainwave.livetv.access.LiveTvProfileAccess
+import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.api.GatewayInfoDto
 import app.grainwave.livetv.api.MeDto
 import app.grainwave.livetv.data.LiveChannelEntity
@@ -8,6 +10,9 @@ import app.grainwave.livetv.repository.ChannelsError
 import app.grainwave.livetv.repository.ChannelsRefreshResult
 import app.grainwave.livetv.tv.LiveTvCastPlayerHandle
 import app.grainwave.livetv.tv.LiveTvCastStateSnapshot
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -55,6 +60,18 @@ class TvLiveCastPolicyTest {
             TvLiveCastPolicy.ERROR_LIVETV_UNAVAILABLE,
             TvLiveCastPolicy.availabilityError(LiveTvAvailability.Unknown)?.code,
         )
+    }
+
+    @Test
+    fun refusesALentProfileThatMayNotUseLiveTv() = runTest {
+        val gate = FakeProfileGate(LiveTvProfileAccess.Allowed)
+        assertNull(TvLiveCastPolicy.profileError(gate))
+
+        // Checked again just before the player opens, so a change in between is refused too.
+        for (access in listOf(LiveTvProfileAccess.Blocked, LiveTvProfileAccess.Unknown)) {
+            gate.access.value = access
+            assertEquals(TvLiveCastPolicy.ERROR_LIVETV_NOT_ENABLED, TvLiveCastPolicy.profileError(gate)?.code)
+        }
     }
 
     @Test
@@ -253,5 +270,16 @@ class TvLiveCastPolicyTest {
         assertEquals(firstState.contentId, secondState.contentId)
         assertEquals("launch-1", firstState.sessionId)
         assertEquals("launch-2", secondState.sessionId)
+    }
+}
+
+/** A profile gate that answers whatever [access] holds. */
+private class FakeProfileGate(initial: LiveTvProfileAccess) : LiveTvProfileGate {
+    override val access = MutableStateFlow(initial)
+
+    override suspend fun check(): LiveTvProfileAccess = access.value
+
+    override suspend fun awaitDenied() {
+        access.first { it != LiveTvProfileAccess.Allowed }
     }
 }
