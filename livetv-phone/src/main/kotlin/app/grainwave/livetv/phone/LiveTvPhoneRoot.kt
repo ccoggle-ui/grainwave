@@ -153,6 +153,7 @@ internal fun visibleLiveTvPhoneTabs(sportsCapable: Boolean): List<LiveTvPhoneTab
  * Without an enabled gateway it shows the availability sentence, unless an enabled local source
  * opens the guide with no gateway. With an enabled gateway (or a local source) it shows the guide:
  * group chips, the channel list (or the EPG grid), pull to refresh, and the long-press actions sheet.
+ * A profile that may not use Live TV gets an empty page, for the moment until the shell leaves it.
  */
 @Composable
 fun LiveTvPhoneRoot(
@@ -176,7 +177,11 @@ fun LiveTvPhoneRoot(
                 onScrolledToTop = onScrolledToTop,
                 modifier = modifier,
             )
-            LiveTvEntry.Unavailable -> LiveTvUnavailable(availability = availability, modifier = modifier)
+            LiveTvEntry.Unavailable -> if (rememberLiveTvAllowed()) {
+                LiveTvUnavailable(availability = availability, modifier = modifier)
+            } else {
+                Box(modifier = modifier.fillMaxSize().liveTvPageBackdrop())
+            }
         }
     }
 }
@@ -302,19 +307,8 @@ private fun LiveTvPhoneGuide(
     }
 
     val context = LocalContext.current
-    val deepLink = rememberLiveTvTuneChannelId()
     val currentOnPlay by rememberUpdatedState(onPlay)
     val currentOnScrolledToTop by rememberUpdatedState(onScrolledToTop)
-    LaunchedEffect(deepLink.channelId) {
-        val deepLinkChannelId = deepLink.channelId ?: return@LaunchedEffect
-        deepLink.consume()
-        val host = currentOnPlay
-        if (host != null) {
-            host(LiveChannel(id = deepLinkChannelId, name = ""))
-        } else {
-            context.startActivity(LivePlayerPhoneActivity.intent(context, deepLinkChannelId))
-        }
-    }
 
     val liveCastUi = remember(koin) { koin.getOrNull<LiveCastUi>() }
     var castPickerOpen by remember { mutableStateOf(false) }

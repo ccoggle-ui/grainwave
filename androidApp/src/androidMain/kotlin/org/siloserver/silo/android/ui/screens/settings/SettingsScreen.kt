@@ -249,6 +249,7 @@ fun SettingsScreen(
     }
 
     // GRAINWAVE-SEAM: live tv
+    if (!app.grainwave.livetv.phone.rememberLiveTvAllowed()) showLiveTvSettings = false // GRAINWAVE-SEAM: live tv
     if (showLiveTvSettings) app.grainwave.livetv.phone.LiveTvSettingsScreen(onDismiss = { showLiveTvSettings = false })
 
     // GRAINWAVE-SEAM: pro
@@ -286,7 +287,7 @@ private fun PhoneSettingsOverview(
     }
     // GRAINWAVE-SEAM: live tv
     val liveTvTitle = stringResource(app.grainwave.livetv.phone.R.string.livetv_settings_title)
-    val matchesLiveTv = search.matches(liveTvTitle, "live tv", "channels", "epg", "guide", "dvr", "sports")
+    val matchesLiveTv = app.grainwave.livetv.phone.rememberLiveTvAllowed() && search.matches(liveTvTitle, "live tv", "channels", "epg", "guide", "dvr", "sports") // GRAINWAVE-SEAM: live tv
     // GRAINWAVE-SEAM: pro
     val matchesPro = search.matches(
         *searchTerms(R.string.grainwave_pro_search_terms, "pro", "grainwave pro", "upgrade", "purchase", "subscription", "lifetime", "multi-view", "billing", "restore"),
@@ -543,7 +544,7 @@ private fun TabletTwoPaneSettings(
 
             // GRAINWAVE-SEAM: live tv / pro
             SettingsSectionCard {
-                SettingsNavigationRow(
+                if (app.grainwave.livetv.phone.rememberLiveTvAllowed()) SettingsNavigationRow( // GRAINWAVE-SEAM: live tv
                     label = stringResource(app.grainwave.livetv.phone.R.string.livetv_settings_title),
                     icon = Icons.Filled.LiveTv,
                     value = app.grainwave.livetv.phone.rememberLiveTvStatusLabel(),

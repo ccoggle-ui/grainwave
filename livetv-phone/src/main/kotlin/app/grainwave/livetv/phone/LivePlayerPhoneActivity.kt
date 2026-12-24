@@ -24,7 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.withStarted
 import androidx.media3.common.Player
+import app.grainwave.livetv.access.LiveTvProfileGate
+import app.grainwave.livetv.access.allows
+import app.grainwave.livetv.access.isAllowedNow
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
@@ -60,10 +64,32 @@ import org.koin.core.component.inject
 private const val PLAYER_NOW_TICK_MS: Long = 30_000L
 
 /**
+ * The player's rule for restricted profiles: [begin] only once [gate] allows the active profile, then
+ * [deny] as soon as it no longer does. [deny] runs exactly once.
+ *
+ * An allowed viewer who is offline or whose profile is being re-read keeps the answer already known,
+ * so neither ends playback.
+ */
+internal suspend fun playWhileAllowed(
+    gate: LiveTvProfileGate,
+    begin: suspend () -> Unit,
+    deny: () -> Unit,
+) {
+    if (gate.isAllowedNow() || gate.allows()) {
+        begin()
+        gate.awaitDenied()
+    }
+    deny()
+}
+
+/**
  * Fullscreen landscape phone live player with Picture-in-Picture support.
  *
  * Owns one [LivePlayerController] (Koin `factory`) and releases it exactly once when PiP closes
  * or the activity is destroyed.
+ *
+ * Nothing is shown or played until the active profile is known to be allowed, and the activity closes
+ * itself, in PiP and in the background too, as soon as it is not (see [playWhileAllowed]).
  */
 class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private val controller: LivePlayerController by inject()
@@ -73,6 +99,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private val zapScheduler: ZapScheduler by inject()
     private val recordingsSource: RecordingsSource by inject()
     private val preferences: LiveTvPreferences by inject()
+    private val profileGate: LiveTvProfileGate by inject()
     private val liveCastUi: LiveCastUi? by lazy { getKoin().getOrNull<LiveCastUi>() }
 
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -86,6 +113,10 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private var isActivityStarted: Boolean = false
     private var isActivityResumed: Boolean = false
     private var released: Boolean = false
+
+    // False until the profile gate allows playback; until then the player is not even created.
+    private var begun: Boolean = false
+    private var restoredState: Bundle? = null
 
     private var inPipMode by mutableStateOf(false)
     private var pipAllowed by mutableStateOf(false)
@@ -144,6 +175,25 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restoredState = savedInstanceState
+        if (profileGate.isAllowedNow()) begin()
+        activityScope.launch {
+            playWhileAllowed(
+                gate = profileGate,
+                begin = {
+                    // An answer that arrives in the background waits, so no stream opens behind the user.
+                    withStarted { if (profileGate.isAllowedNow()) begin() }
+                },
+                deny = ::releaseAndFinish,
+            )
+        }
+    }
+
+    private fun begin() {
+        if (begun || released) return
+        begun = true
+        val savedInstanceState = restoredState
+        restoredState = null
         pipAllowed = supportsLivePip() && isLivePipAllowed()
         registerPipReceiver()
         controller.player?.addListener(screenOnPlayerListener)
@@ -252,6 +302,10 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        if (!begun) {
+            restoredState?.let { outState.putAll(it) }
+            return
+        }
         if (!isRecordingMode()) {
             val savedId = focusChannelId ?: stoppedLiveChannel?.id?.toString() ?: activeChannelId()
             if (!savedId.isNullOrBlank()) {
@@ -268,12 +322,17 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (!begun) {
+            // begin() reads the newest Intent; the saved channel belonged to the one it replaces.
+            restoredState = null
+            return
+        }
         handleLaunchIntent(intent, savedInstanceState = null)
     }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (!released && !inPipMode && !isInPictureInPictureMode && canAutoEnterPip()) {
+        if (begun && !released && !inPipMode && !isInPictureInPictureMode && canAutoEnterPip()) {
             enterLivePipMode(this, isRecording = isRecordingMode())
         }
     }
@@ -308,7 +367,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             }
             return
         }
-        if (released) return
+        if (released || !begun) return
         navigator.cancel()
         if (isRecordingMode()) {
             controller.player?.pause()
@@ -542,7 +601,8 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     }
 
     private fun updateKeepScreenOn() {
-        val shouldKeepOn = !released &&
+        val shouldKeepOn = begun &&
+            !released &&
             isActivityStarted &&
             isActivityResumed &&
             !inPipMode &&
@@ -566,6 +626,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         if (released) return
         released = true
         stoppedLiveChannel = null
+        if (!begun) return
         navigator.cancel()
         controller.player?.removeListener(screenOnPlayerListener)
         controller.release()

@@ -428,8 +428,14 @@ fun PhoneImportSetupCodeDialog(
                                         ),
                                     )
                                     isApplying = false
-                                    step = ImportStep.Applied(summary)
-                                    onApplied(summary)
+                                    if (summary.liveTvWithheld && summary.appliedServerUrl == null) {
+                                        // Blocked since the preview, which must not stay on screen.
+                                        lookupError = context.getString(R.string.livetv_phone_profile_blocked)
+                                        step = ImportStep.EnterCode
+                                    } else {
+                                        step = ImportStep.Applied(summary)
+                                        onApplied(summary)
+                                    }
                                 } catch (e: CancellationException) {
                                     throw e
                                 } catch (_: Exception) {
@@ -1372,6 +1378,7 @@ private fun importErrorMessage(
     ImportPreviewOutcome.InvalidCode -> context.getString(R.string.livetv_transfer_import_error_invalid_code)
     ImportPreviewOutcome.NotFound -> context.getString(R.string.livetv_transfer_import_error_not_found)
     ImportPreviewOutcome.DecryptionFailed -> context.getString(R.string.livetv_transfer_import_error_crypto)
+    ImportPreviewOutcome.LiveTvNotAllowed -> context.getString(R.string.livetv_transfer_import_error_live_tv_only)
     is ImportPreviewOutcome.ValidationFailed -> context.getString(
         R.string.livetv_transfer_error_validation,
         outcome.errors.firstOrNull().orEmpty(),

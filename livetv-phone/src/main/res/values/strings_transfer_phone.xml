@@ -78,6 +78,7 @@
     <string name="livetv_transfer_import_error_invalid_code">Enter a valid 14- or 16-character setup code.</string>
     <string name="livetv_transfer_import_error_not_found">Setup code not found, expired, or already used.</string>
     <string name="livetv_transfer_import_error_crypto">Could not decrypt setup. Check the code and try again.</string>
+    <string name="livetv_transfer_import_error_live_tv_only">This code only has Live TV settings, and Live TV isn\'t available for this profile.</string>
 
     <!-- Import Step 2: Preview & Consent -->
     <string name="livetv_transfer_preview_title">Review setup</string>

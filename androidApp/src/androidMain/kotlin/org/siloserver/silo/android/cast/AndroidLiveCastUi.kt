@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package org.siloserver.silo.android.cast
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.grainwave.livetv.access.LiveTvProfileGate
+import app.grainwave.livetv.access.allows
+import app.grainwave.livetv.access.isAllowedNow
 import app.grainwave.livetv.api.LiveTvApi
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.discovery.isEnabled
@@ -65,8 +69,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.core.context.GlobalContext
 import org.siloserver.silo.android.R
 import org.siloserver.silo.android.ui.components.SiloConfirmDialog
 import org.siloserver.silo.cast.SiloCastProtocol
@@ -83,6 +91,9 @@ private const val LIVE_CAST_SEARCH_TIMEOUT_MS: Long = 8_000L
  * Lists both same-server Silo LAN TVs (via [SiloCastController]) and Google Cast
  * routes (via [SiloCastSessionManager]). Neither casting session is owned by the
  * live player activity, so playback continues after leaving the player screen.
+ *
+ * [profileGate] refuses every live launch for a profile that may not use Live TV, and a live cast
+ * this phone started ends when the profile in effect stops being allowed.
  */
 class AndroidLiveCastUi(
     private val castSessionManager: SiloCastSessionManager,
@@ -92,6 +103,8 @@ class AndroidLiveCastUi(
     private val channelRepository: ChannelRepository,
     private val hiddenGate: HiddenChannelGate? = null,
     private val availabilityHolder: LiveTvAvailabilityHolder? = null,
+    // Resolved here so the upstream module that builds this class needs no extra line.
+    private val profileGate: LiveTvProfileGate = GlobalContext.get().get(),
 ) : LiveCastUi {
     // Only offer Live TV casting when a gateway is enabled (negative local channel IDs cannot be cast).
     // Defaults to true only until AndroidModule injects availabilityHolder.
@@ -122,6 +135,12 @@ class AndroidLiveCastUi(
     @Volatile
     private var lastHlsUrl: String? = null
 
+    // The live channel this phone put on a Silo TV, so nothing anyone else started is stopped.
+    private val ownLive = MutableStateFlow(LiveCastOwnership())
+
+    // One stop at a time: taking a launch back and the profile watcher can both ask for the same cast.
+    private val stopMutex = Mutex()
+
     init {
         castSessionManager.setLiveSessionEndedListener(::handleLiveSessionEnded)
         scope.launch { cleanupOrphanedHlsOnStartup() }
@@ -132,11 +151,25 @@ class AndroidLiveCastUi(
                 }
             }
         }
+        // Unconfined runs this inside each state update, so a launch that is sent and dropped again at
+        // once is still seen; a dispatched collector could skip it.
+        scope.launch(Dispatchers.Unconfined) {
+            siloCastController.state.collect { state -> ownLive.update { it.observe(state, nowMs()) } }
+        }
         mainScope.launch {
             siloCastController.state.collect(::onSiloCastStateChanged)
         }
         mainScope.launch {
             siloCastController.endedByTv.collect { onSiloCastEndedByTv() }
+        }
+        mainScope.launch {
+            stopLiveCastsWhenDenied(
+                gate = profileGate,
+                running = combine(castSessionManager.castState, ownLive) { castState, own ->
+                    RunningLiveCasts(googleCast = castState.isLive, siloTv = own.isRunning)
+                },
+                stop = ::stopForRestrictedProfile,
+            )
         }
     }
 
@@ -173,6 +206,48 @@ class AndroidLiveCastUi(
             updateArmed(null)
         }
     }
+
+    /** Ends only the live casts in [casts]; a movie or episode on the other target keeps playing. */
+    private fun stopForRestrictedProfile(casts: RunningLiveCasts) {
+        updateArmed(null)
+        if (casts.googleCast) {
+            castSessionManager.disconnect()
+            scope.launch { castMutex.withLock { endLastHls() } }
+        }
+        // A profile that is allowed again before the TV answered keeps its cast.
+        if (casts.siloTv) stopOwnLiveOnSiloTv { it.deviceId != null && !profileGate.isAllowedNow() }
+    }
+
+    /**
+     * Stops the live channel this phone started on a Silo TV while [holds] says it has to go, then
+     * lets the TV go. The stop is confirmed first, because disconnecting drops a command that is
+     * still queued.
+     *
+     * It runs in this class's own scope and never takes [castMutex], so a cancelled launch does not
+     * end it and a launch does not wait for it.
+     */
+    private fun stopOwnLiveOnSiloTv(holds: (LiveCastOwnership) -> Boolean) {
+        mainScope.launch {
+            stopMutex.withLock {
+                val deviceId = ownLive.value.takeIf(holds)?.deviceId ?: return@withLock
+                stopOwnLiveCast(
+                    state = siloCastController.state,
+                    ownership = ownLive,
+                    holds = holds,
+                    sendStop = siloCastController::stopPlayback,
+                )
+                val left = ownLive.value
+                val isKept = left.deviceId != null && !holds(left)
+                // Disconnecting would cancel a launch the profile in effect is allowed to make.
+                val hasNewLaunch = left.launchingOn != null && profileGate.isAllowedNow()
+                if (!isKept && !hasNewLaunch && left.canLetGo(siloCastController.state.value, deviceId)) {
+                    siloCastController.disconnect()
+                }
+            }
+        }
+    }
+
+    private fun nowMs(): Long = SystemClock.elapsedRealtime()
 
     private fun handleLiveSessionEnded(url: String) {
         if (lastHlsUrl == url) {
@@ -300,12 +375,27 @@ class AndroidLiveCastUi(
         expectedServerId: String? = null,
     ): Boolean =
         try {
-            siloCastController.launchLiveChannel(
-                target = target,
-                channelId = channelId,
-                channelName = channelName,
-                replaceConsent = replaceConsent,
-                expectedServerId = expectedServerId,
+            launchLiveCastIfAllowed(
+                gate = profileGate,
+                launch = {
+                    ownLive.update { it.launchStarting(target.deviceId) }
+                    try {
+                        siloCastController.launchLiveChannel(
+                            target = target,
+                            channelId = channelId,
+                            channelName = channelName,
+                            replaceConsent = replaceConsent,
+                            expectedServerId = expectedServerId,
+                        )
+                    } finally {
+                        ownLive.update { it.launchEnded(siloCastController.state.value, nowMs()) }
+                    }
+                },
+                undo = {
+                    ownLive.value.latestLaunchId?.let { launchId ->
+                        stopOwnLiveOnSiloTv { it.holds(launchId) }
+                    }
+                },
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -322,6 +412,8 @@ class AndroidLiveCastUi(
         onRouteSelectStarted: () -> Unit = {},
     ): LiveCastStreamOutcome {
         if (channel.id < 0) return LiveCastStreamOutcome.Failed
+        if (!profileGate.allows()) return LiveCastStreamOutcome.Cancelled
+        val mayContinue = { shouldContinue() && profileGate.isAllowedNow() }
         endLastHls()
         val result = withContext(Dispatchers.IO) { liveTvApi.stream(channelId = channel.id, hls = true) }
         val outcome = classifyLiveStreamResult(result)
@@ -331,12 +423,12 @@ class AndroidLiveCastUi(
             castSessionManager.recordPendingLiveHlsUrl(outcome.streamUrl)
             onHlsUrlIssued(outcome.streamUrl)
             try {
-                if (!shouldContinue()) {
+                if (!mayContinue()) {
                     endHlsUrlIfCurrent(outcome.streamUrl)
                     return LiveCastStreamOutcome.Cancelled
                 }
                 val logoUrl = channelRepository.findChannel(channel.id.toString())?.logoUrl
-                if (!shouldContinue()) {
+                if (!mayContinue()) {
                     endHlsUrlIfCurrent(outcome.streamUrl)
                     return LiveCastStreamOutcome.Cancelled
                 }
@@ -355,7 +447,7 @@ class AndroidLiveCastUi(
                     endHlsUrlIfCurrent(outcome.streamUrl)
                     return LiveCastStreamOutcome.Failed
                 }
-                if (!shouldContinue()) {
+                if (!mayContinue()) {
                     if (lastHlsUrl == outcome.streamUrl) {
                         withContext(Dispatchers.Main.immediate) { castSessionManager.disconnect() }
                     }
@@ -377,6 +469,7 @@ class AndroidLiveCastUi(
 
     override suspend fun castChannel(channel: LiveChannel): Boolean = castMutex.withLock {
         if (channel.id < 0) return@withLock false
+        if (!profileGate.allows()) return@withLock false
         if (hiddenGate != null && !hiddenGate.allows(channel)) return@withLock false
         when (val target = armed) {
             null -> false
@@ -426,6 +519,23 @@ class AndroidLiveCastUi(
             }
         }
         scope.launch { castMutex.withLock { endLastHls() } }
+    }
+
+    /** The guide's "replace what is playing" answer, sent like any other launch so it is checked again. */
+    private fun confirmGuideReplace(pending: SiloCastPendingReplace) {
+        val live = pending.liveRequest ?: return
+        siloCastController.cancelReplace()
+        scope.launch {
+            castMutex.withLock {
+                launchOnSiloTv(
+                    target = pending.target,
+                    channelId = live.channelId,
+                    channelName = live.channelName,
+                    replaceConsent = pending.consent,
+                    expectedServerId = live.serverId,
+                )
+            }
+        }
     }
 
     @Composable
@@ -479,7 +589,7 @@ class AndroidLiveCastUi(
                 destructive = false,
                 onConfirm = {
                     guidePendingReplace = null
-                    siloCastController.confirmReplace()
+                    confirmGuideReplace(pending)
                 },
                 onDismiss = {
                     guidePendingReplace = null
@@ -626,6 +736,11 @@ class AndroidLiveCastUi(
             siloCastController.cancelReplace()
             coroutineScope.launch {
                 try {
+                    if (!profileGate.allows()) {
+                        failHandoff()
+                        errorText = SiloCastText.Res(R.string.live_cast_error_profile_blocked)
+                        return@launch
+                    }
                     if (hiddenGate != null && !hiddenGate.allows(targetChannel)) {
                         failHandoff()
                         errorText = SiloCastText.Res(R.string.live_cast_error_channel_hidden)
@@ -691,6 +806,10 @@ class AndroidLiveCastUi(
             }
             coroutineScope.launch {
                 try {
+                    if (!profileGate.allows()) {
+                        errorText = SiloCastText.Res(R.string.live_cast_error_profile_blocked)
+                        return@launch
+                    }
                     if (hiddenGate != null && !hiddenGate.allows(channel)) {
                         errorText = SiloCastText.Res(R.string.live_cast_error_channel_hidden)
                         return@launch
@@ -755,6 +874,10 @@ class AndroidLiveCastUi(
             var handoffSucceeded = false
             coroutineScope.launch {
                 try {
+                    if (!profileGate.allows()) {
+                        errorText = SiloCastText.Res(R.string.live_cast_error_profile_blocked)
+                        return@launch
+                    }
                     if (hiddenGate != null && !hiddenGate.allows(channel)) {
                         errorText = SiloCastText.Res(R.string.live_cast_error_channel_hidden)
                         return@launch

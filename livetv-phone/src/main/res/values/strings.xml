@@ -30,4 +30,6 @@
     <string name="livetv_debug_tune_first">Tune first channel</string>
     <string name="livetv_debug_tuning">tuning</string>
     <string name="livetv_debug_close">Close</string>
+    <!-- Shown once when a Live TV link is opened on a child profile or one with a parental limit. -->
+    <string name="livetv_phone_profile_blocked">Live TV isn\'t available for this profile.</string>
 </resources>
