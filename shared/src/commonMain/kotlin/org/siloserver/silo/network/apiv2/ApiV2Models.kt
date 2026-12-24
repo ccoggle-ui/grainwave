@@ -99,6 +99,9 @@ data class ProfileV2(
     @SerialName("is_child") val isChild: Boolean = false,
     @SerialName("is_primary") val isPrimary: Boolean = false,
     @SerialName("max_content_rating") val maxContentRating: String = "",
+    // GRAINWAVE-SEAM: live tv profile limits
+    @SerialName("max_advisory_age") val maxAdvisoryAge: Int? = null,
+    @SerialName("require_advisory_age") val requireAdvisoryAge: Boolean = false,
     @SerialName("quality_preference") val qualityPreference: QualityPreference = QualityPreference("auto"),
     val language: String = "",
     @SerialName("preferred_metadata_language") val preferredMetadataLanguage: String = "",

@@ -259,6 +259,9 @@ internal fun ProfileV2.toProfile(): Profile = Profile(
     hasPin = hasPin,
     isChild = isChild,
     maxContentRating = maxContentRating.ifEmpty { null },
+    // GRAINWAVE-SEAM: live tv profile limits
+    maxAdvisoryAge = maxAdvisoryAge,
+    requireAdvisoryAge = requireAdvisoryAge,
     qualityPreference = qualityPreference.wire,
     language = language.ifEmpty { null },
     subtitleLanguage = subtitleLanguage.ifEmpty { null },

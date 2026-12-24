@@ -25,6 +25,9 @@ data class Profile(
     @SerialName("has_pin") val hasPin: Boolean = false,
     @SerialName("is_child") val isChild: Boolean = false,
     @SerialName("max_content_rating") val maxContentRating: String? = null,
+    // GRAINWAVE-SEAM: live tv profile limits
+    @SerialName("max_advisory_age") val maxAdvisoryAge: Int? = null,
+    @SerialName("require_advisory_age") val requireAdvisoryAge: Boolean = false,
     @SerialName("quality_preference") val qualityPreference: String? = null,
     val language: String? = null,
     @SerialName("subtitle_language") val subtitleLanguage: String? = null,
