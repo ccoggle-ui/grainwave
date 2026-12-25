@@ -102,6 +102,19 @@ class SentCancelApiTest {
         }
 
     @Test
+    fun `the plugin is found in the unpaged list Silo sends`() =
+        runTest {
+            answer = {
+                HttpStatusCode.OK to
+                    """{"items":[{"assets":[],"id":"9","plugin_id":"ccoggle.myrequests","routes":[],"version":"0.2.0"}]}"""
+            }
+            assertEquals(CancelCall.Ok("9"), api.findPlugin(SCOPE))
+
+            answer = { HttpStatusCode.OK to """{"items":[]}""" }
+            assertEquals(CancelCall.Ok<String?>(null), api.findPlugin(SCOPE))
+        }
+
+    @Test
     fun `the plugin is found on a later page`() =
         runTest {
             answer = { request ->

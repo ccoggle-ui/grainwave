@@ -69,7 +69,8 @@ internal class HttpSentCancelApi(private val client: HttpClient) : SentCancelApi
     @Serializable
     private data class PluginPage(
         val items: List<Plugin>,
-        val page: Page,
+        /** Silo leaves it out of a list that is never split. */
+        val page: Page? = null,
     )
 
     @Serializable
@@ -109,8 +110,8 @@ internal class HttpSentCancelApi(private val client: HttpClient) : SentCancelApi
                 // It goes into a path, so only a number will do.
                 return if (plugin.id.toLongOrNull() != null) CancelCall.Ok(plugin.id) else unavailable()
             }
-            if (!page.page.hasMore) return CancelCall.Ok(null)
-            cursor = page.page.nextCursor?.takeIf { it.isNotEmpty() } ?: return unavailable()
+            val more = page.page?.takeIf { it.hasMore } ?: return CancelCall.Ok(null)
+            cursor = more.nextCursor?.takeIf { it.isNotEmpty() } ?: return unavailable()
         }
         return unavailable()
     }
