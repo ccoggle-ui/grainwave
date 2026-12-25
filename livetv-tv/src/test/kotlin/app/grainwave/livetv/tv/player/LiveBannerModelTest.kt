@@ -56,6 +56,40 @@ class LiveBannerModelTest {
         assertNull(nowNext.next)
     }
 
+    @Test
+    fun programmeHistoryKeepsRecentEndedProgrammesAcrossGuideWindowsAndPrunesOlderThanTwoHours() {
+        val initial = mergeProgrammeHistory(
+            previous = emptyList(),
+            incoming = listOf(
+                programme("a", "2026-12-04T08:00:00Z", "2026-12-04T09:00:00Z", "Early"),
+                programme("b", "2026-12-04T09:00:00Z", "2026-12-04T10:30:00Z", "Morning"),
+                programme("c", "2026-12-04T10:30:00Z", "2026-12-04T11:30:00Z", "Midday"),
+            ),
+            nowMs = millis("2026-12-04T10:45:00Z"),
+        )
+        // Guide advances past 11:30, dropping Early and Morning; at 11:45 Early ended >2h ago, Morning <2h ago.
+        val afterWindowRoll = mergeProgrammeHistory(
+            previous = initial,
+            incoming = listOf(
+                programme("c", "2026-12-04T10:30:00Z", "2026-12-04T11:30:00Z", "Midday Updated"),
+                programme("d", "2026-12-04T11:30:00Z", "2026-12-04T12:30:00Z", "Afternoon"),
+            ),
+            nowMs = millis("2026-12-04T11:45:00Z"),
+        )
+
+        assertEquals(listOf("Morning", "Midday Updated", "Afternoon"), afterWindowRoll.map { it.title })
+        assertEquals("Morning", liveProgrammeTitleAt(afterWindowRoll, millis("2026-12-04T10:00:00Z")))
+        assertNull(liveProgrammeTitleAt(afterWindowRoll, millis("2026-12-04T08:30:00Z")))
+
+        // Empty refresh keeps programmes within the last 2 hours and prunes older ones.
+        val afterEmptyRefresh = mergeProgrammeHistory(
+            previous = afterWindowRoll,
+            incoming = emptyList(),
+            nowMs = millis("2026-12-04T12:45:00Z"),
+        )
+        assertEquals(listOf("Midday Updated", "Afternoon"), afterEmptyRefresh.map { it.title })
+    }
+
     private fun programme(
         id: String,
         start: String,

@@ -130,7 +130,8 @@ data class MiniGuideAction(
 )
 
 /**
- * In-player channel list for the current group, opened with OK on the player.
+ * In-player channel list for the current group, opened with Left on the player, or with OK on a
+ * channel that cannot be paused.
  */
 @Composable
 fun MiniGuideOverlay(

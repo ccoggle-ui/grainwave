@@ -123,6 +123,8 @@ import app.grainwave.livetv.tv.sports.components.GameDayColors
 import app.grainwave.livetv.zap.LastChannelTracker
 import app.grainwave.livetv.zap.RepositoryZapChannelSource
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -406,9 +408,15 @@ private fun LiveTvHome(
     }
     var multiView by remember { mutableStateOf<MultiViewPlayerPool?>(null) }
     var multiViewReturnTo by remember { mutableStateOf(LiveTvScreen.Guide) }
+    var pendingMultiViewJob by remember { mutableStateOf<Job?>(null) }
     val currentMultiView by rememberUpdatedState(multiView)
     DisposableEffect(Unit) {
         onDispose { currentMultiView?.release() }
+    }
+
+    fun cancelPendingMultiView() {
+        pendingMultiViewJob?.cancel()
+        pendingMultiViewJob = null
     }
 
     var screen by remember { mutableStateOf(LiveTvScreen.Guide) }
@@ -477,6 +485,7 @@ private fun LiveTvHome(
     val onHostStop by rememberUpdatedState {
         if ((context.findLifecycleOwner() as? Activity)?.isChangingConfigurations == true) return@rememberUpdatedState
         hostStarted = false
+        cancelPendingMultiView()
         val lastChannelId = playback.lastShownChannelId()
         val wasRecording = playback.controller.recording.value != null
         playback.cancelPending()
@@ -539,6 +548,7 @@ private fun LiveTvHome(
         // Any transition away from MultiView (other than fullscreenTile, which already nulled
         // multiView after handing off the surviving controller) releases the pool and its slots.
         if (next != LiveTvScreen.MultiView) {
+            cancelPendingMultiView()
             multiView?.release()
             multiView = null
         }
@@ -607,6 +617,7 @@ private fun LiveTvHome(
         val lastChannelId = playback.lastShownChannelId()
         activeCastLaunchId = null
         activeSportsTune = null
+        cancelPendingMultiView()
         multiView?.release()
         multiView = null
         playback.cancelPending()
@@ -645,7 +656,8 @@ private fun LiveTvHome(
 
     /**
      * Opens multi-view with [channels] (capped to the pool's tile budget). The shared controller
-     * stops first, so its stream does not count against the account next to the tiles'.
+     * stops first and waits for any live-pause session teardown, so its stream does not count
+     * against the account next to the tiles'.
      */
     fun openMultiViewChannels(channels: List<LiveChannel>, fromSports: Boolean = false) {
         if (!multiViewLimits.isAvailable || channels.isEmpty()) return
@@ -653,20 +665,48 @@ private fun LiveTvHome(
             showProScreen = true
             return
         }
+        cancelPendingMultiView()
         multiView?.release()
         multiView = null
-        val pool = multiViewFactory.create(multiViewLimits.maxTiles)
-        val tuned = channels.take(pool.tileCount)
-        LivePerf.mark(
-            "multiview_open tiles=${tuned.size} maxTiles=${pool.tileCount} ids=${tuned.joinToString(",") { it.id.toString() }}",
-        )
         multiViewReturnTo = if (fromSports) LiveTvScreen.Sports else LiveTvScreen.Guide
+        val originScreen = screen
+        val activeController = playback.controller
         playback.cancelPending()
         playback.clearGuideHistory()
         playback.stopPreview()
-        tuned.forEachIndexed { slot, channel -> pool.tune(slot, channel) }
-        multiView = pool
-        leave(LiveTvScreen.MultiView)
+        var launchedJob: Job? = null
+        val job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                activeController.awaitTimeshiftEnd()
+                if (screen != originScreen ||
+                    !hostStarted ||
+                    playback.closed ||
+                    playback.controller !== activeController ||
+                    activeController.state.value != LiveState.Idle ||
+                    playback.zapPending ||
+                    showProScreen ||
+                    !multiViewLimits.isAvailable
+                ) {
+                    return@launch
+                }
+                val pool = multiViewFactory.create(multiViewLimits.maxTiles)
+                val tuned = channels.take(pool.tileCount)
+                LivePerf.mark(
+                    "multiview_open tiles=${tuned.size} maxTiles=${pool.tileCount} ids=${tuned.joinToString(",") { it.id.toString() }}",
+                )
+                tuned.forEachIndexed { slot, channel -> pool.tune(slot, channel) }
+                multiView = pool
+                leave(LiveTvScreen.MultiView)
+            } finally {
+                if (launchedJob != null && pendingMultiViewJob === launchedJob) {
+                    pendingMultiViewJob = null
+                }
+            }
+        }
+        if (job.isActive) {
+            launchedJob = job
+            pendingMultiViewJob = job
+        }
     }
 
     /**
@@ -690,6 +730,7 @@ private fun LiveTvHome(
 
     /** Back in multi-view: every tile is released and the caller's origin screen is shown. */
     fun exitMultiView() {
+        cancelPendingMultiView()
         multiView?.release()
         multiView = null
         if (multiViewReturnTo == LiveTvScreen.Sports) {
@@ -701,6 +742,7 @@ private fun LiveTvHome(
 
     /** Play/Pause on a tile: that tile's controller keeps playing fullscreen; the other tiles are released. */
     fun fullscreenTile(slot: Int) {
+        cancelPendingMultiView()
         val pool = multiView ?: return
         multiView = null
         val survivor = pool.leave(slot)
@@ -1166,7 +1208,7 @@ private fun LiveTvHome(
                 visibleSections = if (localActive) listOf(LiveTvSection.Guide) else LiveTvSection.entries,
                 reminderKeys = reminderKeys,
                 scheduledRecordingKeys = scheduledRecordingKeys,
-                suppressPreview = showProScreen || !hostStarted,
+                suppressPreview = showProScreen || !hostStarted || pendingMultiViewJob != null,
                 onEditGroups = { leave(LiveTvScreen.EditGroups) },
                 restoreRailOnEntry = returnedToRail,
             )

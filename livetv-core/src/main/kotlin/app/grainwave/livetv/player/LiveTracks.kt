@@ -17,6 +17,9 @@ data class LiveAudioTrack(
     val id: String,
     val label: String,
     val isSelected: Boolean,
+    val language: String? = null,
+    val mimeType: String? = null,
+    val channelCount: Int = 0,
 )
 
 /** One selectable text/subtitle track on the live player (including CEA-608/708 closed captions). */
@@ -33,8 +36,76 @@ fun extractLiveAudioTracks(tracks: Tracks): List<LiveAudioTrack> =
             id = id,
             label = buildAudioTrackLabel(format, ordinal),
             isSelected = isSelected,
+            language = format.language?.trim()?.takeIf { it.isNotEmpty() },
+            mimeType = format.sampleMimeType?.trim()?.takeIf { it.isNotEmpty() },
+            channelCount = format.channelCount.coerceAtLeast(0),
         )
     }
+
+/**
+ * Finds the audio track in [tracks] that best matches [target] by language, MIME type, and
+ * channel count, so audio selection survives a `.ts` <-> HLS swap where Media3 track IDs change.
+ */
+internal fun findMatchingAudioTrack(
+    tracks: List<LiveAudioTrack>,
+    target: LiveAudioTrack,
+): LiveAudioTrack? {
+    if (tracks.isEmpty()) return null
+    val targetLang = normalizeTrackLanguage(target.language)
+    val targetMime = normalizeTrackMime(target.mimeType)
+    val targetChannels = target.channelCount
+
+    // 1. Exact match on language, MIME type and channel count.
+    tracks.firstOrNull { track ->
+        normalizeTrackLanguage(track.language) == targetLang &&
+            normalizeTrackMime(track.mimeType) == targetMime &&
+            track.channelCount == targetChannels
+    }?.let { return it }
+
+    // 2. Same MIME type and channel count when language metadata is missing on either side.
+    if (targetMime != null && targetChannels > 0) {
+        tracks.firstOrNull { track ->
+            val lang = normalizeTrackLanguage(track.language)
+            (targetLang == null || lang == null || lang == targetLang) &&
+                normalizeTrackMime(track.mimeType) == targetMime &&
+                track.channelCount == targetChannels
+        }?.let { return it }
+    }
+
+    // 3. Same language and MIME type.
+    if (targetMime != null) {
+        tracks.firstOrNull { track ->
+            normalizeTrackLanguage(track.language) == targetLang &&
+                normalizeTrackMime(track.mimeType) == targetMime
+        }?.let { return it }
+    }
+
+    // 4. Same language and channel count.
+    if (targetChannels > 0) {
+        tracks.firstOrNull { track ->
+            normalizeTrackLanguage(track.language) == targetLang &&
+                track.channelCount == targetChannels
+        }?.let { return it }
+    }
+
+    // 5. Fallback to exact label match.
+    return tracks.firstOrNull { it.label.equals(target.label, ignoreCase = true) }
+}
+
+/** Finds a matching text/subtitle track across a source swap by its rendered label. */
+internal fun findMatchingTextTrack(
+    tracks: List<LiveTextTrack>,
+    target: LiveTextTrack,
+): LiveTextTrack? = tracks.firstOrNull { it.label.equals(target.label, ignoreCase = true) }
+
+private fun normalizeTrackLanguage(raw: String?): String? {
+    val trimmed = raw?.trim()?.lowercase(Locale.US)?.takeIf { it.isNotEmpty() } ?: return null
+    if (trimmed == "und" || trimmed == "unknown") return null
+    return trimmed
+}
+
+private fun normalizeTrackMime(raw: String?): String? =
+    raw?.trim()?.lowercase(Locale.US)?.takeIf { it.isNotEmpty() }
 
 /** Extracts selectable text/subtitle tracks from Media3 [tracks] in stream group order. */
 fun extractLiveTextTracks(tracks: Tracks): List<LiveTextTrack> =

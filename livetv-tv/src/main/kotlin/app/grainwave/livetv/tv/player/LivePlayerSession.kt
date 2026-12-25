@@ -7,8 +7,13 @@ import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
 import app.grainwave.livetv.player.LiveTextTrack
+import app.grainwave.livetv.player.LiveTimeshift
+import app.grainwave.livetv.player.LiveTimeshiftEvent
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 private val EmptyAudioTracks: StateFlow<List<LiveAudioTrack>> =
@@ -19,6 +24,12 @@ private val DefaultAutoAudio: StateFlow<Boolean> =
 
 private val EmptyTextTracks: StateFlow<List<LiveTextTrack>> =
     MutableStateFlow<List<LiveTextTrack>>(emptyList()).asStateFlow()
+
+private val NoTimeshift: StateFlow<LiveTimeshift> =
+    MutableStateFlow<LiveTimeshift>(LiveTimeshift.Unavailable).asStateFlow()
+
+private val NoTimeshiftEvents: SharedFlow<LiveTimeshiftEvent> =
+    MutableSharedFlow<LiveTimeshiftEvent>().asSharedFlow()
 
 /**
  * What the fullscreen player screen needs from a controller: its state, its Media3 player, a tune
@@ -47,6 +58,23 @@ interface LivePlayerSession {
     fun selectTextTrack(id: String) = Unit
 
     fun subtitlesOff() = Unit
+
+    /** Where the picture is relative to live. A session that cannot pause stays `Unavailable`. */
+    val timeshift: StateFlow<LiveTimeshift>
+        get() = NoTimeshift
+
+    val timeshiftEvents: SharedFlow<LiveTimeshiftEvent>
+        get() = NoTimeshiftEvents
+
+    fun pauseLive() = Unit
+
+    fun resumeLive() = Unit
+
+    fun toggleLive() = Unit
+
+    fun seekLive(deltaMs: Long) = Unit
+
+    fun goLive() = Unit
 
     fun tune(channel: LiveChannel)
 
@@ -86,6 +114,32 @@ fun LivePlayerController.asLivePlayerSession(): LivePlayerSession =
 
         override fun subtitlesOff() {
             this@asLivePlayerSession.subtitlesOff()
+        }
+
+        override val timeshift: StateFlow<LiveTimeshift>
+            get() = this@asLivePlayerSession.timeshift
+
+        override val timeshiftEvents: SharedFlow<LiveTimeshiftEvent>
+            get() = this@asLivePlayerSession.timeshiftEvents
+
+        override fun pauseLive() {
+            this@asLivePlayerSession.pauseLive()
+        }
+
+        override fun resumeLive() {
+            this@asLivePlayerSession.resumeLive()
+        }
+
+        override fun toggleLive() {
+            this@asLivePlayerSession.toggleLive()
+        }
+
+        override fun seekLive(deltaMs: Long) {
+            this@asLivePlayerSession.seekLive(deltaMs)
+        }
+
+        override fun goLive() {
+            this@asLivePlayerSession.goLive()
         }
 
         override fun tune(channel: LiveChannel) {

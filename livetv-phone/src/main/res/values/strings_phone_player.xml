@@ -24,4 +24,19 @@
     <string name="livetv_phone_player_error_hidden">This channel is hidden.</string>
     <string name="livetv_phone_player_error_unavailable">Stream is currently unavailable.</string>
     <string name="livetv_phone_player_error_unexpected">Playback error (%1$s).</string>
+    <string name="livetv_phone_player_play">Play</string>
+    <string name="livetv_phone_player_pause">Pause</string>
+    <string name="livetv_phone_player_state_playing">Playing</string>
+    <string name="livetv_phone_player_state_paused">Paused</string>
+    <string name="livetv_phone_player_state_starting">Starting playback</string>
+    <string name="livetv_phone_player_back_10">Back 10 seconds</string>
+    <string name="livetv_phone_player_forward_10">Forward 10 seconds</string>
+    <!-- %1$s is a duration such as 12:34 or 1:02:34. -->
+    <string name="livetv_phone_player_behind_live">Behind live %1$s</string>
+    <string name="livetv_phone_player_go_live">Go to live</string>
+    <string name="livetv_phone_player_pause_ended">This pause has ended.</string>
+    <string name="livetv_phone_player_playback_stopped">Playback stopped.</string>
+    <string name="livetv_phone_player_pause_failed">Couldn\'t pause this channel.</string>
+    <!-- %1$s is a duration such as 5:12. -->
+    <string name="livetv_phone_player_skipped_ahead">Skipped ahead %1$s. That part is no longer available.</string>
 </resources>

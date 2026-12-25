@@ -8,6 +8,9 @@ import app.grainwave.livetv.guide.parseGuideInstantMs
 /** How long the channel banner stays up after a zap or an INFO press. */
 const val LIVE_BANNER_TIMEOUT_MS: Long = 4_000L
 
+/** How far back ended programmes are retained for the watched channel while paused or behind live. */
+internal const val LIVE_PROGRAMME_HISTORY_WINDOW_MS: Long = 2L * 60L * 60L * 1_000L
+
 /**
  * The banner's visibility, as a value: a zap shows it and starts a new [sequence]; the timer that
  * hides it carries the sequence it was started for, so a stale timer from an earlier zap cannot hide
@@ -41,6 +44,52 @@ data class LiveNowNext(
     val next: LiveProgrammeSpan?,
 )
 
+/** Parses valid guide programmes into sorted [LiveProgrammeSpan]s once per guide update. */
+internal fun parseProgrammeSpans(programmes: List<GuideProgrammeDto>): List<LiveProgrammeSpan> =
+    programmes
+        .mapNotNull { programme ->
+            val start = parseGuideInstantMs(programme.start) ?: return@mapNotNull null
+            val end = parseGuideInstantMs(programme.end) ?: return@mapNotNull null
+            if (end <= start) return@mapNotNull null
+            LiveProgrammeSpan(programme.title.trim(), start, end)
+        }.sortedBy { it.startMs }
+
+/**
+ * Merges [incoming] guide programmes with [previous] parsed spans for the same channel, keeping
+ * ended programmes from the last [historyWindowMs] that precede [incoming]'s first programme.
+ */
+internal fun mergeProgrammeHistory(
+    previous: List<LiveProgrammeSpan>,
+    incoming: List<GuideProgrammeDto>,
+    nowMs: Long,
+    historyWindowMs: Long = LIVE_PROGRAMME_HISTORY_WINDOW_MS,
+): List<LiveProgrammeSpan> {
+    val cutoffMs = nowMs - historyWindowMs
+    val current = parseProgrammeSpans(incoming)
+    val firstStartMs = current.firstOrNull()?.startMs
+    val earlier = previous.filter { span ->
+        span.endMs > cutoffMs && (firstStartMs == null || span.endMs <= firstStartMs)
+    }
+    return earlier + current
+}
+
+/** Picks the programme on air at [nowMs] and the one that follows it from already-parsed [spans]. */
+internal fun liveNowNextFromSpans(
+    spans: List<LiveProgrammeSpan>,
+    nowMs: Long,
+): LiveNowNext {
+    val now = spans.firstOrNull { it.startMs <= nowMs && nowMs < it.endMs }
+    val after = now?.endMs ?: nowMs
+    val next = spans.firstOrNull { it.startMs >= after && it !== now }
+    return LiveNowNext(now, next)
+}
+
+/** The programme title airing at [nowMs] from already-parsed [spans], or null when none airs. */
+internal fun liveProgrammeTitleAt(
+    spans: List<LiveProgrammeSpan>,
+    nowMs: Long,
+): String? = spans.firstOrNull { it.startMs <= nowMs && nowMs < it.endMs }?.title?.takeIf { it.isNotEmpty() }
+
 /**
  * Picks the programme on air at [nowMs] and the one that follows it. Programmes whose times do not
  * parse, or that end before they start, are skipped. The next programme begins at or after the
@@ -49,20 +98,7 @@ data class LiveNowNext(
 fun liveNowNext(
     programmes: List<GuideProgrammeDto>,
     nowMs: Long,
-): LiveNowNext {
-    val spans =
-        programmes
-            .mapNotNull { programme ->
-                val start = parseGuideInstantMs(programme.start) ?: return@mapNotNull null
-                val end = parseGuideInstantMs(programme.end) ?: return@mapNotNull null
-                if (end <= start) return@mapNotNull null
-                LiveProgrammeSpan(programme.title.trim(), start, end)
-            }.sortedBy { it.startMs }
-    val now = spans.firstOrNull { it.startMs <= nowMs && nowMs < it.endMs }
-    val after = now?.endMs ?: nowMs
-    val next = spans.firstOrNull { it.startMs >= after && it !== now }
-    return LiveNowNext(now, next)
-}
+): LiveNowNext = liveNowNextFromSpans(parseProgrammeSpans(programmes), nowMs)
 
 /** The strings and progress the banner draws for one channel. Built by the caller, never by the banner. */
 data class LiveBannerContent(
@@ -74,13 +110,13 @@ data class LiveBannerContent(
     val nextTitle: String?,
 )
 
-/** Builds the banner content for a cached channel and its guide programmes at [nowMs]. */
-fun liveBannerContent(
+/** Builds the banner content for a cached channel and already-parsed [spans] at [nowMs]. */
+internal fun liveBannerContentFromSpans(
     channel: LiveChannelEntity,
-    programmes: List<GuideProgrammeDto>,
+    spans: List<LiveProgrammeSpan>,
     nowMs: Long,
 ): LiveBannerContent {
-    val nowNext = liveNowNext(programmes, nowMs)
+    val nowNext = liveNowNextFromSpans(spans, nowMs)
     return LiveBannerContent(
         number = channel.displayNumber,
         name = channel.name.trim(),
@@ -90,3 +126,10 @@ fun liveBannerContent(
         nextTitle = nowNext.next?.title?.takeIf { it.isNotEmpty() },
     )
 }
+
+/** Builds the banner content for a cached channel and its guide programmes at [nowMs]. */
+fun liveBannerContent(
+    channel: LiveChannelEntity,
+    programmes: List<GuideProgrammeDto>,
+    nowMs: Long,
+): LiveBannerContent = liveBannerContentFromSpans(channel, parseProgrammeSpans(programmes), nowMs)

@@ -74,9 +74,11 @@ dependencies {
     // way the app's own screens resolve theirs.
     implementation(libs.koin.compose)
 
-    // The debug tuning surface renders LivePlayerController's player in a PlayerView.
+    // The debug tuning surface renders LivePlayerController's player in a PlayerView,
+    // and LivePauseMediaSessionService publishes paused live TV via Media3 session.
     implementation(libs.media3.ui)
     implementation(libs.media3.common)
+    implementation(libs.media3.session)
 
     // Channel logos and programme artwork. The app installs the singleton
     // ImageLoader, so only the composables are needed here.

@@ -17,4 +17,14 @@
     <string name="livetv_player_not_enabled">Live TV is not enabled for your account.</string>
     <string name="livetv_player_channel_hidden">This channel is hidden.</string>
     <string name="livetv_player_try_again">Try again</string>
+    <!-- Pausing live TV. %1$s is a duration such as 12:34 or 1:02:03. -->
+    <string name="livetv_player_behind_live">Behind live %1$s</string>
+    <string name="livetv_player_go_live">Go to live</string>
+    <string name="livetv_player_pause_state_paused">Paused</string>
+    <string name="livetv_player_pause_state_starting">Starting playback</string>
+    <string name="livetv_player_pause_state_playing">Playing behind live</string>
+    <string name="livetv_player_pause_expired">This pause has ended.</string>
+    <string name="livetv_player_pause_stopped">Playback stopped.</string>
+    <string name="livetv_player_pause_failed">Couldn\'t pause this channel.</string>
+    <string name="livetv_player_skipped_ahead">Skipped ahead %1$s. That part is no longer available.</string>
 </resources>

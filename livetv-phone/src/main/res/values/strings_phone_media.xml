@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phone paused live-TV media session, notification channel, and PiP timeshift actions. -->
+    <string name="livetv_phone_media_channel_name">Live TV playback</string>
+    <string name="livetv_phone_media_default_title">Live TV</string>
+    <string name="livetv_phone_pip_play">Play</string>
+    <string name="livetv_phone_pip_pause">Pause</string>
+    <string name="livetv_phone_pip_go_live">Go to live</string>
+</resources>

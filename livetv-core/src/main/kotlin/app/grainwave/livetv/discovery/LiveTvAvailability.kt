@@ -48,6 +48,14 @@ class LiveTvAvailabilityHolder {
      */
     val features: StateFlow<Set<String>> = _features.asStateFlow()
 
+    private val _livePauseSeconds = MutableStateFlow<Int?>(null)
+
+    /**
+     * Maximum live-pause buffer in seconds advertised by the active gateway (`/me` or `/info`),
+     * or null when live pause is off or no gateway is active.
+     */
+    val livePauseSeconds: StateFlow<Int?> = _livePauseSeconds.asStateFlow()
+
     @Volatile
     private var activeBaseUrl: String? = null
 
@@ -92,6 +100,7 @@ class LiveTvAvailabilityHolder {
         }
         _availability.value = state
         _features.value = featuresFor(state)
+        _livePauseSeconds.value = livePauseSecondsFor(state)
     }
 
     /**
@@ -104,6 +113,7 @@ class LiveTvAvailabilityHolder {
             activeBaseUrl = null
             _availability.value = LiveTvAvailability.Unknown
             _features.value = emptySet()
+            _livePauseSeconds.value = null
         }
     }
 
@@ -112,6 +122,7 @@ class LiveTvAvailabilityHolder {
         synchronized(lock) {
             _availability.value = LiveTvAvailability.NotEnabled
             _features.value = emptySet()
+            _livePauseSeconds.value = null
         }
     }
 
@@ -121,5 +132,14 @@ class LiveTvAvailabilityHolder {
         LiveTvAvailability.NoGateway,
         LiveTvAvailability.NotEnabled,
         -> emptySet()
+    }
+
+    private fun livePauseSecondsFor(state: LiveTvAvailability): Int? = when (state) {
+        is LiveTvAvailability.Enabled ->
+            (state.me.livePauseSeconds ?: state.info.livePauseSeconds)?.takeIf { it > 0 }
+        LiveTvAvailability.Unknown,
+        LiveTvAvailability.NoGateway,
+        LiveTvAvailability.NotEnabled,
+        -> null
     }
 }

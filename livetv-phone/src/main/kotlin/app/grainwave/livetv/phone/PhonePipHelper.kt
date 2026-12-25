@@ -15,12 +15,125 @@ import android.os.Process
 import android.util.Log
 import android.util.Rational
 import androidx.annotation.RequiresApi
+import app.grainwave.livetv.player.LiveTimeshift
 import app.grainwave.livetv.zap.PipActionMapper
 
 private const val PIP_LOG_TAG: String = "LiveTvPhonePip"
 private const val REQUEST_CODE_CHANNEL_UP: Int = 1001
 private const val REQUEST_CODE_CHANNEL_DOWN: Int = 1002
 private const val REQUEST_CODE_CLOSE: Int = 1003
+private const val REQUEST_CODE_PLAY_PAUSE: Int = 1004
+private const val REQUEST_CODE_GO_LIVE: Int = 1005
+private const val DEFAULT_MAX_PIP_ACTIONS: Int = 3
+
+internal const val ACTION_PIP_PLAY_PAUSE: String = "app.grainwave.livetv.phone.PIP_PLAY_PAUSE"
+internal const val ACTION_PIP_GO_LIVE: String = "app.grainwave.livetv.phone.PIP_GO_LIVE"
+
+/** Coarse timeshift state that changes the set of PiP RemoteActions. */
+internal enum class PhonePipTimeshiftMode {
+    UNAVAILABLE,
+    LIVE,
+    SWITCHING_PAUSED,
+    SWITCHING_RESUMING,
+    PAUSED,
+    BEHIND_LIVE,
+}
+
+internal enum class PhonePipActionKind {
+    CHANNEL_UP,
+    CHANNEL_DOWN,
+    PLAY,
+    PAUSE,
+    GO_TO_LIVE,
+    CLOSE,
+}
+
+internal fun LiveTimeshift.toPipMode(): PhonePipTimeshiftMode = when (this) {
+    LiveTimeshift.Unavailable,
+    is LiveTimeshift.Lost,
+    -> PhonePipTimeshiftMode.UNAVAILABLE
+    LiveTimeshift.Live -> PhonePipTimeshiftMode.LIVE
+    is LiveTimeshift.Switching ->
+        if (resumeRequested) PhonePipTimeshiftMode.SWITCHING_RESUMING else PhonePipTimeshiftMode.SWITCHING_PAUSED
+    is LiveTimeshift.Paused -> PhonePipTimeshiftMode.PAUSED
+    is LiveTimeshift.BehindLive -> PhonePipTimeshiftMode.BEHIND_LIVE
+}
+
+/**
+ * Resolves the PiP action buttons for the current playback mode:
+ * - Recording: Close only.
+ * - Live TV with timeshift unavailable/lost: Channel up, Channel down, Close.
+ * - Live TV while live/switching: adds Play/Pause when the device allows at least 4 PiP actions,
+ *   keeping Channel up, Channel down, and Close.
+ * - Live TV while Paused or BehindLive: replaces Channel up/down with Play/Pause and Go to live,
+ *   keeping Close (3 actions, fitting every Android PiP device).
+ */
+internal fun resolvePhonePipActions(
+    isRecording: Boolean,
+    timeshiftMode: PhonePipTimeshiftMode,
+    maxActions: Int,
+): List<PhonePipActionKind> {
+    if (isRecording) return listOf(PhonePipActionKind.CLOSE)
+    return when (timeshiftMode) {
+        PhonePipTimeshiftMode.UNAVAILABLE -> listOf(
+            PhonePipActionKind.CHANNEL_UP,
+            PhonePipActionKind.CHANNEL_DOWN,
+            PhonePipActionKind.CLOSE,
+        )
+        PhonePipTimeshiftMode.LIVE -> if (maxActions >= 4) {
+            listOf(
+                PhonePipActionKind.CHANNEL_UP,
+                PhonePipActionKind.CHANNEL_DOWN,
+                PhonePipActionKind.PAUSE,
+                PhonePipActionKind.CLOSE,
+            )
+        } else {
+            listOf(
+                PhonePipActionKind.CHANNEL_UP,
+                PhonePipActionKind.CHANNEL_DOWN,
+                PhonePipActionKind.CLOSE,
+            )
+        }
+        PhonePipTimeshiftMode.SWITCHING_PAUSED -> if (maxActions >= 4) {
+            listOf(
+                PhonePipActionKind.CHANNEL_UP,
+                PhonePipActionKind.CHANNEL_DOWN,
+                PhonePipActionKind.PLAY,
+                PhonePipActionKind.CLOSE,
+            )
+        } else {
+            listOf(
+                PhonePipActionKind.CHANNEL_UP,
+                PhonePipActionKind.CHANNEL_DOWN,
+                PhonePipActionKind.CLOSE,
+            )
+        }
+        PhonePipTimeshiftMode.SWITCHING_RESUMING -> if (maxActions >= 4) {
+            listOf(
+                PhonePipActionKind.CHANNEL_UP,
+                PhonePipActionKind.CHANNEL_DOWN,
+                PhonePipActionKind.PAUSE,
+                PhonePipActionKind.CLOSE,
+            )
+        } else {
+            listOf(
+                PhonePipActionKind.CHANNEL_UP,
+                PhonePipActionKind.CHANNEL_DOWN,
+                PhonePipActionKind.CLOSE,
+            )
+        }
+        PhonePipTimeshiftMode.PAUSED -> listOf(
+            PhonePipActionKind.PLAY,
+            PhonePipActionKind.GO_TO_LIVE,
+            PhonePipActionKind.CLOSE,
+        )
+        PhonePipTimeshiftMode.BEHIND_LIVE -> listOf(
+            PhonePipActionKind.PAUSE,
+            PhonePipActionKind.GO_TO_LIVE,
+            PhonePipActionKind.CLOSE,
+        )
+    }
+}
 
 /** True when this device supports Android Picture-in-Picture (API 26+ with system feature). */
 internal fun Context.supportsLivePip(): Boolean =
@@ -65,13 +178,21 @@ internal fun Context.isLivePipAllowed(): Boolean {
 internal fun enterLivePipMode(
     activity: Activity,
     isRecording: Boolean = false,
+    timeshift: LiveTimeshift = LiveTimeshift.Unavailable,
 ): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
     if (!activity.supportsLivePip() || !activity.isLivePipAllowed() || activity.isInPictureInPictureMode) {
         return false
     }
     return try {
-        activity.enterPictureInPictureMode(buildLivePipParams(activity, isRecording))
+        activity.enterPictureInPictureMode(
+            buildLivePipParams(
+                context = activity,
+                isRecording = isRecording,
+                timeshift = timeshift,
+                maxActions = activity.maxNumPictureInPictureActions,
+            ),
+        )
     } catch (e: IllegalStateException) {
         Log.w(PIP_LOG_TAG, "enterPictureInPictureMode rejected", e)
         false
@@ -82,11 +203,19 @@ internal fun enterLivePipMode(
 internal fun updateLivePipParams(
     activity: Activity,
     isRecording: Boolean = false,
+    timeshift: LiveTimeshift = LiveTimeshift.Unavailable,
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     if (!activity.supportsLivePip() || !activity.isLivePipAllowed()) return
     try {
-        activity.setPictureInPictureParams(buildLivePipParams(activity, isRecording))
+        activity.setPictureInPictureParams(
+            buildLivePipParams(
+                context = activity,
+                isRecording = isRecording,
+                timeshift = timeshift,
+                maxActions = activity.maxNumPictureInPictureActions,
+            ),
+        )
     } catch (e: IllegalStateException) {
         Log.w(PIP_LOG_TAG, "setPictureInPictureParams rejected", e)
     }
@@ -96,10 +225,12 @@ internal fun updateLivePipParams(
 internal fun buildLivePipParams(
     context: Context,
     isRecording: Boolean = false,
+    timeshift: LiveTimeshift = LiveTimeshift.Unavailable,
+    maxActions: Int = DEFAULT_MAX_PIP_ACTIONS,
 ): PictureInPictureParams {
     val builder = PictureInPictureParams.Builder()
         .setAspectRatio(Rational(16, 9))
-        .setActions(buildPipRemoteActions(context, isRecording))
+        .setActions(buildPipRemoteActions(context, isRecording, timeshift, maxActions))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         builder.setSeamlessResizeEnabled(true)
     }
@@ -110,33 +241,59 @@ internal fun buildLivePipParams(
 private fun buildPipRemoteActions(
     context: Context,
     isRecording: Boolean,
-): List<RemoteAction> {
-    val closeAction = remoteAction(
-        context = context,
-        action = PipActionMapper.ACTION_CLOSE,
-        requestCode = REQUEST_CODE_CLOSE,
-        iconRes = R.drawable.ic_livetv_pip_close,
-        titleRes = R.string.livetv_phone_pip_close,
-    )
-    if (isRecording) return listOf(closeAction)
-    return listOf(
-        remoteAction(
-            context = context,
-            action = PipActionMapper.ACTION_CHANNEL_UP,
-            requestCode = REQUEST_CODE_CHANNEL_UP,
-            iconRes = R.drawable.ic_livetv_pip_channel_up,
-            titleRes = R.string.livetv_phone_pip_channel_up,
-        ),
-        remoteAction(
-            context = context,
-            action = PipActionMapper.ACTION_CHANNEL_DOWN,
-            requestCode = REQUEST_CODE_CHANNEL_DOWN,
-            iconRes = R.drawable.ic_livetv_pip_channel_down,
-            titleRes = R.string.livetv_phone_pip_channel_down,
-        ),
-        closeAction,
-    )
-}
+    timeshift: LiveTimeshift,
+    maxActions: Int,
+): List<RemoteAction> =
+    resolvePhonePipActions(
+        isRecording = isRecording,
+        timeshiftMode = timeshift.toPipMode(),
+        maxActions = maxActions,
+    ).map { kind ->
+        when (kind) {
+            PhonePipActionKind.CHANNEL_UP -> remoteAction(
+                context = context,
+                action = PipActionMapper.ACTION_CHANNEL_UP,
+                requestCode = REQUEST_CODE_CHANNEL_UP,
+                iconRes = R.drawable.ic_livetv_pip_channel_up,
+                titleRes = R.string.livetv_phone_pip_channel_up,
+            )
+            PhonePipActionKind.CHANNEL_DOWN -> remoteAction(
+                context = context,
+                action = PipActionMapper.ACTION_CHANNEL_DOWN,
+                requestCode = REQUEST_CODE_CHANNEL_DOWN,
+                iconRes = R.drawable.ic_livetv_pip_channel_down,
+                titleRes = R.string.livetv_phone_pip_channel_down,
+            )
+            PhonePipActionKind.PLAY -> remoteAction(
+                context = context,
+                action = ACTION_PIP_PLAY_PAUSE,
+                requestCode = REQUEST_CODE_PLAY_PAUSE,
+                iconRes = R.drawable.ic_livetv_pip_play,
+                titleRes = R.string.livetv_phone_pip_play,
+            )
+            PhonePipActionKind.PAUSE -> remoteAction(
+                context = context,
+                action = ACTION_PIP_PLAY_PAUSE,
+                requestCode = REQUEST_CODE_PLAY_PAUSE,
+                iconRes = R.drawable.ic_livetv_pip_pause,
+                titleRes = R.string.livetv_phone_pip_pause,
+            )
+            PhonePipActionKind.GO_TO_LIVE -> remoteAction(
+                context = context,
+                action = ACTION_PIP_GO_LIVE,
+                requestCode = REQUEST_CODE_GO_LIVE,
+                iconRes = R.drawable.ic_livetv_pip_go_live,
+                titleRes = R.string.livetv_phone_pip_go_live,
+            )
+            PhonePipActionKind.CLOSE -> remoteAction(
+                context = context,
+                action = PipActionMapper.ACTION_CLOSE,
+                requestCode = REQUEST_CODE_CLOSE,
+                iconRes = R.drawable.ic_livetv_pip_close,
+                titleRes = R.string.livetv_phone_pip_close,
+            )
+        }
+    }
 
 @RequiresApi(Build.VERSION_CODES.O)
 private fun remoteAction(

@@ -13,6 +13,7 @@ import app.grainwave.livetv.player.ExoLivePlayerEngine
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveStreamSource
 import app.grainwave.livetv.player.LiveTvStreamSource
+import app.grainwave.livetv.player.LiveTvTimeshiftGateway
 import app.grainwave.livetv.player.MultiViewCapability
 import app.grainwave.livetv.player.MultiViewDeviceProbe
 import app.grainwave.livetv.player.MultiViewPlayerPool
@@ -32,6 +33,9 @@ private val LIVETV_STREAM_HTTP_CLIENT = named("livetv_stream_okhttp")
 
 /** The scope the controller launches its issuance and retry jobs on. */
 private val LIVETV_PLAYER_SCOPE = named("livetv_player_scope")
+
+/** App-lifetime IO scope for ending HLS timeshift sessions after a screen stops or releases. */
+private val LIVETV_TIMESHIFT_CLEANUP_SCOPE = named("livetv_timeshift_cleanup_scope")
 
 /**
  * Koin definitions for the Live TV player.
@@ -60,6 +64,10 @@ val playerModule: Module = module {
     single(LIVETV_PLAYER_SCOPE) {
         // Issuance and retry failures end the job, not the host app.
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + liveTvScopeFailureHandler("player"))
+    }
+
+    single(LIVETV_TIMESHIFT_CLEANUP_SCOPE) {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO + liveTvScopeFailureHandler("timeshift-cleanup"))
     }
 
     single<LiveStreamSource> {
@@ -92,6 +100,13 @@ val playerModule: Module = module {
             scope = get(LIVETV_PLAYER_SCOPE),
             profileGate = get(),
             hiddenGate = get(),
+            timeshiftGateway =
+                LiveTvTimeshiftGateway(
+                    api = get(),
+                    availabilityHolder = get(),
+                    callFactory = get<OkHttpClient>(LIVETV_STREAM_HTTP_CLIENT),
+                ),
+            cleanupScope = get(LIVETV_TIMESHIFT_CLEANUP_SCOPE),
         )
     }
 
@@ -132,6 +147,7 @@ val playerModule: Module = module {
                         scope = playerScope,
                         profileGate = profileGate,
                         hiddenGate = hiddenGate,
+                        timeshiftGateway = null,
                     )
                 },
                 scope = playerScope,

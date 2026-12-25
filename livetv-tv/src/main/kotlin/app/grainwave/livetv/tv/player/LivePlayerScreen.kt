@@ -74,8 +74,11 @@ fun LivePlayerScreen(
     onBack: () -> Unit,
     aspectMode: LiveAspectMode = LiveAspectMode.DEFAULT,
     modifier: Modifier = Modifier,
+    /** True while the pause bar holds the banner's place at the bottom of the picture. */
+    bannerSuppressed: Boolean = false,
 ) {
     val state by session.state.collectAsState()
+    val timeshiftMode = rememberTimeshiftMode(session.timeshift)
     val overlay = livePlayerOverlay(state)
     val playingChannel = state.liveChannel()
     val retryChannel =
@@ -115,10 +118,16 @@ fun LivePlayerScreen(
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
     }
-    val keepScreenOn = isPlayerPlaying ||
-        state is LiveState.Playing ||
-        state is LiveState.Tuning ||
-        state is LiveState.Retrying
+    // The live state stays Playing through a pause, so a held picture is ruled out here: like a paused
+    // recording, it lets the TV fall asleep on its own timer.
+    val pictureHeld = when (timeshiftMode) {
+        LiveTimeshiftMode.Unavailable, LiveTimeshiftMode.Live, LiveTimeshiftMode.BehindLive -> false
+        is LiveTimeshiftMode.Switching -> !timeshiftMode.resumeRequested
+        LiveTimeshiftMode.Paused, is LiveTimeshiftMode.Lost -> true
+    }
+    val liveActive = state is LiveState.Playing || state is LiveState.Tuning || state is LiveState.Retrying
+    val keepScreenOn = isPlayerPlaying || (liveActive && !pictureHeld)
+    val keepLastFrame = timeshiftMode.isAwayFromLive()
 
     val focusRequester = remember { FocusRequester() }
     var bannerChannel by remember { mutableStateOf<LiveChannel?>(null) }
@@ -158,7 +167,9 @@ fun LivePlayerScreen(
             if (actionableError && numberEntry.digits.isEmpty() && isTryAgainOwnedKey(keyCode)) {
                 return@onPreviewKeyEvent false
             }
-            when (val outcome = livePlayerKeyOutcome(keyCode, numberEntry.digits.isNotEmpty())) {
+            val outcome = livePlayerKeyOutcome(keyCode, numberEntry.digits.isNotEmpty(), session.timeshift.value)
+            if (event.nativeKeyEvent.repeatCount > 0 && outcome.isOneShot()) return@onPreviewKeyEvent true
+            when (outcome) {
                 LivePlayerKeyOutcome.Unhandled -> return@onPreviewKeyEvent false
                 is LivePlayerKeyOutcome.Zap -> onZap(outcome.direction)
                 is LivePlayerKeyOutcome.Digit -> onDigit(outcome.digit)
@@ -167,6 +178,17 @@ fun LivePlayerScreen(
                 LivePlayerKeyOutcome.LastChannel -> onLastChannel()
                 LivePlayerKeyOutcome.OpenMiniGuide -> onOpenMiniGuide()
                 LivePlayerKeyOutcome.ReturnToGuide -> onBack()
+                LivePlayerKeyOutcome.PauseLive -> session.pauseLive()
+                LivePlayerKeyOutcome.ResumeLive -> session.resumeLive()
+                LivePlayerKeyOutcome.ToggleLive -> session.toggleLive()
+                LivePlayerKeyOutcome.GoLive -> session.goLive()
+                is LivePlayerKeyOutcome.SeekLive -> session.seekLive(outcome.deltaMs)
+                // The pause bar is the host's; without one these keys have nothing to act on.
+                LivePlayerKeyOutcome.FocusGoLive,
+                LivePlayerKeyOutcome.LeaveGoLive,
+                LivePlayerKeyOutcome.HidePauseBar,
+                LivePlayerKeyOutcome.Ignored,
+                -> Unit
                 LivePlayerKeyOutcome.ShowBanner ->
                     playingChannel?.let { channel ->
                         bannerChannel = channel
@@ -207,6 +229,9 @@ fun LivePlayerScreen(
                         }
                     },
                     update = { playerView ->
+                        // Pausing swaps the stream under the same player. Without this the view would
+                        // go black while the swap has no tracks yet, instead of holding the picture.
+                        playerView.setKeepContentOnPlayerReset(keepLastFrame)
                         playerView.player = session.player
                         playerView.keepScreenOn = keepScreenOn
                         val targetResizeMode = aspectMode.toMedia3ResizeMode()
@@ -225,7 +250,7 @@ fun LivePlayerScreen(
         bannerChannel?.let { channel ->
             LiveChannelBanner(
                 content = bannerContentFor(channel),
-                visible = banner.visible,
+                visible = banner.visible && !bannerSuppressed,
                 modifier = Modifier.align(Alignment.BottomStart).padding(48.dp),
             )
         }
@@ -259,9 +284,13 @@ private fun LiveAspectMode.toMedia3ResizeMode(): Int = when (this) {
     LiveAspectMode.RATIO_4_3 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
 }
 
-/** Keys left to the focused "Try again" button while an actionable error overlay is visible. */
+/**
+ * Keys left to the focused "Try again" button while an actionable error overlay is visible. Left is
+ * among them so the mini-guide does not open over the error, as OK never did.
+ */
 internal fun isTryAgainOwnedKey(keyCode: Int): Boolean =
     keyCode == LiveKeyMap.KEYCODE_DPAD_CENTER ||
         keyCode == LiveKeyMap.KEYCODE_ENTER ||
         keyCode == LiveKeyMap.KEYCODE_DPAD_UP ||
-        keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN
+        keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN ||
+        keyCode == LIVE_PLAYER_KEYCODE_DPAD_LEFT

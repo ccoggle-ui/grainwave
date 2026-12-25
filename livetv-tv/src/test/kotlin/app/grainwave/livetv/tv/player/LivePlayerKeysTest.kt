@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.tv.player
 
+import app.grainwave.livetv.player.LiveTimeshift
+import app.grainwave.livetv.player.LiveTimeshiftLostReason
 import app.grainwave.livetv.zap.LiveKeyMap
 import app.grainwave.livetv.zap.ZapDirection
 import org.junit.Assert.assertEquals
@@ -76,5 +78,127 @@ class LivePlayerKeysTest {
     @Test
     fun unrelatedKeysAreLeftToThePlatform() {
         assertEquals(LivePlayerKeyOutcome.Unhandled, livePlayerKeyOutcome(LiveKeyMap.KEYCODE_DPAD_CENTER - 1, digitsPending = false))
+    }
+
+    @Test
+    fun okPausesPlaysOrGoesLiveByState() {
+        assertKey(LiveKeyMap.KEYCODE_DPAD_CENTER, LiveTimeshift.Unavailable, LivePlayerKeyOutcome.OpenMiniGuide)
+        assertKey(LiveKeyMap.KEYCODE_DPAD_CENTER, LiveTimeshift.Live, LivePlayerKeyOutcome.PauseLive)
+        assertKey(LiveKeyMap.KEYCODE_DPAD_CENTER, switching, LivePlayerKeyOutcome.ResumeLive)
+        assertKey(LiveKeyMap.KEYCODE_DPAD_CENTER, switchingToPlay, LivePlayerKeyOutcome.ResumeLive)
+        assertKey(LiveKeyMap.KEYCODE_ENTER, paused, LivePlayerKeyOutcome.ResumeLive)
+        assertKey(LiveKeyMap.KEYCODE_DPAD_CENTER, behindLive, LivePlayerKeyOutcome.PauseLive)
+        assertKey(LiveKeyMap.KEYCODE_DPAD_CENTER, lost, LivePlayerKeyOutcome.GoLive)
+    }
+
+    @Test
+    fun okCommitsAPendingNumberInEveryState() {
+        allStates.forEach { timeshift ->
+            assertEquals(
+                "$timeshift",
+                LivePlayerKeyOutcome.CommitNumber,
+                livePlayerKeyOutcome(
+                    LiveKeyMap.KEYCODE_DPAD_CENTER,
+                    digitsPending = true,
+                    timeshift = timeshift,
+                    pauseBarVisible = true,
+                    goLiveFocused = true,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun leftOpensTheMiniGuideOnlyAtLive() {
+        val back = LivePlayerKeyOutcome.SeekLive(-10_000L)
+        assertKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, LiveTimeshift.Unavailable, LivePlayerKeyOutcome.OpenMiniGuide)
+        assertKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, LiveTimeshift.Live, LivePlayerKeyOutcome.OpenMiniGuide)
+        assertKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, switching, LivePlayerKeyOutcome.Ignored)
+        assertKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, back)
+        assertKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, behindLive, back)
+        assertKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, lost, LivePlayerKeyOutcome.Ignored)
+        assertEquals(
+            LivePlayerKeyOutcome.Unhandled,
+            livePlayerKeyOutcome(LIVE_PLAYER_KEYCODE_DPAD_LEFT, digitsPending = true, timeshift = LiveTimeshift.Live),
+        )
+    }
+
+    @Test
+    fun rightSeeksForwardOnlyWhilePausedOrBehindLive() {
+        val forward = LivePlayerKeyOutcome.SeekLive(10_000L)
+        assertKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, LiveTimeshift.Live, LivePlayerKeyOutcome.Unhandled)
+        assertKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, switching, LivePlayerKeyOutcome.Ignored)
+        assertKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, forward)
+        assertKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, behindLive, forward)
+    }
+
+    @Test
+    fun mediaKeysToggleOnlyPlayOrOnlyPause() {
+        listOf(LiveTimeshift.Live, switching, paused, behindLive).forEach { timeshift ->
+            assertKey(LIVE_PLAYER_KEYCODE_MEDIA_PLAY_PAUSE, timeshift, LivePlayerKeyOutcome.ToggleLive)
+            assertKey(LIVE_PLAYER_KEYCODE_MEDIA_PLAY, timeshift, LivePlayerKeyOutcome.ResumeLive)
+            assertKey(LIVE_PLAYER_KEYCODE_MEDIA_PAUSE, timeshift, LivePlayerKeyOutcome.PauseLive)
+        }
+        assertKey(LIVE_PLAYER_KEYCODE_MEDIA_PLAY_PAUSE, lost, LivePlayerKeyOutcome.GoLive)
+        assertKey(LIVE_PLAYER_KEYCODE_MEDIA_PLAY, lost, LivePlayerKeyOutcome.GoLive)
+        assertKey(LIVE_PLAYER_KEYCODE_MEDIA_PAUSE, lost, LivePlayerKeyOutcome.Ignored)
+        assertKey(LIVE_PLAYER_KEYCODE_MEDIA_PLAY_PAUSE, LiveTimeshift.Unavailable, LivePlayerKeyOutcome.Unhandled)
+    }
+
+    @Test
+    fun downReachesGoToLiveOnlyFromTheVisiblePauseBar() {
+        assertKey(LiveKeyMap.KEYCODE_DPAD_DOWN, paused, LivePlayerKeyOutcome.FocusGoLive, barVisible = true)
+        assertKey(LiveKeyMap.KEYCODE_DPAD_DOWN, behindLive, LivePlayerKeyOutcome.Zap(ZapDirection.DOWN))
+        assertKey(LiveKeyMap.KEYCODE_CHANNEL_DOWN, paused, LivePlayerKeyOutcome.Zap(ZapDirection.DOWN), barVisible = true)
+        assertKey(LiveKeyMap.KEYCODE_DPAD_UP, paused, LivePlayerKeyOutcome.Zap(ZapDirection.UP), barVisible = true)
+    }
+
+    @Test
+    fun goToLiveTakesOkUpDownAndBackButNotLeftOrRight() {
+        fun focused(keyCode: Int): LivePlayerKeyOutcome =
+            livePlayerKeyOutcome(
+                keyCode,
+                digitsPending = false,
+                timeshift = paused,
+                pauseBarVisible = true,
+                goLiveFocused = true,
+            )
+        assertEquals(LivePlayerKeyOutcome.GoLive, focused(LiveKeyMap.KEYCODE_DPAD_CENTER))
+        assertEquals(LivePlayerKeyOutcome.LeaveGoLive, focused(LiveKeyMap.KEYCODE_DPAD_UP))
+        assertEquals(LivePlayerKeyOutcome.LeaveGoLive, focused(LIVE_PLAYER_KEYCODE_BACK))
+        assertEquals(LivePlayerKeyOutcome.Ignored, focused(LiveKeyMap.KEYCODE_DPAD_DOWN))
+        assertEquals(LivePlayerKeyOutcome.SeekLive(-10_000L), focused(LIVE_PLAYER_KEYCODE_DPAD_LEFT))
+        assertEquals(LivePlayerKeyOutcome.SeekLive(10_000L), focused(LIVE_PLAYER_KEYCODE_DPAD_RIGHT))
+    }
+
+    @Test
+    fun backHidesThePauseBarOnlyOverPlayingVideo() {
+        assertKey(LIVE_PLAYER_KEYCODE_BACK, behindLive, LivePlayerKeyOutcome.HidePauseBar, barVisible = true)
+        assertKey(LIVE_PLAYER_KEYCODE_BACK, behindLive, LivePlayerKeyOutcome.ReturnToGuide)
+        assertKey(LIVE_PLAYER_KEYCODE_BACK, paused, LivePlayerKeyOutcome.ReturnToGuide, barVisible = true)
+        assertKey(LIVE_PLAYER_KEYCODE_BACK, switching, LivePlayerKeyOutcome.ReturnToGuide, barVisible = true)
+    }
+
+    private fun assertKey(
+        keyCode: Int,
+        timeshift: LiveTimeshift,
+        expected: LivePlayerKeyOutcome,
+        barVisible: Boolean = false,
+    ) {
+        assertEquals(
+            "key $keyCode in $timeshift",
+            expected,
+            livePlayerKeyOutcome(keyCode, digitsPending = false, timeshift = timeshift, pauseBarVisible = barVisible),
+        )
+    }
+
+    private companion object {
+        val switching = LiveTimeshift.Switching(resumeRequested = false)
+        val switchingToPlay = LiveTimeshift.Switching(resumeRequested = true)
+        val paused = LiveTimeshift.Paused(behindMs = 60_000L, limitMs = 1_800_000L)
+        val behindLive = LiveTimeshift.BehindLive(behindMs = 60_000L, limitMs = 1_800_000L)
+        val lost = LiveTimeshift.Lost(LiveTimeshiftLostReason.EXPIRED)
+        val allStates: List<LiveTimeshift> =
+            listOf(LiveTimeshift.Unavailable, LiveTimeshift.Live, switching, switchingToPlay, paused, behindLive, lost)
     }
 }

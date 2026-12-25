@@ -198,14 +198,17 @@ class LiveTvApi(
      * A [variant] other than `source` asks for a transcoded version; a gateway that does
      * not know the name, or has none mapped, answers with the source and says so in
      * [StreamIssuanceDto.variant]. With [hls] the URL is an HLS playlist session that lasts
-     * hours, for a receiver that cannot play progressive MPEG-TS (a Google Cast device); a
-     * gateway without the `stream_hls` feature ignores the flag and answers with a `.ts` URL,
-     * which the caller can tell from the path.
+     * hours, for a receiver that cannot play progressive MPEG-TS (a Google Cast device) or
+     * for live pause; a gateway without the `stream_hls` feature ignores the flag and
+     * answers with a `.ts` URL, which the caller can tell from the path. Passing [replaces]
+     * with the signed token from an active `.ts` stream hands that stream's slot over to
+     * the new HLS session without counting as a second stream.
      */
     suspend fun stream(
         channelId: Int,
         variant: String? = null,
         hls: Boolean = false,
+        replaces: String? = null,
     ): GatewayResult<StreamIssuanceDto> =
         executeAuthenticated(
             buildRequest = { base, authorization ->
@@ -215,20 +218,44 @@ class LiveTvApi(
                         if (variant != null && variant != "source") parameters.append("variant", variant)
                         if (hls) parameters.append("format", "hls")
                     }
+                    if (!replaces.isNullOrBlank()) {
+                        contentType(ContentType.Application.Json)
+                        setBody(StreamHandoverRequest(replaces = replaces))
+                    }
                 }
             },
             parseSuccess = { it.body() },
         )
 
     /**
-     * Ends the HLS session behind [sessionUrl] (a URL from [stream] with `hls = true`) so its
-     * stream slot is free at once. The URL is its own credential. Failures are ignored: a gateway
-     * without the route, or a session that already expired, has nothing left to free.
+     * Tells the gateway the HLS session behind [sessionUrl] is paused (`POST /hls/{token}/pause`),
+     * so the gateway keeps the upstream playlist alive and suspends its idle timer. The signed
+     * token in the URL is the credential.
+     */
+    suspend fun pauseHlsSession(sessionUrl: String): GatewayResult<Unit> = executePublic {
+        val response = httpClient.post { url("${hlsSessionBaseUrl(sessionUrl)}/pause") }
+        handleResponse(response) { discardResponse(it) }
+    }
+
+    /**
+     * Tells the gateway the HLS session behind [sessionUrl] has resumed (`POST /hls/{token}/resume`),
+     * restarting the normal idle rule. The signed token in the URL is the credential.
+     */
+    suspend fun resumeHlsSession(sessionUrl: String): GatewayResult<Unit> = executePublic {
+        val response = httpClient.post { url("${hlsSessionBaseUrl(sessionUrl)}/resume") }
+        handleResponse(response) { discardResponse(it) }
+    }
+
+    /**
+     * Ends the HLS session behind [sessionUrl] (a URL from [stream] with `hls = true`) so its stream slot is free
+     * at once. The URL is its own credential. Failures are ignored: a gateway without the route,
+     * or a session that already expired, has nothing left to free.
      */
     suspend fun endHlsSession(sessionUrl: String) {
         try {
-            httpClient.delete { url(sessionUrl) }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            val response = httpClient.delete { url(sessionUrl) }
+            discardResponse(response)
+        } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
         }
@@ -736,6 +763,38 @@ class LiveTvApi(
     companion object {
         const val DEFAULT_HEALTH_TIMEOUT_MS: Long = 1_500L
         const val PROBLEM_NO_GATEWAY: String = "no_gateway"
+
+        /**
+         * Strips the playlist filename (e.g. `/index.m3u8`), query, and fragment from an HLS
+         * session URL so control routes target `<base>/hls/{token}` as required by the gateway.
+         */
+        internal fun hlsSessionBaseUrl(sessionUrl: String): String {
+            val cut = sessionUrl.indexOfFirst { it == '?' || it == '#' }.takeIf { it >= 0 } ?: sessionUrl.length
+            val withoutQuery = sessionUrl.substring(0, cut).trimEnd('/')
+            val lastSlash = withoutQuery.lastIndexOf('/')
+            if (lastSlash > 0) {
+                val lastSegment = withoutQuery.substring(lastSlash + 1)
+                if (lastSegment.endsWith(".m3u8", ignoreCase = true)) {
+                    return withoutQuery.substring(0, lastSlash)
+                }
+            }
+            return withoutQuery
+        }
+
+        /**
+         * Extracts the signed stream token from a gateway `.ts` URL (`.../stream/{token}.ts`),
+         * or null when [url] does not follow that path shape.
+         */
+        internal fun extractTsStreamToken(url: String): String? {
+            val cut = url.indexOfFirst { it == '?' || it == '#' }.takeIf { it >= 0 } ?: url.length
+            val path = url.substring(0, cut)
+            val marker = "/stream/"
+            val start = path.lastIndexOf(marker)
+            if (start < 0) return null
+            val filename = path.substring(start + marker.length)
+            if (!filename.endsWith(".ts", ignoreCase = true) || filename.contains('/')) return null
+            return filename.dropLast(3).takeIf { it.isNotEmpty() }
+        }
 
         private fun normalizeEtag(raw: String): String? {
             var tag = raw.trim()

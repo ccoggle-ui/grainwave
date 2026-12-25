@@ -36,8 +36,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
@@ -50,6 +52,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -96,13 +100,23 @@ import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.LiveState
 import app.grainwave.livetv.player.LiveTextTrack
+import app.grainwave.livetv.player.LiveTimeshift
+import app.grainwave.livetv.player.LiveTimeshiftEvent
+import app.grainwave.livetv.player.formatPlaybackTime
 import app.grainwave.livetv.zap.ZapDirection
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emptyFlow
 
 private const val CONTROLS_AUTO_HIDE_MS: Long = 4_000L
 private const val EMPTY_IDLE_GRACE_MS: Long = 500L
 private val SWIPE_ZAP_THRESHOLD_DP = 48.dp
+
+/** Height of the top bar without its insets; messages appear below it so the channel title stays readable. */
+private val TOP_BAR_HEIGHT = 72.dp
 
 /**
  * Fullscreen landscape phone live player UI styled with the host `PlayerChrome` smoked discs
@@ -119,6 +133,8 @@ internal fun PhoneLivePlayerScreen(
     nowUtcMs: Long,
     inPipMode: Boolean,
     pipSupported: Boolean,
+    pauseMode: LivePauseMode,
+    timeshift: StateFlow<LiveTimeshift>,
     onZap: (ZapDirection) -> Unit,
     onSelectChannel: (LiveChannelEntity) -> Unit,
     onRetry: () -> Unit,
@@ -135,6 +151,10 @@ internal fun PhoneLivePlayerScreen(
     onSubtitlesOff: () -> Unit = {},
     aspectMode: LiveAspectMode = LiveAspectMode.DEFAULT,
     onSelectAspectMode: (LiveAspectMode) -> Unit = {},
+    timeshiftEvents: Flow<LiveTimeshiftEvent> = emptyFlow(),
+    onToggleLive: () -> Unit = {},
+    onSeekLive: (Long) -> Unit = {},
+    onGoLive: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
@@ -176,11 +196,23 @@ internal fun PhoneLivePlayerScreen(
     val channelEntity = activeChannel?.let { ch ->
         allChannels.firstOrNull { it.channelId == ch.id.toString() }
     }
-    val programmes = activeChannel?.let { programmesByChannel[it.id].orEmpty() }.orEmpty()
-    val nowNext = remember(programmes, nowUtcMs) { nowNextFor(programmes, nowUtcMs) }
+    // While a swipe previews the next channel, the pause still belongs to the one being left.
+    val previewsOther = previewChannel != null && previewChannel.id != state.activeChannel()?.id
+    val shownMode = if (previewsOther) LivePauseMode.UNAVAILABLE else pauseMode
+    val playingUtcMs = rememberWatchedUtcMs(timeshift, nowUtcMs)
+    val watchedUtcMs = if (previewsOther) nowUtcMs else playingUtcMs
+    val programmes = rememberProgrammesWithHistory(
+        channelId = activeChannel?.id,
+        programmes = activeChannel?.let { programmesByChannel[it.id] }.orEmpty(),
+    )
+    val nowNext = remember(programmes, watchedUtcMs) { nowNextFor(programmes, watchedUtcMs) }
+    val holdControls = shownMode.holdsControls
+    val pauseLost = shownMode.isLost
+    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(inPipMode) {
         if (inPipMode) {
+            snackbarHostState.currentSnackbarData?.dismiss()
             controlsVisible = false
             miniSheetVisible = false
             audioSheetVisible = false
@@ -213,15 +245,36 @@ internal fun PhoneLivePlayerScreen(
         }
     }
 
-    LaunchedEffect(controlsVisible, interactionTick, miniSheetVisible, audioSheetVisible, subtitlesSheetVisible, pictureSheetVisible, castPickerVisible, inPipMode) {
-        if (controlsVisible && !miniSheetVisible && !audioSheetVisible && !subtitlesSheetVisible && !pictureSheetVisible && !castPickerVisible && !inPipMode) {
+    // Unplugged headphones can pause too, so a frozen or ended picture always brings up the way to resume.
+    LaunchedEffect(holdControls, pauseLost, inPipMode) {
+        if (holdControls && !inPipMode) {
+            controlsVisible = true
+        }
+    }
+
+    LaunchedEffect(controlsVisible, interactionTick, miniSheetVisible, audioSheetVisible, subtitlesSheetVisible, pictureSheetVisible, castPickerVisible, inPipMode, holdControls) {
+        if (controlsVisible && !holdControls && !miniSheetVisible && !audioSheetVisible && !subtitlesSheetVisible && !pictureSheetVisible && !castPickerVisible && !inPipMode) {
             delay(CONTROLS_AUTO_HIDE_MS)
             controlsVisible = false
         }
     }
 
     val currentInPip by rememberUpdatedState(inPipMode)
+    val currentPauseLost by rememberUpdatedState(pauseLost)
     val currentOnZap by rememberUpdatedState(onZap)
+    val pauseFailedMessage = stringResource(R.string.livetv_phone_player_pause_failed)
+    val skippedMessage = stringResource(R.string.livetv_phone_player_skipped_ahead)
+    LaunchedEffect(timeshiftEvents, pauseFailedMessage, skippedMessage) {
+        timeshiftEvents.collectLatest { event ->
+            if (currentInPip) return@collectLatest
+            val message = when (event) {
+                LiveTimeshiftEvent.PauseFailed -> pauseFailedMessage
+                is LiveTimeshiftEvent.SkippedForward -> skippedMessage.format(formatPlaybackTime(event.skippedMs))
+            }
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
     val swipeThresholdPx = with(LocalDensity.current) { SWIPE_ZAP_THRESHOLD_DP.toPx() }
 
     Box(
@@ -231,7 +284,8 @@ internal fun PhoneLivePlayerScreen(
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = {
-                        if (!currentInPip) {
+                        // The end-of-pause card is part of the controls, so it cannot be tapped away.
+                        if (!currentInPip && !currentPauseLost) {
                             controlsVisible = !controlsVisible
                             interactionTick++
                         }
@@ -315,7 +369,21 @@ internal fun PhoneLivePlayerScreen(
                 channel = activeChannel,
                 channelEntity = channelEntity,
                 nowNext = nowNext,
-                nowUtcMs = nowUtcMs,
+                watchedUtcMs = watchedUtcMs,
+                pauseMode = shownMode,
+                timeshift = timeshift,
+                onToggleLive = {
+                    onToggleLive()
+                    interactionTick++
+                },
+                onSeekLive = { deltaMs ->
+                    onSeekLive(deltaMs)
+                    interactionTick++
+                },
+                onGoLive = {
+                    onGoLive()
+                    interactionTick++
+                },
                 canCast = canCastChannel,
                 pipSupported = pipSupported,
                 showAudioAction = showAudioAction,
@@ -350,6 +418,18 @@ internal fun PhoneLivePlayerScreen(
                 },
                 onEnterPip = onEnterPip,
                 onClose = onClose,
+            )
+        }
+
+        if (!inPipMode) {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                    )
+                    .padding(top = TOP_BAR_HEIGHT),
             )
         }
 
@@ -471,7 +551,12 @@ private fun PlayerControlsOverlay(
     channel: LiveChannel?,
     channelEntity: LiveChannelEntity?,
     nowNext: NowNext,
-    nowUtcMs: Long,
+    watchedUtcMs: Long,
+    pauseMode: LivePauseMode,
+    timeshift: StateFlow<LiveTimeshift>,
+    onToggleLive: () -> Unit,
+    onSeekLive: (Long) -> Unit,
+    onGoLive: () -> Unit,
     canCast: Boolean,
     pipSupported: Boolean,
     showAudioAction: Boolean,
@@ -495,165 +580,186 @@ private fun PlayerControlsOverlay(
         append(channelEntity?.name ?: channel?.name?.ifBlank { channel.id.toString() }.orEmpty())
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent),
-                    ),
-                )
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                )
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            LiveTvPlayerDisc(
-                contentDescription = stringResource(R.string.livetv_phone_player_back),
-                onClick = onClose,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = null,
-                    tint = LiveTvPhoneColors.Paper,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            channelEntity?.logoUrl?.let { logo ->
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(LiveTvPhoneColors.PlayerDisc)
-                        .padding(3.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AsyncImage(
-                        model = logo,
-                        contentDescription = null,
-                        modifier = Modifier.size(28.dp),
-                    )
-                }
-            }
-            Text(
-                text = channelTitle,
-                color = LiveTvPhoneColors.Paper,
-                style = LiveTvPhoneText.Headline.copy(fontFeatureSettings = "tnum"),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (canCast) {
-                LiveTvPlayerDisc(
-                    contentDescription = stringResource(R.string.livetv_phone_player_cast),
-                    onClick = onOpenCast,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Cast,
-                        contentDescription = null,
-                        tint = LiveTvPhoneColors.Paper,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-            if (pipSupported) {
-                LiveTvPlayerDisc(
-                    contentDescription = stringResource(R.string.livetv_phone_player_pip),
-                    onClick = onEnterPip,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.PictureInPictureAlt,
-                        contentDescription = null,
-                        tint = LiveTvPhoneColors.Paper,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
+    val bottomScroll = rememberScrollState()
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f)),
-                    ),
-                )
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
-                )
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val nowProgramme = nowNext.now
-            if (nowProgramme != null) {
+    LiveControlsLayout(
+        modifier = Modifier.fillMaxSize(),
+        statusVisible = pauseMode.isSeekable,
+        topBar = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent),
+                        ),
+                    )
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                    )
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                LiveTvPlayerDisc(
+                    contentDescription = stringResource(R.string.livetv_phone_player_back),
+                    onClick = onClose,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = null,
+                        tint = LiveTvPhoneColors.Paper,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                channelEntity?.logoUrl?.let { logo ->
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(LiveTvPhoneColors.PlayerDisc)
+                            .padding(3.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AsyncImage(
+                            model = logo,
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                }
                 Text(
-                    text = stringResource(R.string.livetv_phone_now, nowProgramme.title),
+                    text = channelTitle,
                     color = LiveTvPhoneColors.Paper,
-                    style = LiveTvPhoneText.Body.copy(fontWeight = FontWeight.Medium),
+                    style = LiveTvPhoneText.Headline.copy(fontFeatureSettings = "tnum"),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
-                PlayerProgressBar(
-                    fraction = progressOf(nowProgramme, nowUtcMs),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (canCast) {
+                    LiveTvPlayerDisc(
+                        contentDescription = stringResource(R.string.livetv_phone_player_cast),
+                        onClick = onOpenCast,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Cast,
+                            contentDescription = null,
+                            tint = LiveTvPhoneColors.Paper,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                if (pipSupported) {
+                    LiveTvPlayerDisc(
+                        contentDescription = stringResource(R.string.livetv_phone_player_pip),
+                        onClick = onEnterPip,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PictureInPictureAlt,
+                            contentDescription = null,
+                            tint = LiveTvPhoneColors.Paper,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
             }
-            val nextProgramme = nowNext.next
-            if (nextProgramme != null) {
-                Text(
-                    text = stringResource(R.string.livetv_phone_next, nextProgramme.title),
-                    color = LiveTvPhoneColors.PlayerGraphite,
-                    style = LiveTvPhoneText.Caption,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        },
+        transport = {
+            LivePauseTransport(
+                mode = pauseMode,
+                timeshift = timeshift,
+                onToggle = onToggleLive,
+                onSeek = onSeekLive,
+                onGoLive = onGoLive,
+            )
+        },
+        status = {
+            if (pauseMode != LivePauseMode.UNAVAILABLE && !pauseMode.isLost) {
+                LivePauseStatus(timeshift = timeshift, onGoLive = onGoLive)
             }
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+        },
+        bottomBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f)),
+                        ),
+                    )
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+                    )
+                    // Only when the text is too large to fit; otherwise vertical swipes must keep changing channel.
+                    .verticalScroll(bottomScroll, enabled = bottomScroll.maxValue > 0)
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (showAudioAction) {
-                    PlayerDiscPill(
-                        label = stringResource(R.string.livetv_phone_player_audio),
-                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                        onClick = onOpenAudio,
+                val nowProgramme = nowNext.now
+                if (nowProgramme != null) {
+                    Text(
+                        text = stringResource(R.string.livetv_phone_now, nowProgramme.title),
+                        color = LiveTvPhoneColors.Paper,
+                        style = LiveTvPhoneText.Body.copy(fontWeight = FontWeight.Medium),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    PlayerProgressBar(
+                        fraction = progressOf(nowProgramme, watchedUtcMs),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                if (showSubtitlesAction) {
-                    PlayerDiscPill(
-                        label = stringResource(R.string.livetv_phone_player_subtitles),
-                        icon = Icons.Rounded.Subtitles,
-                        onClick = onOpenSubtitles,
+                val nextProgramme = nowNext.next
+                if (nextProgramme != null) {
+                    Text(
+                        text = stringResource(R.string.livetv_phone_next, nextProgramme.title),
+                        color = LiveTvPhoneColors.PlayerGraphite,
+                        style = LiveTvPhoneText.Caption,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                PlayerDiscPill(
-                    label = stringResource(R.string.livetv_phone_player_picture),
-                    icon = Icons.Rounded.AspectRatio,
-                    onClick = onOpenPicture,
-                )
-                PlayerDiscPill(
-                    label = stringResource(R.string.livetv_phone_player_ch_up),
-                    onClick = onZapUp,
-                )
-                PlayerDiscPill(
-                    label = stringResource(R.string.livetv_phone_player_ch_down),
-                    onClick = onZapDown,
-                )
-                PlayerDiscPill(
-                    label = stringResource(R.string.livetv_phone_player_channels),
-                    icon = Icons.AutoMirrored.Filled.FormatListBulleted,
-                    onClick = onOpenChannels,
-                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (showAudioAction) {
+                        PlayerDiscPill(
+                            label = stringResource(R.string.livetv_phone_player_audio),
+                            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                            onClick = onOpenAudio,
+                        )
+                    }
+                    if (showSubtitlesAction) {
+                        PlayerDiscPill(
+                            label = stringResource(R.string.livetv_phone_player_subtitles),
+                            icon = Icons.Rounded.Subtitles,
+                            onClick = onOpenSubtitles,
+                        )
+                    }
+                    PlayerDiscPill(
+                        label = stringResource(R.string.livetv_phone_player_picture),
+                        icon = Icons.Rounded.AspectRatio,
+                        onClick = onOpenPicture,
+                    )
+                    PlayerDiscPill(
+                        label = stringResource(R.string.livetv_phone_player_ch_up),
+                        onClick = onZapUp,
+                    )
+                    PlayerDiscPill(
+                        label = stringResource(R.string.livetv_phone_player_ch_down),
+                        onClick = onZapDown,
+                    )
+                    PlayerDiscPill(
+                        label = stringResource(R.string.livetv_phone_player_channels),
+                        icon = Icons.AutoMirrored.Filled.FormatListBulleted,
+                        onClick = onOpenChannels,
+                    )
+                }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -682,17 +788,18 @@ private fun PlayerProgressBar(
 }
 
 @Composable
-private fun PlayerDiscPill(
+internal fun PlayerDiscPill(
     label: String,
     onClick: () -> Unit,
     icon: ImageVector? = null,
+    fill: Color = LiveTvPhoneColors.PlayerDisc,
 ) {
     Row(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .height(38.dp)
             .clip(CircleShape)
-            .background(LiveTvPhoneColors.PlayerDisc)
+            .background(fill)
             .border(1.dp, LiveTvPhoneColors.PlayerDiscStroke, CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),

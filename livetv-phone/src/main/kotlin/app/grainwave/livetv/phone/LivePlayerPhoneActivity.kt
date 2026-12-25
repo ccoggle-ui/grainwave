@@ -4,13 +4,18 @@
 package app.grainwave.livetv.phone
 
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.ServiceConnection
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.IBinder
+import android.util.Log
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
@@ -26,6 +31,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.withStarted
 import androidx.media3.common.Player
+import androidx.media3.ui.PlayerView
 import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.access.allows
 import app.grainwave.livetv.access.isAllowedNow
@@ -39,6 +45,7 @@ import app.grainwave.livetv.phone.ui.LiveTvPhoneTheme
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.player.LiveTimeshift
 import app.grainwave.livetv.recordings.RecordingsSource
 import app.grainwave.livetv.recordings.toPlayTarget
 import app.grainwave.livetv.repository.ChannelGroupIds
@@ -55,9 +62,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -110,14 +121,35 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private var focusChannelId: String? = null
     private var focusChannelName: String = ""
     private var stoppedLiveChannel: LiveChannel? = null
+    private var keptPauseAcrossStop: Boolean = false
+
     private var isActivityStarted: Boolean = false
     private var isActivityResumed: Boolean = false
     private var released: Boolean = false
+
+    private var rootComposeView: ComposeView? = null
+    private val mediaMetadata = MutableStateFlow(LivePauseMetadata(channelName = ""))
+    private var mediaBridgeToken: Long? = null
+    private var mediaServiceStarted: Boolean = false
+    private var mediaServiceBound: Boolean = false
+    private var mediaHistory = ProgrammeHistory()
+    private var mediaHistoryChannelId: Int? = null
+
+    /** Carries no calls: being bound is what keeps the media service once Android stops it (see its docs). */
+    private val mediaServiceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) = Unit
+
+        override fun onServiceDisconnected(name: ComponentName?) = Unit
+    }
 
     // False until the profile gate allows playback; until then the player is not even created.
     private var begun: Boolean = false
     private var restoredState: Bundle? = null
 
+    private var pauseMode by mutableStateOf(LivePauseMode.UNAVAILABLE)
+
+    /** False while a kept pause sits behind a stopped activity, whose surface is gone. */
+    private var videoAttached by mutableStateOf(true)
     private var inPipMode by mutableStateOf(false)
     private var pipAllowed by mutableStateOf(false)
     private var previewChannel by mutableStateOf<LiveChannel?>(null)
@@ -154,6 +186,20 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private val pipReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val action = intent?.action
+            when (action) {
+                ACTION_PIP_PLAY_PAUSE -> {
+                    if (!released && !isRecordingMode()) {
+                        controller.toggleLive()
+                    }
+                    return
+                }
+                ACTION_PIP_GO_LIVE -> {
+                    if (!released && !isRecordingMode()) {
+                        controller.goLive()
+                    }
+                    return
+                }
+            }
             if (isRecordingMode() &&
                 (action == PipActionMapper.ACTION_CHANNEL_UP || action == PipActionMapper.ACTION_CHANNEL_DOWN)
             ) {
@@ -206,6 +252,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                 val recordingPlayback by controller.recording.collectAsState()
                 val audioTracks by controller.audioTracks.collectAsState()
                 val isAutoAudio by controller.isAutoAudio.collectAsState()
+
                 val textTracks by controller.textTracks.collectAsState()
                 val aspectMode by preferences.liveAspectMode.collectAsState(
                     initial = preferences.current.liveAspectMode,
@@ -223,7 +270,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                         )
                     } else {
                     PhoneLivePlayerScreen(
-                        player = controller.player,
+                        player = if (videoAttached) controller.player else null,
                         state = playerState,
                         previewChannel = previewChannel,
                         channels = channels,
@@ -232,6 +279,8 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                         nowUtcMs = nowUtcMs,
                         inPipMode = inPipMode,
                         pipSupported = pipAllowed,
+                        pauseMode = pauseMode,
+                        timeshift = controller.timeshift,
                         onZap = ::zap,
                         onSelectChannel = { entity ->
                             entity.toLiveChannel()?.let { channel ->
@@ -246,7 +295,11 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                             }
                         },
                         onEnterPip = {
-                            enterLivePipMode(this@LivePlayerPhoneActivity, isRecording = isRecordingMode())
+                            enterLivePipMode(
+                                activity = this@LivePlayerPhoneActivity,
+                                isRecording = isRecordingMode(),
+                                timeshift = controller.timeshift.value,
+                            )
                         },
                         onClose = ::releaseAndFinish,
                         audioTracks = audioTracks,
@@ -260,6 +313,10 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                         onSelectAspectMode = { mode ->
                             activityScope.launch { preferences.setLiveAspectMode(mode) }
                         },
+                        timeshiftEvents = controller.timeshiftEvents,
+                        onToggleLive = controller::toggleLive,
+                        onSeekLive = controller::seekLive,
+                        onGoLive = controller::goLive,
                         liveCastUi = liveCastUi,
                         castHandoff = castHandoff,
                     )
@@ -267,6 +324,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                 }
             }
         }
+        rootComposeView = composeView
         setContentView(composeView)
         applyImmersiveFullscreen()
 
@@ -279,10 +337,34 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     override fun onStart() {
         super.onStart()
         isActivityStarted = true
-        val channelToResume = stoppedLiveChannel
-        if (channelToResume != null && !released && !inPipMode && !isInPictureInPictureMode && !isRecordingMode()) {
+        if (begun && !released) attachVideo(true)
+        if (begun && !released && !inPipMode && !isInPictureInPictureMode && !isRecordingMode()) {
+            val decision = decideLiveOnStart(
+                timeshift = controller.timeshift.value,
+                stoppedLiveChannel = stoppedLiveChannel,
+                keptPauseAcrossStop = keptPauseAcrossStop,
+            )
+            keptPauseAcrossStop = false
             stoppedLiveChannel = null
-            tuneChannel(channelToResume)
+            when (decision) {
+                LiveStartAction.None -> Unit
+                is LiveStartAction.Retune -> tuneChannel(decision.channel)
+                LiveStartAction.ReattachTimeshift -> {
+                    rootComposeView?.post {
+                        if (!released && isActivityStarted) {
+                            val currentTimeshift = controller.timeshift.value
+                            if (currentTimeshift is LiveTimeshift.Paused &&
+                                currentTimeshift.behindMs < currentTimeshift.limitMs
+                            ) {
+                                controller.seekLive(0L)
+                            }
+                        }
+                    }
+                }
+            }
+            // Brings back a media service the system stopped, or took out of the foreground, meanwhile.
+            mediaServiceStarted = false
+            syncLivePauseMediaSession()
         }
         updateKeepScreenOn()
     }
@@ -321,6 +403,9 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_RETURN_TO_EXISTING, false) && begun && !released) {
+            return
+        }
         setIntent(intent)
         if (!begun) {
             // begin() reads the newest Intent; the saved channel belonged to the one it replaces.
@@ -333,7 +418,11 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (begun && !released && !inPipMode && !isInPictureInPictureMode && canAutoEnterPip()) {
-            enterLivePipMode(this, isRecording = isRecordingMode())
+            enterLivePipMode(
+                activity = this,
+                isRecording = isRecordingMode(),
+                timeshift = controller.timeshift.value,
+            )
         }
     }
 
@@ -378,9 +467,25 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             } else {
                 previewChannel ?: liveState.liveChannel()
             }
-            stoppedLiveChannel = activeChannel
             previewChannel = null
-            controller.stop()
+            when (decideLiveOnStop(controller.timeshift.value)) {
+                LiveStopAction.STOP_AND_REMEMBER -> {
+                    keptPauseAcrossStop = false
+                    stoppedLiveChannel = activeChannel
+                    controller.stop()
+                }
+                LiveStopAction.KEEP_PAUSE -> {
+                    keptPauseAcrossStop = true
+                    stoppedLiveChannel = activeChannel
+                    attachVideo(false)
+                }
+                LiveStopAction.HOLD_PAUSE -> {
+                    keptPauseAcrossStop = true
+                    stoppedLiveChannel = activeChannel
+                    controller.holdPause()
+                    attachVideo(false)
+                }
+            }
         }
     }
 
@@ -398,6 +503,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         savedInstanceState: Bundle? = null,
     ) {
         stoppedLiveChannel = null
+        keptPauseAcrossStop = false
         val recordingUrl = launchIntent?.getStringExtra(EXTRA_RECORDING_URL)?.takeIf { it.isNotBlank() }
         if (recordingUrl != null) {
             focusChannelId = null
@@ -469,6 +575,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                 channels = channelSource.channelsForGroup(currentGroupId).ifEmpty { snapshot.guideChannels }
                 allChannels = snapshot.channels
                 refreshNowNextProgrammes()
+                refreshMediaMetadata()
             }
         }
     }
@@ -480,14 +587,59 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                 if (channel != null && state !is LiveState.Error) {
                     lastChannels.record(channel.id.toString())
                 }
+                refreshMediaMetadata()
                 updateKeepScreenOn()
             }
         }
         activityScope.launch {
             controller.recording.collect { recording ->
-                updateLivePipParams(this@LivePlayerPhoneActivity, isRecording = recording != null)
+                if (recording != null) {
+                    detachLivePauseMediaSession()
+                }
+                updateLivePipParams(
+                    activity = this@LivePlayerPhoneActivity,
+                    isRecording = recording != null,
+                    timeshift = controller.timeshift.value,
+                )
                 updateKeepScreenOn()
             }
+        }
+        activityScope.launch {
+            controller.timeshift
+                .map { it.toPauseMode() }
+                .distinctUntilChanged()
+                .collect { mode ->
+                    pauseMode = mode
+                    updateLivePipParams(
+                        activity = this@LivePlayerPhoneActivity,
+                        isRecording = isRecordingMode(),
+                        timeshift = controller.timeshift.value,
+                    )
+                    syncLivePauseMediaSession()
+                    updateKeepScreenOn()
+                    stopLiveBehindStoppedActivity()
+                }
+        }
+        activityScope.launch {
+            // The notification names the programme being watched, which a seek can change too.
+            controller.timeshift.watchedUtcMs().collect { refreshMediaMetadata() }
+        }
+    }
+
+    /** A pause kept across [onStop] must not turn back into live TV nobody can see or stop. */
+    private fun stopLiveBehindStoppedActivity() {
+        if (!keptPauseAcrossStop || !mustStopWhileActivityStopped(controller.timeshift.value)) return
+        activityScope.launch {
+            // The controller may be in the middle of the change that was just reported.
+            yield()
+            if (released || !keptPauseAcrossStop || !mustStopWhileActivityStopped(controller.timeshift.value)) {
+                return@launch
+            }
+            val state = controller.state.value
+            if (state is LiveState.Idle || state is LiveState.Error) return@launch
+            keptPauseAcrossStop = false
+            stoppedLiveChannel = stoppedLiveChannel ?: state.liveChannel()
+            controller.stop()
         }
     }
 
@@ -496,6 +648,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             while (isActive) {
                 nowUtcMs = System.currentTimeMillis()
                 refreshNowNextProgrammes()
+                refreshMediaMetadata()
                 delay(PLAYER_NOW_TICK_MS)
             }
         }
@@ -527,6 +680,8 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             addAction(PipActionMapper.ACTION_CHANNEL_UP)
             addAction(PipActionMapper.ACTION_CHANNEL_DOWN)
             addAction(PipActionMapper.ACTION_CLOSE)
+            addAction(ACTION_PIP_PLAY_PAUSE)
+            addAction(ACTION_PIP_GO_LIVE)
         }
         ContextCompat.registerReceiver(
             this,
@@ -564,13 +719,20 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             // Keeps the picker's channel while the player is idle, or the picker would close and cancel the cast.
             previewChannel = handoffChannel
             navigator.cancel()
+            detachLivePauseMediaSession()
             controller.stop()
+            // The paused stream's slot is only free once the gateway has closed its session.
+            controller.awaitTimeshiftEnd()
             delay(CAST_HANDOFF_SETTLE_MS)
         },
         onStarted = { releaseAndFinish() },
         onFailed = {
             previewChannel = null
-            handoffChannel?.let { tuneChannel(it) }
+            if (isActivityStarted) {
+                handoffChannel?.let { tuneChannel(it) }
+            } else {
+                stoppedLiveChannel = handoffChannel
+            }
         },
     )
     private var handoffChannel: LiveChannel? = null
@@ -584,6 +746,13 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             val player = controller.player ?: return false
             return player.isPlaying ||
                 (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
+        }
+        val timeshift = controller.timeshift.value
+        if (timeshift is LiveTimeshift.Switching ||
+            timeshift is LiveTimeshift.Paused ||
+            timeshift is LiveTimeshift.Lost
+        ) {
+            return false
         }
         val state = controller.state.value
         return state !is LiveState.Idle && state !is LiveState.Error
@@ -617,6 +786,104 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
 
     private fun activeChannelId(): String? = controller.state.value.liveChannel()?.id?.toString()
 
+    /** Publishes the pause to the notification and lock screen, or withdraws it when there is none. */
+    private fun syncLivePauseMediaSession() {
+        if (released || !begun || isRecordingMode() || !controller.timeshift.value.shouldPublishMediaSession()) {
+            detachLivePauseMediaSession()
+            return
+        }
+        refreshMediaMetadata()
+        if (mediaBridgeToken == null) {
+            mediaBridgeToken = LivePauseMediaBridge.attach(
+                controller = controller,
+                metadata = mediaMetadata,
+                // The next onStart starts it again.
+                onServiceDestroyed = { mediaServiceStarted = false },
+            )
+        }
+        if (isActivityStarted && !mediaServiceStarted) {
+            val service = Intent(this, LivePauseMediaSessionService::class.java)
+            mediaServiceStarted = true
+            runCatching {
+                startService(Intent(service).setAction(LivePauseMediaSessionService.ACTION_SHOW))
+                if (!mediaServiceBound) {
+                    // Set first: a refused or failed bind has to be unbound as well.
+                    mediaServiceBound = true
+                    bindService(service, mediaServiceConnection, Context.BIND_AUTO_CREATE)
+                }
+            }.onFailure { error ->
+                mediaServiceStarted = false
+                Log.w(LIVE_PAUSE_MEDIA_TAG, "Could not start live-pause media service", error)
+            }
+        }
+    }
+
+    /** Releases the media session before returning, so the player may be stopped or released next. */
+    private fun detachLivePauseMediaSession() {
+        val token = mediaBridgeToken
+        mediaBridgeToken = null
+        if (token != null) {
+            LivePauseMediaBridge.detach(token)
+        }
+        if (mediaServiceBound) {
+            mediaServiceBound = false
+            runCatching { unbindService(mediaServiceConnection) }
+        }
+        if (mediaServiceStarted) {
+            mediaServiceStarted = false
+            runCatching {
+                stopService(Intent(this, LivePauseMediaSessionService::class.java))
+            }
+        }
+    }
+
+    private fun refreshMediaMetadata() {
+        if (!begun || released || isRecordingMode()) return
+        val channel = previewChannel ?: controller.state.value.liveChannel() ?: return
+        val entity = allChannels.firstOrNull { it.channelId == channel.id.toString() }
+        val channelName = entity?.name?.takeIf { it.isNotBlank() }
+            ?: channel.name.takeIf { it.isNotBlank() }
+            ?: ""
+        val behindMs = controller.timeshift.value.behindMsOrNull() ?: 0L
+        if (mediaHistoryChannelId != channel.id) {
+            mediaHistoryChannelId = channel.id
+            mediaHistory = ProgrammeHistory()
+        }
+        val programmes = mediaHistory.including(programmesByChannel[channel.id].orEmpty())
+        val programmeTitle = if (programmes.isNotEmpty()) {
+            nowNextFor(programmes, (System.currentTimeMillis() - behindMs).coerceAtLeast(0L))
+                .now
+                ?.title
+                ?.takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+        mediaMetadata.value = LivePauseMetadata(
+            channelName = channelName,
+            programmeTitle = programmeTitle,
+        )
+    }
+
+    /**
+     * Shows the player's picture or lets go of its surface. The state keeps a recomposition from undoing
+     * it; the view is also set at once, as a stopped activity may draw no further frame.
+     */
+    private fun attachVideo(attached: Boolean) {
+        if (videoAttached == attached) return
+        videoAttached = attached
+        findPlayerView(rootComposeView)?.player = if (attached) controller.player else null
+    }
+
+    private fun findPlayerView(view: View?): PlayerView? {
+        if (view is PlayerView) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                findPlayerView(view.getChildAt(i))?.let { return it }
+            }
+        }
+        return null
+    }
+
     private fun releaseAndFinish() {
         releasePlayerOnce()
         finish()
@@ -626,8 +893,10 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         if (released) return
         released = true
         stoppedLiveChannel = null
+        keptPauseAcrossStop = false
         if (!begun) return
         navigator.cancel()
+        detachLivePauseMediaSession()
         controller.player?.removeListener(screenOnPlayerListener)
         controller.release()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -637,6 +906,8 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         const val EXTRA_CHANNEL_ID: String = "app.grainwave.livetv.phone.EXTRA_CHANNEL_ID"
         const val EXTRA_CHANNEL_NAME: String = "app.grainwave.livetv.phone.EXTRA_CHANNEL_NAME"
         const val EXTRA_GROUP_ID: String = "app.grainwave.livetv.phone.EXTRA_GROUP_ID"
+        internal const val EXTRA_RETURN_TO_EXISTING: String = "app.grainwave.livetv.phone.EXTRA_RETURN_TO_EXISTING"
+        private const val LIVE_PAUSE_MEDIA_TAG: String = "LivePlayerPhoneMedia"
         private const val STATE_FOCUS_CHANNEL_ID: String = "app.grainwave.livetv.phone.STATE_FOCUS_CHANNEL_ID"
         private const val STATE_CHANNEL_NAME: String = "app.grainwave.livetv.phone.STATE_CHANNEL_NAME"
         private const val STATE_GROUP_ID: String = "app.grainwave.livetv.phone.STATE_GROUP_ID"

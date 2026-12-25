@@ -41,6 +41,8 @@ object GatewayFeatureNames {
     const val SPORTS_TEAM_CHANNELS: String = "sports.teamChannels"
     const val SPORTS_TEAMS: String = "sports.teams"
     const val CHANNELS_GROUP_LAYOUT: String = "channels.groupLayout"
+    const val LIVE_PAUSE: String = "live.pause"
+    const val STREAM_HLS: String = "stream_hls"
 }
 
 /** Rejection body returned by the stream relay on 429 or 503. */
@@ -64,6 +66,7 @@ data class GatewayInfoDto(
     val sourceUrl: String = "",
     val lanBaseUrl: String? = null,
     val streamBaseUrl: String = "",
+    val livePauseSeconds: Int? = null,
 )
 
 /** Caller capability summary from `GET /livetv/api/v1/me`. */
@@ -73,6 +76,7 @@ data class MeDto(
     val backendId: String,
     val streamLimit: Int,
     val features: List<String> = emptyList(),
+    val livePauseSeconds: Int? = null,
 )
 
 /** Channel group entry inside [ChannelsResponse]. */
@@ -167,6 +171,14 @@ data class StreamIssuanceDto(
     /** The version of the channel the URL carries: `source`, or a transcoded variant such as `p720_60`. */
     val variant: String = "source",
 )
+
+/** Optional request body for `POST /livetv/api/v1/streams/{channelId}?format=hls` handing over an active `.ts` slot. */
+@Serializable
+data class StreamHandoverRequest(
+    val replaces: String,
+) {
+    override fun toString(): String = "StreamHandoverRequest(replaces=***)"
+}
 
 /** Request body for `PUT /livetv/api/v1/me/favorites` and `PUT /livetv/api/v1/me/channel-order`. */
 @Serializable

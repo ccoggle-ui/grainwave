@@ -58,33 +58,51 @@ import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
 import app.grainwave.livetv.player.LiveTextTrack
+import app.grainwave.livetv.player.LiveTimeshift
+import app.grainwave.livetv.player.LiveTimeshiftEvent
 import app.grainwave.livetv.player.RecordingPlayTarget
 import app.grainwave.livetv.player.RecordingPlayback
 import app.grainwave.livetv.tv.favorites.AddToListTvDialog
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.osd.MiniGuideOverlay
 import app.grainwave.livetv.tv.player.FRAME_RATE_MATCH_DEBOUNCE_MS
 import app.grainwave.livetv.tv.player.FrameRateTimestampSampler
 import app.grainwave.livetv.tv.player.LIVE_FRAME_RATE_LOG_TAG
+import app.grainwave.livetv.tv.player.LIVE_PAUSE_BAR_TIMEOUT_MS
+import app.grainwave.livetv.tv.player.LIVE_PAUSE_MESSAGE_TIMEOUT_MS
 import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_BACK
 import app.grainwave.livetv.tv.player.LiveBannerContent
+import app.grainwave.livetv.tv.player.LiveBehindBadge
 import app.grainwave.livetv.tv.player.LiveFrameRateController
+import app.grainwave.livetv.tv.player.LivePauseBar
+import app.grainwave.livetv.tv.player.LivePauseLostCard
+import app.grainwave.livetv.tv.player.LivePauseMessage
 import app.grainwave.livetv.tv.player.LivePlayerKeyOutcome
 import app.grainwave.livetv.tv.player.LivePlayerScreen
 import app.grainwave.livetv.tv.player.LivePlayerSession
+import app.grainwave.livetv.tv.player.LiveProgrammeSpan
+import app.grainwave.livetv.tv.player.LiveTimeshiftMode
 import app.grainwave.livetv.tv.player.LiveZapPreview
 import app.grainwave.livetv.tv.player.NumberEntryDisplay
 import app.grainwave.livetv.tv.player.RecordingPlaybackOverlay
 import app.grainwave.livetv.tv.player.RecordingPlayerAction
 import app.grainwave.livetv.tv.player.StreamLimitReason
 import app.grainwave.livetv.tv.player.estimateFrameRateFromSample
+import app.grainwave.livetv.tv.player.hasRunningBehindTime
+import app.grainwave.livetv.tv.player.isAwayFromLive
+import app.grainwave.livetv.tv.player.isOneShot
 import app.grainwave.livetv.tv.player.isTryAgainOwnedKey
 import app.grainwave.livetv.tv.player.liveBannerContent
+import app.grainwave.livetv.tv.player.liveBannerContentFromSpans
 import app.grainwave.livetv.tv.player.livePlayerKeyOutcome
 import app.grainwave.livetv.tv.player.livePlayerOverlay
 import app.grainwave.livetv.tv.player.recordingPlayerAction
+import app.grainwave.livetv.tv.player.rememberTimeshiftMode
+import app.grainwave.livetv.tv.player.rememberWatchedProgrammeSpans
 import app.grainwave.livetv.tv.player.retriable
 import app.grainwave.livetv.tv.player.selectedVideoFrameRate
 import app.grainwave.livetv.tv.player.streamLimitReason
+import app.grainwave.livetv.tv.player.watchedUtcMsAt
 import app.grainwave.livetv.tv.search.isLiveSearchKey
 import app.grainwave.livetv.tv.ui.LiveTvDialogOption
 import app.grainwave.livetv.tv.ui.LiveTvOptionDialog
@@ -98,7 +116,9 @@ import app.grainwave.livetv.zap.ZapDirection
 import app.grainwave.livetv.zap.ZapTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -144,7 +164,15 @@ internal class LiveTvPlayback(
     var zapPreview: LiveZapPreview? by mutableStateOf<LiveZapPreview?>(null)
         private set
 
+    /**
+     * True from a channel up/down press until its debounced tune starts or is dropped. The old
+     * channel is still on the controller then, so the pause bar makes way for the target's banner.
+     */
+    var zapPending: Boolean by mutableStateOf(false)
+        private set
+
     private val debouncer = ChannelZapDebouncer(scope = scope) { target ->
+        zapPending = false
         target.toLiveChannel()?.let { channel -> play(channel) }
     }
 
@@ -188,8 +216,34 @@ internal class LiveTvPlayback(
             controller.subtitlesOff()
         }
 
+        override val timeshift: StateFlow<LiveTimeshift>
+            get() = controller.timeshift
+
+        override val timeshiftEvents: SharedFlow<LiveTimeshiftEvent>
+            get() = controller.timeshiftEvents
+
+        override fun pauseLive() {
+            controller.pauseLive()
+        }
+
+        override fun resumeLive() {
+            controller.resumeLive()
+        }
+
+        override fun toggleLive() {
+            controller.toggleLive()
+        }
+
+        override fun seekLive(deltaMs: Long) {
+            controller.seekLive(deltaMs)
+        }
+
+        override fun goLive() {
+            controller.goLive()
+        }
+
         override fun tune(channel: LiveChannel) {
-            navigator.cancel()
+            cancelZap()
             numbers.clear()
             focusId = channel.id.toString()
             recordActiveChannel(channel)
@@ -201,12 +255,19 @@ internal class LiveTvPlayback(
         }
     }
 
-    /** Tunes [channel] for the fullscreen player, without opening a second stream if it already plays. */
+    /**
+     * Tunes [channel] for the fullscreen player, without opening a second stream if it already plays.
+     * Choosing the channel that is paused or behind live takes it back to live.
+     */
     fun enter(channel: LiveChannel) {
-        navigator.cancel()
+        cancelZap()
         numbers.clear()
         focusId = channel.id.toString()
-        if (!isLive(channel.id)) play(channel)
+        if (!isLive(channel.id)) {
+            play(channel)
+        } else if (!closed && controller.timeshift.value.isAwayFromLive()) {
+            controller.goLive()
+        }
         showPreview(channel)
     }
 
@@ -215,6 +276,7 @@ internal class LiveTvPlayback(
         numbers.clear()
         val target = navigator.zap(direction, focusId ?: playingChannelId()) ?: return
         focusId = target.channelId
+        zapPending = true
         target.toLiveChannel()?.let { channel -> showPreview(channel) }
     }
 
@@ -234,7 +296,7 @@ internal class LiveTvPlayback(
     /** Number entry commit: tunes the first channel numbered at or above [number], at once. */
     fun jumpTo(number: Int) {
         val target = navigator.jumpTo(number.toDouble()) ?: return
-        navigator.cancel()
+        cancelZap()
         focusId = target.channelId
         target.toLiveChannel()?.let { channel -> enter(channel) }
     }
@@ -251,7 +313,7 @@ internal class LiveTvPlayback(
 
     /** Flips to the channel that was playing before this one. */
     fun flipToLastChannel() {
-        navigator.cancel()
+        cancelZap()
         numbers.clear()
         scope.launch {
             val channel = previousChannel() ?: return@launch
@@ -342,7 +404,7 @@ internal class LiveTvPlayback(
 
     /** Drops a pending debounced tune and typed digits, e.g. when the viewer leaves the player. */
     fun cancelPending() {
-        navigator.cancel()
+        cancelZap()
         numbers.clear()
         focusId = playingChannelId()
     }
@@ -364,10 +426,15 @@ internal class LiveTvPlayback(
     fun close() {
         if (closed) return
         closed = true
-        navigator.cancel()
+        cancelZap()
         numbers.clear()
         clearGuideHistory()
         controller.release()
+    }
+
+    private fun cancelZap() {
+        navigator.cancel()
+        zapPending = false
     }
 
     private fun play(channel: LiveChannel) {
@@ -450,9 +517,27 @@ internal fun bannerContentFor(channel: LiveChannel, guide: GuideUiState, nowMs: 
     return liveBannerContent(entity, guide.programmesByChannel[channel.id].orEmpty(), nowMs)
 }
 
+private fun bannerContentForSpans(
+    channel: LiveChannel,
+    guide: GuideUiState,
+    spans: List<LiveProgrammeSpan>,
+    nowMs: Long,
+): LiveBannerContent {
+    val entity = guide.findChannel(channel.id.toString())
+        ?: return LiveBannerContent(
+            number = "",
+            name = channel.name,
+            logoUrl = null,
+            nowTitle = null,
+            nowProgress = null,
+            nextTitle = null,
+        )
+    return liveBannerContentFromSpans(entity, spans, nowMs)
+}
+
 /**
  * The fullscreen player with its overlays: the number entry and banner (drawn by
- * [LivePlayerScreen]) and the mini-guide on OK.
+ * [LivePlayerScreen]), the pause bar, and the mini-guide on Left.
  *
  * Keys are routed here, above the screen, and every key the player owns is consumed before the
  * screen sees it. That keeps the mini-guide's keys separate while it is open, and the keys
@@ -525,6 +610,45 @@ internal fun LiveTvPlayerHost(
     val castErrorMessages = rememberLiveCastErrorMessages()
     val actionableError = recording == null && livePlayerOverlay(state).retriable()
 
+    val timeshiftMode = rememberTimeshiftMode(session.timeshift)
+    val behindLive = timeshiftMode is LiveTimeshiftMode.BehindLive
+    val switchingFrozenAtMs = remember(timeshiftMode is LiveTimeshiftMode.Switching) { epochClockMs() }
+    var pauseBarTimedOut by remember { mutableStateOf(false) }
+    var pauseBarTick by remember { mutableIntStateOf(0) }
+    var goLiveRequested by remember { mutableStateOf(false) }
+    var pauseNotice by remember { mutableStateOf<LiveTimeshiftEvent?>(null) }
+    // The key whose last press acted once. Its auto-repeats are dropped until the next press.
+    var spentKeyCode by remember { mutableStateOf<Int?>(null) }
+    val goLiveFocus = remember { FocusRequester() }
+    val pauseBarVisible = !playback.zapPending &&
+        (timeshiftMode is LiveTimeshiftMode.Switching ||
+            timeshiftMode is LiveTimeshiftMode.Paused ||
+            (behindLive && !pauseBarTimedOut))
+    val goLiveFocused = pauseBarVisible && goLiveRequested
+    val lostPause = (timeshiftMode as? LiveTimeshiftMode.Lost)?.takeUnless { playback.zapPending }
+
+    fun showPauseBar() {
+        pauseBarTimedOut = false
+        pauseBarTick++
+    }
+
+    // Built here, outside any condition, because the overlays that take it come and go.
+    val goLive: () -> Unit = {
+        goLiveRequested = false
+        session.goLive()
+    }
+
+    LaunchedEffect(behindLive, pauseBarTick) {
+        pauseBarTimedOut = false
+        if (behindLive) {
+            delay(LIVE_PAUSE_BAR_TIMEOUT_MS)
+            pauseBarTimedOut = true
+        }
+    }
+    LaunchedEffect(pauseBarVisible) {
+        if (!pauseBarVisible) goLiveRequested = false
+    }
+
     if (castRegistrar != null && recording == null) {
         val launchId = castLaunchId
         DisposableEffect(castRegistrar, playback, launchId, castErrorMessages) {
@@ -537,21 +661,34 @@ internal fun LiveTvPlayerHost(
                     if (failedChannel != null) {
                         playback.enter(failedChannel)
                     } else if (errorState == null) {
-                        playback.controller.player?.play()
+                        when (playback.session.timeshift.value) {
+                            LiveTimeshift.Unavailable -> playback.controller.player?.play()
+                            else -> if (!goLiveIfLost()) playback.session.resumeLive()
+                        }
                     }
                 }
 
                 override fun pause() {
-                    playback.controller.player?.pause()
+                    when (playback.session.timeshift.value) {
+                        LiveTimeshift.Unavailable -> playback.controller.player?.pause()
+                        else -> playback.session.pauseLive()
+                    }
                 }
 
                 override fun playPause() {
-                    val mediaPlayer = playback.controller.player ?: return
-                    if (mediaPlayer.isPlaying || mediaPlayer.playWhenReady) {
-                        mediaPlayer.pause()
-                    } else {
-                        mediaPlayer.play()
+                    if (playback.session.timeshift.value == LiveTimeshift.Unavailable) {
+                        val player = playback.controller.player ?: return
+                        if (player.playWhenReady) player.pause() else player.play()
+                    } else if (!goLiveIfLost()) {
+                        playback.session.toggleLive()
                     }
+                }
+
+                /** A lost pause has nothing to resume, so Play means live, as it does on the remote. */
+                private fun goLiveIfLost(): Boolean {
+                    if (playback.session.timeshift.value !is LiveTimeshift.Lost) return false
+                    playback.session.goLive()
+                    return true
                 }
 
                 override fun stop() {
@@ -656,6 +793,20 @@ internal fun LiveTvPlayerHost(
     }
 
     val currentChannelId = if (recording == null) liveStateChannel(state)?.id else null
+    val watchedProgrammes = rememberWatchedProgrammeSpans(
+        channelId = currentChannelId,
+        programmes = currentChannelId?.let { guide.programmesByChannel[it] }.orEmpty(),
+        nowUtcMs = nowUtcMs,
+    )
+
+    LaunchedEffect(session.timeshiftEvents, currentChannelId) {
+        pauseNotice = null
+        session.timeshiftEvents.collectLatest { event ->
+            pauseNotice = event
+            delay(LIVE_PAUSE_MESSAGE_TIMEOUT_MS)
+            pauseNotice = null
+        }
+    }
     val playingChannelId = if (recording == null) (state as? LiveState.Playing)?.channel?.id else null
     val latestPlayingChannelId by rememberUpdatedState(playingChannelId)
 
@@ -778,6 +929,8 @@ internal fun LiveTvPlayerHost(
         addToListChannel,
         showProFallback,
         actionableError,
+        goLiveFocused,
+        lostPause != null,
     ) {
         if (!miniGuideOpen &&
             !audioPickerOpen &&
@@ -787,7 +940,11 @@ internal fun LiveTvPlayerHost(
             !showProFallback &&
             !actionableError
         ) {
-            hostFocus.requestFocus()
+            if (goLiveFocused || lostPause != null) {
+                requestFocusWhenAttached { goLiveFocus }
+            } else {
+                hostFocus.requestFocus()
+            }
         }
     }
 
@@ -797,8 +954,11 @@ internal fun LiveTvPlayerHost(
         onAction = { action ->
             when (action) {
                 RemoteAction.FAVORITES -> {
-                    onSelectGroup(ChannelGroupIds.FAVORITES)
-                    miniGuideOpen = true
+                    // The mini-guide stays out of reach until the channel is back at live.
+                    if (!session.timeshift.value.isAwayFromLive()) {
+                        onSelectGroup(ChannelGroupIds.FAVORITES)
+                        miniGuideOpen = true
+                    }
                 }
                 RemoteAction.RECORDINGS -> onOpenRecordings?.invoke()
                 RemoteAction.SPORTS -> onOpenSports?.invoke()
@@ -879,8 +1039,24 @@ internal fun LiveTvPlayerHost(
             subtitlePickerOpen -> { subtitlePickerOpen = false }
             audioPickerOpen -> { audioPickerOpen = false }
             miniGuideOpen -> { miniGuideOpen = false }
-            digits.isNotEmpty() -> { playback.cancelNumber() }
-            else -> { leavePlayerOnTv() }
+            else -> {
+                val outcome = livePlayerKeyOutcome(
+                    keyCode = LIVE_PLAYER_KEYCODE_BACK,
+                    digitsPending = digits.isNotEmpty(),
+                    timeshift = session.timeshift.value,
+                    pauseBarVisible = pauseBarVisible,
+                    goLiveFocused = goLiveFocused,
+                )
+                when (outcome) {
+                    LivePlayerKeyOutcome.CancelNumber -> playback.cancelNumber()
+                    LivePlayerKeyOutcome.LeaveGoLive -> {
+                        goLiveRequested = false
+                        showPauseBar()
+                    }
+                    LivePlayerKeyOutcome.HidePauseBar -> { pauseBarTimedOut = true }
+                    else -> leavePlayerOnTv()
+                }
+            }
         }
     }
 
@@ -899,6 +1075,11 @@ internal fun LiveTvPlayerHost(
                 null -> Unit
             }
             return true
+        }
+        val isRepeat = event.nativeKeyEvent.repeatCount > 0
+        if (event.type == KeyEventType.KeyDown) {
+            if (isRepeat && keyCode == spentKeyCode) return true
+            if (!isRepeat) spentKeyCode = null
         }
         if (miniGuideOpen ||
             audioPickerOpen ||
@@ -920,7 +1101,18 @@ internal fun LiveTvPlayerHost(
             onOpenSearch()
             return true
         }
-        return when (val outcome = livePlayerKeyOutcome(keyCode, digits.isNotEmpty())) {
+        val outcome = livePlayerKeyOutcome(
+            keyCode = keyCode,
+            digitsPending = digits.isNotEmpty(),
+            timeshift = session.timeshift.value,
+            pauseBarVisible = pauseBarVisible,
+            goLiveFocused = goLiveFocused,
+        )
+        if (outcome.isOneShot()) {
+            if (isRepeat) return true
+            spentKeyCode = keyCode
+        }
+        return when (outcome) {
             LivePlayerKeyOutcome.Unhandled -> false
             is LivePlayerKeyOutcome.Zap -> {
                 playback.zap(outcome.direction)
@@ -946,7 +1138,48 @@ internal fun LiveTvPlayerHost(
                 miniGuideOpen = true
                 true
             }
+            LivePlayerKeyOutcome.PauseLive -> {
+                session.pauseLive()
+                showPauseBar()
+                true
+            }
+            LivePlayerKeyOutcome.ResumeLive -> {
+                session.resumeLive()
+                showPauseBar()
+                true
+            }
+            LivePlayerKeyOutcome.ToggleLive -> {
+                session.toggleLive()
+                showPauseBar()
+                true
+            }
+            is LivePlayerKeyOutcome.SeekLive -> {
+                session.seekLive(outcome.deltaMs)
+                showPauseBar()
+                true
+            }
+            LivePlayerKeyOutcome.GoLive -> {
+                goLive()
+                true
+            }
+            LivePlayerKeyOutcome.FocusGoLive -> {
+                goLiveRequested = true
+                showPauseBar()
+                true
+            }
+            LivePlayerKeyOutcome.LeaveGoLive -> {
+                goLiveRequested = false
+                showPauseBar()
+                true
+            }
+            LivePlayerKeyOutcome.HidePauseBar -> {
+                pauseBarTimedOut = true
+                true
+            }
+            LivePlayerKeyOutcome.Ignored -> true
             LivePlayerKeyOutcome.ShowBanner -> {
+                // Over playing video the banner takes the bar's place; a held picture keeps its bar.
+                if (behindLive) pauseBarTimedOut = true
                 playback.showBanner()
                 true
             }
@@ -968,7 +1201,24 @@ internal fun LiveTvPlayerHost(
         LivePlayerScreen(
             session = session,
             zapPreview = playback.zapPreview,
-            bannerContentFor = { channel -> bannerContentFor(channel, guide, nowUtcMs) },
+            // Only the channel on screen is behind live; a zap target is shown as it airs now.
+            bannerContentFor = { channel ->
+                if (channel.id == currentChannelId) {
+                    bannerContentForSpans(
+                        channel = channel,
+                        guide = guide,
+                        spans = watchedProgrammes,
+                        nowMs = watchedUtcMsAt(
+                            timeshift = session.timeshift.value,
+                            wallNowMs = epochClockMs(),
+                            switchingFrozenAtMs = switchingFrozenAtMs,
+                            liveNowUtcMs = nowUtcMs,
+                        ),
+                    )
+                } else {
+                    bannerContentFor(channel, guide, nowUtcMs)
+                }
+            },
             numberEntry = NumberEntryDisplay(digits = digits, targetName = playback.targetName(digits)),
             onZap = playback::zap,
             onDigit = playback::digit,
@@ -979,7 +1229,52 @@ internal fun LiveTvPlayerHost(
             onBack = onBack,
             aspectMode = if (recording == null) aspectMode else LiveAspectMode.FIT,
             modifier = Modifier.fillMaxSize(),
+            bannerSuppressed = pauseBarVisible,
         )
+        val pausedChannel = if (recording == null) liveStateChannel(state) else null
+        if (pausedChannel != null && timeshiftMode.hasRunningBehindTime()) {
+            if (pauseBarVisible) {
+                val pausedChannelEntity = guide.findChannel(pausedChannel.id.toString())
+                LivePauseBar(
+                    channelNumber = pausedChannelEntity?.displayNumber.orEmpty(),
+                    channelName = pausedChannelEntity?.name?.trim() ?: pausedChannel.name,
+                    programmes = watchedProgrammes,
+                    timeshiftMode = timeshiftMode,
+                    timeshift = session.timeshift,
+                    switchingFrozenAtMs = switchingFrozenAtMs,
+                    nowUtcMs = nowUtcMs,
+                    goLiveFocus = goLiveFocus,
+                    onGoLive = goLive,
+                    clockMs = epochClockMs,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(48.dp),
+                )
+            } else if (!playback.zapPending) {
+                LiveBehindBadge(
+                    timeshift = session.timeshift,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(48.dp),
+                )
+            }
+        }
+        if (lostPause != null) {
+            LivePauseLostCard(
+                reason = lostPause.reason,
+                goLiveFocus = goLiveFocus,
+                onGoLive = goLive,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+        pauseNotice?.let { event ->
+            LivePauseMessage(
+                event = event,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 48.dp),
+            )
+        }
         if (recording != null) {
             RecordingPlaybackOverlay(
                 recording = recording,

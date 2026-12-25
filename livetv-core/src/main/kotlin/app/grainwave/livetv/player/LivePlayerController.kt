@@ -12,11 +12,15 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
+import androidx.media3.common.util.ExperimentalApi
+import androidx.media3.common.util.TimestampAdjuster
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -24,13 +28,26 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
+import androidx.media3.exoplayer.hls.HlsExtractorFactory
+import androidx.media3.exoplayer.hls.HlsMediaChunkExtractor
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException
 import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.BehindLiveWindowException
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.Extractor
+import androidx.media3.extractor.ExtractorInput
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.text.DefaultSubtitleParserFactory
+import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import androidx.media3.extractor.ts.TsExtractor
 import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.access.allows
 import app.grainwave.livetv.access.isAllowedNow
@@ -45,6 +62,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -231,6 +249,29 @@ interface LivePlayerEngine {
 
     fun play()
 
+    /** Pauses playback in place without stopping or clearing the loaded media item. */
+    fun pause() = Unit
+
+    /** Seeks within the active window to [positionMs] (window-relative). */
+    fun seekTo(positionMs: Long) = Unit
+
+    /**
+     * Swaps the active media source to a timeshifted HLS playlist at [url] starting at
+     * [startPositionMs] on the same player, without calling `stop()` or `clearMediaItems()`
+     * first so the frozen frame stays visible and no second decoder is allocated.
+     */
+    fun swapToTimeshiftHls(
+        url: String,
+        startPositionMs: Long,
+        playWhenReady: Boolean,
+    ) = Unit
+
+    /** Snapshot of the active player's position, window bounds and raw broadcast PTS. */
+    fun playbackSnapshot(): LivePlaybackSnapshot? = null
+
+    /** Starts or stops the video stall detector (disabled while paused). */
+    fun setStallWatchEnabled(enabled: Boolean) = Unit
+
     fun stop()
 
     fun clearMediaItems()
@@ -271,6 +312,9 @@ interface LivePlayerEngine {
 
     /** Player events, already classified into the policy's vocabulary. */
     interface Listener {
+        /** The player entered `Player.STATE_READY` (whether playing or paused). */
+        fun onReady() = Unit
+
         fun onPlaying()
 
         fun onRebuffering()
@@ -278,6 +322,12 @@ interface LivePlayerEngine {
         fun onEnded()
 
         fun onError(failure: LiveFailure)
+
+        /**
+         * The OS paused playback externally (permanent audio focus loss or headphones
+         * unplugged), not a transient focus suppression.
+         */
+        fun onExternalPauseRequested() = Unit
 
         /**
          * The video decoder stopped producing frames while audio carried on, or failed
@@ -369,12 +419,17 @@ class ExoLivePlayerEngine(
 
     override fun rememberVariant(variant: String) = StreamVariantMemory.remember(variant)
 
+    private val tsExtractorFlags: Int =
+        (if (diagConfig.allowNonIdrKeyframes) DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES else 0) or
+            DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
+
     private val extractorsFactory: DefaultExtractorsFactory =
         DefaultExtractorsFactory()
-            .setTsExtractorFlags(
-                (if (diagConfig.allowNonIdrKeyframes) DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES else 0) or
-                    DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
-            )
+            .setTsExtractorFlags(tsExtractorFlags)
+
+    private val sourceAdjusters: SourceTimestampAdjusters = SourceTimestampAdjusters()
+
+    private val reusableWindow: Timeline.Window = Timeline.Window()
 
     private val renderersFactory: DefaultRenderersFactory =
         DefaultRenderersFactory(appContext)
@@ -568,12 +623,14 @@ class ExoLivePlayerEngine(
         // close API: stopping the read is what releases the upstream slot).
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
-        exoPlayer.setMediaItem(
-            MediaItem.Builder()
-                .setUri(Uri.parse(url))
-                .setMimeType(liveMimeTypeFor(url))
-                .build(),
-        )
+        val sourceGen = sourceAdjusters.startSource()
+        val source =
+            if (liveMimeTypeFor(url) == MimeTypes.APPLICATION_M3U8) {
+                hlsMediaSource(url, sourceGen)
+            } else {
+                tsMediaSource(url, sourceGen)
+            }
+        exoPlayer.setMediaSource(source)
         exoPlayer.prepare()
         counterLogger?.start()
         startStallWatch()
@@ -581,6 +638,7 @@ class ExoLivePlayerEngine(
 
     override fun prepareRecording(url: String, hls: Boolean) {
         stopStallWatch()
+        sourceAdjusters.startSource()
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
         val item = MediaItem.Builder()
@@ -598,6 +656,7 @@ class ExoLivePlayerEngine(
         playWhenReady: Boolean,
     ) {
         stopStallWatch()
+        sourceAdjusters.startSource()
         val item = MediaItem.Builder()
             .setUri(Uri.parse(url))
             .apply { if (hls) setMimeType(MimeTypes.APPLICATION_M3U8) }
@@ -611,9 +670,110 @@ class ExoLivePlayerEngine(
         exoPlayer.play()
     }
 
+    override fun pause() {
+        stopStallWatch()
+        exoPlayer.pause()
+    }
+
+    override fun seekTo(positionMs: Long) {
+        exoPlayer.seekTo(positionMs.coerceAtLeast(0L))
+    }
+
+    override fun swapToTimeshiftHls(
+        url: String,
+        startPositionMs: Long,
+        playWhenReady: Boolean,
+    ) {
+        if (playWhenReady) startStallWatch() else stopStallWatch()
+        val sourceGen = sourceAdjusters.startSource()
+        val source = hlsMediaSource(url, sourceGen)
+        exoPlayer.playWhenReady = playWhenReady
+        if (startPositionMs >= 0L) {
+            exoPlayer.setMediaSource(source, startPositionMs)
+        } else {
+            exoPlayer.setMediaSource(source)
+        }
+        exoPlayer.prepare()
+    }
+
+    override fun playbackSnapshot(): LivePlaybackSnapshot {
+        val timeline = exoPlayer.currentTimeline
+        val windowPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+        var windowDurationMs = C.TIME_UNSET
+        var positionInFirstPeriodUs = 0L
+        if (!timeline.isEmpty) {
+            val windowIndex = exoPlayer.currentMediaItemIndex.coerceIn(0, timeline.windowCount - 1)
+            val window = timeline.getWindow(windowIndex, reusableWindow)
+            windowDurationMs = window.durationMs
+            positionInFirstPeriodUs = window.positionInFirstPeriodUs.coerceAtLeast(0L)
+        }
+        val offsetUs = sourceAdjusters.single()?.timestampOffsetUs ?: C.TIME_UNSET
+        val rawPts90k =
+            if (offsetUs != C.TIME_UNSET) {
+                val periodPosUs = windowPositionMs * 1_000L + positionInFirstPeriodUs
+                usToPts90kMod33(periodPosUs - offsetUs)
+            } else {
+                null
+            }
+        return LivePlaybackSnapshot(
+            windowPositionMs = windowPositionMs,
+            windowDurationMs = windowDurationMs,
+            windowStartInPeriodMs = positionInFirstPeriodUs / 1_000L,
+            rawPts90k = rawPts90k,
+        )
+    }
+
+    override fun setStallWatchEnabled(enabled: Boolean) {
+        if (enabled) startStallWatch() else stopStallWatch()
+    }
+
     override fun stop() {
         stopStallWatch()
+        sourceAdjusters.startSource()
         exoPlayer.stop()
+    }
+
+    private fun tsMediaSource(
+        url: String,
+        sourceGen: Long,
+    ): MediaSource {
+        val factory = ExtractorsFactory {
+            val adjuster = TimestampAdjuster(0L)
+            sourceAdjusters.record(sourceGen, adjuster)
+            val ts = TsExtractor(
+                TsExtractor.MODE_SINGLE_PMT,
+                0,
+                DefaultSubtitleParserFactory(),
+                adjuster,
+                DefaultTsPayloadReaderFactory(tsExtractorFlags),
+                TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES,
+            )
+            val others = extractorsFactory.createExtractors().filterNot { it is TsExtractor }
+            arrayOf<Extractor>(ts, *others.toTypedArray())
+        }
+        return ProgressiveMediaSource.Factory(delegatingDataSourceFactory, factory)
+            .createMediaSource(
+                MediaItem.Builder()
+                    .setUri(Uri.parse(url))
+                    .setMimeType(MimeTypes.VIDEO_MP2T)
+                    .build(),
+            )
+    }
+
+    private fun hlsMediaSource(
+        url: String,
+        sourceGen: Long,
+    ): MediaSource {
+        val inner = DefaultHlsExtractorFactory(tsExtractorFlags, true)
+        val factory = AdjusterRecordingHlsExtractorFactory(inner) { sourceAdjusters.record(sourceGen, it) }
+        return HlsMediaSource.Factory(delegatingDataSourceFactory)
+            .setExtractorFactory(factory)
+            .createMediaSource(
+                MediaItem.Builder()
+                    .setUri(Uri.parse(url))
+                    .setMimeType(MimeTypes.APPLICATION_M3U8)
+                    .build(),
+            )
     }
 
     override fun clearMediaItems() {
@@ -644,8 +804,18 @@ class ExoLivePlayerEngine(
                 val wasReady = lastPlaybackState == Player.STATE_READY
                 lastPlaybackState = playbackState
                 when {
+                    playbackState == Player.STATE_READY -> listener.onReady()
                     playbackState == Player.STATE_BUFFERING && wasReady -> listener.onRebuffering()
                     playbackState == Player.STATE_ENDED -> listener.onEnded()
+                }
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady &&
+                    (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS ||
+                        reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY)
+                ) {
+                    listener.onExternalPauseRequested()
                 }
             }
 
@@ -680,11 +850,18 @@ class ExoLivePlayerEngine(
      * so a re-tune lands on another one instead of retrying the same decoder through the
      * generic IO path. False when the error is not a video decoder failure or that decoder
      * was already set aside, which hands the error to the normal retry policy.
+     *
+     * A decoder that is not at fault ([isVideoDecoderAtFault]) also goes to the retry policy, whose
+     * waits give the app that took the decoder time to let it go.
      */
     private fun setAsideFailedVideoDecoder(error: PlaybackException): Boolean {
         if (!isDecoderUnavailable(error.errorCode, error.cause)) return false
         val info = failedCodecInfo(error.cause) ?: return false
         if (!info.mimeType.startsWith("video/")) return false
+        if (!isVideoDecoderAtFault(error.errorCode, exoPlayer.playWhenReady)) {
+            Log.w(TAG, "video decoder taken away (${error.errorCodeName}); keeping ${info.name}")
+            return false
+        }
         if (!StalledVideoDecoders.add(info.name)) return false
         // A decoder that fails outright is not a stream problem, so no confirmation is needed.
         StalledVideoDecoders.persist(info.name)
@@ -853,6 +1030,88 @@ class ExoLivePlayerEngine(
 }
 
 /**
+ * The timestamp adjusters the current media source has read with, reported from loader threads.
+ *
+ * An HLS source uses one adjuster per discontinuity, each with its own PTS offset. Buffering runs
+ * ahead of the playback position, so once there are two, neither is known to fit the position.
+ */
+internal class SourceTimestampAdjusters {
+    private var source: Long = 0L
+    private var first: TimestampAdjuster? = null
+    private var several: Boolean = false
+
+    /** Forgets the previous source and returns the new one's id for [record]. */
+    @Synchronized
+    fun startSource(): Long {
+        first = null
+        several = false
+        return ++source
+    }
+
+    /** Notes [adjuster] unless [sourceId] has been replaced. Repeats of one instance count once. */
+    @Synchronized
+    fun record(
+        sourceId: Long,
+        adjuster: TimestampAdjuster,
+    ) {
+        if (sourceId != source) return
+        val known = first
+        if (known == null) first = adjuster else if (known !== adjuster) several = true
+    }
+
+    /** The adjuster behind every timestamp of the current source, or null with none or several. */
+    @Synchronized
+    fun single(): TimestampAdjuster? = first.takeUnless { several }
+}
+
+/** [inner] with every setting passed on, reporting the adjuster of each extractor it creates. */
+@androidx.annotation.OptIn(ExperimentalApi::class)
+private class AdjusterRecordingHlsExtractorFactory(
+    private val inner: HlsExtractorFactory,
+    private val onAdjuster: (TimestampAdjuster) -> Unit,
+) : HlsExtractorFactory {
+    override fun createExtractor(
+        uri: Uri,
+        format: Format,
+        muxedCaptionFormats: List<Format>?,
+        timestampAdjuster: TimestampAdjuster,
+        responseHeaders: Map<String, List<String>>,
+        sniffingExtractorInput: ExtractorInput,
+        playerId: PlayerId,
+    ): HlsMediaChunkExtractor {
+        onAdjuster(timestampAdjuster)
+        return inner.createExtractor(
+            uri,
+            format,
+            muxedCaptionFormats,
+            timestampAdjuster,
+            responseHeaders,
+            sniffingExtractorInput,
+            playerId,
+        )
+    }
+
+    override fun setSubtitleParserFactory(subtitleParserFactory: SubtitleParser.Factory): HlsExtractorFactory {
+        inner.setSubtitleParserFactory(subtitleParserFactory)
+        return this
+    }
+
+    override fun experimentalParseSubtitlesDuringExtraction(parseSubtitlesDuringExtraction: Boolean): HlsExtractorFactory {
+        inner.experimentalParseSubtitlesDuringExtraction(parseSubtitlesDuringExtraction)
+        return this
+    }
+
+    override fun experimentalSetCodecsToParseWithinGopSampleDependencies(
+        codecsToParseWithinGopSampleDependencies: Int,
+    ): HlsExtractorFactory {
+        inner.experimentalSetCodecsToParseWithinGopSampleDependencies(codecsToParseWithinGopSampleDependencies)
+        return this
+    }
+
+    override fun getOutputTextFormat(sourceFormat: Format): Format = inner.getOutputTextFormat(sourceFormat)
+}
+
+/**
  * Forwards [createDataSource] to the current [delegate], which the owning engine
  * swaps between prepares. Media3 consults the factory on its loading threads, so
  * the delegate is volatile; the controller swaps it on the main thread before
@@ -935,6 +1194,15 @@ private val DECODER_ERROR_CODES: Set<Int> =
 private const val DECODER_CAUSE_DEPTH: Int = 4
 
 /**
+ * False for a video decoder the system took back, or one lost while paused: it works again once the
+ * system can spare it, so it must not be set aside for another one.
+ */
+internal fun isVideoDecoderAtFault(
+    errorCode: Int,
+    playWhenReady: Boolean,
+): Boolean = playWhenReady && errorCode != PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED
+
+/**
  * Moves Android emulator goldfish decoders (`c2.goldfish.*`) behind all other candidates
  * so live MPEG-TS playback uses the platform software decoder (`c2.android.*`) on emulators
  * instead of the goldfish host AVC decoder, which stalls without producing frames on live
@@ -985,6 +1253,8 @@ class LivePlayerController(
     private val delay: LiveDelay = SystemLiveDelay,
     private val perf: LivePerf = LivePerf,
     private val hiddenGate: HiddenChannelGate? = null,
+    timeshiftGateway: LiveTimeshiftGateway? = null,
+    cleanupScope: CoroutineScope = scope,
 ) {
     private val _state = MutableStateFlow<LiveState>(LiveState.Idle)
 
@@ -1039,18 +1309,51 @@ class LivePlayerController(
     private var recordingRefreshFailures: Int = 0
     private var recordingAuthAttempts: Int = 0
 
+    private val timeshiftController =
+        LiveTimeshiftController(
+            engine = engine,
+            scope = scope,
+            cleanupScope = cleanupScope,
+            gateway = timeshiftGateway,
+            policy = policy,
+            clock = clock,
+            delay = delay,
+            currentGeneration = { generation },
+            isReleased = { released },
+            isRecordingMode = { recordingMode },
+            currentAudioTracks = { _audioTracks.value },
+            currentTextTracks = { _textTracks.value },
+            onRetuneCurrentChannel = { left -> retuneCurrentChannel(left) },
+        )
+
+    /** Current live-pause (timeshift) state; [state] stays [LiveState.Playing] while paused. */
+    val timeshift: StateFlow<LiveTimeshift> = timeshiftController.timeshift
+
+    /** One-shot viewer notifications for live-pause failures and window skips. */
+    val timeshiftEvents: SharedFlow<LiveTimeshiftEvent> = timeshiftController.events
+
     private val listener: LivePlayerEngine.Listener =
         object : LivePlayerEngine.Listener {
+            override fun onReady() {
+                if (recordingMode) return
+                timeshiftController.onReady()
+            }
+
             override fun onPlaying() {
                 if (recordingMode) {
                     recordingRefreshFailures = 0
                     recordingAuthAttempts = 0
                     return
                 }
+                if (timeshiftController.isActive) {
+                    timeshiftController.onPlaying()
+                    return
+                }
                 val channel = current ?: return
                 // Playback resumed: the URL and the backend are healthy again, so the
                 // whole budget is available for the next outage.
                 history = LiveRetryHistory()
+                timeshiftController.onLivePlaying(channel, lastUrl, variant)
                 if (_state.value is LiveState.Playing) return
                 perf.mark(LivePerf.FIRST_FRAME, channel.id)
                 _state.value = LiveState.Playing(channel)
@@ -1068,18 +1371,23 @@ class LivePlayerController(
                     markRecording { it.copy(ended = true) }
                     return
                 }
+                if (timeshiftController.onEnded()) return
                 handleFailure(generation, LiveFailure(LiveFailureKind.EOF))
             }
 
             override fun onVideoStalled() {
+                if (recordingMode) return
+                if (timeshiftController.onVideoStalled()) return
                 recoverFromVideoStall()
             }
 
             override fun onVideoOverloaded() {
+                if (recordingMode || timeshiftController.isActive) return
                 stepDownVariant()
             }
 
             override fun onVideoSteady() {
+                if (timeshiftController.isActive) return
                 unconfirmedVariant?.let {
                     engine.rememberVariant(it)
                     unconfirmedVariant = null
@@ -1089,11 +1397,18 @@ class LivePlayerController(
             override fun onAudioTracksChanged(tracks: List<LiveAudioTrack>) {
                 if (recordingMode) return
                 _audioTracks.value = tracks
+                timeshiftController.onAudioTracksChanged(tracks)
             }
 
             override fun onTextTracksChanged(tracks: List<LiveTextTrack>) {
                 if (recordingMode) return
                 _textTracks.value = tracks
+                timeshiftController.onTextTracksChanged(tracks)
+            }
+
+            override fun onExternalPauseRequested() {
+                if (recordingMode || released) return
+                timeshiftController.onExternalPauseRequested()
             }
 
             override fun onError(failure: LiveFailure) {
@@ -1110,6 +1425,7 @@ class LivePlayerController(
                     }
                     return
                 }
+                if (timeshiftController.onError(failure)) return
                 handleFailure(generation, failure)
             }
         }
@@ -1126,6 +1442,7 @@ class LivePlayerController(
     /** Tunes [channel], stopping the previous channel first. */
     fun tune(channel: LiveChannel) {
         if (released) return
+        val leftHlsSession = timeshiftController.detachForNewSession()
         stallRecoveries = 0
         variantSteps = 0
         variantsUnsupported = false
@@ -1137,12 +1454,73 @@ class LivePlayerController(
         _textTracks.value = emptyList()
         engine.subtitlesOff()
         val expected = beginSession(channel)
+        timeshiftController.endSession(leftHlsSession)
         _state.value = LiveState.Tuning(channel)
         perf.mark(LivePerf.TUNE_START, channel.id)
-        tuneJob =
-            scope.launch {
-                issueAndPrepare(channel, expected)
-            }
+        tuneJob = scope.launch { issueAndPrepare(channel, expected) }
+    }
+
+    /** Pauses live playback (switching to HLS timeshift) or pauses an active timeshifted stream. */
+    fun pauseLive() {
+        if (released || recordingMode) return
+        timeshiftController.pauseLive()
+    }
+
+    /** Resumes a paused timeshifted stream (or requests immediate resume once switching completes). */
+    fun resumeLive() {
+        if (released || recordingMode) return
+        timeshiftController.resumeLive()
+    }
+
+    /** Toggles play/pause on a live or timeshifted channel. */
+    fun toggleLive() {
+        if (released || recordingMode) return
+        timeshiftController.toggleLive()
+    }
+
+    /** Seeks within the active timeshift window by [deltaMs], clamped between oldest and live edge. */
+    fun seekLive(deltaMs: Long) {
+        if (released || recordingMode) return
+        timeshiftController.seekLive(deltaMs)
+    }
+
+    /** Leaves timeshift, ends the HLS session, and returns to live `.ts` keeping audio and subtitles. */
+    fun goLive() {
+        if (released || recordingMode) return
+        timeshiftController.goLive()
+    }
+
+    /**
+     * Pauses like [pauseLive], but nothing except [resumeLive] starts sound again: a resume already
+     * asked for is dropped, and a pause that fails stays paused instead of playing live. For a screen
+     * that is going away.
+     */
+    fun holdPause() {
+        if (released || recordingMode) return
+        timeshiftController.onExternalPauseRequested()
+    }
+
+    /**
+     * Returns once the server has closed the session of a pause that has ended, after at most 2 s, and
+     * at once when none is closing. Until then a one-stream user is refused a stream anywhere else.
+     */
+    suspend fun awaitTimeshiftEnd() {
+        timeshiftController.awaitSessionEnd()
+    }
+
+    /** Re-tunes the current channel with its tracks kept, ending [leftHlsSession] first. */
+    private fun retuneCurrentChannel(leftHlsSession: LeftHlsSession?) {
+        val channel = current
+        if (released || recordingMode || channel == null) {
+            timeshiftController.endSession(leftHlsSession)
+            return
+        }
+        stallRecoveries = 0
+        val expected = beginSession(channel)
+        timeshiftController.endSession(leftHlsSession)
+        _state.value = LiveState.Tuning(channel)
+        perf.mark(LivePerf.TUNE_START, channel.id)
+        tuneJob = scope.launch { issueAndPrepare(channel, expected) }
     }
 
     /**
@@ -1200,6 +1578,7 @@ class LivePlayerController(
     /** Stops playback, cancels any pending retry and returns to [LiveState.Idle]. */
     fun stop() {
         generation++
+        val leftHlsSession = timeshiftController.detachForNewSession()
         tuneJob?.cancel()
         tuneJob = null
         retryJob?.cancel()
@@ -1217,6 +1596,7 @@ class LivePlayerController(
         engine.subtitlesOff()
         engine.stop()
         engine.clearMediaItems()
+        timeshiftController.endSession(leftHlsSession)
         leaveRecordingMode()
         _state.value = LiveState.Idle
     }
@@ -1242,6 +1622,7 @@ class LivePlayerController(
     /** Selects the audio track with [id] (from [audioTracks]) using a Media3 `TrackSelectionOverride`. */
     fun selectAudioTrack(id: String) {
         if (released || recordingMode) return
+        timeshiftController.clearPendingAudioCarryOver()
         _isAutoAudio.value = false
         engine.selectAudioTrack(id)
     }
@@ -1249,6 +1630,7 @@ class LivePlayerController(
     /** Clears any manual audio track override and lets the player choose automatically. */
     fun selectAutoAudio() {
         if (released) return
+        timeshiftController.clearPendingAudioCarryOver()
         _isAutoAudio.value = true
         engine.selectAutoAudio()
     }
@@ -1256,6 +1638,7 @@ class LivePlayerController(
     /** Enables subtitles and selects the text track with [id] (from [textTracks]). */
     fun selectTextTrack(id: String) {
         if (released || recordingMode) return
+        timeshiftController.clearPendingTextCarryOver()
         _textTracks.update { list ->
             if (list.any { it.id == id }) list.map { it.copy(isSelected = it.id == id) } else list
         }
@@ -1265,6 +1648,7 @@ class LivePlayerController(
     /** Turns subtitles off by disabling `C.TRACK_TYPE_TEXT` and clearing any manual override. */
     fun subtitlesOff() {
         if (released) return
+        timeshiftController.clearPendingTextCarryOver()
         _textTracks.update { list ->
             list.map { if (it.isSelected) it.copy(isSelected = false) else it }
         }
@@ -1288,6 +1672,7 @@ class LivePlayerController(
     ) {
         if (released) return
         val expected = ++generation
+        val leftHlsSession = timeshiftController.detachForNewSession()
         tuneJob?.cancel()
         tuneJob = null
         retryJob?.cancel()
@@ -1309,6 +1694,7 @@ class LivePlayerController(
         engine.subtitlesOff()
         engine.stop()
         engine.clearMediaItems()
+        timeshiftController.endSession(leftHlsSession)
         // Recordings are gateway relay URLs: they keep the generic client.
         engine.setDataSourceFactory(null)
         recordingMode = true
@@ -1431,6 +1817,7 @@ class LivePlayerController(
      */
     private fun beginSession(channel: LiveChannel): Long {
         generation++
+        timeshiftController.onLiveNotPlaying()
         tuneJob?.cancel()
         tuneJob = null
         retryJob?.cancel()
@@ -1471,6 +1858,9 @@ class LivePlayerController(
         watchProfile()
         // Denied while the hidden check ran: the watcher has already stopped this session.
         if (expected != generation) return
+        // A live-pause session still ending holds the account's slot, so it goes first.
+        timeshiftController.awaitSessionEnd()
+        if (expected != generation || released) return
         val issued =
             if (variant == StreamVariants.SOURCE) {
                 streamSource.issue(channel.id)
@@ -1519,6 +1909,7 @@ class LivePlayerController(
         // between the two never plays through the wrong client.
         engine.setDataSourceFactory(dataSourceFactory)
         engine.prepare(url)
+        timeshiftController.onLiveSourceAttached()
         engine.play()
     }
 
@@ -1537,12 +1928,14 @@ class LivePlayerController(
         when (val decision = policy.decide(failure, history, clock.elapsedMs())) {
             is LiveRetryDecision.GiveUp -> {
                 history = LiveRetryHistory()
+                timeshiftController.onLiveNotPlaying()
                 Log.w(TAG, "live playback stopped: channel=${channel.id} kind=${failure.kind}")
                 _state.value = LiveState.Error(channel, decision.error)
             }
 
             is LiveRetryDecision.Retry -> {
                 history = decision.history
+                timeshiftController.onLiveNotPlaying()
                 engine.stop()
                 retryJob?.cancel()
                 _state.value =
