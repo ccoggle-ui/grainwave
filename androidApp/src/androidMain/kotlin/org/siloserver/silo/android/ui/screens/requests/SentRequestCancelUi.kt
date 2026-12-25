@@ -193,10 +193,10 @@ internal fun SentCancelNoteLine(record: MediaRequest?) {
     )
 }
 
-/** A row's visible Cancel. Capped so large text wraps instead of squeezing out the title. */
+/** A row's visible Cancel, in one word and capped, so it leaves the title room on a small phone. */
 @Composable
 internal fun RequestRowCancelButton(onClick: () -> Unit) {
     Box(modifier = Modifier.widthIn(max = 144.dp)) {
-        RequestCapsuleButton(title = stringResource(CommonR.string.requests_action_cancel), icon = Icons.Filled.Close, onClick = onClick)
+        RequestCapsuleButton(title = stringResource(CommonR.string.requests_row_swipeCancel), icon = Icons.Filled.Close, onClick = onClick)
     }
 }
