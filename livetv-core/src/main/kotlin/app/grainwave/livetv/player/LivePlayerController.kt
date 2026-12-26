@@ -427,6 +427,14 @@ class ExoLivePlayerEngine(
         DefaultExtractorsFactory()
             .setTsExtractorFlags(tsExtractorFlags)
 
+    private val recordingProgressiveMediaSourceFactory: ProgressiveMediaSource.Factory =
+        ProgressiveMediaSource.Factory(
+            delegatingDataSourceFactory,
+            RecordingAacExtractorsFactory(
+                DefaultExtractorsFactory().setTsExtractorFlags(tsExtractorFlags),
+            ),
+        )
+
     private val sourceAdjusters: SourceTimestampAdjusters = SourceTimestampAdjusters()
 
     private val reusableWindow: Timeline.Window = Timeline.Window()
@@ -641,11 +649,15 @@ class ExoLivePlayerEngine(
         sourceAdjusters.startSource()
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
-        val item = MediaItem.Builder()
-            .setUri(Uri.parse(url))
-            .apply { if (hls) setMimeType(MimeTypes.APPLICATION_M3U8) }
-            .build()
-        exoPlayer.setMediaItem(item)
+        if (hls) {
+            val item = MediaItem.Builder()
+                .setUri(Uri.parse(url))
+                .setMimeType(MimeTypes.APPLICATION_M3U8)
+                .build()
+            exoPlayer.setMediaItem(item)
+        } else {
+            exoPlayer.setMediaSource(recordingMediaSource(url))
+        }
         exoPlayer.prepare()
     }
 
@@ -657,14 +669,26 @@ class ExoLivePlayerEngine(
     ) {
         stopStallWatch()
         sourceAdjusters.startSource()
-        val item = MediaItem.Builder()
-            .setUri(Uri.parse(url))
-            .apply { if (hls) setMimeType(MimeTypes.APPLICATION_M3U8) }
-            .build()
+        val startPositionMs = positionMs.coerceAtLeast(0L)
         exoPlayer.playWhenReady = playWhenReady
-        exoPlayer.setMediaItem(item, positionMs.coerceAtLeast(0L))
+        if (hls) {
+            val item = MediaItem.Builder()
+                .setUri(Uri.parse(url))
+                .setMimeType(MimeTypes.APPLICATION_M3U8)
+                .build()
+            exoPlayer.setMediaItem(item, startPositionMs)
+        } else {
+            exoPlayer.setMediaSource(recordingMediaSource(url), startPositionMs)
+        }
         exoPlayer.prepare()
     }
+
+    private fun recordingMediaSource(url: String): MediaSource =
+        recordingProgressiveMediaSourceFactory.createMediaSource(
+            MediaItem.Builder()
+                .setUri(Uri.parse(url))
+                .build(),
+        )
 
     override fun play() {
         exoPlayer.play()

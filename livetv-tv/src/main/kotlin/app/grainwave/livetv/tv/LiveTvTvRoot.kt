@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -456,6 +457,9 @@ private fun LiveTvHome(
     var returnedToGuide by remember { mutableStateOf(false) }
     // True after Back from the group editor, which was opened from the guide's rail.
     var returnedToRail by remember { mutableStateOf(false) }
+    // One-shot tab focus request after choosing a non-guide section from the guide's own tab row.
+    var pendingTabFocus by remember { mutableStateOf<SectionTabFocusRequest?>(null) }
+    val contentHasFocus = remember { BooleanArray(1) }
     // A tune link (a reminder's Watch or SiloCast included) can arrive while Live TV is already
     // showing, so watch requestId and consume the pending request inside a LaunchedEffect (never
     // inside remember during composition, which can discard the request if composition aborts).
@@ -686,6 +690,8 @@ private fun LiveTvHome(
         }
         returnedToGuide = false
         returnedToRail = false
+        pendingTabFocus = null
+        contentHasFocus[0] = false
         screen = next
     }
 
@@ -722,6 +728,8 @@ private fun LiveTvHome(
         multiView = null
         playback.cancelPending()
         sportsGameId = null
+        pendingTabFocus = null
+        contentHasFocus[0] = false
         screen = LiveTvScreen.Guide
         returnedToGuide = true
         lastChannelId?.let(viewModel::focusChannelById)
@@ -1263,8 +1271,20 @@ private fun LiveTvHome(
     }
 
     // The guide draws its own tab row (with its actions); the sports hub, recordings and reminders use the row below.
-    fun selectSection(section: LiveTvSection) {
+    fun selectSection(section: LiveTvSection, fromTab: Boolean = false) {
         if (localActive && section != LiveTvSection.Guide) return
+        val fromScreen = screen
+        val targetScreen = when (section) {
+            LiveTvSection.Guide -> LiveTvScreen.Guide
+            LiveTvSection.Sports -> LiveTvScreen.Sports
+            LiveTvSection.Recordings -> LiveTvScreen.Recordings
+            LiveTvSection.Reminders -> LiveTvScreen.Reminders
+        }
+        val focusTab = tabToFocusAfterSectionSwitch(
+            from = fromScreen,
+            to = targetScreen,
+            viaTab = fromTab,
+        )
         when (section) {
             LiveTvSection.Guide -> if (screen != LiveTvScreen.Guide) showGuide()
             LiveTvSection.Sports -> {
@@ -1273,6 +1293,9 @@ private fun LiveTvHome(
             }
             LiveTvSection.Recordings -> leave(LiveTvScreen.Recordings)
             LiveTvSection.Reminders -> leave(LiveTvScreen.Reminders)
+        }
+        if (focusTab != null && screen == targetScreen) {
+            pendingTabFocus = SectionTabFocusRequest(focusTab)
         }
     }
 
@@ -1313,11 +1336,19 @@ private fun LiveTvHome(
         if (activeSection != null) {
             LiveTvSectionTabs(
                 selected = activeSection,
-                onSelect = ::selectSection,
+                onSelect = { section -> selectSection(section, fromTab = true) },
+                focusRequest = pendingTabFocus?.takeIf { it.section == activeSection },
+                stopFocusRequestWhen = { contentHasFocus[0] },
+                onFocusRequestHandled = { pendingTabFocus = null },
                 modifier = Modifier.padding(start = LiveTvDimens.SafeArea, top = contentTopInset, end = LiveTvDimens.SafeArea),
             )
         }
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .onFocusChanged { contentHasFocus[0] = it.hasFocus },
+        ) {
         when (screen) {
             LiveTvScreen.Guide -> LiveTvGuideScreen(
                 viewModel = viewModel,
@@ -1336,7 +1367,8 @@ private fun LiveTvHome(
                 onOpenSearch = { leave(LiveTvScreen.Search) },
                 onOpenSettings = { leave(LiveTvScreen.Settings) },
                 onDebugTuneFirst = ::tuneFirstChannel,
-                onSelectSection = { section -> selectSection(section) },
+                onSelectSection = { section -> selectSection(section, fromTab = true) },
+                onShortcutSection = { section -> selectSection(section, fromTab = false) },
                 onOverlayOpenChange = { guideOverlayOpen = it },
                 contentTopInset = contentTopInset,
                 restoreFocusOnEntry = returnedToGuide,

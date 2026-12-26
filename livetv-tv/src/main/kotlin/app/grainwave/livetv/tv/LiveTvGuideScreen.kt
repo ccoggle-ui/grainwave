@@ -155,6 +155,7 @@ internal fun LiveTvGuideScreen(
     onDebugTuneFirst: () -> Unit,
     onSelectSection: (LiveTvSection) -> Unit,
     modifier: Modifier = Modifier,
+    onShortcutSection: (LiveTvSection) -> Unit = onSelectSection,
     onOverlayOpenChange: (Boolean) -> Unit = {},
     contentTopInset: Dp = 0.dp,
     restoreFocusOnEntry: Boolean = false,
@@ -241,8 +242,8 @@ internal fun LiveTvGuideScreen(
                     railExpanded = false
                     viewModel.onAction(GuideAction.SelectGroup(ChannelGroupIds.FAVORITES))
                 }
-                RemoteAction.RECORDINGS -> onSelectSection(LiveTvSection.Recordings)
-                RemoteAction.SPORTS -> onSelectSection(LiveTvSection.Sports)
+                RemoteAction.RECORDINGS -> onShortcutSection(LiveTvSection.Recordings)
+                RemoteAction.SPORTS -> onShortcutSection(LiveTvSection.Sports)
                 RemoteAction.MULTI_VIEW -> {
                     if (!entitlements.has(ProFeature.MULTI_VIEW)) {
                         if (onOpenPro != null) onOpenPro() else showProFallback = true

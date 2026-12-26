@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -236,9 +237,18 @@ internal fun RecordingsTvContent(
         visibleState.isEmpty -> "empty"
         else -> null
     }
+    val loadingHasFocus = remember { BooleanArray(1) }
+    val previousStatusMode = remember { arrayOf<String?>(null) }
+    val handOffFromLoading = remember(statusMode) {
+        val previous = previousStatusMode[0]
+        previousStatusMode[0] = statusMode
+        previous == "loading" && statusMode == null && loadingHasFocus[0]
+    }
     LaunchedEffect(statusMode) {
         if (statusMode != null) {
             requestFocusWhenAttached { statusFocus }
+        } else if (handOffFromLoading && focusRowId == null) {
+            focusRowId = visibleState.rowIds().firstOrNull()
         }
     }
     Column(
@@ -277,6 +287,7 @@ internal fun RecordingsTvContent(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
+                        .onFocusChanged { loadingHasFocus[0] = it.hasFocus }
                         .focusRequester(statusFocus)
                         .focusable(),
                 )
@@ -470,7 +481,7 @@ private fun RecordingRow(
                     label = stringResource(R.string.livetv_recordings_play),
                     icon = Icons.Filled.PlayArrow,
                     onClick = { actions.onPlay(recording.id) },
-                    variant = LiveTvPillVariant.Filled,
+                    variant = LiveTvPillVariant.Hollow,
                     focusRequester = rowFocus,
                     heightOverride = 36.dp,
                     horizontalPaddingOverride = 16.dp,

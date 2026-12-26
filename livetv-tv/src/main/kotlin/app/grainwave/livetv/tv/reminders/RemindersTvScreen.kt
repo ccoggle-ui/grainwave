@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Notifications
@@ -120,9 +120,19 @@ internal fun RemindersTvContent(
         reminders.sortedBy { it.startMs() ?: Long.MAX_VALUE }
     }
     val emptyFocus = remember { FocusRequester() }
+    val firstRowFocus = remember { FocusRequester() }
+    val emptyHasFocus = remember { BooleanArray(1) }
+    val wasEmpty = remember { BooleanArray(1) }
+    val handOffFromEmpty = remember(sorted.isEmpty()) {
+        val previous = wasEmpty[0]
+        wasEmpty[0] = sorted.isEmpty()
+        previous && sorted.isNotEmpty() && emptyHasFocus[0]
+    }
     LaunchedEffect(sorted.isEmpty()) {
         if (sorted.isEmpty()) {
             requestFocusWhenAttached { emptyFocus }
+        } else if (handOffFromEmpty) {
+            requestFocusWhenAttached { firstRowFocus }
         }
     }
 
@@ -141,6 +151,7 @@ internal fun RemindersTvContent(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .onFocusChanged { emptyHasFocus[0] = it.hasFocus }
                     .then(if (onRefresh == null) Modifier.focusRequester(emptyFocus).focusable() else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
@@ -175,12 +186,13 @@ internal fun RemindersTvContent(
                 contentPadding = PaddingValues(bottom = LiveTvDimens.SafeAreaVertical),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(sorted, key = { reminder -> reminder.key }) { reminder ->
+                itemsIndexed(sorted, key = { _, reminder -> reminder.key }) { index, reminder ->
                     ReminderRow(
                         reminder = reminder,
                         channelName = channelNameFor(reminder.channelId),
                         busy = removingKey == reminder.key,
                         onRemove = { onRemove(reminder) },
+                        focusRequester = firstRowFocus.takeIf { index == 0 },
                     )
                 }
             }
@@ -194,6 +206,7 @@ private fun ReminderRow(
     channelName: String?,
     busy: Boolean,
     onRemove: () -> Unit,
+    focusRequester: FocusRequester? = null,
 ) {
     val shape = LiveTvShapes.NestedGroupShape
     val context = LocalContext.current
@@ -217,6 +230,7 @@ private fun ReminderRow(
                 color = if (rowFocused) LiveTvColors.CardFocusBorder else LiveTvColors.CardBorder,
                 shape = shape,
             )
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { rowFocused = it.hasFocus }
             .focusable()
             .padding(horizontal = 16.dp, vertical = 12.dp),
