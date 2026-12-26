@@ -1678,6 +1678,7 @@ class LivePlayerController(
         hls: Boolean,
         expiresAtMs: Long? = null,
         refresh: (suspend () -> RecordingPlayTarget?)? = null,
+        capturedDurationMs: Long? = null,
     ) {
         if (released) return
         val expected = ++generation
@@ -1708,7 +1709,10 @@ class LivePlayerController(
         engine.setDataSourceFactory(null)
         recordingMode = true
         recordingRefresh = refresh
-        _recording.value = RecordingPlayback(title = title)
+        _recording.value = RecordingPlayback(
+            title = title,
+            capturedDurationMs = capturedDurationMs?.takeIf { it > 0L },
+        )
         _state.value = LiveState.Idle
         tuneJob =
             scope.launch {
@@ -1727,11 +1731,11 @@ class LivePlayerController(
             }
     }
 
-    /** Moves the recording by [deltaMs], clamped to its start and, once the player knows it, its end. Ignored in live mode. */
+    /** Moves the recording by [deltaMs], clamped to its start and, once known, its captured end. Ignored in live mode. */
     fun seekBy(deltaMs: Long) {
         if (released || !recordingMode) return
         val player = engine.player ?: return
-        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L }
+        val duration = effectiveRecordingDurationMs(player.duration, _recording.value?.capturedDurationMs)
         val target = (player.currentPosition + deltaMs).coerceAtLeast(0L)
         player.seekTo(if (duration != null) minOf(target, duration) else target)
     }

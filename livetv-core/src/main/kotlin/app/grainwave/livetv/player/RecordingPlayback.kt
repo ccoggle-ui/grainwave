@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.player
 
+import androidx.media3.common.C
+import app.grainwave.livetv.api.RecordingDto
+import app.grainwave.livetv.recordings.capturedEndMs
+import app.grainwave.livetv.recordings.capturedStartMs
+
 /**
  * A DVR recording on the shared player, exposed by [LivePlayerController.recording] while the
  * controller is in recording mode (`null` in live mode).
@@ -8,7 +13,8 @@ package app.grainwave.livetv.player
  * Recording mode keeps [LivePlayerController.state] at [LiveState.Idle]: no channel is on air, so
  * the live banner, retry overlays and zap bookkeeping never see a recording. Play/pause, position and
  * duration are read from the Media3 player the UI already binds; this value carries only what the
- * player cannot tell the UI on its own.
+ * player cannot tell the UI on its own, plus [capturedDurationMs] as a fallback when the player
+ * reports no duration.
  */
 data class RecordingPlayback(
     val title: String,
@@ -16,7 +22,35 @@ data class RecordingPlayback(
     val ended: Boolean = false,
     /** The player could not play the recording; no retry runs in recording mode. */
     val failed: Boolean = false,
+    /**
+     * Captured recording length in milliseconds derived from `recordStart`/`recordEnd` (or
+     * `start`/`end` on an older gateway), used when Media3 reports [C.TIME_UNSET].
+     */
+    val capturedDurationMs: Long? = null,
 )
+
+/**
+ * Captured length of [recording] in milliseconds, using `recordStart`/`recordEnd` when present and
+ * falling back to `start`/`end` for older gateways. Returns null when either edge is unparseable or
+ * the span is not positive.
+ */
+fun recordingCapturedDurationMs(recording: RecordingDto): Long? {
+    val startMs = recording.capturedStartMs() ?: return null
+    val endMs = recording.capturedEndMs() ?: return null
+    return (endMs - startMs).takeIf { it > 0L }
+}
+
+/**
+ * Effective playback duration for recording progress bars and seek clamping: uses
+ * [playerDurationMs] when Media3 reports a known positive duration, and falls back to
+ * [capturedDurationMs] otherwise. Returns null when neither is positive.
+ */
+fun effectiveRecordingDurationMs(
+    playerDurationMs: Long,
+    capturedDurationMs: Long?,
+): Long? =
+    playerDurationMs.takeIf { it != C.TIME_UNSET && it > 0L }
+        ?: capturedDurationMs?.takeIf { it > 0L }
 
 /**
  * A signed recording playback target returned by a refresh provider.

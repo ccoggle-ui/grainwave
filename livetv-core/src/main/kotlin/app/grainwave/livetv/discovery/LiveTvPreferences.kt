@@ -16,6 +16,10 @@ import app.grainwave.livetv.guide.custom.decodeGuideCustomization
 import app.grainwave.livetv.guide.custom.encodeGuideCustomization
 import app.grainwave.livetv.player.LiveAspectMode
 import app.grainwave.livetv.player.LiveStartBufferPreset
+import app.grainwave.livetv.recordings.RECORDING_PAD_END_MINUTES_DEFAULT
+import app.grainwave.livetv.recordings.RECORDING_PAD_START_MINUTES_DEFAULT
+import app.grainwave.livetv.recordings.RecordingPadding
+import app.grainwave.livetv.recordings.clampRecordingPaddingMinutes
 import app.grainwave.livetv.reminders.REMINDER_LEAD_MINUTES_DEFAULT
 import app.grainwave.livetv.reminders.normalizeReminderLeadMinutes
 import app.grainwave.livetv.remote.RemoteAction
@@ -83,7 +87,16 @@ data class LiveTvGatewayPrefs(
     val multiViewFourTileLayout: MultiViewFourTileLayout = MultiViewFourTileLayout.DEFAULT,
     val remoteShortcuts: Map<RemoteButton, RemoteAction> = emptyMap(),
     val guideCustomization: GuideCustomization = GuideCustomization.DEFAULT,
-)
+    val recordingPadStartMinutes: Int = RECORDING_PAD_START_MINUTES_DEFAULT,
+    val recordingPadEndMinutes: Int = RECORDING_PAD_END_MINUTES_DEFAULT,
+) {
+    /** Per-device recording start/end padding bundled for request builders and settings UI. */
+    val recordingPadding: RecordingPadding
+        get() = RecordingPadding(
+            startMinutes = recordingPadStartMinutes,
+            endMinutes = recordingPadEndMinutes,
+        )
+}
 
 /**
  * DataStore-backed persistence for the Live TV preferences above.
@@ -140,6 +153,12 @@ class LiveTvPreferences(
                 multiViewFourTileLayout = MultiViewFourTileLayout.fromWire(prefs[KEY_MULTI_VIEW_FOUR_TILE_LAYOUT]),
                 remoteShortcuts = decodeRemoteShortcuts(prefs[KEY_REMOTE_SHORTCUTS]),
                 guideCustomization = decodeGuideCustomization(prefs[KEY_GUIDE_CUSTOMIZATION]),
+                recordingPadStartMinutes = clampRecordingPaddingMinutes(
+                    prefs[KEY_RECORDING_PAD_START_MINUTES] ?: RECORDING_PAD_START_MINUTES_DEFAULT,
+                ),
+                recordingPadEndMinutes = clampRecordingPaddingMinutes(
+                    prefs[KEY_RECORDING_PAD_END_MINUTES] ?: RECORDING_PAD_END_MINUTES_DEFAULT,
+                ),
             )
         }
         .onEach {
@@ -173,6 +192,10 @@ class LiveTvPreferences(
     /** Device-local EPG guide customization settings (Pro). */
     val guideCustomization: Flow<GuideCustomization> =
         state.map { it.guideCustomization }.distinctUntilChanged()
+
+    /** Per-device recording start/end padding in minutes, clamped to `0..60`. */
+    val recordingPadding: Flow<RecordingPadding> =
+        state.map { it.recordingPadding }.distinctUntilChanged()
 
     /** Persists the last resolved gateway base URL. */
     suspend fun setDiscoveredGatewayUrl(url: String?) {
@@ -312,6 +335,20 @@ class LiveTvPreferences(
         }
     }
 
+    /** Persists how many minutes early new recordings start, clamped to `0..60`. */
+    suspend fun setRecordingPadStartMinutes(minutes: Int) {
+        dataStore.edit { prefs ->
+            prefs[KEY_RECORDING_PAD_START_MINUTES] = clampRecordingPaddingMinutes(minutes)
+        }
+    }
+
+    /** Persists how many minutes late new recordings end, clamped to `0..60`. */
+    suspend fun setRecordingPadEndMinutes(minutes: Int) {
+        dataStore.edit { prefs ->
+            prefs[KEY_RECORDING_PAD_END_MINUTES] = clampRecordingPaddingMinutes(minutes)
+        }
+    }
+
     companion object {
         const val DATA_STORE_NAME: String = "livetv_prefs"
 
@@ -328,6 +365,8 @@ class LiveTvPreferences(
         private val KEY_MULTI_VIEW_FOUR_TILE_LAYOUT = stringPreferencesKey("multi_view_four_tile_layout")
         private val KEY_REMOTE_SHORTCUTS = stringPreferencesKey("remote_shortcuts")
         private val KEY_GUIDE_CUSTOMIZATION = stringPreferencesKey("guide_customization")
+        private val KEY_RECORDING_PAD_START_MINUTES = intPreferencesKey("recording_pad_start_minutes")
+        private val KEY_RECORDING_PAD_END_MINUTES = intPreferencesKey("recording_pad_end_minutes")
 
         /** Creates the singleton `livetv_prefs` DataStore in [context]. */
         fun createDataStore(context: Context): DataStore<Preferences> =

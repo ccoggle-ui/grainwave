@@ -36,6 +36,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -190,6 +191,10 @@ class LiveTvApiTest {
                 path == "/livetv/api/v1/recordings/rec-2" && method == HttpMethod.Delete ->
                     respond("", HttpStatusCode.NoContent)
 
+                path == "/livetv/api/v1/recordings/rec-1/stop" && method == HttpMethod.Post -> jsonOk(
+                    """{"id":"rec-1","channelId":101,"channelName":"ESPN","start":"2026-12-03T18:00:00Z","end":"2026-12-03T19:00:00Z","recordStart":"2026-12-03T17:59:00Z","recordEnd":"2026-12-03T18:22:00Z","status":"stopped","title":"SportsCenter","playable":true}""",
+                )
+
                 path == "/livetv/api/v1/recordings/rec-1/play" && method == HttpMethod.Post -> jsonOk(
                     """{"url":"https://silo.example.invalid/livetv/rec/rectok","token":"rectok","kind":"file","expiresAt":"2026-12-03T19:00:00Z"}""",
                 )
@@ -294,6 +299,9 @@ class LiveTvApiTest {
             (api.createRecording(CreateRecordingRequest(channelId = 101, start = "2026-12-03T20:00:00Z", end = "2026-12-03T21:00:00Z")) as GatewayResult.Success).data.id,
         )
         assertTrue(api.deleteRecording("rec-2") is GatewayResult.Success)
+        val stopped = (api.stopRecording("rec-1") as GatewayResult.Success).data
+        assertEquals("stopped", stopped.status)
+        assertEquals("2026-12-03T18:22:00Z", stopped.recordEnd)
         assertEquals("file", (api.playRecording("rec-1") as GatewayResult.Success).data.kind)
 
         assertTrue(capturedRequests.any { it.headers[HttpHeaders.Authorization] == "Bearer silo-token-1" })
@@ -618,6 +626,66 @@ class LiveTvApiTest {
     private suspend fun <T> settle(what: String, block: suspend () -> T): T =
         withTimeoutOrNull(SETTLE_TIMEOUT_MS) { block() }
             ?: throw AssertionError("timed out waiting for $what")
+
+    @Test
+    fun `old gateway recording json decodes cleanly and null pad fields are omitted when encoded`() {
+        val oldJson =
+            """{"id":"rec-old","channelId":7,"channelName":"News","start":"2026-12-03T20:00:00Z","end":"2026-12-03T21:00:00Z","status":"completed","title":"News at 8","playable":true}"""
+        val decoded = LiveTvJson.decodeFromString<RecordingDto>(oldJson)
+        assertEquals("rec-old", decoded.id)
+        assertNull(decoded.recordStart)
+        assertNull(decoded.recordEnd)
+        assertNull(decoded.notice)
+
+        val newJson =
+            """{"id":"rec-new","channelId":7,"start":"2026-12-03T20:00:00Z","end":"2026-12-03T21:00:00Z","recordStart":"2026-12-03T20:03:00Z","recordEnd":"2026-12-03T21:05:00Z","notice":"starts_late","status":"scheduled","playable":false}"""
+        val decodedNew = LiveTvJson.decodeFromString<RecordingDto>(newJson)
+        assertEquals("2026-12-03T20:03:00Z", decodedNew.recordStart)
+        assertEquals("2026-12-03T21:05:00Z", decodedNew.recordEnd)
+        assertEquals("starts_late", decodedNew.notice)
+
+        val unpadded = LiveTvJson.encodeToString(
+            CreateRecordingRequest(channelId = 7, programmeId = "p-1", title = "News"),
+        )
+        assertFalse("padStartMinutes must be omitted when null", unpadded.contains("padStartMinutes"))
+        assertFalse("padEndMinutes must be omitted when null", unpadded.contains("padEndMinutes"))
+
+        val padded = LiveTvJson.encodeToString(
+            CreateRecordingRequest(
+                channelId = 7,
+                programmeId = "p-1",
+                title = "News",
+                padStartMinutes = 0,
+                padEndMinutes = 5,
+            ),
+        )
+        assertTrue("explicit zero padStartMinutes must be sent", padded.contains("\"padStartMinutes\":0"))
+        assertTrue("explicit padEndMinutes must be sent", padded.contains("\"padEndMinutes\":5"))
+    }
+
+    @Test
+    fun `stopRecording maps 409 recording_not_active to a typed Problem`() = runTest {
+        val client = mockHttpClient { request ->
+            assertEquals("/livetv/api/v1/recordings/rec-done/stop", request.url.encodedPath)
+            assertEquals(HttpMethod.Post, request.method)
+            respond(
+                """{"type":"about:blank","title":"Conflict","status":409,"code":"recording_not_active","detail":"Recording is not running"}""",
+                HttpStatusCode.Conflict,
+                headersOf(HttpHeaders.ContentType, "application/problem+json"),
+            )
+        }
+        val api = LiveTvApi(
+            httpClient = client,
+            sessionProvider = FakeSiloSessionProvider("https://silo.example.invalid", "tok"),
+            baseUrlProvider = { "https://silo.example.invalid/livetv" },
+        )
+
+        val result = api.stopRecording("rec-done")
+        val problem = result as GatewayResult.Problem
+        assertEquals(409, problem.status)
+        assertEquals(GatewayProblemCodes.RECORDING_NOT_ACTIVE, problem.code)
+        client.close()
+    }
 
     /**
      * A gateway client whose engine runs on the test scheduler.

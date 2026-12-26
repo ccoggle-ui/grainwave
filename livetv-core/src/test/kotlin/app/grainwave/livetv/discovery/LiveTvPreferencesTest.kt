@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.discovery
 
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import app.grainwave.livetv.player.LiveStartBufferPreset
+import app.grainwave.livetv.recordings.RecordingPadding
 import app.grainwave.livetv.reminders.REMINDER_LEAD_MINUTES_DEFAULT
 import app.grainwave.livetv.reminders.REMINDER_LEAD_TIME_MS
 import app.grainwave.livetv.reminders.reminderLeadMs
@@ -101,5 +104,39 @@ class LiveTvPreferencesTest {
         preferences.setHideSportsScores(false)
 
         assertFalse(preferences.hideSportsScores.first { hidden -> !hidden })
+    }
+
+    @Test
+    fun `recording padding defaults, round-trips, and clamps out-of-range stored values on read`() = runTest {
+        val store = InMemoryPreferencesDataStore()
+        val preferences = LiveTvPreferences(store)
+
+        val initial = preferences.state.first()
+        assertEquals(1, initial.recordingPadStartMinutes)
+        assertEquals(5, initial.recordingPadEndMinutes)
+        assertEquals(RecordingPadding(1, 5), initial.recordingPadding)
+
+        preferences.setRecordingPadStartMinutes(10)
+        preferences.setRecordingPadEndMinutes(30)
+        val updated = preferences.recordingPadding.first { it == RecordingPadding(10, 30) }
+        assertEquals(10, updated.startMinutes)
+        assertEquals(30, updated.endMinutes)
+
+        // Values outside 0..60 written directly to the store clamp on read; in-range values pass through.
+        store.edit { prefs ->
+            prefs[intPreferencesKey("recording_pad_start_minutes")] = -7
+            prefs[intPreferencesKey("recording_pad_end_minutes")] = 95
+        }
+        val clamped = preferences.recordingPadding.first { it == RecordingPadding(0, 60) }
+        assertEquals(0, clamped.startMinutes)
+        assertEquals(60, clamped.endMinutes)
+
+        store.edit { prefs ->
+            prefs[intPreferencesKey("recording_pad_start_minutes")] = 7
+            prefs[intPreferencesKey("recording_pad_end_minutes")] = 12
+        }
+        val custom = preferences.recordingPadding.first { it == RecordingPadding(7, 12) }
+        assertEquals(7, custom.startMinutes)
+        assertEquals(12, custom.endMinutes)
     }
 }

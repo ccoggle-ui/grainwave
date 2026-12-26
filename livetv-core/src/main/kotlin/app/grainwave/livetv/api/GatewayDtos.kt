@@ -33,6 +33,7 @@ object GatewayProblemCodes {
     const val GAME_NOT_FOUND: String = "game_not_found"
     const val RECORDING_LIMIT_REACHED: String = "recording_limit_reached"
     const val RECORDING_CONFLICT: String = "recording_conflict"
+    const val RECORDING_NOT_ACTIVE: String = "recording_not_active"
 }
 
 /** Well-known feature names advertised by the Live TV gateway in `/api/v1/info` and `/api/v1/me`. */
@@ -43,6 +44,8 @@ object GatewayFeatureNames {
     const val CHANNELS_GROUP_LAYOUT: String = "channels.groupLayout"
     const val LIVE_PAUSE: String = "live.pause"
     const val STREAM_HLS: String = "stream_hls"
+    const val DVR_PADDING: String = "dvr.padding"
+    const val DVR_STOP: String = "dvr.stop"
 }
 
 /** Rejection body returned by the stream relay on 429 or 503. */
@@ -263,6 +266,8 @@ data class CreateRecordingRequest(
     val start: String? = null,
     val end: String? = null,
     val title: String? = null,
+    val padStartMinutes: Int? = null,
+    val padEndMinutes: Int? = null,
 )
 
 /** Recording metadata returned by the DVR endpoints. */
@@ -278,6 +283,9 @@ data class RecordingDto(
     val subTitle: String? = null,
     val description: String? = null,
     val playable: Boolean,
+    val recordStart: String? = null,
+    val recordEnd: String? = null,
+    val notice: String? = null,
 )
 
 /** Response from `GET /livetv/api/v1/recordings`. */

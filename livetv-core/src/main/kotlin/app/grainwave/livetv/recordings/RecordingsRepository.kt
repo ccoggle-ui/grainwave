@@ -26,6 +26,9 @@ interface RecordingsSource {
     /** `DELETE /livetv/api/v1/recordings/{id}`: owner-only on the gateway. */
     suspend fun delete(recordingId: String): GatewayResult<Unit>
 
+    /** `POST /livetv/api/v1/recordings/{id}/stop`: stops a running recording and keeps the file. */
+    suspend fun stop(recordingId: String): GatewayResult<RecordingDto>
+
     /** `POST /livetv/api/v1/recordings/{id}/play`: a signed relay URL for the player. */
     suspend fun play(recordingId: String): GatewayResult<RecordingPlayResponse>
 }
@@ -40,6 +43,8 @@ class RecordingsRepository(
         api.createRecording(request)
 
     override suspend fun delete(recordingId: String): GatewayResult<Unit> = api.deleteRecording(recordingId)
+
+    override suspend fun stop(recordingId: String): GatewayResult<RecordingDto> = api.stopRecording(recordingId)
 
     override suspend fun play(recordingId: String): GatewayResult<RecordingPlayResponse> =
         api.playRecording(recordingId)
@@ -63,16 +68,27 @@ fun RecordingPlayResponse.toPlayTarget(): RecordingPlayTarget =
  * The create request a Record action sends for [channelId], or null when nothing on the channel is
  * still to air at [nowMs].
  *
- * - A programme that has not started is recorded by its id.
- * - A programme on air is recorded from [nowMs] to its end.
- * - A [programme] that already ended (a long press on a past cell), or no programme at all, falls back to
- *   the programme on air at [nowMs] in [programmesOnChannel], so the viewer records what is on now.
+ * When [paddingSupported] is true (gateway advertises `dvr.padding`):
+ * - A future programme is requested by `programmeId` with both [padding] fields clamped to `0..60`.
+ * - A programme already on air with a usable `id` is requested by `programmeId` with
+ *   `padStartMinutes = 0` and `padEndMinutes` from [padding].
+ * - A programme without a usable `id` falls back to an explicit `start`/`end` window with no pad
+ *   fields (`nowMs` to `end` when already on air).
+ *
+ * When [paddingSupported] is false (older gateway):
+ * - A future programme is requested by `programmeId`, no pad fields.
+ * - A programme on air is requested from [nowMs] to its `end`, no pad fields.
+ *
+ * A [programme] that already ended (a long press on a past cell), or no programme at all, falls back
+ * to the programme on air at [nowMs] in [programmesOnChannel], so the viewer records what is on now.
  */
 fun recordingRequestFor(
     channelId: Int,
     programme: GuideProgrammeDto?,
     programmesOnChannel: List<GuideProgrammeDto>,
     nowMs: Long,
+    padding: RecordingPadding = RecordingPadding.DEFAULT,
+    paddingSupported: Boolean = false,
 ): CreateRecordingRequest? {
     val target = programme?.takeIf { parseGuideInstantMs(it.end)?.let { end -> end > nowMs } == true }
         ?: programmesOnChannel.firstOrNull { candidate ->
@@ -84,8 +100,45 @@ fun recordingRequestFor(
     val start = parseGuideInstantMs(target.start) ?: return null
     val end = parseGuideInstantMs(target.end) ?: return null
     if (end <= nowMs) return null
+    if (!paddingSupported) {
+        return if (start > nowMs) {
+            CreateRecordingRequest(channelId = channelId, programmeId = target.id, title = target.title)
+        } else {
+            CreateRecordingRequest(
+                channelId = channelId,
+                start = formatGuideInstantUtc(nowMs),
+                end = target.end,
+                title = target.title,
+            )
+        }
+    }
+    val padStart = clampRecordingPaddingMinutes(padding.startMinutes)
+    val padEnd = clampRecordingPaddingMinutes(padding.endMinutes)
     return if (start > nowMs) {
-        CreateRecordingRequest(channelId = channelId, programmeId = target.id, title = target.title)
+        if (target.id.isNotBlank()) {
+            CreateRecordingRequest(
+                channelId = channelId,
+                programmeId = target.id,
+                title = target.title,
+                padStartMinutes = padStart,
+                padEndMinutes = padEnd,
+            )
+        } else {
+            CreateRecordingRequest(
+                channelId = channelId,
+                start = target.start,
+                end = target.end,
+                title = target.title,
+            )
+        }
+    } else if (target.id.isNotBlank()) {
+        CreateRecordingRequest(
+            channelId = channelId,
+            programmeId = target.id,
+            title = target.title,
+            padStartMinutes = 0,
+            padEndMinutes = padEnd,
+        )
     } else {
         CreateRecordingRequest(
             channelId = channelId,
@@ -95,3 +148,28 @@ fun recordingRequestFor(
         )
     }
 }
+
+/**
+ * Builds a manual create request from [nowMs] to `nowMs + durationMinutes` for a channel with no
+ * guide data, titled with [channelName] and without padding.
+ *
+ * [durationMinutes] must be one of [MANUAL_RECORDING_DURATION_OPTIONS_MINUTES] (30, 60 or 120);
+ * returns null otherwise.
+ */
+fun manualRecordingRequest(
+    channelId: Int,
+    channelName: String,
+    durationMinutes: Int,
+    nowMs: Long,
+): CreateRecordingRequest? {
+    if (durationMinutes !in MANUAL_RECORDING_DURATION_OPTIONS_MINUTES) return null
+    val endMs = nowMs + durationMinutes * MINUTE_MS
+    return CreateRecordingRequest(
+        channelId = channelId,
+        start = formatGuideInstantUtc(nowMs),
+        end = formatGuideInstantUtc(endMs),
+        title = channelName.trim().takeIf { it.isNotEmpty() },
+    )
+}
+
+private const val MINUTE_MS: Long = 60_000L

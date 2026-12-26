@@ -596,6 +596,18 @@ class LiveTvApi(
             parseSuccess = { response -> discardResponse(response) },
         )
 
+    /** Stops an in-progress recording owned by the active caller, keeping what was captured. */
+    suspend fun stopRecording(recordingId: String): GatewayResult<RecordingDto> =
+        executeAuthenticated(
+            buildRequest = { base, authorization ->
+                httpClient.post {
+                    header(HttpHeaders.Authorization, authorization)
+                    applyGatewayUrl(base, "api", "v1", "recordings", recordingId, "stop")
+                }
+            },
+            parseSuccess = { it.body() },
+        )
+
     /** Requests a signed playback token and URL for [recordingId]. */
     suspend fun playRecording(recordingId: String): GatewayResult<RecordingPlayResponse> =
         executeAuthenticated(
