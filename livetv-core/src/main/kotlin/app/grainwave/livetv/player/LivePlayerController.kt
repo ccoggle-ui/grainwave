@@ -654,7 +654,8 @@ class ExoLivePlayerEngine(
                 .setUri(Uri.parse(url))
                 .setMimeType(MimeTypes.APPLICATION_M3U8)
                 .build()
-            exoPlayer.setMediaItem(item)
+            // A running recording is a live playlist, which would otherwise open near its live end.
+            exoPlayer.setMediaItem(item, 0L)
         } else {
             exoPlayer.setMediaSource(recordingMediaSource(url))
         }
