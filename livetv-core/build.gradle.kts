@@ -82,6 +82,7 @@ dependencies {
     // Live playback plumbing (Media3 sources over the app's OkHttp stack).
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.extractor)
     implementation(libs.media3.datasource.okhttp)
 
     // DI and the background guide refresh. WorkManager comes in through the
