@@ -85,9 +85,11 @@ object LiveTvPhonePlayerWindow {
     /**
      * Closes a live channel or recording left in Picture in Picture when another one opens. Android
      * gives the window its own task, so the new player is a second activity instead of a new intent.
+     * Replacing a live player is a channel change rather than ending Live TV, so the replaced
+     * activity does not clear the Live TV sleep timer.
      */
     internal fun closeOthers(activity: LivePlayerPhoneActivity) {
-        hosts.closeAllExcept(activity, LivePlayerPhoneActivity::closeForOtherVideo)
+        hosts.closeAllExcept(activity, LivePlayerPhoneActivity::closeForReplacement)
     }
 
     /**

@@ -25,6 +25,7 @@ internal class LivePauseSessionHandle(
     val controller: LivePlayerController,
     val metadata: StateFlow<LivePauseMetadata>,
     val onServiceDestroyed: () -> Unit,
+    val onPlaybackEnded: () -> Unit = {},
 )
 
 /**
@@ -43,6 +44,7 @@ internal object LivePauseMediaBridge {
         controller: LivePlayerController,
         metadata: StateFlow<LivePauseMetadata>,
         onServiceDestroyed: () -> Unit,
+        onPlaybackEnded: () -> Unit = {},
     ): Long {
         val token = nextToken.getAndIncrement()
         _active.value = LivePauseSessionHandle(
@@ -50,6 +52,7 @@ internal object LivePauseMediaBridge {
             controller = controller,
             metadata = metadata,
             onServiceDestroyed = onServiceDestroyed,
+            onPlaybackEnded = onPlaybackEnded,
         )
         return token
     }

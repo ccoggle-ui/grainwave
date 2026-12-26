@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,6 +84,7 @@ object MiniGuideTestTags {
     const val AUDIO_OPTIONS: String = "mini_guide_audio_options"
     const val SUBTITLE_OPTIONS: String = "mini_guide_subtitle_options"
     const val PICTURE_OPTIONS: String = "mini_guide_picture_options"
+    const val SLEEP_TIMER: String = "mini_guide_sleep_timer"
     const val ADD_TO_LIST: String = "mini_guide_add_to_list"
     const val ADD_TO_MULTI_VIEW: String = "mini_guide_add_to_multi_view"
 
@@ -150,6 +152,10 @@ fun MiniGuideOverlay(
     onOpenAudio: (() -> Unit)? = null,
     onOpenSubtitles: (() -> Unit)? = null,
     onOpenPicture: (() -> Unit)? = null,
+    onOpenSleepTimer: (() -> Unit)? = null,
+    sleepTimerDetail: String? = null,
+    /** Each new value above zero takes focus back to the Sleep timer row after its sheet closes. */
+    sleepTimerFocusTick: Int = 0,
     extraActions: List<MiniGuideAction> = emptyList(),
     idleTimeoutMs: Long = MINI_GUIDE_IDLE_TIMEOUT_MS,
     clockMs: () -> Long = ::systemClockMs,
@@ -187,6 +193,7 @@ fun MiniGuideOverlay(
     val listState = rememberLazyListState()
     val focusRequester = remember { FocusRequester() }
     val recordFocus = remember { FocusRequester() }
+    val sleepTimerFocus = remember { FocusRequester() }
     var recordFocusPending by remember { mutableStateOf(openOnRecord) }
     val focusTargetIndex = channels.indexOfFirst { it.channelId == currentChannelId }.coerceAtLeast(0)
     var highlightedChannelId by remember { mutableStateOf(currentChannelId) }
@@ -199,6 +206,7 @@ fun MiniGuideOverlay(
         onOpenAudio != null -> "audio"
         onOpenSubtitles != null -> "subtitles"
         onOpenPicture != null -> "picture"
+        onOpenSleepTimer != null -> "sleep_timer"
         onAddToList != null && highlightedChannelId != null -> "add_to_list"
         onAddToMultiView != null && highlightedChannelId != null -> "add_to_multi_view"
         firstEnabledExtraIndex != null -> "extra_$firstEnabledExtraIndex"
@@ -221,6 +229,9 @@ fun MiniGuideOverlay(
     }
     LaunchedEffect(recordFocusTick) {
         if (recordFocusTick > 0 && recordRow != null) requestFocusWhenAttached { recordFocus }
+    }
+    LaunchedEffect(sleepTimerFocusTick) {
+        if (sleepTimerFocusTick > 0 && onOpenSleepTimer != null) requestFocusWhenAttached { sleepTimerFocus }
     }
 
     Box(
@@ -364,6 +375,18 @@ fun MiniGuideOverlay(
                             .testTag(MiniGuideTestTags.PICTURE_OPTIONS),
                     )
                 }
+                onOpenSleepTimer?.let { openSleepTimer ->
+                    MiniGuideActionRow(
+                        label = stringResource(R.string.livetv_sleep_timer),
+                        icon = Icons.Rounded.Bedtime,
+                        detail = sleepTimerDetail,
+                        onClick = openSleepTimer,
+                        modifier = Modifier
+                            .then(if (emptyFocusTarget == "sleep_timer") Modifier.focusRequester(focusRequester) else Modifier)
+                            .focusRequester(sleepTimerFocus)
+                            .testTag(MiniGuideTestTags.SLEEP_TIMER),
+                    )
+                }
                 onAddToList?.let { addToList ->
                     val target = highlightedChannelId
                     MiniGuideActionRow(
@@ -422,10 +445,12 @@ private fun MiniGuideActionRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    detail: String? = null,
 ) {
     val actionInteraction = remember { MutableInteractionSource() }
     val actionFocused by actionInteraction.collectIsFocusedAsState()
     val actionContent = if (actionFocused) LiveTvColors.Ink else LiveTvColors.Paper
+    val detailColor = if (actionFocused) LiveTvColors.InkMuted else LiveTvColors.SecondaryText
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -468,7 +493,17 @@ private fun MiniGuideActionRow(
                 color = actionContent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            if (!detail.isNullOrBlank()) {
+                Text(
+                    text = detail,
+                    style = LiveTvType.rowDetail().copy(fontFeatureSettings = "tnum"),
+                    color = detailColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

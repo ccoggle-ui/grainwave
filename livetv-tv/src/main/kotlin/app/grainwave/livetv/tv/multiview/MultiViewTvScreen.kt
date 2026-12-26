@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.tv.multiview
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -18,13 +19,16 @@ import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -62,12 +66,21 @@ import app.grainwave.livetv.player.MultiViewCapability
 import app.grainwave.livetv.player.MultiViewPlayerPool
 import app.grainwave.livetv.player.MultiViewTileState
 import app.grainwave.livetv.repository.ChannelGroupView
+import app.grainwave.livetv.sleep.LiveSleepTimerState
+import app.grainwave.livetv.sleep.WatchedProgramme
 import app.grainwave.livetv.tv.LiveTvBackHandler
 import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.osd.MiniGuideAction
 import app.grainwave.livetv.tv.osd.MiniGuideOverlay
 import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_BACK
+import app.grainwave.livetv.tv.player.LiveSleepTimerPickerDialog
+import app.grainwave.livetv.tv.player.LiveSleepTimerWarningBanner
+import app.grainwave.livetv.tv.player.SleepTimerWarningKeyGuard
+import app.grainwave.livetv.tv.player.SleepTimerWarningKeyOutcome
 import app.grainwave.livetv.tv.player.StreamLimitReason
+import app.grainwave.livetv.tv.player.isSleepTimerWarningInteractive
+import app.grainwave.livetv.tv.player.isSleepTimerWarningVisible
+import app.grainwave.livetv.tv.player.rememberSleepTimerReadout
 import app.grainwave.livetv.tv.player.streamLimitReason
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDialogOption
@@ -84,6 +97,7 @@ object MultiViewTestTags {
     const val ACTION_MAKE_MAIN: String = "multi_view_action_make_main"
     const val ACTION_LAYOUT_TOGGLE: String = "multi_view_action_layout_toggle"
     const val ACTION_FOLLOWED_LIVE: String = "multi_view_action_followed_live"
+    const val ACTION_SLEEP_TIMER: String = "multi_view_action_sleep_timer"
 
     fun tile(slot: Int): String = "multi_view_tile_$slot"
 }
@@ -146,6 +160,16 @@ internal fun MultiViewTvScreen(
     onToggleFourTileLayout: (() -> Unit)? = null,
     onLoadFollowedLivePreset: (suspend (maxTiles: Int) -> List<LiveChannel>)? = null,
     nowUtcMs: Long? = null,
+    sleepTimerState: LiveSleepTimerState = LiveSleepTimerState.Off,
+    sleepTimerNowElapsedMs: () -> Long = SystemClock::elapsedRealtime,
+    resolveWatchedProgramme: ((List<GuideProgrammeDto>) -> WatchedProgramme?)? = null,
+    loadProgrammesForChannel: (suspend (Int) -> List<GuideProgrammeDto>)? = null,
+    onSleepTimerChooseMinutes: ((Int) -> Unit)? = null,
+    onSleepTimerChooseEndOfProgramme: ((channelId: Int, programme: WatchedProgramme, tileSlot: Int) -> Unit)? = null,
+    onSleepTimerTurnOff: (() -> Unit)? = null,
+    onSleepTimerKeepWatching: (() -> Unit)? = null,
+    onTileRemoved: ((slot: Int) -> Unit)? = null,
+    onTileReplaced: ((slot: Int, newChannelId: Int?) -> Unit)? = null,
 ) {
     val tileStates by pool.tileStates.collectAsState(
         initial = List<MultiViewTileState>(pool.tileCount) { MultiViewTileState.Idle },
@@ -153,13 +177,28 @@ internal fun MultiViewTvScreen(
     val focused by pool.focusedIndex.collectAsState()
     var miniGuideOpen by remember { mutableStateOf(false) }
     var tileActionsOpen by remember { mutableStateOf(false) }
+    var sleepTimerPickerOpen by remember { mutableStateOf(false) }
+    var sleepTimerOpenedFromMiniGuide by remember { mutableStateOf(false) }
+    var sleepTimerOpenedFromTileActions by remember { mutableStateOf(false) }
+    var sleepTimerFocusTick by remember { mutableIntStateOf(0) }
+    var tileActionsInitialFocusKey by remember { mutableStateOf<String?>(null) }
     var tileOrder by remember(pool) { mutableStateOf<List<Int>>(emptyList()) }
     var presetLoading by remember { mutableStateOf(false) }
     var noticeRes by remember { mutableStateOf<Int?>(null) }
     val press = remember { CenterKeyPress() }
+    val warningKeyGuard = remember { SleepTimerWarningKeyGuard() }
+    val retiredDecoderSlots = remember(pool) { mutableSetOf<Int>() }
     val scope = rememberCoroutineScope()
     val longPressTimeoutMs = LocalViewConfiguration.current.longPressTimeoutMillis
     val rootFocus = remember { FocusRequester() }
+    val sleepTimerEnabled = onSleepTimerChooseMinutes != null && onSleepTimerTurnOff != null
+    val otherPanelOpen = miniGuideOpen || tileActionsOpen || sleepTimerPickerOpen
+    val sleepWarningVisible = isSleepTimerWarningVisible(sleepTimerState, playingRecording = false)
+    val sleepWarningInteractive = isSleepTimerWarningInteractive(
+        state = sleepTimerState,
+        playingRecording = false,
+        otherPanelOpen = otherPanelOpen,
+    )
 
     // A tile is on screen while its slot holds anything but Idle; a removed or never-tuned slot is Idle.
     val shown: List<Int> = tileStates.indices.filter { tileStates[it] != MultiViewTileState.Idle }
@@ -179,16 +218,56 @@ internal fun MultiViewTvScreen(
     val firstIdleSlot: Int? = tileStates.indices.firstOrNull { tileStates[it] == MultiViewTileState.Idle }
 
     DisposableEffect(Unit) {
-        onDispose { press.cancel() }
+        onDispose {
+            press.cancel()
+            warningKeyGuard.reset()
+        }
     }
     LaunchedEffect(Unit) { rootFocus.requestFocus() }
-    LaunchedEffect(miniGuideOpen, tileActionsOpen) {
-        if (miniGuideOpen || tileActionsOpen) {
+    LaunchedEffect(miniGuideOpen, tileActionsOpen, sleepTimerPickerOpen) {
+        if (miniGuideOpen || tileActionsOpen || sleepTimerPickerOpen) {
             press.cancel()
         } else {
             runCatching { rootFocus.requestFocus() }
             withFrameNanos { }
             runCatching { rootFocus.requestFocus() }
+        }
+    }
+    LaunchedEffect(sleepTimerPickerOpen) {
+        if (!sleepTimerPickerOpen) {
+            when {
+                sleepTimerOpenedFromMiniGuide -> {
+                    sleepTimerOpenedFromMiniGuide = false
+                    sleepTimerFocusTick++
+                }
+                sleepTimerOpenedFromTileActions -> {
+                    sleepTimerOpenedFromTileActions = false
+                    tileActionsInitialFocusKey = "sleep_timer"
+                    tileActionsOpen = true
+                }
+            }
+        }
+    }
+    LaunchedEffect(miniGuideOpen) {
+        if (!miniGuideOpen) {
+            sleepTimerOpenedFromMiniGuide = false
+            sleepTimerFocusTick = 0
+        }
+    }
+    LaunchedEffect(tileActionsOpen, sleepTimerPickerOpen) {
+        if (!tileActionsOpen && !sleepTimerPickerOpen) {
+            tileActionsInitialFocusKey = null
+        }
+    }
+    LaunchedEffect(tileStates) {
+        tileStates.forEachIndexed { slot, state ->
+            if (state == MultiViewTileState.NotEnoughDecoders) {
+                if (retiredDecoderSlots.add(slot)) {
+                    onTileRemoved?.invoke(slot)
+                }
+            } else {
+                retiredDecoderSlots.remove(slot)
+            }
         }
     }
     // Removing the focused tile leaves focus on an empty slot, so move it to a tile that is on screen.
@@ -211,8 +290,9 @@ internal fun MultiViewTvScreen(
         }
     }
 
-    LiveTvBackHandler(enabled = true, reattachKey = listOf(miniGuideOpen, tileActionsOpen)) {
+    LiveTvBackHandler(enabled = true, reattachKey = listOf(miniGuideOpen, tileActionsOpen, sleepTimerPickerOpen)) {
         when {
+            sleepTimerPickerOpen -> sleepTimerPickerOpen = false
             tileActionsOpen -> tileActionsOpen = false
             miniGuideOpen -> miniGuideOpen = false
             else -> onExit()
@@ -238,6 +318,7 @@ internal fun MultiViewTvScreen(
         }
         tileOrder = others
         pool.remove(slot)
+        onTileRemoved?.invoke(slot)
         if (focused == slot) pool.focus(others.first())
     }
 
@@ -266,9 +347,11 @@ internal fun MultiViewTvScreen(
                                 current.channelOrNull()?.id == target.id
                         if (!alreadyTuned) {
                             pool.tune(slot, target)
+                            onTileReplaced?.invoke(slot, target.id)
                         }
                     } else if (pool.state(slot).value != MultiViewTileState.Idle) {
                         pool.remove(slot)
+                        onTileRemoved?.invoke(slot)
                     }
                 }
                 tileOrder = resolved.indices.toList()
@@ -282,8 +365,27 @@ internal fun MultiViewTvScreen(
     fun onKey(event: KeyEvent): Boolean {
         // Back is LiveTvBackHandler's. Consuming the key here stops the same press from running twice.
         if (event.nativeKeyEvent.keyCode == LIVE_PLAYER_KEYCODE_BACK) return true
-        // The mini-guide and tile-actions dialog handle their own keys.
-        if (miniGuideOpen || tileActionsOpen) return false
+        val warningAction = warningKeyGuard.onKeyEvent(
+            keyCode = event.nativeKeyEvent.keyCode,
+            isKeyDown = event.type == KeyEventType.KeyDown,
+            isKeyUp = event.type == KeyEventType.KeyUp,
+            isRepeat = event.nativeKeyEvent.repeatCount > 0,
+            warningInteractive = sleepWarningInteractive,
+        )
+        when (warningAction) {
+            SleepTimerWarningKeyOutcome.KeepWatching -> {
+                press.cancel()
+                onSleepTimerKeepWatching?.invoke()
+                return true
+            }
+            SleepTimerWarningKeyOutcome.Consume -> {
+                press.cancel()
+                return true
+            }
+            SleepTimerWarningKeyOutcome.PassThrough -> Unit
+        }
+        // The mini-guide, tile-actions dialog, and sleep timer sheet handle their own keys.
+        if (otherPanelOpen) return false
         if (event.key in CENTER_KEYS) {
             when (event.type) {
                 KeyEventType.KeyDown -> {
@@ -332,6 +434,34 @@ internal fun MultiViewTvScreen(
 
     val focusedChannel = tileStates.getOrNull(focused)?.channelOrNull()
     val focusedChannelId = focusedChannel?.id?.toString()
+    val sleepTimerDetail = if (sleepTimerEnabled) {
+        rememberSleepTimerReadout(
+            state = sleepTimerState,
+            nowElapsedMs = sleepTimerNowElapsedMs,
+            visible = miniGuideOpen || tileActionsOpen,
+        )
+    } else {
+        null
+    }
+    val openSleepTimerFromMiniGuide: () -> Unit = {
+        sleepTimerOpenedFromMiniGuide = true
+        sleepTimerPickerOpen = true
+    }
+    val onOpenSleepTimerFromMiniGuide: (() -> Unit)? = if (sleepTimerEnabled) openSleepTimerFromMiniGuide else null
+    val focusedProgrammes = focusedChannel?.id?.let { programmesByChannel[it] }.orEmpty()
+    val fallbackFocusedProgrammes by produceState(
+        initialValue = emptyList<GuideProgrammeDto>(),
+        key1 = sleepTimerPickerOpen,
+        key2 = focusedChannel?.id,
+        key3 = focusedProgrammes.isEmpty(),
+    ) {
+        val channelId = focusedChannel?.id
+        value = if (sleepTimerPickerOpen && channelId != null && focusedProgrammes.isEmpty() && loadProgrammesForChannel != null) {
+            loadProgrammesForChannel(channelId)
+        } else {
+            emptyList()
+        }
+    }
     val layoutToggleLabel = stringResource(
         if (fourTileLayout == MultiViewFourTileLayout.GRID_2X2) {
             R.string.multi_view_layout_switch_one_large
@@ -350,6 +480,7 @@ internal fun MultiViewTvScreen(
         channelId.toIntOrNull()?.let { id ->
             val name = channels.firstOrNull { it.channelId == channelId }?.name.orEmpty()
             pool.tune(slot, LiveChannel(id = id, name = name))
+            onTileReplaced?.invoke(slot, id)
             pool.focus(slot)
         }
         miniGuideOpen = false
@@ -451,6 +582,18 @@ internal fun MultiViewTvScreen(
                 )
             }
         }
+        if (sleepWarningVisible) {
+            (sleepTimerState as? LiveSleepTimerState.Running)?.let { runningSleepTimer ->
+                LiveSleepTimerWarningBanner(
+                    state = runningSleepTimer,
+                    nowElapsedMs = sleepTimerNowElapsedMs,
+                    showKeepWatchingHint = !otherPanelOpen,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = if (statusNotice != null) 76.dp else 24.dp),
+                )
+            }
+        }
         if (miniGuideOpen) {
             MiniGuideOverlay(
                 groups = groups,
@@ -461,14 +604,19 @@ internal fun MultiViewTvScreen(
                 onTune = { channel ->
                     channel.channelId.toIntOrNull()?.let { id ->
                         pool.tune(focused, LiveChannel(id = id, name = channel.name))
+                        onTileReplaced?.invoke(focused, id)
                     }
                     miniGuideOpen = false
                 },
                 onSelectGroup = onSelectGroup,
                 onClose = { miniGuideOpen = false },
                 onAddToMultiView = onAddToMultiView,
+                onOpenSleepTimer = onOpenSleepTimerFromMiniGuide,
+                sleepTimerDetail = sleepTimerDetail,
+                sleepTimerFocusTick = sleepTimerFocusTick,
                 extraActions = miniGuideExtraActions,
                 nowUtcMs = nowUtcMs ?: wallNowMs,
+                keepOpen = sleepTimerPickerOpen,
             )
         }
         if (tileActionsOpen) {
@@ -477,6 +625,7 @@ internal fun MultiViewTvScreen(
             val changeChannelLabel = stringResource(R.string.multi_view_action_change_channel)
             val fullscreenLabel = stringResource(R.string.multi_view_action_fullscreen)
             val removeTileLabel = stringResource(R.string.multi_view_action_remove_tile)
+            val sleepTimerLabel = stringResource(R.string.livetv_sleep_timer)
             val options = buildList {
                 if (canMakeMain) {
                     add(
@@ -518,6 +667,22 @@ internal fun MultiViewTvScreen(
                         ),
                     )
                 }
+                if (sleepTimerEnabled) {
+                    add(
+                        LiveTvDialogOption(
+                            key = "sleep_timer",
+                            title = sleepTimerLabel,
+                            subtitle = sleepTimerDetail,
+                            icon = Icons.Rounded.Bedtime,
+                            testTag = MultiViewTestTags.ACTION_SLEEP_TIMER,
+                            onClick = {
+                                tileActionsOpen = false
+                                sleepTimerOpenedFromTileActions = true
+                                sleepTimerPickerOpen = true
+                            },
+                        ),
+                    )
+                }
                 add(
                     LiveTvDialogOption(
                         key = "change_channel",
@@ -556,7 +721,25 @@ internal fun MultiViewTvScreen(
                 title = tileTitle,
                 eyebrow = stringResource(R.string.multi_view_tile_actions_eyebrow),
                 options = options,
+                initialFocusKey = tileActionsInitialFocusKey,
                 onDismiss = { tileActionsOpen = false },
+            )
+        }
+        if (sleepTimerPickerOpen && sleepTimerEnabled) {
+            val effectiveProgrammes =
+                if (focusedProgrammes.isNotEmpty()) focusedProgrammes else fallbackFocusedProgrammes
+            val watchedProgramme = focusedChannel?.let { resolveWatchedProgramme?.invoke(effectiveProgrammes) }
+            LiveSleepTimerPickerDialog(
+                state = sleepTimerState,
+                watchedProgramme = watchedProgramme,
+                onTurnOff = { onSleepTimerTurnOff?.invoke() },
+                onChooseMinutes = { minutes -> onSleepTimerChooseMinutes?.invoke(minutes) },
+                onChooseEndOfProgramme = { programme ->
+                    focusedChannel?.id?.let { channelId ->
+                        onSleepTimerChooseEndOfProgramme?.invoke(channelId, programme, focused)
+                    }
+                },
+                onDismiss = { sleepTimerPickerOpen = false },
             )
         }
     }

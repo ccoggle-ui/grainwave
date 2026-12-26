@@ -20,6 +20,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -47,6 +48,7 @@ import androidx.media3.common.VideoSize
 import app.grainwave.livetv.access.LiveTvProfileAccess
 import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.access.isAllowedNow
+import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.discovery.LiveTvPreferences
@@ -60,6 +62,8 @@ import app.grainwave.livetv.remote.RemoteAction
 import app.grainwave.livetv.remote.RemoteShortcutResolver
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.session.SiloSessionProvider
+import app.grainwave.livetv.sleep.LiveSleepTimer
+import app.grainwave.livetv.sleep.LiveSleepTimerState
 import app.grainwave.livetv.player.LiveAspectMode
 import app.grainwave.livetv.player.LiveAudioTrack
 import app.grainwave.livetv.player.LiveChannel
@@ -97,26 +101,34 @@ import app.grainwave.livetv.tv.player.LiveRecordDialogs
 import app.grainwave.livetv.tv.player.LiveRecordMiniGuideRow
 import app.grainwave.livetv.tv.player.LiveRecordPauseBarButton
 import app.grainwave.livetv.tv.player.LiveRecordRefresh
+import app.grainwave.livetv.tv.player.LiveSleepTimerPickerDialog
+import app.grainwave.livetv.tv.player.LiveSleepTimerWarningBanner
 import app.grainwave.livetv.tv.player.LiveTimeshiftMode
 import app.grainwave.livetv.tv.player.LiveZapPreview
 import app.grainwave.livetv.tv.player.NumberEntryDisplay
 import app.grainwave.livetv.tv.player.RecordingPlaybackOverlay
 import app.grainwave.livetv.tv.player.RecordingPlayerAction
+import app.grainwave.livetv.tv.player.SleepTimerWarningKeyGuard
+import app.grainwave.livetv.tv.player.SleepTimerWarningKeyOutcome
 import app.grainwave.livetv.tv.player.StreamLimitReason
 import app.grainwave.livetv.tv.player.estimateFrameRateFromSample
 import app.grainwave.livetv.tv.player.hasRunningBehindTime
 import app.grainwave.livetv.tv.player.isAwayFromLive
 import app.grainwave.livetv.tv.player.isOneShot
+import app.grainwave.livetv.tv.player.isSleepTimerWarningInteractive
+import app.grainwave.livetv.tv.player.isSleepTimerWarningVisible
 import app.grainwave.livetv.tv.player.isTryAgainOwnedKey
 import app.grainwave.livetv.tv.player.liveBannerContent
 import app.grainwave.livetv.tv.player.liveBannerContentFromSpans
 import app.grainwave.livetv.tv.player.livePlayerKeyOutcome
 import app.grainwave.livetv.tv.player.livePlayerOverlay
 import app.grainwave.livetv.tv.player.recordingPlayerAction
+import app.grainwave.livetv.tv.player.rememberSleepTimerReadout
 import app.grainwave.livetv.tv.player.rememberTimeshiftMode
 import app.grainwave.livetv.tv.player.rememberWatchedProgrammeSpans
 import app.grainwave.livetv.tv.player.retriable
 import app.grainwave.livetv.tv.player.selectedVideoFrameRate
+import app.grainwave.livetv.tv.player.shouldOfferSleepTimer
 import app.grainwave.livetv.tv.player.streamLimitReason
 import app.grainwave.livetv.tv.player.watchedUtcMsAt
 import app.grainwave.livetv.tv.recordings.PlayerProgrammeLookup
@@ -174,7 +186,7 @@ internal class LiveTvPlayback(
      * The controller behind the fullscreen player and the guide preview. A multi-view pool hands its
      * surviving tile over through [adopt], which is why this is not fixed at construction.
      */
-    var controller: LivePlayerController = initialController
+    var controller: LivePlayerController by mutableStateOf(initialController)
         private set
 
     /** True once the Live TV root has left composition; the controller is released and must not be used. */
@@ -636,6 +648,8 @@ internal fun LiveTvPlayerHost(
     val guideWindowLoader: GuideWindowLoader = koinInject()
     val availabilityHolder: LiveTvAvailabilityHolder = koinInject()
     val sessionProvider: SiloSessionProvider = koinInject()
+    val sleepTimer: LiveSleepTimer = koinInject()
+    val sleepTimerState by sleepTimer.state.collectAsState()
     val optionScope = rememberCoroutineScope()
     val state by session.state.collectAsState()
     val aspectMode by preferences.liveAspectMode.collectAsState(initial = preferences.current.liveAspectMode)
@@ -667,12 +681,16 @@ internal fun LiveTvPlayerHost(
     val textTracks by session.textTracks.collectAsState()
     val digits by playback.digits.collectAsState()
     var miniGuideOpen by remember { mutableStateOf(false) }
+    var sleepTimerPickerOpen by remember { mutableStateOf(false) }
+    var sleepTimerOpenedFromMiniGuide by remember { mutableStateOf(false) }
+    var sleepTimerFocusTick by remember { mutableIntStateOf(0) }
     var audioPickerOpen by remember { mutableStateOf(false) }
     var subtitlePickerOpen by remember { mutableStateOf(false) }
     var picturePickerOpen by remember { mutableStateOf(false) }
     var addToListChannel by remember { mutableStateOf<LiveChannelEntity?>(null) }
     var showProFallback by remember { mutableStateOf(false) }
     var recordingOverlayTick by remember { mutableIntStateOf(0) }
+    val warningKeyGuard = remember { SleepTimerWarningKeyGuard() }
     val hostFocus = remember { FocusRequester() }
     val latestGuide by rememberUpdatedState(guide)
     val latestOnBack by rememberUpdatedState(onBack)
@@ -794,7 +812,23 @@ internal fun LiveTvPlayerHost(
             miniGuideOnRecord = false
             recordRowPressed = false
             recordRowFocusTick = 0
+            sleepTimerOpenedFromMiniGuide = false
+            sleepTimerFocusTick = 0
         }
+    }
+    LaunchedEffect(sleepTimerPickerOpen) {
+        if (!sleepTimerPickerOpen && sleepTimerOpenedFromMiniGuide) {
+            sleepTimerOpenedFromMiniGuide = false
+            sleepTimerFocusTick++
+        }
+    }
+    LaunchedEffect(recording != null) {
+        if (recording != null) {
+            sleepTimerPickerOpen = false
+        }
+    }
+    DisposableEffect(warningKeyGuard) {
+        onDispose { warningKeyGuard.reset() }
     }
     if (recordings != null && recording == null && canRecord) {
         val availabilityKey by remember(availabilityHolder, sessionProvider, profileGate) {
@@ -892,6 +926,7 @@ internal fun LiveTvPlayerHost(
                 }
 
                 override fun stop() {
+                    sleepTimer.onPlaybackEnded()
                     latestOnBack()
                 }
 
@@ -958,6 +993,21 @@ internal fun LiveTvPlayerHost(
         picturePickerOpen = true
     }
     val onOpenPicture: (() -> Unit)? = if (recording == null) openPictureAction else null
+    val openSleepTimerAction: () -> Unit = {
+        sleepTimerOpenedFromMiniGuide = true
+        sleepTimerPickerOpen = true
+    }
+    val onOpenSleepTimer: (() -> Unit)? =
+        if (shouldOfferSleepTimer(playingRecording = recording != null)) openSleepTimerAction else null
+    val sleepTimerDetail = if (shouldOfferSleepTimer(playingRecording = recording != null)) {
+        rememberSleepTimerReadout(
+            state = sleepTimerState,
+            nowElapsedMs = sleepTimer::nowElapsedMs,
+            visible = miniGuideOpen,
+        )
+    } else {
+        null
+    }
 
     DisposableEffect(context) {
         frameRateController.attach(context)
@@ -1123,6 +1173,7 @@ internal fun LiveTvPlayerHost(
     }
     LaunchedEffect(
         miniGuideOpen,
+        sleepTimerPickerOpen,
         audioPickerOpen,
         subtitlePickerOpen,
         picturePickerOpen,
@@ -1136,6 +1187,7 @@ internal fun LiveTvPlayerHost(
     ) {
         if (recordDialog != null) return@LaunchedEffect
         if (!miniGuideOpen &&
+            !sleepTimerPickerOpen &&
             !audioPickerOpen &&
             !subtitlePickerOpen &&
             !picturePickerOpen &&
@@ -1193,6 +1245,7 @@ internal fun LiveTvPlayerHost(
 
     LaunchedEffect(
         miniGuideOpen,
+        sleepTimerPickerOpen,
         audioPickerOpen,
         subtitlePickerOpen,
         picturePickerOpen,
@@ -1202,6 +1255,7 @@ internal fun LiveTvPlayerHost(
         recording,
     ) {
         if (miniGuideOpen ||
+            sleepTimerPickerOpen ||
             recordDialog != null ||
             audioPickerOpen ||
             subtitlePickerOpen ||
@@ -1232,6 +1286,7 @@ internal fun LiveTvPlayerHost(
         enabled = true,
         reattachKey = listOf(
             miniGuideOpen,
+            sleepTimerPickerOpen,
             audioPickerOpen,
             subtitlePickerOpen,
             picturePickerOpen,
@@ -1244,6 +1299,7 @@ internal fun LiveTvPlayerHost(
             recordDialog != null -> { recordDialog = null }
             showProFallback -> { showProFallback = false }
             addToListChannel != null -> { addToListChannel = null }
+            sleepTimerPickerOpen -> { sleepTimerPickerOpen = false }
             picturePickerOpen -> { picturePickerOpen = false }
             subtitlePickerOpen -> { subtitlePickerOpen = false }
             audioPickerOpen -> { audioPickerOpen = false }
@@ -1272,6 +1328,21 @@ internal fun LiveTvPlayerHost(
         }
     }
 
+    val otherPanelOpen = miniGuideOpen ||
+        sleepTimerPickerOpen ||
+        audioPickerOpen ||
+        subtitlePickerOpen ||
+        picturePickerOpen ||
+        addToListChannel != null ||
+        showProFallback ||
+        recordDialog != null
+    val sleepWarningVisible = isSleepTimerWarningVisible(sleepTimerState, playingRecording = recording != null)
+    val sleepWarningInteractive = isSleepTimerWarningInteractive(
+        state = sleepTimerState,
+        playingRecording = recording != null,
+        otherPanelOpen = otherPanelOpen,
+    )
+
     fun onKey(event: KeyEvent): Boolean {
         val keyCode = event.nativeKeyEvent.keyCode
         // Back is LiveTvBackHandler's: consuming the key here stops the mini-guide's and the
@@ -1289,6 +1360,23 @@ internal fun LiveTvPlayerHost(
             return true
         }
         val isRepeat = event.nativeKeyEvent.repeatCount > 0
+        val warningAction = warningKeyGuard.onKeyEvent(
+            keyCode = keyCode,
+            isKeyDown = event.type == KeyEventType.KeyDown,
+            isKeyUp = event.type == KeyEventType.KeyUp,
+            isRepeat = isRepeat,
+            warningInteractive = sleepWarningInteractive,
+        )
+        when (warningAction) {
+            SleepTimerWarningKeyOutcome.KeepWatching -> {
+                spentKeyCode = null
+                recordKeyDown = null
+                sleepTimer.keepWatching()
+                return true
+            }
+            SleepTimerWarningKeyOutcome.Consume -> return true
+            SleepTimerWarningKeyOutcome.PassThrough -> Unit
+        }
         if (event.type == KeyEventType.KeyDown) {
             if (isRepeat && keyCode == spentKeyCode) return true
             if (!isRepeat) {
@@ -1303,17 +1391,11 @@ internal fun LiveTvPlayerHost(
             }
             return true
         }
-        if (miniGuideOpen && recordVisible && keyCode == LIVE_PLAYER_KEYCODE_MEDIA_RECORD) {
+        if (miniGuideOpen && !sleepTimerPickerOpen && recordVisible && keyCode == LIVE_PLAYER_KEYCODE_MEDIA_RECORD) {
             if (event.type == KeyEventType.KeyDown && !isRepeat) pressRecord()
             return true
         }
-        if (miniGuideOpen ||
-            audioPickerOpen ||
-            subtitlePickerOpen ||
-            picturePickerOpen ||
-            addToListChannel != null ||
-            showProFallback
-        ) {
+        if (otherPanelOpen) {
             return false
         }
         if (actionableError && digits.isEmpty() && isTryAgainOwnedKey(keyCode)) {
@@ -1552,6 +1634,21 @@ internal fun LiveTvPlayerHost(
                     .padding(top = 48.dp),
             )
         }
+        if (sleepWarningVisible) {
+            (sleepTimerState as? LiveSleepTimerState.Running)?.let { runningSleepTimer ->
+                LiveSleepTimerWarningBanner(
+                    state = runningSleepTimer,
+                    nowElapsedMs = sleepTimer::nowElapsedMs,
+                    showKeepWatchingHint = !otherPanelOpen,
+                    modifier = Modifier
+                        .align(if (miniGuideOpen) Alignment.TopEnd else Alignment.TopCenter)
+                        .padding(
+                            top = if (pauseNotice != null && !miniGuideOpen) 112.dp else 48.dp,
+                            end = if (miniGuideOpen) 48.dp else 0.dp,
+                        ),
+                )
+            }
+        }
         if (recording != null) {
             RecordingPlaybackOverlay(
                 recording = recording,
@@ -1580,6 +1677,9 @@ internal fun LiveTvPlayerHost(
                 onOpenAudio = onOpenAudio,
                 onOpenSubtitles = onOpenSubtitles,
                 onOpenPicture = onOpenPicture,
+                onOpenSleepTimer = onOpenSleepTimer,
+                sleepTimerDetail = sleepTimerDetail,
+                sleepTimerFocusTick = sleepTimerFocusTick,
                 clockMs = epochClockMs,
                 nowUtcMs = nowUtcMs,
                 recordRow = if (recordings != null && onScreenChannel != null && recordVisible) {
@@ -1589,7 +1689,7 @@ internal fun LiveTvPlayerHost(
                 },
                 openOnRecord = miniGuideOnRecord,
                 recordFocusTick = recordRowFocusTick,
-                keepOpen = recordDialog != null,
+                keepOpen = recordDialog != null || sleepTimerPickerOpen,
             )
         }
         recordingMessage?.let { message ->
@@ -1599,7 +1699,15 @@ internal fun LiveTvPlayerHost(
                 message = message,
                 modifier = Modifier
                     .align(if (miniGuideOpen) Alignment.TopEnd else Alignment.TopCenter)
-                    .padding(top = if (pauseNotice != null) 112.dp else 48.dp, end = if (miniGuideOpen) 48.dp else 0.dp),
+                    .padding(
+                        top = when {
+                            miniGuideOpen && sleepWarningVisible -> 124.dp
+                            pauseNotice != null && sleepWarningVisible -> 188.dp
+                            pauseNotice != null || sleepWarningVisible -> 124.dp
+                            else -> 48.dp
+                        },
+                        end = if (miniGuideOpen) 48.dp else 0.dp,
+                    ),
             )
         }
         recordDialog?.let { dialog ->
@@ -1684,6 +1792,47 @@ internal fun LiveTvPlayerHost(
                 title = stringResource(R.string.livetv_player_subtitles_title),
                 options = options,
                 onDismiss = { subtitlePickerOpen = false },
+            )
+        }
+        val sleepTimerProgrammes = currentChannelId?.let { guide.programmesByChannel[it] }.orEmpty()
+        val fallbackSleepProgrammes by produceState(
+            initialValue = emptyList<GuideProgrammeDto>(),
+            key1 = sleepTimerPickerOpen,
+            key2 = currentChannelId,
+            key3 = sleepTimerProgrammes.isEmpty(),
+        ) {
+            val channelId = currentChannelId
+            value = if (sleepTimerPickerOpen && recording == null && channelId != null && sleepTimerProgrammes.isEmpty()) {
+                (guideWindowLoader.window(epochClockMs(), listOf(channelId)) as? GuideWindowLoad.Loaded)
+                    ?.programmesByChannelId
+                    ?.get(channelId)
+                    .orEmpty()
+            } else {
+                emptyList()
+            }
+        }
+        if (sleepTimerPickerOpen && recording == null) {
+            val effectiveProgrammes =
+                if (sleepTimerProgrammes.isNotEmpty()) sleepTimerProgrammes else fallbackSleepProgrammes
+            val watchedProgramme = currentChannelId?.let {
+                sleepTimer.watchedProgrammeFor(effectiveProgrammes, session.timeshift.value)
+            }
+            LiveSleepTimerPickerDialog(
+                state = sleepTimerState,
+                watchedProgramme = watchedProgramme,
+                onTurnOff = { sleepTimer.turnOff() },
+                onChooseMinutes = { minutes -> sleepTimer.chooseMinutes(minutes) },
+                onChooseEndOfProgramme = { programme ->
+                    currentChannelId?.let { channelId ->
+                        sleepTimer.chooseEndOfProgramme(
+                            channelId = channelId,
+                            programme = programme,
+                            timeshift = session.timeshift.value,
+                            tileSlot = null,
+                        )
+                    }
+                },
+                onDismiss = { sleepTimerPickerOpen = false },
             )
         }
         if (picturePickerOpen) {

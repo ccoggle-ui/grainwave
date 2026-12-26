@@ -55,6 +55,9 @@ import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.recordings.toPlayTarget
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.session.SiloSessionProvider
+import app.grainwave.livetv.sleep.LiveSleepTimer
+import app.grainwave.livetv.sleep.LiveSleepTimerEvent
+import app.grainwave.livetv.sleep.LiveSleepTimerState
 import app.grainwave.livetv.zap.ChannelNavigator
 import app.grainwave.livetv.zap.ChannelZapDebouncer
 import app.grainwave.livetv.zap.LastChannelTracker
@@ -64,6 +67,7 @@ import app.grainwave.livetv.zap.ZapDirection
 import app.grainwave.livetv.zap.ZapScheduler
 import app.grainwave.livetv.zap.ZapTarget
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -123,6 +127,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private val recordingsRefresh = RecordingsRefreshPolicy()
     private val preferences: LiveTvPreferences by inject()
     private val profileGate: LiveTvProfileGate by inject()
+    private val sleepTimer: LiveSleepTimer by inject()
     private val liveCastUi: LiveCastUi? by lazy { getKoin().getOrNull<LiveCastUi>() }
     private val otherVideo: LiveTvOtherVideo? by lazy { getKoin().getOrNull<LiveTvOtherVideo>() }
 
@@ -228,7 +233,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                     focusChannelName = target.name
                     previewChannel = target.toLiveChannel()
                 },
-                onClose = { releaseAndFinish() },
+                onClose = { closeByViewer() },
             )
         }
     }
@@ -259,6 +264,12 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             otherVideo?.closeForLiveTv()
             LiveTvPhonePlayerWindow.closeOthers(this)
         }
+        observeSleepTimer()
+        val isRecordingLaunch = intent?.getStringExtra(EXTRA_RECORDING_URL)?.isNotBlank() == true
+        if (!isRecordingLaunch) {
+            recheckSleepTimer()
+            if (released) return
+        }
         pipAllowed = supportsLivePip() && isLivePipAllowed()
         registerPipReceiver()
         controller.player?.addListener(screenOnPlayerListener)
@@ -273,6 +284,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                 val isAutoAudio by controller.isAutoAudio.collectAsState()
 
                 val textTracks by controller.textTracks.collectAsState()
+                val sleepTimerState by sleepTimer.state.collectAsState()
                 val aspectMode by preferences.liveAspectMode.collectAsState(
                     initial = preferences.current.liveAspectMode,
                 )
@@ -320,7 +332,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                                 timeshift = controller.timeshift.value,
                             )
                         },
-                        onClose = ::releaseAndFinish,
+                        onClose = ::closeByViewer,
                         audioTracks = audioTracks,
                         isAutoAudio = isAutoAudio,
                         onSelectAudioTrack = controller::selectAudioTrack,
@@ -348,6 +360,21 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                             inPipMode = inPipMode,
                             isInPipMode = { inPipMode || isInPictureInPictureMode },
                         ),
+                        sleepTimer = PlayerSleepTimerControls(
+                            state = sleepTimerState,
+                            nowElapsedMs = sleepTimer::nowElapsedMs,
+                            watchedProgrammeFor = sleepTimer::watchedProgrammeFor,
+                            onChooseMinutes = sleepTimer::chooseMinutes,
+                            onChooseEndOfProgramme = { channelId, programme ->
+                                sleepTimer.chooseEndOfProgramme(
+                                    channelId = channelId,
+                                    programme = programme,
+                                    timeshift = controller.timeshift.value,
+                                )
+                            },
+                            onTurnOff = sleepTimer::turnOff,
+                            onKeepWatching = sleepTimer::keepWatching,
+                        ),
                     )
                     }
                 }
@@ -366,6 +393,13 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     override fun onStart() {
         super.onStart()
         isActivityStarted = true
+        if (begun && !released && !isRecordingMode()) {
+            recheckSleepTimer()
+        }
+        if (released) {
+            updateKeepScreenOn()
+            return
+        }
         if (begun && !released) attachVideo(true)
         if (begun && !released && !inPipMode && !isInPictureInPictureMode && !isRecordingMode()) {
             val decision = decideLiveOnStart(
@@ -480,6 +514,15 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         updateKeepScreenOn()
         super.onStop()
         if (inPipMode || isInPictureInPictureMode || isFinishing) {
+            if (shouldEndSleepTimerOnStopFinish(
+                    begun = begun,
+                    released = released,
+                    isRecording = isRecordingMode(),
+                    isChangingConfigurations = isChangingConfigurations,
+                )
+            ) {
+                sleepTimer.onPlaybackEnded()
+            }
             releasePlayerOnce()
             if (!isFinishing) {
                 finish()
@@ -522,6 +565,15 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     override fun onDestroy() {
         LiveTvPhonePlayerWindow.detach(this)
         runCatching { unregisterReceiver(pipReceiver) }
+        if (isFinishing && shouldEndSleepTimerOnStopFinish(
+                begun = begun,
+                released = released,
+                isRecording = isRecordingMode(),
+                isChangingConfigurations = isChangingConfigurations,
+            )
+        ) {
+            sleepTimer.onPlaybackEnded()
+        }
         releasePlayerOnce()
         recomposer.cancel()
         composeScope.cancel()
@@ -537,6 +589,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         keptPauseAcrossStop = false
         val recordingUrl = launchIntent?.getStringExtra(EXTRA_RECORDING_URL)?.takeIf { it.isNotBlank() }
         if (recordingUrl != null) {
+            sleepTimer.onPlaybackEnded()
             focusChannelId = null
             focusChannelName = ""
             val recordingId = launchIntent?.getStringExtra(EXTRA_RECORDING_ID)?.takeIf { it.isNotBlank() }
@@ -589,6 +642,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         if (released) return
         focusChannelId = channel.id.toString()
         focusChannelName = channel.name
+        sleepTimer.onChannelChanged(channel.id)
         controller.tune(channel)
         refreshRecordings(RecordingsRefreshTrigger.TUNED)
     }
@@ -645,6 +699,30 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         }
     }
 
+    private fun observeSleepTimer() {
+        // Lives on activityScope so Fired still closes the player in PiP, behind a stopped
+        // activity with only the paused media notification, and while the screen is locked.
+        activityScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            sleepTimer.events.collect { event ->
+                when (event) {
+                    is LiveSleepTimerEvent.Fired -> {
+                        if (!released && !isRecordingMode()) {
+                            closeForSleepTimer()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun recheckSleepTimer() {
+        val wasRunning = sleepTimer.state.value is LiveSleepTimerState.Running
+        sleepTimer.recheck()
+        if (!released && wasRunning && sleepTimer.state.value is LiveSleepTimerState.Off) {
+            closeForSleepTimer()
+        }
+    }
+
     private fun observePlayerState() {
         activityScope.launch {
             controller.state.collect { state ->
@@ -652,8 +730,18 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                 if (channel != null && state !is LiveState.Error) {
                     lastChannels.record(channel.id.toString())
                 }
+                if (channel != null && !released && !isRecordingMode()) {
+                    sleepTimer.onChannelChanged(channel.id)
+                }
                 refreshMediaMetadata()
                 updateKeepScreenOn()
+            }
+        }
+        activityScope.launch {
+            controller.timeshift.collect { timeshift ->
+                if (!released && !isRecordingMode()) {
+                    sleepTimer.updateTimeshift(timeshift)
+                }
             }
         }
         activityScope.launch {
@@ -726,7 +814,17 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             ?: guideWindowCache.peek(GuideWindowCache.Key.at(nowUtcMs, ids))
         if (entry != null) {
             programmesByChannel = entry.programmesByChannelId
+            reportGuideProgrammesToSleepTimer(entry.programmesByChannelId)
         }
+    }
+
+    private fun reportGuideProgrammesToSleepTimer(programmesMap: Map<Int, List<GuideProgrammeDto>>) {
+        if (released || isRecordingMode()) return
+        val trackedChannelId = (sleepTimer.state.value as? LiveSleepTimerState.Running)?.channelId
+            ?: activeChannelId()?.toIntOrNull()
+            ?: return
+        val programmes = programmesMap[trackedChannelId] ?: return
+        sleepTimer.onGuideProgrammesUpdated(trackedChannelId, programmes)
     }
 
     private suspend fun lowestNumberedChannel(): LiveChannel? {
@@ -790,7 +888,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             controller.awaitTimeshiftEnd()
             delay(CAST_HANDOFF_SETTLE_MS)
         },
-        onStarted = { releaseAndFinish() },
+        onStarted = { closeByViewer() },
         onFailed = {
             previewChannel = null
             if (isActivityStarted) {
@@ -864,6 +962,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                 metadata = mediaMetadata,
                 // The next onStart starts it again.
                 onServiceDestroyed = { mediaServiceStarted = false },
+                onPlaybackEnded = sleepTimer::onPlaybackEnded,
             )
         }
         if (isActivityStarted && !mediaServiceStarted) {
@@ -950,12 +1049,37 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     }
 
     internal fun closeForOtherVideo() {
+        if (begun && !released && !isRecordingMode()) {
+            sleepTimer.onPlaybackEnded()
+        }
+        closeForReplacement()
+    }
+
+    internal fun closeForReplacement() {
         LiveTvPhonePlayerWindow.detach(this)
         releasePlayerOnce()
+        finishWithExclusivityMode()
+    }
+
+    private fun closeForSleepTimer() {
+        if (released) return
+        LiveTvPhonePlayerWindow.detach(this)
+        releasePlayerOnce()
+        finishWithExclusivityMode()
+    }
+
+    private fun finishWithExclusivityMode() {
         when (livePlayerFinishModeForOtherVideo(isTaskRoot = isTaskRoot)) {
             LivePlayerFinishMode.FINISH_AND_REMOVE_TASK -> finishAndRemoveTask()
             LivePlayerFinishMode.FINISH_ACTIVITY -> finish()
         }
+    }
+
+    private fun closeByViewer() {
+        if (begun && !released && !isRecordingMode()) {
+            sleepTimer.onPlaybackEnded()
+        }
+        releaseAndFinish()
     }
 
     private fun releaseAndFinish() {

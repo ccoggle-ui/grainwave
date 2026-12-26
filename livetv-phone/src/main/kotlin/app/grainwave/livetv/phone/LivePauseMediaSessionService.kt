@@ -113,10 +113,11 @@ class LivePauseMediaSessionService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Swiping the app away from Recents always ends paused live TV and clears the notification.
-        val controller = activeHandle?.controller ?: LivePauseMediaBridge.active.value?.controller
+        val handle = activeHandle ?: LivePauseMediaBridge.active.value
         LivePauseMediaBridge.clear()
         releaseSession()
-        controller?.stop()
+        handle?.controller?.stop()
+        handle?.onPlaybackEnded?.invoke()
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         stopSelf()
     }

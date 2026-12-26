@@ -169,6 +169,7 @@ internal fun LiveTvGuideScreen(
     reminderKeys: Set<String> = emptySet(),
     scheduledRecordingKeys: Set<String> = emptySet(),
     suppressPreview: Boolean = false,
+    onUserKeyPressed: () -> Unit = {},
     onRefresh: () -> Unit = { viewModel.refresh() },
     onEditGroups: (() -> Unit)? = null,
     restoreRailOnEntry: Boolean = false,
@@ -296,6 +297,9 @@ internal fun LiveTvGuideScreen(
                 guideHasFocus = focus.hasFocus
             }
             .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) {
+                    onUserKeyPressed()
+                }
                 if (event.type == KeyEventType.KeyDown && event.key in GUIDE_DPAD_KEYS) {
                     if (!userNavigated) liveRailTrace { "guide userNavigated=true" }
                     userNavigated = true

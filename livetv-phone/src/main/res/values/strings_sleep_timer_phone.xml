@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <!-- Phone Live TV sleep timer options, side sheet, and one-minute warning. -->
+    <string name="livetv_phone_sleep_timer">Sleep timer</string>
+    <string name="livetv_phone_sleep_timer_title">Sleep timer</string>
+    <string name="livetv_phone_sleep_timer_off">Off</string>
+    <string name="livetv_phone_sleep_timer_end_of_programme">End of programme</string>
+    <string name="livetv_phone_sleep_timer_keep_watching">Keep watching</string>
+    <string name="livetv_phone_sleep_timer_warning_title">Sleep timer</string>
+    <!-- %1$s is a spoken duration such as "45 seconds" or "1 minute". -->
+    <string name="livetv_phone_sleep_timer_warning_body">Playback stops in %1$s</string>
+    <string name="livetv_phone_sleep_timer_warning_announcement">Sleep timer. Playback stops in %1$s.</string>
+    <!-- Shown at the top of the sleep timer sheet while a timer is active. -->
+    <string name="livetv_phone_sleep_timer_status_in">Stops in %1$s</string>
+    <string name="livetv_phone_sleep_timer_status_end_of_programme">Stops at end of programme (%1$s left)</string>
+    <string name="livetv_phone_sleep_timer_status_paused">Paused · %1$s left</string>
+    <!-- Spoken state descriptions for the sleep timer button. -->
+    <string name="livetv_phone_sleep_timer_state_off">Off</string>
+    <string name="livetv_phone_sleep_timer_state_in">%1$s left</string>
+    <string name="livetv_phone_sleep_timer_state_end_of_programme">End of programme</string>
+    <string name="livetv_phone_sleep_timer_state_end_of_programme_paused">End of programme, paused</string>
+    <!-- Compact remaining-time labels shown on the player option pill. -->
+    <string name="livetv_phone_sleep_timer_compact_seconds">%1$ds</string>
+    <string name="livetv_phone_sleep_timer_compact_minutes">%1$dm</string>
+    <string name="livetv_phone_sleep_timer_compact_hours">%1$dh</string>
+    <string name="livetv_phone_sleep_timer_compact_hours_minutes">%1$dh %2$dm</string>
+    <!-- Joins an hour label and a minute label, such as "1 hour 30 minutes". -->
+    <string name="livetv_phone_sleep_timer_hours_minutes">%1$s %2$s</string>
+    <plurals name="livetv_phone_sleep_timer_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <plurals name="livetv_phone_sleep_timer_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="livetv_phone_sleep_timer_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+</resources>

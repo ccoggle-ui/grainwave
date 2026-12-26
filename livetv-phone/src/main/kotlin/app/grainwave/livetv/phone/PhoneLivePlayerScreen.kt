@@ -58,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -105,6 +106,7 @@ import app.grainwave.livetv.player.LiveTimeshift
 import app.grainwave.livetv.player.LiveTimeshiftEvent
 import app.grainwave.livetv.player.formatPlaybackTime
 import app.grainwave.livetv.recordings.RecordButtonState
+import app.grainwave.livetv.sleep.LiveSleepTimerState
 import app.grainwave.livetv.zap.ZapDirection
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -158,6 +160,7 @@ internal fun PhoneLivePlayerScreen(
     onSeekLive: (Long) -> Unit = {},
     onGoLive: () -> Unit = {},
     record: PlayerRecordControls? = null,
+    sleepTimer: PlayerSleepTimerControls? = null,
     modifier: Modifier = Modifier,
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
@@ -165,6 +168,7 @@ internal fun PhoneLivePlayerScreen(
     var audioSheetVisible by remember { mutableStateOf(false) }
     var subtitlesSheetVisible by remember { mutableStateOf(false) }
     var pictureSheetVisible by remember { mutableStateOf(false) }
+    var sleepTimerSheetVisible by remember { mutableStateOf(false) }
     var castPickerVisible by remember { mutableStateOf(false) }
     var interactionTick by remember { mutableIntStateOf(0) }
     var showEmptyIdle by remember { mutableStateOf(false) }
@@ -208,14 +212,38 @@ internal fun PhoneLivePlayerScreen(
         nowUtcMs = nowUtcMs,
         inPipMode = inPipMode,
     )
+    val isCasting = liveCastUi?.activeTargetName != null
+    val showSleepTimer = sleepTimer != null && showsSleepTimerOption(isRecording = false, isCasting = isCasting)
+    val sleepTimerState = sleepTimer?.state ?: LiveSleepTimerState.Off
+    val showSleepTimerWarning = sleepTimer != null && showsSleepTimerWarning(
+        state = sleepTimerState,
+        isRecording = false,
+        isCasting = isCasting,
+        inPipMode = inPipMode,
+    )
+    val sleepTimerRemainingMs = if (sleepTimer != null) {
+        rememberSleepTimerRemainingMs(
+            state = sleepTimerState,
+            nowElapsedMs = sleepTimer.nowElapsedMs,
+            tickEnabled = shouldTickSleepTimerReadout(
+                state = sleepTimerState,
+                inPipMode = inPipMode,
+                controlsVisible = controlsVisible,
+                sheetVisible = sleepTimerSheetVisible,
+            ),
+        )
+    } else {
+        0L
+    }
     val recordSheetVisible = recordUi.sheet != null
     val anySideSheetVisible = miniSheetVisible || audioSheetVisible || subtitlesSheetVisible ||
-        pictureSheetVisible || recordSheetVisible
+        pictureSheetVisible || sleepTimerSheetVisible || recordSheetVisible
     BackHandler(enabled = !inPipMode && anySideSheetVisible) {
         miniSheetVisible = false
         audioSheetVisible = false
         subtitlesSheetVisible = false
         pictureSheetVisible = false
+        sleepTimerSheetVisible = false
         recordUi.onCloseSheet()
         interactionTick++
     }
@@ -232,7 +260,14 @@ internal fun PhoneLivePlayerScreen(
             audioSheetVisible = false
             subtitlesSheetVisible = false
             pictureSheetVisible = false
+            sleepTimerSheetVisible = false
             castPickerVisible = false
+        }
+    }
+
+    LaunchedEffect(showSleepTimer) {
+        if (!showSleepTimer) {
+            sleepTimerSheetVisible = false
         }
     }
 
@@ -435,6 +470,13 @@ internal fun PhoneLivePlayerScreen(
                     pictureSheetVisible = true
                     interactionTick++
                 },
+                showSleepTimer = showSleepTimer,
+                sleepTimerState = sleepTimerState,
+                sleepTimerRemainingMs = sleepTimerRemainingMs,
+                onOpenSleepTimer = {
+                    sleepTimerSheetVisible = true
+                    interactionTick++
+                },
                 onOpenChannels = {
                     miniSheetVisible = true
                     interactionTick++
@@ -448,6 +490,31 @@ internal fun PhoneLivePlayerScreen(
                 recordState = recordUi.button,
                 onRecord = {
                     recordUi.onPress()
+                    interactionTick++
+                },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = showSleepTimerWarning && !anySideSheetVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                )
+                .padding(
+                    top = if (controlsVisible) TOP_BAR_HEIGHT else 16.dp,
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = 16.dp,
+                ),
+        ) {
+            SleepTimerWarningBanner(
+                remainingMs = sleepTimerRemainingMs,
+                onKeepWatching = {
+                    sleepTimer?.onKeepWatching?.invoke()
                     interactionTick++
                 },
             )
@@ -566,6 +633,55 @@ internal fun PhoneLivePlayerScreen(
         }
 
         AnimatedVisibility(
+            visible = !inPipMode && sleepTimerSheetVisible && showSleepTimer,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            val currentTimeshift by timeshift.collectAsState()
+            val watchedProgramme = if (!previewsOther && activeChannel != null) {
+                sleepTimer?.watchedProgrammeFor?.invoke(programmes, currentTimeshift)
+            } else {
+                null
+            }
+            SleepTimerSheetOverlay(
+                state = sleepTimerState,
+                remainingMs = sleepTimerRemainingMs,
+                offerEndOfProgramme = shouldOfferEndOfProgramme(
+                    watchedProgramme = watchedProgramme,
+                    currentState = sleepTimerState,
+                    previewsOther = previewsOther,
+                ),
+                watchedProgrammeTitle = watchedProgramme?.title,
+                onSelectOff = {
+                    sleepTimerSheetVisible = false
+                    controlsVisible = true
+                    interactionTick++
+                    sleepTimer?.onTurnOff?.invoke()
+                },
+                onSelectMinutes = { minutes ->
+                    sleepTimerSheetVisible = false
+                    controlsVisible = true
+                    interactionTick++
+                    sleepTimer?.onChooseMinutes?.invoke(minutes)
+                },
+                onSelectEndOfProgramme = {
+                    sleepTimerSheetVisible = false
+                    controlsVisible = true
+                    interactionTick++
+                    val channelId = activeChannel?.id
+                    if (channelId != null && watchedProgramme != null) {
+                        sleepTimer?.onChooseEndOfProgramme?.invoke(channelId, watchedProgramme)
+                    }
+                },
+                onDismiss = {
+                    sleepTimerSheetVisible = false
+                    interactionTick++
+                },
+            )
+        }
+
+        AnimatedVisibility(
             visible = !inPipMode && recordSheetVisible,
             enter = fadeIn(),
             exit = fadeOut(),
@@ -625,6 +741,10 @@ private fun PlayerControlsOverlay(
     onOpenAudio: () -> Unit,
     onOpenSubtitles: () -> Unit,
     onOpenPicture: () -> Unit,
+    showSleepTimer: Boolean,
+    sleepTimerState: LiveSleepTimerState,
+    sleepTimerRemainingMs: Long,
+    onOpenSleepTimer: () -> Unit,
     onOpenChannels: () -> Unit,
     onOpenCast: () -> Unit,
     onEnterPip: () -> Unit,
@@ -807,6 +927,13 @@ private fun PlayerControlsOverlay(
                         icon = Icons.Rounded.AspectRatio,
                         onClick = onOpenPicture,
                     )
+                    if (showSleepTimer) {
+                        SleepTimerPill(
+                            state = sleepTimerState,
+                            remainingMs = sleepTimerRemainingMs,
+                            onClick = onOpenSleepTimer,
+                        )
+                    }
                     PlayerDiscPill(
                         label = stringResource(R.string.livetv_phone_player_ch_up),
                         onClick = onZapUp,

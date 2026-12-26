@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <!-- Android TV Live TV sleep timer action, picker, warning and stopped notice. -->
+    <string name="livetv_sleep_timer">Sleep timer</string>
+    <string name="livetv_sleep_timer_off">Off</string>
+    <string name="livetv_sleep_timer_end_of_programme">End of programme</string>
+    <plurals name="livetv_sleep_timer_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <!-- Compact active readout shown beside "Sleep timer" in the mini-guide and tile actions. -->
+    <string name="livetv_sleep_timer_remaining_hours_minutes">%1$dh %2$dm</string>
+    <string name="livetv_sleep_timer_remaining_hours">%1$dh</string>
+    <string name="livetv_sleep_timer_remaining_minutes">%1$d min</string>
+    <string name="livetv_sleep_timer_remaining_seconds">%1$ds</string>
+    <!-- One-minute warning over the picture. -->
+    <string name="livetv_sleep_timer_warning_stopping_in">Stopping in %1$ds</string>
+    <string name="livetv_sleep_timer_warning_keep_watching_hint">Press OK to keep watching</string>
+    <!-- Notice shown on the guide after the sleep timer stops playback. -->
+    <string name="livetv_sleep_timer_stopped_notice">Stopped by the sleep timer</string>
+</resources>
