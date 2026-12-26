@@ -141,6 +141,8 @@ import org.siloserver.silo.common.player.ArabicSubtitleTypeface
 import org.siloserver.silo.common.ui.withSubtitleBrightness
 import org.siloserver.silo.common.player.AudioOutputPath
 import org.siloserver.silo.common.player.PlayerStatsSnapshot
+import org.siloserver.silo.common.player.EndOfTitleSleepKind // GRAINWAVE-SEAM: sleep timer
+import org.siloserver.silo.common.player.EndOfTitleSleepState // GRAINWAVE-SEAM: sleep timer
 import org.siloserver.silo.common.player.SleepTimerState
 import org.siloserver.silo.domain.player.IntroSkipMode
 import org.siloserver.silo.model.settings.SubtitleBrightness
@@ -280,6 +282,10 @@ internal fun TvPlayerHud(
     sleepTimerState: SleepTimerState,
     onStartSleepTimer: (Int) -> Unit,
     onCancelSleepTimer: () -> Unit,
+    // GRAINWAVE-SEAM: sleep timer
+    endOfTitleSleepState: EndOfTitleSleepState = EndOfTitleSleepState.Idle,
+    endOfTitleSleepChoice: EndOfTitleSleepKind? = null,
+    onStartEndOfTitleSleepTimer: () -> Unit = {},
     introSkipMode: IntroSkipMode,
     onIntroSkipModeChanged: (IntroSkipMode) -> Unit,
     autoPlayNext: Boolean,
@@ -584,6 +590,10 @@ internal fun TvPlayerHud(
                             sleepTimerState = sleepTimerState,
                             onStartSleepTimer = onStartSleepTimer,
                             onCancelSleepTimer = onCancelSleepTimer,
+                            // GRAINWAVE-SEAM: sleep timer
+                            endOfTitleSleepState = endOfTitleSleepState,
+                            endOfTitleSleepChoice = endOfTitleSleepChoice,
+                            onStartEndOfTitleSleepTimer = onStartEndOfTitleSleepTimer,
                             introSkipMode = introSkipMode,
                             onIntroSkipModeChanged = onIntroSkipModeChanged,
                             autoPlayNext = autoPlayNext,
@@ -1015,6 +1025,10 @@ private fun HudPlaybackMenu(
     sleepTimerState: SleepTimerState,
     onStartSleepTimer: (Int) -> Unit,
     onCancelSleepTimer: () -> Unit,
+    // GRAINWAVE-SEAM: sleep timer
+    endOfTitleSleepState: EndOfTitleSleepState = EndOfTitleSleepState.Idle,
+    endOfTitleSleepChoice: EndOfTitleSleepKind? = null,
+    onStartEndOfTitleSleepTimer: () -> Unit = {},
     introSkipMode: IntroSkipMode,
     onIntroSkipModeChanged: (IntroSkipMode) -> Unit,
     autoPlayNext: Boolean,
@@ -1212,30 +1226,31 @@ private fun HudPlaybackMenu(
         )
 
         val activeSleep = sleepTimerState as? SleepTimerState.Active
+        val endOfTitleLabel = endOfTitleSleepChoice?.let { stringResource(it.labelRes) } // GRAINWAVE-SEAM: sleep timer
         HudFocusedSettingRow(
             label = sleepTimerTitle,
-            value = activeSleep?.let {
-                stringResource(CommonR.string.player_sleepTimer_sleepingIn, formatSleepRemaining(it.remainingSeconds))
-            } ?: sleepOffLabel,
+            value = tvSleepTimerRowValue(sleepTimerState, endOfTitleSleepState, sleepOffLabel) { formatSleepRemaining(it) }, // GRAINWAVE-SEAM: sleep timer
             enabled = enabled,
             onActivate = {
                 onPresentPicker(
                     HudPickerPresentation(
                         title = sleepTimerTitle,
                         options = buildList {
-                            if (activeSleep != null) add(HudPickerOption("cancel", cancelTimerLabel))
+                            if (activeSleep != null || endOfTitleSleepState is EndOfTitleSleepState.Active) add(HudPickerOption("cancel", cancelTimerLabel)) // GRAINWAVE-SEAM: sleep timer
                             add(HudPickerOption("off", sleepOffLabel))
                             addAll(
                                 SLEEP_TIMER_PRESETS.zip(sleepPresetLabels) { minutes, label ->
                                     HudPickerOption(minutes.toString(), label)
                                 },
                             )
+                            endOfTitleLabel?.let { add(HudPickerOption(TV_SLEEP_OPTION_END_OF_TITLE, it)) } // GRAINWAVE-SEAM: sleep timer
                         },
-                        selectedId = if (activeSleep != null) "cancel" else "off",
+                        selectedId = tvSleepTimerSelectedId(activeSleep != null, endOfTitleSleepState, endOfTitleLabel != null), // GRAINWAVE-SEAM: sleep timer
                         dismissesHud = true,
                         onSelect = { id ->
                             when (id) {
                                 "cancel", "off" -> onCancelSleepTimer()
+                                TV_SLEEP_OPTION_END_OF_TITLE -> onStartEndOfTitleSleepTimer() // GRAINWAVE-SEAM: sleep timer
                                 else -> id.toIntOrNull()?.let(onStartSleepTimer)
                             }
                         },

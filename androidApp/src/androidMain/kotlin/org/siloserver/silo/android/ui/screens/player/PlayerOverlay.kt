@@ -70,6 +70,7 @@ import org.siloserver.silo.common.player.NoticeTone
 import org.siloserver.silo.common.player.PlayerNotice
 import org.siloserver.silo.common.player.menuLabel
 import org.siloserver.silo.common.player.playerNotice
+import org.siloserver.silo.common.player.EndOfTitleSleepState // GRAINWAVE-SEAM: sleep timer
 import org.siloserver.silo.common.player.SleepTimerState
 import org.siloserver.silo.domain.player.BufferingQualityNotice
 import org.siloserver.silo.domain.player.BufferingQualityPill
@@ -297,6 +298,8 @@ fun PlayerOverlay(
         )
     }
     val sleepTimerState by viewModel.sleepTimerState.collectAsState()
+    val endOfTitleSleepState by viewModel.endOfTitleSleepState.collectAsState() // GRAINWAVE-SEAM: sleep timer
+    val endOfTitleSleepChoice by viewModel.endOfTitleSleepChoice.collectAsState() // GRAINWAVE-SEAM: sleep timer
     val sleepTimerDefault by viewModel.sleepTimerDefaultMinutes.collectAsState()
     val videoGravity by viewModel.videoGravity.collectAsState()
     val playbackSpeed by viewModel.playbackSpeed.collectAsState()
@@ -581,8 +584,9 @@ fun PlayerOverlay(
 
         // Keep the timer visible when the controls hide, including under touch lock.
         val sleepTimerTopPadding = if (controlsShown) 72.dp else 16.dp
+        val sleepChipLabel = mobileSleepTimerChipLabel(sleepTimerState, endOfTitleSleepState) // GRAINWAVE-SEAM: sleep timer
         AnimatedVisibility(
-            visible = sleepTimerState is SleepTimerState.Active,
+            visible = sleepChipLabel != null, // GRAINWAVE-SEAM: sleep timer
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -591,9 +595,8 @@ fun PlayerOverlay(
                 .padding(top = sleepTimerTopPadding, end = 16.dp)
                 .zIndex(2f),
         ) {
-            val active = sleepTimerState as? SleepTimerState.Active
-            if (active != null) {
-                SleepTimerChip(remainingSeconds = active.remainingSeconds)
+            if (sleepChipLabel != null) { // GRAINWAVE-SEAM: sleep timer
+                SleepTimerChip(label = sleepChipLabel) // GRAINWAVE-SEAM: sleep timer
             }
         }
 
@@ -985,6 +988,7 @@ fun PlayerOverlay(
             subtitleDelaySavedToProfile = viewModel.subtitleDelaySavedToProfile.collectAsState().value,
             onSetSubtitleDelay = viewModel::onSetSubtitleDelay,
             sleepTimerState = sleepTimerState,
+            endOfTitleSleepState = endOfTitleSleepState, // GRAINWAVE-SEAM: sleep timer
             tabletopPaneHeight = tabletopPaneHeight,
         )
 
@@ -1054,6 +1058,10 @@ fun PlayerOverlay(
             onStart = viewModel::onStartSleepTimer,
             onCancel = viewModel::onCancelSleepTimer,
             onDismiss = { sleepTimerVisible = false },
+            // GRAINWAVE-SEAM: sleep timer
+            endOfTitleChoice = endOfTitleSleepChoice,
+            endOfTitleActive = endOfTitleSleepState is EndOfTitleSleepState.Active,
+            onSelectEndOfTitle = viewModel::onStartEndOfTitleSleepTimer,
             onBack = {
                 sleepTimerVisible = false
                 settingsSheetVisible = true
@@ -1069,7 +1077,7 @@ fun PlayerOverlay(
  * remaining countdown. Non-interactive in v1 — cancel via the bottom sheet.
  */
 @Composable
-private fun SleepTimerChip(remainingSeconds: Int) {
+private fun SleepTimerChip(label: String) { // GRAINWAVE-SEAM: sleep timer
     PlayerStatusChip {
         Icon(
             imageVector = Icons.Rounded.Bedtime,
@@ -1078,7 +1086,7 @@ private fun SleepTimerChip(remainingSeconds: Int) {
             modifier = Modifier.size(14.dp),
         )
         Spacer(modifier = Modifier.width(6.dp))
-        Text(text = formatRemaining(remainingSeconds), style = PlayerType.Time)
+        Text(text = label, style = PlayerType.Time) // GRAINWAVE-SEAM: sleep timer
     }
 }
 

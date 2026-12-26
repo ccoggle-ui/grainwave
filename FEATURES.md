@@ -43,6 +43,7 @@ File pointers are repository-relative.
 | Chapters | ✅ | ✅ | Server-extracted; TV scrubber markers |
 | Seek-bar thumbnails (server trickplay) | ✅ | ✅ | When the file's library generates previews (`trickplay_available`): phone above the drag bubble, TV above the focused scrubber and under the hold-seek chip. Sheets load on demand into a bounded cache; offline playback and files without previews keep the time-only preview. Shared `TrickplayPreviews` |
 | Sleep timer | ✅ | ✅ | Configurable default |
+| Sleep timer: End of episode / End of movie | ✅ | ✅ | Stops when the playing movie or episode finishes (after all parts) without auto-advancing; hidden in Watch Party and while casting |
 | Playback speed | ✅ | ✅ | |
 | Video gravity (fit / fill / stretch) | ✅ | ✅ | |
 | Lock-screen / notification / headset / Assistant controls | ✅ | ✅ | Via `MediaSession` |
@@ -161,7 +162,7 @@ When Pro ends, data made with Pro features is kept read-only and is never delete
 | Audiobook player (cover, metadata, chapters) | ✅ | ✅ | Shares the Media3 engine and shared audiobook ViewModel |
 | Resume + periodic progress save | ✅ | ✅ | Progress flows through the shared user-state path |
 | Playback speed | ✅ | ✅ | TV includes speed panel and default speed support |
-| Sleep timer (minutes, end-of-chapter, end-of-book) | ✅ | ✅ | |
+| Sleep timer (minutes, end-of-chapter) | ✅ | ✅ | |
 | Bookmarks | 🟡 | 🟡 | Local-only (no server endpoint yet) |
 | Direct-play of cover-art audiobooks (no needless transcode) | ✅ | ✅ | Advertises still-image codecs |
 | Chapter navigation (prev/next), current-chapter UI | ✅ | ✅ | |

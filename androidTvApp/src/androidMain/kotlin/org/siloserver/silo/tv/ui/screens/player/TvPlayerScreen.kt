@@ -187,6 +187,7 @@ import org.siloserver.silo.common.player.SessionState
 import org.siloserver.silo.common.player.rememberPlayerSpinnerVisible
 import org.siloserver.silo.common.player.SiloPlaybackService
 import org.siloserver.silo.common.player.stopSessionPlayerOnScreenExit
+import org.siloserver.silo.common.player.EndOfTitleSleepState // GRAINWAVE-SEAM: sleep timer
 import org.siloserver.silo.common.player.SleepTimerState
 import org.siloserver.silo.common.player.SubtitleFontsNotice
 import org.siloserver.silo.common.player.SubtitleManager
@@ -470,6 +471,8 @@ fun TvPlayerScreen(
     val savedPlaybackSpeed by viewModel.playbackSpeed.collectAsState()
     val playbackSpeed = if (inGroup) 1.0 else savedPlaybackSpeed
     val sleepTimerState by viewModel.sleepTimerState.collectAsState()
+    val endOfTitleSleepState by viewModel.endOfTitleSleepState.collectAsState() // GRAINWAVE-SEAM: sleep timer
+    val endOfTitleSleepChoice by viewModel.endOfTitleSleepChoice.collectAsState() // GRAINWAVE-SEAM: sleep timer
     val introSkipMode by viewModel.introSkipMode.collectAsState()
     val autoPlayNextEnabled by viewModel.autoPlayNextEnabled.collectAsState()
     val audioDelayMs by viewModel.audioDelayMs.collectAsState()
@@ -3062,6 +3065,10 @@ fun TvPlayerScreen(
                             sleepTimerState = sleepTimerState,
                             onStartSleepTimer = viewModel::onStartSleepTimer,
                             onCancelSleepTimer = viewModel::onCancelSleepTimer,
+                            // GRAINWAVE-SEAM: sleep timer
+                            endOfTitleSleepState = endOfTitleSleepState,
+                            endOfTitleSleepChoice = endOfTitleSleepChoice,
+                            onStartEndOfTitleSleepTimer = viewModel::onStartEndOfTitleSleepTimer,
                             introSkipMode = introSkipMode,
                             onIntroSkipModeChanged = viewModel::onSetIntroSkipMode,
                             autoPlayNext = autoPlayNextEnabled,
@@ -3326,6 +3333,7 @@ fun TvPlayerScreen(
             loading = !showRemoteStart && state.error == null &&
                 (state.isLoading || state.isBuffering || sessionState is SessionState.Reconnecting),
             sleepTimerState = sleepTimerState,
+            endOfTitleSleepState = endOfTitleSleepState, // GRAINWAVE-SEAM: sleep timer
             onPlayNextNow = { viewModel.playNextEpisodeNow() },
             onKeepWatching = viewModel::dismissNextUp,
             onPickAnother = viewModel::pickAnotherShuffle,
@@ -5106,6 +5114,7 @@ private fun TvPlayerOverlays(
     /** Playback is waiting on a load, a rebuffer or a reconnect. */
     loading: Boolean,
     sleepTimerState: SleepTimerState,
+    endOfTitleSleepState: EndOfTitleSleepState = EndOfTitleSleepState.Idle, // GRAINWAVE-SEAM: sleep timer
     onPlayNextNow: () -> Unit,
     onKeepWatching: () -> Unit,
     onPickAnother: () -> Unit,
@@ -5239,8 +5248,9 @@ private fun TvPlayerOverlays(
         // Top-right sleep-timer countdown chip, mirroring tvOS statusColumn.
         // The sleep countdown is ambient rather than urgent, so it yields the
         // corner to the HUD and Up Next instead of competing with them.
-        val sleepRemaining = (sleepTimerState as? SleepTimerState.Active)?.remainingSeconds
-        if (!isInPictureInPictureMode && videoActive && sleepRemaining != null && !hudOpen && !showNextUp) {
+        // GRAINWAVE-SEAM: sleep timer
+        val sleepChipLabel = tvSleepTimerChipLabel(sleepTimerState, endOfTitleSleepState) { formatSleepCountdown(it) }
+        if (!isInPictureInPictureMode && videoActive && sleepChipLabel != null && !hudOpen && !showNextUp) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -5262,7 +5272,7 @@ private fun TvPlayerOverlays(
                         modifier = Modifier.size(16.dp),
                     )
                     androidx.tv.material3.Text(
-                        text = formatSleepCountdown(sleepRemaining),
+                        text = sleepChipLabel, // GRAINWAVE-SEAM: sleep timer
                         color = Color.White.copy(alpha = 0.85f),
                         style = androidx.tv.material3.MaterialTheme.typography.labelLarge,
                     )

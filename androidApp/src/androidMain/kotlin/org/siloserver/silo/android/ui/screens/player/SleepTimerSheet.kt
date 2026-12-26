@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.i18n.LocaleFormat
+import org.siloserver.silo.common.player.EndOfTitleSleepKind // GRAINWAVE-SEAM: sleep timer
 import org.siloserver.silo.common.player.SleepTimerState
 
 /**
@@ -29,6 +30,10 @@ fun SleepTimerSheet(
     onStart: (Int) -> Unit,
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
+    // GRAINWAVE-SEAM: sleep timer
+    endOfTitleChoice: EndOfTitleSleepKind? = null,
+    endOfTitleActive: Boolean = false,
+    onSelectEndOfTitle: () -> Unit = {},
     // Back affordance: hands over to the settings menu (wired in PlayerOverlay).
     onBack: (() -> Unit)? = null,
     tabletopPaneHeight: Dp? = null,
@@ -58,7 +63,7 @@ fun SleepTimerSheet(
                 PRESET_MINUTES.forEachIndexed { index, minutes ->
                     PlayerCheckRow(
                         label = formatDuration(minutes * 60),
-                        selected = minutes == defaultMinutes,
+                        selected = !endOfTitleActive && minutes == defaultMinutes, // GRAINWAVE-SEAM: sleep timer
                         onClick = {
                             onStart(minutes)
                             controller.dismiss()
@@ -66,8 +71,13 @@ fun SleepTimerSheet(
                         separator = index > 0,
                     )
                 }
+                // GRAINWAVE-SEAM: sleep timer
+                MobileEndOfTitleSleepRow(endOfTitleChoice, endOfTitleActive) {
+                    onSelectEndOfTitle()
+                    controller.dismiss()
+                }
             }
-            if (activeState is SleepTimerState.Active) {
+            if (activeState is SleepTimerState.Active || endOfTitleActive) { // GRAINWAVE-SEAM: sleep timer
                 Spacer(Modifier.height(12.dp))
                 PlayerGroup {
                     PlayerActionRow(

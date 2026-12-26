@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.siloserver.silo.common.R as CommonR
+import org.siloserver.silo.common.player.EndOfTitleSleepState // GRAINWAVE-SEAM: sleep timer
 import org.siloserver.silo.common.player.PlayerStatsSnapshot
 import org.siloserver.silo.common.player.SleepTimerState
 import org.siloserver.silo.common.settings.LetterboxExpansion
@@ -97,6 +98,7 @@ fun PlayerSettingsSheet(
     subtitleDelaySavedToProfile: Boolean = true,
     onSetSubtitleDelay: (Int) -> Unit = {},
     sleepTimerState: SleepTimerState = SleepTimerState.Idle,
+    endOfTitleSleepState: EndOfTitleSleepState = EndOfTitleSleepState.Idle, // GRAINWAVE-SEAM: sleep timer
     tabletopPaneHeight: Dp? = null,
 ) {
     if (!isVisible) return
@@ -145,7 +147,7 @@ fun PlayerSettingsSheet(
                         }
                         PlayerValueRow(
                             label = stringResource(CommonR.string.player_sleepTimer_title),
-                            value = formatSleepTimerSubtitle(sleepTimerState),
+                            value = formatSleepTimerSubtitle(sleepTimerState, endOfTitleSleepState), // GRAINWAVE-SEAM: sleep timer
                             onClick = { handOff(onOpenSleepTimer) },
                             separator = showPlaybackSpeed || showQuality || chapterLabel != null,
                         )
@@ -376,11 +378,10 @@ private fun introSkipLabel(mode: IntroSkipMode): String = when (mode) {
 }
 
 @Composable
-private fun formatSleepTimerSubtitle(state: SleepTimerState): String = when (state) {
-    is SleepTimerState.Idle -> stringResource(CommonR.string.player_sleepTimer_off)
-    is SleepTimerState.Active ->
-        stringResource(CommonR.string.player_sleepTimer_pausingIn, formatRemaining(state.remainingSeconds))
-}
+private fun formatSleepTimerSubtitle(
+    state: SleepTimerState,
+    endOfTitleState: EndOfTitleSleepState = EndOfTitleSleepState.Idle, // GRAINWAVE-SEAM: sleep timer
+): String = mobileSleepTimerSubtitle(state, endOfTitleState) // GRAINWAVE-SEAM: sleep timer
 
 @Composable
 private fun PlayerStatsSnapshot.summaryLabel(playMethod: String?): String {

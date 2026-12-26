@@ -73,6 +73,11 @@ import org.siloserver.silo.common.player.PlayerNotice
 import org.siloserver.silo.common.player.PlayerStatsSnapshot
 import org.siloserver.silo.common.player.SessionState
 import org.siloserver.silo.common.remote.RemoteDevices
+import org.siloserver.silo.common.player.EndOfTitleSleepKind // GRAINWAVE-SEAM: sleep timer
+import org.siloserver.silo.common.player.EndOfTitleSleepState // GRAINWAVE-SEAM: sleep timer
+import org.siloserver.silo.common.player.EndOfTitleSleepTimer // GRAINWAVE-SEAM: sleep timer
+import org.siloserver.silo.common.player.resolveEndOfTitleSleepKind // GRAINWAVE-SEAM: sleep timer
+import org.siloserver.silo.common.player.titleHasRemainingPart // GRAINWAVE-SEAM: sleep timer
 import org.siloserver.silo.common.player.SleepTimerController
 import org.siloserver.silo.common.player.SleepTimerState
 import org.siloserver.silo.common.player.StartParams
@@ -2662,6 +2667,13 @@ class TvPlayerViewModel(
 
     // ---- Sleep timer ------------------------------------------------------------
     val sleepTimerState: StateFlow<SleepTimerState> = sleepTimer.state
+    // GRAINWAVE-SEAM: sleep timer
+    private val endOfTitleSleep = EndOfTitleSleepTimer()
+    val endOfTitleSleepState: StateFlow<EndOfTitleSleepState> = endOfTitleSleep.state
+    val endOfTitleSleepChoice: StateFlow<EndOfTitleSleepKind?> = _uiState
+        .map { state -> resolveEndOfTitleSleepKind(state.contentId, state.contentType, inWatchParty = roomId != null) }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val sleepTimerDefaultMinutes: StateFlow<Int> = playerSettingsStore.sleepTimerDefaultMinutesFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, 30)
 
@@ -3492,6 +3504,7 @@ class TvPlayerViewModel(
         transportMountGate.beginLoad()
         introAutoSkipController.reset()
         segmentSkipController.reset()
+        endOfTitleSleep.onContentLoading(contentId) // GRAINWAVE-SEAM: sleep timer
         beginBufferingQualityLoad()
         manualSubtitleSelectionApplied = false
         launchSubtitleSelectionApplied = false
@@ -6494,6 +6507,7 @@ class TvPlayerViewModel(
      * disposal finishes the session as any exit does.
      */
     fun onOnDeckItemChosen() {
+        endOfTitleSleep.clear() // GRAINWAVE-SEAM: sleep timer
         nextUpCountdownJob?.cancel()
         nextUpCountdownJob = null
         _uiState.update { it.copy(nextUpCountdownSeconds = null) }
@@ -6643,6 +6657,9 @@ class TvPlayerViewModel(
                 refreshShuffleNext()
             }
         }
+        // GRAINWAVE-SEAM: sleep timer
+        val hasMoreParts = titleHasRemainingPart(_uiState.value.fileVersions, _uiState.value.selectedFileId ?: _uiState.value.mediaFileId, shuffleNextPartFileId)
+        if (videoEnded) endOfTitleSleep.onPlaybackEnded(_uiState.value.contentId, hasMoreParts)
         // When `playback.next_up_enabled` is false (Next episode = Off), a
         // regular episode plays to the end without a Next Up card or
         // auto-advance and closes cleanly on stream end. Shuffle keeps its own
@@ -6840,7 +6857,8 @@ class TvPlayerViewModel(
         if (skipAutomaticNextUp(videoEnded)) return
         autoAdvanceHandled = true
         pendingApproachingEndVideoEnded = null
-        val autoCountdown = autoPlayNextEnabled.value && !passOutGated()
+        val autoCountdown = autoPlayNextEnabled.value && !passOutGated() &&
+            !endOfTitleSleep.suppressesAutoAdvance(_uiState.value.contentId) // GRAINWAVE-SEAM: sleep timer
         _uiState.update {
             it.copy(showNextUp = true, hudOpen = false, nextUpVideoEnded = videoEnded, nextUpOverCredits = overCredits)
                 .withNextUpCountdown(running = autoCountdown)
@@ -6876,6 +6894,7 @@ class TvPlayerViewModel(
         if (!state.showNextUp || state.nextEpisode == null || nextUpCountdownJob?.isActive == true) return
         if (state.nextUpStartFailure != null || state.nextUpEarlyEnd != null) return
         if (roomId != null || nextUpTransitionGate.isActive || shuffleAdvanceJob?.isActive == true) return
+        if (endOfTitleSleep.suppressesAutoAdvance(state.contentId)) return // GRAINWAVE-SEAM: sleep timer
         if (passOutGated()) return
         // An overlay the viewer opened by hand counts down from here on, so the
         // end advances it instead of starting a second countdown.
@@ -6955,6 +6974,11 @@ class TvPlayerViewModel(
                 val playbackEnded =
                     if (onWallClock) wallRemaining <= 0 else _uiState.value.nextUpVideoEnded
                 if (!playbackEnded) continue
+                // GRAINWAVE-SEAM: sleep timer
+                if (endOfTitleSleep.suppressesAutoAdvance(_uiState.value.contentId)) {
+                    cancelNextUpCountdown()
+                    return@launch
+                }
                 // Automatic countdown-expiry advance: increment the pass-out streak
                 // so a long unattended binge eventually trips the "still watching?"
                 // gate. An explicit Play Now (below) resets the streak instead.
@@ -6975,6 +6999,7 @@ class TvPlayerViewModel(
      */
     fun playNextEpisodeNow(): Boolean {
         if (!advanceToNextEpisode()) return false
+        endOfTitleSleep.clear() // GRAINWAVE-SEAM: sleep timer
         resetPassOutStreak()
         return true
     }
@@ -9209,13 +9234,23 @@ class TvPlayerViewModel(
 
     // ---- Sleep timer setters ---------------------------------------------------
     fun onStartSleepTimer(minutes: Int) {
+        endOfTitleSleep.clear() // GRAINWAVE-SEAM: sleep timer
         sleepTimer.start(minutes)
         if (minutes > 0) {
             viewModelScope.launch { playerSettingsStore.setSleepTimerDefaultMinutes(minutes) }
         }
     }
 
+    // GRAINWAVE-SEAM: sleep timer
+    fun onStartEndOfTitleSleepTimer() {
+        val state = _uiState.value
+        val kind = resolveEndOfTitleSleepKind(state.contentId, state.contentType, inWatchParty = roomId != null) ?: return
+        sleepTimer.cancel()
+        if (endOfTitleSleep.arm(state.contentId, kind)) cancelNextUpCountdown()
+    }
+
     fun onCancelSleepTimer() {
+        endOfTitleSleep.clear() // GRAINWAVE-SEAM: sleep timer
         sleepTimer.cancel()
     }
 
@@ -9275,6 +9310,7 @@ class TvPlayerViewModel(
         introObserveJob?.cancel()
         segmentObserveJob?.cancel()
         nextUpCountdownJob?.cancel()
+        endOfTitleSleep.clear() // GRAINWAVE-SEAM: sleep timer
         introAutoSkipController.reset()
         segmentSkipController.reset()
         resetBufferingQuality()
@@ -9911,6 +9947,7 @@ class TvPlayerViewModel(
         segmentObserveJob?.cancel()
         lifecycleObserveJob?.cancel()
         nextUpCountdownJob?.cancel()
+        endOfTitleSleep.clear() // GRAINWAVE-SEAM: sleep timer
         introAutoSkipController.reset()
         segmentSkipController.reset()
         resetBufferingQuality()
