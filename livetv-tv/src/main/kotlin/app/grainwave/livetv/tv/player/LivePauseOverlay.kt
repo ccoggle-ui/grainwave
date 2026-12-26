@@ -7,10 +7,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -228,6 +230,8 @@ internal fun LivePauseBar(
     onGoLive: () -> Unit,
     clockMs: () -> Long,
     modifier: Modifier = Modifier,
+    /** The record button, drawn under "Go to live" so Down reaches it; null when the channel can't be recorded. */
+    recordButton: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(16.dp)
     Row(
@@ -266,14 +270,21 @@ internal fun LivePauseBar(
             timeshift = timeshift,
             modifier = Modifier.widthIn(min = 160.dp),
         )
-        LiveTvDialogButton(
-            label = stringResource(R.string.livetv_player_go_live),
-            onClick = onGoLive,
-            style = LiveTvDialogActionStyle.Primary,
-            modifier = Modifier
-                .focusRequester(goLiveFocus)
-                .testTag(LivePauseOverlayTags.GO_LIVE),
-        )
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.width(IntrinsicSize.Max),
+        ) {
+            LiveTvDialogButton(
+                label = stringResource(R.string.livetv_player_go_live),
+                onClick = onGoLive,
+                style = LiveTvDialogActionStyle.Primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(goLiveFocus)
+                    .testTag(LivePauseOverlayTags.GO_LIVE),
+            )
+            recordButton?.invoke(Modifier.fillMaxWidth())
+        }
     }
 }
 

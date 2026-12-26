@@ -18,6 +18,7 @@ internal const val LIVE_PLAYER_KEYCODE_DPAD_RIGHT: Int = 22
 internal const val LIVE_PLAYER_KEYCODE_MEDIA_PLAY_PAUSE: Int = 85
 internal const val LIVE_PLAYER_KEYCODE_MEDIA_PLAY: Int = 126
 internal const val LIVE_PLAYER_KEYCODE_MEDIA_PAUSE: Int = 127
+internal const val LIVE_PLAYER_KEYCODE_MEDIA_RECORD: Int = 130
 
 /** How far one Left or Right press moves a paused or behind-live channel. */
 internal const val LIVE_SEEK_STEP_MS: Long = 10_000L
@@ -63,11 +64,20 @@ sealed interface LivePlayerKeyOutcome {
         val deltaMs: Long,
     ) : LivePlayerKeyOutcome
 
-    /** Down with the pause bar up: focus its "Go to live" button. */
+    /** Down with the pause bar up, or Up from its record button: focus "Go to live". */
     data object FocusGoLive : LivePlayerKeyOutcome
 
-    /** Up or Back on "Go to live": back to the picture, with the pause untouched. */
+    /** Up on "Go to live", or Back on either pause bar button: back to the picture, with the pause untouched. */
     data object LeaveGoLive : LivePlayerKeyOutcome
+
+    /** Down on "Go to live": focus the pause bar's record button below it. */
+    data object FocusRecord : LivePlayerKeyOutcome
+
+    /** OK on the pause bar's record button, or the remote's Record key. */
+    data object PressRecord : LivePlayerKeyOutcome
+
+    /** Right at the live picture: open the mini-guide on its record row. */
+    data object OpenRecordRow : LivePlayerKeyOutcome
 
     /** Back with the pause bar over playing video: hide the bar and stay. */
     data object HidePauseBar : LivePlayerKeyOutcome
@@ -92,6 +102,9 @@ sealed interface LivePlayerKeyOutcome {
  * the number instead of leaving the player. After that [timeshift] decides OK, Left, Right and the
  * media keys. [pauseBarVisible] and [goLiveFocused] give Down, Up and Back their meaning on the
  * pause bar; everywhere else Up and Down zap.
+ *
+ * The record keys mean something only while [recordVisible], when the channel can be recorded. Without
+ * it every key does what it did before recording existed.
  */
 fun livePlayerKeyOutcome(
     keyCode: Int,
@@ -99,12 +112,14 @@ fun livePlayerKeyOutcome(
     timeshift: LiveTimeshift = LiveTimeshift.Unavailable,
     pauseBarVisible: Boolean = false,
     goLiveFocused: Boolean = false,
+    recordVisible: Boolean = false,
+    recordFocused: Boolean = false,
 ): LivePlayerKeyOutcome =
     when (keyCode) {
         LIVE_PLAYER_KEYCODE_BACK ->
             when {
                 digitsPending -> LivePlayerKeyOutcome.CancelNumber
-                goLiveFocused -> LivePlayerKeyOutcome.LeaveGoLive
+                goLiveFocused || recordFocused -> LivePlayerKeyOutcome.LeaveGoLive
                 pauseBarVisible && timeshift is LiveTimeshift.BehindLive -> LivePlayerKeyOutcome.HidePauseBar
                 else -> LivePlayerKeyOutcome.ReturnToGuide
             }
@@ -119,8 +134,14 @@ fun livePlayerKeyOutcome(
             sideKeyOutcome(
                 timeshift = timeshift,
                 deltaMs = LIVE_SEEK_STEP_MS,
-                atLive = LivePlayerKeyOutcome.Unhandled,
+                atLive = if (recordVisible && !digitsPending) {
+                    LivePlayerKeyOutcome.OpenRecordRow
+                } else {
+                    LivePlayerKeyOutcome.Unhandled
+                },
             )
+        LIVE_PLAYER_KEYCODE_MEDIA_RECORD ->
+            if (recordVisible) LivePlayerKeyOutcome.PressRecord else LivePlayerKeyOutcome.Unhandled
         LIVE_PLAYER_KEYCODE_MEDIA_PLAY_PAUSE ->
             mediaKeyOutcome(timeshift, LivePlayerKeyOutcome.ToggleLive, whenLost = LivePlayerKeyOutcome.GoLive)
         LIVE_PLAYER_KEYCODE_MEDIA_PLAY ->
@@ -132,6 +153,10 @@ fun livePlayerKeyOutcome(
                 null -> LivePlayerKeyOutcome.Unhandled
                 is LiveKeyAction.Zap ->
                     when {
+                        keyCode == LiveKeyMap.KEYCODE_DPAD_UP && recordFocused -> LivePlayerKeyOutcome.FocusGoLive
+                        keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN && recordFocused -> LivePlayerKeyOutcome.Ignored
+                        keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN && goLiveFocused && recordVisible ->
+                            LivePlayerKeyOutcome.FocusRecord
                         keyCode == LiveKeyMap.KEYCODE_DPAD_UP && goLiveFocused -> LivePlayerKeyOutcome.LeaveGoLive
                         keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN && goLiveFocused -> LivePlayerKeyOutcome.Ignored
                         keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN && pauseBarVisible -> LivePlayerKeyOutcome.FocusGoLive
@@ -142,6 +167,7 @@ fun livePlayerKeyOutcome(
                 LiveKeyAction.ToggleOsd ->
                     when {
                         digitsPending -> LivePlayerKeyOutcome.CommitNumber
+                        recordFocused -> LivePlayerKeyOutcome.PressRecord
                         goLiveFocused -> LivePlayerKeyOutcome.GoLive
                         else -> okOutcome(timeshift)
                     }
@@ -198,6 +224,9 @@ internal fun LivePlayerKeyOutcome.isOneShot(): Boolean =
         LivePlayerKeyOutcome.GoLive,
         LivePlayerKeyOutcome.FocusGoLive,
         LivePlayerKeyOutcome.LeaveGoLive,
+        LivePlayerKeyOutcome.FocusRecord,
+        LivePlayerKeyOutcome.PressRecord,
+        LivePlayerKeyOutcome.OpenRecordRow,
         LivePlayerKeyOutcome.HidePauseBar,
         -> true
         is LivePlayerKeyOutcome.Zap,

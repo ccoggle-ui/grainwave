@@ -68,6 +68,7 @@ import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.repository.ChannelGroupView
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvShapes
 import app.grainwave.livetv.tv.ui.LiveTvType
@@ -153,11 +154,22 @@ fun MiniGuideOverlay(
     idleTimeoutMs: Long = MINI_GUIDE_IDLE_TIMEOUT_MS,
     clockMs: () -> Long = ::systemClockMs,
     nowUtcMs: Long? = null,
+    /** The record row for the channel playing, above the other actions; null when it can't be recorded. */
+    recordRow: (@Composable (Modifier) -> Unit)? = null,
+    /** Opens with focus on [recordRow] instead of the playing channel. */
+    openOnRecord: Boolean = false,
+    /** Each new value above zero takes focus back to [recordRow], after a dialog opened from it closes. */
+    recordFocusTick: Int = 0,
+    /** Holds the idle timer while a dialog covers the overlay. */
+    keepOpen: Boolean = false,
 ) {
     val currentOnClose by rememberUpdatedState(onClose)
     val idleTimer = remember(idleTimeoutMs, clockMs) { MiniGuideIdleTimer(idleTimeoutMs, clockMs) }
     var activityCount by remember { mutableIntStateOf(0) }
-    LaunchedEffect(activityCount) {
+    LaunchedEffect(activityCount, keepOpen) {
+        if (keepOpen) return@LaunchedEffect
+        // Time spent in a dialog is not idle time. On a key press this repeats what markActivity just did.
+        idleTimer.onActivity()
         var remaining = idleTimer.remainingMs()
         while (remaining > 0L) {
             delay(remaining)
@@ -174,6 +186,8 @@ fun MiniGuideOverlay(
     val selectedGroup = groups.getOrNull(selectedIndex)
     val listState = rememberLazyListState()
     val focusRequester = remember { FocusRequester() }
+    val recordFocus = remember { FocusRequester() }
+    var recordFocusPending by remember { mutableStateOf(openOnRecord) }
     val focusTargetIndex = channels.indexOfFirst { it.channelId == currentChannelId }.coerceAtLeast(0)
     var highlightedChannelId by remember { mutableStateOf(currentChannelId) }
     val timeFormat = remember { DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()) }
@@ -188,18 +202,25 @@ fun MiniGuideOverlay(
         onAddToList != null && highlightedChannelId != null -> "add_to_list"
         onAddToMultiView != null && highlightedChannelId != null -> "add_to_multi_view"
         firstEnabledExtraIndex != null -> "extra_$firstEnabledExtraIndex"
+        recordRow != null -> "record"
         else -> "empty"
     }
 
     LaunchedEffect(selectedGroupId, channels.isEmpty(), focusTargetIndex, emptyFocusTarget) {
-        if (channels.isNotEmpty()) {
-            listState.scrollToItem(focusTargetIndex)
+        if (channels.isNotEmpty()) listState.scrollToItem(focusTargetIndex)
+        if (recordFocusPending && recordRow != null) {
+            recordFocusPending = false
+            requestFocusWhenAttached { recordFocus }
+        } else if (channels.isNotEmpty()) {
             withFrameNanos { }
             runCatching { focusRequester.requestFocus() }
         } else {
             withFrameNanos { }
             runCatching { focusRequester.requestFocus() }
         }
+    }
+    LaunchedEffect(recordFocusTick) {
+        if (recordFocusTick > 0 && recordRow != null) requestFocusWhenAttached { recordFocus }
     }
 
     Box(
@@ -308,6 +329,11 @@ fun MiniGuideOverlay(
                         }
                     }
                 }
+                recordRow?.invoke(
+                    Modifier
+                        .then(if (emptyFocusTarget == "record") Modifier.focusRequester(focusRequester) else Modifier)
+                        .focusRequester(recordFocus),
+                )
                 onOpenAudio?.let { openAudio ->
                     MiniGuideActionRow(
                         label = stringResource(R.string.livetv_player_audio),

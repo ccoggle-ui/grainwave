@@ -11,6 +11,7 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -47,7 +48,8 @@ internal fun isFutureProgramme(programme: GuideProgrammeDto, nowUtcMs: Long): Bo
  * The long-press menu for a channel row or guide cell, styled after the host `TvOptionDialog`.
  *
  * Rows, top to bottom: add/remove favorite, move (the order editor, [onMove]), set reminder (only
- * when [upcomingProgramme] is still in the future), record, open in multi-view, and close.
+ * when [upcomingProgramme] is still in the future), record, record with extra time (only with
+ * [onRecordWithPadding]), open in multi-view, and close.
  */
 @Composable
 fun ChannelActionsDialog(
@@ -59,6 +61,8 @@ fun ChannelActionsDialog(
     onRecord: (() -> Unit)? = null,
     onOpenInMultiView: (() -> Unit)? = null,
     onAddToList: (() -> Unit)? = null,
+    /** Opens the extra time choice for this one recording; null when nothing about it can be changed. */
+    onRecordWithPadding: (() -> Unit)? = null,
     viewModel: ChannelActionsViewModel = rememberChannelActionsViewModel(),
 ) {
     val state: ChannelActionsUiState by viewModel.state.collectAsState()
@@ -84,6 +88,7 @@ fun ChannelActionsDialog(
     val moveLabel = stringResource(R.string.livetv_channel_actions_move)
     val reminderLabel = stringResource(R.string.livetv_channel_actions_reminder)
     val recordLabel = stringResource(R.string.livetv_channel_actions_record)
+    val recordWithPaddingLabel = stringResource(R.string.livetv_channel_actions_record_with_padding)
     val multiViewLabel = stringResource(R.string.livetv_channel_actions_multiview)
     val closeLabel = stringResource(R.string.livetv_channel_actions_close)
 
@@ -134,6 +139,16 @@ fun ChannelActionsDialog(
                     onClick = onRecord,
                 ),
             )
+            if (onRecordWithPadding != null) {
+                add(
+                    LiveTvDialogOption(
+                        key = "record_with_padding",
+                        title = recordWithPaddingLabel,
+                        icon = Icons.Outlined.Timer,
+                        onClick = onRecordWithPadding,
+                    ),
+                )
+            }
         }
         if (onOpenInMultiView != null) {
             add(

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Delete
@@ -42,6 +43,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +63,7 @@ import app.grainwave.livetv.hidden.filterRecordingsUiState
 import app.grainwave.livetv.recordings.RecordingsEvent
 import app.grainwave.livetv.recordings.RecordingsUiState
 import app.grainwave.livetv.recordings.RecordingsViewModel
+import app.grainwave.livetv.recordings.capturedWindowIfDifferent
 import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.ui.LiveTvColors
@@ -74,11 +79,13 @@ import app.grainwave.livetv.tv.ui.liveTvDisplayUppercase
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 
 /**
  * The Live TV Recordings screen: the caller's recordings in Scheduled, In progress and Completed
- * sections, with Play on the playable ones and Delete on each.
+ * sections, with Play on the playable ones and Delete on each. A running recording has "Stop and keep"
+ * (when the gateway can) and "Cancel and delete" instead of Delete, each behind a confirmation.
  */
 @Composable
 fun RecordingsTvScreen(
@@ -89,25 +96,34 @@ fun RecordingsTvScreen(
     val hiddenChannels: HiddenChannels = koinInject()
     val hidden by hiddenChannels.snapshot.collectAsState()
     val state by viewModel.state.collectAsState()
-    var noticeRes by remember { mutableStateOf<Int?>(null) }
+    var message by remember { mutableStateOf<RecordingMessage?>(null) }
     val currentOnPlay by rememberUpdatedState(onPlay)
+    val context = LocalContext.current
 
     LaunchedEffect(viewModel) {
         viewModel.refresh()
         viewModel.events.collect { event ->
             when (event) {
                 is RecordingsEvent.Ready -> currentOnPlay(event.recording, event.playback)
-                is RecordingsEvent.PlayFailed -> noticeRes = R.string.livetv_recording_play_failed
-                is RecordingsEvent.DeleteFailed -> noticeRes = R.string.livetv_recording_delete_failed
-                else -> Unit
+                // The row leaving the list says it; an older failure no longer applies.
+                is RecordingsEvent.Deleted -> message = null
+                else -> message = recordingMessageFor(event, System.currentTimeMillis()) { formatRecordingTime(it, context) }
             }
+        }
+    }
+    LaunchedEffect(message) {
+        if (message?.kind?.isError == false) {
+            delay(RECORDING_MESSAGE_TIMEOUT_MS)
+            message = null
         }
     }
 
     RecordingsTvContent(
         state = state,
-        notice = noticeRes?.let { stringResource(it) },
+        notice = message?.let { recordingMessageText(it) },
+        noticeIsError = message?.kind?.isError != false,
         onPlay = viewModel::play,
+        onStop = viewModel::stop,
         onDelete = viewModel::delete,
         onRetry = viewModel::refresh,
         modifier = modifier,
@@ -128,8 +144,43 @@ internal fun RecordingsTvContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     hidden: HiddenSet = HiddenSet.EMPTY,
+    onStop: (String) -> Unit = {},
+    noticeIsError: Boolean = true,
 ) {
     val visibleState = remember(state, hidden) { filterRecordingsUiState(state, hidden) }
+    val listState = rememberLazyListState()
+    var confirming by remember { mutableStateOf<PendingConfirm?>(null) }
+    // A stopped row moves to Completed and a deleted one leaves, both taking focus with them.
+    var rowAction by remember { mutableStateOf<RecordingRowAction?>(null) }
+    var focusRowId by remember { mutableStateOf<String?>(null) }
+    val rowFocus = remember { FocusRequester() }
+    LaunchedEffect(visibleState, rowAction) {
+        val target = rowAction?.let { rowToFocusAfter(it, visibleState) } ?: return@LaunchedEffect
+        rowAction = null
+        focusRowId = target
+    }
+    LaunchedEffect(focusRowId) {
+        val target = focusRowId ?: return@LaunchedEffect
+        val index = listIndexOf(target, visibleState)
+        if (index >= 0) {
+            listState.scrollToItem(index)
+            requestFocusWhenAttached { rowFocus }
+        }
+        focusRowId = null
+    }
+    fun act(recordingId: String, keeps: Boolean) {
+        rowAction = RecordingRowAction(recordingId, visibleState.rowIds(), keeps)
+        if (keeps) onStop(recordingId) else onDelete(recordingId)
+    }
+    val rowActions = RecordingRowActions(
+        canStop = visibleState.canStopRecordings,
+        focusRowId = focusRowId,
+        rowFocus = rowFocus,
+        onPlay = onPlay,
+        onStop = { recording -> confirming = PendingConfirm(RecordingConfirmKind.StopAndKeep, recording) },
+        onCancel = { recording -> confirming = PendingConfirm(RecordingConfirmKind.CancelAndDelete, recording) },
+        onDelete = { recording -> act(recording.id, keeps = false) },
+    )
     val statusFocus = remember { FocusRequester() }
     val statusMode = when {
         visibleState.listFailed -> "error"
@@ -156,8 +207,10 @@ internal fun RecordingsTvContent(
             Text(
                 text = notice,
                 style = LiveTvType.rowDetail(),
-                color = LiveTvColors.StopText,
-                modifier = Modifier.padding(bottom = 12.dp),
+                color = if (noticeIsError) LiveTvColors.StopText else LiveTvColors.Paper,
+                modifier = Modifier
+                    .padding(bottom = 12.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         when {
@@ -207,6 +260,7 @@ internal fun RecordingsTvContent(
 
             else -> {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(bottom = LiveTvDimens.SafeAreaVertical),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -215,36 +269,62 @@ internal fun RecordingsTvContent(
                         titleRes = R.string.livetv_recordings_section_scheduled,
                         recordings = visibleState.scheduled,
                         pendingId = visibleState.pendingId,
-                        onPlay = onPlay,
-                        onDelete = onDelete,
+                        section = RecordingSection.Scheduled,
+                        actions = rowActions,
                     )
                     recordingSection(
                         titleRes = R.string.livetv_recordings_section_in_progress,
                         recordings = visibleState.inProgress,
                         pendingId = visibleState.pendingId,
-                        onPlay = onPlay,
-                        onDelete = onDelete,
+                        section = RecordingSection.InProgress,
+                        actions = rowActions,
                     )
                     recordingSection(
                         titleRes = R.string.livetv_recordings_section_completed,
                         recordings = visibleState.completed,
                         pendingId = visibleState.pendingId,
-                        onPlay = onPlay,
-                        onDelete = onDelete,
+                        section = RecordingSection.Completed,
+                        actions = rowActions,
                     )
                 }
             }
         }
     }
+    confirming?.let { pending ->
+        RecordingConfirmDialog(
+            kind = pending.kind,
+            recordingTitle = pending.recording.displayTitle(),
+            onConfirm = {
+                confirming = null
+                act(pending.recording.id, keeps = pending.kind == RecordingConfirmKind.StopAndKeep)
+            },
+            onDismiss = { confirming = null },
+        )
+    }
 }
+
+private data class PendingConfirm(val kind: RecordingConfirmKind, val recording: RecordingDto)
+
+private enum class RecordingSection { Scheduled, InProgress, Completed }
+
+/** What the rows can do, and which of them is to take focus. */
+private class RecordingRowActions(
+    val canStop: Boolean,
+    val focusRowId: String?,
+    val rowFocus: FocusRequester,
+    val onPlay: (String) -> Unit,
+    val onStop: (RecordingDto) -> Unit,
+    val onCancel: (RecordingDto) -> Unit,
+    val onDelete: (RecordingDto) -> Unit,
+)
 
 /** One section: a header and a row per recording. An empty section draws nothing, not even its header. */
 private fun LazyListScope.recordingSection(
     titleRes: Int,
     recordings: List<RecordingDto>,
     pendingId: String?,
-    onPlay: (String) -> Unit,
-    onDelete: (String) -> Unit,
+    section: RecordingSection,
+    actions: RecordingRowActions,
 ) {
     if (recordings.isEmpty()) return
     item(key = "section-$titleRes") {
@@ -259,8 +339,8 @@ private fun LazyListScope.recordingSection(
         RecordingRow(
             recording = recording,
             busy = pendingId == recording.id,
-            onPlay = { onPlay(recording.id) },
-            onDelete = { onDelete(recording.id) },
+            section = section,
+            actions = actions,
         )
     }
 }
@@ -270,11 +350,18 @@ private fun LazyListScope.recordingSection(
 private fun RecordingRow(
     recording: RecordingDto,
     busy: Boolean,
-    onPlay: () -> Unit,
-    onDelete: () -> Unit,
+    section: RecordingSection,
+    actions: RecordingRowActions,
 ) {
     val shape = LiveTvShapes.NestedGroupShape
     val context = LocalContext.current
+    val running = section == RecordingSection.InProgress
+    val rowFocus = actions.rowFocus.takeIf { actions.focusRowId == recording.id }
+    val captured = remember(recording, context) {
+        capturedWindowIfDifferent(recording)?.let { window ->
+            formatRecordingTime(window.startMs, context) to formatRecordingTime(window.endMs, context)
+        }
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -304,9 +391,27 @@ private fun RecordingRow(
                     .joinToString(separator = " - "),
                 style = LiveTvType.time(),
                 color = LiveTvColors.SecondaryText,
-                maxLines = 1,
+                // The running row's buttons leave less room.
+                maxLines = if (running) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (captured != null) {
+                Text(
+                    text = stringResource(
+                        if (section == RecordingSection.Completed) {
+                            R.string.livetv_recording_captured
+                        } else {
+                            R.string.livetv_recording_captures
+                        },
+                        captured.first,
+                        captured.second,
+                    ),
+                    style = LiveTvType.rowDetail(),
+                    color = LiveTvColors.Graphite,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -316,8 +421,9 @@ private fun RecordingRow(
                 LiveTvHeroActionPill(
                     label = stringResource(R.string.livetv_recordings_play),
                     icon = Icons.Filled.PlayArrow,
-                    onClick = onPlay,
+                    onClick = { actions.onPlay(recording.id) },
                     variant = LiveTvPillVariant.Filled,
+                    focusRequester = rowFocus,
                     heightOverride = 36.dp,
                     horizontalPaddingOverride = 16.dp,
                     iconSizeOverride = 16.dp,
@@ -326,10 +432,24 @@ private fun RecordingRow(
                     enabled = !busy,
                 )
             }
+            if (running && actions.canStop) {
+                LiveTvHeroActionPill(
+                    label = stringResource(R.string.livetv_recording_stop_and_keep),
+                    onClick = { actions.onStop(recording) },
+                    variant = LiveTvPillVariant.Hollow,
+                    heightOverride = 36.dp,
+                    horizontalPaddingOverride = 16.dp,
+                    labelStyle = LiveTvType.tabLabel(),
+                    enabled = !busy,
+                )
+            }
             RecordingDeleteButton(
-                label = stringResource(R.string.livetv_recordings_delete),
-                onClick = onDelete,
+                label = stringResource(
+                    if (running) R.string.livetv_recording_cancel_and_delete else R.string.livetv_recordings_delete,
+                ),
+                onClick = { if (running) actions.onCancel(recording) else actions.onDelete(recording) },
                 enabled = !busy,
+                focusRequester = rowFocus.takeIf { !recording.playable },
             )
         }
     }
@@ -341,6 +461,7 @@ private fun RecordingDeleteButton(
     label: String,
     onClick: () -> Unit,
     enabled: Boolean,
+    focusRequester: FocusRequester? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -360,7 +481,9 @@ private fun RecordingDeleteButton(
             pressedContentColor = Color.White,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-        modifier = Modifier.alpha(if (enabled) 1f else 0.45f),
+        modifier = Modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .alpha(if (enabled) 1f else 0.45f),
     ) {
         Row(
             modifier = Modifier
