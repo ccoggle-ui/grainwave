@@ -179,6 +179,65 @@ class LivePlayerKeysTest {
         assertKey(LIVE_PLAYER_KEYCODE_BACK, switching, LivePlayerKeyOutcome.ReturnToGuide, barVisible = true)
     }
 
+    @Test
+    fun rightAtLiveOpensTheRecordRowOnlyWhenTheChannelCanBeRecorded() {
+        listOf(LiveTimeshift.Unavailable, LiveTimeshift.Live).forEach { timeshift ->
+            assertEquals(LivePlayerKeyOutcome.OpenRecordRow, recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, timeshift))
+        }
+        assertEquals(LivePlayerKeyOutcome.SeekLive(10_000L), recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused))
+        assertEquals(LivePlayerKeyOutcome.SeekLive(10_000L), recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, behindLive))
+        assertEquals(LivePlayerKeyOutcome.Ignored, recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, switching))
+        assertEquals(
+            LivePlayerKeyOutcome.Unhandled,
+            livePlayerKeyOutcome(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, digitsPending = true, recordVisible = true),
+        )
+    }
+
+    @Test
+    fun theRecordKeyWorksInEveryStateButOnlyWhenTheChannelCanBeRecorded() {
+        allStates.forEach { timeshift ->
+            assertEquals("$timeshift", LivePlayerKeyOutcome.PressRecord, recordKey(LIVE_PLAYER_KEYCODE_MEDIA_RECORD, timeshift))
+            assertKey(LIVE_PLAYER_KEYCODE_MEDIA_RECORD, timeshift, LivePlayerKeyOutcome.Unhandled)
+        }
+    }
+
+    @Test
+    fun upAndDownWalkThePauseBarButtonsAndBackLeavesThem() {
+        assertEquals(LivePlayerKeyOutcome.FocusGoLive, recordKey(LiveKeyMap.KEYCODE_DPAD_DOWN, paused))
+        assertEquals(LivePlayerKeyOutcome.FocusRecord, recordKey(LiveKeyMap.KEYCODE_DPAD_DOWN, paused, goLiveFocused = true))
+        assertEquals(LivePlayerKeyOutcome.Ignored, recordKey(LiveKeyMap.KEYCODE_DPAD_DOWN, paused, recordFocused = true))
+        assertEquals(LivePlayerKeyOutcome.FocusGoLive, recordKey(LiveKeyMap.KEYCODE_DPAD_UP, paused, recordFocused = true))
+        assertEquals(LivePlayerKeyOutcome.LeaveGoLive, recordKey(LiveKeyMap.KEYCODE_DPAD_UP, paused, goLiveFocused = true))
+        assertEquals(LivePlayerKeyOutcome.LeaveGoLive, recordKey(LIVE_PLAYER_KEYCODE_BACK, behindLive, recordFocused = true))
+    }
+
+    @Test
+    fun okOnRecordPressesItWithoutTouchingThePauseAndChannelKeysStillZap() {
+        assertEquals(LivePlayerKeyOutcome.PressRecord, recordKey(LiveKeyMap.KEYCODE_DPAD_CENTER, paused, recordFocused = true))
+        assertEquals(LivePlayerKeyOutcome.SeekLive(-10_000L), recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, recordFocused = true))
+        assertEquals(
+            LivePlayerKeyOutcome.Zap(ZapDirection.DOWN),
+            recordKey(LiveKeyMap.KEYCODE_CHANNEL_DOWN, paused, recordFocused = true),
+        )
+    }
+
+    /** A key with the record button on screen and, while paused or behind live, the pause bar up. */
+    private fun recordKey(
+        keyCode: Int,
+        timeshift: LiveTimeshift,
+        goLiveFocused: Boolean = false,
+        recordFocused: Boolean = false,
+    ): LivePlayerKeyOutcome =
+        livePlayerKeyOutcome(
+            keyCode,
+            digitsPending = false,
+            timeshift = timeshift,
+            pauseBarVisible = timeshift is LiveTimeshift.Paused || timeshift is LiveTimeshift.BehindLive,
+            goLiveFocused = goLiveFocused,
+            recordVisible = true,
+            recordFocused = recordFocused,
+        )
+
     private fun assertKey(
         keyCode: Int,
         timeshift: LiveTimeshift,

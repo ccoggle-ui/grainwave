@@ -66,6 +66,7 @@ import app.grainwave.livetv.guide.custom.HighlightRuleKind
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.pro.ProFeature
+import app.grainwave.livetv.recordings.RecordingPadding
 import app.grainwave.livetv.recordings.hasScheduledRecordingFor
 import app.grainwave.livetv.reminders.hasReminderFor
 import app.grainwave.livetv.remote.RemoteAction
@@ -83,6 +84,9 @@ import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.rail.ChannelOrderEditor
 import app.grainwave.livetv.tv.rail.ChannelOrderEditorState
 import app.grainwave.livetv.tv.rail.LiveGroupRail
+import app.grainwave.livetv.tv.recordings.RecordWithPaddingDialog
+import app.grainwave.livetv.tv.recordings.RecordingPaddingChoice
+import app.grainwave.livetv.tv.recordings.recordingPaddingChoiceFor
 import app.grainwave.livetv.tv.search.isLiveSearchKey
 import org.koin.compose.koinInject
 
@@ -105,6 +109,12 @@ private val GUIDE_DPAD_KEYS = setOf(
 private data class ChannelActionsTarget(
     val channel: LiveChannelEntity,
     val programme: GuideProgrammeDto?,
+)
+
+/** The programme a "Record with extra time" is being set up for, and what it can change. */
+private data class RecordPaddingTarget(
+    val target: ChannelActionsTarget,
+    val choice: RecordingPaddingChoice,
 )
 
 /**
@@ -150,7 +160,8 @@ internal fun LiveTvGuideScreen(
     onOpenMultiView: ((LiveChannelEntity) -> Unit)? = null,
     onLastChannel: (() -> Unit)? = null,
     onOpenPro: (() -> Unit)? = null,
-    onRecord: ((LiveChannelEntity, GuideProgrammeDto?) -> Unit)? = null,
+    onRecord: ((LiveChannelEntity, GuideProgrammeDto?, RecordingPadding?) -> Unit)? = null,
+    canPadRecordings: Boolean = false,
     visibleSections: List<LiveTvSection> = LiveTvSection.entries,
     reminderKeys: Set<String> = emptySet(),
     scheduledRecordingKeys: Set<String> = emptySet(),
@@ -188,6 +199,7 @@ internal fun LiveTvGuideScreen(
     }
     var railExpanded by remember { mutableStateOf(restoreRailOnEntry) }
     var actionsTarget by remember { mutableStateOf<ChannelActionsTarget?>(null) }
+    var paddingTarget by remember { mutableStateOf<RecordPaddingTarget?>(null) }
     var addToListChannel by remember { mutableStateOf<LiveChannelEntity?>(null) }
     var showProFallback by remember { mutableStateOf(false) }
     var editingGroupId by remember { mutableStateOf<String?>(null) }
@@ -215,7 +227,8 @@ internal fun LiveTvGuideScreen(
     }
 
     val editing = editingGroupId?.let { id -> guide.orderableGroups.firstOrNull { it.id == id } }
-    val overlaysOpen = actionsTarget != null || addToListChannel != null || showProFallback || editing != null
+    val overlaysOpen = actionsTarget != null || paddingTarget != null || addToListChannel != null ||
+        showProFallback || editing != null
     val focusActive = !railExpanded && !overlaysOpen
     val shortcutHandler = rememberRemoteShortcutKeyHandler(
         resolver = remoteShortcutResolver,
@@ -584,9 +597,28 @@ internal fun LiveTvGuideScreen(
                 actionsTarget = null
                 open(target.channel)
             }
-            fun recordAction(record: (LiveChannelEntity, GuideProgrammeDto?) -> Unit): () -> Unit = {
+            fun recordAction(record: (LiveChannelEntity, GuideProgrammeDto?, RecordingPadding?) -> Unit): () -> Unit = {
                 actionsTarget = null
-                record(target.channel, target.programme)
+                record(target.channel, target.programme, null)
+            }
+            // Decided once per opening, like the reminder row.
+            val paddingChoice = remember(target, canPadRecordings) {
+                val channelId = target.channel.channelId.toIntOrNull()
+                if (channelId == null) {
+                    RecordingPaddingChoice.None
+                } else {
+                    recordingPaddingChoiceFor(
+                        channelId = channelId,
+                        programme = target.programme,
+                        programmesOnChannel = currentGuide.programmesByChannel[channelId].orEmpty(),
+                        nowMs = System.currentTimeMillis(),
+                        canPad = canPadRecordings,
+                    )
+                }
+            }
+            val recordWithPaddingAction: () -> Unit = {
+                actionsTarget = null
+                paddingTarget = RecordPaddingTarget(target, paddingChoice)
             }
             val openProAction: () -> Unit = {
                 if (onOpenPro != null) onOpenPro() else showProFallback = true
@@ -615,6 +647,22 @@ internal fun LiveTvGuideScreen(
                     }
                 },
                 onRecord = onRecord?.let { record -> recordAction(record) },
+                onRecordWithPadding = recordWithPaddingAction.takeIf {
+                    onRecord != null && paddingChoice != RecordingPaddingChoice.None
+                },
+            )
+        }
+
+        paddingTarget?.let { (target, choice) ->
+            RecordWithPaddingDialog(
+                programmeTitle = target.programme?.title ?: target.channel.name,
+                choice = choice,
+                initial = preferences.current.recordingPadding,
+                onRecord = { padding ->
+                    paddingTarget = null
+                    onRecord?.invoke(target.channel, target.programme, padding)
+                },
+                onDismiss = { paddingTarget = null },
             )
         }
 

@@ -47,6 +47,8 @@
     <string name="livetv_settings_reminders_lead">Reminder lead time</string>
     <string name="livetv_settings_reminders_lead_value">%1$d min</string>
     <string name="livetv_settings_reminders_lead_options">Select cycles through 1, 2, or 5 minutes ahead of programme start.</string>
+    <string name="livetv_settings_section_recordings">Recordings</string>
+    <string name="livetv_settings_recording_padding_help">Extra time around each programme you record, in case it starts early or runs over.</string>
     <string name="livetv_settings_close">Close</string>
 
     <!-- TV sources section (todo 23) -->

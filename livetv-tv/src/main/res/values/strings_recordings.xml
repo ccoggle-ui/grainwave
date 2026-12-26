@@ -11,13 +11,50 @@
     <string name="livetv_recordings_retry">Try again</string>
     <string name="livetv_recordings_empty">No recordings yet. Choose Record on a channel or programme to add one.</string>
     <string name="livetv_recordings_load_failed">Couldn\'t load your recordings. Check the connection and try again.</string>
-    <string name="livetv_recording_scheduled">Recording scheduled.</string>
+    <string name="livetv_recording_scheduled">Recording scheduled</string>
+    <!-- %1$s is the programme's title. -->
+    <string name="livetv_recording_now">Recording %1$s</string>
+    <!-- %1$s is a time of day such as 8:05 PM. -->
+    <string name="livetv_recording_starts_late">Starts at %1$s, when your other recording ends</string>
+    <string name="livetv_recording_padding_shortened">Recording scheduled with less extra time, because of another recording</string>
     <string name="livetv_recording_nothing_to_record">Nothing is on air on that channel to record.</string>
-    <string name="livetv_recording_limit_reached">You have reached your recording limit. Delete a recording to make room.</string>
-    <string name="livetv_recording_conflict">That overlaps a recording you already have.</string>
-    <string name="livetv_recording_schedule_failed">Couldn\'t schedule that recording. Check the connection and try again.</string>
+    <string name="livetv_recording_limit_reached">You\'ve reached the limit of 50 recordings. Delete one first.</string>
+    <string name="livetv_recording_conflict">You already have a recording at that time on another channel</string>
+    <string name="livetv_recording_schedule_failed">Can\'t reach the server. The recording wasn\'t scheduled.</string>
     <string name="livetv_recording_delete_failed">Couldn\'t delete that recording. Try again.</string>
     <string name="livetv_recording_play_failed">Couldn\'t play that recording. Try again.</string>
     <string name="livetv_recording_paused">Paused</string>
     <string name="livetv_recording_finished">Recording finished</string>
+    <string name="livetv_recording_deleted">Recording deleted</string>
+    <string name="livetv_recording_stopped">Recording stopped and kept</string>
+    <string name="livetv_recording_stop_not_active">That recording had already ended</string>
+    <string name="livetv_recording_stop_failed">Couldn\'t stop the recording. Try again.</string>
+    <!-- What is captured, when it differs from the programme's own time. Both are times of day. -->
+    <string name="livetv_recording_captures">Records %1$s - %2$s</string>
+    <string name="livetv_recording_captured">Recorded %1$s - %2$s</string>
+
+    <!-- Stopping a recording. Deleting is always named, never just "Cancel" or "Stop". -->
+    <string name="livetv_recording_continue">Continue recording</string>
+    <string name="livetv_recording_stop_and_keep">Stop and keep</string>
+    <string name="livetv_recording_cancel_and_delete">Cancel and delete</string>
+    <string name="livetv_recording_keep_scheduled">Keep scheduled</string>
+    <string name="livetv_recording_stop_confirm_title">Stop and keep this recording?</string>
+    <string name="livetv_recording_stop_confirm_body">It stops now. What has been recorded so far is kept.</string>
+    <string name="livetv_recording_cancel_confirm_title">Cancel and delete this recording?</string>
+    <string name="livetv_recording_cancel_confirm_body">It stops now. What has been recorded so far is deleted.</string>
+    <string name="livetv_recording_cancel_scheduled_body">Cancelling removes it from your recordings.</string>
+
+    <!-- Extra time around a recording, and recordings by duration. -->
+    <string name="livetv_recording_start_early">Start early</string>
+    <string name="livetv_recording_end_late">End late</string>
+    <string name="livetv_recording_padding_none">None</string>
+    <plurals name="livetv_recording_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="livetv_recording_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <string name="livetv_recording_duration_title">Record for how long?</string>
 </resources>

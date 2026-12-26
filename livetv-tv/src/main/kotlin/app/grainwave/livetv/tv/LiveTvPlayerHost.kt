@@ -44,10 +44,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import app.grainwave.livetv.access.LiveTvProfileAccess
+import app.grainwave.livetv.access.LiveTvProfileGate
+import app.grainwave.livetv.access.isAllowedNow
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.pro.ProFeature
+import app.grainwave.livetv.recordings.RecordingsViewModel
+import app.grainwave.livetv.recordings.manualRecordingRequest
 import app.grainwave.livetv.remote.RemoteAction
 import app.grainwave.livetv.remote.RemoteShortcutResolver
 import app.grainwave.livetv.repository.ChannelGroupIds
@@ -71,6 +76,8 @@ import app.grainwave.livetv.tv.player.LIVE_FRAME_RATE_LOG_TAG
 import app.grainwave.livetv.tv.player.LIVE_PAUSE_BAR_TIMEOUT_MS
 import app.grainwave.livetv.tv.player.LIVE_PAUSE_MESSAGE_TIMEOUT_MS
 import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_BACK
+import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_DPAD_RIGHT
+import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_MEDIA_RECORD
 import app.grainwave.livetv.tv.player.LiveBannerContent
 import app.grainwave.livetv.tv.player.LiveBehindBadge
 import app.grainwave.livetv.tv.player.LiveFrameRateController
@@ -81,6 +88,11 @@ import app.grainwave.livetv.tv.player.LivePlayerKeyOutcome
 import app.grainwave.livetv.tv.player.LivePlayerScreen
 import app.grainwave.livetv.tv.player.LivePlayerSession
 import app.grainwave.livetv.tv.player.LiveProgrammeSpan
+import app.grainwave.livetv.tv.player.LiveRecordDialog
+import app.grainwave.livetv.tv.player.LiveRecordDialogs
+import app.grainwave.livetv.tv.player.LiveRecordMiniGuideRow
+import app.grainwave.livetv.tv.player.LiveRecordPauseBarButton
+import app.grainwave.livetv.tv.player.LiveRecordRefresh
 import app.grainwave.livetv.tv.player.LiveTimeshiftMode
 import app.grainwave.livetv.tv.player.LiveZapPreview
 import app.grainwave.livetv.tv.player.NumberEntryDisplay
@@ -103,6 +115,12 @@ import app.grainwave.livetv.tv.player.retriable
 import app.grainwave.livetv.tv.player.selectedVideoFrameRate
 import app.grainwave.livetv.tv.player.streamLimitReason
 import app.grainwave.livetv.tv.player.watchedUtcMsAt
+import app.grainwave.livetv.tv.recordings.RecordPress
+import app.grainwave.livetv.tv.recordings.RecordingConfirmKind
+import app.grainwave.livetv.tv.recordings.RecordingMessage
+import app.grainwave.livetv.tv.recordings.RecordingMessageCard
+import app.grainwave.livetv.tv.recordings.isRecordButtonVisible
+import app.grainwave.livetv.tv.recordings.recordPressFor
 import app.grainwave.livetv.tv.search.isLiveSearchKey
 import app.grainwave.livetv.tv.ui.LiveTvDialogOption
 import app.grainwave.livetv.tv.ui.LiveTvOptionDialog
@@ -383,11 +401,12 @@ internal class LiveTvPlayback(
         hls: Boolean,
         expiresAtMs: Long? = null,
         refresh: (suspend () -> RecordingPlayTarget?)? = null,
+        capturedDurationMs: Long? = null,
     ) {
         if (closed) return
         cancelPending()
         clearGuideHistory()
-        controller.playRecording(title, url, hls, expiresAtMs, refresh)
+        controller.playRecording(title, url, hls, expiresAtMs, refresh, capturedDurationMs)
     }
 
     /** Leaves a recording: the stream closes, so no preview or live tune keeps its slot. */
@@ -596,9 +615,16 @@ internal fun LiveTvPlayerHost(
     castRegistrar: LiveTvCastPlayerRegistrar? = null,
     castLaunchId: String? = null,
     modifier: Modifier = Modifier,
+    /** The caller's recordings, or null on a source that has none; then there is no record button. */
+    recordings: RecordingsViewModel? = null,
+    /** Whether the active source can record. */
+    canRecord: Boolean = false,
+    /** The outcome of a recording action, shown over the picture until the caller clears it. */
+    recordingMessage: RecordingMessage? = null,
 ) {
     val session = playback.session
     val preferences: LiveTvPreferences = koinInject()
+    val profileGate: LiveTvProfileGate = koinInject()
     val entitlements: Entitlements = koinInject()
     val remoteShortcutResolver: RemoteShortcutResolver = koinInject()
     val optionScope = rememberCoroutineScope()
@@ -659,6 +685,25 @@ internal fun LiveTvPlayerHost(
             timeshiftMode is LiveTimeshiftMode.Paused ||
             (behindLive && !pauseBarTimedOut))
     val goLiveFocused = pauseBarVisible && goLiveRequested
+    val onScreenChannel = if (recording == null) liveStateChannel(state) else null
+    val profileAccess by profileGate.access.collectAsState()
+    val recordVisible = recordings != null && isRecordButtonVisible(
+        channelId = onScreenChannel?.id,
+        canRecord = canRecord,
+        playingRecording = recording != null,
+        profileAllowed = profileAccess == LiveTvProfileAccess.Allowed,
+        channelHidden = (state as? LiveState.Error)?.kind == LiveErrorKind.ChannelHidden,
+    )
+    val recordFocus = remember { FocusRequester() }
+    var recordRequested by remember { mutableStateOf(false) }
+    val recordFocused = pauseBarVisible && recordVisible && recordRequested
+    var recordDialog by remember { mutableStateOf<LiveRecordDialog?>(null) }
+    // The OK key held down on the pause bar's record button. It acts on release: a dialog opened on the
+    // press would take the same release as a click on its first row.
+    var recordKeyDown by remember { mutableStateOf<Int?>(null) }
+    var miniGuideOnRecord by remember { mutableStateOf(false) }
+    var recordRowFocusTick by remember { mutableIntStateOf(0) }
+    var recordRowPressed by remember { mutableStateOf(false) }
     val lostPause = (timeshiftMode as? LiveTimeshiftMode.Lost)?.takeUnless { playback.zapPending }
 
     fun showPauseBar() {
@@ -672,15 +717,70 @@ internal fun LiveTvPlayerHost(
         session.goLive()
     }
 
-    LaunchedEffect(behindLive, pauseBarTick) {
+    LaunchedEffect(behindLive, pauseBarTick, recordDialog != null) {
         pauseBarTimedOut = false
-        if (behindLive) {
+        // The bar waits under a dialog opened from it, so Back returns to its button.
+        if (behindLive && recordDialog == null) {
             delay(LIVE_PAUSE_BAR_TIMEOUT_MS)
             pauseBarTimedOut = true
         }
     }
     LaunchedEffect(pauseBarVisible) {
-        if (!pauseBarVisible) goLiveRequested = false
+        if (!pauseBarVisible) {
+            goLiveRequested = false
+            recordRequested = false
+        }
+    }
+    LaunchedEffect(recordVisible) {
+        if (!recordVisible) {
+            recordRequested = false
+            recordDialog = null
+        }
+    }
+    LaunchedEffect(recordDialog != null) {
+        if (recordDialog == null && recordRowPressed) {
+            recordRowPressed = false
+            recordRowFocusTick++
+        }
+    }
+    LaunchedEffect(miniGuideOpen) {
+        if (!miniGuideOpen) {
+            miniGuideOnRecord = false
+            recordRowFocusTick = 0
+        }
+    }
+    if (recordings != null && recording == null && canRecord) {
+        LiveRecordRefresh(channelId = onScreenChannel?.id, onRefresh = recordings::refresh)
+    }
+
+    /** The record button or key. Everything is read now, so a press acts on what is on air at this moment. */
+    fun pressRecord(fromMiniGuideRow: Boolean = false) {
+        recordRowPressed = fromMiniGuideRow
+        val viewModel = recordings ?: return
+        val channel = onScreenChannel ?: return
+        // During a channel change the banner already names the next channel, so a press would be ambiguous.
+        if (!recordVisible || playback.zapPending || recordDialog != null || !profileGate.isAllowedNow()) return
+        val press = recordPressFor(
+            state = viewModel.state.value,
+            channelId = channel.id,
+            programmes = latestGuide.programmesByChannel[channel.id].orEmpty(),
+            padding = preferences.current.recordingPadding,
+            nowMs = epochClockMs(),
+        )
+        when (press) {
+            RecordPress.Ignored -> Unit
+            is RecordPress.Create -> viewModel.schedule(press.request)
+            RecordPress.ChooseDuration -> recordDialog = LiveRecordDialog.ChooseDuration(
+                channelId = channel.id,
+                channelName = channel.name.ifBlank { latestGuide.findChannel(channel.id.toString())?.name.orEmpty() },
+            )
+            is RecordPress.ManageRunning -> recordDialog = LiveRecordDialog.Running(
+                recording = press.recording,
+                canStop = viewModel.state.value.canStopRecordings,
+            )
+            is RecordPress.ManageScheduled ->
+                recordDialog = LiveRecordDialog.Confirm(RecordingConfirmKind.CancelScheduled, press.recording)
+        }
     }
 
     if (castRegistrar != null && recording == null) {
@@ -964,8 +1064,11 @@ internal fun LiveTvPlayerHost(
         showProFallback,
         actionableError,
         goLiveFocused,
+        recordFocused,
+        recordDialog != null,
         lostPause != null,
     ) {
+        if (recordDialog != null) return@LaunchedEffect
         if (!miniGuideOpen &&
             !audioPickerOpen &&
             !subtitlePickerOpen &&
@@ -976,6 +1079,8 @@ internal fun LiveTvPlayerHost(
         ) {
             if (goLiveFocused || lostPause != null) {
                 requestFocusWhenAttached { goLiveFocus }
+            } else if (recordFocused) {
+                requestFocusWhenAttached { recordFocus }
             } else {
                 hostFocus.requestFocus()
             }
@@ -1027,9 +1132,11 @@ internal fun LiveTvPlayerHost(
         picturePickerOpen,
         addToListChannel,
         showProFallback,
+        recordDialog != null,
         recording,
     ) {
         if (miniGuideOpen ||
+            recordDialog != null ||
             audioPickerOpen ||
             subtitlePickerOpen ||
             picturePickerOpen ||
@@ -1064,9 +1171,11 @@ internal fun LiveTvPlayerHost(
             picturePickerOpen,
             addToListChannel != null,
             showProFallback,
+            recordDialog != null,
         ),
     ) {
         when {
+            recordDialog != null -> { recordDialog = null }
             showProFallback -> { showProFallback = false }
             addToListChannel != null -> { addToListChannel = null }
             picturePickerOpen -> { picturePickerOpen = false }
@@ -1080,11 +1189,14 @@ internal fun LiveTvPlayerHost(
                     timeshift = session.timeshift.value,
                     pauseBarVisible = pauseBarVisible,
                     goLiveFocused = goLiveFocused,
+                    recordVisible = recordVisible,
+                    recordFocused = recordFocused,
                 )
                 when (outcome) {
                     LivePlayerKeyOutcome.CancelNumber -> playback.cancelNumber()
                     LivePlayerKeyOutcome.LeaveGoLive -> {
                         goLiveRequested = false
+                        recordRequested = false
                         showPauseBar()
                     }
                     LivePlayerKeyOutcome.HidePauseBar -> { pauseBarTimedOut = true }
@@ -1113,7 +1225,21 @@ internal fun LiveTvPlayerHost(
         val isRepeat = event.nativeKeyEvent.repeatCount > 0
         if (event.type == KeyEventType.KeyDown) {
             if (isRepeat && keyCode == spentKeyCode) return true
-            if (!isRepeat) spentKeyCode = null
+            if (!isRepeat) {
+                spentKeyCode = null
+                recordKeyDown = null
+            }
+        } else if (event.type == KeyEventType.KeyUp && keyCode == recordKeyDown) {
+            recordKeyDown = null
+            if (recordFocused) {
+                showPauseBar()
+                pressRecord()
+            }
+            return true
+        }
+        if (miniGuideOpen && recordVisible && keyCode == LIVE_PLAYER_KEYCODE_MEDIA_RECORD) {
+            if (event.type == KeyEventType.KeyDown && !isRepeat) pressRecord()
+            return true
         }
         if (miniGuideOpen ||
             audioPickerOpen ||
@@ -1141,6 +1267,9 @@ internal fun LiveTvPlayerHost(
             timeshift = session.timeshift.value,
             pauseBarVisible = pauseBarVisible,
             goLiveFocused = goLiveFocused,
+            // Right stays with "Try again" too, so the mini-guide does not open over an error.
+            recordVisible = recordVisible && !(actionableError && keyCode == LIVE_PLAYER_KEYCODE_DPAD_RIGHT),
+            recordFocused = recordFocused,
         )
         if (outcome.isOneShot()) {
             if (isRepeat) return true
@@ -1198,12 +1327,29 @@ internal fun LiveTvPlayerHost(
             }
             LivePlayerKeyOutcome.FocusGoLive -> {
                 goLiveRequested = true
+                recordRequested = false
                 showPauseBar()
                 true
             }
             LivePlayerKeyOutcome.LeaveGoLive -> {
                 goLiveRequested = false
+                recordRequested = false
                 showPauseBar()
+                true
+            }
+            LivePlayerKeyOutcome.FocusRecord -> {
+                goLiveRequested = false
+                recordRequested = true
+                showPauseBar()
+                true
+            }
+            LivePlayerKeyOutcome.PressRecord -> {
+                if (keyCode == LIVE_PLAYER_KEYCODE_MEDIA_RECORD) pressRecord() else recordKeyDown = keyCode
+                true
+            }
+            LivePlayerKeyOutcome.OpenRecordRow -> {
+                miniGuideOnRecord = true
+                miniGuideOpen = true
                 true
             }
             LivePlayerKeyOutcome.HidePauseBar -> {
@@ -1265,7 +1411,31 @@ internal fun LiveTvPlayerHost(
             modifier = Modifier.fillMaxSize(),
             bannerSuppressed = pauseBarVisible,
         )
-        val pausedChannel = if (recording == null) liveStateChannel(state) else null
+        // Built by local functions for the same reason as addToMultiViewAction above.
+        fun recordMiniGuideRow(viewModel: RecordingsViewModel, channel: LiveChannel): @Composable (Modifier) -> Unit =
+            { rowModifier ->
+                LiveRecordMiniGuideRow(
+                    recordings = viewModel.state,
+                    channelId = channel.id,
+                    channelName = channel.name,
+                    programmes = guide.programmesByChannel[channel.id].orEmpty(),
+                    tickMs = nowUtcMs,
+                    onClick = { pressRecord(fromMiniGuideRow = true) },
+                    modifier = rowModifier,
+                )
+            }
+        fun recordPauseBarButton(viewModel: RecordingsViewModel, channel: LiveChannel): @Composable (Modifier) -> Unit =
+            { buttonModifier ->
+                LiveRecordPauseBarButton(
+                    recordings = viewModel.state,
+                    channelId = channel.id,
+                    programmes = guide.programmesByChannel[channel.id].orEmpty(),
+                    tickMs = nowUtcMs,
+                    onClick = { pressRecord() },
+                    modifier = buttonModifier.focusRequester(recordFocus),
+                )
+            }
+        val pausedChannel = onScreenChannel
         if (pausedChannel != null && timeshiftMode.hasRunningBehindTime()) {
             if (pauseBarVisible) {
                 val pausedChannelEntity = guide.findChannel(pausedChannel.id.toString())
@@ -1283,6 +1453,11 @@ internal fun LiveTvPlayerHost(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(48.dp),
+                    recordButton = if (recordings != null && recordVisible) {
+                        recordPauseBarButton(recordings, pausedChannel)
+                    } else {
+                        null
+                    },
                 )
             } else if (!playback.zapPending) {
                 LiveBehindBadge(
@@ -1339,6 +1514,40 @@ internal fun LiveTvPlayerHost(
                 onOpenPicture = onOpenPicture,
                 clockMs = epochClockMs,
                 nowUtcMs = nowUtcMs,
+                recordRow = if (recordings != null && onScreenChannel != null && recordVisible) {
+                    recordMiniGuideRow(recordings, onScreenChannel)
+                } else {
+                    null
+                },
+                openOnRecord = miniGuideOnRecord,
+                recordFocusTick = recordRowFocusTick,
+                keepOpen = recordDialog != null,
+            )
+        }
+        recordingMessage?.let { message ->
+            // Beside the mini-guide while it is open, else where the pause messages go, one line lower
+            // when one of those is up.
+            RecordingMessageCard(
+                message = message,
+                modifier = Modifier
+                    .align(if (miniGuideOpen) Alignment.TopEnd else Alignment.TopCenter)
+                    .padding(top = if (pauseNotice != null) 112.dp else 48.dp, end = if (miniGuideOpen) 48.dp else 0.dp),
+            )
+        }
+        recordDialog?.let { dialog ->
+            LiveRecordDialogs(
+                dialog = dialog,
+                onChange = { next -> recordDialog = next },
+                onRecordFor = { choice, minutes ->
+                    manualRecordingRequest(
+                        channelId = choice.channelId,
+                        channelName = choice.channelName,
+                        durationMinutes = minutes,
+                        nowMs = epochClockMs(),
+                    )?.let { request -> recordings?.schedule(request) }
+                },
+                onStop = { id -> recordings?.stop(id) },
+                onDelete = { id -> recordings?.delete(id) },
             )
         }
         if (audioPickerOpen && audioTracks.size >= 2) {

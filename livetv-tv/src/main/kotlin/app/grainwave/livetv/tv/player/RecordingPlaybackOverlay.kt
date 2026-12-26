@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,6 +29,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.tv.material3.Text
 import app.grainwave.livetv.player.RecordingPlayback
+import app.grainwave.livetv.player.effectiveRecordingDurationMs
 import app.grainwave.livetv.player.formatPlaybackTime
 import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.ui.LiveTvColors
@@ -55,9 +57,11 @@ internal fun RecordingPlaybackOverlay(
     activityTick: Int = 0,
 ) {
     var positionMs by remember(player) { mutableLongStateOf(player?.currentPosition ?: 0L) }
-    var durationMs by remember(player) {
-        mutableLongStateOf(player?.duration?.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L)
-    }
+    // The player has no length for a recording that is still being written; its captured length stands in.
+    val capturedDurationMs by rememberUpdatedState(recording.capturedDurationMs)
+    fun durationOf(source: Player?): Long =
+        effectiveRecordingDurationMs(source?.duration ?: C.TIME_UNSET, capturedDurationMs) ?: 0L
+    var durationMs by remember(player, recording.capturedDurationMs) { mutableLongStateOf(durationOf(player)) }
     var playing by remember(player) { mutableStateOf(player?.isPlaying == true) }
     var autoHidden by remember { mutableStateOf(false) }
 
@@ -67,7 +71,7 @@ internal fun RecordingPlaybackOverlay(
         }
         fun sync() {
             positionMs = currentPlayer.currentPosition
-            durationMs = currentPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+            durationMs = durationOf(currentPlayer)
             playing = currentPlayer.isPlaying
         }
         sync()
@@ -107,7 +111,7 @@ internal fun RecordingPlaybackOverlay(
         if (player == null || !visible || !playing || recording.ended || recording.failed) return@LaunchedEffect
         while (true) {
             positionMs = player.currentPosition
-            durationMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+            durationMs = durationOf(player)
             delay(PLAYBACK_POLL_MS)
         }
     }

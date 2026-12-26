@@ -137,6 +137,7 @@ import app.grainwave.livetv.pin.LiveTvPin
 import app.grainwave.livetv.player.LiveStartBufferPreset
 import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.pro.ProFeature
+import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.reminders.nextReminderLeadMinutes
 import app.grainwave.livetv.remote.RemoteAction
 import app.grainwave.livetv.remote.RemoteButton
@@ -157,6 +158,8 @@ import app.grainwave.livetv.tv.guide.GuideLookSettingsSection
 import app.grainwave.livetv.tv.hidden.HiddenChannelsTvScreen
 import app.grainwave.livetv.tv.pin.LiveTvPinDialog
 import app.grainwave.livetv.tv.pin.LiveTvPinDialogMode
+import app.grainwave.livetv.tv.recordings.RecordingPaddingPicker
+import app.grainwave.livetv.tv.recordings.recordingMinutesLabel
 import app.grainwave.livetv.tv.sources.EditSourceTvError
 import app.grainwave.livetv.tv.sources.EditSourceTvState
 import app.grainwave.livetv.tv.sources.FirstRunNoticeTv
@@ -331,6 +334,10 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
     var activePinPrompt by remember { mutableStateOf<ActivePinPrompt?>(null) }
     var editingShortcutButton by remember { mutableStateOf<RemoteButton?>(null) }
+    val recordings: RecordingsViewModel = koinInject()
+    val canPadRecordingsAtFirst = remember(recordings) { recordings.state.value.canPadRecordings }
+    val canPadRecordings by recordings.canPadRecordings.collectAsState(initial = canPadRecordingsAtFirst)
+    var editingRecordingPadding by remember { mutableStateOf<RecordingPaddingEdge?>(null) }
 
     LaunchedEffect(hasRemoteShortcuts) {
         if (!hasRemoteShortcuts) editingShortcutButton = null
@@ -600,6 +607,24 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             )
                         }
                         LiveTvSettingsFooterText(text = stringResource(R.string.livetv_settings_match_frame_rate_help))
+                    }
+
+                    if (canPadRecordings) {
+                        LiveTvSettingsGroup(title = stringResource(R.string.livetv_settings_section_recordings)) {
+                            LiveTvSettingsValueRow(
+                                label = stringResource(R.string.livetv_recording_start_early),
+                                value = recordingMinutesLabel(prefs.recordingPadStartMinutes),
+                                onClick = { editingRecordingPadding = RecordingPaddingEdge.Start },
+                            )
+                            LiveTvSettingsValueRow(
+                                label = stringResource(R.string.livetv_recording_end_late),
+                                value = recordingMinutesLabel(prefs.recordingPadEndMinutes),
+                                onClick = { editingRecordingPadding = RecordingPaddingEdge.End },
+                            )
+                            LiveTvSettingsFooterText(
+                                text = stringResource(R.string.livetv_settings_recording_padding_help),
+                            )
+                        }
                     }
 
                     GuideLookSettingsSection(
@@ -1172,7 +1197,34 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
             onDismiss = { editingShortcutButton = null },
         )
     }
+
+    editingRecordingPadding?.let { edge ->
+        RecordingPaddingPicker(
+            title = stringResource(
+                when (edge) {
+                    RecordingPaddingEdge.Start -> R.string.livetv_recording_start_early
+                    RecordingPaddingEdge.End -> R.string.livetv_recording_end_late
+                },
+            ),
+            selectedMinutes = when (edge) {
+                RecordingPaddingEdge.Start -> prefs.recordingPadStartMinutes
+                RecordingPaddingEdge.End -> prefs.recordingPadEndMinutes
+            },
+            onSelect = { minutes ->
+                editingRecordingPadding = null
+                scope.launch {
+                    when (edge) {
+                        RecordingPaddingEdge.Start -> preferences.setRecordingPadStartMinutes(minutes)
+                        RecordingPaddingEdge.End -> preferences.setRecordingPadEndMinutes(minutes)
+                    }
+                }
+            },
+            onDismiss = { editingRecordingPadding = null },
+        )
+    }
 }
+
+private enum class RecordingPaddingEdge { Start, End }
 
 private sealed interface PendingPinAction {
     data object OpenHiddenChannels : PendingPinAction
