@@ -60,7 +60,7 @@ class RecordingDecisionsTest {
     @Test
     fun aPressWhileARequestRunsDoesNothing() {
         assertEquals(RecordPress.Ignored, press(RecordingsUiState(pendingCreateChannelIds = setOf(CHANNEL))))
-        val stopping = RecordingsUiState(inProgress = listOf(recording(status = "in_progress")), pendingId = "r1")
+        val stopping = RecordingsUiState(inProgress = listOf(recording(status = "in_progress")), pendingIds = setOf("r1"))
         assertEquals(RecordPress.Ignored, press(stopping))
     }
 
@@ -80,7 +80,7 @@ class RecordingDecisionsTest {
         assertEquals(RecordButtonState.Idle, recordButtonStateAt(state, CHANNEL + 1, emptyList(), NOW))
         assertEquals(
             RecordButtonState.Busy,
-            recordButtonStateAt(state.copy(pendingId = manual.id), CHANNEL, emptyList(), NOW),
+            recordButtonStateAt(state.copy(pendingIds = setOf(manual.id)), CHANNEL, emptyList(), NOW),
         )
     }
 

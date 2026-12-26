@@ -81,6 +81,8 @@ fun RecordingPlayResponse.toPlayTarget(): RecordingPlayTarget =
  *
  * A [programme] that already ended (a long press on a past cell), or no programme at all, falls back
  * to the programme on air at [nowMs] in [programmesOnChannel], so the viewer records what is on now.
+ * With [fallbackToOnNow] false, a [programme] that already ended gives null instead, for a caller that
+ * showed the viewer that very programme; without a [programme] it is still the one on air.
  */
 fun recordingRequestFor(
     channelId: Int,
@@ -89,8 +91,11 @@ fun recordingRequestFor(
     nowMs: Long,
     padding: RecordingPadding = RecordingPadding.DEFAULT,
     paddingSupported: Boolean = false,
+    fallbackToOnNow: Boolean = true,
 ): CreateRecordingRequest? {
-    val target = programme?.takeIf { parseGuideInstantMs(it.end)?.let { end -> end > nowMs } == true }
+    val notEnded = programme?.takeIf { parseGuideInstantMs(it.end)?.let { end -> end > nowMs } == true }
+    if (programme != null && notEnded == null && !fallbackToOnNow) return null
+    val target = notEnded
         ?: programmesOnChannel.firstOrNull { candidate ->
             val start = parseGuideInstantMs(candidate.start)
             val end = parseGuideInstantMs(candidate.end)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.recordings
 
+import app.grainwave.livetv.access.LiveTvProfileAccess
 import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.access.allows
 import app.grainwave.livetv.access.isAllowedNow
@@ -11,7 +12,9 @@ import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.RecordingDto
 import app.grainwave.livetv.api.RecordingPlayResponse
+import app.grainwave.livetv.api.RecordingsListResponse
 import app.grainwave.livetv.data.LiveCacheDao
+import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.hidden.HiddenChannels
@@ -19,6 +22,11 @@ import app.grainwave.livetv.hidden.filterRecordings
 import app.grainwave.livetv.hidden.resolveGatewayGroupIds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,11 +36,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import org.siloserver.silo.network.IdentityTransitionBarrier
+import org.siloserver.silo.network.IdentityTransitionKind
 
 /** Why a DVR call did not go through, in the terms the recordings screens explain. */
 enum class RecordingFailure {
@@ -49,8 +57,8 @@ enum class RecordingFailure {
 /**
  * The recordings screens' state: the caller's recordings in the three sections the screens show.
  *
- * [pendingId] is the recording a stop, delete or play call is running for, so the row can show it
- * is busy; [pendingCreateChannelIds] tracks channels with an in-flight create call.
+ * [pendingIds] are the recordings a stop, delete or play call is running for, so their rows can show
+ * they are busy; [pendingCreateChannelIds] tracks channels with an in-flight create call.
  */
 data class RecordingsUiState(
     val loading: Boolean = false,
@@ -58,7 +66,7 @@ data class RecordingsUiState(
     val scheduled: List<RecordingDto> = emptyList(),
     val inProgress: List<RecordingDto> = emptyList(),
     val completed: List<RecordingDto> = emptyList(),
-    val pendingId: String? = null,
+    val pendingIds: Set<String> = emptySet(),
     val pendingCreateChannelIds: Set<Int> = emptySet(),
     val canPadRecordings: Boolean = false,
     val canStopRecordings: Boolean = false,
@@ -95,12 +103,8 @@ sealed interface RecordingsEvent {
 }
 
 /**
- * Live-player record button state for a single channel at a given instant.
- *
- * Precedence: [Busy] (create for the channel, or stop/delete for its matching recording, in
- * flight) > [Recording] (an `in_progress` recording on this channel covers `nowMs`, even if its
- * programme differs, including during its late-end padding) > [Scheduled] (this exact programme is
- * scheduled on this channel and not running yet) > [Idle].
+ * Live-player record button state for a single channel at a given instant; [recordButtonStateFor]
+ * decides which one applies.
  */
 sealed interface RecordButtonState {
     data object Idle : RecordButtonState
@@ -121,24 +125,68 @@ sealed interface RecordButtonState {
  *
  * Sections: Scheduled (`scheduled`, earliest first), In progress (`in_progress`, earliest first) and
  * Completed (everything else, latest first). Series and recurring rules are not part of this surface.
+ *
+ * Recordings belong to the signed-in account, not to a profile. All that was read or started for one
+ * account lives in a [Session]. It is dropped, and its calls cancelled, so that no late answer reaches
+ * the next account:
+ * - by the identity barrier's gate, *before* a sign-in, sign-out, server or account switch, or a profile
+ *   loaned for a cast, takes effect,
+ * - when Live TV is definitely not available, and
+ * - when the active profile is blocked.
+ *
+ * A switch between profiles of one account keeps the session, but [state] stays empty until
+ * [profileGate] allows the new profile. A lost connection does none of this.
  */
 class RecordingsViewModel(
     private val source: RecordingsSource,
     private val scope: CoroutineScope,
     private val profileGate: LiveTvProfileGate,
+    identityTransitions: IdentityTransitionBarrier,
     private val hiddenChannels: HiddenChannels? = null,
     private val dao: LiveCacheDao? = null,
     private val gatewayScopeProvider: (suspend () -> String)? = null,
     private val availabilityHolder: LiveTvAvailabilityHolder? = null,
 ) {
+    /** One running call: a stop, delete or play of [recordingId], or a create on [channelId]. */
+    private class Operation(
+        val recordingId: String? = null,
+        val channelId: Int? = null,
+    ) {
+        fun collidesWith(other: Operation): Boolean =
+            recordingId == other.recordingId && channelId == other.channelId
+    }
+
+    /** What belongs to one account; guarded by [lock]. Every call made for it runs in [calls]. */
+    private class Session(val calls: CoroutineScope) {
+        var all: List<RecordingDto> = emptyList()
+        var groupIds: Map<Int, Int> = emptyMap()
+        val operations = mutableListOf<Operation>()
+        var runningReads: Int = 0
+        var wasRead: Boolean = false
+        var listFailed: Boolean = false
+
+        fun acceptList(answer: GatewayResult<RecordingsListResponse>) {
+            if (answer is GatewayResult.Success) {
+                all = answer.data.recordings
+                listFailed = false
+            } else {
+                listFailed = true
+            }
+        }
+    }
+
     private val gatewayFeatures: StateFlow<Set<String>> =
         availabilityHolder?.features ?: EMPTY_FEATURES
 
-    private val stateLock = Mutex()
-    private val createGuardLock = Any()
-    private val inFlightCreateChannels = mutableSetOf<Int>()
-    private val pendingRowIds = linkedSetOf<String>()
-    private var all: List<RecordingDto> = emptyList()
+    /** Guards [current] and what it holds, and writes to [_state] and [_events]. Never held while suspended. */
+    private val lock = Any()
+    private var current: Session = newSession()
+
+    /** The channels in the list; their groups are looked up again when what is hidden changes. */
+    private val listedChannelIds = MutableStateFlow<Set<Int>>(emptySet())
+
+    /** Whether [publish] last found the profile allowed. */
+    private val drawnAllowed = MutableStateFlow(false)
 
     private val _state = MutableStateFlow(
         RecordingsUiState(
@@ -164,20 +212,59 @@ class RecordingsViewModel(
         gatewayFeatures.map { GatewayFeatureNames.DVR_STOP in it }.distinctUntilChanged()
 
     init {
-        if (hiddenChannels != null) {
-            scope.launch {
-                hiddenChannels.snapshot.collect {
-                    stateLock.withLock {
-                        if (all.isNotEmpty()) publishLocked()
-                    }
+        // The profile gate was built first, so its own part of the barrier's gate has run before this one.
+        identityTransitions.installGate { transition ->
+            when {
+                !transition.affectsCurrentIdentity -> Unit
+                transition.kind == IdentityTransitionKind.PROFILE_SWITCH -> publish()
+                else -> {
+                    val wasRead = dropSession()
+                    // A loan can leave the Live TV screens up, and then nothing else reads the list again.
+                    if (wasRead && transition.kind in PROFILE_LOANS) refresh()
                 }
+            }
+        }
+        scope.launch {
+            profileGate.access.collect { access -> if (access == LiveTvProfileAccess.Blocked) dropSession() }
+        }
+        scope.launch {
+            // Compared with what was drawn, not just collected: a switch that is allowed at once is no
+            // change to a collector, though [publish] has already hidden the rows for it.
+            while (true) {
+                combine(profileGate.access, drawnAllowed) { access, drawn ->
+                    (access == LiveTvProfileAccess.Allowed) != drawn
+                }.first { outdated -> outdated }
+                publish()
             }
         }
         if (availabilityHolder != null) {
             scope.launch {
-                availabilityHolder.features.collect {
-                    stateLock.withLock { publishLocked() }
+                availabilityHolder.features.collect { features ->
+                    synchronized(lock) {
+                        _state.value = _state.value.copy(
+                            canPadRecordings = GatewayFeatureNames.DVR_PADDING in features,
+                            canStopRecordings = GatewayFeatureNames.DVR_STOP in features,
+                        )
+                    }
                 }
+            }
+            scope.launch {
+                availabilityHolder.availability.collect { availability ->
+                    when (availability) {
+                        LiveTvAvailability.NotEnabled, LiveTvAvailability.NoGateway -> dropSession()
+                        // Unknown can also mean "being looked up again" within one session.
+                        LiveTvAvailability.Unknown, is LiveTvAvailability.Enabled -> Unit
+                    }
+                }
+            }
+        }
+        if (hiddenChannels != null) {
+            scope.launch {
+                combine(hiddenChannels.snapshot, listedChannelIds) { _, channelIds -> channelIds }
+                    .collect { channelIds ->
+                        tryLearnGroups(synchronized(lock) { current }, channelIds)
+                        publish()
+                    }
             }
         }
     }
@@ -212,17 +299,31 @@ class RecordingsViewModel(
             }
         }.distinctUntilChanged()
 
-    /** Re-reads the caller's recordings and replaces the sections with the answer. */
+    /**
+     * Re-reads the caller's recordings and replaces the sections with the answer. Like every call here
+     * it first waits for [profileGate]'s answer, and does not reach the gateway when that is no.
+     */
     fun refresh() {
-        scope.launch {
-            _state.update { it.copy(loading = true) }
-            when (val result = source.list()) {
-                is GatewayResult.Success -> stateLock.withLock {
-                    all = result.data.recordings
-                    publishLocked(loading = false, listFailed = false)
+        val session = synchronized(lock) {
+            current.also {
+                it.wasRead = true
+                it.runningReads++
+                publish()
+            }
+        }
+        session.calls.launch {
+            val answer = ask {
+                source.list().also { read ->
+                    if (read is GatewayResult.Success) {
+                        learnGroups(session, read.data.recordings.map { it.channelId })
+                    }
                 }
-
-                else -> stateLock.withLock { publishLocked(loading = false, listFailed = true) }
+            }
+            if (answer != null) synchronized(lock) { session.acceptList(answer) }
+        }.invokeOnCompletion {
+            synchronized(lock) {
+                session.runningReads--
+                publish()
             }
         }
     }
@@ -234,37 +335,22 @@ class RecordingsViewModel(
      * in flight is dropped silently.
      */
     fun schedule(request: CreateRecordingRequest) {
-        val acquired = synchronized(createGuardLock) {
-            if (request.channelId in inFlightCreateChannels) {
-                false
-            } else {
-                inFlightCreateChannels += request.channelId
-                true
-            }
-        }
-        if (!acquired) return
-        val job = scope.launch {
-            stateLock.withLock { publishLocked() }
-            when (val result = source.create(request)) {
-                is GatewayResult.Success -> {
-                    synchronized(createGuardLock) { inFlightCreateChannels -= request.channelId }
-                    stateLock.withLock {
-                        all = all.filterNot { it.id == result.data.id } + result.data
-                        publishLocked()
-                    }
-                    _events.tryEmit(RecordingsEvent.Scheduled(result.data))
+        operate(
+            operation = Operation(channelId = request.channelId),
+            call = { session ->
+                source.create(request).also { answer ->
+                    if (answer is GatewayResult.Success) tryLearnGroups(session, listOf(answer.data.channelId))
                 }
-
-                else -> {
-                    synchronized(createGuardLock) { inFlightCreateChannels -= request.channelId }
-                    stateLock.withLock { publishLocked() }
-                    _events.tryEmit(RecordingsEvent.ScheduleFailed(failureFor(result)))
+            },
+            finish = { answer ->
+                if (answer is GatewayResult.Success) {
+                    all = all.filterNot { it.id == answer.data.id } + answer.data
+                    RecordingsEvent.Scheduled(answer.data)
+                } else {
+                    RecordingsEvent.ScheduleFailed(failureFor(answer))
                 }
-            }
-        }
-        job.invokeOnCompletion {
-            synchronized(createGuardLock) { inFlightCreateChannels -= request.channelId }
-        }
+            },
+        )
     }
 
     /**
@@ -273,159 +359,188 @@ class RecordingsViewModel(
      * On success, replaces the row with the server's answer (typically moving it from In progress
      * to Completed). On `409 recording_not_active`, emits [RecordingsEvent.StopNotActive] and
      * refreshes the list so stale UI catches up with the server.
+     *
+     * One recording has at most one stop, delete or play running; a second one is dropped silently.
      */
     fun stop(recordingId: String) {
-        scope.launch {
-            val acquired = stateLock.withLock {
-                if (!pendingRowIds.add(recordingId)) {
-                    false
-                } else {
-                    publishLocked()
-                    true
-                }
-            }
-            if (!acquired) return@launch
-            val result = try {
-                source.stop(recordingId)
-            } catch (cancelled: CancellationException) {
-                stateLock.withLock {
-                    pendingRowIds -= recordingId
-                    publishLocked()
-                }
-                throw cancelled
-            }
-            when (result) {
-                is GatewayResult.Success -> {
-                    val stopped = result.data
-                    stateLock.withLock {
-                        pendingRowIds -= recordingId
-                        all = all.filterNot { it.id == recordingId || it.id == stopped.id } + stopped
-                        publishLocked()
+        operate(
+            operation = Operation(recordingId = recordingId),
+            call = { source.stop(recordingId) },
+            finish = { answer ->
+                when {
+                    answer is GatewayResult.Success -> {
+                        all = all.filterNot { it.id == recordingId || it.id == answer.data.id } + answer.data
+                        RecordingsEvent.Stopped(answer.data)
                     }
-                    _events.tryEmit(RecordingsEvent.Stopped(stopped))
-                }
 
-                is GatewayResult.Problem -> {
-                    stateLock.withLock {
-                        pendingRowIds -= recordingId
-                        publishLocked()
-                    }
-                    if (result.code == GatewayProblemCodes.RECORDING_NOT_ACTIVE) {
-                        _events.tryEmit(RecordingsEvent.StopNotActive(recordingId))
-                        refresh()
-                    } else {
-                        _events.tryEmit(RecordingsEvent.StopFailed(recordingId))
-                    }
-                }
+                    answer is GatewayResult.Problem && answer.code == GatewayProblemCodes.RECORDING_NOT_ACTIVE ->
+                        RecordingsEvent.StopNotActive(recordingId)
 
-                else -> {
-                    stateLock.withLock {
-                        pendingRowIds -= recordingId
-                        publishLocked()
-                    }
-                    _events.tryEmit(RecordingsEvent.StopFailed(recordingId))
+                    else -> RecordingsEvent.StopFailed(recordingId)
                 }
-            }
-        }
-    }
-
-    /** Deletes the recording [recordingId]; on success it leaves its section at once. */
-    fun delete(recordingId: String) {
-        scope.launch {
-            stateLock.withLock {
-                pendingRowIds += recordingId
-                publishLocked()
-            }
-            val result = try {
-                source.delete(recordingId)
-            } catch (cancelled: CancellationException) {
-                stateLock.withLock {
-                    pendingRowIds -= recordingId
-                    publishLocked()
-                }
-                throw cancelled
-            }
-            when (result) {
-                is GatewayResult.Success -> {
-                    stateLock.withLock {
-                        pendingRowIds -= recordingId
-                        all = all.filterNot { it.id == recordingId }
-                        publishLocked()
-                    }
-                    _events.tryEmit(RecordingsEvent.Deleted(recordingId))
-                }
-
-                else -> {
-                    stateLock.withLock {
-                        pendingRowIds -= recordingId
-                        publishLocked()
-                    }
-                    _events.tryEmit(RecordingsEvent.DeleteFailed(recordingId))
-                }
-            }
-        }
-    }
-
-    /** Asks the gateway for a signed playback URL for [recordingId]; fails when the profile may not use Live TV. */
-    fun play(recordingId: String) {
-        scope.launch {
-            stateLock.withLock {
-                pendingRowIds += recordingId
-                publishLocked()
-            }
-            val result = try {
-                if (profileGate.allows()) source.play(recordingId) else null
-            } catch (cancelled: CancellationException) {
-                stateLock.withLock {
-                    pendingRowIds -= recordingId
-                    publishLocked()
-                }
-                throw cancelled
-            }
-            val recording = stateLock.withLock {
-                pendingRowIds -= recordingId
-                publishLocked()
-                all.firstOrNull { it.id == recordingId }
-            }
-            when {
-                result is GatewayResult.Success && recording != null && profileGate.isAllowedNow() ->
-                    _events.tryEmit(RecordingsEvent.Ready(recording, result.data))
-
-                else -> _events.tryEmit(RecordingsEvent.PlayFailed(recordingId))
-            }
-        }
-    }
-
-    private suspend fun publishLocked(
-        loading: Boolean = _state.value.loading,
-        listFailed: Boolean = _state.value.listFailed,
-    ) {
-        val visible =
-            if (hiddenChannels == null || all.isEmpty()) {
-                all
-            } else {
-                val hidden = hiddenChannels.currentSnapshot()
-                val groupIds = resolveGatewayGroupIds(
-                    channelIds = all.map { it.channelId },
-                    hidden = hidden,
-                    dao = dao,
-                    gatewayScopeProvider = gatewayScopeProvider,
-                )
-                filterRecordings(all, hidden, groupIds)
-            }
-        val features = gatewayFeatures.value
-        val pendingChannels = synchronized(createGuardLock) { inFlightCreateChannels.toSet() }
-        _state.value = sectionRecordings(visible).copy(
-            loading = loading,
-            listFailed = listFailed,
-            pendingId = pendingRowIds.firstOrNull(),
-            pendingCreateChannelIds = pendingChannels,
-            canPadRecordings = GatewayFeatureNames.DVR_PADDING in features,
-            canStopRecordings = GatewayFeatureNames.DVR_STOP in features,
+            },
         )
     }
 
-    private fun failureFor(result: GatewayResult<*>): RecordingFailure =
+    /** Deletes the recording [recordingId]; on success it leaves its section at once. Guarded like [stop]. */
+    fun delete(recordingId: String) {
+        operate(
+            operation = Operation(recordingId = recordingId),
+            call = { source.delete(recordingId) },
+            finish = { answer ->
+                if (answer is GatewayResult.Success) {
+                    all = all.filterNot { it.id == recordingId }
+                    RecordingsEvent.Deleted(recordingId)
+                } else {
+                    RecordingsEvent.DeleteFailed(recordingId)
+                }
+            },
+        )
+    }
+
+    /**
+     * Asks the gateway for a signed playback URL for [recordingId]; fails when the profile may not use
+     * Live TV. Guarded like [stop].
+     */
+    fun play(recordingId: String) {
+        operate(
+            operation = Operation(recordingId = recordingId),
+            call = { source.play(recordingId) },
+            finish = { answer ->
+                val recording = all.firstOrNull { it.id == recordingId }
+                if (answer is GatewayResult.Success && recording != null && profileGate.isAllowedNow()) {
+                    RecordingsEvent.Ready(recording, answer.data)
+                } else {
+                    RecordingsEvent.PlayFailed(recordingId)
+                }
+            },
+        )
+    }
+
+    /**
+     * Runs [call] as [operation], unless one it collides with is running. [finish] applies the answer
+     * (null when the profile was refused) to the session and names the event to emit; it is skipped
+     * when the session was dropped in the meantime.
+     *
+     * The busy mark is removed together with the answer. When there is none, the job's completion
+     * handler removes it: that runs however the job ends, even if it never started.
+     */
+    private fun <T> operate(
+        operation: Operation,
+        call: suspend (Session) -> GatewayResult<T>,
+        finish: Session.(GatewayResult<T>?) -> RecordingsEvent,
+    ) {
+        val session = synchronized(lock) {
+            if (current.operations.any { it.collidesWith(operation) }) return
+            current.also {
+                it.operations += operation
+                publish()
+            }
+        }
+        session.calls.launch {
+            val answer = ask { call(session) }
+            val event = synchronized(lock) {
+                if (session !== current) return@launch
+                session.operations -= operation
+                session.finish(answer).also {
+                    publish()
+                    _events.tryEmit(it)
+                }
+            }
+            if (event is RecordingsEvent.StopNotActive) refresh()
+        }.invokeOnCompletion {
+            synchronized(lock) {
+                if (session.operations.remove(operation)) publish()
+            }
+        }
+    }
+
+    /** The answer of [call], or null when the profile is refused. An unexpected exception is a failed call. */
+    private suspend fun <T> ask(call: suspend () -> GatewayResult<T>): GatewayResult<T>? =
+        try {
+            if (profileGate.allows()) {
+                // The wait may have outlasted the session; the call would then go out as the next account.
+                currentCoroutineContext().ensureActive()
+                call()
+            } else {
+                null
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            GatewayResult.NetworkError(failure)
+        }
+
+    private fun newSession(): Session =
+        Session(CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job])))
+
+    /** Forgets the current session and cancels its calls. True when its list was ever asked for. */
+    private fun dropSession(): Boolean {
+        val dropped = synchronized(lock) {
+            current.also {
+                current = newSession()
+                publish()
+            }
+        }
+        dropped.calls.cancel()
+        return dropped.wasRead
+    }
+
+    /** Looks up the groups of [channelIds], which decide whether a recording is on a hidden channel. */
+    private suspend fun learnGroups(
+        session: Session,
+        channelIds: Collection<Int>,
+    ) {
+        val hidden = hiddenChannels?.currentSnapshot() ?: return
+        val learned = resolveGatewayGroupIds(
+            channelIds = channelIds,
+            hidden = hidden,
+            dao = dao,
+            gatewayScopeProvider = gatewayScopeProvider,
+        )
+        synchronized(lock) { session.groupIds += learned }
+    }
+
+    /** [learnGroups] where a failed lookup must not hide what the gateway did. The next read tries again. */
+    private suspend fun tryLearnGroups(
+        session: Session,
+        channelIds: Collection<Int>,
+    ) {
+        try {
+            learnGroups(session, channelIds)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Draws [state] from the current session; without rows or busy marks unless the profile is allowed. */
+    private fun publish() {
+        synchronized(lock) {
+            val session = current
+            val shown = profileGate.isAllowedNow()
+            val hidden = hiddenChannels?.snapshot?.value
+            val visible = when {
+                !shown -> emptyList()
+                hidden == null -> session.all
+                else -> filterRecordings(session.all, hidden, session.groupIds)
+            }
+            val operations = if (shown) session.operations.toList() else emptyList()
+            val previous = _state.value
+            _state.value = sectionRecordings(visible).copy(
+                loading = session.runningReads > 0,
+                listFailed = shown && session.listFailed,
+                pendingIds = operations.mapNotNull { it.recordingId }.toSet(),
+                pendingCreateChannelIds = operations.mapNotNull { it.channelId }.toSet(),
+                canPadRecordings = previous.canPadRecordings,
+                canStopRecordings = previous.canStopRecordings,
+            )
+            drawnAllowed.value = shown
+            listedChannelIds.value = session.all.map { it.channelId }.toSet()
+        }
+    }
+
+    private fun failureFor(result: GatewayResult<*>?): RecordingFailure =
         when {
             result is GatewayResult.Problem && result.code == GatewayProblemCodes.RECORDING_LIMIT_REACHED ->
                 RecordingFailure.LimitReached
@@ -439,21 +554,49 @@ class RecordingsViewModel(
     private companion object {
         const val EVENT_BUFFER: Int = 16
         val EMPTY_FEATURES: StateFlow<Set<String>> = MutableStateFlow(emptySet())
+        val PROFILE_LOANS: Set<IdentityTransitionKind> =
+            setOf(IdentityTransitionKind.TEMPORARY_SCOPE_BEGIN, IdentityTransitionKind.TEMPORARY_SCOPE_END)
     }
 }
 
 /**
- * Pure state machine for a live-player Record button on [channelId] at [nowMs].
+ * How far this device's clock and the gateway's may disagree when a recording's status is held against
+ * the time. They differ by a few seconds; the rest covers a start or stop the list does not show yet.
+ */
+const val RECORDING_CLOCK_SLACK_MS: Long = 30_000L
+
+/**
+ * True when the gateway reports this recording as running and it has not ended by [nowMs]. A start that
+ * still lies ahead only means this device's clock is behind.
+ */
+fun RecordingDto.isRunningAt(nowMs: Long): Boolean =
+    status == STATUS_IN_PROGRESS && capturedEndMs()?.let { nowMs < it + RECORDING_CLOCK_SLACK_MS } == true
+
+/**
+ * True when this recording is listed as scheduled though its capture starts about [nowMs] or has
+ * started, so it is or will be running in a moment, and the list is worth another read.
+ */
+fun RecordingDto.isDueAt(nowMs: Long): Boolean {
+    if (status != STATUS_SCHEDULED) return false
+    val startMs = capturedStartMs() ?: return false
+    val endMs = capturedEndMs() ?: return false
+    return startMs <= nowMs + RECORDING_CLOCK_SLACK_MS && nowMs < endMs
+}
+
+/**
+ * The live player's Record button on [channelId] at [nowMs] on this device's clock: the first of these
+ * that applies.
  *
- * - Returns [RecordButtonState.Busy] while a create for [channelId] is in flight or while a
- *   stop/delete is in flight for the matching recording.
- * - Returns [RecordButtonState.Recording] when an `in_progress` recording on [channelId] covers
- *   [nowMs] (using `recordStart`/`recordEnd` when present, falling back to `start`/`end`), even if
- *   its programme differs — including during its late-end padding. When back-to-back recordings on
- *   the same channel overlap during padding, prefers the one matching [programmeOnNow].
- * - Returns [RecordButtonState.Scheduled] when a `scheduled` recording on [channelId] matches
- *   [programmeOnNow].
- * - Otherwise returns [RecordButtonState.Idle].
+ * 1. [RecordButtonState.Busy] while a create for [channelId] is in flight.
+ * 2. [RecordButtonState.Recording] for a recording on [channelId] that [isRunningAt] [nowMs], even if its
+ *    programme differs, as it does during late-end padding. Of several, the one of [programmeOnNow] comes
+ *    first, then one that has not reached its end.
+ * 3. [RecordButtonState.Scheduled] for the scheduled recording of [programmeOnNow], else for one on
+ *    [channelId] that [isDueAt] [nowMs], which needs no programme. A later one does not count.
+ * 4. [RecordButtonState.Idle].
+ *
+ * In place of 2 and 3 it is [RecordButtonState.Busy] while a stop, delete or play of that recording is in
+ * flight.
  */
 fun recordButtonStateFor(
     state: RecordingsUiState,
@@ -463,38 +606,21 @@ fun recordButtonStateFor(
 ): RecordButtonState {
     if (channelId in state.pendingCreateChannelIds) return RecordButtonState.Busy
 
-    val coveringInProgress = state.inProgress.filter { recording ->
-        recording.channelId == channelId && recording.coversInstant(nowMs)
-    }
-    if (coveringInProgress.isNotEmpty()) {
-        val active = programmeOnNow?.let { prog ->
-            coveringInProgress.firstOrNull { it.matchesProgramme(channelId, prog) }
-        } ?: coveringInProgress.first()
-        return if (state.pendingId == active.id) {
-            RecordButtonState.Busy
-        } else {
-            RecordButtonState.Recording(active)
-        }
+    fun List<RecordingDto>.ofProgrammeOnNow(): RecordingDto? =
+        programmeOnNow?.let { programme -> firstOrNull { it.matchesProgramme(channelId, programme) } }
+
+    val running = state.inProgress.filter { it.channelId == channelId && it.isRunningAt(nowMs) }
+    val active = running.ofProgrammeOnNow()
+        ?: running.firstOrNull { recording -> recording.capturedEndMs()?.let { nowMs < it } == true }
+        ?: running.firstOrNull()
+    if (active != null) {
+        return if (active.id in state.pendingIds) RecordButtonState.Busy else RecordButtonState.Recording(active)
     }
 
-    if (programmeOnNow != null) {
-        val scheduled = state.scheduled.firstOrNull { it.matchesProgramme(channelId, programmeOnNow) }
-        if (scheduled != null) {
-            return if (state.pendingId == scheduled.id) {
-                RecordButtonState.Busy
-            } else {
-                RecordButtonState.Scheduled(scheduled)
-            }
-        }
-    }
-
-    return RecordButtonState.Idle
-}
-
-private fun RecordingDto.coversInstant(nowMs: Long): Boolean {
-    val startMs = capturedStartMs() ?: return false
-    val endMs = capturedEndMs() ?: return false
-    return startMs <= nowMs && nowMs < endMs
+    val scheduled = state.scheduled.ofProgrammeOnNow()
+        ?: state.scheduled.firstOrNull { it.channelId == channelId && it.isDueAt(nowMs) }
+        ?: return RecordButtonState.Idle
+    return if (scheduled.id in state.pendingIds) RecordButtonState.Busy else RecordButtonState.Scheduled(scheduled)
 }
 
 private fun RecordingDto.matchesProgramme(channelId: Int, programme: GuideProgrammeDto): Boolean {

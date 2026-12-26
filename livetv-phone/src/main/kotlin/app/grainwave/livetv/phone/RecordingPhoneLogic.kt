@@ -163,12 +163,12 @@ internal fun playerRecordState(
         recording.channelId == channelId && recording.capturedEndMs()?.let { nowMs < it } == true
     }
     state.inProgress.onChannel().firstOrNull()?.let { running ->
-        return if (state.pendingId == running.id) RecordButtonState.Busy else RecordButtonState.Recording(running)
+        return if (running.id in state.pendingIds) RecordButtonState.Busy else RecordButtonState.Recording(running)
     }
     if (programmeOnNow != null) return RecordButtonState.Idle
     val waiting = state.scheduled.onChannel().firstOrNull { it.shouldHaveStartedBy(nowMs) }
         ?: return RecordButtonState.Idle
-    return if (state.pendingId == waiting.id) RecordButtonState.Busy else RecordButtonState.Scheduled(waiting)
+    return if (waiting.id in state.pendingIds) RecordButtonState.Busy else RecordButtonState.Scheduled(waiting)
 }
 
 /** True when a recording still listed as scheduled ought to be running, so the list is worth one more read. */

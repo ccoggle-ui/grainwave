@@ -67,7 +67,7 @@ internal fun recordButtonStateAt(
         val end = recording.capturedEndMs()
         recording.channelId == channelId && start != null && end != null && start <= nowMs && nowMs < end
     } ?: return RecordButtonState.Idle
-    return if (state.pendingId == due.id) RecordButtonState.Busy else RecordButtonState.Scheduled(due)
+    return if (due.id in state.pendingIds) RecordButtonState.Busy else RecordButtonState.Scheduled(due)
 }
 
 /** What one press of the player's record button does. */

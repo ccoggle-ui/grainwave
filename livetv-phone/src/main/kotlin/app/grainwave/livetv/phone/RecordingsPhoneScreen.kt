@@ -103,14 +103,14 @@ internal fun RecordingsPhoneScreen(
         recordingSection(
             titleRes = R.string.livetv_phone_recordings_section_scheduled,
             recordings = visibleState.scheduled,
-            pendingId = visibleState.pendingId,
+            pendingIds = visibleState.pendingIds,
             onPlay = onPlay,
             onDelete = { pendingDelete = it },
         )
         recordingSection(
             titleRes = R.string.livetv_phone_recordings_section_in_progress,
             recordings = visibleState.inProgress,
-            pendingId = visibleState.pendingId,
+            pendingIds = visibleState.pendingIds,
             onPlay = onPlay,
             onStop = if (visibleState.canStopRecordings) {
                 { runningSheet = RecordSheet.ConfirmStop(it) }
@@ -123,7 +123,7 @@ internal fun RecordingsPhoneScreen(
         recordingSection(
             titleRes = R.string.livetv_phone_recordings_section_completed,
             recordings = visibleState.completed,
-            pendingId = visibleState.pendingId,
+            pendingIds = visibleState.pendingIds,
             onPlay = onPlay,
             onDelete = { pendingDelete = it },
             phase = RecordingPhase.DONE,
@@ -168,7 +168,7 @@ private enum class RecordingPhase { SCHEDULED, RUNNING, DONE }
 private fun LazyListScope.recordingSection(
     titleRes: Int,
     recordings: List<RecordingDto>,
-    pendingId: String?,
+    pendingIds: Set<String>,
     onPlay: (String) -> Unit,
     onDelete: (RecordingDto) -> Unit,
     onStop: ((RecordingDto) -> Unit)? = null,
@@ -181,7 +181,7 @@ private fun LazyListScope.recordingSection(
                 RecordingRow(
                     recording = recording,
                     phase = phase,
-                    busy = pendingId == recording.id,
+                    busy = recording.id in pendingIds,
                     onPlay = { onPlay(recording.id) },
                     onStop = onStop?.let { stop -> { stop(recording) } },
                     onDelete = { onDelete(recording) },

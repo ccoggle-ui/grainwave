@@ -268,21 +268,21 @@ internal fun RecordingsTvContent(
                     recordingSection(
                         titleRes = R.string.livetv_recordings_section_scheduled,
                         recordings = visibleState.scheduled,
-                        pendingId = visibleState.pendingId,
+                        pendingIds = visibleState.pendingIds,
                         section = RecordingSection.Scheduled,
                         actions = rowActions,
                     )
                     recordingSection(
                         titleRes = R.string.livetv_recordings_section_in_progress,
                         recordings = visibleState.inProgress,
-                        pendingId = visibleState.pendingId,
+                        pendingIds = visibleState.pendingIds,
                         section = RecordingSection.InProgress,
                         actions = rowActions,
                     )
                     recordingSection(
                         titleRes = R.string.livetv_recordings_section_completed,
                         recordings = visibleState.completed,
-                        pendingId = visibleState.pendingId,
+                        pendingIds = visibleState.pendingIds,
                         section = RecordingSection.Completed,
                         actions = rowActions,
                     )
@@ -322,7 +322,7 @@ private class RecordingRowActions(
 private fun LazyListScope.recordingSection(
     titleRes: Int,
     recordings: List<RecordingDto>,
-    pendingId: String?,
+    pendingIds: Set<String>,
     section: RecordingSection,
     actions: RecordingRowActions,
 ) {
@@ -338,7 +338,7 @@ private fun LazyListScope.recordingSection(
     items(recordings, key = { recording -> recording.id }) { recording ->
         RecordingRow(
             recording = recording,
-            busy = pendingId == recording.id,
+            busy = recording.id in pendingIds,
             section = section,
             actions = actions,
         )

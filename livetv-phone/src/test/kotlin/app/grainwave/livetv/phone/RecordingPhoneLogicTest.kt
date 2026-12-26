@@ -173,7 +173,7 @@ class RecordingPhoneLogicTest {
         assertEquals(
             RecordButtonState.Busy,
             playerRecordState(
-                RecordingsUiState(inProgress = listOf(running), pendingId = running.id),
+                RecordingsUiState(inProgress = listOf(running), pendingIds = setOf(running.id)),
                 CHANNEL,
                 null,
                 beforeMs,
