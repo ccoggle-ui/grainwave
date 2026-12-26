@@ -2,6 +2,7 @@
 package app.grainwave.livetv.tv.recordings
 
 import android.content.Context
+import android.os.SystemClock
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,8 +55,10 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.api.RecordingDto
 import app.grainwave.livetv.api.RecordingPlayResponse
+import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.hidden.HiddenSet
@@ -64,6 +67,7 @@ import app.grainwave.livetv.recordings.RecordingsEvent
 import app.grainwave.livetv.recordings.RecordingsUiState
 import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.recordings.capturedWindowIfDifferent
+import app.grainwave.livetv.session.SiloSessionProvider
 import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.ui.LiveTvColors
@@ -82,6 +86,9 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 
+/** One failed stop or delete on [recordingId]. Compared by identity so repeated failures re-trigger. */
+internal class FailedRowAction(val recordingId: String)
+
 /**
  * The Live TV Recordings screen: the caller's recordings in Scheduled, In progress and Completed
  * sections, with Play on the playable ones and Delete on each. A running recording has "Stop and keep"
@@ -94,19 +101,39 @@ fun RecordingsTvScreen(
     modifier: Modifier = Modifier,
 ) {
     val hiddenChannels: HiddenChannels = koinInject()
+    val availabilityHolder: LiveTvAvailabilityHolder = koinInject()
+    val sessionProvider: SiloSessionProvider = koinInject()
+    val profileGate: LiveTvProfileGate = koinInject()
     val hidden by hiddenChannels.snapshot.collectAsState()
     val state by viewModel.state.collectAsState()
     var message by remember { mutableStateOf<RecordingMessage?>(null) }
+    var failedRowAction by remember { mutableStateOf<FailedRowAction?>(null) }
     val currentOnPlay by rememberUpdatedState(onPlay)
     val context = LocalContext.current
 
+    LaunchedEffect(viewModel, availabilityHolder, sessionProvider, profileGate) {
+        recordingsAvailabilitySignal(
+            availability = availabilityHolder.availability,
+            sessionSignals = sessionProvider.sessionSignals,
+            profileAccess = profileGate.access,
+        ).collect { key ->
+            if (key != null) viewModel.refresh()
+        }
+    }
     LaunchedEffect(viewModel) {
-        viewModel.refresh()
         viewModel.events.collect { event ->
             when (event) {
                 is RecordingsEvent.Ready -> currentOnPlay(event.recording, event.playback)
                 // The row leaving the list says it; an older failure no longer applies.
                 is RecordingsEvent.Deleted -> message = null
+                is RecordingsEvent.StopFailed -> {
+                    failedRowAction = FailedRowAction(event.recordingId)
+                    message = recordingMessageFor(event, System.currentTimeMillis()) { formatRecordingTime(it, context) }
+                }
+                is RecordingsEvent.DeleteFailed -> {
+                    failedRowAction = FailedRowAction(event.recordingId)
+                    message = recordingMessageFor(event, System.currentTimeMillis()) { formatRecordingTime(it, context) }
+                }
                 else -> message = recordingMessageFor(event, System.currentTimeMillis()) { formatRecordingTime(it, context) }
             }
         }
@@ -128,6 +155,7 @@ fun RecordingsTvScreen(
         onRetry = viewModel::refresh,
         modifier = modifier,
         hidden = hidden,
+        failedRowAction = failedRowAction,
     )
 }
 
@@ -146,6 +174,7 @@ internal fun RecordingsTvContent(
     hidden: HiddenSet = HiddenSet.EMPTY,
     onStop: (String) -> Unit = {},
     noticeIsError: Boolean = true,
+    failedRowAction: FailedRowAction? = null,
 ) {
     val visibleState = remember(state, hidden) { filterRecordingsUiState(state, hidden) }
     val listState = rememberLazyListState()
@@ -153,10 +182,23 @@ internal fun RecordingsTvContent(
     // A stopped row moves to Completed and a deleted one leaves, both taking focus with them.
     var rowAction by remember { mutableStateOf<RecordingRowAction?>(null) }
     var focusRowId by remember { mutableStateOf<String?>(null) }
+    var focusAfterDelete by remember { mutableStateOf(false) }
     val rowFocus = remember { FocusRequester() }
+    val deleteGuard = remember { DeleteDoublePressGuard() }
+    LaunchedEffect(failedRowAction) {
+        val failed = failedRowAction ?: return@LaunchedEffect
+        rowAction = clearRowActionOnFailure(rowAction, failed.recordingId)
+    }
     LaunchedEffect(visibleState, rowAction) {
-        val target = rowAction?.let { rowToFocusAfter(it, visibleState) } ?: return@LaunchedEffect
+        val action = rowAction ?: return@LaunchedEffect
+        if (visibleState.isEmpty) {
+            rowAction = null
+            return@LaunchedEffect
+        }
+        val target = rowToFocusAfter(action, visibleState) ?: return@LaunchedEffect
         rowAction = null
+        focusAfterDelete = !action.keeps
+        if (!action.keeps) deleteGuard.blockFrom(SystemClock.uptimeMillis())
         focusRowId = target
     }
     LaunchedEffect(focusRowId) {
@@ -165,7 +207,9 @@ internal fun RecordingsTvContent(
         if (index >= 0) {
             listState.scrollToItem(index)
             requestFocusWhenAttached { rowFocus }
+            if (focusAfterDelete) deleteGuard.blockFrom(SystemClock.uptimeMillis())
         }
+        focusAfterDelete = false
         focusRowId = null
     }
     fun act(recordingId: String, keeps: Boolean) {
@@ -179,7 +223,11 @@ internal fun RecordingsTvContent(
         onPlay = onPlay,
         onStop = { recording -> confirming = PendingConfirm(RecordingConfirmKind.StopAndKeep, recording) },
         onCancel = { recording -> confirming = PendingConfirm(RecordingConfirmKind.CancelAndDelete, recording) },
-        onDelete = { recording -> act(recording.id, keeps = false) },
+        onDelete = { recording ->
+            if (deleteGuard.tryDelete(SystemClock.uptimeMillis())) {
+                act(recording.id, keeps = false)
+            }
+        },
     )
     val statusFocus = remember { FocusRequester() }
     val statusMode = when {
@@ -432,11 +480,13 @@ private fun RecordingRow(
                     enabled = !busy,
                 )
             }
-            if (running && actions.canStop) {
+            val stopVisible = running && actions.canStop
+            if (stopVisible) {
                 LiveTvHeroActionPill(
                     label = stringResource(R.string.livetv_recording_stop_and_keep),
                     onClick = { actions.onStop(recording) },
                     variant = LiveTvPillVariant.Hollow,
+                    focusRequester = rowFocus.takeIf { !recording.playable },
                     heightOverride = 36.dp,
                     horizontalPaddingOverride = 16.dp,
                     labelStyle = LiveTvType.tabLabel(),
@@ -449,7 +499,7 @@ private fun RecordingRow(
                 ),
                 onClick = { if (running) actions.onCancel(recording) else actions.onDelete(recording) },
                 enabled = !busy,
-                focusRequester = rowFocus.takeIf { !recording.playable },
+                focusRequester = rowFocus.takeIf { !recording.playable && !stopVisible },
             )
         }
     }

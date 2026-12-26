@@ -28,8 +28,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.api.ChannelDto
 import app.grainwave.livetv.api.SearchProgrammeHitDto
+import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.guide.GuideUiState
 import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.phone.guide.EditGroupsPhoneScreen
@@ -40,6 +42,7 @@ import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
 import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.reminders.ReminderService
 import app.grainwave.livetv.repository.LiveSearchRepository
+import app.grainwave.livetv.session.SiloSessionProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -204,9 +207,20 @@ private fun RecordingsOverlay(
     modifier: Modifier,
 ) {
     val hiddenChannels: HiddenChannels = koinInject()
+    val availabilityHolder: LiveTvAvailabilityHolder = koinInject()
+    val sessionProvider: SiloSessionProvider = koinInject()
+    val profileGate: LiveTvProfileGate = koinInject()
     val hidden by hiddenChannels.snapshot.collectAsState()
     val state by recordings.state.collectAsState()
-    LaunchedEffect(recordings) { recordings.refresh() }
+    LaunchedEffect(recordings, availabilityHolder, sessionProvider, profileGate) {
+        recordingsAvailabilitySignal(
+            availability = availabilityHolder.availability,
+            sessionSignals = sessionProvider.sessionSignals,
+            profileAccess = profileGate.access,
+        ).collect { key ->
+            if (key != null) recordings.refresh()
+        }
+    }
     Box(modifier = modifier.fillMaxSize()) {
         RecordingsPhoneScreen(
             state = state,

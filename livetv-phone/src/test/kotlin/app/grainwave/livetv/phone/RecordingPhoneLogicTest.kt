@@ -1,16 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.phone
 
+import app.grainwave.livetv.access.LiveTvProfileAccess
 import app.grainwave.livetv.api.CreateRecordingRequest
+import app.grainwave.livetv.api.GatewayInfoDto
 import app.grainwave.livetv.api.GuideProgrammeDto
+import app.grainwave.livetv.api.MeDto
 import app.grainwave.livetv.api.RecordingDto
+import app.grainwave.livetv.discovery.LiveTvAvailability
 import app.grainwave.livetv.guide.formatGuideInstantUtc
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.recordings.RecordButtonState
 import app.grainwave.livetv.recordings.RecordingFailure
 import app.grainwave.livetv.recordings.RecordingNotice
+import app.grainwave.livetv.recordings.RecordingPadding
 import app.grainwave.livetv.recordings.RecordingsEvent
-import app.grainwave.livetv.recordings.RecordingsUiState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -59,6 +72,7 @@ class RecordingPhoneLogicTest {
     fun aRecordingOfTheProgrammeOnNowNamesItEvenWhileTheServerSaysScheduled() {
         val expected = PhoneRecordingMessage(R.string.livetv_phone_recording_started, "News")
         assertEquals(expected, message(RecordingsEvent.Scheduled(recording("scheduled"), notice = null), duringMs))
+        assertEquals(expected, message(RecordingsEvent.Scheduled(recording("scheduled"), notice = null), startMs - 10_000L))
         assertEquals(expected, message(RecordingsEvent.Scheduled(recording("in_progress"), notice = null)))
     }
 
@@ -138,60 +152,70 @@ class RecordingPhoneLogicTest {
     }
 
     @Test
-    fun anEndedSelectionRecordsTheProgrammeOnNow() {
+    fun anEndedSpecificProgrammeIsNotReplacedByTheNextProgramme() {
         val next = GuideProgrammeDto(id = "p2", start = ENDS_AT, end = "2026-12-26T22:00:00Z", title = "Film")
-        assertEquals(programme, programmeToRecord(programme, onNow = next, nowMs = duringMs))
-        assertEquals(next, programmeToRecord(programme, onNow = next, nowMs = afterMs))
+        val ended = guideRecordDecision(
+            channelId = CHANNEL,
+            programme = programme,
+            programmesOnChannel = listOf(programme, next),
+            nowMs = afterMs,
+            padding = RecordingPadding.DEFAULT,
+            paddingSupported = true,
+        )
+        assertEquals(GuideRecordDecision.ProgrammeEnded, ended)
+
+        val current = guideRecordDecision(
+            channelId = CHANNEL,
+            programme = programme,
+            programmesOnChannel = listOf(programme, next),
+            nowMs = duringMs,
+            padding = RecordingPadding.DEFAULT,
+            paddingSupported = true,
+        ) as GuideRecordDecision.Schedule
+        assertEquals(programme.id, current.request.programmeId)
+
+        val channelOnly = guideRecordDecision(
+            channelId = CHANNEL,
+            programme = null,
+            programmesOnChannel = listOf(programme, next),
+            nowMs = afterMs,
+            padding = RecordingPadding.DEFAULT,
+            paddingSupported = true,
+        ) as GuideRecordDecision.Schedule
+        assertEquals(next.id, channelOnly.request.programmeId)
+
+        val nothingOnAir = guideRecordDecision(
+            channelId = CHANNEL,
+            programme = null,
+            programmesOnChannel = emptyList(),
+            nowMs = afterMs,
+            padding = RecordingPadding.DEFAULT,
+            paddingSupported = true,
+        )
+        assertEquals(GuideRecordDecision.NothingOnAir, nothingOnAir)
     }
 
     // --- The player's record button ---
 
     private fun shows(
         channelId: Int? = CHANNEL,
+        sourceCanRecord: Boolean = true,
+        liveTvAvailable: Boolean = true,
         channelHidden: Boolean = false,
         profileAllowed: Boolean = true,
         inPipMode: Boolean = false,
-    ) = showsRecordButton(channelId, channelHidden, profileAllowed, inPipMode)
+    ) = showsRecordButton(channelId, sourceCanRecord, liveTvAvailable, channelHidden, profileAllowed, inPipMode)
 
     @Test
     fun theButtonShowsOnlyForAnAllowedGatewayChannelOnTheFullScreen() {
         assertTrue(shows())
         assertFalse(shows(channelId = null))
         assertFalse(shows(channelId = LOCAL_CHANNEL))
+        assertFalse(shows(sourceCanRecord = false))
+        assertFalse(shows(liveTvAvailable = false))
         assertFalse(shows(channelHidden = true))
         assertFalse(shows(profileAllowed = false))
         assertFalse(shows(inPipMode = true))
-    }
-
-    @Test
-    fun aRecordingTheServerCallsRunningShowsEvenBeforeThisDevicesClockReachesItsStart() {
-        val running = recording("in_progress")
-        assertEquals(
-            RecordButtonState.Recording(running),
-            playerRecordState(RecordingsUiState(inProgress = listOf(running)), CHANNEL, null, beforeMs),
-        )
-        assertEquals(
-            RecordButtonState.Busy,
-            playerRecordState(
-                RecordingsUiState(inProgress = listOf(running), pendingIds = setOf(running.id)),
-                CHANNEL,
-                null,
-                beforeMs,
-            ),
-        )
-        assertEquals(
-            RecordButtonState.Idle,
-            playerRecordState(RecordingsUiState(inProgress = listOf(running)), CHANNEL, null, afterMs),
-        )
-    }
-
-    @Test
-    fun anAcceptedManualRecordingShowsAsScheduledOnAChannelWithoutGuideData() {
-        val waiting = recording("scheduled")
-        val state = RecordingsUiState(scheduled = listOf(waiting))
-        assertEquals(RecordButtonState.Scheduled(waiting), playerRecordState(state, CHANNEL, null, duringMs))
-        assertEquals(RecordButtonState.Idle, playerRecordState(state, CHANNEL, null, beforeMs))
-        assertEquals(RecordButtonState.Idle, playerRecordState(state, CHANNEL + 1, null, duringMs))
     }
 
     @Test
@@ -281,6 +305,296 @@ class RecordingPhoneLogicTest {
         val policy = RecordingsRefreshPolicy()
         assertFalse(policy.shouldRefresh(RecordingsRefreshTrigger.TUNED, LOCAL_CHANNEL, 1_000L))
         assertFalse(policy.shouldRefresh(RecordingsRefreshTrigger.RESUMED, null, 1_000L))
+        assertFalse(policy.shouldRefresh(RecordingsRefreshTrigger.RESUMED, CHANNEL, 1_000L, sourceCanRecord = false))
+        assertFalse(policy.shouldRefresh(RecordingsRefreshTrigger.RESUMED, CHANNEL, 1_000L, liveTvAvailable = false))
         assertTrue(policy.shouldRefresh(RecordingsRefreshTrigger.TUNED, CHANNEL, 1_100L))
+    }
+
+    // --- Single-flight guide lookup ---
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun lookupSchedulesFoundProgrammeAndRefusesDoubleTap() = runTest {
+        val gate = CompletableDeferred<List<GuideProgrammeDto>>()
+        var lookups = 0
+        val scheduled = mutableListOf<CreateRecordingRequest>()
+        val noProgramme = mutableListOf<Int>()
+        val lookup = PhoneProgrammeRecordLookup(
+            scope = this,
+            findProgrammes = { _, _ ->
+                lookups++
+                gate.await()
+            },
+            currentChannelId = { CHANNEL },
+            onSchedule = { scheduled += it },
+            onNoProgramme = { id, _ -> noProgramme += id },
+            clockMs = { duringMs },
+        )
+
+        assertTrue(lookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        assertTrue(lookup.isRunning)
+        assertEquals(CHANNEL, lookup.searchingChannelId.value)
+        assertFalse(lookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        runCurrent()
+        assertEquals(1, lookups)
+
+        gate.complete(listOf(programme))
+        runCurrent()
+
+        assertEquals(1, scheduled.size)
+        assertEquals(programme.id, scheduled.single().programmeId)
+        assertTrue(noProgramme.isEmpty())
+        assertFalse(lookup.isRunning)
+        assertNull(lookup.searchingChannelId.value)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun zapDuringLookupCancelsAndNeverSchedulesOldChannel() = runTest {
+        val gate = CompletableDeferred<List<GuideProgrammeDto>>()
+        var activeChannel: Int? = CHANNEL
+        val scheduled = mutableListOf<CreateRecordingRequest>()
+        val noProgramme = mutableListOf<Int>()
+        val lookup = PhoneProgrammeRecordLookup(
+            scope = this,
+            findProgrammes = { _, _ -> gate.await() },
+            currentChannelId = { activeChannel },
+            onSchedule = { scheduled += it },
+            onNoProgramme = { id, _ -> noProgramme += id },
+            clockMs = { duringMs },
+        )
+
+        assertTrue(lookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        runCurrent()
+        activeChannel = CHANNEL + 1
+        lookup.cancel()
+        gate.complete(listOf(programme))
+        runCurrent()
+
+        assertTrue(scheduled.isEmpty())
+        assertTrue(noProgramme.isEmpty())
+        assertNull(lookup.searchingChannelId.value)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun channelChangeRightBeforeLookupReturnsStillSkipsScheduling() = runTest {
+        val gate = CompletableDeferred<List<GuideProgrammeDto>>()
+        var activeChannel: Int? = CHANNEL
+        val scheduled = mutableListOf<CreateRecordingRequest>()
+        val noProgramme = mutableListOf<Int>()
+        val lookup = PhoneProgrammeRecordLookup(
+            scope = this,
+            findProgrammes = { _, _ -> gate.await() },
+            currentChannelId = { activeChannel },
+            onSchedule = { scheduled += it },
+            onNoProgramme = { id, _ -> noProgramme += id },
+            clockMs = { duringMs },
+        )
+
+        assertTrue(lookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        runCurrent()
+        activeChannel = CHANNEL + 1
+        gate.complete(listOf(programme))
+        runCurrent()
+
+        assertTrue(scheduled.isEmpty())
+        assertTrue(noProgramme.isEmpty())
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun lookupTimeoutFallsBackToManualLengthPicker() = runTest {
+        val never = CompletableDeferred<List<GuideProgrammeDto>>()
+        val picked = mutableListOf<Pair<Int, String>>()
+        val lookup = PhoneProgrammeRecordLookup(
+            scope = this,
+            findProgrammes = { _, _ -> never.await() },
+            currentChannelId = { CHANNEL },
+            onSchedule = { throw AssertionError("unexpected schedule") },
+            onNoProgramme = { id, name -> picked += id to name },
+            clockMs = { duringMs },
+        )
+
+        assertTrue(lookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        advanceTimeBy(FIND_PROGRAMME_TIMEOUT_MS + 1L)
+        runCurrent()
+
+        assertEquals(listOf(CHANNEL to "One"), picked)
+        assertNull(lookup.searchingChannelId.value)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun cancelledLookupCleanupDoesNotClearANewerChannelsLookup() = runTest {
+        val gateA = CompletableDeferred<List<GuideProgrammeDto>>()
+        val gateB = CompletableDeferred<List<GuideProgrammeDto>>()
+        var activeChannel: Int? = CHANNEL
+        val scheduled = mutableListOf<CreateRecordingRequest>()
+        val lookup = PhoneProgrammeRecordLookup(
+            scope = this,
+            findProgrammes = { id, _ -> if (id == CHANNEL) gateA.await() else gateB.await() },
+            currentChannelId = { activeChannel },
+            onSchedule = { scheduled += it },
+            onNoProgramme = { _, _ -> },
+            clockMs = { duringMs },
+        )
+
+        assertTrue(lookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        runCurrent()
+        activeChannel = CHANNEL + 1
+        lookup.cancel()
+        assertTrue(lookup.start(CHANNEL + 1, "Two", RecordingPadding.DEFAULT, paddingSupported = true))
+        runCurrent()
+
+        assertEquals(CHANNEL + 1, lookup.searchingChannelId.value)
+        assertTrue(lookup.isRunning)
+
+        gateB.complete(listOf(programme))
+        runCurrent()
+        assertEquals(listOf(CHANNEL + 1), scheduled.map { it.channelId })
+    }
+
+    // --- Message routing & follow-up refresh ---
+
+    @Test
+    fun messageShowsOnlyInTheResumedActivityAndNeverTwiceInSplitScreen() {
+        val router = PhoneRecordingMessageRouter()
+        val guide = mutableListOf<PhoneRecordingMessage>()
+        val player = mutableListOf<PhoneRecordingMessage>()
+        val msg = PhoneRecordingMessage(R.string.livetv_phone_recording_scheduled)
+
+        router.register("guide", eligible = false, deliver = guide::add)
+        router.register("player", eligible = true, focused = true, deliver = player::add)
+        router.post(msg)
+        assertEquals(emptyList<PhoneRecordingMessage>(), guide)
+        assertEquals(listOf(msg), player)
+
+        // Split screen: both activities RESUMED, user interacted with guide (focused).
+        router.update("player", eligible = true, focused = false)
+        router.update("guide", eligible = true, focused = true)
+        val msg2 = PhoneRecordingMessage(R.string.livetv_phone_recording_stopped)
+        router.post(msg2)
+        assertEquals(listOf(msg2), guide)
+        assertEquals(listOf(msg), player)
+    }
+
+    @Test
+    fun messageIsQueuedDuringTransitionAndDeliveredWhenAnActivityResumes() {
+        val router = PhoneRecordingMessageRouter()
+        val guide = mutableListOf<PhoneRecordingMessage>()
+        val player = mutableListOf<PhoneRecordingMessage>()
+        val msg = PhoneRecordingMessage(R.string.livetv_phone_recording_conflict)
+
+        router.register("guide", eligible = false, deliver = guide::add)
+        router.register("player", eligible = false, deliver = player::add)
+        router.post(msg)
+        assertTrue(guide.isEmpty())
+        assertTrue(player.isEmpty())
+
+        router.update("guide", eligible = true, focused = true)
+        assertEquals(listOf(msg), guide)
+        assertTrue(player.isEmpty())
+
+        // Resuming the other activity afterwards must not replay the already-delivered message.
+        router.update("player", eligible = true, focused = true)
+        assertTrue(player.isEmpty())
+    }
+
+    @Test
+    fun messageShowsInGuideWhilePlayerIsInPictureInPicture() {
+        val router = PhoneRecordingMessageRouter()
+        val guide = mutableListOf<PhoneRecordingMessage>()
+        val player = mutableListOf<PhoneRecordingMessage>()
+        val msg = PhoneRecordingMessage(R.string.livetv_phone_recording_stopped)
+
+        router.register("guide", eligible = true, focused = true, deliver = guide::add)
+        // Player in PiP reports eligible = false even while visible on screen.
+        router.register("player", eligible = false, focused = false, deliver = player::add)
+        router.post(msg)
+
+        assertEquals(listOf(msg), guide)
+        assertTrue(player.isEmpty())
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun scheduledEventForDueRecordingTriggersOneFollowUpRefreshEvenWithSmallClockSkew() = runTest {
+        val events = MutableSharedFlow<RecordingsEvent>(extraBufferCapacity = 4)
+        val router = PhoneRecordingMessageRouter()
+        val delivered = mutableListOf<PhoneRecordingMessage>()
+        router.register("player", eligible = true, deliver = delivered::add)
+        var refreshes = 0
+        var nowMs = startMs - 10_000L
+
+        val job = collectPhoneRecordingEvents(
+            events = events,
+            router = router,
+            onRefresh = { refreshes++ },
+            formatTime = { "time" },
+            clockMs = { nowMs },
+        )
+
+        // Scheduled recording whose start is 10s ahead of local clock is still due via core clock slack.
+        events.tryEmit(RecordingsEvent.Scheduled(recording("scheduled"), notice = null))
+        runCurrent()
+        advanceTimeBy(RECORDING_FOLLOW_UP_REFRESH_MS - 1L)
+        runCurrent()
+        assertEquals(0, refreshes)
+        advanceTimeBy(1L)
+        runCurrent()
+        assertEquals(1, refreshes)
+        assertEquals(1, delivered.size)
+
+        // A future recording well past clock slack does not trigger a follow-up refresh.
+        nowMs = beforeMs
+        events.tryEmit(RecordingsEvent.Scheduled(recording("scheduled"), notice = null))
+        advanceTimeBy(RECORDING_FOLLOW_UP_REFRESH_MS * 2)
+        runCurrent()
+        assertEquals(1, refreshes)
+
+        job.cancel()
+    }
+
+    // --- Account / server switch availability refresh ---
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun availabilitySignalReemitsAfterAccountSwitchServerSwitchAndRecovery() = runTest {
+        val info = GatewayInfoDto(version = "1")
+        val me = MeDto(enabled = true, backendId = "b1", streamLimit = 2)
+        val availability = MutableStateFlow<LiveTvAvailability>(
+            LiveTvAvailability.Enabled("https://gw-a.test", info, me),
+        )
+        val session = MutableStateFlow<String?>("s1|https://silo-a.test|acct1|false")
+        val access = MutableStateFlow(LiveTvProfileAccess.Allowed)
+        val keys = mutableListOf<String?>()
+
+        val collectJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+            recordingsAvailabilitySignal(availability, session, access).collect(keys::add)
+        }
+
+        // Same server, account switch: session signal changes.
+        session.value = "s1|https://silo-a.test|acct2|false"
+        // Server switch through Unknown.
+        availability.value = LiveTvAvailability.Unknown
+        session.value = "s2|https://silo-b.test|acct3|false"
+        availability.value = LiveTvAvailability.Enabled("https://gw-b.test", info, me)
+        // Profile blocked then allowed again on the same session.
+        access.value = LiveTvProfileAccess.Blocked
+        access.value = LiveTvProfileAccess.Allowed
+
+        assertEquals(
+            listOf(
+                "https://gw-a.test|s1|https://silo-a.test|acct1|false",
+                "https://gw-a.test|s1|https://silo-a.test|acct2|false",
+                null,
+                "https://gw-b.test|s2|https://silo-b.test|acct3|false",
+                null,
+                "https://gw-b.test|s2|https://silo-b.test|acct3|false",
+            ),
+            keys,
+        )
+        collectJob.cancel()
     }
 }

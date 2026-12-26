@@ -63,6 +63,7 @@ import app.grainwave.livetv.api.RecordingDto
 import app.grainwave.livetv.api.RecordingPlayResponse
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvAvailability
+import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.LivePerf
@@ -88,17 +89,20 @@ import app.grainwave.livetv.recordings.RecordingPlaybackKind
 import app.grainwave.livetv.recordings.RecordingsEvent
 import app.grainwave.livetv.recordings.RecordingsSource
 import app.grainwave.livetv.recordings.RecordingsViewModel
-import app.grainwave.livetv.recordings.recordingRequestFor
+import app.grainwave.livetv.recordings.isDueAt
 import app.grainwave.livetv.recordings.scheduledRecordingKeysOf
 import app.grainwave.livetv.recordings.toPlayTarget
+import app.grainwave.livetv.tv.recordings.GuideRecordDecision
 import app.grainwave.livetv.tv.recordings.RECORDING_FOLLOW_UP_REFRESH_MS
 import app.grainwave.livetv.tv.recordings.RECORDING_MESSAGE_TIMEOUT_MS
 import app.grainwave.livetv.tv.recordings.RecordingMessage
 import app.grainwave.livetv.tv.recordings.RecordingMessageCard
+import app.grainwave.livetv.tv.recordings.RecordingMessageKind
 import app.grainwave.livetv.tv.recordings.RecordingsTvScreen
 import app.grainwave.livetv.tv.recordings.formatRecordingTime
-import app.grainwave.livetv.tv.recordings.needsFollowUpRefresh
+import app.grainwave.livetv.tv.recordings.guideRecordDecision
 import app.grainwave.livetv.tv.recordings.recordingMessageFor
+import app.grainwave.livetv.tv.recordings.recordingsAvailabilitySignal
 import app.grainwave.livetv.api.DetailChannelDto
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.ScheduleGameDto
@@ -388,9 +392,8 @@ private fun LiveTvHome(
     val scheduledRecordingKeys = remember(recordingsState, localActive) {
         if (localActive) emptySet() else scheduledRecordingKeysOf(recordingsState)
     }
-    LaunchedEffect(recordings, localActive) {
-        if (!localActive) recordings.refresh()
-    }
+    val availabilityHolder: LiveTvAvailabilityHolder = koinInject()
+    val sessionProvider: SiloSessionProvider = koinInject()
     val scope = rememberCoroutineScope()
     // Ticks every 30 s, so the now-line, the airing cell and the banner move with the clock.
     val tick = rememberGuideNowUtcMs()
@@ -875,24 +878,48 @@ private fun LiveTvHome(
     }
 
     /**
-     * Record from the channel menu: schedules the programme on air or next, or on-air programme for a
-     * channel-only press. Nothing on air leaves the menu with a notice. [padding] is this recording's
-     * own extra time, or null for the one in settings.
+     * Record from the channel menu: plain Record uses [fallbackToOnNow] = true so a past cell records
+     * what is on air now; "Record with extra time" uses false so a programme that ended while the
+     * dialog was open is not replaced silently by the next.
      */
-    fun recordChannel(channel: LiveChannelEntity, programme: GuideProgrammeDto?, padding: RecordingPadding?) {
+    fun recordChannel(
+        channel: LiveChannelEntity,
+        programme: GuideProgrammeDto?,
+        padding: RecordingPadding?,
+        fallbackToOnNow: Boolean = true,
+    ) {
         val channelId = channel.channelId.toIntOrNull() ?: return
-        val request = recordingRequestFor(
-            channelId = channelId,
-            programme = programme,
-            programmesOnChannel = guide.programmesByChannel[channelId].orEmpty(),
-            nowMs = System.currentTimeMillis(),
-            padding = padding ?: preferences.current.recordingPadding,
-            paddingSupported = recordings.state.value.canPadRecordings,
-        )
-        if (request == null) {
-            reminderNotice = R.string.livetv_recording_nothing_to_record
-        } else {
-            recordings.schedule(request)
+        when (
+            val decision = guideRecordDecision(
+                channelId = channelId,
+                programme = programme,
+                programmesOnChannel = guide.programmesByChannel[channelId].orEmpty(),
+                nowMs = System.currentTimeMillis(),
+                padding = padding ?: preferences.current.recordingPadding,
+                paddingSupported = recordings.state.value.canPadRecordings,
+                fallbackToOnNow = fallbackToOnNow,
+            )
+        ) {
+            is GuideRecordDecision.Schedule -> recordings.schedule(decision.request)
+            GuideRecordDecision.ProgrammeEnded ->
+                recordingNotice = ShownRecordingMessage(RecordingMessage(RecordingMessageKind.ProgrammeEnded))
+            GuideRecordDecision.NothingOnAir ->
+                reminderNotice = R.string.livetv_recording_nothing_to_record
+        }
+    }
+
+    val currentScreen by rememberUpdatedState(screen)
+    LaunchedEffect(recordings, localActive, availabilityHolder, sessionProvider, profileGate) {
+        if (localActive) return@LaunchedEffect
+        recordingsAvailabilitySignal(
+            availability = availabilityHolder.availability,
+            sessionSignals = sessionProvider.sessionSignals,
+            profileAccess = profileGate.access,
+        ).collect { key ->
+            // RecordingsTvScreen and LiveTvPlayerHost refresh themselves when they are on screen.
+            if (key != null && currentScreen != LiveTvScreen.Recordings && currentScreen != LiveTvScreen.Player) {
+                recordings.refresh()
+            }
         }
     }
 
@@ -926,7 +953,7 @@ private fun LiveTvHome(
         var followUp: Job? = null
         recordings.events.collect { event ->
             val nowMs = System.currentTimeMillis()
-            if (event is RecordingsEvent.Scheduled && needsFollowUpRefresh(event.recording, nowMs)) {
+            if (event is RecordingsEvent.Scheduled && event.recording.isDueAt(nowMs)) {
                 followUp?.cancel()
                 followUp = launch {
                     delay(RECORDING_FOLLOW_UP_REFRESH_MS)
@@ -1316,7 +1343,8 @@ private fun LiveTvHome(
                 onOpenMultiView = if (multiViewLimits.isAvailable) ::openMultiViewFromGuide else null,
                 onLastChannel = ::openLastChannelFromGuide,
                 onOpenPro = { showProScreen = true },
-                onRecord = if (localActive) null else ::recordChannel,
+                onRecord = if (localActive) null else { ch, prog, pad -> recordChannel(ch, prog, pad, fallbackToOnNow = true) },
+                onRecordWithPadding = if (localActive) null else { ch, prog, pad -> recordChannel(ch, prog, pad, fallbackToOnNow = false) },
                 canPadRecordings = !localActive && recordingsState.canPadRecordings,
                 visibleSections = if (localActive) listOf(LiveTvSection.Guide) else LiveTvSection.entries,
                 reminderKeys = reminderKeys,

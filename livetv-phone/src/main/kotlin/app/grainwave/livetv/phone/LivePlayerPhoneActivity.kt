@@ -39,6 +39,8 @@ import app.grainwave.livetv.access.isAllowedNow
 import app.grainwave.livetv.api.GatewayResult
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.discovery.LiveTvAvailability
+import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.guide.GuideWindowCache
@@ -52,6 +54,7 @@ import app.grainwave.livetv.recordings.RecordingsSource
 import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.recordings.toPlayTarget
 import app.grainwave.livetv.repository.ChannelGroupIds
+import app.grainwave.livetv.session.SiloSessionProvider
 import app.grainwave.livetv.zap.ChannelNavigator
 import app.grainwave.livetv.zap.ChannelZapDebouncer
 import app.grainwave.livetv.zap.LastChannelTracker
@@ -66,6 +69,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -114,6 +118,8 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private val recordingsSource: RecordingsSource by inject()
     private val recordings: RecordingsViewModel by inject()
     private val guideWindowLoader: GuideWindowLoader by inject()
+    private val availabilityHolder: LiveTvAvailabilityHolder by inject()
+    private val sessionProvider: SiloSessionProvider by inject()
     private val recordingsRefresh = RecordingsRefreshPolicy()
     private val preferences: LiveTvPreferences by inject()
     private val profileGate: LiveTvProfileGate by inject()
@@ -133,6 +139,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private var isActivityStarted: Boolean = false
     private var isActivityResumed: Boolean = false
     private var released: Boolean = false
+    private var sourceCanRecord: Boolean = false
 
     private var rootComposeView: ComposeView? = null
     private val mediaMetadata = MutableStateFlow(LivePauseMetadata(channelName = ""))
@@ -335,6 +342,9 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                             preferences = preferences,
                             profileGate = profileGate,
                             guideWindowLoader = guideWindowLoader,
+                            channelSource = channelSource,
+                            availabilityHolder = availabilityHolder,
+                            inPipMode = inPipMode,
                         ),
                     )
                     }
@@ -582,9 +592,10 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     }
 
     private fun refreshRecordings(trigger: RecordingsRefreshTrigger) {
-        if (!begun || released) return
+        if (!begun || released || isRecordingMode()) return
         val channelId = focusChannelId?.toIntOrNull()
-        if (recordingsRefresh.shouldRefresh(trigger, channelId, SystemClock.elapsedRealtime())) {
+        val available = availabilityHolder.availability.value is LiveTvAvailability.Enabled
+        if (recordingsRefresh.shouldRefresh(trigger, channelId, SystemClock.elapsedRealtime(), sourceCanRecord, available)) {
             recordings.refresh()
         }
     }
@@ -603,10 +614,31 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         }
         activityScope.launch {
             channelSource.state.collect { snapshot ->
+                sourceCanRecord = snapshot.capabilities.canRecord
                 channels = channelSource.channelsForGroup(currentGroupId).ifEmpty { snapshot.guideChannels }
                 allChannels = snapshot.channels
                 refreshNowNextProgrammes()
                 refreshMediaMetadata()
+            }
+        }
+        activityScope.launch {
+            combine(
+                recordingsAvailabilitySignal(
+                    availability = availabilityHolder.availability,
+                    sessionSignals = sessionProvider.sessionSignals,
+                    profileAccess = profileGate.access,
+                ),
+                channelSource.state.map { it.capabilities.canRecord }.distinctUntilChanged(),
+            ) { key, canRecord ->
+                key.takeIf { canRecord }
+            }.distinctUntilChanged().collect { key ->
+                if (key != null && !released && !isRecordingMode()) {
+                    val channelId = focusChannelId?.toIntOrNull()
+                    if (channelId == null || capabilitiesForChannel(channelId.toString()).canRecord) {
+                        recordingsRefresh.markRefreshed(SystemClock.elapsedRealtime())
+                        recordings.refresh()
+                    }
+                }
             }
         }
     }

@@ -25,8 +25,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +54,7 @@ import app.grainwave.livetv.api.RecordingDto
 import app.grainwave.livetv.recordings.MANUAL_RECORDING_DURATION_OPTIONS_MINUTES
 import app.grainwave.livetv.recordings.RecordButtonState
 import app.grainwave.livetv.recordings.RecordingsUiState
+import app.grainwave.livetv.recordings.recordButtonStateFor
 import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.recordings.RecordingConfirmDialog
 import app.grainwave.livetv.tv.recordings.RecordingConfirmKind
@@ -59,7 +62,6 @@ import app.grainwave.livetv.tv.recordings.RecordingsRefreshGate
 import app.grainwave.livetv.tv.recordings.RunningRecordingChoice
 import app.grainwave.livetv.tv.recordings.displayTitle
 import app.grainwave.livetv.tv.recordings.programmeOnAir
-import app.grainwave.livetv.tv.recordings.recordButtonStateAt
 import app.grainwave.livetv.tv.recordings.recordingMinutesLabel
 import app.grainwave.livetv.tv.recordings.runningRecordingChoices
 import app.grainwave.livetv.tv.ui.LiveTvColors
@@ -67,9 +69,12 @@ import app.grainwave.livetv.tv.ui.LiveTvDialogOption
 import app.grainwave.livetv.tv.ui.LiveTvOptionDialog
 import app.grainwave.livetv.tv.ui.LiveTvShapes
 import app.grainwave.livetv.tv.ui.LiveTvType
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+
+private val NO_SEARCHING_CHANNEL: StateFlow<Int?> = MutableStateFlow(null)
 
 /** Test tags for the live player's record button. */
 internal object LiveRecordTags {
@@ -93,11 +98,16 @@ private fun rememberLiveRecordDisplay(
     channelId: Int,
     programmes: List<GuideProgrammeDto>,
     tickMs: Long,
+    searchingChannelId: StateFlow<Int?>,
 ): LiveRecordDisplay {
-    val display = remember(recordings, channelId, programmes, tickMs) {
-        recordings.map { liveRecordDisplay(it, channelId, programmes) }.distinctUntilChanged()
+    val display = remember(recordings, searchingChannelId, channelId, programmes, tickMs) {
+        combine(recordings, searchingChannelId) { state, searchingId ->
+            liveRecordDisplay(state, channelId, programmes, searchingId == channelId)
+        }.distinctUntilChanged()
     }
-    val initial = remember(display) { liveRecordDisplay(recordings.value, channelId, programmes) }
+    val initial = remember(display) {
+        liveRecordDisplay(recordings.value, channelId, programmes, searchingChannelId.value == channelId)
+    }
     return display.collectAsState(initial = initial).value
 }
 
@@ -105,9 +115,14 @@ private fun liveRecordDisplay(
     recordings: RecordingsUiState,
     channelId: Int,
     programmes: List<GuideProgrammeDto>,
+    searching: Boolean,
 ): LiveRecordDisplay {
     val nowMs = System.currentTimeMillis()
-    val state = recordButtonStateAt(recordings, channelId, programmes, nowMs)
+    val state = if (searching) {
+        RecordButtonState.Busy
+    } else {
+        recordButtonStateFor(recordings, channelId, programmeOnAir(programmes, nowMs), nowMs)
+    }
     val title = when (state) {
         is RecordButtonState.Recording -> state.recording.displayTitle()
         is RecordButtonState.Scheduled -> state.recording.displayTitle()
@@ -126,8 +141,9 @@ internal fun LiveRecordMiniGuideRow(
     tickMs: Long,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    searchingChannelId: StateFlow<Int?> = NO_SEARCHING_CHANNEL,
 ) {
-    val display = rememberLiveRecordDisplay(recordings, channelId, programmes, tickMs)
+    val display = rememberLiveRecordDisplay(recordings, channelId, programmes, tickMs, searchingChannelId)
     LiveRecordButton(
         state = display.state,
         detail = display.title ?: channelName,
@@ -150,8 +166,9 @@ internal fun LiveRecordPauseBarButton(
     tickMs: Long,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    searchingChannelId: StateFlow<Int?> = NO_SEARCHING_CHANNEL,
 ) {
-    val display = rememberLiveRecordDisplay(recordings, channelId, programmes, tickMs)
+    val display = rememberLiveRecordDisplay(recordings, channelId, programmes, tickMs, searchingChannelId)
     LiveRecordButton(
         state = display.state,
         detail = null,
@@ -333,19 +350,24 @@ internal fun LiveRecordDialogs(
 }
 
 /**
- * Reads the recordings list when the player opens, when the activity resumes, and after a channel
- * change at most once per 30 seconds. There is no polling.
+ * Reads the recordings list when the player opens, when the activity resumes, when Live TV becomes
+ * available again after an account or server switch, and after a channel change at most once per
+ * 30 seconds. There is no polling.
  */
 @Composable
 internal fun LiveRecordRefresh(
     channelId: Int?,
+    availabilityKey: String?,
     onRefresh: () -> Unit,
 ) {
     val gate = remember { RecordingsRefreshGate() }
     val currentOnRefresh by rememberUpdatedState(onRefresh)
+    val currentAvailabilityKey by rememberUpdatedState(availabilityKey)
+    var lastAvailabilityKey by remember { mutableStateOf(availabilityKey) }
     val lifecycle = (LocalContext.current.findActivity() as? LifecycleOwner)?.lifecycle
     DisposableEffect(lifecycle) {
         fun refresh() {
+            if (currentAvailabilityKey == null) return
             gate.onRefreshed(SystemClock.elapsedRealtime())
             currentOnRefresh()
         }
@@ -360,7 +382,17 @@ internal fun LiveRecordRefresh(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
+    LaunchedEffect(availabilityKey) {
+        val previous = lastAvailabilityKey
+        lastAvailabilityKey = availabilityKey
+        if (availabilityKey != null && previous != availabilityKey) {
+            gate.onRefreshed(SystemClock.elapsedRealtime())
+            currentOnRefresh()
+        }
+    }
     LaunchedEffect(channelId) {
-        if (channelId != null && gate.tryAfterZap(SystemClock.elapsedRealtime())) currentOnRefresh()
+        if (channelId != null && currentAvailabilityKey != null && gate.tryAfterZap(SystemClock.elapsedRealtime())) {
+            currentOnRefresh()
+        }
     }
 }

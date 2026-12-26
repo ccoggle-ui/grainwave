@@ -18,6 +18,7 @@
     <string name="livetv_recording_starts_late">Starts at %1$s, when your other recording ends</string>
     <string name="livetv_recording_padding_shortened">Recording scheduled with less extra time, because of another recording</string>
     <string name="livetv_recording_nothing_to_record">Nothing is on air on that channel to record.</string>
+    <string name="livetv_recording_programme_ended">That programme has ended</string>
     <string name="livetv_recording_limit_reached">You\'ve reached the limit of 50 recordings. Delete one first.</string>
     <string name="livetv_recording_conflict">You already have a recording at that time on another channel</string>
     <string name="livetv_recording_schedule_failed">Can\'t reach the server. The recording wasn\'t scheduled.</string>

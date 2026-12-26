@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.phone
 
+import android.content.Context
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,7 +25,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,12 +53,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.grainwave.livetv.access.LiveTvProfileAccess
 import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.api.CreateRecordingRequest
 import app.grainwave.livetv.api.GuideProgrammeDto
+import app.grainwave.livetv.discovery.LiveTvAvailability
+import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.guide.GuideWindowLoad
 import app.grainwave.livetv.guide.GuideWindowLoader
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
@@ -67,33 +74,120 @@ import app.grainwave.livetv.recordings.RecordingPadding
 import app.grainwave.livetv.recordings.RecordingsUiState
 import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.recordings.manualRecordingRequest
+import app.grainwave.livetv.recordings.recordButtonStateFor
 import app.grainwave.livetv.recordings.recordingRequestFor
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
-
-/** How long after its start a recording that is still listed as scheduled is looked up again, once. */
-private const val RECORDING_RECHECK_MS: Long = 5_000L
-
-/** How long a press waits for guide data before the viewer is asked for a length instead. */
-private const val FIND_PROGRAMME_TIMEOUT_MS: Long = 4_000L
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /** A confirmation takes the place of the row just tapped, so a double tap must not confirm it too. */
 private const val DOUBLE_TAP_GUARD_MS: Long = 400L
+
+/**
+ * Single process-wide bridge from [RecordingsViewModel.events] into [PhoneRecordingMessageRouter]
+ * and the one-shot 5-second follow-up refresh. Collecting once avoids duplicate messages when both
+ * the guide and the player activity are alive at the same time.
+ */
+internal object PhoneRecordingEventRelay {
+    private val lock = Any()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val router = PhoneRecordingMessageRouter()
+    private var attachedTo: RecordingsViewModel? = null
+    private var job: Job? = null
+
+    fun ensureAttached(recordings: RecordingsViewModel, context: Context) {
+        synchronized(lock) {
+            if (attachedTo === recordings && job?.isActive == true) return
+            job?.cancel()
+            attachedTo = recordings
+            val appContext = context.applicationContext
+            job = scope.collectPhoneRecordingEvents(
+                events = recordings.events,
+                router = router,
+                onRefresh = recordings::refresh,
+                formatTime = { epochMs -> formatPhoneDeviceClock(appContext, epochMs) },
+            )
+        }
+    }
+}
+
+/**
+ * Registers this composable's host activity with [PhoneRecordingEventRelay] so it receives
+ * recording messages only when it is RESUMED and not in Picture-in-Picture.
+ */
+@Composable
+internal fun rememberPhoneRecordingMessages(
+    recordings: RecordingsViewModel,
+    inPipMode: Boolean = false,
+): Flow<PhoneRecordingMessage> {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    val token = remember(lifecycle) { Any() }
+    val channel = remember(lifecycle) { Channel<PhoneRecordingMessage>(Channel.BUFFERED) }
+    var resumed by remember(lifecycle) {
+        mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    val currentInPip by rememberUpdatedState(inPipMode)
+    val currentFocused by rememberUpdatedState(windowFocused)
+
+    DisposableEffect(recordings, lifecycle, token, channel, context) {
+        PhoneRecordingEventRelay.ensureAttached(recordings, context)
+        resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        PhoneRecordingEventRelay.router.register(
+            token = token,
+            eligible = resumed && !currentInPip,
+            focused = currentFocused,
+            deliver = { message -> channel.trySend(message) },
+        )
+        val observer = LifecycleEventObserver { source, _ ->
+            val isResumed = source.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            resumed = isResumed
+            PhoneRecordingEventRelay.router.update(
+                token = token,
+                eligible = isResumed && !currentInPip,
+                focused = currentFocused,
+            )
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            PhoneRecordingEventRelay.router.unregister(token)
+            while (true) {
+                val undelivered = channel.tryReceive().getOrNull() ?: break
+                PhoneRecordingEventRelay.router.post(undelivered)
+            }
+            channel.close()
+        }
+    }
+    SideEffect {
+        PhoneRecordingEventRelay.router.update(
+            token = token,
+            eligible = resumed && !inPipMode,
+            focused = windowFocused,
+        )
+    }
+    return remember(channel) { channel.receiveAsFlow() }
+}
 
 /** What the live player needs for its record button, resolved by the activity. */
 internal class PlayerRecordControls(
     val uiState: RecordingsUiState,
     val padding: RecordingPadding,
     val profileAllowed: Boolean,
+    val sourceCanRecord: Boolean,
+    val liveTvAvailable: Boolean,
     val messages: Flow<PhoneRecordingMessage>,
     val findProgrammes: suspend (channelId: Int, nowMs: Long) -> List<GuideProgrammeDto>,
     val onSchedule: (CreateRecordingRequest) -> Unit,
     val onStop: (String) -> Unit,
     val onDelete: (String) -> Unit,
-    val onRefresh: () -> Unit,
 )
 
 @Composable
@@ -102,23 +196,24 @@ internal fun rememberPlayerRecordControls(
     preferences: LiveTvPreferences,
     profileGate: LiveTvProfileGate,
     guideWindowLoader: GuideWindowLoader,
+    channelSource: GuideChannelSource,
+    availabilityHolder: LiveTvAvailabilityHolder,
+    inPipMode: Boolean,
 ): PlayerRecordControls {
-    val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val uiState by recordings.state.collectAsState()
     val access by profileGate.access.collectAsState()
     val padding by preferences.recordingPadding.collectAsState(initial = preferences.current.recordingPadding)
-    val messages = remember(recordings, lifecycle, context) {
-        recordings.events.mapNotNull { event ->
-            recordingMessageFor(event, System.currentTimeMillis()) { formatPhoneDeviceClock(context, it) }
-                // Behind another screen the guide tells the viewer instead.
-                ?.takeIf { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
-        }
-    }
+    val sourceCanRecord by remember(channelSource) {
+        channelSource.state.map { it.capabilities.canRecord }.distinctUntilChanged()
+    }.collectAsState(initial = false)
+    val availability by availabilityHolder.availability.collectAsState()
+    val messages = rememberPhoneRecordingMessages(recordings = recordings, inPipMode = inPipMode)
     return PlayerRecordControls(
         uiState = uiState,
         padding = padding,
         profileAllowed = access == LiveTvProfileAccess.Allowed,
+        sourceCanRecord = sourceCanRecord,
+        liveTvAvailable = availability is LiveTvAvailability.Enabled,
         messages = messages,
         findProgrammes = { channelId, nowMs ->
             (guideWindowLoader.window(nowMs, listOf(channelId)) as? GuideWindowLoad.Loaded)
@@ -129,7 +224,6 @@ internal fun rememberPlayerRecordControls(
         onSchedule = recordings::schedule,
         onStop = recordings::stop,
         onDelete = recordings::delete,
-        onRefresh = recordings::refresh,
     )
 }
 
@@ -163,18 +257,46 @@ internal fun rememberPlayerRecordUi(
     val scope = rememberCoroutineScope()
     var sheet by remember { mutableStateOf<RecordSheet?>(null) }
     var drawnSheet by remember { mutableStateOf<RecordSheet?>(null) }
-    var findingProgramme by remember(channelId) { mutableStateOf(false) }
 
     val shownChannelId = channelId?.takeIf {
-        controls != null && showsRecordButton(it, channelHidden, controls.profileAllowed, inPipMode)
+        controls != null && showsRecordButton(
+            channelId = it,
+            sourceCanRecord = controls.sourceCanRecord,
+            liveTvAvailable = controls.liveTvAvailable,
+            channelHidden = channelHidden,
+            profileAllowed = controls.profileAllowed,
+            inPipMode = inPipMode,
+        )
     }
     val currentChannelId by rememberUpdatedState(shownChannelId)
+    val currentChannelName by rememberUpdatedState(channelName)
     val currentControls by rememberUpdatedState(controls)
-    LaunchedEffect(shownChannelId) { sheet = null }
 
     fun open(next: RecordSheet) {
         sheet = next
         drawnSheet = next
+    }
+
+    val lookup = remember(scope) {
+        PhoneProgrammeRecordLookup(
+            scope = scope,
+            findProgrammes = { id, nowMs ->
+                currentControls?.findProgrammes?.invoke(id, nowMs).orEmpty()
+            },
+            currentChannelId = { currentChannelId },
+            onSchedule = { request -> currentControls?.onSchedule?.invoke(request) },
+            onNoProgramme = { id, name -> open(RecordSheet.PickLength(channelId = id, channelName = name)) },
+        )
+    }
+    val searchingChannelId by lookup.searchingChannelId.collectAsState()
+    val findingProgramme = searchingChannelId != null && searchingChannelId == shownChannelId
+
+    LaunchedEffect(shownChannelId) {
+        sheet = null
+        lookup.cancel()
+    }
+    DisposableEffect(lookup) {
+        onDispose { lookup.cancel() }
     }
 
     // [nowUtcMs] is up to half a minute old, which would hide a recording that just started.
@@ -185,17 +307,7 @@ internal fun rememberPlayerRecordUi(
             RecordButtonState.Busy
         } else {
             val nowMs = System.currentTimeMillis()
-            playerRecordState(controls.uiState, shownChannelId, nowNextFor(programmes, nowMs).now, nowMs)
-        }
-    }
-
-    val overdueId = (button as? RecordButtonState.Scheduled)?.recording
-        ?.takeIf { it.shouldHaveStartedBy(System.currentTimeMillis()) }
-        ?.id
-    LaunchedEffect(overdueId) {
-        if (overdueId != null) {
-            delay(RECORDING_RECHECK_MS)
-            currentControls?.onRefresh?.invoke()
+            recordButtonStateFor(controls.uiState, shownChannelId, nowNextFor(programmes, nowMs).now, nowMs)
         }
     }
 
@@ -208,25 +320,6 @@ internal fun rememberPlayerRecordUi(
         paddingSupported = from.uiState.canPadRecordings,
     )
 
-    fun findProgramme(id: Int, from: PlayerRecordControls) {
-        findingProgramme = true
-        scope.launch {
-            try {
-                val found = withTimeoutOrNull(FIND_PROGRAMME_TIMEOUT_MS) {
-                    from.findProgrammes(id, System.currentTimeMillis())
-                }.orEmpty()
-                val request = requestFor(id, found, from)
-                if (request != null) {
-                    from.onSchedule(request)
-                } else if (currentChannelId == id) {
-                    open(RecordSheet.PickLength(channelId = id, channelName = channelName))
-                }
-            } finally {
-                findingProgramme = false
-            }
-        }
-    }
-
     fun perform(step: RecordStep) {
         val from = controls ?: return
         when (step) {
@@ -234,7 +327,14 @@ internal fun rememberPlayerRecordUi(
             RecordStep.CloseSheet -> sheet = null
             is RecordStep.OpenSheet -> open(step.sheet)
             is RecordStep.Schedule -> from.onSchedule(step.request)
-            RecordStep.FindProgramme -> shownChannelId?.let { findProgramme(it, from) }
+            RecordStep.FindProgramme -> shownChannelId?.let { id ->
+                lookup.start(
+                    channelId = id,
+                    channelName = currentChannelName,
+                    padding = from.padding,
+                    paddingSupported = from.uiState.canPadRecordings,
+                )
+            }
             is RecordStep.Stop -> {
                 sheet = null
                 from.onStop(step.recordingId)
@@ -251,7 +351,7 @@ internal fun rememberPlayerRecordUi(
         sheet = sheet,
         drawnSheet = drawnSheet,
         onPress = {
-            if (controls != null && shownChannelId != null && button != null) {
+            if (controls != null && shownChannelId != null && button != null && !lookup.isRunning) {
                 val request = requestFor(shownChannelId, programmes, controls)
                 perform(recordPressStep(button, request, controls.uiState.canStopRecordings))
             }

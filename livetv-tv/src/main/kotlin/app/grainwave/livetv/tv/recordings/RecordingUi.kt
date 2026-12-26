@@ -62,6 +62,7 @@ internal fun recordingMessageText(message: RecordingMessage): String {
         RecordingMessageKind.RecordingNow -> stringResource(R.string.livetv_recording_now, detail)
         RecordingMessageKind.StartsLate -> stringResource(R.string.livetv_recording_starts_late, detail)
         RecordingMessageKind.PaddingShortened -> stringResource(R.string.livetv_recording_padding_shortened)
+        RecordingMessageKind.ProgrammeEnded -> stringResource(R.string.livetv_recording_programme_ended)
         RecordingMessageKind.Conflict -> stringResource(R.string.livetv_recording_conflict)
         RecordingMessageKind.LimitReached -> stringResource(R.string.livetv_recording_limit_reached)
         RecordingMessageKind.Unavailable -> stringResource(R.string.livetv_recording_schedule_failed)

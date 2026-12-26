@@ -57,14 +57,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.ui.PlayerView
+import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.api.GatewayFeatureNames
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvAvailability
+import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.favorites.FavoriteListsRepository
 import app.grainwave.livetv.guide.GuideChannelSource
@@ -106,19 +106,20 @@ import app.grainwave.livetv.recordings.RecordingPlaybackKind
 import app.grainwave.livetv.recordings.RecordingsEvent
 import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.recordings.hasScheduledRecordingFor
-import app.grainwave.livetv.recordings.recordingRequestFor
 import app.grainwave.livetv.recordings.scheduledRecordingKeysOf
 import app.grainwave.livetv.reminders.Reminder
 import app.grainwave.livetv.reminders.ReminderKind
 import app.grainwave.livetv.reminders.ReminderService
 import app.grainwave.livetv.reminders.hasReminderFor
 import app.grainwave.livetv.reminders.reminderKeysOf
+import app.grainwave.livetv.session.SiloSessionProvider
 import app.grainwave.livetv.source.SourceCapabilities
 import app.grainwave.livetv.sports.FollowedTeam
 import app.grainwave.livetv.sports.SportsSource
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
@@ -310,8 +311,21 @@ private fun LiveTvPhoneGuide(
     val scheduledRecordingKeys = remember(recordingsState, localActive) {
         if (localActive) emptySet() else scheduledRecordingKeysOf(recordingsState)
     }
-    LaunchedEffect(recordings, localActive) {
-        if (!localActive) recordings.refresh()
+    val availabilityHolder: LiveTvAvailabilityHolder = koinInject()
+    val sessionProvider: SiloSessionProvider = koinInject()
+    val profileGate: LiveTvProfileGate = koinInject()
+    val currentOverlay by rememberUpdatedState(overlay)
+    LaunchedEffect(recordings, availabilityHolder, sessionProvider, profileGate) {
+        recordingsAvailabilitySignal(
+            availability = availabilityHolder.availability,
+            sessionSignals = sessionProvider.sessionSignals,
+            profileAccess = profileGate.access,
+        ).collect { key ->
+            // RecordingsOverlay refreshes itself when it is open.
+            if (key != null && currentOverlay != LiveTvPhoneOverlayScreen.RECORDINGS) {
+                recordings.refresh()
+            }
+        }
     }
 
     val context = LocalContext.current
@@ -410,10 +424,10 @@ private fun LiveTvPhoneGuide(
         }
     }
 
-    // DVR outcomes: a snackbar for each schedule, delete and play failure, and the player for a ready recording.
     val recordingNothing = stringResource(R.string.livetv_phone_recording_nothing_to_record)
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(recordings, lifecycle, context) {
+    val recordingEnded = stringResource(R.string.livetv_phone_recording_programme_ended)
+    // DVR outcomes: open the player for a ready recording, and route messages to the resumed activity.
+    LaunchedEffect(recordings, context) {
         recordings.events.collect { event ->
             if (event is RecordingsEvent.Ready) {
                 context.startActivity(
@@ -428,11 +442,12 @@ private fun LiveTvPhoneGuide(
                     ),
                 )
             }
-            // While the player covers the guide, it shows the message itself.
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                recordingMessageFor(event, System.currentTimeMillis()) { formatPhoneDeviceClock(context, it) }
-                    ?.let { message -> launch { snackbarHostState.showSnackbar(message.text(context)) } }
-            }
+        }
+    }
+    val recordingMessages = rememberPhoneRecordingMessages(recordings)
+    LaunchedEffect(recordingMessages, context) {
+        recordingMessages.collectLatest { message ->
+            snackbarHostState.showSnackbar(message.text(context))
         }
     }
 
@@ -519,18 +534,21 @@ private fun LiveTvPhoneGuide(
             onRecord = if (enabled != null) {
                 { channel, programme, padding ->
                     channel.channelId.toIntOrNull()?.let { id ->
-                        val request = recordingRequestFor(
-                            channelId = id,
-                            programme = programme,
-                            programmesOnChannel = state.programmesFor(channel),
-                            nowMs = System.currentTimeMillis(),
-                            padding = padding ?: recordingPadding,
-                            paddingSupported = recordingsState.canPadRecordings,
-                        )
-                        if (request == null) {
-                            scope.launch { snackbarHostState.showSnackbar(recordingNothing) }
-                        } else {
-                            recordings.schedule(request)
+                        when (
+                            val decision = guideRecordDecision(
+                                channelId = id,
+                                programme = programme,
+                                programmesOnChannel = state.programmesFor(channel),
+                                nowMs = System.currentTimeMillis(),
+                                padding = padding ?: recordingPadding,
+                                paddingSupported = recordingsState.canPadRecordings,
+                            )
+                        ) {
+                            is GuideRecordDecision.Schedule -> recordings.schedule(decision.request)
+                            GuideRecordDecision.ProgrammeEnded ->
+                                scope.launch { snackbarHostState.showSnackbar(recordingEnded) }
+                            GuideRecordDecision.NothingOnAir ->
+                                scope.launch { snackbarHostState.showSnackbar(recordingNothing) }
                         }
                     }
                 }
@@ -825,7 +843,7 @@ internal fun LiveTvPhoneContent(
                 onRecord = onRecord,
                 recordingPadding = recordingPadding,
                 paddingChoice = recordingPaddingChoice(
-                    programme = programmeToRecord(target.programme, nowNext.now, nowUtcMs),
+                    programme = target.programme ?: nowNext.now,
                     nowMs = nowUtcMs,
                     canPad = recordingPadding != null,
                 ),

@@ -86,7 +86,7 @@ import app.grainwave.livetv.tv.rail.ChannelOrderEditorState
 import app.grainwave.livetv.tv.rail.LiveGroupRail
 import app.grainwave.livetv.tv.recordings.RecordWithPaddingDialog
 import app.grainwave.livetv.tv.recordings.RecordingPaddingChoice
-import app.grainwave.livetv.tv.recordings.recordingPaddingChoiceFor
+import app.grainwave.livetv.tv.recordings.recordPaddingPlanFor
 import app.grainwave.livetv.tv.search.isLiveSearchKey
 import org.koin.compose.koinInject
 
@@ -113,7 +113,8 @@ private data class ChannelActionsTarget(
 
 /** The programme a "Record with extra time" is being set up for, and what it can change. */
 private data class RecordPaddingTarget(
-    val target: ChannelActionsTarget,
+    val channel: LiveChannelEntity,
+    val programme: GuideProgrammeDto,
     val choice: RecordingPaddingChoice,
 )
 
@@ -161,6 +162,7 @@ internal fun LiveTvGuideScreen(
     onLastChannel: (() -> Unit)? = null,
     onOpenPro: (() -> Unit)? = null,
     onRecord: ((LiveChannelEntity, GuideProgrammeDto?, RecordingPadding?) -> Unit)? = null,
+    onRecordWithPadding: ((LiveChannelEntity, GuideProgrammeDto, RecordingPadding) -> Unit)? = null,
     canPadRecordings: Boolean = false,
     visibleSections: List<LiveTvSection> = LiveTvSection.entries,
     reminderKeys: Set<String> = emptySet(),
@@ -601,15 +603,15 @@ internal fun LiveTvGuideScreen(
                 actionsTarget = null
                 record(target.channel, target.programme, null)
             }
-            // Decided once per opening, like the reminder row.
-            val paddingChoice = remember(target, canPadRecordings) {
+            // Decided once per opening, like the reminder row; past cells resolve to what is on now.
+            val paddingPlan = remember(target, canPadRecordings) {
                 val channelId = target.channel.channelId.toIntOrNull()
                 if (channelId == null) {
-                    RecordingPaddingChoice.None
+                    null
                 } else {
-                    recordingPaddingChoiceFor(
+                    recordPaddingPlanFor(
                         channelId = channelId,
-                        programme = target.programme,
+                        selected = target.programme,
                         programmesOnChannel = currentGuide.programmesByChannel[channelId].orEmpty(),
                         nowMs = System.currentTimeMillis(),
                         canPad = canPadRecordings,
@@ -618,7 +620,13 @@ internal fun LiveTvGuideScreen(
             }
             val recordWithPaddingAction: () -> Unit = {
                 actionsTarget = null
-                paddingTarget = RecordPaddingTarget(target, paddingChoice)
+                paddingPlan?.let { plan ->
+                    paddingTarget = RecordPaddingTarget(
+                        channel = target.channel,
+                        programme = plan.programme,
+                        choice = plan.choice,
+                    )
+                }
             }
             val openProAction: () -> Unit = {
                 if (onOpenPro != null) onOpenPro() else showProFallback = true
@@ -648,19 +656,19 @@ internal fun LiveTvGuideScreen(
                 },
                 onRecord = onRecord?.let { record -> recordAction(record) },
                 onRecordWithPadding = recordWithPaddingAction.takeIf {
-                    onRecord != null && paddingChoice != RecordingPaddingChoice.None
+                    onRecordWithPadding != null && paddingPlan != null
                 },
             )
         }
 
-        paddingTarget?.let { (target, choice) ->
+        paddingTarget?.let { target ->
             RecordWithPaddingDialog(
-                programmeTitle = target.programme?.title ?: target.channel.name,
-                choice = choice,
+                programmeTitle = target.programme.title.takeIf { it.isNotBlank() } ?: target.channel.name,
+                choice = target.choice,
                 initial = preferences.current.recordingPadding,
                 onRecord = { padding ->
                     paddingTarget = null
-                    onRecord?.invoke(target.channel, target.programme, padding)
+                    onRecordWithPadding?.invoke(target.channel, target.programme, padding)
                 },
                 onDismiss = { paddingTarget = null },
             )

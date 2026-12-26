@@ -48,7 +48,10 @@ import app.grainwave.livetv.access.LiveTvProfileAccess
 import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.access.isAllowedNow
 import app.grainwave.livetv.data.LiveChannelEntity
+import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.guide.GuideWindowLoad
+import app.grainwave.livetv.guide.GuideWindowLoader
 import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.recordings.RecordingsViewModel
@@ -56,6 +59,7 @@ import app.grainwave.livetv.recordings.manualRecordingRequest
 import app.grainwave.livetv.remote.RemoteAction
 import app.grainwave.livetv.remote.RemoteShortcutResolver
 import app.grainwave.livetv.repository.ChannelGroupIds
+import app.grainwave.livetv.session.SiloSessionProvider
 import app.grainwave.livetv.player.LiveAspectMode
 import app.grainwave.livetv.player.LiveAudioTrack
 import app.grainwave.livetv.player.LiveChannel
@@ -115,12 +119,14 @@ import app.grainwave.livetv.tv.player.retriable
 import app.grainwave.livetv.tv.player.selectedVideoFrameRate
 import app.grainwave.livetv.tv.player.streamLimitReason
 import app.grainwave.livetv.tv.player.watchedUtcMsAt
+import app.grainwave.livetv.tv.recordings.PlayerProgrammeLookup
 import app.grainwave.livetv.tv.recordings.RecordPress
 import app.grainwave.livetv.tv.recordings.RecordingConfirmKind
 import app.grainwave.livetv.tv.recordings.RecordingMessage
 import app.grainwave.livetv.tv.recordings.RecordingMessageCard
 import app.grainwave.livetv.tv.recordings.isRecordButtonVisible
 import app.grainwave.livetv.tv.recordings.recordPressFor
+import app.grainwave.livetv.tv.recordings.recordingsAvailabilitySignal
 import app.grainwave.livetv.tv.search.isLiveSearchKey
 import app.grainwave.livetv.tv.ui.LiveTvDialogOption
 import app.grainwave.livetv.tv.ui.LiveTvOptionDialog
@@ -627,6 +633,9 @@ internal fun LiveTvPlayerHost(
     val profileGate: LiveTvProfileGate = koinInject()
     val entitlements: Entitlements = koinInject()
     val remoteShortcutResolver: RemoteShortcutResolver = koinInject()
+    val guideWindowLoader: GuideWindowLoader = koinInject()
+    val availabilityHolder: LiveTvAvailabilityHolder = koinInject()
+    val sessionProvider: SiloSessionProvider = koinInject()
     val optionScope = rememberCoroutineScope()
     val state by session.state.collectAsState()
     val aspectMode by preferences.liveAspectMode.collectAsState(initial = preferences.current.liveAspectMode)
@@ -743,14 +752,63 @@ internal fun LiveTvPlayerHost(
             recordRowFocusTick++
         }
     }
+    val latestOnScreenChannelId by rememberUpdatedState(onScreenChannel?.id)
+    val latestZapPending by rememberUpdatedState(playback.zapPending)
+    val latestRecordVisible by rememberUpdatedState(recordVisible)
+    val latestRecordings by rememberUpdatedState(recordings)
+    val programmeLookup = remember(optionScope, guideWindowLoader) {
+        PlayerProgrammeLookup(
+            scope = optionScope,
+            findProgrammes = { channelId, nowMs ->
+                (guideWindowLoader.window(nowMs, listOf(channelId)) as? GuideWindowLoad.Loaded)
+                    ?.programmesByChannelId
+                    ?.get(channelId)
+                    .orEmpty()
+            },
+            isChannelStillCurrent = { id ->
+                !latestZapPending &&
+                    latestRecordVisible &&
+                    latestOnScreenChannelId == id &&
+                    profileGate.isAllowedNow()
+            },
+            onSchedule = { request -> latestRecordings?.schedule(request) },
+            onNoProgramme = { channelId, channelName ->
+                recordDialog = LiveRecordDialog.ChooseDuration(
+                    channelId = channelId,
+                    channelName = channelName,
+                )
+            },
+            clockMs = epochClockMs,
+        )
+    }
+    LaunchedEffect(onScreenChannel?.id, playback.zapPending, recordVisible) {
+        if (!recordVisible || playback.zapPending || programmeLookup.searchingChannelId.value != onScreenChannel?.id) {
+            programmeLookup.cancel()
+        }
+    }
+    DisposableEffect(programmeLookup) {
+        onDispose { programmeLookup.cancel() }
+    }
     LaunchedEffect(miniGuideOpen) {
         if (!miniGuideOpen) {
             miniGuideOnRecord = false
+            recordRowPressed = false
             recordRowFocusTick = 0
         }
     }
     if (recordings != null && recording == null && canRecord) {
-        LiveRecordRefresh(channelId = onScreenChannel?.id, onRefresh = recordings::refresh)
+        val availabilityKey by remember(availabilityHolder, sessionProvider, profileGate) {
+            recordingsAvailabilitySignal(
+                availability = availabilityHolder.availability,
+                sessionSignals = sessionProvider.sessionSignals,
+                profileAccess = profileGate.access,
+            )
+        }.collectAsState(initial = null)
+        LiveRecordRefresh(
+            channelId = onScreenChannel?.id,
+            availabilityKey = availabilityKey,
+            onRefresh = recordings::refresh,
+        )
     }
 
     /** The record button or key. Everything is read now, so a press acts on what is on air at this moment. */
@@ -760,6 +818,7 @@ internal fun LiveTvPlayerHost(
         val channel = onScreenChannel ?: return
         // During a channel change the banner already names the next channel, so a press would be ambiguous.
         if (!recordVisible || playback.zapPending || recordDialog != null || !profileGate.isAllowedNow()) return
+        if (programmeLookup.isRunning) return
         val press = recordPressFor(
             state = viewModel.state.value,
             channelId = channel.id,
@@ -770,10 +829,17 @@ internal fun LiveTvPlayerHost(
         when (press) {
             RecordPress.Ignored -> Unit
             is RecordPress.Create -> viewModel.schedule(press.request)
-            RecordPress.ChooseDuration -> recordDialog = LiveRecordDialog.ChooseDuration(
-                channelId = channel.id,
-                channelName = channel.name.ifBlank { latestGuide.findChannel(channel.id.toString())?.name.orEmpty() },
-            )
+            RecordPress.FindProgramme -> {
+                val channelName = channel.name.ifBlank {
+                    latestGuide.findChannel(channel.id.toString())?.name.orEmpty()
+                }
+                programmeLookup.start(
+                    channelId = channel.id,
+                    channelName = channelName,
+                    padding = preferences.current.recordingPadding,
+                    paddingSupported = viewModel.state.value.canPadRecordings,
+                )
+            }
             is RecordPress.ManageRunning -> recordDialog = LiveRecordDialog.Running(
                 recording = press.recording,
                 canStop = viewModel.state.value.canStopRecordings,
@@ -1422,6 +1488,7 @@ internal fun LiveTvPlayerHost(
                     tickMs = nowUtcMs,
                     onClick = { pressRecord(fromMiniGuideRow = true) },
                     modifier = rowModifier,
+                    searchingChannelId = programmeLookup.searchingChannelId,
                 )
             }
         fun recordPauseBarButton(viewModel: RecordingsViewModel, channel: LiveChannel): @Composable (Modifier) -> Unit =
@@ -1433,6 +1500,7 @@ internal fun LiveTvPlayerHost(
                     tickMs = nowUtcMs,
                     onClick = { pressRecord() },
                     modifier = buttonModifier.focusRequester(recordFocus),
+                    searchingChannelId = programmeLookup.searchingChannelId,
                 )
             }
         val pausedChannel = onScreenChannel
