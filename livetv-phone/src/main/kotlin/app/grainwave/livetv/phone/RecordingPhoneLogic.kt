@@ -2,12 +2,14 @@
 package app.grainwave.livetv.phone
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import app.grainwave.livetv.access.LiveTvProfileAccess
 import app.grainwave.livetv.api.CreateRecordingRequest
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.RecordingDto
 import app.grainwave.livetv.discovery.LiveTvAvailability
+import app.grainwave.livetv.guide.guideWindowStartUtcMs
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.recordings.RecordButtonState
 import app.grainwave.livetv.recordings.RecordingFailure
@@ -17,6 +19,7 @@ import app.grainwave.livetv.recordings.RecordingsEvent
 import app.grainwave.livetv.recordings.isDueAt
 import app.grainwave.livetv.recordings.isRunningAt
 import app.grainwave.livetv.recordings.recordingRequestFor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -28,6 +31,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -41,6 +46,9 @@ internal const val RECORDING_FOLLOW_UP_REFRESH_MS: Long = 5_000L
 
 /** How long a press waits for guide data before the viewer is asked for a length instead. */
 internal const val FIND_PROGRAMME_TIMEOUT_MS: Long = 4_000L
+
+/** How long a queued recording message stays relevant before it is dropped on drain. */
+internal const val RECORDING_MESSAGE_TTL_MS: Long = 10_000L
 
 /** The title a recording is shown under, or its channel's name when it has none. */
 internal fun RecordingDto.displayTitle(): String = title.orEmpty().ifBlank { channelName.orEmpty() }
@@ -103,24 +111,34 @@ private fun scheduledMessage(
     }
 }
 
+/** A recording message paired with the monotonic timestamp and identity generation it was posted under. */
+internal data class StampedPhoneRecordingMessage(
+    val message: PhoneRecordingMessage,
+    val postedAtMs: Long,
+    val identity: Long = 0L,
+)
+
 /**
  * Routes phone recording messages so each message is shown once, in the single RESUMED non-PiP
  * activity (guide or live player), and queued briefly if neither activity is resumed during a
- * transition.
+ * transition. Queued messages expire after [maxAgeMs] and are cleared on identity transitions.
  */
 internal class PhoneRecordingMessageRouter(
     private val maxQueued: Int = MAX_QUEUED_MESSAGES,
+    private val maxAgeMs: Long = RECORDING_MESSAGE_TTL_MS,
+    private val clockMs: () -> Long = SystemClock::elapsedRealtime,
+    private val currentIdentity: () -> Long = { 0L },
 ) {
     private class Host(
         var eligible: Boolean,
         var focused: Boolean,
         var order: Long,
-        val deliver: (PhoneRecordingMessage) -> Unit,
+        val deliver: (StampedPhoneRecordingMessage) -> Unit,
     )
 
     private val lock = Any()
     private val hosts = LinkedHashMap<Any, Host>()
-    private val queue = ArrayDeque<PhoneRecordingMessage>()
+    private val queue = ArrayDeque<StampedPhoneRecordingMessage>()
     private var nextOrder: Long = 0L
 
     /** Registers a message host and immediately drains queued messages if it is [eligible]. */
@@ -129,6 +147,16 @@ internal class PhoneRecordingMessageRouter(
         eligible: Boolean,
         focused: Boolean = false,
         deliver: (PhoneRecordingMessage) -> Unit,
+    ) {
+        registerStamped(token, eligible, focused) { stamped -> deliver(stamped.message) }
+    }
+
+    /** Registers a message host that receives stamped messages so it can requeue them on PiP or dispose. */
+    fun registerStamped(
+        token: Any,
+        eligible: Boolean,
+        focused: Boolean = false,
+        deliver: (StampedPhoneRecordingMessage) -> Unit,
     ) {
         val toDeliver = synchronized(lock) {
             val host = Host(
@@ -168,19 +196,59 @@ internal class PhoneRecordingMessageRouter(
         synchronized(lock) { hosts.remove(token) }
     }
 
+    /** Clears all queued messages, e.g. on an account or profile switch. */
+    fun clearQueue() {
+        synchronized(lock) { queue.clear() }
+    }
+
     /** Delivers [message] to one eligible host now, or queues it until a host becomes eligible. */
     fun post(message: PhoneRecordingMessage) {
+        val nowMs = clockMs()
+        val identity = currentIdentity()
+        val stamped = StampedPhoneRecordingMessage(
+            message = message,
+            postedAtMs = nowMs,
+            identity = identity,
+        )
+        route(stamped, nowMs, identity, excludeToken = null)
+    }
+
+    /**
+     * Returns [stamped] back to the router keeping its original timestamp and identity, dropping it
+     * if it has expired or belongs to a previous identity. When [excludeToken] is set, that host is
+     * marked ineligible first so the message is not bounced back to it.
+     */
+    fun requeue(
+        stamped: StampedPhoneRecordingMessage,
+        excludeToken: Any? = null,
+    ) {
+        route(stamped, clockMs(), currentIdentity(), excludeToken)
+    }
+
+    private fun route(
+        stamped: StampedPhoneRecordingMessage,
+        nowMs: Long,
+        identity: Long,
+        excludeToken: Any?,
+    ) {
         val target = synchronized(lock) {
+            if (excludeToken != null) {
+                hosts[excludeToken]?.eligible = false
+            }
+            if (stamped.identity != identity || isExpired(stamped, nowMs)) {
+                return
+            }
             val chosen = chooseHostLocked()
             if (chosen != null) {
                 chosen.deliver
             } else {
+                pruneQueueLocked(nowMs, identity)
                 if (queue.size >= maxQueued) queue.removeFirst()
-                queue.addLast(message)
+                queue.addLast(stamped)
                 null
             }
         }
-        target?.invoke(message)
+        target?.invoke(stamped)
     }
 
     private fun chooseHostLocked(): Host? {
@@ -192,13 +260,28 @@ internal class PhoneRecordingMessageRouter(
             ?: eligible.maxByOrNull { it.order }
     }
 
-    private fun drainLocked(): List<Pair<(PhoneRecordingMessage) -> Unit, PhoneRecordingMessage>> {
+    private fun drainLocked(): List<Pair<(StampedPhoneRecordingMessage) -> Unit, StampedPhoneRecordingMessage>> {
+        if (queue.isEmpty()) return emptyList()
+        pruneQueueLocked(clockMs(), currentIdentity())
         if (queue.isEmpty()) return emptyList()
         val chosen = chooseHostLocked() ?: return emptyList()
         val drained = queue.map { chosen.deliver to it }
         queue.clear()
         return drained
     }
+
+    private fun pruneQueueLocked(nowMs: Long, identity: Long) {
+        val iterator = queue.iterator()
+        while (iterator.hasNext()) {
+            val item = iterator.next()
+            if (item.identity != identity || isExpired(item, nowMs)) {
+                iterator.remove()
+            }
+        }
+    }
+
+    private fun isExpired(stamped: StampedPhoneRecordingMessage, nowMs: Long): Boolean =
+        nowMs - stamped.postedAtMs > maxAgeMs
 
     private companion object {
         const val MAX_QUEUED_MESSAGES: Int = 8
@@ -207,7 +290,8 @@ internal class PhoneRecordingMessageRouter(
 
 /**
  * Collects [events] once, triggers the single 5-second follow-up refresh for a `scheduled`
- * recording that is already due at arrival time, and posts user-facing messages into [router].
+ * recording that is already due at arrival time, clears queued messages on identity transitions,
+ * and posts user-facing messages into [router].
  */
 internal fun CoroutineScope.collectPhoneRecordingEvents(
     events: Flow<RecordingsEvent>,
@@ -216,8 +300,22 @@ internal fun CoroutineScope.collectPhoneRecordingEvents(
     formatTime: (Long) -> String,
     clockMs: () -> Long = System::currentTimeMillis,
     followUpDelayMs: Long = RECORDING_FOLLOW_UP_REFRESH_MS,
+    identityGeneration: Flow<Long> = emptyFlow(),
 ): Job = launch(start = CoroutineStart.UNDISPATCHED) {
     var followUp: Job? = null
+    launch(start = CoroutineStart.UNDISPATCHED) {
+        var seen = false
+        var lastGeneration = 0L
+        identityGeneration.collect { generation ->
+            if (seen && generation != lastGeneration) {
+                followUp?.cancel()
+                followUp = null
+                router.clearQueue()
+            }
+            seen = true
+            lastGeneration = generation
+        }
+    }
     events.collect { event ->
         val nowMs = clockMs()
         if (event is RecordingsEvent.Scheduled && event.recording.isDueAt(nowMs)) {
@@ -341,47 +439,71 @@ internal class PhoneProgrammeRecordLookup(
     val isRunning: Boolean
         get() = job?.isActive == true
 
-    /** Starts a lookup for [channelId], or returns false when one is already in flight. */
+    /** Starts a lookup for [channelId], or returns false when one is already in flight or [scope] is cancelled. */
     fun start(
         channelId: Int,
         channelName: String,
         padding: RecordingPadding,
         paddingSupported: Boolean,
     ): Boolean {
-        if (job?.isActive == true) return false
+        if (job?.isActive == true || !scope.isActive) return false
         val launched = scope.launch(start = CoroutineStart.LAZY) {
-            val self = coroutineContext[Job]
-            try {
-                val found = withTimeoutOrNull(timeoutMs) {
-                    findProgrammes(channelId, clockMs())
-                }.orEmpty()
-                ensureActive()
-                if (currentChannelId() != channelId) return@launch
-                val request = recordingRequestFor(
+            val request = withTimeoutOrNull(timeoutMs) {
+                val firstFetchAt = clockMs()
+                val firstFound = loadProgrammes(channelId, firstFetchAt)
+                val afterFirst = clockMs()
+                val firstRequest = recordingRequestFor(
                     channelId = channelId,
                     programme = null,
-                    programmesOnChannel = found,
-                    nowMs = clockMs(),
+                    programmesOnChannel = firstFound,
+                    nowMs = afterFirst,
                     padding = padding,
                     paddingSupported = paddingSupported,
                 )
-                if (request != null) {
-                    onSchedule(request)
+                if (firstRequest != null ||
+                    guideWindowStartUtcMs(afterFirst) == guideWindowStartUtcMs(firstFetchAt)
+                ) {
+                    firstRequest
                 } else {
-                    onNoProgramme(channelId, channelName)
+                    val secondFound = loadProgrammes(channelId, afterFirst)
+                    recordingRequestFor(
+                        channelId = channelId,
+                        programme = null,
+                        programmesOnChannel = secondFound,
+                        nowMs = clockMs(),
+                        padding = padding,
+                        paddingSupported = paddingSupported,
+                    )
                 }
-            } finally {
-                if (job === self) {
-                    job = null
-                    _searchingChannelId.value = null
-                }
+            }
+            ensureActive()
+            if (currentChannelId() != channelId) return@launch
+            if (request != null) {
+                onSchedule(request)
+            } else {
+                onNoProgramme(channelId, channelName)
             }
         }
         job = launched
         _searchingChannelId.value = channelId
+        launched.invokeOnCompletion {
+            if (job === launched) {
+                job = null
+                _searchingChannelId.value = null
+            }
+        }
         launched.start()
         return true
     }
+
+    private suspend fun loadProgrammes(channelId: Int, atMs: Long): List<GuideProgrammeDto> =
+        try {
+            findProgrammes(channelId, atMs)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
 
     /** Cancels any active lookup and clears the busy state immediately. */
     fun cancel() {

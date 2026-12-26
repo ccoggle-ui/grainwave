@@ -845,7 +845,7 @@ class RecordingsViewModelTest {
                 source.onList = { GatewayResult.NetworkError(IllegalStateException("offline")) }
                 viewModel.refresh()
                 runCurrent()
-                assertTrue(viewModel.state.value.listFailed)
+                assertFalse("a failed refresh over a loaded list does not show the error view", viewModel.state.value.listFailed)
                 assertEquals(listOf("done"), viewModel.state.value.completed.map { it.id })
                 holder.update(LiveTvAvailability.Unknown)
                 runCurrent()
@@ -1127,6 +1127,223 @@ class RecordingsViewModelTest {
         assertEquals("next", request(shown, NOW_MS, fallback = true))
         assertEquals("a channel alone still records what is on", "next", request(null, NOW_MS, fallback = false))
     }
+
+    // --- Overlapping reads, mutations and profile switches ---
+
+    @Test
+    fun `first load overlapping schedule keeps the new recording and runs one fresh read`() =
+        runTest {
+            val firstReadGate = CompletableDeferred<GatewayResult<RecordingsListResponse>>()
+            val secondReadGate = CompletableDeferred<GatewayResult<RecordingsListResponse>>()
+            val created = recording("new", STATUS_SCHEDULED, START_MS + HOUR_MS)
+            val source = FakeRecordingsSource(createResult = GatewayResult.Success(created))
+            source.onList = {
+                when (source.listCalls) {
+                    1 -> firstReadGate.await()
+                    2 -> secondReadGate.await()
+                    else -> throw AssertionError("unexpected extra read #${source.listCalls}")
+                }
+            }
+            val viewModel = viewModel(source)
+
+            // First load begins before the create runs.
+            viewModel.refresh()
+            runCurrent()
+            assertTrue(viewModel.state.value.loading)
+
+            viewModel.schedule(CreateRecordingRequest(channelId = 7, programmeId = "p-new"))
+            runCurrent()
+            assertEquals(listOf("new"), viewModel.state.value.scheduled.map { it.id })
+
+            // Stale first read finishes without the new recording: must be discarded and followed by a fresh read.
+            firstReadGate.complete(GatewayResult.Success(RecordingsListResponse(listOf(DONE))))
+            runCurrent()
+            assertEquals("stale read did not drop the newly scheduled recording", listOf("new"), viewModel.state.value.scheduled.map { it.id })
+            assertTrue("follow-up read is still running", viewModel.state.value.loading)
+            assertEquals(2, source.listCalls)
+
+            // Fresh read brings both existing and newly created recordings and clears loading.
+            secondReadGate.complete(GatewayResult.Success(RecordingsListResponse(listOf(DONE, created))))
+            runCurrent()
+            assertFalse(viewModel.state.value.loading)
+            assertEquals(listOf("new"), viewModel.state.value.scheduled.map { it.id })
+            assertEquals(listOf("done"), viewModel.state.value.completed.map { it.id })
+            assertEquals(2, source.listCalls)
+        }
+
+    @Test
+    fun `read overlapping stop or delete neither reverts state nor piles up follow-up reads`() =
+        runTest {
+            val stopped = RUNNING.copy(status = STATUS_STOPPED, playable = true)
+            val read1Gate = CompletableDeferred<GatewayResult<RecordingsListResponse>>()
+            val read2Gate = CompletableDeferred<GatewayResult<RecordingsListResponse>>()
+            val followUpAfterStopGate = CompletableDeferred<GatewayResult<RecordingsListResponse>>()
+            val deleteReadGate = CompletableDeferred<GatewayResult<RecordingsListResponse>>()
+            val followUpAfterDeleteGate = CompletableDeferred<GatewayResult<RecordingsListResponse>>()
+            val source = FakeRecordingsSource(
+                listed = listOf(RUNNING, DONE),
+                stopResult = GatewayResult.Success(stopped),
+                deleteResult = GatewayResult.Success(Unit),
+            )
+            val viewModel = viewModel(source)
+            viewModel.refresh()
+            runCurrent()
+
+            // Two reads overlap a stop; only one follow-up read may be launched after both stale reads finish.
+            source.onList = {
+                when (source.listCalls) {
+                    2 -> read1Gate.await()
+                    3 -> read2Gate.await()
+                    4 -> followUpAfterStopGate.await()
+                    5 -> deleteReadGate.await()
+                    6 -> followUpAfterDeleteGate.await()
+                    else -> throw AssertionError("unexpected read #${source.listCalls}")
+                }
+            }
+            viewModel.refresh()
+            viewModel.refresh()
+            runCurrent()
+            viewModel.stop("live")
+            runCurrent()
+            assertEquals(emptyList<String>(), viewModel.state.value.inProgress.map { it.id })
+            assertEquals(setOf("live", "done"), viewModel.state.value.completed.map { it.id }.toSet())
+
+            read1Gate.complete(GatewayResult.Success(RecordingsListResponse(listOf(RUNNING, DONE))))
+            runCurrent()
+            read2Gate.complete(GatewayResult.Success(RecordingsListResponse(listOf(RUNNING, DONE))))
+            runCurrent()
+            assertEquals("stale reads did not revert stopped recording to running", emptyList<String>(), viewModel.state.value.inProgress.map { it.id })
+            assertEquals("coalesced to a single follow-up read", 4, source.listCalls)
+            assertTrue(viewModel.state.value.loading)
+
+            followUpAfterStopGate.complete(GatewayResult.Success(RecordingsListResponse(listOf(stopped, DONE))))
+            runCurrent()
+            assertFalse(viewModel.state.value.loading)
+
+            // Read overlapping delete: stale read must not bring back deleted row.
+            viewModel.refresh()
+            runCurrent()
+            viewModel.delete("done")
+            runCurrent()
+            assertEquals(listOf("live"), viewModel.state.value.completed.map { it.id })
+
+            deleteReadGate.complete(GatewayResult.Success(RecordingsListResponse(listOf(stopped, DONE))))
+            runCurrent()
+            assertEquals("stale read did not restore deleted row", listOf("live"), viewModel.state.value.completed.map { it.id })
+            assertEquals(6, source.listCalls)
+
+            followUpAfterDeleteGate.complete(GatewayResult.Success(RecordingsListResponse(listOf(stopped))))
+            runCurrent()
+            assertFalse(viewModel.state.value.loading)
+            assertEquals(listOf("live"), viewModel.state.value.completed.map { it.id })
+        }
+
+    @Test
+    fun `two reads finishing out of order apply only the newest and ignore older failures`() =
+        runTest {
+            val read1Gate = CompletableDeferred<GatewayResult<RecordingsListResponse>>()
+            val read2Gate = CompletableDeferred<GatewayResult<RecordingsListResponse>>()
+            val source = FakeRecordingsSource()
+            source.onList = {
+                when (source.listCalls) {
+                    1 -> read1Gate.await()
+                    2 -> read2Gate.await()
+                    else -> throw AssertionError("unexpected read #${source.listCalls}")
+                }
+            }
+            val viewModel = viewModel(source)
+
+            viewModel.refresh()
+            viewModel.refresh()
+            runCurrent()
+
+            // Newer read finishes first with the fresh list.
+            read2Gate.complete(GatewayResult.Success(RecordingsListResponse(listOf(OTHER))))
+            runCurrent()
+            assertEquals(listOf("other"), viewModel.state.value.completed.map { it.id })
+            assertFalse(viewModel.state.value.listFailed)
+
+            // Older read finishes later with a failure (or older list): must not overwrite or set listFailed.
+            read1Gate.complete(GatewayResult.NetworkError(IllegalStateException("late failure")))
+            runCurrent()
+            assertFalse(viewModel.state.value.loading)
+            assertFalse(viewModel.state.value.listFailed)
+            assertEquals(listOf("other"), viewModel.state.value.completed.map { it.id })
+        }
+
+    @Test
+    fun `a failed refresh does not replace an already loaded list with the error view`() =
+        runTest {
+            val source = FakeRecordingsSource(listed = listOf(DONE))
+            val viewModel = viewModel(source)
+            viewModel.refresh()
+            runCurrent()
+            assertEquals(listOf("done"), viewModel.state.value.completed.map { it.id })
+            assertFalse(viewModel.state.value.listFailed)
+
+            source.onList = { GatewayResult.Problem(status = 503, code = GatewayProblemCodes.BACKEND_UNAVAILABLE) }
+            viewModel.refresh()
+            runCurrent()
+            assertFalse(viewModel.state.value.loading)
+            assertFalse("loaded list is kept without error view", viewModel.state.value.listFailed)
+            assertEquals(listOf("done"), viewModel.state.value.completed.map { it.id })
+
+            // An already-loaded empty list is also not replaced with listFailed on a failed refresh.
+            source.onList = null
+            source.listed = emptyList()
+            viewModel.refresh()
+            runCurrent()
+            assertTrue(viewModel.state.value.isEmpty)
+            assertFalse(viewModel.state.value.listFailed)
+
+            source.onList = { GatewayResult.NetworkError(IllegalStateException("offline")) }
+            viewModel.refresh()
+            runCurrent()
+            assertFalse(viewModel.state.value.listFailed)
+        }
+
+    @Test
+    fun `in-flight actions emit no event after a profile switch and still clear busy marks`() =
+        runTest {
+            val createGate = CompletableDeferred<GatewayResult<RecordingDto>>()
+            val stopGate = CompletableDeferred<GatewayResult<RecordingDto>>()
+            val deleteGate = CompletableDeferred<GatewayResult<Unit>>()
+            val playGate = CompletableDeferred<GatewayResult<RecordingPlayResponse>>()
+            val source = FakeRecordingsSource(
+                listed = listOf(RUNNING, DONE, OTHER),
+                onCreate = { createGate.await() },
+                onStop = { stopGate.await() },
+                onDelete = { deleteGate.await() },
+                onPlay = { playGate.await() },
+            )
+            val identity = DefaultIdentityTransitionBarrier()
+            val viewModel = viewModel(source, identity = identity)
+            val log = recordEvents(viewModel)
+            viewModel.refresh()
+            runCurrent()
+
+            val initialGen = viewModel.identityGeneration.value
+            viewModel.schedule(CreateRecordingRequest(channelId = 7))
+            viewModel.stop("live")
+            viewModel.delete("done")
+            viewModel.play("other")
+            runCurrent()
+            assertEquals(setOf("live", "done", "other"), viewModel.state.value.pendingIds)
+            assertEquals(setOf(7), viewModel.state.value.pendingCreateChannelIds)
+
+            identity.changing(IdentityTransitionKind.PROFILE_SWITCH) {}
+            assertTrue("profile switch bumps identity generation", viewModel.identityGeneration.value > initialGen)
+
+            createGate.complete(GatewayResult.Success(recording("created", STATUS_SCHEDULED, START_MS + HOUR_MS)))
+            stopGate.complete(GatewayResult.Success(RUNNING.copy(status = STATUS_STOPPED)))
+            deleteGate.complete(GatewayResult.Success(Unit))
+            playGate.complete(GatewayResult.Success(PLAYBACK))
+            runCurrent()
+
+            assertEquals("no event leaks to the next profile", emptyList<RecordingsEvent>(), log.events.value)
+            assertEquals(emptySet<String>(), viewModel.state.value.pendingIds)
+            assertEquals(emptySet<Int>(), viewModel.state.value.pendingCreateChannelIds)
+        }
 
     private fun TestScope.viewModel(
         source: RecordingsSource,

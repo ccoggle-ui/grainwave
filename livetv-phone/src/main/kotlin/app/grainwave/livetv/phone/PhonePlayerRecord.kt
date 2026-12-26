@@ -97,14 +97,19 @@ private const val DOUBLE_TAP_GUARD_MS: Long = 400L
 internal object PhoneRecordingEventRelay {
     private val lock = Any()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val router = PhoneRecordingMessageRouter()
+
+    @Volatile
     private var attachedTo: RecordingsViewModel? = null
     private var job: Job? = null
+    val router = PhoneRecordingMessageRouter(
+        currentIdentity = { attachedTo?.identityGeneration?.value ?: 0L },
+    )
 
     fun ensureAttached(recordings: RecordingsViewModel, context: Context) {
-        synchronized(lock) {
+        val clearQueued = synchronized(lock) {
             if (attachedTo === recordings && job?.isActive == true) return
             job?.cancel()
+            val switchedVm = attachedTo != null && attachedTo !== recordings
             attachedTo = recordings
             val appContext = context.applicationContext
             job = scope.collectPhoneRecordingEvents(
@@ -112,10 +117,18 @@ internal object PhoneRecordingEventRelay {
                 router = router,
                 onRefresh = recordings::refresh,
                 formatTime = { epochMs -> formatPhoneDeviceClock(appContext, epochMs) },
+                identityGeneration = recordings.identityGeneration,
             )
+            switchedVm
         }
+        if (clearQueued) router.clearQueue()
     }
 }
+
+internal class PhoneRecordingMessageFeed(
+    val messages: Flow<StampedPhoneRecordingMessage>,
+    val requeueInPip: (StampedPhoneRecordingMessage) -> Unit,
+)
 
 /**
  * Registers this composable's host activity with [PhoneRecordingEventRelay] so it receives
@@ -126,32 +139,56 @@ internal fun rememberPhoneRecordingMessages(
     recordings: RecordingsViewModel,
     inPipMode: Boolean = false,
 ): Flow<PhoneRecordingMessage> {
+    val feed = rememberPhoneRecordingMessageFeed(
+        recordings = recordings,
+        inPipMode = inPipMode,
+        isInPipMode = { inPipMode },
+    )
+    return remember(feed) { feed.messages.map { it.message } }
+}
+
+@Composable
+internal fun rememberPhoneRecordingMessageFeed(
+    recordings: RecordingsViewModel,
+    inPipMode: Boolean = false,
+    isInPipMode: () -> Boolean = { inPipMode },
+): PhoneRecordingMessageFeed {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val windowFocused = LocalWindowInfo.current.isWindowFocused
     val token = remember(lifecycle) { Any() }
-    val channel = remember(lifecycle) { Channel<PhoneRecordingMessage>(Channel.BUFFERED) }
+    val channel = remember(lifecycle) { Channel<StampedPhoneRecordingMessage>(Channel.BUFFERED) }
     var resumed by remember(lifecycle) {
         mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
     val currentInPip by rememberUpdatedState(inPipMode)
+    val currentIsInPip by rememberUpdatedState(isInPipMode)
     val currentFocused by rememberUpdatedState(windowFocused)
 
-    DisposableEffect(recordings, lifecycle, token, channel, context) {
+    DisposableEffect(recordings, context) {
         PhoneRecordingEventRelay.ensureAttached(recordings, context)
+        onDispose {}
+    }
+    DisposableEffect(lifecycle, token, channel) {
         resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-        PhoneRecordingEventRelay.router.register(
+        PhoneRecordingEventRelay.router.registerStamped(
             token = token,
-            eligible = resumed && !currentInPip,
+            eligible = resumed && !currentInPip && !currentIsInPip(),
             focused = currentFocused,
-            deliver = { message -> channel.trySend(message) },
+            deliver = { stamped ->
+                if (currentInPip || currentIsInPip()) {
+                    PhoneRecordingEventRelay.router.requeue(stamped, excludeToken = token)
+                } else {
+                    channel.trySend(stamped)
+                }
+            },
         )
         val observer = LifecycleEventObserver { source, _ ->
             val isResumed = source.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
             resumed = isResumed
             PhoneRecordingEventRelay.router.update(
                 token = token,
-                eligible = isResumed && !currentInPip,
+                eligible = isResumed && !currentInPip && !currentIsInPip(),
                 focused = currentFocused,
             )
         }
@@ -161,7 +198,7 @@ internal fun rememberPhoneRecordingMessages(
             PhoneRecordingEventRelay.router.unregister(token)
             while (true) {
                 val undelivered = channel.tryReceive().getOrNull() ?: break
-                PhoneRecordingEventRelay.router.post(undelivered)
+                PhoneRecordingEventRelay.router.requeue(undelivered)
             }
             channel.close()
         }
@@ -169,11 +206,18 @@ internal fun rememberPhoneRecordingMessages(
     SideEffect {
         PhoneRecordingEventRelay.router.update(
             token = token,
-            eligible = resumed && !inPipMode,
+            eligible = resumed && !inPipMode && !isInPipMode(),
             focused = windowFocused,
         )
     }
-    return remember(channel) { channel.receiveAsFlow() }
+    return remember(channel, token) {
+        PhoneRecordingMessageFeed(
+            messages = channel.receiveAsFlow(),
+            requeueInPip = { stamped ->
+                PhoneRecordingEventRelay.router.requeue(stamped, excludeToken = token)
+            },
+        )
+    }
 }
 
 /** What the live player needs for its record button, resolved by the activity. */
@@ -183,7 +227,9 @@ internal class PlayerRecordControls(
     val profileAllowed: Boolean,
     val sourceCanRecord: Boolean,
     val liveTvAvailable: Boolean,
-    val messages: Flow<PhoneRecordingMessage>,
+    val messages: Flow<StampedPhoneRecordingMessage>,
+    val requeueInPip: (StampedPhoneRecordingMessage) -> Unit,
+    val isInPipMode: () -> Boolean,
     val findProgrammes: suspend (channelId: Int, nowMs: Long) -> List<GuideProgrammeDto>,
     val onSchedule: (CreateRecordingRequest) -> Unit,
     val onStop: (String) -> Unit,
@@ -199,6 +245,7 @@ internal fun rememberPlayerRecordControls(
     channelSource: GuideChannelSource,
     availabilityHolder: LiveTvAvailabilityHolder,
     inPipMode: Boolean,
+    isInPipMode: () -> Boolean = { inPipMode },
 ): PlayerRecordControls {
     val uiState by recordings.state.collectAsState()
     val access by profileGate.access.collectAsState()
@@ -207,14 +254,20 @@ internal fun rememberPlayerRecordControls(
         channelSource.state.map { it.capabilities.canRecord }.distinctUntilChanged()
     }.collectAsState(initial = false)
     val availability by availabilityHolder.availability.collectAsState()
-    val messages = rememberPhoneRecordingMessages(recordings = recordings, inPipMode = inPipMode)
+    val feed = rememberPhoneRecordingMessageFeed(
+        recordings = recordings,
+        inPipMode = inPipMode,
+        isInPipMode = isInPipMode,
+    )
     return PlayerRecordControls(
         uiState = uiState,
         padding = padding,
         profileAllowed = access == LiveTvProfileAccess.Allowed,
         sourceCanRecord = sourceCanRecord,
         liveTvAvailable = availability is LiveTvAvailability.Enabled,
-        messages = messages,
+        messages = feed.messages,
+        requeueInPip = feed.requeueInPip,
+        isInPipMode = isInPipMode,
         findProgrammes = { channelId, nowMs ->
             (guideWindowLoader.window(nowMs, listOf(channelId)) as? GuideWindowLoad.Loaded)
                 ?.programmesByChannelId

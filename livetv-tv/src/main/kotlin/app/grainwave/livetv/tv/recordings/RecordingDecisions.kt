@@ -6,6 +6,7 @@ import app.grainwave.livetv.api.CreateRecordingRequest
 import app.grainwave.livetv.api.GuideProgrammeDto
 import app.grainwave.livetv.api.RecordingDto
 import app.grainwave.livetv.discovery.LiveTvAvailability
+import app.grainwave.livetv.guide.guideWindowStartUtcMs
 import app.grainwave.livetv.guide.parseGuideInstantMs
 import app.grainwave.livetv.recordings.RecordButtonState
 import app.grainwave.livetv.recordings.RecordingFailure
@@ -17,6 +18,7 @@ import app.grainwave.livetv.recordings.isDueAt
 import app.grainwave.livetv.recordings.isRunningAt
 import app.grainwave.livetv.recordings.recordButtonStateFor
 import app.grainwave.livetv.recordings.recordingRequestFor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -124,47 +127,71 @@ internal class PlayerProgrammeLookup(
     val isRunning: Boolean
         get() = job?.isActive == true
 
-    /** Starts a lookup for [channelId], or returns false when one is already in flight. */
+    /** Starts a lookup for [channelId], or returns false when one is already in flight or [scope] is cancelled. */
     fun start(
         channelId: Int,
         channelName: String,
         padding: RecordingPadding,
         paddingSupported: Boolean,
     ): Boolean {
-        if (job?.isActive == true) return false
+        if (job?.isActive == true || !scope.isActive) return false
         val launched = scope.launch(start = CoroutineStart.LAZY) {
-            val self = coroutineContext[Job]
-            try {
-                val found = withTimeoutOrNull(timeoutMs) {
-                    findProgrammes(channelId, clockMs())
-                }.orEmpty()
-                ensureActive()
-                if (!isChannelStillCurrent(channelId)) return@launch
-                val request = recordingRequestFor(
+            val request = withTimeoutOrNull(timeoutMs) {
+                val firstFetchAt = clockMs()
+                val firstFound = loadProgrammes(channelId, firstFetchAt)
+                val afterFirst = clockMs()
+                val firstRequest = recordingRequestFor(
                     channelId = channelId,
                     programme = null,
-                    programmesOnChannel = found,
-                    nowMs = clockMs(),
+                    programmesOnChannel = firstFound,
+                    nowMs = afterFirst,
                     padding = padding,
                     paddingSupported = paddingSupported,
                 )
-                if (request != null) {
-                    onSchedule(request)
+                if (firstRequest != null ||
+                    guideWindowStartUtcMs(afterFirst) == guideWindowStartUtcMs(firstFetchAt)
+                ) {
+                    firstRequest
                 } else {
-                    onNoProgramme(channelId, channelName)
+                    val secondFound = loadProgrammes(channelId, afterFirst)
+                    recordingRequestFor(
+                        channelId = channelId,
+                        programme = null,
+                        programmesOnChannel = secondFound,
+                        nowMs = clockMs(),
+                        padding = padding,
+                        paddingSupported = paddingSupported,
+                    )
                 }
-            } finally {
-                if (job === self) {
-                    job = null
-                    _searchingChannelId.value = null
-                }
+            }
+            ensureActive()
+            if (!isChannelStillCurrent(channelId)) return@launch
+            if (request != null) {
+                onSchedule(request)
+            } else {
+                onNoProgramme(channelId, channelName)
             }
         }
         job = launched
         _searchingChannelId.value = channelId
+        launched.invokeOnCompletion {
+            if (job === launched) {
+                job = null
+                _searchingChannelId.value = null
+            }
+        }
         launched.start()
         return true
     }
+
+    private suspend fun loadProgrammes(channelId: Int, atMs: Long): List<GuideProgrammeDto> =
+        try {
+            findProgrammes(channelId, atMs)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
 
     /** Cancels any active lookup and clears the busy state immediately. */
     fun cancel() {
@@ -390,18 +417,121 @@ internal data class RecordingRowAction(
 internal fun RecordingsUiState.rowIds(): List<String> = (scheduled + inProgress + completed).map { it.id }
 
 /**
- * The row that takes focus once [action] shows in [state], or null while nothing has changed yet: the
- * same recording after a stop, else the next row, else the one before.
+ * The row that takes focus once [action] shows in [state], or null while nothing focusable is ready:
+ * the same recording after a stop, else the next non-busy row, else the non-busy row before, else
+ * the first non-busy row that has appeared. Busy rows are never picked.
  */
 internal fun rowToFocusAfter(action: RecordingRowAction, state: RecordingsUiState): String? {
     val rows = state.rowIds()
     if (action.recordingId in rows) {
-        return action.recordingId.takeIf { id -> action.keeps && state.completed.any { it.id == id } }
+        return action.recordingId.takeIf { id ->
+            action.keeps && id !in state.pendingIds && state.completed.any { it.id == id }
+        }
     }
+    val focusable = rows.filterNot { it in state.pendingIds }
+    if (focusable.isEmpty()) return null
+    val focusableSet = focusable.toSet()
     val index = action.rowsBefore.indexOf(action.recordingId)
-    if (index < 0) return null
-    return action.rowsBefore.drop(index + 1).firstOrNull { it in rows }
-        ?: action.rowsBefore.take(index).lastOrNull { it in rows }
+    if (index < 0) return focusable.first()
+    return action.rowsBefore.drop(index + 1).firstOrNull { it in focusableSet }
+        ?: action.rowsBefore.take(index).lastOrNull { it in focusableSet }
+        ?: focusable.first()
+}
+
+/** Which action on a row a focus hand-off asks for. */
+internal enum class RecordingRowFocusButton {
+    Primary,
+    Stop,
+    Delete,
+}
+
+/** The concrete button on a row that receives focus. */
+internal enum class ResolvedRowFocusButton {
+    Play,
+    StopAndKeep,
+    CancelAndDelete,
+    Delete,
+}
+
+/** A focus hand-off target on the TV Recordings list. */
+internal data class RecordingFocusTarget(
+    val recordingId: String,
+    val button: RecordingRowFocusButton = RecordingRowFocusButton.Primary,
+    val afterDelete: Boolean = false,
+    val restoreAfterFailure: Boolean = false,
+)
+
+/** Which button on [recordingId] takes focus for [requested] in [state], or null when absent. */
+internal fun resolvedFocusButton(
+    recordingId: String,
+    requested: RecordingRowFocusButton,
+    state: RecordingsUiState,
+): ResolvedRowFocusButton? {
+    val scheduled = state.scheduled.firstOrNull { it.id == recordingId }
+    if (scheduled != null) {
+        return when (requested) {
+            RecordingRowFocusButton.Delete -> ResolvedRowFocusButton.Delete
+            RecordingRowFocusButton.Primary, RecordingRowFocusButton.Stop ->
+                if (scheduled.playable) ResolvedRowFocusButton.Play else ResolvedRowFocusButton.Delete
+        }
+    }
+    val running = state.inProgress.firstOrNull { it.id == recordingId }
+    if (running != null) {
+        return when (requested) {
+            RecordingRowFocusButton.Delete -> ResolvedRowFocusButton.CancelAndDelete
+            RecordingRowFocusButton.Stop -> when {
+                state.canStopRecordings -> ResolvedRowFocusButton.StopAndKeep
+                running.playable -> ResolvedRowFocusButton.Play
+                else -> ResolvedRowFocusButton.CancelAndDelete
+            }
+            RecordingRowFocusButton.Primary -> when {
+                running.playable -> ResolvedRowFocusButton.Play
+                state.canStopRecordings -> ResolvedRowFocusButton.StopAndKeep
+                else -> ResolvedRowFocusButton.CancelAndDelete
+            }
+        }
+    }
+    val completed = state.completed.firstOrNull { it.id == recordingId }
+    if (completed != null) {
+        return when (requested) {
+            RecordingRowFocusButton.Delete -> ResolvedRowFocusButton.Delete
+            RecordingRowFocusButton.Primary, RecordingRowFocusButton.Stop ->
+                if (completed.playable) ResolvedRowFocusButton.Play else ResolvedRowFocusButton.Delete
+        }
+    }
+    return null
+}
+
+/** True when focusing [target] after a delete actually lands on a direct Delete button. */
+internal fun shouldArmDeleteGuardOnFocus(
+    target: RecordingFocusTarget,
+    state: RecordingsUiState,
+): Boolean =
+    target.afterDelete &&
+        resolvedFocusButton(target.recordingId, target.button, state) == ResolvedRowFocusButton.Delete
+
+/**
+ * Returns focus to the failed row's action when focus was lost from it and the viewer did not move
+ * on; returns null if a row still has focus, the viewer navigated away, a dialog is open, or the
+ * row is missing or busy.
+ */
+internal fun rowFocusTargetOnFailure(
+    failedRecordingId: String,
+    isDelete: Boolean,
+    state: RecordingsUiState,
+    focusedRowId: String?,
+    viewerMovedOn: Boolean,
+    dialogOpen: Boolean = false,
+): RecordingFocusTarget? {
+    if (viewerMovedOn || dialogOpen || focusedRowId != null) return null
+    if (failedRecordingId in state.pendingIds) return null
+    if (failedRecordingId !in state.rowIds()) return null
+    return RecordingFocusTarget(
+        recordingId = failedRecordingId,
+        button = if (isDelete) RecordingRowFocusButton.Delete else RecordingRowFocusButton.Stop,
+        afterDelete = false,
+        restoreAfterFailure = true,
+    )
 }
 
 /** Clears a pending [RecordingRowAction] when its stop or delete call failed. */
@@ -424,6 +554,11 @@ internal class DeleteDoublePressGuard(
     fun blockFrom(nowMs: Long) {
         val until = nowMs + guardMs
         if (until > blockedUntilMs) blockedUntilMs = until
+    }
+
+    /** Clears the guard, e.g. on DeleteFailed so the viewer can retry right away. */
+    fun reset() {
+        blockedUntilMs = Long.MIN_VALUE
     }
 
     /** True when a direct delete at [nowMs] may proceed; arms the guard when it does. */

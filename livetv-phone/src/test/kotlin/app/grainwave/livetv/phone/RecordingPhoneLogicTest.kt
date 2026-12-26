@@ -15,8 +15,13 @@ import app.grainwave.livetv.recordings.RecordingFailure
 import app.grainwave.livetv.recordings.RecordingNotice
 import app.grainwave.livetv.recordings.RecordingPadding
 import app.grainwave.livetv.recordings.RecordingsEvent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -455,6 +460,134 @@ class RecordingPhoneLogicTest {
         assertEquals(listOf(CHANNEL + 1), scheduled.map { it.channelId })
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun lookupLoadsNewWindowOnceWhenThreeHourBoundaryPassesBeforeAnswer() = runTest {
+        val boundaryMs = requireNotNull(parseGuideInstantMs("2026-12-26T21:00:00Z"))
+        val nextProgramme = GuideProgrammeDto(
+            id = "p-next-window",
+            start = "2026-12-26T21:00:00Z",
+            end = "2026-12-26T22:00:00Z",
+            title = "Late News",
+        )
+        var nowMs = boundaryMs - 1_000L
+        val fetchTimes = mutableListOf<Long>()
+        val scheduled = mutableListOf<CreateRecordingRequest>()
+        val picked = mutableListOf<Int>()
+        val lookup = PhoneProgrammeRecordLookup(
+            scope = this,
+            findProgrammes = { _, atMs ->
+                fetchTimes += atMs
+                if (fetchTimes.size == 1) {
+                    delay(1_500L)
+                    nowMs = boundaryMs + 500L
+                    listOf(programme) // ended at 21:00:00Z
+                } else {
+                    delay(500L)
+                    nowMs = boundaryMs + 1_000L
+                    listOf(nextProgramme)
+                }
+            },
+            currentChannelId = { CHANNEL },
+            onSchedule = { scheduled += it },
+            onNoProgramme = { id, _ -> picked += id },
+            clockMs = { nowMs },
+        )
+
+        assertTrue(lookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        advanceTimeBy(2_000L)
+        runCurrent()
+
+        assertEquals(2, fetchTimes.size)
+        assertEquals(listOf(nextProgramme.id), scheduled.map { it.programmeId })
+        assertTrue(picked.isEmpty())
+        assertNull(lookup.searchingChannelId.value)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun windowBoundaryRetrySharesTheSameOverallTimeout() = runTest {
+        val boundaryMs = requireNotNull(parseGuideInstantMs("2026-12-26T21:00:00Z"))
+        var nowMs = boundaryMs - 1_000L
+        var calls = 0
+        val picked = mutableListOf<Pair<Int, String>>()
+        val lookup = PhoneProgrammeRecordLookup(
+            scope = this,
+            findProgrammes = { _, _ ->
+                calls++
+                if (calls == 1) {
+                    delay(3_000L)
+                    nowMs = boundaryMs + 2_000L
+                    emptyList()
+                } else {
+                    delay(3_000L) // exceeds remaining 1s of the 4s overall timeout
+                    listOf(GuideProgrammeDto(id = "late", start = "2026-12-26T21:00:00Z", end = "2026-12-26T22:00:00Z", title = "Late"))
+                }
+            },
+            currentChannelId = { CHANNEL },
+            onSchedule = { throw AssertionError("should have timed out within the single overall budget") },
+            onNoProgramme = { id, name -> picked += id to name },
+            clockMs = { nowMs },
+        )
+
+        assertTrue(lookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        advanceTimeBy(FIND_PROGRAMME_TIMEOUT_MS + 1L)
+        runCurrent()
+
+        assertEquals(2, calls)
+        assertEquals(listOf(CHANNEL to "One"), picked)
+        assertNull(lookup.searchingChannelId.value)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun throwingLookupFallsBackToNoProgrammeAndCancelledScopeNeverSticksBusy() = runTest {
+        val picked = mutableListOf<Pair<Int, String>>()
+        val throwingLookup = PhoneProgrammeRecordLookup(
+            scope = this,
+            findProgrammes = { _, _ -> throw IllegalStateException("cache failure") },
+            currentChannelId = { CHANNEL },
+            onSchedule = { throw AssertionError("unexpected schedule") },
+            onNoProgramme = { id, name -> picked += id to name },
+            clockMs = { duringMs },
+        )
+
+        assertTrue(throwingLookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        runCurrent()
+        assertEquals(listOf(CHANNEL to "One"), picked)
+        assertFalse(throwingLookup.isRunning)
+        assertNull(throwingLookup.searchingChannelId.value)
+
+        // CancellationException is rethrown and does not open the manual length picker.
+        val cancellingPicked = mutableListOf<Int>()
+        val cancellingLookup = PhoneProgrammeRecordLookup(
+            scope = this,
+            findProgrammes = { _, _ -> throw CancellationException("cancelled") },
+            currentChannelId = { CHANNEL },
+            onSchedule = { throw AssertionError("unexpected schedule") },
+            onNoProgramme = { id, _ -> cancellingPicked += id },
+            clockMs = { duringMs },
+        )
+        assertTrue(cancellingLookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        runCurrent()
+        assertTrue(cancellingPicked.isEmpty())
+        assertNull(cancellingLookup.searchingChannelId.value)
+
+        // Already-cancelled scope refuses start and leaves busy state clear.
+        val deadScope = CoroutineScope(coroutineContext + Job()).apply { cancel() }
+        val deadLookup = PhoneProgrammeRecordLookup(
+            scope = deadScope,
+            findProgrammes = { _, _ -> listOf(programme) },
+            currentChannelId = { CHANNEL },
+            onSchedule = { throw AssertionError("unexpected schedule") },
+            onNoProgramme = { _, _ -> throw AssertionError("unexpected fallback") },
+            clockMs = { duringMs },
+        )
+        assertFalse(deadLookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        assertFalse(deadLookup.isRunning)
+        assertNull(deadLookup.searchingChannelId.value)
+    }
+
     // --- Message routing & follow-up refresh ---
 
     @Test
@@ -515,6 +648,86 @@ class RecordingPhoneLogicTest {
 
         assertEquals(listOf(msg), guide)
         assertTrue(player.isEmpty())
+    }
+
+    @Test
+    fun queuedMessagesExpireAfterTenSecondsAndPreserveTimestampOnRequeue() {
+        var monotonicMs = 1_000L
+        val router = PhoneRecordingMessageRouter(clockMs = { monotonicMs })
+        val guide = mutableListOf<PhoneRecordingMessage>()
+        val player = mutableListOf<StampedPhoneRecordingMessage>()
+        val oldMsg = PhoneRecordingMessage(R.string.livetv_phone_recording_conflict)
+        val freshMsg = PhoneRecordingMessage(R.string.livetv_phone_recording_stopped)
+
+        router.register("guide", eligible = false, deliver = guide::add)
+        router.post(oldMsg)
+        monotonicMs = 5_000L
+        router.post(freshMsg)
+
+        // At 11_001ms, oldMsg (age 10_001ms) is expired while freshMsg (age 6_001ms) is still valid.
+        monotonicMs = 11_001L
+        router.update("guide", eligible = true, focused = true)
+        assertEquals(listOf(freshMsg), guide)
+
+        // Message delivered to player just as PiP begins is requeued keeping its original timestamp.
+        guide.clear()
+        router.update("guide", eligible = false, focused = false)
+        router.registerStamped("player", eligible = true, focused = true, deliver = player::add)
+        monotonicMs = 20_000L
+        val pipMsg = PhoneRecordingMessage(R.string.livetv_phone_recording_scheduled)
+        router.post(pipMsg)
+        val received = player.single()
+        assertEquals(20_000L, received.postedAtMs)
+
+        // Requeued at 25_000ms (age 5s): kept in queue, not bounced back to player.
+        monotonicMs = 25_000L
+        router.requeue(received, excludeToken = "player")
+        assertEquals(1, player.size)
+
+        // At 30_001ms (age 10_001ms from original 20_000ms), draining drops it despite the later requeue.
+        monotonicMs = 30_001L
+        router.update("guide", eligible = true, focused = true)
+        assertTrue(guide.isEmpty())
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun queuedMessagesAndFollowUpRefreshClearOnIdentityTransition() = runTest {
+        var identity = 1L
+        val identityFlow = MutableStateFlow(identity)
+        val events = MutableSharedFlow<RecordingsEvent>(extraBufferCapacity = 4)
+        val router = PhoneRecordingMessageRouter(
+            clockMs = { 1_000L },
+            currentIdentity = { identity },
+        )
+        val delivered = mutableListOf<PhoneRecordingMessage>()
+        router.register("guide", eligible = false, deliver = delivered::add)
+        var refreshes = 0
+
+        val job = collectPhoneRecordingEvents(
+            events = events,
+            router = router,
+            onRefresh = { refreshes++ },
+            formatTime = { "time" },
+            clockMs = { duringMs },
+            identityGeneration = identityFlow,
+        )
+
+        events.tryEmit(RecordingsEvent.Scheduled(recording("scheduled"), notice = null))
+        runCurrent()
+
+        // Identity switch clears queued messages and cancels the pending 5s follow-up refresh.
+        identity = 2L
+        identityFlow.value = identity
+        runCurrent()
+
+        router.update("guide", eligible = true, focused = true)
+        assertTrue("queued message from prior identity was cleared", delivered.isEmpty())
+        advanceTimeBy(RECORDING_FOLLOW_UP_REFRESH_MS + 1L)
+        runCurrent()
+        assertEquals("follow-up refresh from prior identity was cancelled", 0, refreshes)
+
+        job.cancel()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

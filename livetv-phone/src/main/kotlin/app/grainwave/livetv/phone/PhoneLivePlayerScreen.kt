@@ -290,9 +290,15 @@ internal fun PhoneLivePlayerScreen(
     }
     val localContext = LocalContext.current
     val recordingMessages = record?.messages
+    val currentRecord by rememberUpdatedState(record)
     LaunchedEffect(recordingMessages, localContext) {
-        recordingMessages?.collectLatest { message ->
-            if (!currentInPip) snackbarHostState.showSnackbar(message.text(localContext))
+        recordingMessages?.collectLatest { stamped ->
+            val activeRecord = currentRecord
+            if (currentInPip || activeRecord?.isInPipMode?.invoke() == true) {
+                activeRecord?.requeueInPip?.invoke(stamped)
+            } else {
+                snackbarHostState.showSnackbar(stamped.message.text(localContext))
+            }
         }
     }
 

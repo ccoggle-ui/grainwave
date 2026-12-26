@@ -345,6 +345,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                             channelSource = channelSource,
                             availabilityHolder = availabilityHolder,
                             inPipMode = inPipMode,
+                            isInPipMode = { inPipMode || isInPictureInPictureMode },
                         ),
                     )
                     }

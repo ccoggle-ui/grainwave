@@ -163,13 +163,22 @@ class RecordingsViewModel(
         val operations = mutableListOf<Operation>()
         var runningReads: Int = 0
         var wasRead: Boolean = false
+        var hasLoadedList: Boolean = false
         var listFailed: Boolean = false
+        var version: Long = 0L
+        var latestReadVersion: Long = 0L
+        var latestMutationVersion: Long = 0L
+
+        fun markMutated() {
+            latestMutationVersion = ++version
+        }
 
         fun acceptList(answer: GatewayResult<RecordingsListResponse>) {
             if (answer is GatewayResult.Success) {
                 all = answer.data.recordings
+                hasLoadedList = true
                 listFailed = false
-            } else {
+            } else if (!hasLoadedList && all.isEmpty()) {
                 listFailed = true
             }
         }
@@ -180,7 +189,13 @@ class RecordingsViewModel(
 
     /** Guards [current] and what it holds, and writes to [_state] and [_events]. Never held while suspended. */
     private val lock = Any()
+    private var identityEpoch: Long = 0L
     private var current: Session = newSession()
+
+    private val _identityGeneration = MutableStateFlow(0L)
+
+    /** Increments on every account, server, profile or availability transition that invalidates prior UI events. */
+    val identityGeneration: StateFlow<Long> = _identityGeneration.asStateFlow()
 
     /** The channels in the list; their groups are looked up again when what is hidden changes. */
     private val listedChannelIds = MutableStateFlow<Set<Int>>(emptySet())
@@ -216,7 +231,12 @@ class RecordingsViewModel(
         identityTransitions.installGate { transition ->
             when {
                 !transition.affectsCurrentIdentity -> Unit
-                transition.kind == IdentityTransitionKind.PROFILE_SWITCH -> publish()
+                transition.kind == IdentityTransitionKind.PROFILE_SWITCH -> {
+                    synchronized(lock) {
+                        bumpIdentityEpochLocked()
+                        publish()
+                    }
+                }
                 else -> {
                     val wasRead = dropSession()
                     // A loan can leave the Live TV screens up, and then nothing else reads the list again.
@@ -304,13 +324,20 @@ class RecordingsViewModel(
      * it first waits for [profileGate]'s answer, and does not reach the gateway when that is no.
      */
     fun refresh() {
-        val session = synchronized(lock) {
-            current.also {
-                it.wasRead = true
-                it.runningReads++
-                publish()
-            }
-        }
+        val (session, readVersion) = synchronized(lock) { reserveReadLocked(current) }
+        launchRead(session, readVersion)
+    }
+
+    private fun reserveReadLocked(session: Session): Pair<Session, Long> {
+        session.wasRead = true
+        session.runningReads++
+        val readVersion = ++session.version
+        session.latestReadVersion = readVersion
+        publish()
+        return session to readVersion
+    }
+
+    private fun launchRead(session: Session, readVersion: Long) {
         session.calls.launch {
             val answer = ask {
                 source.list().also { read ->
@@ -319,7 +346,18 @@ class RecordingsViewModel(
                     }
                 }
             }
-            if (answer != null) synchronized(lock) { session.acceptList(answer) }
+            var followUpReadVersion: Long? = null
+            if (answer != null) {
+                synchronized(lock) {
+                    if (session !== current) return@launch
+                    if (readVersion == session.version) {
+                        session.acceptList(answer)
+                    } else if (session.latestMutationVersion > session.latestReadVersion) {
+                        followUpReadVersion = reserveReadLocked(session).second
+                    }
+                }
+            }
+            followUpReadVersion?.let { nextVersion -> launchRead(session, nextVersion) }
         }.invokeOnCompletion {
             synchronized(lock) {
                 session.runningReads--
@@ -345,6 +383,8 @@ class RecordingsViewModel(
             finish = { answer ->
                 if (answer is GatewayResult.Success) {
                     all = all.filterNot { it.id == answer.data.id } + answer.data
+                    listFailed = false
+                    markMutated()
                     RecordingsEvent.Scheduled(answer.data)
                 } else {
                     RecordingsEvent.ScheduleFailed(failureFor(answer))
@@ -370,6 +410,8 @@ class RecordingsViewModel(
                 when {
                     answer is GatewayResult.Success -> {
                         all = all.filterNot { it.id == recordingId || it.id == answer.data.id } + answer.data
+                        listFailed = false
+                        markMutated()
                         RecordingsEvent.Stopped(answer.data)
                     }
 
@@ -390,6 +432,7 @@ class RecordingsViewModel(
             finish = { answer ->
                 if (answer is GatewayResult.Success) {
                     all = all.filterNot { it.id == recordingId }
+                    markMutated()
                     RecordingsEvent.Deleted(recordingId)
                 } else {
                     RecordingsEvent.DeleteFailed(recordingId)
@@ -430,22 +473,29 @@ class RecordingsViewModel(
         call: suspend (Session) -> GatewayResult<T>,
         finish: Session.(GatewayResult<T>?) -> RecordingsEvent,
     ) {
-        val session = synchronized(lock) {
+        val (session, startEpoch) = synchronized(lock) {
             if (current.operations.any { it.collidesWith(operation) }) return
             current.also {
                 it.operations += operation
                 publish()
-            }
+            } to identityEpoch
         }
         session.calls.launch {
-            val answer = ask { call(session) }
+            val answer = ask {
+                if (synchronized(lock) { session !== current || startEpoch != identityEpoch }) {
+                    null
+                } else {
+                    call(session)
+                }
+            }
             val event = synchronized(lock) {
                 if (session !== current) return@launch
                 session.operations -= operation
-                session.finish(answer).also {
-                    publish()
-                    _events.tryEmit(it)
-                }
+                val sameIdentity = startEpoch == identityEpoch
+                val outcome = if (sameIdentity || answer != null) session.finish(answer) else null
+                publish()
+                if (sameIdentity && outcome != null) _events.tryEmit(outcome)
+                outcome
             }
             if (event is RecordingsEvent.StopNotActive) refresh()
         }.invokeOnCompletion {
@@ -456,7 +506,7 @@ class RecordingsViewModel(
     }
 
     /** The answer of [call], or null when the profile is refused. An unexpected exception is a failed call. */
-    private suspend fun <T> ask(call: suspend () -> GatewayResult<T>): GatewayResult<T>? =
+    private suspend fun <T> ask(call: suspend () -> GatewayResult<T>?): GatewayResult<T>? =
         try {
             if (profileGate.allows()) {
                 // The wait may have outlasted the session; the call would then go out as the next account.
@@ -474,9 +524,15 @@ class RecordingsViewModel(
     private fun newSession(): Session =
         Session(CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job])))
 
+    private fun bumpIdentityEpochLocked() {
+        identityEpoch++
+        _identityGeneration.value = identityEpoch
+    }
+
     /** Forgets the current session and cancels its calls. True when its list was ever asked for. */
     private fun dropSession(): Boolean {
         val dropped = synchronized(lock) {
+            bumpIdentityEpochLocked()
             current.also {
                 current = newSession()
                 publish()

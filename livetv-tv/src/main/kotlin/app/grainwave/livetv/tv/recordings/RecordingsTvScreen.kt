@@ -41,7 +41,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -87,7 +93,10 @@ import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 
 /** One failed stop or delete on [recordingId]. Compared by identity so repeated failures re-trigger. */
-internal class FailedRowAction(val recordingId: String)
+internal class FailedRowAction(
+    val recordingId: String,
+    val isDelete: Boolean,
+)
 
 /**
  * The Live TV Recordings screen: the caller's recordings in Scheduled, In progress and Completed
@@ -127,11 +136,11 @@ fun RecordingsTvScreen(
                 // The row leaving the list says it; an older failure no longer applies.
                 is RecordingsEvent.Deleted -> message = null
                 is RecordingsEvent.StopFailed -> {
-                    failedRowAction = FailedRowAction(event.recordingId)
+                    failedRowAction = FailedRowAction(event.recordingId, isDelete = false)
                     message = recordingMessageFor(event, System.currentTimeMillis()) { formatRecordingTime(it, context) }
                 }
                 is RecordingsEvent.DeleteFailed -> {
-                    failedRowAction = FailedRowAction(event.recordingId)
+                    failedRowAction = FailedRowAction(event.recordingId, isDelete = true)
                     message = recordingMessageFor(event, System.currentTimeMillis()) { formatRecordingTime(it, context) }
                 }
                 else -> message = recordingMessageFor(event, System.currentTimeMillis()) { formatRecordingTime(it, context) }
@@ -181,13 +190,35 @@ internal fun RecordingsTvContent(
     var confirming by remember { mutableStateOf<PendingConfirm?>(null) }
     // A stopped row moves to Completed and a deleted one leaves, both taking focus with them.
     var rowAction by remember { mutableStateOf<RecordingRowAction?>(null) }
-    var focusRowId by remember { mutableStateOf<String?>(null) }
-    var focusAfterDelete by remember { mutableStateOf(false) }
+    var pendingFailure by remember { mutableStateOf<FailedRowAction?>(null) }
+    var focusTarget by remember { mutableStateOf<RecordingFocusTarget?>(null) }
+    var focusedRowId by remember { mutableStateOf<String?>(null) }
+    var viewerMovedOn by remember { mutableStateOf(false) }
     val rowFocus = remember { FocusRequester() }
     val deleteGuard = remember { DeleteDoublePressGuard() }
+    val currentVisibleState by rememberUpdatedState(visibleState)
     LaunchedEffect(failedRowAction) {
         val failed = failedRowAction ?: return@LaunchedEffect
+        if (failed.isDelete) deleteGuard.reset()
+        val matched = rowAction?.recordingId == failed.recordingId
         rowAction = clearRowActionOnFailure(rowAction, failed.recordingId)
+        if (matched) pendingFailure = failed
+    }
+    LaunchedEffect(visibleState, pendingFailure) {
+        val failed = pendingFailure ?: return@LaunchedEffect
+        if (failed.recordingId in visibleState.pendingIds) return@LaunchedEffect
+        pendingFailure = null
+        val target = rowFocusTargetOnFailure(
+            failedRecordingId = failed.recordingId,
+            isDelete = failed.isDelete,
+            state = visibleState,
+            focusedRowId = focusedRowId,
+            viewerMovedOn = viewerMovedOn,
+            dialogOpen = confirming != null,
+        )
+        if (target != null) {
+            focusTarget = target
+        }
     }
     LaunchedEffect(visibleState, rowAction) {
         val action = rowAction ?: return@LaunchedEffect
@@ -197,29 +228,54 @@ internal fun RecordingsTvContent(
         }
         val target = rowToFocusAfter(action, visibleState) ?: return@LaunchedEffect
         rowAction = null
-        focusAfterDelete = !action.keeps
-        if (!action.keeps) deleteGuard.blockFrom(SystemClock.uptimeMillis())
-        focusRowId = target
+        focusTarget = RecordingFocusTarget(
+            recordingId = target,
+            button = RecordingRowFocusButton.Primary,
+            afterDelete = !action.keeps,
+        )
     }
-    LaunchedEffect(focusRowId) {
-        val target = focusRowId ?: return@LaunchedEffect
-        val index = listIndexOf(target, visibleState)
+    LaunchedEffect(focusTarget) {
+        val target = focusTarget ?: return@LaunchedEffect
+        val index = listIndexOf(target.recordingId, currentVisibleState)
         if (index >= 0) {
             listState.scrollToItem(index)
-            requestFocusWhenAttached { rowFocus }
-            if (focusAfterDelete) deleteGuard.blockFrom(SystemClock.uptimeMillis())
+            val focused = requestFocusWhenAttached(
+                stopWhen = {
+                    confirming != null ||
+                        (
+                            target.restoreAfterFailure &&
+                                (viewerMovedOn || (focusedRowId != null && focusedRowId != target.recordingId))
+                            )
+                },
+            ) { rowFocus }
+            if (focused && shouldArmDeleteGuardOnFocus(target, currentVisibleState)) {
+                deleteGuard.blockFrom(SystemClock.uptimeMillis())
+            }
         }
-        focusAfterDelete = false
-        focusRowId = null
+        if (focusTarget == target) focusTarget = null
     }
     fun act(recordingId: String, keeps: Boolean) {
+        viewerMovedOn = false
+        pendingFailure = null
         rowAction = RecordingRowAction(recordingId, visibleState.rowIds(), keeps)
         if (keeps) onStop(recordingId) else onDelete(recordingId)
     }
     val rowActions = RecordingRowActions(
         canStop = visibleState.canStopRecordings,
-        focusRowId = focusRowId,
+        focusTarget = focusTarget,
+        visibleState = visibleState,
         rowFocus = rowFocus,
+        onRowFocusChanged = { id, hasFocus ->
+            if (hasFocus) {
+                focusedRowId = id
+                val trackedId = rowAction?.recordingId ?: pendingFailure?.recordingId
+                if (trackedId != null && id != trackedId) {
+                    viewerMovedOn = true
+                }
+            } else if (focusedRowId == id) {
+                focusedRowId = null
+            }
+        },
         onPlay = onPlay,
         onStop = { recording -> confirming = PendingConfirm(RecordingConfirmKind.StopAndKeep, recording) },
         onCancel = { recording -> confirming = PendingConfirm(RecordingConfirmKind.CancelAndDelete, recording) },
@@ -245,6 +301,15 @@ internal fun RecordingsTvContent(
         modifier = modifier
             .fillMaxSize()
             .background(LiveTvColors.Background)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown &&
+                    (rowAction != null || pendingFailure != null || focusTarget != null) &&
+                    event.key in NAVIGATION_KEYS
+                ) {
+                    viewerMovedOn = true
+                }
+                false
+            }
             .padding(horizontal = LiveTvDimens.SafeArea, vertical = LiveTvDimens.SafeAreaVertical),
     ) {
         LiveTvPaneHeader(
@@ -358,12 +423,29 @@ private enum class RecordingSection { Scheduled, InProgress, Completed }
 /** What the rows can do, and which of them is to take focus. */
 private class RecordingRowActions(
     val canStop: Boolean,
-    val focusRowId: String?,
+    val focusTarget: RecordingFocusTarget?,
+    val visibleState: RecordingsUiState,
     val rowFocus: FocusRequester,
+    val onRowFocusChanged: (recordingId: String, hasFocus: Boolean) -> Unit,
     val onPlay: (String) -> Unit,
     val onStop: (RecordingDto) -> Unit,
     val onCancel: (RecordingDto) -> Unit,
     val onDelete: (RecordingDto) -> Unit,
+) {
+    fun focusButtonFor(recordingId: String): ResolvedRowFocusButton? {
+        val target = focusTarget ?: return null
+        if (target.recordingId != recordingId) return null
+        return resolvedFocusButton(recordingId, target.button, visibleState)
+    }
+}
+
+private val NAVIGATION_KEYS: Set<Key> = setOf(
+    Key.DirectionUp,
+    Key.DirectionDown,
+    Key.DirectionLeft,
+    Key.DirectionRight,
+    Key.Tab,
+    Key.Back,
 )
 
 /** One section: a header and a row per recording. An empty section draws nothing, not even its header. */
@@ -404,7 +486,7 @@ private fun RecordingRow(
     val shape = LiveTvShapes.NestedGroupShape
     val context = LocalContext.current
     val running = section == RecordingSection.InProgress
-    val rowFocus = actions.rowFocus.takeIf { actions.focusRowId == recording.id }
+    val focusButton = actions.focusButtonFor(recording.id)
     val captured = remember(recording, context) {
         capturedWindowIfDifferent(recording)?.let { window ->
             formatRecordingTime(window.startMs, context) to formatRecordingTime(window.endMs, context)
@@ -416,6 +498,7 @@ private fun RecordingRow(
         modifier = Modifier
             .widthIn(max = 760.dp)
             .fillMaxWidth()
+            .onFocusChanged { actions.onRowFocusChanged(recording.id, it.hasFocus) }
             .clip(shape)
             .background(LiveTvColors.CardRest)
             .border(1.dp, LiveTvColors.CardBorder, shape)
@@ -471,7 +554,7 @@ private fun RecordingRow(
                     icon = Icons.Filled.PlayArrow,
                     onClick = { actions.onPlay(recording.id) },
                     variant = LiveTvPillVariant.Filled,
-                    focusRequester = rowFocus,
+                    focusRequester = actions.rowFocus.takeIf { focusButton == ResolvedRowFocusButton.Play },
                     heightOverride = 36.dp,
                     horizontalPaddingOverride = 16.dp,
                     iconSizeOverride = 16.dp,
@@ -486,7 +569,7 @@ private fun RecordingRow(
                     label = stringResource(R.string.livetv_recording_stop_and_keep),
                     onClick = { actions.onStop(recording) },
                     variant = LiveTvPillVariant.Hollow,
-                    focusRequester = rowFocus.takeIf { !recording.playable },
+                    focusRequester = actions.rowFocus.takeIf { focusButton == ResolvedRowFocusButton.StopAndKeep },
                     heightOverride = 36.dp,
                     horizontalPaddingOverride = 16.dp,
                     labelStyle = LiveTvType.tabLabel(),
@@ -499,7 +582,10 @@ private fun RecordingRow(
                 ),
                 onClick = { if (running) actions.onCancel(recording) else actions.onDelete(recording) },
                 enabled = !busy,
-                focusRequester = rowFocus.takeIf { !recording.playable && !stopVisible },
+                focusRequester = actions.rowFocus.takeIf {
+                    focusButton == ResolvedRowFocusButton.Delete ||
+                        focusButton == ResolvedRowFocusButton.CancelAndDelete
+                },
             )
         }
     }

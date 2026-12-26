@@ -13,8 +13,13 @@ import app.grainwave.livetv.recordings.RecordingFailure
 import app.grainwave.livetv.recordings.RecordingPadding
 import app.grainwave.livetv.recordings.RecordingsEvent
 import app.grainwave.livetv.recordings.RecordingsUiState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -291,6 +296,118 @@ class RecordingDecisionsTest {
         assertFalse(guard.tryDelete(2_850L))
         assertFalse(guard.tryDelete(3_299L))
         assertTrue(guard.tryDelete(3_300L))
+
+        // Reset on DeleteFailed lets the viewer retry immediately.
+        assertFalse(guard.tryDelete(3_400L))
+        guard.reset()
+        assertTrue(guard.tryDelete(3_400L))
+    }
+
+    @Test
+    fun focusTargetSkipsBusyRowsAndPicksNewRowWhenOnlyRowWasDeleted() {
+        val before = RecordingsUiState(
+            scheduled = listOf(row("a")),
+            inProgress = listOf(row("b")),
+            completed = listOf(row("c")),
+        )
+        // Next row c is busy -> pick non-busy row a before it instead of busy c.
+        val deleteB = RecordingRowAction("b", before.rowIds(), keeps = false)
+        assertEquals(
+            "a",
+            rowToFocusAfter(deleteB, before.copy(inProgress = emptyList(), pendingIds = setOf("c"))),
+        )
+        // All remaining rows busy -> wait (null).
+        assertNull(
+            rowToFocusAfter(deleteB, before.copy(inProgress = emptyList(), pendingIds = setOf("a", "c"))),
+        )
+        // Stopped row still busy -> wait (null).
+        val stopB = RecordingRowAction("b", before.rowIds(), keeps = true)
+        assertNull(
+            rowToFocusAfter(
+                stopB,
+                before.copy(inProgress = emptyList(), completed = listOf(row("b"), row("c")), pendingIds = setOf("b")),
+            ),
+        )
+        // Only row deleted while a new non-busy row has appeared -> focus the new row.
+        val onlyDeleted = RecordingRowAction("a", listOf("a"), keeps = false)
+        val newRowState = RecordingsUiState(scheduled = listOf(row("d")))
+        assertEquals("d", rowToFocusAfter(onlyDeleted, newRowState))
+        assertNull(rowToFocusAfter(onlyDeleted, newRowState.copy(pendingIds = setOf("d"))))
+    }
+
+    @Test
+    fun failureFocusRestoresFailedActionOnlyWhenFocusWasLostAndViewerDidNotMoveOn() {
+        val running = recording(status = "in_progress").copy(id = "live", playable = false)
+        val playableDone = recording(status = "completed").copy(id = "done", playable = true)
+        val state = RecordingsUiState(
+            inProgress = listOf(running),
+            completed = listOf(playableDone),
+            canStopRecordings = true,
+        )
+
+        // Focus lost on failed delete -> returns to Delete button (even on a playable row).
+        val deleteRestore = rowFocusTargetOnFailure(
+            failedRecordingId = "done",
+            isDelete = true,
+            state = state,
+            focusedRowId = null,
+            viewerMovedOn = false,
+        )
+        assertEquals(
+            RecordingFocusTarget("done", RecordingRowFocusButton.Delete, afterDelete = false, restoreAfterFailure = true),
+            deleteRestore,
+        )
+        assertEquals(
+            ResolvedRowFocusButton.Delete,
+            resolvedFocusButton("done", deleteRestore!!.button, state),
+        )
+
+        // Focus lost on failed stop -> returns to Stop and keep button.
+        val stopRestore = rowFocusTargetOnFailure(
+            failedRecordingId = "live",
+            isDelete = false,
+            state = state,
+            focusedRowId = null,
+            viewerMovedOn = false,
+        )
+        assertEquals(
+            ResolvedRowFocusButton.StopAndKeep,
+            resolvedFocusButton("live", stopRestore!!.button, state),
+        )
+
+        // Viewer moved on, another row is focused, row still has focus, dialog is open, or row is busy -> never steal.
+        assertNull(rowFocusTargetOnFailure("done", true, state, focusedRowId = "live", viewerMovedOn = false))
+        assertNull(rowFocusTargetOnFailure("done", true, state, focusedRowId = "done", viewerMovedOn = false))
+        assertNull(rowFocusTargetOnFailure("done", true, state, focusedRowId = null, viewerMovedOn = true))
+        assertNull(rowFocusTargetOnFailure("done", true, state, focusedRowId = null, viewerMovedOn = false, dialogOpen = true))
+        assertNull(rowFocusTargetOnFailure("done", true, state.copy(pendingIds = setOf("done")), focusedRowId = null, viewerMovedOn = false))
+    }
+
+    @Test
+    fun deleteGuardReArmsOnlyWhenPostDeleteFocusLandsOnDirectDeleteButton() {
+        val scheduledNonPlayable = recording(status = "scheduled").copy(id = "sched", playable = false)
+        val runningRow = recording(status = "in_progress").copy(id = "run", playable = false)
+        val completedPlayable = recording(status = "completed").copy(id = "play", playable = true)
+        val completedNonPlayable = recording(status = "completed").copy(id = "del", playable = false)
+        val state = RecordingsUiState(
+            scheduled = listOf(scheduledNonPlayable),
+            inProgress = listOf(runningRow),
+            completed = listOf(completedPlayable, completedNonPlayable),
+            canStopRecordings = true,
+        )
+
+        assertTrue(shouldArmDeleteGuardOnFocus(RecordingFocusTarget("sched", afterDelete = true), state))
+        assertTrue(shouldArmDeleteGuardOnFocus(RecordingFocusTarget("del", afterDelete = true), state))
+        assertFalse(shouldArmDeleteGuardOnFocus(RecordingFocusTarget("play", afterDelete = true), state))
+        assertFalse(shouldArmDeleteGuardOnFocus(RecordingFocusTarget("run", afterDelete = true), state))
+        assertFalse(
+            "running row without stop shows Cancel and delete behind confirmation, not direct Delete",
+            shouldArmDeleteGuardOnFocus(
+                RecordingFocusTarget("run", afterDelete = true),
+                state.copy(canStopRecordings = false),
+            ),
+        )
+        assertFalse(shouldArmDeleteGuardOnFocus(RecordingFocusTarget("sched", afterDelete = false), state))
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -373,6 +490,123 @@ class RecordingDecisionsTest {
 
         assertEquals(listOf(CHANNEL to "One"), prompted)
         assertNull(lookup.searchingChannelId.value)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun playerLookupLoadsNewWindowOnceWhenBoundaryPassesWithinSameTimeout() = runTest {
+        val boundaryMs = checkNotNull(parseGuideInstantMs("2026-12-26T21:00:00Z"))
+        var nowMs = boundaryMs - 1_000L
+        val fetchTimes = mutableListOf<Long>()
+        val scheduled = mutableListOf<CreateRecordingRequest>()
+        val lookup = PlayerProgrammeLookup(
+            scope = this,
+            findProgrammes = { _, atMs ->
+                fetchTimes += atMs
+                if (fetchTimes.size == 1) {
+                    delay(1_500L)
+                    nowMs = boundaryMs + 500L
+                    listOf(onNow) // ended at 21:00:00Z
+                } else {
+                    delay(500L)
+                    nowMs = boundaryMs + 1_000L
+                    listOf(later) // 21:00:00Z - 22:00:00Z
+                }
+            },
+            isChannelStillCurrent = { it == CHANNEL },
+            onSchedule = { scheduled += it },
+            onNoProgramme = { _, _ -> throw AssertionError("unexpected fallback") },
+            clockMs = { nowMs },
+        )
+
+        assertTrue(lookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        advanceTimeBy(2_000L)
+        runCurrent()
+
+        assertEquals(2, fetchTimes.size)
+        assertEquals(listOf(later.id), scheduled.map { it.programmeId })
+        assertNull(lookup.searchingChannelId.value)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun playerLookupBoundaryRetryRespectsSingleOverallTimeout() = runTest {
+        val boundaryMs = checkNotNull(parseGuideInstantMs("2026-12-26T21:00:00Z"))
+        var nowMs = boundaryMs - 1_000L
+        var calls = 0
+        val prompted = mutableListOf<Pair<Int, String>>()
+        val lookup = PlayerProgrammeLookup(
+            scope = this,
+            findProgrammes = { _, _ ->
+                calls++
+                if (calls == 1) {
+                    delay(3_000L)
+                    nowMs = boundaryMs + 2_000L
+                    emptyList()
+                } else {
+                    delay(3_000L)
+                    listOf(later)
+                }
+            },
+            isChannelStillCurrent = { it == CHANNEL },
+            onSchedule = { throw AssertionError("expected overall timeout") },
+            onNoProgramme = { id, name -> prompted += id to name },
+            clockMs = { nowMs },
+        )
+
+        assertTrue(lookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        advanceTimeBy(FIND_PROGRAMME_TIMEOUT_MS + 1L)
+        runCurrent()
+
+        assertEquals(2, calls)
+        assertEquals(listOf(CHANNEL to "One"), prompted)
+        assertNull(lookup.searchingChannelId.value)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun throwingPlayerLookupFallsBackAndCancelledScopeNeverSticksBusy() = runTest {
+        val prompted = mutableListOf<Pair<Int, String>>()
+        val throwingLookup = PlayerProgrammeLookup(
+            scope = this,
+            findProgrammes = { _, _ -> throw IllegalStateException("loader error") },
+            isChannelStillCurrent = { it == CHANNEL },
+            onSchedule = { throw AssertionError("unexpected schedule") },
+            onNoProgramme = { id, name -> prompted += id to name },
+            clockMs = { NOW },
+        )
+        assertTrue(throwingLookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        runCurrent()
+        assertEquals(listOf(CHANNEL to "One"), prompted)
+        assertFalse(throwingLookup.isRunning)
+        assertNull(throwingLookup.searchingChannelId.value)
+
+        val cancelledPrompted = mutableListOf<Int>()
+        val cancellingLookup = PlayerProgrammeLookup(
+            scope = this,
+            findProgrammes = { _, _ -> throw CancellationException("cancelled") },
+            isChannelStillCurrent = { it == CHANNEL },
+            onSchedule = { throw AssertionError("unexpected schedule") },
+            onNoProgramme = { id, _ -> cancelledPrompted += id },
+            clockMs = { NOW },
+        )
+        assertTrue(cancellingLookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        runCurrent()
+        assertTrue(cancelledPrompted.isEmpty())
+        assertNull(cancellingLookup.searchingChannelId.value)
+
+        val deadScope = CoroutineScope(coroutineContext + Job()).apply { cancel() }
+        val deadLookup = PlayerProgrammeLookup(
+            scope = deadScope,
+            findProgrammes = { _, _ -> listOf(onNow) },
+            isChannelStillCurrent = { it == CHANNEL },
+            onSchedule = { throw AssertionError("unexpected schedule") },
+            onNoProgramme = { _, _ -> throw AssertionError("unexpected fallback") },
+            clockMs = { NOW },
+        )
+        assertFalse(deadLookup.start(CHANNEL, "One", RecordingPadding.DEFAULT, paddingSupported = true))
+        assertFalse(deadLookup.isRunning)
+        assertNull(deadLookup.searchingChannelId.value)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
