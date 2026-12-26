@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -178,6 +179,7 @@ fun PhoneCreateBackupDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
@@ -219,7 +221,7 @@ fun PhoneCreateBackupDialog(
                 if (ok) {
                     savedToFile = true
                 } else {
-                    saveFileError = context.getString(R.string.livetv_backup_error_file_save)
+                    saveFileError = resources.getString(R.string.livetv_backup_error_file_save)
                 }
                 isSavingFile = false
             }
@@ -230,7 +232,7 @@ fun PhoneCreateBackupDialog(
         try {
             createDocumentLauncher.launch(defaultBackupFileName(createdAtEpochMs))
         } catch (_: ActivityNotFoundException) {
-            saveFileError = context.getString(R.string.livetv_backup_error_no_file_picker)
+            saveFileError = resources.getString(R.string.livetv_backup_error_no_file_picker)
         }
     }
 
@@ -284,11 +286,11 @@ fun PhoneCreateBackupDialog(
                         onCreate = {
                             if (isCreating) return@CreateBackupConfigureContent
                             if (passphrase.length < MIN_PASSPHRASE_LENGTH || passphrase.isBlank()) {
-                                createError = context.getString(R.string.livetv_backup_error_passphrase_short)
+                                createError = resources.getString(R.string.livetv_backup_error_passphrase_short)
                                 return@CreateBackupConfigureContent
                             }
                             if (passphrase != confirmPassphrase) {
-                                createError = context.getString(R.string.livetv_backup_error_passphrase_mismatch)
+                                createError = resources.getString(R.string.livetv_backup_error_passphrase_mismatch)
                                 return@CreateBackupConfigureContent
                             }
                             scope.launch {
@@ -317,11 +319,11 @@ fun PhoneCreateBackupDialog(
                                         }
 
                                         BackupResult.InvalidPassphrase -> {
-                                            createError = context.getString(R.string.livetv_backup_error_passphrase_short)
+                                            createError = resources.getString(R.string.livetv_backup_error_passphrase_short)
                                         }
 
                                         is BackupResult.ValidationFailed -> {
-                                            createError = context.getString(
+                                            createError = resources.getString(
                                                 R.string.livetv_backup_error_validation,
                                                 outcome.errors.firstOrNull().orEmpty(),
                                             )
@@ -384,7 +386,7 @@ fun PhoneCreateBackupDialog(
                             copySensitiveCode(
                                 context = context,
                                 fallbackClipboard = clipboard,
-                                label = context.getString(R.string.livetv_backup_relay_code_label),
+                                label = resources.getString(R.string.livetv_backup_relay_code_label),
                                 code = current.upload.formattedCode,
                             )
                             copied = true
@@ -402,13 +404,13 @@ fun PhoneCreateBackupDialog(
                                         -> isRevoked = true
 
                                         is ConfigTransferResult.RateLimited ->
-                                            revokeError = context.getString(R.string.livetv_backup_relay_error_rate_limited)
+                                            revokeError = resources.getString(R.string.livetv_backup_relay_error_rate_limited)
 
                                         is ConfigTransferResult.NetworkError ->
-                                            revokeError = context.getString(R.string.livetv_backup_relay_error_network)
+                                            revokeError = resources.getString(R.string.livetv_backup_relay_error_network)
 
                                         else ->
-                                            revokeError = context.getString(R.string.livetv_backup_relay_error_revoke_failed)
+                                            revokeError = resources.getString(R.string.livetv_backup_relay_error_revoke_failed)
                                     }
                                 } finally {
                                     isRevoking = false
@@ -485,6 +487,7 @@ private fun PhoneRestoreBackupDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     var step by remember { mutableStateOf<RestoreStep>(RestoreStep.Entry) }
@@ -529,14 +532,14 @@ private fun PhoneRestoreBackupDialog(
                         is BackupFileReadResult.Ok -> {
                             when (val headerCheck = repository.previewRestore(read.blob, "")) {
                                 is BackupPreviewOutcome.UnsupportedVersion -> {
-                                    entryError = context.getString(
+                                    entryError = resources.getString(
                                         R.string.livetv_backup_error_unsupported_version,
                                         headerCheck.version,
                                     )
                                 }
 
                                 is BackupPreviewOutcome.Corrupt -> {
-                                    entryError = context.getString(R.string.livetv_backup_error_corrupt)
+                                    entryError = resources.getString(R.string.livetv_backup_error_corrupt)
                                 }
 
                                 else -> {
@@ -551,15 +554,15 @@ private fun PhoneRestoreBackupDialog(
                         }
 
                         BackupFileReadResult.TooLarge -> {
-                            entryError = context.getString(R.string.livetv_backup_error_file_too_large)
+                            entryError = resources.getString(R.string.livetv_backup_error_file_too_large)
                         }
 
                         BackupFileReadResult.Empty -> {
-                            entryError = context.getString(R.string.livetv_backup_error_file_empty)
+                            entryError = resources.getString(R.string.livetv_backup_error_file_empty)
                         }
 
                         BackupFileReadResult.ReadFailed -> {
-                            entryError = context.getString(R.string.livetv_backup_error_file_read)
+                            entryError = resources.getString(R.string.livetv_backup_error_file_read)
                         }
                     }
                 } finally {
@@ -575,7 +578,7 @@ private fun PhoneRestoreBackupDialog(
             openDocumentLauncher.launch(arrayOf("*/*"))
         } catch (_: ActivityNotFoundException) {
             dismissOnPickerCancel = false
-            entryError = context.getString(R.string.livetv_backup_error_no_file_picker)
+            entryError = resources.getString(R.string.livetv_backup_error_no_file_picker)
         }
     }
 
@@ -664,14 +667,14 @@ private fun PhoneRestoreBackupDialog(
                                                     val blob = outcome.result.blob
                                                     when (val headerCheck = repository.previewRestore(blob, "")) {
                                                         is BackupPreviewOutcome.UnsupportedVersion -> {
-                                                            entryError = context.getString(
+                                                            entryError = resources.getString(
                                                                 R.string.livetv_backup_error_unsupported_version,
                                                                 headerCheck.version,
                                                             )
                                                         }
 
                                                         is BackupPreviewOutcome.Corrupt -> {
-                                                            entryError = context.getString(
+                                                            entryError = resources.getString(
                                                                 R.string.livetv_backup_error_corrupt,
                                                             )
                                                         }
@@ -832,7 +835,7 @@ private fun PhoneRestoreBackupDialog(
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (_: Exception) {
-                                    restoreError = context.getString(R.string.livetv_backup_error_restore_failed)
+                                    restoreError = resources.getString(R.string.livetv_backup_error_restore_failed)
                                 } finally {
                                     isRestoring = false
                                 }

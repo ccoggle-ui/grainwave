@@ -134,7 +134,8 @@ internal fun rememberTimeshiftMode(timeshift: StateFlow<LiveTimeshift>): LiveTim
     val modeFlow = remember(timeshift) {
         timeshift.map { it.toMode() }.distinctUntilChanged()
     }
-    return modeFlow.collectAsState(initial = timeshift.value.toMode()).value
+    val initialMode = remember(timeshift) { timeshift.value.toMode() }
+    return modeFlow.collectAsState(initial = initialMode).value
 }
 
 /**
