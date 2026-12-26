@@ -118,6 +118,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private val preferences: LiveTvPreferences by inject()
     private val profileGate: LiveTvProfileGate by inject()
     private val liveCastUi: LiveCastUi? by lazy { getKoin().getOrNull<LiveCastUi>() }
+    private val otherVideo: LiveTvOtherVideo? by lazy { getKoin().getOrNull<LiveTvOtherVideo>() }
 
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val composeScope = CoroutineScope(SupervisorJob() + AndroidUiDispatcher.Main)
@@ -227,6 +228,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LiveTvPhonePlayerWindow.attach(this)
         restoredState = savedInstanceState
         if (profileGate.isAllowedNow()) begin()
         activityScope.launch {
@@ -246,6 +248,9 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         begun = true
         val savedInstanceState = restoredState
         restoredState = null
+        if (shouldCloseOtherVideoOnBegin(restoredFromState = savedInstanceState != null)) {
+            otherVideo?.closeForLiveTv()
+        }
         pipAllowed = supportsLivePip() && isLivePipAllowed()
         registerPipReceiver()
         controller.player?.addListener(screenOnPlayerListener)
@@ -503,6 +508,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     }
 
     override fun onDestroy() {
+        LiveTvPhonePlayerWindow.detach(this)
         runCatching { unregisterReceiver(pipReceiver) }
         releasePlayerOnce()
         recomposer.cancel()
@@ -909,7 +915,17 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         return null
     }
 
+    internal fun closeForOtherVideo() {
+        LiveTvPhonePlayerWindow.detach(this)
+        releasePlayerOnce()
+        when (livePlayerFinishModeForOtherVideo(isTaskRoot = isTaskRoot)) {
+            LivePlayerFinishMode.FINISH_AND_REMOVE_TASK -> finishAndRemoveTask()
+            LivePlayerFinishMode.FINISH_ACTIVITY -> finish()
+        }
+    }
+
     private fun releaseAndFinish() {
+        LiveTvPhonePlayerWindow.detach(this)
         releasePlayerOnce()
         finish()
     }
