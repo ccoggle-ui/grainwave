@@ -352,15 +352,13 @@ internal class LivePauseForwardingPlayer(
     private fun buildMediaMetadata(): MediaMetadata {
         val title = currentMetadata.channelName.ifBlank { fallbackTitle }
         val programme = currentMetadata.programmeTitle?.takeIf { it.isNotBlank() }
+        // Android's media controls print "null" when there is no artist.
+        val secondLine = programme ?: fallbackTitle
         return MediaMetadata.Builder()
             .setTitle(title)
+            .setSubtitle(secondLine)
+            .setArtist(secondLine)
             .setIsPlayable(true)
-            .apply {
-                if (programme != null) {
-                    setSubtitle(programme)
-                    setArtist(programme)
-                }
-            }
             .build()
     }
 
