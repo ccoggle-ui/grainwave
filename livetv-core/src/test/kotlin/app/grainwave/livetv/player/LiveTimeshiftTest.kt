@@ -528,7 +528,7 @@ class LiveTimeshiftTest {
                 assertEquals(LiveTimeshift.Lost(LiveTimeshiftLostReason.FAILED), controller.timeshift.value)
                 assertEquals(LiveState.Playing(CHANNEL), controller.state.value)
 
-                // BEHIND_LIVE_WINDOW while BehindLive -> re-prepares at 0 and emits SkippedForward.
+                // BEHIND_LIVE_WINDOW while BehindLive -> re-prepares near the oldest and emits SkippedForward.
                 controller.goLive()
                 engine.playing()
                 clock.now = 0L
@@ -536,7 +536,7 @@ class LiveTimeshiftTest {
                 controller.resumeLive()
                 clock.now = 75_000L
                 engine.error(LiveFailure(LiveFailureKind.BEHIND_LIVE_WINDOW))
-                assertEquals(0L, engine.lastSwapStartPositionMs)
+                assertEquals(OLDEST_START_MS, engine.lastSwapStartPositionMs)
                 assertEquals(true, engine.lastSwapPlayWhenReady)
                 engine.snapshot =
                     LivePlaybackSnapshot(
@@ -572,10 +572,10 @@ class LiveTimeshiftTest {
                 assertTrue(engine.seeks.isEmpty())
                 assertTrue(events.isEmpty())
 
-                // On resume, jumps to oldest (0) and emits SkippedForward.
+                // On resume, jumps to just inside the oldest point and emits SkippedForward.
                 controller.resumeLive()
-                assertEquals(listOf(0L), engine.seeks)
-                assertEquals(listOf(LiveTimeshiftEvent.SkippedForward(20_000L)), events)
+                assertEquals(listOf(OLDEST_START_MS), engine.seeks)
+                assertEquals(listOf(LiveTimeshiftEvent.SkippedForward(20_000L + OLDEST_START_MS)), events)
                 assertTrue(controller.timeshift.value is LiveTimeshift.BehindLive)
             } finally {
                 collector.cancel()
@@ -731,8 +731,8 @@ class LiveTimeshiftTest {
 
                 controller.resumeLive()
 
-                assertEquals(listOf(0L), engine.seeks)
-                assertEquals(listOf(LiveTimeshiftEvent.SkippedForward(15_000L)), events)
+                assertEquals(listOf(OLDEST_START_MS), engine.seeks)
+                assertEquals(listOf(LiveTimeshiftEvent.SkippedForward(15_000L + OLDEST_START_MS)), events)
                 assertTrue(controller.timeshift.value is LiveTimeshift.BehindLive)
             }
         }
@@ -859,8 +859,28 @@ class LiveTimeshiftTest {
             assertTrue(engine.calls.contains("swapToTimeshiftHls"))
             assertTrue(controller.timeshift.value is LiveTimeshift.BehindLive)
 
-            // Without a redraw to blame, the same answer means the session is over.
-            engine.error(LiveFailure(LiveFailureKind.NOT_FOUND, status = 404))
+        }
+
+    @Test
+    fun `a dropped segment gets one fresh playlist per playback and a second 404 ends the pause`() =
+        withController { controller ->
+            pauseIntoHls(controller)
+            clock.now += LIMIT_MS + 20_000L
+            controller.resumeLive()
+            val missing = LiveFailure(LiveFailureKind.NOT_FOUND, status = 404)
+
+            repeat(2) {
+                val swapsBefore = engine.swaps.size
+                engine.error(missing)
+                assertEquals(swapsBefore + 1, engine.swaps.size)
+                assertEquals(OLDEST_START_MS, engine.lastSwapStartPositionMs)
+                assertEquals(true, engine.lastSwapPlayWhenReady)
+                assertTrue(controller.timeshift.value is LiveTimeshift.BehindLive)
+                engine.ready()
+            }
+
+            engine.error(missing)
+            engine.error(missing)
             assertEquals(LiveTimeshift.Lost(LiveTimeshiftLostReason.EXPIRED), controller.timeshift.value)
         }
 
@@ -1780,6 +1800,9 @@ class LiveTimeshiftTest {
 
     private companion object {
         const val LIMIT_MS: Long = 60_000L
+
+        /** A tenth of the limit, which is under the 30 s cap here. */
+        const val OLDEST_START_MS: Long = 6_000L
         const val HLS_URL: String = "https://gateway.test/hls/hls-tok/index.m3u8"
         val CHANNEL: LiveChannel = LiveChannel(7001, "ESPN")
         val CHANNEL_B: LiveChannel = LiveChannel(7002, "FOX")

@@ -105,6 +105,9 @@ internal class LiveTimeshiftController(
     private var pausedFellBehindWindow: Boolean = false
     private var redrawSeekInFlight: Boolean = false
     private var suppressNextBehindWindowSkip: Boolean = false
+
+    /** A missing segment was already answered with a fresh playlist, and nothing has played since. */
+    private var missingSegmentRetried: Boolean = false
     private var pendingReanchorMediaOffsetMs: Long? = null
     private var pendingBehindWindowRecovery: BehindWindowRecovery? = null
     private var timeshiftRetryAttempts: Int = 0
@@ -181,6 +184,7 @@ internal class LiveTimeshiftController(
         inErrorRecovery = false
         resetRetryBudget()
         suppressNextBehindWindowSkip = false
+        missingSegmentRetried = false
 
         if (awaitingSwapReady) {
             completeInitialSwap(snap)
@@ -273,6 +277,13 @@ internal class LiveTimeshiftController(
         if (failure.status == 404 || failure.status == 410 || failure.kind == LiveFailureKind.NOT_FOUND) {
             if (fromRedraw && failure.status != 410 && _timeshift.value is LiveTimeshift.Paused) {
                 // The redraw may have asked for a segment that is gone while the session is not. Play finds out.
+                handleBehindLiveWindow(hlsUrl)
+                return true
+            }
+            if (failure.status != 410 && _timeshift.value is LiveTimeshift.BehindLive && !missingSegmentRetried) {
+                // The playlist can still list a segment the server has just dropped. A fresh one settles it:
+                // if the session is gone too, that request fails as well.
+                missingSegmentRetried = true
                 handleBehindLiveWindow(hlsUrl)
                 return true
             }
@@ -957,17 +968,18 @@ internal class LiveTimeshiftController(
             retryJob = null
             inErrorRecovery = false
 
+            val startMs = oldestStartMs()
             val skippedMs =
                 if (windowSlidPastPaused && snap != null) {
-                    snap.windowStartInPeriodMs - pausedPeriodPosMs
+                    snap.windowStartInPeriodMs + startMs - pausedPeriodPosMs
                 } else {
-                    (rawBehindMs - sessionLimitMs).coerceAtLeast(1L)
+                    (rawBehindMs - sessionLimitMs + startMs).coerceAtLeast(1L)
                 }
             _events.tryEmit(LiveTimeshiftEvent.SkippedForward(skippedMs))
             suppressNextBehindWindowSkip = true
-            lastKnownWindowPosMs = 0L
+            lastKnownWindowPosMs = startMs
             if (snap != null && windowSlidPastPaused) {
-                lastKnownPeriodPosMs = snap.windowStartInPeriodMs
+                lastKnownPeriodPosMs = snap.windowStartInPeriodMs + startMs
             }
             val updatedBehind = computeBehindMs(lastKnownPeriodPosMs).coerceAtMost(sessionLimitMs)
             _timeshift.value = LiveTimeshift.BehindLive(behindMs = updatedBehind, limitMs = sessionLimitMs)
@@ -980,9 +992,9 @@ internal class LiveTimeshiftController(
                         fromRawPts90k = lastKnownRawPts90k,
                         emitEvent = false,
                     )
-                engine.swapToTimeshiftHls(url = hlsUrl, startPositionMs = 0L, playWhenReady = true)
+                engine.swapToTimeshiftHls(url = hlsUrl, startPositionMs = startMs, playWhenReady = true)
             } else {
-                engine.seekTo(0L)
+                engine.seekTo(startMs)
                 engine.setStallWatchEnabled(true)
                 engine.play()
             }
@@ -1013,6 +1025,12 @@ internal class LiveTimeshiftController(
         startTicker(currentGeneration())
     }
 
+    /**
+     * Where to start when the wanted picture is gone. Not at the very front of the window: the server
+     * drops that segment within seconds, while the player's playlist can be a refresh or two old.
+     */
+    private fun oldestStartMs(): Long = (sessionLimitMs / 10).coerceAtMost(OLDEST_START_MARGIN_MS)
+
     private fun handleBehindLiveWindow(hlsUrl: String) {
         if (_timeshift.value is LiveTimeshift.Paused) {
             // Keep the frozen picture while paused; on resume we jump to the oldest point and emit skipped.
@@ -1037,10 +1055,10 @@ internal class LiveTimeshiftController(
                 emitEvent = !suppressNextBehindWindowSkip,
             )
         suppressNextBehindWindowSkip = false
-        lastKnownWindowPosMs = 0L
+        lastKnownWindowPosMs = oldestStartMs()
         engine.swapToTimeshiftHls(
             url = hlsUrl,
-            startPositionMs = 0L,
+            startPositionMs = lastKnownWindowPosMs,
             playWhenReady = shouldPlayOnPrepare(),
         )
     }
@@ -1261,6 +1279,7 @@ internal class LiveTimeshiftController(
         pausedFellBehindWindow = false
         redrawSeekInFlight = false
         suppressNextBehindWindowSkip = false
+        missingSegmentRetried = false
         pendingReanchorMediaOffsetMs = null
         pendingBehindWindowRecovery = null
         timeshiftRetryAttempts = 0
@@ -1282,6 +1301,7 @@ internal class LiveTimeshiftController(
         internal const val BEHIND_UPDATE_INTERVAL_MS: Long = 1_000L
         internal const val REFINE_THRESHOLD_MS: Long = 250L
         internal const val REDRAW_LIMIT_MARGIN_MS: Long = 10_000L
+        private const val OLDEST_START_MARGIN_MS: Long = 30_000L
         private const val EDGE_MARGIN_MS: Long = 1_000L
         private const val MAX_PAST_WINDOW_MARGIN_MS: Long = 15_000L
         private const val MAX_CATCHUP_AHEAD_MS: Long = 30_000L
