@@ -544,15 +544,18 @@ private fun RecordingRow(
                 )
             }
         }
+        // A disabled button drops its focus to the app's top menu, where a second press opens Search.
+        // Busy buttons keep focus and ignore presses instead.
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.alpha(if (busy) 0.45f else 1f),
         ) {
             if (recording.playable) {
                 LiveTvHeroActionPill(
                     label = stringResource(R.string.livetv_recordings_play),
                     icon = Icons.Filled.PlayArrow,
-                    onClick = { actions.onPlay(recording.id) },
+                    onClick = { if (!busy) actions.onPlay(recording.id) },
                     variant = LiveTvPillVariant.Filled,
                     focusRequester = actions.rowFocus.takeIf { focusButton == ResolvedRowFocusButton.Play },
                     heightOverride = 36.dp,
@@ -560,28 +563,31 @@ private fun RecordingRow(
                     iconSizeOverride = 16.dp,
                     iconLabelSpacingOverride = 6.dp,
                     labelStyle = LiveTvType.tabLabel(),
-                    enabled = !busy,
                 )
             }
             val stopVisible = running && actions.canStop
             if (stopVisible) {
                 LiveTvHeroActionPill(
                     label = stringResource(R.string.livetv_recording_stop_and_keep),
-                    onClick = { actions.onStop(recording) },
+                    onClick = { if (!busy) actions.onStop(recording) },
                     variant = LiveTvPillVariant.Hollow,
                     focusRequester = actions.rowFocus.takeIf { focusButton == ResolvedRowFocusButton.StopAndKeep },
                     heightOverride = 36.dp,
                     horizontalPaddingOverride = 16.dp,
                     labelStyle = LiveTvType.tabLabel(),
-                    enabled = !busy,
                 )
             }
             RecordingDeleteButton(
                 label = stringResource(
                     if (running) R.string.livetv_recording_cancel_and_delete else R.string.livetv_recordings_delete,
                 ),
-                onClick = { if (running) actions.onCancel(recording) else actions.onDelete(recording) },
-                enabled = !busy,
+                onClick = {
+                    when {
+                        busy -> Unit
+                        running -> actions.onCancel(recording)
+                        else -> actions.onDelete(recording)
+                    }
+                },
                 focusRequester = actions.rowFocus.takeIf {
                     focusButton == ResolvedRowFocusButton.Delete ||
                         focusButton == ResolvedRowFocusButton.CancelAndDelete
@@ -596,7 +602,6 @@ private fun RecordingRow(
 private fun RecordingDeleteButton(
     label: String,
     onClick: () -> Unit,
-    enabled: Boolean,
     focusRequester: FocusRequester? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -605,7 +610,6 @@ private fun RecordingDeleteButton(
 
     Surface(
         onClick = onClick,
-        enabled = enabled,
         interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(LiveTvShapes.PillShape),
         colors = ClickableSurfaceDefaults.colors(
@@ -617,9 +621,7 @@ private fun RecordingDeleteButton(
             pressedContentColor = Color.White,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-        modifier = Modifier
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .alpha(if (enabled) 1f else 0.45f),
+        modifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
     ) {
         Row(
             modifier = Modifier
