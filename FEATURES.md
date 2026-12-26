@@ -75,6 +75,7 @@ On by default across debug and release builds under Settings → General → Fea
 | Scoped `MediaStore` storage (API 30+) + Room metadata | ✅ | ➖ | `DownloadStorage`, `DownloadMetadataStore` |
 | Offline-first playback (local `file://`, no session) | ✅ | ➖ | `OfflineMediaResolver` |
 | Open downloads in other apps | ✅ | ➖ | Video/audio/books expose MIME-aware external-open intents |
+| Monitor a series: download new episodes automatically | ✅ | ➖ | Upstream feature: storage limit, optional delete after watching (off by default) |
 | Downloads manager UI (per-item / per-section delete, storage usage) | ✅ | ➖ | `DownloadsScreen` |
 | Boot directly to Downloads when launched offline | ✅ | ➖ | |
 
@@ -105,6 +106,9 @@ Grainwave ships no channels, playlists, or streams. Live TV comes from a self-ho
 | Reminder and recording markers in the guide | ✅ | ✅ | |
 | Programme details sheet | ✅ | ➖ | Phone guide |
 | Gateway recordings and reminders | ✅ | ✅ | TV has a reminders list |
+| Record from the live player | ✅ | ✅ | Gateway channels only. Records to the programme's end, or for 30, 60 or 120 minutes without guide data; Stop and keep saves what is recorded so far when the gateway supports it |
+| Extra time around a recording | ✅ | ✅ | Start early / End late defaults in Live TV settings and per recording, when the gateway advertises `dvr.padding`. The guide keeps the programme's own times |
+| Play a recording still in progress | ✅ | ✅ | Starts at the beginning of the recording |
 | Sports hub (scores, follows, alerts) | ✅ | ✅ | |
 | Device Setup Transfer | ✅ | ✅ | Encrypted transfer code between devices; see `PRIVACY.md` |
 | Cast a live channel | ✅ | ✅ | Phone sender, TV receiver |
