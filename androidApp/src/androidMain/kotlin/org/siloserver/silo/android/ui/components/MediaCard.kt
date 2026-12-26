@@ -41,7 +41,6 @@ import org.siloserver.silo.android.ui.navigation.LocalHeroSourceHandoff
 import org.siloserver.silo.android.ui.navigation.heroSharedKeyPrefix
 import org.siloserver.silo.android.ui.navigation.heroSource
 import java.util.UUID
-import org.siloserver.silo.common.cards.LocalCardPresentation
 import org.siloserver.silo.common.overlays.CardOverlayVariant
 import org.siloserver.silo.common.overlays.CardOverlays
 import org.siloserver.silo.common.overlays.LocalCardOverlayUiState
@@ -54,27 +53,22 @@ import org.siloserver.silo.common.i18n.currentNumberLocale
 import org.siloserver.silo.common.ui.components.WatchProgressBar
 
 object MediaGridDefaults {
-    // Same minimum as the Library grid's Normal density (CatalogViewDensity),
-    // so collections and saved lists break into the same column count as
-    // Library on every screen width — 110dp tipped them into one fewer column
-    // on scaled-up displays.
-    val PosterGridMinWidth = 104.dp
     val PosterGridHorizontalSpacing = 12.dp
     val PosterGridVerticalSpacing = 16.dp
 
     /**
-     * [PosterGridMinWidth] scaled by the card-presentation poster size.
-     * Adaptive grids scale the *minimum* cell width, so the preference
-     * shifts the column count rather than the card width (a smaller min
-     * width fits more columns).
+     * The narrowest poster in a grid: the same as the Library grid's Normal
+     * density (CatalogViewDensity), so collections and saved lists break into
+     * the same column count as Library on every screen width. The card-size
+     * preference scales this minimum, so it shifts the column count rather
+     * than the card width (a smaller minimum fits more columns).
      */
     val scaledPosterGridMinWidth: Dp
-        @Composable get() =
-            PosterGridMinWidth * LocalCardPresentation.current.posterSize.posterScale
+        @Composable get() = posterGridMinWidth()
 }
 
-/** iOS `posterAspectRatio`: 2 : 3.3 (posterCardWidth 120 / height 198). */
-const val PosterArtworkAspectRatio = 2f / 3.3f
+/** Poster artwork is 2:3, so a card this shape shows all of it (iOS `posterCardWidth` 140 x 210). */
+const val PosterArtworkAspectRatio = 2f / 3f
 
 /** The artwork shape of a card for an item of [type]: audiobook covers are square everywhere, as on iOS and tvOS. */
 fun cardArtworkAspectRatio(type: String?): Float =
@@ -91,7 +85,7 @@ fun sharedArtworkAspectRatio(types: List<String?>): Float =
 /**
  * The core media poster card used throughout the app.
  *
- * 120dp × 180dp poster (2:3, matching server poster artwork) with the watch
+ * 140dp × 210dp poster (2:3, matching server poster artwork) with the watch
  * status (a check, or the episodes left) in the top-right and a thin progress
  * bar at the bottom of the artwork.
  */
@@ -111,7 +105,7 @@ fun MediaCard(
     progress: Float? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    width: Dp = 120.dp * LocalCardPresentation.current.posterSize.posterScale,
+    width: Dp = posterRowCardWidth(),
     artworkAspectRatio: Float = cardArtworkAspectRatio(type),
     overlay: OverlayData? = null,
     actions: MediaCardActions = MediaCardActions(),
@@ -256,6 +250,17 @@ fun MediaCard(
                     belowCornerLabel = cornerLabel != null,
                 )
             }
+            DownloadedMark(menuActions.metadata?.id, clearsProgressBar = hasProgressBar)
+
+            // In the artwork box: an open menu adds an empty child, which the spaced Column would add a gap for.
+            MediaCardContextMenu(
+                menu = menu,
+                actions = menuActions,
+                isPlayed = userState?.played == true,
+                isFavorite = userState?.isFavorite == true,
+                isNotInterested = userState?.notInterested,
+                isInWatchlist = userState?.inWatchlist == true,
+            )
         }
 
         val caption = subtitle ?: year?.takeIf { it > 0 }?.let { LocaleFormat.integer(it, currentNumberLocale()) }
@@ -270,15 +275,6 @@ fun MediaCard(
         } else {
             MediaCardTitleAndCaption(title, caption, captionMaxLines = if (subtitle != null) subtitleMaxLines else Int.MAX_VALUE)
         }
-
-        MediaCardContextMenu(
-            menu = menu,
-            actions = menuActions,
-            isPlayed = userState?.played == true,
-            isFavorite = userState?.isFavorite == true,
-            isNotInterested = userState?.notInterested,
-            isInWatchlist = userState?.inWatchlist == true,
-        )
     }
 }
 
@@ -329,7 +325,7 @@ private fun MediaCardTextLinesTemplate() {
 @Composable
 fun MediaCardPlaceholder(
     modifier: Modifier = Modifier,
-    width: Dp = 120.dp * LocalCardPresentation.current.posterSize.posterScale,
+    width: Dp = posterRowCardWidth(),
     artworkAspectRatio: Float = PosterArtworkAspectRatio,
 ) {
     Column(

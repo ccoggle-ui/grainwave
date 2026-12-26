@@ -1,11 +1,22 @@
 package org.siloserver.silo.android.ui.screens.player
 
+import org.siloserver.silo.common.remote.RemoteDevices
+import org.siloserver.silo.common.remote.RemotePlayer
+import org.siloserver.silo.common.remote.Bind
+import org.siloserver.silo.common.remote.RemoteEngine
+import org.siloserver.silo.common.remote.RemotePlayerBinding
+import org.siloserver.silo.common.remote.RemoteOutput
+import org.siloserver.silo.common.remote.activeRooms
+import org.siloserver.silo.common.remote.isPlayingInGroup
+import org.siloserver.silo.common.remote.isCueing
+
 import org.siloserver.silo.common.player.watchparty.WatchPartyOverlay
 import org.siloserver.silo.common.i18n.uiText
 import org.siloserver.silo.common.i18n.text
 import android.app.Activity
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
@@ -56,11 +67,15 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.PictureInPictureModeChangedInfo
+import androidx.core.util.Consumer
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -70,11 +85,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import org.siloserver.silo.common.player.PlayWhenReadyReconciliationGate
+import org.siloserver.silo.common.player.reportsOwnPlayWhenReady
 import org.siloserver.silo.android.ui.components.rememberVideoSeekIntervals
 import org.siloserver.silo.android.cast.GOOGLE_CAST_LEGACY_SEEK_INTERVALS
 import androidx.media3.common.VideoSize
@@ -85,10 +102,14 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import androidx.navigation.NavHostController
 import org.siloserver.silo.common.player.ActivePlayerHolder
+import org.siloserver.silo.common.player.VideoSeekRouter
+import org.siloserver.silo.common.player.timelineOffsetMs
+import org.siloserver.silo.common.player.streamMayTakeLocalRoute
 import org.siloserver.silo.common.player.AudioCapabilityManager
 import org.siloserver.silo.common.player.SiloPlaybackService
+import org.siloserver.silo.common.player.clearFailedSessionStream
+import org.siloserver.silo.common.player.stopSessionPlayerOnScreenExit
 import org.siloserver.silo.common.player.DisplayHdrProbe
 import org.siloserver.silo.common.player.playbackDisplayId
 import org.siloserver.silo.common.player.plannedVideoRouteFor
@@ -102,7 +123,9 @@ import org.siloserver.silo.common.player.playerErrorMountAttribution
 import org.siloserver.silo.common.player.RefreshRateMatcher
 import org.siloserver.silo.common.player.rememberPlayerSpinnerVisible
 import org.siloserver.silo.common.player.SessionState
+import org.siloserver.silo.common.player.SubtitleFontsNotice
 import org.siloserver.silo.common.player.SubtitleManager
+import org.siloserver.silo.common.player.subtitle.liveCueTracks
 import org.siloserver.silo.common.player.videoPlayerViewport
 import org.siloserver.silo.common.player.VideoPlayerMediaSpec
 import org.siloserver.silo.common.player.plannedProgressiveBitrateBps
@@ -123,6 +146,7 @@ import org.siloserver.silo.common.player.video.selectedMountedAudioOrdinal
 import org.siloserver.silo.common.player.video.PlaybackStartupStallDetector
 import org.siloserver.silo.common.player.video.PlaybackRuntimeCorrectionMetrics
 import org.siloserver.silo.common.player.video.PostResumeVideoStallDetector
+import org.siloserver.silo.common.player.holdsOwnStream
 import org.siloserver.silo.common.player.isSubtitleSelected
 import org.siloserver.silo.common.player.renderableMountedTextTracks
 import org.siloserver.silo.common.player.isSubtitleSelectionApplied
@@ -134,11 +158,12 @@ import org.siloserver.silo.model.playback.executableMedia3ClientTransformations
 import org.siloserver.silo.model.playback.activeOriginalHttpClaims
 import org.siloserver.silo.model.watchtogether.MemberRole
 import org.siloserver.silo.model.watchtogether.RoomPlaybackState
+import org.siloserver.silo.model.watchtogether.SetSelectionRequest
 import org.siloserver.silo.android.cast.SiloCastState
-import org.siloserver.silo.android.ui.navigation.Route
 import org.siloserver.silo.common.player.watchparty.IssuedSeekTracker
 import org.siloserver.silo.common.player.watchparty.WatchPartyPlayback
 import org.siloserver.silo.common.player.watchparty.localizedWatchPartyNotice
+import org.siloserver.silo.android.ui.screens.watchparty.WatchPartyHandoff
 import org.siloserver.silo.android.ui.screens.watchparty.WatchPartyPanelSheet
 import org.siloserver.silo.android.ui.screens.watchparty.formatWatchPartyNames
 import org.siloserver.silo.android.ui.screens.watchparty.rememberWatchPartyReconnectNotice
@@ -153,6 +178,7 @@ import org.siloserver.silo.watchtogether.WatchPartyAvailabilityRepository
 import org.siloserver.silo.watchtogether.watchPartyEligibility
 import org.siloserver.silo.watchtogether.watchPartyErrorText
 import org.siloserver.silo.watchtogether.watchPartyInviteUrl
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.google.common.util.concurrent.MoreExecutors
@@ -163,8 +189,10 @@ import org.siloserver.silo.android.cast.SiloCastButton
 import org.siloserver.silo.android.cast.SiloCastOverlay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 import org.koin.compose.koinInject
@@ -259,15 +287,20 @@ private fun SubtitleIdentity.requiresMountedMobileSelection(): Boolean =
  * @param initialAudioTrackIndex Optional explicit audio selection from the detail screen
  * @param initialSubtitleTrackIndex Optional explicit subtitle selection from the detail screen
  * @param resumePositionOverride Optional start position supplied by the launcher
- * @param navController Navigation controller for back navigation
+ * @param onClose leaves the player the way Back does
+ * @param onOpenPartyHub replaces the player with the Watch Party hub
+ * @param onOpenPartyLobby replaces the player with this party's lobby
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun PlayerScreen(
+    remotePlayback: org.siloserver.silo.network.apiv2.RemoteStart? = null,
     contentId: String,
     libraryId: Int? = null,
     initialFileId: Int? = null,
     initialVersionChosen: Boolean = false,
+    /** The viewer's choice between the copy saved on this device and the stream; null when not asked. */
+    source: PlaySource? = null,
     initialQuality: String? = null,
     initialAudioTrackIndex: Int? = null,
     initialSubtitleTrackIndex: Int? = null,
@@ -278,15 +311,19 @@ fun PlayerScreen(
     roomId: String? = null,
     // The running shuffle this item is a pick of (see PlayerViewModel.attachShuffle).
     shuffleId: String? = null,
-    navController: NavHostController,
+    onClose: () -> Unit,
+    onOpenPartyHub: () -> Unit,
+    onOpenPartyLobby: (roomId: String) -> Unit,
     viewModel: PlayerViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
+    val strings = LocalResources.current
     val activity = context as? Activity
     val density = LocalDensity.current
     val tabletopPosture = rememberTabletopPlayerPosture(activity)
     val lifecycleOwner = LocalLifecycleOwner.current
     val activePlayerHolder: ActivePlayerHolder = koinInject()
+    val videoSeekRouter: VideoSeekRouter = koinInject()
     val pictureInPictureCoordinator: SiloPictureInPictureCoordinator = koinInject()
     val playerSettingsStore: org.siloserver.silo.common.settings.PlayerSettingsStore = koinInject()
     val uiState by viewModel.presentationState.collectAsState()
@@ -309,13 +346,15 @@ fun PlayerScreen(
     var playerViewRef by remember { mutableStateOf<PlayerView?>(null) }
     var surfaceRecoveryGeneration by remember { mutableIntStateOf(0) }
     val latestIsInPictureInPictureMode by rememberUpdatedState(isInPictureInPictureMode)
+    val castManager: org.siloserver.silo.android.cast.SiloCastSessionManager = koinInject()
+    val inRoom = !roomId.isNullOrBlank()
     // The activity's stop, not this destination's: closing the player stops
     // the destination too, and that exit sends the real plan summary itself.
     DisposableEffect(activity) {
         val activityLifecycle = (activity as? LifecycleOwner)?.lifecycle
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && activity?.isChangingConfigurations != true) {
-                viewModel.onAppLeftForeground()
+                viewModel.onAppLeftForeground(casting = !inRoom && castManager.castState.value.isConnected)
                 if (!latestIsInPictureInPictureMode) {
                     val live = viewModel.uiState.value
                     live.sessionId?.let { sessionId ->
@@ -375,7 +414,6 @@ fun PlayerScreen(
     var pictureInPictureSourceRect by remember { mutableStateOf<Rect?>(null) }
     var nextUpVideoBounds by remember { mutableStateOf<Rect?>(null) }
     var playerRootBounds by remember { mutableStateOf<Rect?>(null) }
-    var fastForwardHoldActive by remember { mutableStateOf(false) }
     val originalWindowBrightness = remember(activity) {
         activity?.window?.attributes?.screenBrightness
     }
@@ -407,8 +445,6 @@ fun PlayerScreen(
     // remote. When a Cast session connects, local Media3 is paused and a
     // "casting to <device>" overlay takes over; on disconnect, local playback
     // resumes at the remote position (Fix 6).
-    val castManager: org.siloserver.silo.android.cast.SiloCastSessionManager = koinInject()
-    val inRoom = !roomId.isNullOrBlank()
     val liveCastState by castManager.castState.collectAsState()
     // Cast stays out of a Watch Party (D7): no button, no pause or resume on
     // connect, no takeover overlay.
@@ -475,15 +511,75 @@ fun PlayerScreen(
     val roomCatchingUp by watchParty?.catchingUp.collectOrDefault(false)
     val roomOfferLowerQuality by watchParty?.offerLowerQuality.collectOrDefault(false)
     val roomSuspended by viewModel.roomSuspended.collectAsState()
+    // The room's countdown can cover this same item without a local Next Up.
+    // The controller listener can also outlive the item it started with.
+    var touchesLocked by remember(
+        uiState.contentId, uiState.showUpNext, uiState.error, castState.isConnected, roomSnapshot?.upNext != null,
+    ) { mutableStateOf(false) }
+    val clearTouchLock by rememberUpdatedState { touchesLocked = false }
+    if (touchesLocked) {
+        DisposableEffect(viewModel) {
+            viewModel.onTouchLockChanged(true)
+            onDispose { viewModel.onTouchLockChanged(false) }
+        }
+    }
 
-    // Leaves the player the way Back does. With nothing behind the player
-    // (launcher, deep link, or notification open) popBackStack can't land
-    // anywhere and leaves a blank NavHost, so finish cleanly instead. Runs once.
+    // Leaves the player the way Back does. Runs once.
     fun exitPlayer() {
         if (exitRequested) return
         exitRequested = true
         viewModel.onExit()
-        if (!navController.popBackStack()) activity?.finish()
+        onClose()
+    }
+
+    val devices: RemoteDevices = koinInject()
+    val inGroup = devices.isPlayingInGroup(uiState.sessionId)
+    var fastForwardHoldActive by remember(inGroup, uiState.sessionId) { mutableStateOf(false) }
+    val windowInfo = LocalWindowInfo.current
+    val remoteEngine = remember(viewModel) {
+        RemoteEngine(
+            paused = { viewModel.uiState.value.isPaused },
+            grouped = { devices.state.value.isGroupedOn(viewModel.uiState.value.contentId) },
+            watched = { windowInfo.isWindowFocused },
+            sourcePosition = viewModel::groupSourcePosition,
+        )
+    }
+    val remoteOwner = remember(viewModel) {
+        RemotePlayer(
+            position = remoteEngine::position,
+            ready = remoteEngine::ready,
+            ended = remoteEngine::ended,
+            interrupted = remoteEngine::interrupted,
+            visible = { (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) != false },
+            start = remoteEngine::start,
+            regain = remoteEngine::regain,
+            hold = remoteEngine::hold,
+            speeds = viewModel::setRoomCorrectionRate,
+            speed = remoteEngine::speed,
+            play = { playing, byViewer ->
+                viewModel.applyGroupPlaying(playing, byViewer)
+                if (!playing) remoteEngine.pause()
+            },
+            seek = viewModel::applyGroupSeek,
+            exit = { viewModel.remoteStop() },
+            unsettledSeek = { viewModel.unsettledSeekTarget },
+            seeking = { viewModel.isSeekPending },
+            autoAdvances = { viewModel.autoAdvances },
+            asksIfWatching = { viewModel.asksIfWatching },
+            audio = { viewModel.audioOutput.value },
+        )
+    }
+    RemotePlayerBinding(devices, viewModel.uiState, remoteOwner) { sample ->
+        val version = sample.versions.getOrNull(sample.selectedVersionIndex)
+        RemoteOutput(
+            sample.contentId, sample.mediaFileId, sample.sessionId, sample.position, sample.duration, sample.isPaused,
+            selectedServerAudioTrackIndex(sample.selectedAudioIndex, version?.audioTracks.orEmpty()),
+            selectedServerSubtitleTrackIndex(sample.selectedSubtitleIndex, sample.subtitleTracks),
+            !sample.isLoading && !sample.awaitingFirstFrame, sample.error != null, remotePlayback?.attempt,
+            eligible = !inRoom && !castState.isConnected && shuffleId == null,
+            buffering = sample.isBuffering,
+            advancing = sample.isNextUpTransitioning && sample.error == null,
+        )
     }
 
     // Replaces the player with the Watch Party hub: after process death (the
@@ -493,11 +589,7 @@ fun PlayerScreen(
         if (exitRequested) return
         exitRequested = true
         viewModel.onExit()
-        if (!navController.popBackStack(Route.WatchPartyHub.ROUTE, inclusive = false)) {
-            navController.navigate(Route.WatchPartyHub().route) {
-                popUpTo(Route.Player.ROUTE) { inclusive = true }
-            }
-        }
+        onOpenPartyHub()
     }
 
     // Every play/pause input in a party. While playback is held locally
@@ -541,7 +633,7 @@ fun PlayerScreen(
         }
         if (present == null) {
             if (!exitRequested && party.ended.value == null) {
-                Toast.makeText(context, context.getString(CommonR.string.player_watchParty_unavailable), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, strings.getString(CommonR.string.player_watchParty_unavailable), Toast.LENGTH_SHORT).show()
                 exitPlayer()
             }
             return@LaunchedEffect
@@ -553,13 +645,11 @@ fun PlayerScreen(
                 snapshot == null || snapshot.roomId != id -> if (party.ended.value == null) exitPlayer()
                 snapshot.confirmedLobby -> {
                     if (snapshot.selfRole != MemberRole.Host) {
-                        Toast.makeText(context, context.getString(CommonR.string.player_watchParty_hostStoppedPlayback), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, strings.getString(CommonR.string.player_watchParty_hostStoppedPlayback), Toast.LENGTH_SHORT).show()
                     }
                     exitRequested = true
                     viewModel.onExit()
-                    navController.navigate(Route.WatchPartyLobby(id).route) {
-                        popUpTo(Route.Player.ROUTE) { inclusive = true }
-                    }
+                    onOpenPartyLobby(id)
                 }
             }
         }
@@ -613,7 +703,7 @@ fun PlayerScreen(
             val leftBehind = watchPartyLeftBehindNames(previous, next)
             if (leftBehind.isNotEmpty()) {
                 roomEventNotice = SystemClock.elapsedRealtime() to
-                    context.getString(CommonR.string.player_watchParty_continuingWithout, formatWatchPartyNames(leftBehind))
+                    strings.getString(CommonR.string.player_watchParty_continuingWithout, formatWatchPartyNames(leftBehind))
             }
             previous = next
         }
@@ -624,7 +714,7 @@ fun PlayerScreen(
         party.catchingUp.collect { catchingUp ->
             if (catchingUp && !wasCatchingUp) {
                 roomEventNotice = SystemClock.elapsedRealtime() to
-                    context.getString(CommonR.string.player_watchParty_keptPlaying)
+                    strings.getString(CommonR.string.player_watchParty_keptPlaying)
             }
             wasCatchingUp = catchingUp
         }
@@ -635,10 +725,14 @@ fun PlayerScreen(
         if (roomEventNotice?.first == shown.first) roomEventNotice = null
     }
 
+    // Solo video has its own window with no page of the app behind it, so Back
+    // closes that window. Menus and prompts register later and take Back first.
+    BackHandler(enabled = !inRoom) { exitPlayer() }
+
     // Back in a party opens the party panel over the retained player; the
     // panel's own actions decide whether the player goes away.
     var partyPanelVisible by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = inRoom && !partyPanelVisible) { partyPanelVisible = true }
+    BackHandler(enabled = inRoom && !partyPanelVisible && !touchesLocked) { partyPanelVisible = true }
 
     // Denied, reconnecting, and undelivered inputs each show, repeats included.
     LaunchedEffect(watchParty) {
@@ -707,11 +801,6 @@ fun PlayerScreen(
             exitPlayer()
         }
     }
-    LaunchedEffect(Unit) {
-        viewModel.closeOnPlaybackEnd.collect {
-            if (!exitRequested) exitPlayer()
-        }
-    }
 
     // Surface transient Watch Party server rejections as a brief Toast. These
     // flow on the repository's errors stream and never eject the user. Only
@@ -736,10 +825,14 @@ fun PlayerScreen(
     // Seeks this screen sends to Media3, so a party can tell a notification,
     // headset, or Assistant seek from its own.
     val issuedSeeks = remember { IssuedSeekTracker() }
+    // The player's own clock. The MediaController reports the title's time,
+    // which a stream that starts part way through runs behind.
+    val streamPlayer: () -> Player? = { activePlayerHolder.player.value }
     val sampleRoomEngine: (Player) -> Unit = { player ->
+        val offsetMs = player.currentMediaItem?.timelineOffsetMs ?: 0L
         viewModel.onRoomEngineSample(
-            positionMs = player.currentPosition,
-            bufferedPositionMs = player.bufferedPosition,
+            positionMs = player.currentPosition - offsetMs,
+            bufferedPositionMs = player.bufferedPosition - offsetMs,
             playWhenReady = player.playWhenReady,
             isPlaying = player.isPlaying,
             playbackState = player.playbackState,
@@ -753,6 +846,7 @@ fun PlayerScreen(
     // underlying player). Re-binds automatically when the engine swaps.
     val sessionPlayer by activePlayerHolder.player.collectAsState()
     val backendPlayer = sessionPlayer
+    remoteEngine.Bind(sessionPlayer, playWhenReadyReconciliationGate)
     val videoBackend = remember(backendPlayer, backendFactory) {
         backendPlayer?.let { player ->
             backendFactory.create(
@@ -791,7 +885,30 @@ fun PlayerScreen(
             viewModel.onBackendCapabilities(backend.capabilities)
         }
     }
+    // The stats' Connection path row follows each mount and the Local route.
+    LaunchedEffect(videoBackend) {
+        videoBackend?.connectionPath?.collect(viewModel::onConnectionPath)
+    }
 
+    val latestVideoBackend by rememberUpdatedState(videoBackend)
+    // The player only while it holds what this screen mounted. Every screen
+    // shares it, so another one (a play link opened beside this) can have put
+    // its own title there, and swiping the app away empties it.
+    val ownStream: () -> Player? = {
+        streamPlayer()?.takeIf {
+            it.holdsOwnStream(latestVideoBackend?.activeMountInstanceId, viewModel.uiState.value.contentId)
+        }
+    }
+    val samplePosition: () -> Unit = {
+        ownStream()?.let { stream ->
+            viewModel.onPositionChanged(
+                stream.currentPosition,
+                stream.duration,
+                stream.bufferedPosition.coerceAtLeast(0L),
+                renderedFrames = stream.renderedVideoFrames(),
+            )
+        }
+    }
     DisposableEffect(context) {
         val sessionToken = SessionToken(
             context,
@@ -812,19 +929,47 @@ fun PlayerScreen(
             )
             // A configuration recreation releases only this controller connection;
             // the retained ViewModel and service player keep the active session.
-            // A real destination exit still clears Media3 before releasing.
-            mediaController?.let { controller ->
-                if (shouldClearPlayback) {
-                    runCatching {
-                        controller.pause()
-                        controller.stop()
-                        controller.clearMediaItems()
-                    }
-                }
-                controller.release()
+            // A real destination exit still clears Media3 before releasing,
+            // unless a player screen that replaced this one has already mounted
+            // its stream.
+            if (shouldClearPlayback) {
+                stopSessionPlayerOnScreenExit(
+                    player = activePlayerHolder.player.value,
+                    ownMountInstanceId = latestVideoBackend?.activeMountInstanceId,
+                )
             }
+            mediaController?.release()
             mediaController = null
             if (!future.isDone) future.cancel(true)
+        }
+    }
+
+    // A failed skip or reload leaves the last stream on the player, sound and
+    // all. Collected, because composition stops while the phone is locked.
+    LaunchedEffect(sessionPlayer, videoBackend) {
+        viewModel.uiState.map { it.error != null }.distinctUntilChanged().collect { failed ->
+            if (failed) clearFailedSessionStream(sessionPlayer, videoBackend?.activeMountInstanceId)
+        }
+    }
+
+    // Next episode is Off. In the background the position stops updating and
+    // composition stops, so report the end and clear the player here.
+    LaunchedEffect(Unit) {
+        viewModel.closeOnPlaybackEnd.collect {
+            if (exitRequested) return@collect
+            samplePosition()
+            exitPlayer()
+            stopSessionPlayerOnScreenExit(activePlayerHolder.player.value, latestVideoBackend?.activeMountInstanceId)
+        }
+    }
+
+    // The finished item behind a failed Up Next stops here too while the phone is locked.
+    LaunchedEffect(mediaController, playWhenReadyReconciliationGate) {
+        val controller = mediaController ?: return@LaunchedEffect
+        viewModel.uiState.map { it.finishedBehindUpNext }.distinctUntilChanged().collect { finished ->
+            if (finished && controller.playWhenReady && playWhenReadyReconciliationGate.requestProgrammaticChange(false)) {
+                controller.playWhenReady = false
+            }
         }
     }
 
@@ -848,6 +993,7 @@ fun PlayerScreen(
     // locally (the dongle is now the surface). On disconnect, resume where the
     // remote left off (Fix 6: getLastPosition).
     LaunchedEffect(castState.isConnected) {
+        viewModel.castOwnsPlayback = castState.isConnected
         if (castState.isConnected && !wasCasting) {
             wasCasting = true
             viewModel.remotePause()
@@ -865,7 +1011,8 @@ fun PlayerScreen(
             val resumeAt = castManager.getLastPosition()
             if (resumeAt > 0.0) viewModel.remoteSeek(resumeAt)
             viewModel.remoteUnpause()
-            mediaController?.let { controller ->
+            // Still paused: Up Next stands over a finished item.
+            mediaController?.takeUnless { viewModel.uiState.value.isPaused }?.let { controller ->
                 if (!controller.playWhenReady) {
                     if (playWhenReadyReconciliationGate.requestProgrammaticChange(true)) {
                         controller.play()
@@ -880,8 +1027,8 @@ fun PlayerScreen(
     val hdrEnabled by viewModel.hdrEnabled.collectAsState()
     val preferredPlaybackSpeed by viewModel.playbackSpeed.collectAsState()
     // A speed other than 1x plays only on decoded audio (see
-    // PlaybackSpeedAudioPolicy). A party ignores the saved speed.
-    val decodedAudioForSpeed = !inRoom && PlaybackSpeedAudioPolicy.needsDecodedAudio(preferredPlaybackSpeed)
+    // PlaybackSpeedAudioPolicy). Groups and parties ignore the saved speed.
+    val decodedAudioForSpeed = !inRoom && !inGroup && PlaybackSpeedAudioPolicy.needsDecodedAudio(preferredPlaybackSpeed)
     var presetsDecodedAudioForSpeed by remember(videoBackend) { mutableStateOf(false) }
     val presetsSettle = remember(videoBackend) { TrackSelectionSettle(TrackSelectionSettleMs) }
 
@@ -956,11 +1103,12 @@ fun PlayerScreen(
         preferredPlaybackSpeed,
         fastForwardHoldActive,
         inRoom,
+        inGroup,
         roomCorrectionRate,
         audioOutput,
     ) {
         val controller = mediaController ?: return@LaunchedEffect
-        if (inRoom) {
+        if (inRoom || inGroup) {
             controller.setPlaybackSpeed((roomCorrectionRate ?: 1.0).toFloat())
         } else if (fastForwardHoldActive) {
             controller.setPlaybackSpeed(2.0f)
@@ -984,6 +1132,8 @@ fun PlayerScreen(
         if (inRoom) return@LaunchedEffect
         if (!viewModel.claimInitialRouteLoad()) return@LaunchedEffect
         viewModel.attachShuffle(shuffleId)
+        source?.let { viewModel.choosePlaySource(it, contentId, initialFileId) }
+        remotePlayback?.let { viewModel.continueUnattended(it.autoAdvances) }
         viewModel.loadContent(
             libraryId = libraryId,
             contentId = contentId,
@@ -994,6 +1144,11 @@ fun PlayerScreen(
             initialSubtitleTrackIndex = initialSubtitleTrackIndex,
             resumePositionOverride = resumePositionOverride,
             routeResumePositionSeconds = resumePositionOverride,
+            suppressResumeRewind = remotePlayback != null,
+            remoteAttempt = remotePlayback?.attempt,
+            subtitlePicked = remotePlayback?.subtitlePicked != false,
+            preservePaused = remotePlayback?.paused,
+            playIntent = true,
         )
     }
 
@@ -1039,145 +1194,115 @@ fun PlayerScreen(
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 
-    // Orientation policy (iOS PlayerOrientationCoordinator parity): entering
-    // the player locks to landscape by default; the persisted "rotateFreely"
-    // opt-out (HUD lock toggle / synced setting) falls back to USER so the
-    // system rotation preference stays in charge. Android 16 ignores requested
-    // orientation on 600dp+ displays, so those layouts stay adaptive and the
-    // overlay disables the lock affordance instead of claiming a no-op lock.
-    // Released on exit by the immersive effect's UNSPECIFIED restore above.
-    // Wait for the persisted preference before touching the activity: the
-    // resolved flow is null until it arrives, and applying the eager locked
-    // default on the first frame would snap rotateFreely users back to
-    // landscape on every player entry.
-    val smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp
-    val orientationLockSupported = supportsPlayerOrientationLock(
+    // Wait for the saved mode before requesting orientation. Android 16
+    // large screens, tabletop posture and casting own their own geometry.
+    val configuration = LocalConfiguration.current
+    val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val canRotate = supportsPlayerOrientationLock(
         sdkInt = Build.VERSION.SDK_INT,
-        smallestScreenWidthDp = smallestScreenWidthDp,
-    )
-    val orientationLockedResolved by viewModel.orientationLockedResolved.collectAsState()
-    LaunchedEffect(
-        activity,
-        orientationLockedResolved,
-        castState.isConnected,
-        orientationLockSupported,
-        tabletopPosture,
-    ) {
-        // While casting, the screen shows the cast takeover panel, not video —
-        // no reason to force landscape (and it must unlock if already forced).
-        // Large Android 16 displays likewise own their orientation by platform
-        // policy. Tabletop posture also owns its physical orientation; forcing
-        // landscape can rotate a horizontal hinge back into book posture.
-        if (castState.isConnected || !orientationLockSupported || tabletopPosture != null) {
+        smallestScreenWidthDp = configuration.smallestScreenWidthDp,
+    ) && !castState.isConnected && tabletopPosture == null
+    val savedLock by viewModel.orientationLockedResolved.collectAsState()
+    var sessionRotation by remember { mutableStateOf<PlayerRotation?>(null) }
+    val rotation = sessionRotation ?: savedLock?.let(PlayerRotation::fromPreference)
+    // Request nothing while small. If Android has to turn the window as it leaves Picture in Picture, it
+    // can lose the window's surface: a black player that ignores touch. The player resumes once it has left.
+    LaunchedEffect(activity, rotation, canRotate, isInPictureInPictureMode) {
+        if (!canRotate || isInPictureInPictureMode) {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            return@LaunchedEffect
-        }
-        val locked = orientationLockedResolved ?: return@LaunchedEffect
-        activity?.requestedOrientation = if (locked) {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_USER
+        } else if (rotation != null) {
+            lifecycleOwner.lifecycle.withResumed { activity?.requestedOrientation = rotation.request }
         }
     }
+    if (canRotate && rotation != null) {
+        FollowManualRotation(rotation, landscape) { sessionRotation = null }
+    }
 
-    // The notification's second line, in the app language when the mount reads it.
-    val mediaSubtitle = uiState.displaySubtitle()
-
-    // Set up the media item when stream URL becomes available
-    LaunchedEffect(
-        videoBackend,
-        uiState.sessionId,
-        uiState.streamUrl,
-        uiState.playMethod,
-        uiState.playbackPlan,
-        uiState.delivery,
-        uiState.startPosition,
-        uiState.mediaMountGeneration,
-    ) {
-        if (exitRequested) return@LaunchedEffect
+    // Set up the media item when its stream is ready, on screen or not.
+    LaunchedEffect(videoBackend, lifecycleOwner, inRoom) {
         val backend = videoBackend ?: return@LaunchedEffect
-        val streamUrl = uiState.streamUrl ?: return@LaunchedEffect
-        val playMethod = uiState.playMethod ?: return@LaunchedEffect
-        if (!viewModel.shouldApplyMediaMount(uiState.mediaMountGeneration)) return@LaunchedEffect
-        val serverUrl = uiState.serverUrl
-        // serverUrl is intentionally empty for local-file playback (offline
-        // path sets streamUrl to a local file/content URI and serverUrl=""). For remote playback
-        // we still need to wait for the server session to resolve.
-        val isLocalMedia = streamUrl.startsWith("file://") || streamUrl.startsWith("content://")
-        if (!isLocalMedia && serverUrl.isEmpty()) return@LaunchedEffect
+        mountStreams(viewModel.presentationState, lifecycleOwner.lifecycle, waitForScreen = inRoom) { state ->
+            if (exitRequested) return@mountStreams
+            val streamUrl = state.streamUrl ?: return@mountStreams
+            val playMethod = state.playMethod ?: return@mountStreams
+            if (!viewModel.shouldApplyMediaMount(state.mediaMountGeneration)) return@mountStreams
+            val serverUrl = state.serverUrl
+            // serverUrl is intentionally empty for local-file playback (offline
+            // path sets streamUrl to a local file/content URI and serverUrl=""). For remote playback
+            // we still need to wait for the server session to resolve.
+            val isLocalMedia = streamUrl.startsWith("file://") || streamUrl.startsWith("content://")
+            if (!isLocalMedia && serverUrl.isEmpty()) return@mountStreams
 
-        // Transport selection belongs to PlayerViewModel. In particular, never
-        // replace an online V3 stream with a downloaded URI here: doing so would
-        // mount local bytes while the ViewModel continued to map seeks through
-        // the server plan's source/player timeline. The offline-first path
-        // already publishes its local URI with no session or playback plan.
-        val effectiveStreamUrl = streamUrl
-        val plan = uiState.playbackPlan
-        val delivery = plan?.delivery ?: uiState.delivery
+            // Transport selection belongs to PlayerViewModel. In particular, never
+            // replace an online V3 stream with a downloaded URI here: doing so would
+            // mount local bytes while the ViewModel continued to map seeks through
+            // the server plan's source/player timeline. The offline-first path
+            // already publishes its local URI with no session or playback plan.
+            val effectiveStreamUrl = streamUrl
+            val plan = state.playbackPlan
+            val delivery = plan?.delivery ?: state.delivery
 
-        val mediaSpec = VideoPlayerMediaSpec(
-            contentId = uiState.contentId,
-            mountToken = uiState.mediaMountGeneration,
-            streamUrl = effectiveStreamUrl,
-            // Local files play as progressive (DIRECT), regardless of how
-            // the server originally provisioned the session.
-            playMethod = playMethod,
-            delivery = delivery,
-            serverUrl = serverUrl,
-            container = uiState.container,
-            subtitles = subtitlesForVideoMediaMount(
-                subtitles = uiState.subtitleTracks,
-                playbackPlan = plan,
-                subtitleIdentity = uiState.localSubtitleMountIdentity
-                    ?: uiState.committedSubtitleIdentity,
-            ),
-            title = uiState.title.ifBlank { null },
-            subtitle = mediaSubtitle.ifBlank { null },
-            artworkUrl = uiState.artworkUrl,
-            startPositionSeconds = uiState.startPosition,
-            timelineOffsetSeconds = plan?.timeline?.timelineOffsetSeconds ?: 0.0,
-            durationSeconds = viewModel.uiState.value.duration,
-            audioPassthroughCodecs = plan.validatedPassthroughCodecs(),
-            requestHeaders = uiState.requestHeaders,
-            expectedDynamicRange = plan?.source?.hdrFormat,
-            expectedColorRange = plan.validatedColorRangeFallback(),
-            transformations = plan?.executableMedia3ClientTransformations().orEmpty(),
-            runtimeCorrections = plan?.runtimeCorrections.orEmpty(),
-            activeClaims = plan?.activeOriginalHttpClaims().orEmpty(),
-            // Watch Party playback stays on the saved address.
-            allowsLocalRoute = !inRoom,
-            plannedBitrateBps = if (!isLocalMedia) plannedProgressiveBitrateBps(plan, delivery) else null,
-        )
-        if (!isLocalMedia && uiState.sessionId != null) {
-            PlaybackRuntimeCorrectionMetrics.reset()
-            dvSanitizerReported = false
-            startupStallDetector.onMounted(
-                sessionKey = mountedPlaybackKey(uiState.sessionId, effectiveStreamUrl, plan, uiState.mediaMountGeneration),
+            val mediaSpec = VideoPlayerMediaSpec(
+                contentId = state.contentId,
+                mountToken = state.mediaMountGeneration,
+                streamUrl = effectiveStreamUrl,
+                // Local files play as progressive (DIRECT), regardless of how
+                // the server originally provisioned the session.
                 playMethod = playMethod,
-                startPositionMs = mediaSpec.startPositionMs,
-                nowMs = SystemClock.elapsedRealtime(),
-                clientTransformations = mediaSpec.transformations,
+                delivery = delivery,
+                serverUrl = serverUrl,
+                container = state.container,
+                subtitles = subtitlesForVideoMediaMount(
+                    subtitles = state.subtitleTracks,
+                    playbackPlan = plan,
+                    subtitleIdentity = state.localSubtitleMountIdentity
+                        ?: state.committedSubtitleIdentity,
+                ),
+                title = state.title.ifBlank { null },
+                subtitle = state.displaySubtitle(context).ifBlank { null },
+                artworkUrl = state.artworkUrl,
+                startPositionSeconds = state.startPosition,
+                timelineOffsetSeconds = plan?.timeline?.timelineOffsetSeconds ?: 0.0,
+                durationSeconds = viewModel.uiState.value.duration,
+                audioPassthroughCodecs = plan.validatedPassthroughCodecs(),
+                requestHeaders = state.requestHeaders,
+                authorizedMediaOriginSessionId = state.authorizedMediaOriginSessionId,
+                expectedDynamicRange = plan?.source?.hdrFormat,
+                expectedColorRange = plan.validatedColorRangeFallback(),
+                transformations = plan?.executableMedia3ClientTransformations().orEmpty(),
+                runtimeCorrections = plan?.runtimeCorrections.orEmpty(),
+                activeClaims = plan?.activeOriginalHttpClaims().orEmpty(),
+                // Watch Party playback stays on the saved address, but on a Direct-only device.
+                allowsLocalRoute = streamMayTakeLocalRoute(inWatchParty = inRoom, plan),
+                plannedBitrateBps = if (!isLocalMedia) plannedProgressiveBitrateBps(plan, delivery) else null,
             )
-            postResumeStallDetector.onMounted(
-                mountedPlaybackKey(uiState.sessionId, effectiveStreamUrl, plan, uiState.mediaMountGeneration),
-            )
+            if (!isLocalMedia && state.sessionId != null) {
+                PlaybackRuntimeCorrectionMetrics.reset()
+                dvSanitizerReported = false
+                startupStallDetector.onMounted(
+                    sessionKey = mountedPlaybackKey(state.sessionId, effectiveStreamUrl, plan, state.mediaMountGeneration),
+                    playMethod = playMethod,
+                    startPositionMs = mediaSpec.startPositionMs,
+                    nowMs = SystemClock.elapsedRealtime(),
+                    clientTransformations = mediaSpec.transformations,
+                )
+                postResumeStallDetector.onMounted(
+                    mountedPlaybackKey(state.sessionId, effectiveStreamUrl, plan, state.mediaMountGeneration),
+                )
+            }
+            // The surface keeps the previous stream's frame until the new one decodes
+            // its own, and its geometry describes that stale frame. Forgetting it
+            // gates the letterbox probe off until Media3 reports a video size again,
+            // so the outgoing episode's matte can never settle, or be cached, under
+            // the incoming one's key. The PiP dimensions above are deliberately kept:
+            // they size a window that must not collapse mid-transition.
+            codedVideoAspect = 0f
+            viewModel.onSubtitleMediaMountChanging()
+            backend.mount(mediaSpec, playWhenReady = remoteEngine.plays())
+            viewModel.onSubtitleMediaMountApplied(MobileSubtitleMount(state.mediaMountGeneration, state.subtitleRefreshNonce))
+            viewModel.onSubtitleCuesMounted(state.subtitleCueRevisions)
+            viewModel.onMediaMountApplied(state.mediaMountGeneration)
         }
-        viewModel.onSubtitleMediaMountChanging()
-        backend.mount(mediaSpec, playWhenReady = !viewModel.uiState.value.isPaused)
-        viewModel.onSubtitleMediaMountApplied(MobileSubtitleMount(uiState.mediaMountGeneration, uiState.subtitleRefreshNonce))
-        viewModel.onSubtitleCuesMounted(uiState.subtitleCueRevisions)
-        viewModel.onMediaMountApplied(uiState.mediaMountGeneration)
-    }
-
-    // A new mount leaves the previous item's frame in the SurfaceView until the
-    // new stream decodes its own, and its geometry describes that stale frame.
-    // Forgetting it gates the letterbox probe off until Media3 re-reports a
-    // video size — which it does as the new stream produces its first output —
-    // so the outgoing episode's matte can never settle, or be cached, under the
-    // incoming one's key. The PiP dimensions above are deliberately kept: they
-    // size a window that must not collapse mid-transition.
-    LaunchedEffect(uiState.mediaMountGeneration) {
-        codedVideoAspect = 0f
     }
 
     // Mid-playback subtitle refresh (downloaded / AI-generated tracks).
@@ -1214,7 +1339,7 @@ fun PlayerScreen(
                     ?: uiState.committedSubtitleIdentity,
             ),
             title = uiState.title.ifBlank { null },
-            subtitle = mediaSubtitle.ifBlank { null },
+            subtitle = uiState.displaySubtitle(context).ifBlank { null },
             artworkUrl = uiState.artworkUrl,
             startPositionSeconds = uiState.startPosition,
             timelineOffsetSeconds = plan?.timeline?.timelineOffsetSeconds ?: 0.0,
@@ -1225,13 +1350,14 @@ fun PlayerScreen(
                 emptyList()
             },
             requestHeaders = if (!isLocalMedia) uiState.requestHeaders else emptyMap(),
+            authorizedMediaOriginSessionId = uiState.authorizedMediaOriginSessionId.takeIf { !isLocalMedia },
             expectedDynamicRange = plan?.source?.hdrFormat,
             expectedColorRange = plan.validatedColorRangeFallback(),
             transformations = plan?.executableMedia3ClientTransformations().orEmpty(),
             runtimeCorrections = plan?.runtimeCorrections.orEmpty(),
             activeClaims = plan?.activeOriginalHttpClaims().orEmpty(),
-            // Watch Party playback stays on the saved address.
-            allowsLocalRoute = !inRoom,
+            // Watch Party playback stays on the saved address, but on a Direct-only device.
+            allowsLocalRoute = streamMayTakeLocalRoute(inWatchParty = inRoom, plan),
             plannedBitrateBps = if (!isLocalMedia) plannedProgressiveBitrateBps(plan, delivery) else null,
         )
         viewModel.onSubtitleMediaMountChanging()
@@ -1246,7 +1372,7 @@ fun PlayerScreen(
     // programmatic write as a MediaSession/user room command.
     LaunchedEffect(mediaController, uiState.isPaused, playWhenReadyReconciliationGate) {
         val controller = mediaController ?: return@LaunchedEffect
-        val desired = !uiState.isPaused
+        val desired = remoteEngine.plays()
         if (controller.playWhenReady != desired) {
             if (playWhenReadyReconciliationGate.requestProgrammaticChange(desired)) {
                 controller.playWhenReady = desired
@@ -1383,6 +1509,13 @@ fun PlayerScreen(
                     }
                 }
 
+                fun restoreCommittedPlayState() {
+                    val committed = remoteEngine.plays()
+                    if (controller.playWhenReady != committed &&
+                        playWhenReadyReconciliationGate.requestProgrammaticChange(committed)
+                    ) controller.playWhenReady = committed
+                }
+
                 override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                     if (!playWhenReady) {
                         currentMountKey()?.let(postResumeStallDetector::onPauseOrSuppression)
@@ -1390,7 +1523,47 @@ fun PlayerScreen(
                     val provenance = playWhenReadyReconciliationGate
                         .onPlayWhenReadyChanged(playWhenReady, reason)
                     provenance.followUpProgrammaticValue?.let { controller.playWhenReady = it }
-                    val party = watchParty ?: return
+                    val pressed = remoteEngine.pressed(playWhenReady)
+                    if (watchParty == null && provenance.shouldReconcile &&
+                        (pressed == null || devices.transport(viewModel.uiState.value.sessionId, pressed))
+                    ) {
+                        // A headset or lock-screen button asks the group. Keep the committed
+                        // state until its scheduled play or pause arrives.
+                        restoreCommittedPlayState()
+                        return
+                    }
+                    val party = watchParty
+                    if (party == null) {
+                        // Media3 reports a lost sound also while it is paused.
+                        if (!playWhenReady &&
+                            (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS ||
+                                reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY)
+                        ) viewModel.onSoundLost()
+                        // Play must act on what the player is really doing with
+                        // this screen's stream. A screen being replaced stops
+                        // its own, and that says nothing about this one.
+                        // A group plays on when this device loses its sound:
+                        // the remote engine keeps that, and it is no pause.
+                        val lostSoundInGroup = !provenance.shouldReconcile &&
+                            devices.state.value.isGroupedOn(viewModel.uiState.value.contentId)
+                        if (provenance.isOutside && !lostSoundInGroup && !exitRequested && reportsOwnPlayWhenReady(
+                                player = activePlayerHolder.player.value,
+                                playWhenReady = playWhenReady,
+                                // The finished item behind Up Next is still this screen's own.
+                                hasMounted = viewModel.mountedSubtitleMount.value != null ||
+                                    viewModel.uiState.value.finishedBehindUpNext,
+                                activeMountInstanceId = latestVideoBackend?.activeMountInstanceId,
+                            )
+                        ) {
+                            viewModel.onOutsidePlayPause(
+                                paused = !playWhenReady,
+                                byViewer = provenance.shouldReconcile,
+                            )
+                            // Play over a finished item moves on instead.
+                            if (playWhenReady && viewModel.uiState.value.isPaused) restoreCommittedPlayState()
+                        }
+                        return
+                    }
                     // Audio focus loss and a noisy route pause this device
                     // only. The room hears nothing until the viewer resumes.
                     if (!playWhenReady &&
@@ -1452,7 +1625,9 @@ fun PlayerScreen(
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     viewModel.onBufferingChanged(playbackState == Player.STATE_BUFFERING)
                     if (watchParty != null) sampleRoomEngine(controller)
-                    if (playbackState == Player.STATE_ENDED) {
+                    // Play on a player with nothing queued also ends at once.
+                    if (playbackState == Player.STATE_ENDED && controller.mediaItemCount > 0) {
+                        clearTouchLock()
                         viewModel.onPlayingChanged(false)
                         // F2 fallback: surface (or upgrade) the Up Next card if
                         // no credits/prompt-seconds crossing fired first.
@@ -1469,15 +1644,28 @@ fun PlayerScreen(
                     // position. applyRoomSeek marks the restore pending
                     // synchronously, so a host cannot report the unaccepted
                     // target while the Media3 seek travels back to the service.
+                    //
+                    // The session passes these positions on as the player
+                    // gave them: they are the stream's, unlike its getters.
                     val party = watchParty
+                    val newPositionMs = newPosition.positionMs
+                    if (party == null && reason == Player.DISCONTINUITY_REASON_SEEK &&
+                        oldPosition.mediaItemIndex == newPosition.mediaItemIndex &&
+                        issuedSeeks.isExternal(newPositionMs)
+                    ) {
+                        devices.transport(
+                            viewModel.uiState.value.sessionId, "seek",
+                            viewModel.sourceSecondsForPlayerMs(newPositionMs),
+                        )
+                    }
                     if (party != null &&
                         reason == Player.DISCONTINUITY_REASON_SEEK &&
-                        issuedSeeks.isExternal(newPosition.positionMs) &&
+                        issuedSeeks.isExternal(newPositionMs) &&
                         !viewModel.isRoomMediaMounting()
                     ) {
                         party.onExternalSeek(
                             fromSeconds = viewModel.sourceSecondsForPlayerMs(oldPosition.positionMs),
-                            toSeconds = viewModel.sourceSecondsForPlayerMs(newPosition.positionMs),
+                            toSeconds = viewModel.sourceSecondsForPlayerMs(newPositionMs),
                         ) { restoreSeconds -> viewModel.applyRoomSeek(restoreSeconds) }
                     }
                     // Publish the actual engine position before the display
@@ -1486,10 +1674,15 @@ fun PlayerScreen(
                     // Media3 emits this for completed seeks even while paused,
                     // when onIsPlayingChanged and playback-state callbacks can
                     // remain silent. Publish the settled engine position now.
+                    // Emptying the player, or another screen's title on it, is a
+                    // jump as well, but not to where the viewer is in this one.
+                    val stream = ownStream() ?: return
                     viewModel.onPositionChanged(
-                        newPosition.positionMs,
-                        controller.duration,
-                        controller.bufferedPosition.coerceAtLeast(0L),
+                        newPositionMs,
+                        stream.duration,
+                        stream.bufferedPosition.coerceAtLeast(0L),
+                        fromSeek = reason == Player.DISCONTINUITY_REASON_SEEK ||
+                            reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT,
                     )
                 }
 
@@ -1572,24 +1765,16 @@ fun PlayerScreen(
         }
     }
 
-    // Lifecycle-bounded position ticker. It samples mounted media while paused
-    // too, so a paused seek settles within 500ms even on devices that omit a
-    // position-discontinuity callback. Lifecycle stop/controller disconnect
-    // still bounds the loop so it never polls a released Player.
-    LaunchedEffect(mediaController, lifecycleOwner) {
-        val controller = mediaController ?: return@LaunchedEffect
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (isActive) {
-                if (controller.mediaItemCount > 0) {
-                    viewModel.onPositionChanged(
-                        controller.currentPosition,
-                        controller.duration,
-                        controller.bufferedPosition.coerceAtLeast(0L),
-                        renderedFrames = sessionPlayer?.renderedVideoFrames(),
-                    )
-                }
-                delay(500)
-            }
+    // Position ticker. It samples mounted media while paused too, so a paused
+    // seek settles within 500ms even on devices that omit a
+    // position-discontinuity callback. It keeps running while the phone is
+    // locked or another app is in front, because the sound does too and
+    // progress is saved from these samples.
+    LaunchedEffect(mediaController) {
+        if (mediaController == null) return@LaunchedEffect
+        while (isActive) {
+            samplePosition()
+            delay(500)
         }
     }
 
@@ -1602,6 +1787,7 @@ fun PlayerScreen(
         uiState.mediaMountGeneration,
     ) {
         val controller = mediaController ?: return@LaunchedEffect
+        val stream = streamPlayer() ?: return@LaunchedEffect
         val sessionId = uiState.sessionId ?: return@LaunchedEffect
         val streamUrl = uiState.streamUrl ?: return@LaunchedEffect
         val sessionKey = mountedPlaybackKey(sessionId, streamUrl, uiState.playbackPlan, uiState.mediaMountGeneration)
@@ -1612,7 +1798,7 @@ fun PlayerScreen(
                     ?.updatedVideoDecoderCounters()
                 viewModel.bufferingQualityAdapter.sampleBuffer(
                     nowMs = SystemClock.elapsedRealtime(),
-                    bufferedPositionMs = controller.bufferedPosition.coerceAtLeast(0L),
+                    bufferedPositionMs = stream.bufferedPosition.coerceAtLeast(0L),
                 )
                 val reason = startupStallDetector.sample(
                     sessionKey = sessionKey,
@@ -1620,8 +1806,8 @@ fun PlayerScreen(
                     playWhenReady = controller.playWhenReady,
                     isPlaying = controller.isPlaying,
                     isBuffering = controller.playbackState == Player.STATE_BUFFERING,
-                    currentPositionMs = controller.currentPosition.coerceAtLeast(0L),
-                    bufferedPositionMs = controller.bufferedPosition.coerceAtLeast(0L),
+                    currentPositionMs = stream.currentPosition.coerceAtLeast(0L),
+                    bufferedPositionMs = stream.bufferedPosition.coerceAtLeast(0L),
                     decoderInputBufferCount = decoderCounters?.queuedInputBufferCount ?: 0,
                     decoderRenderedOutputBufferCount = decoderCounters?.renderedOutputBufferCount ?: 0,
                     decoderSkippedOutputBufferCount = decoderCounters?.skippedOutputBufferCount ?: 0,
@@ -1665,16 +1851,16 @@ fun PlayerScreen(
                     playWhenReady = controller.playWhenReady,
                     isPlaying = controller.isPlaying,
                     isReady = controller.playbackState == Player.STATE_READY,
-                    currentPositionMs = controller.currentPosition.coerceAtLeast(0L),
-                    durationMs = controller.duration.coerceAtLeast(0L),
+                    currentPositionMs = stream.currentPosition.coerceAtLeast(0L),
+                    durationMs = stream.duration.coerceAtLeast(0L),
                     renderedOutputBufferCount = decoderCounters?.renderedOutputBufferCount,
                     decoderCountersToken = decoderCounters,
                 )) {
                     PostResumeVideoStallDetector.Signal.SeekBack -> {
-                        val target = (controller.currentPosition - PostResumeVideoStallDetector.SEEK_BACK_MS)
+                        val target = (stream.currentPosition - PostResumeVideoStallDetector.SEEK_BACK_MS)
                             .coerceAtLeast(0L)
                         issuedSeeks.note(target)
-                        controller.seekTo(target)
+                        stream.seekTo(target)
                         viewModel.onRuntimeCorrection(
                             "runtime_correction_applied",
                             "client_post_resume_video_recovery_v1",
@@ -1682,13 +1868,13 @@ fun PlayerScreen(
                         )
                     }
                     PostResumeVideoStallDetector.Signal.Reprepare -> {
-                        val position = controller.currentPosition.coerceAtLeast(0L)
+                        val position = stream.currentPosition.coerceAtLeast(0L)
                         val resume = controller.playWhenReady
                         controller.stop()
                         playerViewRef?.player = null
                         surfaceRecoveryGeneration++
                         issuedSeeks.note(position)
-                        controller.seekTo(position)
+                        stream.seekTo(position)
                         controller.prepare()
                         if (resume) controller.play()
                         viewModel.onRuntimeCorrection(
@@ -1756,25 +1942,63 @@ fun PlayerScreen(
 
     // User/app seeks are explicit commands from the ViewModel. Progress
     // samples update uiState.position for display only and must never feed
-    // back into MediaController.seekTo.
-    LaunchedEffect(mediaController) {
-        val controller = mediaController ?: return@LaunchedEffect
+    // back into a seek. They go to the player itself: a seek through the
+    // MediaController is one from outside, which comes back as a request.
+    LaunchedEffect(sessionPlayer) {
+        val player = sessionPlayer ?: return@LaunchedEffect
         viewModel.seekRequests.collect { posSec ->
             val targetMs = (posSec * 1000).toLong()
             issuedSeeks.note(targetMs)
-            controller.seekTo(targetMs)
+            player.seekTo(targetMs)
         }
     }
 
     // Room and remote seeks remain on a separate channel so they stay
     // unconditional and easy to reason about.
-    LaunchedEffect(mediaController) {
-        val controller = mediaController ?: return@LaunchedEffect
+    LaunchedEffect(sessionPlayer) {
+        val player = sessionPlayer ?: return@LaunchedEffect
         viewModel.immediateSeeks.collect { posSec ->
             val targetMs = (posSec * 1000).toLong()
             issuedSeeks.note(targetMs)
-            controller.seekTo(targetMs)
+            player.seekTo(targetMs)
         }
+    }
+
+    val skipBy: (Double) -> Unit = { delta ->
+        val live = viewModel.uiState.value
+        val origin = devices.relativeSeekOrigin(live.sessionId, live.position)
+        val target = roomSkipTarget(origin, delta, live.duration)
+        if (!devices.transport(live.sessionId, "seek", target)) viewModel.onSkipBy(delta)
+    }
+    // Seeks from the lock screen, notification, headset and picture-in-picture
+    // are the viewer's: a party asks its room, a Remote group its leader, and
+    // otherwise the ViewModel can reach any part of the title, not just the
+    // stream that is playing. The ticker's last sample can be half a second
+    // old, so take one first: a skip counts from the last position the
+    // ViewModel saw.
+    DisposableEffect(videoSeekRouter, viewModel, watchParty, devices) {
+        val handler = object : VideoSeekRouter.Handler {
+            override fun seek(titleSeconds: Double): Boolean {
+                if (watchParty != null) {
+                    watchParty.requestSeek(titleSeconds)
+                } else {
+                    samplePosition()
+                    if (!devices.transport(viewModel.uiState.value.sessionId, "seek", titleSeconds)) {
+                        viewModel.onSeek(titleSeconds)
+                    }
+                }
+                return true
+            }
+
+            override fun skip(deltaSeconds: Double): Boolean {
+                if (watchParty != null) return false
+                samplePosition()
+                skipBy(deltaSeconds)
+                return true
+            }
+        }
+        videoSeekRouter.register(handler)
+        onDispose { videoSeekRouter.unregister(handler) }
     }
 
     // Party only: sample the engine often enough that the room sees where
@@ -1788,6 +2012,41 @@ fun PlayerScreen(
                 if (controller.mediaItemCount > 0) sampleRoomEngine(controller)
                 delay(ROOM_ENGINE_SAMPLE_MS)
             }
+        }
+    }
+
+    // Closing the picture-in-picture window leaves the player; expanding it
+    // plays on. Both only end the mode, so what the activity does next tells them
+    // apart: closing stops it, before or after the mode ends depending on the
+    // Android version. Plain listeners, since Compose runs no effects while the
+    // activity is stopped.
+    DisposableEffect(activity) {
+        val host = activity as? ComponentActivity
+        var leftPictureInPicture = false
+        fun exitIfClosed() {
+            if (!leftPictureInPicture || host == null || host.isChangingConfigurations) return
+            if (host.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+            leftPictureInPicture = false
+            exitPlayer()
+        }
+        val modeListener = Consumer<PictureInPictureModeChangedInfo> { info ->
+            // Android 10 and 11 can report the end after the expanded player has resumed.
+            leftPictureInPicture = !info.isInPictureInPictureMode &&
+                host?.lifecycle?.currentState != Lifecycle.State.RESUMED
+            exitIfClosed()
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> leftPictureInPicture = false
+                Lifecycle.Event.ON_STOP -> exitIfClosed()
+                else -> Unit
+            }
+        }
+        host?.addOnPictureInPictureModeChangedListener(modeListener)
+        host?.lifecycle?.addObserver(observer)
+        onDispose {
+            host?.removeOnPictureInPictureModeChangedListener(modeListener)
+            host?.lifecycle?.removeObserver(observer)
         }
     }
 
@@ -1919,7 +2178,8 @@ fun PlayerScreen(
     val spinnerVisible = rememberPlayerSpinnerVisible(
         uiState.isLoading ||
             uiState.isBuffering ||
-            sessionState is SessionState.Reconnecting,
+            sessionState is SessionState.Reconnecting ||
+            devices.isCueing(remotePlayback?.attempt),
     )
 
     // UI
@@ -1943,32 +2203,38 @@ fun PlayerScreen(
                 PlayerLoadingSpinner(modifier = Modifier.align(Alignment.Center))
             }
         } else if (uiState.error != null) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.padding(32.dp),
-                ) {
-                    Text(
-                        text = uiState.error?.text() ?: stringResource(CommonR.string.player_error_unknown),
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyLarge,
+            val error = uiState.error
+            PlayerErrorView(
+                message = error?.text() ?: stringResource(CommonR.string.player_error_unknown),
+                actions = when {
+                    // A fresh probe and reload, or an attempt that skips the probe.
+                    uiState.serverUnreachable -> listOf(
+                        PlayerErrorAction(stringResource(CommonR.string.common_retry), viewModel::retryServerReachability),
+                        PlayerErrorAction(
+                            stringResource(CommonR.string.player_tryAnyway),
+                            viewModel::playIgnoringServerReachability,
+                        ),
                     )
-                    // Server-unreachable gets Retry (fresh probe + reload) plus a
-                    // Try Anyway escape hatch; generic errors keep the bare message.
-                    if (uiState.serverUnreachable) {
-                        Button(onClick = { viewModel.retryServerReachability() }) {
-                            Text(stringResource(CommonR.string.common_retry))
-                        }
-                        OutlinedButton(onClick = { viewModel.playIgnoringServerReachability() }) {
-                            Text(stringResource(CommonR.string.player_tryAnyway))
-                        }
-                    }
-                }
-            }
+                    // The chosen download is gone: streaming starts only on the viewer's word.
+                    error == PlayerViewModel.DOWNLOAD_REMOVED_MESSAGE -> listOf(
+                        PlayerErrorAction(
+                            stringResource(CommonR.string.detail_offlineChoice_stream),
+                            viewModel::streamRemovedDownload,
+                        ),
+                    )
+                    // Silo rule 5: a Direct-only device that cannot play offers the one-tap switch.
+                    error is PlayerMessage.DirectUnavailable -> listOf(
+                        PlayerErrorAction(
+                            stringResource(CommonR.string.player_error_switchToAutomatic),
+                            viewModel::switchToAutomatic,
+                        ),
+                    )
+                    error == uiState.finalError || error == PlayerViewModel.DAMAGED_VIDEO -> emptyList()
+                    else -> listOf(PlayerErrorAction(stringResource(CommonR.string.common_retry), viewModel::retry))
+                },
+                onGoBack = { exitPlayer() },
+                onOpenPartyPanel = if (inRoom) ({ partyPanelVisible = true }) else null,
+            )
         } else {
             val controller = mediaController
             val videoGravity by viewModel.videoGravity.collectAsState()
@@ -1976,16 +2242,26 @@ fun PlayerScreen(
             // open. The subtitle canvas pads its right side by the overlap so
             // cues re-center in the picture that is still visible.
             var dockedMenuEdgePx by remember { mutableStateOf<Float?>(null) }
+            var controlsReach by remember { mutableIntStateOf(0) }
+            var controlsTopReach by remember { mutableIntStateOf(0) }
             val latestDockedMenuEdgePx by rememberUpdatedState(dockedMenuEdgePx)
-            LaunchedEffect(playerViewRef, dockedMenuEdgePx) {
-                playerViewRef?.subtitleView?.let { padSubtitlesClearOfDock(it, dockedMenuEdgePx) }
+            val latestReach by rememberUpdatedState(controlsReach)
+            val latestTopReach by rememberUpdatedState(controlsTopReach)
+            LaunchedEffect(playerViewRef, dockedMenuEdgePx, controlsReach, controlsTopReach) {
+                playerViewRef?.subtitleView?.let {
+                    padSubtitlesClearOfControls(subtitleManager, it, dockedMenuEdgePx, controlsReach, controlsTopReach)
+                }
             }
             // The subtitle manager resizes and moves the canvas on its own
             // (video size, aspect, letterbox), so re-pad after each layout too.
             DisposableEffect(playerViewRef) {
                 val subtitleView = playerViewRef?.subtitleView ?: return@DisposableEffect onDispose { }
                 val listener = android.view.View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
-                    view.post { padSubtitlesClearOfDock(view, latestDockedMenuEdgePx) }
+                    view.post {
+                        padSubtitlesClearOfControls(
+                            subtitleManager, subtitleView, latestDockedMenuEdgePx, latestReach, latestTopReach,
+                        )
+                    }
                 }
                 subtitleView.addOnLayoutChangeListener(listener)
                 onDispose { subtitleView.removeOnLayoutChangeListener(listener) }
@@ -2053,6 +2329,19 @@ fun PlayerScreen(
                 subtitleManager.applyAppearance(pv, subtitleAppearance, subtitleBrightness)
             }
 
+            LaunchedEffect(viewModel, subtitleManager) {
+                viewModel.liveSubtitleState.liveCueTracks().collect { subtitleManager.coveringTrack = it }
+            }
+            LaunchedEffect(viewModel, subtitleManager) {
+                viewModel.secondarySubtitleTrack.collect { subtitleManager.secondaryTrack = it }
+            }
+            DisposableEffect(subtitleManager) {
+                onDispose {
+                    subtitleManager.coveringTrack = null
+                    subtitleManager.secondaryTrack = null
+                }
+            }
+
             val activeTabletopPaneLayout = tabletopPaneLayout.takeIf {
                 useTabletopPlayerLayout
             }
@@ -2060,8 +2349,12 @@ fun PlayerScreen(
                 Modifier.fillMaxSize().videoPlayerViewport(nextUpVideoBounds, playerRootBounds)
             } else {
                 val videoHeight = activeTabletopPaneLayout?.videoHeightPx
+                // The system keeps the picture-in-picture window clear of the
+                // camera, so padding there would only shrink the video.
                 val insets = if (
-                    letterboxExpansion == LetterboxExpansion.ClearOfCamera && !explicitFullScreenGravity
+                    letterboxExpansion == LetterboxExpansion.ClearOfCamera &&
+                    !explicitFullScreenGravity &&
+                    !isInPictureInPictureMode
                 ) {
                     playerCameraInsets(playerRootBounds, videoHeight, letterboxContentAspect)
                 } else {
@@ -2130,6 +2423,10 @@ fun PlayerScreen(
                 }
             }
 
+            if (!isInPictureInPictureMode) {
+                Box(videoSurfaceModifier) { videoBackend?.let { SubtitleFontsNotice(it, controlsReach) } }
+            }
+
             // In tabletop posture the regular PlayerOverlay is deliberately
             // constrained to the controls pane. Keep playback/reconnection
             // feedback on the video itself instead of showing a spinner below
@@ -2179,17 +2476,40 @@ fun PlayerScreen(
                 }
                 PlayerClockScope(viewModel) { clock ->
                     PlayerOverlay(
-                        state = uiState.withPlaybackClock(clock),
+                        // A player that waits for its group plays as far as its viewer is concerned.
+                        state = uiState.withPlaybackClock(clock).let { if (remoteEngine.held) it.copy(isPlaying = true) else it },
                         viewModel = viewModel,
                         roomSnapshot = roomSnapshot,
                         onRoomMarker = { seconds, kind -> watchParty?.requestSeek(seconds, kind) },
                         inRoom = inRoom,
+                        inGroup = inGroup,
                         roomSuspended = roomSuspended,
                         roomStatus = roomStatus,
                         roomPendingSeekSeconds = roomPendingSeekSeconds,
                         roomSeekOrigin = { live -> watchParty?.relativeSeekOrigin(live) ?: live },
-                        orientationLockSupported =
-                            orientationLockSupported && activeTabletopPaneLayout == null,
+                        orientationLockSupported = canRotate && rotation != null,
+                        isOrientationLocked = rotation?.locked == true,
+                        landscape = landscape,
+                        onToggleOrientationLock = {
+                            if (canRotate && rotation != null) {
+                                val next = rotation.toggleLock()
+                                sessionRotation = next
+                                if (!next.locked || landscape) viewModel.onSetOrientationLocked(next.locked)
+                                viewModel.showControls()
+                            }
+                        },
+                        onRotate = {
+                            if (canRotate && rotation != null) {
+                                sessionRotation = rotation.rotate(landscape)
+                                viewModel.showControls()
+                            }
+                        },
+                        touchesLocked = touchesLocked,
+                        onLockTouches = { touchesLocked = true },
+                        onControlsReachChanged = { top, bottom ->
+                            controlsTopReach = top
+                            controlsReach = bottom
+                        },
                         alwaysShowControls = activeTabletopPaneLayout != null,
                         tabletopMode = activeTabletopPaneLayout != null,
                         onNextUpVideoBoundsChanged = { nextUpVideoBounds = it },
@@ -2207,6 +2527,10 @@ fun PlayerScreen(
                             }
                         },
                         spinnerVisible = spinnerVisible && activeTabletopPaneLayout == null,
+                        // One Cast session at a time, so the rooms wait until it ends.
+                        onOpenRooms = uiState.sessionId?.takeIf {
+                            !inRoom && !castState.isConnected && devices.activeRooms(it).isNotEmpty()
+                        }?.let { session -> { devices.openPicker(session) } },
                         castSlot = { discModifier ->
                             // No Cast in a party (D7).
                             if (!inRoom) {
@@ -2232,17 +2556,20 @@ fun PlayerScreen(
                             // In a party every play/pause asks the room; the player
                             // changes when the room's command arrives.
                             val party = watchParty
+                            val live = viewModel.uiState.value
                             if (party != null) {
-                                requestRoomPlayPause(party, pause = !viewModel.uiState.value.isPaused)
-                            } else {
+                                requestRoomPlayPause(party, pause = !live.isPaused)
+                            } else if (devices.routeGroupToggle(live.sessionId, live.isPaused) == null) {
                                 viewModel.onPlayPause()
                             }
                         },
                         onSeek = { position ->
                             // Authorized seeks land only through the room's command.
                             val party = watchParty
-                            if (party != null) party.requestSeek(position) else viewModel.onSeek(position)
+                            if (party != null) party.requestSeek(position)
+                            else if (!devices.transport(viewModel.uiState.value.sessionId, "seek", position)) viewModel.onSeek(position)
                         },
+                        onSkipBy = skipBy,
                         onToggleControls = { viewModel.onToggleControls() },
                         onFastForwardHold = { active -> fastForwardHoldActive = active },
                         onSelectSubtitle = { viewModel.onSelectSubtitle(it) },
@@ -2296,11 +2623,13 @@ fun PlayerScreen(
                         fontSize = 13.sp,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    TextButton(onClick = {
+                    TextButton(enabled = !touchesLocked, onClick = {
                         lowerQualityDeclined = true
                         viewModel.lowerRoomQuality()
                     }) { Text(stringResource(CommonR.string.player_watchParty_lowerQuality)) }
-                    TextButton(onClick = { lowerQualityDeclined = true }) { Text(stringResource(CommonR.string.player_watchParty_lowerQualityDecline)) }
+                    TextButton(enabled = !touchesLocked, onClick = { lowerQualityDeclined = true }) {
+                        Text(stringResource(CommonR.string.player_watchParty_lowerQualityDecline))
+                    }
                 }
             }
         }
@@ -2339,7 +2668,7 @@ fun PlayerScreen(
                     .statusBarsPadding()
                     .padding(top = 16.dp)
                     .widthIn(max = 360.dp)
-                    .clickable { viewModel.dismissVersionSwitchMessage() },
+                    .clickable(enabled = !touchesLocked) { viewModel.dismissVersionSwitchMessage() },
             ) {
                 Text(
                     text = message.text(),
@@ -2348,6 +2677,13 @@ fun PlayerScreen(
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 )
+            }
+        }
+        // Cover the whole window, including the video pane on a folded phone.
+        if (touchesLocked && !isInPictureInPictureMode) {
+            PlayerTouchLock {
+                touchesLocked = false
+                viewModel.showControls()
             }
         }
     }
@@ -2362,17 +2698,20 @@ fun PlayerScreen(
                 listOfNotNull(uiState.displaySubtitle().takeIf { it.isNotBlank() }, uiState.title.takeIf { it.isNotBlank() }).joinToString(" · ")
             } else null,
             playing = uiState.isPlaying,
-            onGuestBack = { partyPanelVisible = true },
+            onGuestBack = { if (!touchesLocked) partyPanelVisible = true },
+            touchesLocked = touchesLocked,
         )
     }
 
     // The party panel (D2) over the retained player. Dismissing it never
     // touches playback; only Leave and End take the player away.
     val party = watchParty
-    if (party != null && partyPanelVisible) {
+    if (party != null && partyPanelVisible && !touchesLocked) {
         val availability by watchPartyAvailability.availability.collectAsState()
         val serverRegistry: ServerRegistry = koinInject()
+        val handoff: WatchPartyHandoff = koinInject()
         val activeServer by serverRegistry.activeEntry.collectAsState()
+        val titleFinished by party.titleFinished.collectAsState()
         // Actions are not hidden while another request finishes; the room
         // owner runs them one at a time.
         val eligibility = watchPartyEligibility(
@@ -2387,6 +2726,7 @@ fun PlayerScreen(
             inviteUrl = roomSnapshot
                 ?.takeIf { it.selfRole == MemberRole.Host }
                 ?.let { room -> activeServer?.url?.let { watchPartyInviteUrl(it, room.invitePath) } },
+            playbackEnded = titleFinished,
             onReturnToLobby = {
                 partyPanelVisible = false
                 roomScope.launch {
@@ -2395,6 +2735,22 @@ fun PlayerScreen(
                         Toast.makeText(
                             context,
                             watchPartyErrorText(result, uiText(CommonR.string.player_watchParty_returnToLobbyFailed)).text(context),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+            },
+            onReplaceTitle = { item, playing ->
+                handoff.rememberPreview(item)
+                roomScope.launch {
+                    val result = watchTogetherRepository.replaceSelection(
+                        SetSelectionRequest(item.contentId, item.fileId, item.libraryId),
+                        playing,
+                    )
+                    if (result !is ApiResult.Success) {
+                        Toast.makeText(
+                            context,
+                            watchPartyErrorText(result, uiText(CommonR.string.watchParty_error_switchTo, item.title)).text(context),
                             Toast.LENGTH_SHORT,
                         ).show()
                     }
@@ -2435,20 +2791,28 @@ private fun PlaybackExecutionPlan?.validatedPassthroughCodecs(): List<String> {
 }
 
 /**
- * Pads the subtitle canvas's right side by its overlap with a docked player
- * menu whose left edge is [dockedMenuEdgePx] (root px), so cues re-center in
- * the picture that is still visible. Null clears the padding.
+ * Keep cues in the visible picture beside a docked menu and above the timeline.
+ * The second subtitle also keeps below the title row, which ends at [controlsTopReach].
+ * All of them are measured in root pixels.
  */
-private fun padSubtitlesClearOfDock(subtitleView: android.view.View, dockedMenuEdgePx: Float?) {
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun padSubtitlesClearOfControls(
+    manager: SubtitleManager,
+    subtitleView: androidx.media3.ui.SubtitleView,
+    dockedMenuEdgePx: Float?,
+    controlsReach: Int,
+    controlsTopReach: Int,
+) {
     val location = IntArray(2)
     subtitleView.getLocationInWindow(location)
     val viewRight = location[0] + subtitleView.width
     val overlap = dockedMenuEdgePx
         ?.let { edge -> (viewRight - edge).toInt().coerceIn(0, subtitleView.width / 2) }
         ?: 0
-    if (subtitleView.paddingRight != overlap) {
-        subtitleView.setPadding(subtitleView.paddingLeft, subtitleView.paddingTop, overlap, subtitleView.paddingBottom)
-    }
+    val belowCanvas = subtitleView.rootView.height - location[1] - subtitleView.height
+    val lift = if (controlsReach == 0) 0 else (controlsReach - belowCanvas).coerceIn(0, subtitleView.height)
+    val covered = (controlsTopReach - location[1]).coerceIn(0, subtitleView.height)
+    manager.liftTextCues(subtitleView, lift, rightPx = overlap, topPx = covered)
 }
 
 @Composable

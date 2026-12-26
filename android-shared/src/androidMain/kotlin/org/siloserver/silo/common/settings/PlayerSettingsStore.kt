@@ -3,6 +3,7 @@ package org.siloserver.silo.common.settings
 import org.siloserver.silo.domain.player.BufferingQualityMode
 import org.siloserver.silo.domain.player.IntroSkipMode
 import org.siloserver.silo.model.settings.CellularQuality
+import org.siloserver.silo.model.settings.EffectiveSettingValue
 import org.siloserver.silo.model.settings.NextEpisodeMode
 import org.siloserver.silo.model.settings.SubtitleAppearance
 import org.siloserver.silo.model.settings.SubtitleBrightness
@@ -12,6 +13,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.siloserver.silo.player.DolbyVisionPolicy
+
+/** How every account's video may reach this device: Direct when there is a path, unless the regular one measured much faster. */
+const val CONNECTION_PATH_AUTOMATIC = "automatic"
+
+/** The other connection path: never the regular path, except on a covering Local route. No screen offers it. */
+const val CONNECTION_PATH_DIRECT_ONLY = "direct_only"
 
 /**
  * How far the phone player may expand a picture whose letterbox is encoded into
@@ -128,7 +135,26 @@ interface PlayerSettingsStore {
      *  time to set the WorkManager NetworkType constraint. */
     val downloadsWifiOnlyFlow: Flow<Boolean>
     val keepWatchedDownloadsFlow: Flow<Boolean>
+
+    /** Whether a new series monitor starts with Delete after watching on. */
+    val deleteWatchedForNewMonitorsFlow: Flow<Boolean>
+        get() = flowOf(false)
     val defaultDownloadQualityFlow: Flow<String>
+
+    /**
+     * The Silo Direct connection path of saved account [accountId]
+     * (`AccountEntry.localAccountId`) on this device while the app runs:
+     * `automatic`, unless [setConnectionPath] chose `direct_only`. The device
+     * enrolls with it, so it is kept per account, not per profile or address.
+     */
+    fun connectionPathFlow(accountId: String): Flow<String> = flowOf(CONNECTION_PATH_AUTOMATIC)
+
+    /**
+     * Sets [connectionPathFlow] of saved account [accountId] on this device;
+     * anything but `direct_only` is `automatic`. Never saved and never sent to
+     * the server: the coordinator hands it to Silo Direct, which enrolls again.
+     */
+    suspend fun setConnectionPath(accountId: String, value: String) = Unit
 
     // Doubles
     val playbackSpeedFlow: Flow<Double>
@@ -285,6 +311,7 @@ interface PlayerSettingsStore {
     suspend fun setAppPackedAudioPassthrough(value: Boolean) = Unit
     suspend fun setDownloadsWifiOnly(value: Boolean)
     suspend fun setKeepWatchedDownloads(value: Boolean)
+    suspend fun setDeleteWatchedForNewMonitors(value: Boolean) = Unit
     suspend fun setDefaultDownloadQuality(value: String)
 
     suspend fun setPlaybackSpeed(value: Double)
@@ -430,6 +457,24 @@ interface PlayerSettingsStore {
     ): Boolean = false
 
     suspend fun flushPendingDeviceSettings()
+
+    /** This profile's settings changes the server doesn't have. */
+    val unsavedSettingsFlow: Flow<UnsavedSettings> get() = flowOf(UnsavedSettings())
+
+    /** Sends the changes to [keys] that are kept for another try, then reads the server's values. */
+    suspend fun retryUnsavedSettings(keys: Set<String>) = Unit
+
+    /**
+     * Drops the kept changes to [keys] and shows the server's values instead.
+     * Answers those values, without a setting changed again meanwhile: that
+     * change is kept. Null, with nothing dropped, when the server can't be
+     * read: the dropped value would otherwise stay in use here with nothing
+     * saying so.
+     */
+    suspend fun discardUnsavedSettings(keys: Set<String>): Map<String, EffectiveSettingValue>? = emptyMap()
+
+    /** Shows the server's values again after it refused changes to [keys]. */
+    suspend fun dismissRefusedSettings(keys: Set<String>) = Unit
 }
 
 /**

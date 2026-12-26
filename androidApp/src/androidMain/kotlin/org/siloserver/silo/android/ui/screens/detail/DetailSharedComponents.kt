@@ -1,13 +1,24 @@
 package org.siloserver.silo.android.ui.screens.detail
 
 import org.siloserver.silo.android.ui.metadata.*
+import org.siloserver.silo.common.episodegaps.SeasonPickerModel
+import org.siloserver.silo.common.episodegaps.iconTint
+import org.siloserver.silo.common.episodegaps.foldRun
+import org.siloserver.silo.common.episodegaps.selectableSeason
+import org.siloserver.silo.common.episodegaps.holds
+import org.siloserver.silo.common.episodegaps.icon
+import org.siloserver.silo.common.episodegaps.seasonPickerAccessibilityLabel
+import org.siloserver.silo.common.episodegaps.seasonPickerDate
+import org.siloserver.silo.common.episodegaps.seasonPickerOutline
+import org.siloserver.silo.common.episodegaps.seasonRunText
+import org.siloserver.silo.model.catalog.SeasonPickerEntry
+import org.siloserver.silo.model.catalog.SeasonPicker
 import org.siloserver.silo.common.i18n.LocaleFormat
+import org.siloserver.silo.common.i18n.currentFormatLocale
 import org.siloserver.silo.common.i18n.displayUppercase
 import org.siloserver.silo.common.i18n.localizedResources
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import org.siloserver.silo.common.R as CommonR
@@ -16,7 +27,6 @@ import org.siloserver.silo.android.ui.components.MediaActionMenu
 import org.siloserver.silo.android.ui.components.WatchedActionRow
 import org.siloserver.silo.android.ui.components.MediaActionRow
 import org.siloserver.silo.android.ui.screens.watchparty.DetailPartyAction
-import org.siloserver.silo.android.ui.theme.SiloAccent
 import org.siloserver.silo.android.ui.components.SiloDialogActionStyle
 import org.siloserver.silo.android.ui.components.SiloDialogAction
 import org.siloserver.silo.android.ui.components.SiloDialog
@@ -82,6 +92,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import org.koin.compose.koinInject
 import org.siloserver.silo.android.cast.SiloCastController
@@ -125,6 +136,8 @@ import org.siloserver.silo.common.cards.LocalEpisodeSpoilerPrefs
 import org.siloserver.silo.common.ui.components.SpoilerImage
 import org.siloserver.silo.common.ui.RatingEntry
 import org.siloserver.silo.common.ui.WholeTokenRow
+import org.siloserver.silo.common.ui.detailCreditFacts
+import org.siloserver.silo.common.ui.detailDateFacts
 import org.siloserver.silo.common.ui.components.DefaultArtworkKind
 import org.siloserver.silo.common.ui.components.DetailTitleLogo
 import org.siloserver.silo.common.ui.components.ThumbhashImage
@@ -155,7 +168,7 @@ internal val DetailTertiaryText = SiloOnSurface.copy(alpha = 0.55f)
 internal val SafePadding = 16.dp
 internal val SmallPadding = 8.dp
 internal val LargePadding = 24.dp
-private const val DetailArtworkCrossfadeMs = 120
+internal const val DetailArtworkCrossfadeMs = 120
 
 // ── Dynamic palette ───────────────────────────────────────────
 
@@ -192,10 +205,7 @@ fun AdaptiveDetailHero(
     modifier: Modifier = Modifier,
     dominantColor: Color = SiloBackground,
     directorText: String? = null,
-    isCreditLoading: Boolean = false,
-    reserveCreditSpace: Boolean = false,
     overviewText: String? = detail.overview,
-    reserveOverviewSpace: Boolean = false,
     translation: (@Composable () -> Unit)? = null,
     belowOverview: (@Composable () -> Unit)? = null,
     /** Expanded-window replacement for [belowOverview]. Compact phones always
@@ -215,12 +225,27 @@ fun AdaptiveDetailHero(
     coverAspectRatio: Float? = null,
     /** A line under the title, such as a folded episode's "Part of …" link. */
     belowTitle: (@Composable () -> Unit)? = null,
-    /** Compact phones only: drawn just above the overview, such as episode tabs. */
-    aboveOverview: (@Composable () -> Unit)? = null,
+    /** The page's height, on a page that [usesLandscapeDetail] and puts its pickers beside Play; null elsewhere. */
+    landscapePageHeight: Dp? = null,
     actions: @Composable () -> Unit,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        if (maxWidth >= ExpandedDetailBreakpoint) {
+        if (landscapePageHeight != null) {
+            LandscapeDetailHero(
+                detail = detail,
+                pageWidth = maxWidth,
+                pageHeight = landscapePageHeight,
+                displayTitle = displayTitle,
+                sourceTokens = sourceTokens,
+                factsLine = factsLine,
+                overviewText = overviewText,
+                creditText = directorText,
+                translation = translation,
+                belowTitle = belowTitle,
+                belowActions = expandedBelowOverview,
+                actions = actions,
+            )
+        } else if (maxWidth >= ExpandedDetailBreakpoint) {
             val horizontalPadding = expandedDetailHorizontalPadding(maxWidth)
             // The expanded header keeps Play + the bottom action row inside
             // the portrait's vertical boundary. A 200pt minimum gives that
@@ -236,10 +261,7 @@ fun AdaptiveDetailHero(
                 posterWidth = posterWidth,
                 dominantColor = dominantColor,
                 directorText = directorText,
-                isCreditLoading = isCreditLoading,
-                reserveCreditSpace = reserveCreditSpace,
                 overviewText = overviewText,
-                reserveOverviewSpace = reserveOverviewSpace,
                 translation = translation,
                 belowOverview = expandedBelowOverview,
                 displayTitle = displayTitle,
@@ -255,10 +277,7 @@ fun AdaptiveDetailHero(
                 factsLine = factsLine,
                 dominantColor = dominantColor,
                 directorText = directorText,
-                isCreditLoading = isCreditLoading,
-                reserveCreditSpace = reserveCreditSpace,
                 overviewText = overviewText,
-                reserveOverviewSpace = reserveOverviewSpace,
                 translation = translation,
                 belowOverview = belowOverview,
                 showEyebrow = compactEyebrow,
@@ -266,7 +285,6 @@ fun AdaptiveDetailHero(
                 displayTitle = displayTitle,
                 coverAspectRatio = coverAspectRatio,
                 belowTitle = belowTitle,
-                aboveOverview = aboveOverview,
                 actions = actions,
             )
         }
@@ -279,13 +297,14 @@ fun AdaptiveDetailHero(
  * the bottom so Play ends level with the poster. When the text does not quite
  * fit, the title gives up the difference (it is weighted in [text]) and the
  * column stays the poster's height. When it would lose more than
- * [TitleSqueezeAllowance], as with a request's Notify me line and status
- * card, the column grows to fit the whole text and actions instead.
+ * [squeezeAllowance], as with a request's Notify me line and status card, the
+ * column grows to fit the whole text and actions instead.
  */
 @Composable
 private fun PosterAlignedHeroColumn(
     minHeight: Dp,
     gap: Dp,
+    squeezeAllowance: Dp,
     modifier: Modifier = Modifier,
     text: @Composable () -> Unit,
     actions: @Composable () -> Unit,
@@ -306,7 +325,7 @@ private fun PosterAlignedHeroColumn(
         val actionsPlaceable = measurables[1].measure(Constraints(maxWidth = width))
         val besidePoster = (minHeight.roundToPx() - gap.roundToPx() - actionsPlaceable.height).coerceAtLeast(0)
         val naturalText = measurables[0].maxIntrinsicHeight(width)
-        val textHeight = if (naturalText - besidePoster <= TitleSqueezeAllowance.roundToPx()) {
+        val textHeight = if (naturalText - besidePoster <= squeezeAllowance.roundToPx()) {
             besidePoster
         } else {
             naturalText
@@ -327,6 +346,9 @@ private fun PosterAlignedHeroColumn(
 
 private val TitleSqueezeAllowance = 48.dp
 
+/** The external scores on their own, without the rating control. */
+private val ScoresLineHeight = 20.dp
+
 /**
  * Expanded-window detail hero inspired by the reference foldable layout:
  * artwork ends at the shared poster/action baseline, then fades into the
@@ -343,10 +365,7 @@ private fun ExpandedDetailHero(
     posterWidth: Dp,
     dominantColor: Color,
     directorText: String?,
-    isCreditLoading: Boolean,
-    reserveCreditSpace: Boolean,
     overviewText: String?,
-    reserveOverviewSpace: Boolean,
     translation: (@Composable () -> Unit)?,
     belowOverview: (@Composable () -> Unit)?,
     displayTitle: String,
@@ -439,17 +458,7 @@ private fun ExpandedDetailHero(
                             ExpandedHeroTitle(detail = detail, displayTitle = displayTitle)
                         }
                         belowTitle?.invoke()
-                        val metadataTokens = (factsLine + sourceTokens).distinct()
-                        val showAdvisoryAge = org.siloserver.silo.common.settings.LocalShowAdvisoryAge.current
-                        val advisoryAgeChip = detail.advisoryAgeBadgeLabel().takeIf { showAdvisoryAge }
-                        if (metadataTokens.isNotEmpty() || detail.contentRating != null || advisoryAgeChip != null) {
-                            SourceRow(
-                                tokens = metadataTokens,
-                                ratingChip = detail.contentRating,
-                                advisoryAgeChip = advisoryAgeChip,
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            )
-                        }
+                        HeroSourceRow(detail, factsLine, sourceTokens, Modifier.fillMaxWidth())
                         DetailRatingsRow(ratings = detail.titleRatings())
                     }
                 }
@@ -460,6 +469,12 @@ private fun ExpandedDetailHero(
                     PosterAlignedHeroColumn(
                         minHeight = posterHeight,
                         gap = 12.dp,
+                        // The rating control makes the scores' line taller; the title gives that up too.
+                        squeezeAllowance = if (LocalTitleRating.current == null) {
+                            TitleSqueezeAllowance
+                        } else {
+                            TitleSqueezeAllowance + TitleRatingLineHeight - ScoresLineHeight
+                        },
                         modifier = Modifier.weight(1f),
                         text = textBlock,
                         actions = actions,
@@ -493,18 +508,8 @@ private fun ExpandedDetailHero(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (reserveOverviewSpace || !overviewText.isNullOrBlank()) {
-                    OverviewBlock(
-                        text = overviewText.orEmpty(),
-                        reserveCollapsedSpace = reserveOverviewSpace,
-                    )
-                }
-                DetailCreditBlock(
-                    text = directorText,
-                    isLoading = isCreditLoading,
-                    reserveSpace = reserveCreditSpace,
-                    expanded = true,
-                )
+                if (!overviewText.isNullOrBlank()) OverviewBlock(text = overviewText)
+                DetailCreditBlock(text = directorText, expanded = true)
                 translation?.invoke()
                 belowOverview?.invoke()
             }
@@ -677,10 +682,7 @@ fun DetailHero(
     modifier: Modifier = Modifier,
     dominantColor: Color = SiloBackground,
     directorText: String? = null,
-    isCreditLoading: Boolean = false,
-    reserveCreditSpace: Boolean = false,
     overviewText: String? = detail.overview,
-    reserveOverviewSpace: Boolean = false,
     // Optional viewer-facing description-translation affordance, rendered
     // directly under the overview (Apple parity: DescriptionTranslationView).
     translation: (@Composable () -> Unit)? = null,
@@ -695,8 +697,6 @@ fun DetailHero(
     coverAspectRatio: Float? = null,
     /** See [AdaptiveDetailHero]. */
     belowTitle: (@Composable () -> Unit)? = null,
-    /** See [AdaptiveDetailHero]. */
-    aboveOverview: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -739,7 +739,9 @@ fun DetailHero(
             val showAdvisoryAge = org.siloserver.silo.common.settings.LocalShowAdvisoryAge.current
             val advisoryAgeChip = detail.advisoryAgeBadgeLabel().takeIf { showAdvisoryAge }
             val ratings = detail.titleRatings()
-            if (metadataTokens.isNotEmpty() || detail.contentRating != null || advisoryAgeChip != null || ratings.isNotEmpty()) {
+            if (metadataTokens.isNotEmpty() || detail.contentRating != null || advisoryAgeChip != null || ratings.isNotEmpty() ||
+                LocalTitleRating.current != null
+            ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -755,19 +757,8 @@ fun DetailHero(
                 }
             }
             actions()
-            aboveOverview?.invoke()
-            if (reserveOverviewSpace || !overviewText.isNullOrBlank()) {
-                OverviewBlock(
-                    text = overviewText.orEmpty(),
-                    reserveCollapsedSpace = reserveOverviewSpace,
-                )
-            }
-            DetailCreditBlock(
-                text = directorText,
-                isLoading = isCreditLoading,
-                reserveSpace = reserveCreditSpace,
-                expanded = false,
-            )
+            if (!overviewText.isNullOrBlank()) OverviewBlock(text = overviewText)
+            DetailCreditBlock(text = directorText, expanded = false)
             translation?.invoke()
             belowOverview?.invoke()
         }
@@ -968,68 +959,20 @@ private fun DetailCoverArtwork(
     }
 }
 
-/**
- * Stable credit slot for series episode changes. The skeleton and loaded
- * starring text share an identical footprint, so replacing one with the
- * other cannot move the playback panel or episode rail.
- */
+/** The starring or director line under an overview. */
 @Composable
-private fun DetailCreditBlock(
-    text: String?,
-    isLoading: Boolean,
-    reserveSpace: Boolean,
-    expanded: Boolean,
-) {
-    if (isLoading || reserveSpace) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(38.dp),
-            contentAlignment = Alignment.TopStart,
-        ) {
-            if (isLoading) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.76f)
-                            .height(12.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color.White.copy(alpha = 0.10f)),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.44f)
-                            .height(12.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color.White.copy(alpha = 0.08f)),
-                    )
-                }
-            } else if (!text.isNullOrBlank()) {
-                Text(
-                    text = text,
-                    fontSize = if (expanded) 14.sp else 13.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.White.copy(alpha = if (expanded) 0.62f else 0.58f),
-                    textAlign = TextAlign.Start,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-    } else if (!text.isNullOrBlank()) {
-        Text(
-            text = text,
-            fontSize = if (expanded) 14.sp else 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = Color.White.copy(alpha = if (expanded) 0.62f else 0.58f),
-            textAlign = TextAlign.Start,
-            maxLines = if (expanded) 1 else 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+internal fun DetailCreditBlock(text: String?, expanded: Boolean) {
+    if (text.isNullOrBlank()) return
+    Text(
+        text = text,
+        fontSize = if (expanded) 14.sp else 13.sp,
+        fontWeight = FontWeight.Medium,
+        color = Color.White.copy(alpha = if (expanded) 0.62f else 0.58f),
+        textAlign = TextAlign.Start,
+        maxLines = if (expanded) 1 else 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
@@ -1184,7 +1127,7 @@ private fun HeroTextTitle(displayTitle: String) {
  * Mirrors `PhoneHeroMetadata.splitTitle` — splits "Monarch: Legacy of
  * Monsters" into a heavier primary line over a lighter subtitle.
  */
-private fun splitHeroTitle(raw: String): Pair<String, String?> {
+internal fun splitHeroTitle(raw: String): Pair<String, String?> {
     val separators = listOf(": ", " — ", " – ", " - ")
     for (sep in separators) {
         val idx = raw.indexOf(sep)
@@ -1217,18 +1160,38 @@ private fun EyebrowChip(text: String) {
     }
 }
 
+/** The facts, certification and advisory age of a wide hero; nothing when the title has none. */
+@Composable
+internal fun HeroSourceRow(
+    detail: ItemDetail,
+    factsLine: List<String>,
+    sourceTokens: List<String>,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = (factsLine + sourceTokens).distinct()
+    val showAdvisoryAge = org.siloserver.silo.common.settings.LocalShowAdvisoryAge.current
+    val advisoryAgeChip = detail.advisoryAgeBadgeLabel().takeIf { showAdvisoryAge }
+    if (tokens.isEmpty() && detail.contentRating == null && advisoryAgeChip == null) return
+    SourceRow(
+        tokens = tokens,
+        ratingChip = detail.contentRating,
+        advisoryAgeChip = advisoryAgeChip,
+        modifier = modifier,
+    )
+}
+
 @Composable
 private fun SourceRow(
     tokens: List<String>,
     ratingChip: String?,
     advisoryAgeChip: String? = null,
-    horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+    modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
     // iOS PhoneDetailHero.sourceRow: HStack spacing 8, tokens 14pt medium
     // (0.85 alpha), middle-dot separators 14pt semibold (0.4 alpha).
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, horizontalAlignment),
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         tokens.forEachIndexed { index, token ->
@@ -1262,13 +1225,17 @@ private fun SourceRow(
 }
 
 /**
- * External ratings centered on one line, in the order given. When they do not
+ * External ratings centered on one line, in the order given, and on a movie or
+ * series page the viewer's own rating after them ([TitleRatingLine]). When they do not
  * all fit, whole entries drop from the end; the row never wraps. The server
  * sends at most three; the phone layout also caps at
  * [ExternalRatings.PHONE_LIMIT].
  */
 @Composable
-private fun DetailRatingsRow(ratings: List<DisplayRating>) {
+internal fun DetailRatingsRow(ratings: List<DisplayRating>, titleRatingAlignment: Alignment = Alignment.Center) {
+    LocalTitleRating.current?.let {
+        return TitleRatingLine(ratings = ratings, rating = it, alignment = titleRatingAlignment)
+    }
     if (ratings.isEmpty()) return
     val style = detailRatingStyle()
     WholeTokenRow(spacing = DetailRatingSpacing) {
@@ -1277,11 +1244,11 @@ private fun DetailRatingsRow(ratings: List<DisplayRating>) {
 }
 
 @Composable
-private fun detailRatingStyle(): TextStyle = LocalTextStyle.current.merge(
+internal fun detailRatingStyle(): TextStyle = LocalTextStyle.current.merge(
     TextStyle(color = DetailPrimaryText, fontSize = 15.sp, lineHeight = 20.sp),
 )
 
-private val DetailRatingSpacing = 20.dp
+internal val DetailRatingSpacing = 20.dp
 
 @Composable
 private fun ContentRatingChip(text: String) {
@@ -1308,11 +1275,9 @@ private fun ContentRatingChip(text: String) {
 }
 
 @Composable
-private fun OverviewBlock(
-    text: String,
-    reserveCollapsedSpace: Boolean = false,
-) {
-    var expanded by remember(text) { mutableStateOf(false) }
+internal fun OverviewBlock(text: String) {
+    // Not keyed to the text: a translation that lands must not close what someone is reading.
+    var expanded by remember { mutableStateOf(false) }
     val canExpand = text.length > 140
 
     // iOS overviewBlock: 15pt regular (0.78 alpha), lineSpacing 3, top pad 8.
@@ -1328,7 +1293,6 @@ private fun OverviewBlock(
             lineHeight = 21.sp,
             fontWeight = FontWeight.Normal,
             color = DetailPrimaryText.copy(alpha = 0.78f),
-            minLines = if (reserveCollapsedSpace && !expanded) 3 else 1,
             maxLines = if (expanded) Int.MAX_VALUE else 3,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Start,
@@ -1359,6 +1323,7 @@ fun PrimaryPillButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Filled.PlayArrow,
     /** Fraction of the pill shaded behind the icon and label. */
     progress: Float? = null,
     /**
@@ -1366,6 +1331,7 @@ fun PrimaryPillButton(
      * connected TV doesn't decorate a pill whose playback never goes there.
      */
     playsOnConnectedTv: Boolean = true,
+    enabled: Boolean = true,
 ) {
     val castState by koinInject<SiloCastController>().state.collectAsState()
     val remoteStatus = castState.engagedStatus()?.takeIf { playsOnConnectedTv }
@@ -1377,7 +1343,7 @@ fun PrimaryPillButton(
     ) {
         Button(
             onClick = onClick,
-            enabled = ready,
+            enabled = ready && enabled,
             shape = PillShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color.White,
@@ -1402,7 +1368,7 @@ fun PrimaryPillButton(
             ) {
                 // iOS PhonePrimaryPillButton: icon 17pt bold, label 17pt semibold, spacing 10.
                 Icon(
-                    imageVector = if (remoteStatus == null) Icons.Filled.PlayArrow else Icons.Filled.OndemandVideo,
+                    imageVector = if (remoteStatus == null) icon else Icons.Filled.OndemandVideo,
                     contentDescription = null,
                     modifier = Modifier.size(17.dp),
                 )
@@ -1463,8 +1429,9 @@ fun CircleActionButton(
     activeTint: Color = Color.White,
     label: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
-    val ready = LocalDetailActionsReady.current
+    val ready = LocalDetailActionsReady.current && enabled
     Column(
         modifier = modifier
             .alpha(if (ready) 1f else DetailActionDisabledAlpha)
@@ -1510,7 +1477,6 @@ internal fun TitleMenuActions(
         MediaActionRow(
             text = stringResource(CommonR.string.detail_more_downloadOptions),
             icon = Icons.Outlined.FileDownload,
-            accent = SiloAccent.Mint,
             onClick = {
                 dismiss()
                 onDownloadOptions()
@@ -1521,7 +1487,6 @@ internal fun TitleMenuActions(
         MediaActionRow(
             text = stringResource(CommonR.string.detail_more_findTrailers),
             icon = Icons.Outlined.Movie,
-            accent = SiloAccent.Blue,
             enabled = !trailerFetch.isFetching,
             onClick = {
                 dismiss()
@@ -1537,7 +1502,6 @@ internal fun DetailPartyActionRow(action: DetailPartyAction, dismiss: () -> Unit
     MediaActionRow(
         text = action.label,
         icon = Icons.Outlined.Groups,
-        accent = SiloAccent.Violet,
         onClick = {
             dismiss()
             action.onClick()
@@ -1653,7 +1617,8 @@ fun VersionPillButton(
 @Composable
 fun HeroActionStack(
     primaryLabel: String,
-    onPlay: () -> Unit,
+    /** A tap on Play, from [rememberPlayTap] on a page that can resume. Null hides Play, where there is nothing to play. */
+    onPlay: (() -> Unit)?,
     isFavorite: Boolean,
     isInWatchlist: Boolean,
     isWatched: Boolean,
@@ -1664,37 +1629,49 @@ fun HeroActionStack(
     onVersionClick: (() -> Unit)? = null,
     overflow: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
     downloadSlot: (@Composable () -> Unit)? = null,
-    // When non-null there is resume progress: tapping the primary button opens
-    // the "Continue Watching?" dialog (Resume / Play from Beginning) instead of
-    // resuming immediately, matching iOS. Null → the button plays directly.
-    onPlayFromBeginning: (() -> Unit)? = null,
-    resumeStoppedAtLabel: String? = null,
+    /** Captions the control in [downloadSlot]. */
+    downloadPhase: DetailDownloadPhase = DetailDownloadPhase.None,
     /** Replaces the Watchlist toggle's wording; null keeps it. */
     watchlistLabels: HeroToggleLabels? = null,
     /** Replaces the Watched toggle's wording; null keeps it. */
     watchedLabels: HeroToggleLabels? = null,
+    /** False while there is nothing for the Watched toggle to mark. */
+    watchedEnabled: Boolean = true,
     /** Resume progress drawn along the Play pill, 0..1. */
     primaryProgress: Float? = null,
     /** See [PrimaryPillButton]'s `playsOnConnectedTv`. */
     playsOnConnectedTv: Boolean = true,
+    primaryIcon: ImageVector = Icons.Filled.PlayArrow,
+    /** False shows Play disabled: there is nothing to play yet, as after a failed load. */
+    playEnabled: Boolean = true,
+    /** On a landscape tablet, the pickers to draw beside Play; the stack then lines up at the start. */
+    besidePlay: (@Composable () -> Unit)? = null,
 ) {
-    var showResumeDialog by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = if (besidePlay != null) Alignment.Start else Alignment.CenterHorizontally,
     ) {
-        PrimaryPillButton(
-            label = primaryLabel,
-            onClick = { if (onPlayFromBeginning != null) showResumeDialog = true else onPlay() },
-            progress = primaryProgress,
-            playsOnConnectedTv = playsOnConnectedTv,
-        )
+        if (onPlay != null) {
+            val playPill: @Composable () -> Unit = {
+                PrimaryPillButton(
+                    label = primaryLabel,
+                    onClick = onPlay,
+                    progress = primaryProgress,
+                    playsOnConnectedTv = playsOnConnectedTv,
+                    icon = primaryIcon,
+                    enabled = playEnabled,
+                )
+            }
+            if (besidePlay != null) LandscapePlayRow(play = playPill, pickers = besidePlay) else playPill()
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.spacedBy(if (besidePlay != null) LandscapeActionSpacing else 0.dp),
             verticalAlignment = Alignment.Top,
         ) {
+            // Beside the pickers each button keeps its own width, so the first one starts where Play does.
+            val buttonModifier = Modifier.weight(1f, fill = besidePlay == null)
             CircleActionButton(
                 icon = Icons.Filled.FavoriteBorder,
                 activeIcon = Icons.Filled.Favorite,
@@ -1704,7 +1681,7 @@ fun HeroActionStack(
                 ),
                 onClick = onToggleFavorite,
                 label = stringResource(CommonR.string.detail_favorite),
-                modifier = Modifier.weight(1f),
+                modifier = buttonModifier,
             )
             CircleActionButton(
                 icon = Icons.Filled.BookmarkBorder,
@@ -1716,7 +1693,7 @@ fun HeroActionStack(
                     ),
                 onClick = onToggleWatchlist,
                 label = watchlistLabels?.caption ?: stringResource(CommonR.string.detail_watchlist),
-                modifier = Modifier.weight(1f),
+                modifier = buttonModifier,
             )
             CircleActionButton(
                 icon = Icons.Filled.CheckCircleOutline,
@@ -1728,31 +1705,41 @@ fun HeroActionStack(
                     ),
                 onClick = onToggleWatched,
                 label = watchedLabels?.caption ?: stringResource(CommonR.string.detail_watched),
-                modifier = Modifier.weight(1f),
+                modifier = buttonModifier,
+                enabled = watchedEnabled,
             )
             if (downloadSlot != null) {
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = buttonModifier,
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     downloadSlot()
-                    Text(stringResource(CommonR.string.detail_download), fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.60f))
+                    Text(
+                        text = stringResource(downloadPhase.caption),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = downloadPhase.captionColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             if (overflow != null) {
                 CircleOverflowButton(
                     menuContent = overflow,
-                    modifier = Modifier.weight(1f),
+                    modifier = buttonModifier,
                 )
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(Color.White.copy(alpha = 0.08f)),
-        )
+        if (besidePlay == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(Color.White.copy(alpha = 0.08f)),
+            )
+        }
         if (versionLabel != null && onVersionClick != null) {
             VersionPillButton(
                 currentValue = versionLabel,
@@ -1760,32 +1747,84 @@ fun HeroActionStack(
             )
         }
     }
+}
 
-    if (showResumeDialog && onPlayFromBeginning != null) {
-        val stoppedAt = resumeStoppedAtLabel
-        SiloDialog(
-            title = stringResource(CommonR.string.detail_resumeDialog_title),
-            message = stoppedAt?.let { stringResource(CommonR.string.detail_resumeDialog_stoppedAt, it) },
-            onDismissRequest = { showResumeDialog = false },
-            actions = listOf(
-                SiloDialogAction(
-                    label = stringResource(CommonR.string.detail_resumeDialog_resume),
-                    style = SiloDialogActionStyle.Primary,
-                    onClick = {
-                        showResumeDialog = false
-                        onPlay()
-                    },
-                ),
-                SiloDialogAction(
-                    label = stringResource(CommonR.string.detail_resumeDialog_playFromBeginning),
-                    onClick = {
-                        showResumeDialog = false
-                        onPlayFromBeginning()
-                    },
-                ),
-            ),
+/** Keeps the labelled actions together under Play instead of spread across a landscape tablet. */
+private val LandscapeActionSpacing = 28.dp
+
+/**
+ * What a tap on a page's Play does, for the hero's Play and the pinned one:
+ * asks whether to resume where there is a resume point, and keeps a tap made
+ * while [isLoading] until there is something to play. Belongs to the page,
+ * above the layouts a rotation swaps, which would drop the question or the tap.
+ */
+@Composable
+internal fun rememberPlayTap(
+    /** What Play starts; the question about one title or episode never outlives it. */
+    contentId: String?,
+    /** Null where there is nothing to play; the result is then null too. */
+    onPlay: (() -> Unit)?,
+    /** Set where there is a resume point: a tap then asks, matching iOS. */
+    onPlayFromBeginning: (() -> Unit)?,
+    resumeStoppedAtLabel: String?,
+    /** Whether a kept tap may still play once [isLoading] ends. */
+    enabled: Boolean = true,
+    isLoading: Boolean = false,
+    /** A new value drops the kept tap: the viewer asked for something else. */
+    keptTapKey: Any? = null,
+): (() -> Unit)? {
+    var showResumeDialog by remember(contentId) { mutableStateOf(false) }
+    var keptTap by remember(keptTapKey) { mutableStateOf(false) }
+    val play: () -> Unit = { if (onPlayFromBeginning != null) showResumeDialog = true else onPlay?.invoke() }
+    LaunchedEffect(isLoading) {
+        if (isLoading || !keptTap) return@LaunchedEffect
+        keptTap = false
+        if (enabled) play()
+    }
+    if (showResumeDialog && onPlay != null && onPlayFromBeginning != null) {
+        ResumePlaybackDialog(
+            stoppedAtLabel = resumeStoppedAtLabel,
+            onResume = onPlay,
+            onPlayFromBeginning = onPlayFromBeginning,
+            onDismiss = { showResumeDialog = false },
         )
     }
+    return { if (isLoading) keptTap = true else play() }.takeIf { onPlay != null }
+}
+
+/**
+ * Asks whether to resume a partly watched title or play it from the
+ * beginning. Either choice closes the dialog first.
+ */
+@Composable
+internal fun ResumePlaybackDialog(
+    stoppedAtLabel: String?,
+    onResume: () -> Unit,
+    onPlayFromBeginning: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SiloDialog(
+        title = stringResource(CommonR.string.detail_resumeDialog_title),
+        message = stoppedAtLabel?.let { stringResource(CommonR.string.detail_resumeDialog_stoppedAt, it) },
+        onDismissRequest = onDismiss,
+        actions = listOf(
+            SiloDialogAction(
+                label = stringResource(CommonR.string.detail_resumeDialog_resume),
+                style = SiloDialogActionStyle.Primary,
+                onClick = {
+                    onDismiss()
+                    onResume()
+                },
+            ),
+            SiloDialogAction(
+                label = stringResource(CommonR.string.detail_resumeDialog_playFromBeginning),
+                onClick = {
+                    onDismiss()
+                    onPlayFromBeginning()
+                },
+            ),
+        ),
+    )
 }
 
 // ── Section header ────────────────────────────────────────────
@@ -1855,15 +1894,16 @@ fun SeasonChips(
     modifier: Modifier = Modifier,
     /** Long-press menu on a chip; null hides it. */
     onSeasonWatchedChange: ((Season, Boolean) -> Unit)? = null,
+    /** The series' seasons with the ones the library has none of; null lists [seasons] alone. */
+    picker: SeasonPickerModel? = null,
 ) {
     // The series overview deliberately keeps its single selected chip. iOS
     // renders "Season 1" even when there is no alternative season because it
     // anchors the browser before the "Season 1 Episodes" heading.
-    if (seasons.isEmpty()) return
+    val entries = picker?.entries ?: remember(seasons) { seasons.map { SeasonPickerEntry.Library(it) } }
+    if (entries.isEmpty()) return
 
-    val selectedSeasonIndex = seasons.indexOfFirst {
-        it.seasonNumber == selectedSeasonNumber
-    }
+    val selectedSeasonIndex = entries.indexOfFirst { it.holds(selectedSeasonNumber) }
     // The row opens at its start, so Specials (always first) stay in view
     // whenever the selected chip fits there too.
     val listState = rememberLazyListState()
@@ -1872,7 +1912,10 @@ fun SeasonChips(
     // Bring the selected chip into view when it doesn't fit: on opening (a
     // later season on a narrow screen) and after pager swipes. Leave the row
     // alone while the chip is fully visible so nearby swipes don't move it.
-    LaunchedEffect(selectedSeasonIndex, seasons.size) {
+    // Keyed on the selected season and the seasons listed, not the entries,
+    // so unfolding or folding a run leaves the row where it is, even when the
+    // run holds the selection.
+    LaunchedEffect(selectedSeasonNumber, seasons.size, picker?.unavailableCount) {
         if (selectedSeasonIndex < 0) return@LaunchedEffect
         // Wait for the first layout; an empty one reads as "not visible".
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.isNotEmpty() }.first { it }
@@ -1901,59 +1944,104 @@ fun SeasonChips(
         modifier = modifier.fillMaxWidth(),
     ) {
         items(
-            seasons,
-            key = { it.contentId },
+            entries,
+            key = { it.key },
             contentType = { "season-chip" },
-        ) { season ->
-            val isSelected = season.seasonNumber == selectedSeasonNumber
-            val label = phoneSeasonLabel(localizedResources(), season)
-            val isWatched = season.userData?.played == true
+        ) { entry ->
+            val resources = localizedResources()
+            val season = entry.selectableSeason
+            val isSelected = entry.holds(selectedSeasonNumber)
+            val label = season?.let { phoneSeasonLabel(resources, it) } ?: seasonRunText(entry).orEmpty()
+            val accessibilityLabel = seasonPickerAccessibilityLabel(entry, label)
+            val isWatched = season?.userData?.played == true
+            val librarySeason = (entry as? SeasonPickerEntry.Library)?.season
+            val markable = librarySeason != null && onSeasonWatchedChange != null && librarySeason.episodeCount > 0
+            // Only a library season has metadata to manage.
+            val manageable = librarySeason != null && LocalManagement.current != null
             val menu = remember { CardMenuState() }
             // iOS PhoneSeasonChips: 14pt (semibold selected / medium
             // unselected), hpad 16, height 36, unselected fill white-0.06.
+            // A season the library has none of keeps its amber or dashed
+            // outline and its marker icon, selected or not.
             Box {
                 Surface(
                     shape = PillShape,
                     color = if (isSelected) Color.White else Color.White.copy(alpha = 0.06f),
-                    border = if (isSelected) {
+                    border = if (isSelected || entry !is SeasonPickerEntry.Library) {
                         null
                     } else {
                         androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
                     },
                     modifier = Modifier
                         .height(36.dp)
+                        .seasonPickerOutline(entry, cornerRadius = { it.height / 2 }, onLight = isSelected)
+                        .then(
+                            if (accessibilityLabel != null) {
+                                Modifier.semantics { contentDescription = accessibilityLabel }
+                            } else {
+                                Modifier
+                            },
+                        )
                         .cardMenuClickable(
                             menu = menu,
-                            hasMenu = LocalManagement.current != null || (onSeasonWatchedChange != null && season.episodeCount > 0),
-                            onClick = { onSeasonSelected(season.seasonNumber) },
+                            hasMenu = markable || manageable,
+                            onClick = {
+                                val run = entry.foldRun
+                                if (run != null) picker?.toggleRun(run) else season?.let { onSeasonSelected(it.seasonNumber) }
+                            },
                         ),
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            // The chip's own label stands in for its text.
+                            .then(if (accessibilityLabel != null) Modifier.clearAndSetSemantics {} else Modifier),
+                    ) {
+                        entry.icon?.let { icon ->
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = entry.iconTint(onLight = isSelected),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                         Text(
                             text = label,
                             fontSize = 14.sp,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (isSelected) Color.Black else Color.White,
-                            modifier = Modifier.padding(horizontal = 16.dp),
                         )
+                        // An upcoming season names its premiere date.
+                        seasonPickerDate(entry)?.let { date ->
+                            Text(
+                                text = date,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = (if (isSelected) Color.Black else Color.White).copy(alpha = 0.65f),
+                            )
+                        }
                     }
                 }
-                CardActionMenu(menu) {
-                    if (onSeasonWatchedChange != null && season.episodeCount > 0) WatchedActionRow(
-                        text = stringResource(
-                            if (isWatched) {
-                                CommonR.string.detail_more_markSeasonUnwatched
-                            } else {
-                                CommonR.string.detail_more_markSeasonWatched
+                if (librarySeason != null && (markable || manageable)) {
+                    CardActionMenu(menu) {
+                        if (markable) WatchedActionRow(
+                            text = stringResource(
+                                if (isWatched) {
+                                    CommonR.string.detail_more_markSeasonUnwatched
+                                } else {
+                                    CommonR.string.detail_more_markSeasonWatched
+                                },
+                            ),
+                            isWatched = isWatched,
+                            onClick = {
+                                menu.dismiss()
+                                onSeasonWatchedChange?.invoke(librarySeason, !isWatched)
                             },
-                        ),
-                        isWatched = isWatched,
-                        onClick = {
-                            menu.dismiss()
-                            onSeasonWatchedChange?.invoke(season, !isWatched)
-                        },
-                    )
-                    ManageRow(MetadataTarget(season.contentId, "season", label, series = LocalSeries.current)) { menu.dismiss() }
+                        )
+                        ManageRow(MetadataTarget(librarySeason.contentId, "season", label, series = LocalSeries.current)) { menu.dismiss() }
+                    }
                 }
             }
         }
@@ -2002,9 +2090,10 @@ object HeroMetadata {
         if (runtimeMinutes > 0) add(runtimeText(resources, runtimeMinutes))
     }
 
+    /** The year and season count; only [librarySeasons] count once read, not missing or upcoming ones. */
     @Composable
-    fun seriesFactsLine(detail: ItemDetail): List<String> {
-        val seasons = detail.seasonCount?.takeIf { it > 0 }
+    fun seriesFactsLine(detail: ItemDetail, librarySeasons: List<Season> = emptyList()): List<String> {
+        val seasons = SeasonPicker.seasonCount(librarySeasons, detail.seasonCount)
             ?.let { pluralStringResource(CommonR.plurals.catalog_seasons, it, it) }
         return buildList {
             if (detail.year > 0) add(LocaleFormat.integer(detail.year))
@@ -2076,7 +2165,12 @@ fun DetailFactsList(
 
     SectionHeader(title = stringResource(CommonR.string.detail_details))
     Spacer(modifier = Modifier.height(14.dp))
+    DetailFactRows(rows, modifier)
+}
 
+/** Label and value rows with a thin divider between them. */
+@Composable
+internal fun DetailFactRows(rows: List<Pair<String, String>>, modifier: Modifier = Modifier) {
     val labels = rows.map { (label, _) -> label.displayUppercase() }
     val labelStyle = LocalTextStyle.current.merge(FactLabelStyle)
     val labelColumnWidth = factLabelColumnWidth(labels, labelStyle)
@@ -2156,14 +2250,12 @@ private fun buildDetailFacts(
     detail: ItemDetail,
     runtimeMinutes: Int,
 ): List<Pair<String, String>> = buildList {
-    detail.releaseDate?.takeIf { it.isNotBlank() }?.let { add(stringResource(CommonR.string.detail_facts_releaseDate) to it) }
-    detail.firstAirDate?.takeIf { it.isNotBlank() }?.let { add(stringResource(CommonR.string.detail_facts_firstAired) to it) }
-    detail.lastAirDate?.takeIf { it.isNotBlank() }?.let { add(stringResource(CommonR.string.detail_facts_lastAired) to it) }
+    val formatLocale = currentFormatLocale()
+    (detailCreditFacts(detail) + detailDateFacts(detail, formatLocale)).forEach { fact ->
+        add(stringResource(fact.label) to fact.value)
+    }
     if (runtimeMinutes > 0) add(stringResource(CommonR.string.detail_facts_runtime) to runtimeText(localizedResources(), runtimeMinutes))
     detail.contentRating?.takeIf { it.isNotBlank() }?.let { add(stringResource(CommonR.string.detail_facts_rated) to it) }
-    if (detail.studios.isNotEmpty()) add(stringResource(CommonR.string.detail_studio) to detail.studios.joinToString(", "))
-    if (detail.networks.isNotEmpty()) add(stringResource(CommonR.string.detail_network) to detail.networks.joinToString(", "))
-    if (detail.countries.isNotEmpty()) add(stringResource(CommonR.string.detail_country) to detail.countries.joinToString(", "))
     // Genres are already carried by the hero facts line (HeroMetadata); iOS's
     // detail facts list omits them, so listing them here duplicated them.
 }

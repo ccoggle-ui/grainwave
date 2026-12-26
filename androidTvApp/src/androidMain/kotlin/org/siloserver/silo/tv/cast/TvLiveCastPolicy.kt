@@ -178,7 +178,8 @@ internal object TvLiveCastPolicy {
     /**
      * Builds the [TvSiloCastPlayerAdapter] for the fullscreen Live TV player:
      * play/pause/stop/volume/mute and play_next (channel up) map to [handle];
-     * VOD-only commands (seek, tracks, speed, quality, gravity, subtitles) are no-ops.
+     * VOD-only commands (seek, tracks, speed, quality, gravity, subtitles) are no-ops, and
+     * seek and track picks answer false so the phone hears that nothing changed.
      */
     fun createPlayerAdapter(
         handle: LiveTvCastPlayerHandle,
@@ -186,13 +187,22 @@ internal object TvLiveCastPolicy {
         recordMuted: (Boolean, Double?) -> Unit,
         retainedVolume: () -> Double,
     ): TvSiloCastPlayerAdapter = TvSiloCastPlayerAdapter(
-        play = handle::play,
-        pause = handle::pause,
-        playPause = handle::playPause,
-        seek = {},
+        play = {
+            handle.play()
+            true
+        },
+        pause = {
+            handle.pause()
+            true
+        },
+        playPause = {
+            handle.playPause()
+            true
+        },
+        seek = { false },
         stop = handle::stop,
-        selectAudio = {},
-        selectSubtitle = {},
+        selectAudio = { false },
+        selectSubtitle = { false },
         setPlaybackSpeed = {},
         setQuality = {},
         setVideoGravity = {},
@@ -207,7 +217,10 @@ internal object TvLiveCastPolicy {
             recordMuted(muted, handle.currentVolume())
             handle.setVolume(if (muted) 0.0 else retainedVolume())
         },
-        playNext = handle::zapNext,
+        playNext = {
+            handle.zapNext()
+            true
+        },
     )
 
     fun createPlayerRegistrar(receiver: TvSiloCastReceiver): LiveTvCastPlayerRegistrar =

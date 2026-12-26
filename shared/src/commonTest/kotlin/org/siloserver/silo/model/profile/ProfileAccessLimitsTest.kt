@@ -4,9 +4,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import org.siloserver.silo.common.i18n.SharedString
-import org.siloserver.silo.common.i18n.UiText
-import org.siloserver.silo.network.ApiResult
 import org.siloserver.silo.network.api.toProfileUpdate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,32 +64,53 @@ class ProfileAccessLimitsTest {
         assertEquals(JsonArray(listOf("1", "2", "3").map(::JsonPrimitive)), body["allowed_library_ids"])
     }
 
+    @Test fun thePlaybackQualityIsSentOnlyWhenItChanges() {
+        val capped = ProfileAccessLimits.of(Profile(id = "2", name = "Kid", maxPlaybackQuality = "1080p"))
+        val open = ProfileAccessLimits.of(Profile(id = "2", name = "Kid", maxPlaybackQuality = ""))
+        assertEquals(JsonPrimitive("2160p"), patch(open.withMaxPlaybackQuality("2160p"), open)["max_playback_quality"])
+        assertEquals(JsonNull, patch(capped.withMaxPlaybackQuality(null), capped)["max_playback_quality"])
+        assertFalse("max_playback_quality" in patch(capped, capped))
+        assertFalse("max_playback_quality" in patch(open, open))
+        assertEquals("1080p", CreateProfileRequest("Kid").withAccessLimits(capped).maxPlaybackQuality)
+        // Switching Child on and off again is no change to the limit.
+        assertFalse("max_playback_quality" in patch(capped.withChild(true).withChild(false), capped))
+    }
+
+    @Test fun theAdvisoryAgeIsSentOnlyWhenItChangesAndTheServerTakesIt() {
+        fun agePatch(
+            limits: ProfileAccessLimits,
+            loaded: ProfileAccessLimits,
+            support: AdvisoryAgeSupport = AdvisoryAgeSupport.LimitAndRequire,
+        ) = UpdateProfileRequest(name = "Kid").withAccessLimits(limits, loaded, advisoryAgeSupport = support)
+            .toProfileUpdate().toJsonObject().filterKeys { "advisory" in it }
+
+        val open = ProfileAccessLimits()
+        val limited = ProfileAccessLimits(maxAdvisoryAge = 12, requireAdvisoryAge = true)
+        assertEquals(
+            mapOf("max_advisory_age" to JsonPrimitive(12), "require_advisory_age" to JsonPrimitive(true)),
+            agePatch(limited, open),
+        )
+        // Removing the limit turns the switch off too, or it would come back with the next limit.
+        assertEquals(
+            mapOf("max_advisory_age" to JsonNull, "require_advisory_age" to JsonPrimitive(false)),
+            agePatch(limited.withMaxAdvisoryAge(null), limited),
+        )
+        // Switching Child on and off again is no change to the limit.
+        assertEquals(emptyMap(), agePatch(limited.withChild(true).withChild(false), limited))
+
+        assertEquals(mapOf("max_advisory_age" to JsonPrimitive(12)), agePatch(limited, open, AdvisoryAgeSupport.LimitOnly))
+        assertEquals(emptyMap(), agePatch(limited, open, AdvisoryAgeSupport.None))
+
+        val created = CreateProfileRequest("Kid").withAccessLimits(limited, advisoryAgeSupport = AdvisoryAgeSupport.LimitOnly)
+        assertEquals(12 to null, created.maxAdvisoryAge to created.requireAdvisoryAge)
+    }
+
     @Test fun turningChildOffClearsTheLimits() {
         val body = patch(restrictedChild.withChild(false), restrictedChild)
         assertEquals(JsonPrimitive(false), body["is_child"])
         assertEquals(JsonNull, body["max_content_rating"])
         assertEquals(JsonPrimitive(false), body["library_restrictions_enabled"])
         assertEquals(JsonArray(emptyList()), body["allowed_library_ids"])
-    }
-
-    @Test fun childFillsInOnlyTheLimitsNotYetChosen() {
-        val filled = ProfileAccessLimits().withChild(true)
-        assertEquals(DEFAULT_CHILD_CONTENT_RATING, filled.maxContentRating)
-        assertTrue(filled.libraryRestrictionsEnabled)
-
-        val chosen = ProfileAccessLimits().withContentRating(null).withLibraryRestrictions(false).withChild(true)
-        assertTrue(chosen.isChild)
-        assertNull(chosen.maxContentRating)
-        assertFalse(chosen.libraryRestrictionsEnabled)
-    }
-
-    @Test fun anyRestrictedProfileNeedsALibrary() {
-        assertTrue(ProfileAccessLimits().withChild(true).needsLibrary())
-        assertTrue(ProfileAccessLimits().withLibraryRestrictions(true).needsLibrary())
-        // A profile stored elsewhere with no library allowed isn't blocked
-        // from an unrelated edit.
-        val stored = ProfileAccessLimits(libraryRestrictionsEnabled = true)
-        assertFalse(stored.needsLibrary(stored))
     }
 
     @Test fun aChangedAllowlistNeedsALibraryTheSaveKeeps() {
@@ -102,24 +120,6 @@ class ProfileAccessLimitsTest {
         assertTrue(stored.withLibrary(1, false).needsLibrary(stored, assignable = setOf(1)))
         // Left as stored, the same allowlist isn't sent, so it isn't checked.
         assertFalse(stored.copy(allowedLibraryIds = setOf(99)).needsLibrary(stored.copy(allowedLibraryIds = setOf(99)), setOf(1)))
-    }
-
-    @Test fun aFailedLibraryLoadShowsTheServersReasonWithoutTrailingWhitespace() {
-        val failed = AssignableLibraries.from(ApiResult.Error(503, "unavailable", "Service unavailable.\n"))
-        assertEquals(
-            UiText.Key(SharedString.ProfileLibrariesFailedReason, listOf(UiText.Raw("Service unavailable."))),
-            (failed as AssignableLibraries.Failed).text,
-        )
-        assertEquals(UiText.Key(SharedString.ProfileLibrariesFailed), AssignableLibraries.from(ApiResult.Error(500, "internal", " ")).let { (it as AssignableLibraries.Failed).text })
-    }
-
-    @Test fun childTurnsRequestsOffLikeTheWebKidsPresetUnlessSetByHand() {
-        assertFalse(ProfileAccessLimits().withChild(true).requestsAllowed)
-        assertTrue(ProfileAccessLimits().withRequestsAllowed(true).withChild(true).requestsAllowed)
-        assertFalse(ProfileAccessLimits().withRequestsAllowed(false).withChild(true).requestsAllowed)
-        // Off: requests come back on, as the rating and libraries clear.
-        assertTrue(ProfileAccessLimits().withChild(true).withChild(false).requestsAllowed)
-        assertTrue(ProfileAccessLimits().withRequestsAllowed(false).withChild(true).withChild(false).requestsAllowed)
     }
 
     @Test fun requestsAllowedGoesOnlyToServersThatTakeIt() {

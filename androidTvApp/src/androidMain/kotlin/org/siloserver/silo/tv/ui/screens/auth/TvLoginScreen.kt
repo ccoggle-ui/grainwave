@@ -598,7 +598,7 @@ private fun CodeActions(
                 modifier = Modifier
                     .then(usePasswordTracking)
                     .focusProperties {
-                        right = changeServerFocus
+                        end = changeServerFocus
                         upTo?.let { up = it }
                     },
             )
@@ -613,7 +613,7 @@ private fun CodeActions(
                 .then(changeServerTracking)
                 .focusProperties {
                     if (changeServerWrapped) return@focusProperties
-                    if (offersPassword) left = usePasswordFocus
+                    if (offersPassword) start = usePasswordFocus
                     upTo?.let { up = it }
                 },
         )
@@ -923,7 +923,10 @@ private fun PasswordScreen(
                                 enabled = !state.signingIn,
                                 focusRequester = passwordFocus,
                                 onFocusChange = { passwordFocused = it },
-                                modifier = Modifier.semantics { contentType = ContentType.Password },
+                                modifier = Modifier
+                                    .semantics { contentType = ContentType.Password }
+                                    // Without this, Down picks the button nearest the field's center.
+                                    .focusProperties { down = signInFocus },
                             )
                         }
                         val toggleDescription = stringResource(
@@ -933,9 +936,9 @@ private fun PasswordScreen(
                             onClick = { passwordVisible = !passwordVisible },
                             kind = TvMarqueeButtonKind.Glass,
                             enabled = !state.signingIn,
-                            modifier = Modifier.semantics {
-                                contentDescription = toggleDescription
-                            },
+                            modifier = Modifier
+                                .semantics { contentDescription = toggleDescription }
+                                .focusProperties { down = signInFocus },
                         ) { ink ->
                             Icon(
                                 if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,

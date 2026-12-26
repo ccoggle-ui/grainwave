@@ -19,19 +19,23 @@ import androidx.annotation.StringRes
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.player.PlaybackQualityPair
 import org.siloserver.silo.common.player.PlaybackServerEnd
+import org.siloserver.silo.common.player.isDirectUnavailable
 import org.siloserver.silo.common.player.playbackServerEnd
 import org.siloserver.silo.common.player.PlaybackSessionManager
+import org.siloserver.silo.common.player.PlaybackSessionManager.VideoRollbackResult
 import org.siloserver.silo.common.player.PlaybackSessionLifecycle
 import org.siloserver.silo.common.player.PlaybackTrackSelectionWriteCoordinator
 import org.siloserver.silo.common.player.StagedVideoReplan
 import org.siloserver.silo.common.player.VideoSessionStartV3
 import org.siloserver.silo.common.player.SubDiag
+import org.siloserver.silo.common.player.seek.reaches
 import org.siloserver.silo.domain.player.BufferingQualityReplan
 import org.siloserver.silo.model.catalog.AudioTrack
 import org.siloserver.silo.model.playback.ClientCodecCapabilities
 import org.siloserver.silo.model.playback.ClientPlaybackContext
 import org.siloserver.silo.model.playback.CommittedSubtitle
 import org.siloserver.silo.model.playback.PlaybackSubtitleModeV3
+import org.siloserver.silo.model.playback.PlaybackTimeline
 import org.siloserver.silo.model.playback.PendingSubtitle
 import org.siloserver.silo.model.playback.PlayerSubtitleInfo
 import org.siloserver.silo.model.playback.SelectSubtitle
@@ -112,6 +116,12 @@ internal data class TvSubtitleStageRequest(
      * request like a menu pick. Null for every viewer change.
      */
     val bufferingQuality: BufferingQualityReplan? = null,
+    /**
+     * A change the viewer made rides this request: it asks Silo Direct for a
+     * transport again. False only for the buffering controller's own replan
+     * with nothing of the viewer's merged into it.
+     */
+    val userIntent: Boolean = bufferingQuality == null,
 )
 
 internal data class TvSubtitleManagerStageInput(
@@ -153,6 +163,8 @@ internal data class TvStagedSubtitleCandidate(
     val selectedSubtitleIdentity: SubtitleIdentity? = null,
     val qualityPreference: String? = null,
     val outputRouteGeneration: Long = 0L,
+    /** The prepared stream's timeline; null when the answer keeps the stream that is playing. */
+    val timeline: PlaybackTimeline? = null,
     internal val managerHandle: StagedVideoReplan? = null,
 )
 
@@ -164,6 +176,21 @@ internal data class TvSubtitleCommittedPlayback(
     val outputRouteGeneration: Long = 0L,
 )
 
+internal enum class TvSubtitleCommittedRollback {
+    /** The predecessor is back in the manager and the lifecycle. */
+    RolledBack,
+
+    /** The predecessor could not reopen. The replacement is still playing. */
+    CommitRetained,
+
+    /**
+     * A stop had already ended the replacement and its predecessor: neither
+     * the manager nor the lifecycle holds it, and no predecessor is left to
+     * put back on screen.
+     */
+    Released,
+}
+
 internal interface TvSubtitleStagedReplanPort {
     suspend fun stage(request: TvSubtitleStageRequest): ApiResult<TvStagedSubtitleCandidate>
 
@@ -173,9 +200,22 @@ internal interface TvSubtitleStagedReplanPort {
 
     suspend fun discard(candidate: TvStagedSubtitleCandidate)
 
+    /** Rechecked inside lifecycle adoption, after any stop ahead of it has finished. */
+    fun canAdoptReplan(sessionId: String): Boolean = true
+
     suspend fun confirmCommitted(playback: TvSubtitleCommittedPlayback) = Unit
 
     suspend fun abandonCommitted(playback: TvSubtitleCommittedPlayback)
+
+    /**
+     * [abandonCommitted], answering how it ended: [TvSubtitleCommittedRollback.Released]
+     * when a stop had already taken [playback] from everyone who held it.
+     * Throws, as [abandonCommitted] does, when it is still held and cannot be rolled back.
+     */
+    suspend fun rollBackCommitted(playback: TvSubtitleCommittedPlayback): TvSubtitleCommittedRollback {
+        abandonCommitted(playback)
+        return TvSubtitleCommittedRollback.RolledBack
+    }
 
     /** [playback] was abandoned before the player adopted it, so no plan summary will name its plan. */
     fun forgetCommitted(playback: TvSubtitleCommittedPlayback) = Unit
@@ -208,6 +248,8 @@ internal class TvSubtitleDurablePersistenceReservation internal constructor(
 
 internal data class TvSubtitleTransactionSnapshot(
     val transition: SubtitleTransitionState,
+    /** A retained video plan may still be waiting for its text track to mount. */
+    val committedSelectionConfirmed: Boolean = true,
     val pendingIdentity: SubtitleIdentity? = transition.pending?.identity,
     val localMountIdentity: SubtitleIdentity? = null,
     val failureMessage: String? = null,
@@ -410,6 +452,9 @@ internal class TvSubtitleTransactionAdapter(
     private val persistenceRequests = Channel<PersistenceRequest>(capacity = Channel.UNLIMITED)
 
     private var transition = SubtitleTransitionState.committed(SubtitleIdentity.Off)
+    private var unconfirmedRetainedIdentity: SubtitleIdentity? = null
+    private val committedSelectionConfirmed: Boolean
+        get() = unconfirmedRetainedIdentity != transition.committed.identity
     private var context: TvSubtitlePlaybackContext? = null
     private var contentGeneration = 0L
     private var refreshGeneration = 0L
@@ -423,6 +468,9 @@ internal class TvSubtitleTransactionAdapter(
     private val queuedMutations = mutableListOf<SubtitleTransitionEvent>()
     private var commitInFlight = false
     private var resetDuringCommit = false
+
+    /** The viewer moved after the request being staged was built. */
+    private var movedSinceStaged = false
     private var adoptionGeneration = 0L
     private var committedOutputRouteGeneration = 0L
     private var desiredOutputRouteGeneration = 0L
@@ -461,6 +509,7 @@ internal class TvSubtitleTransactionAdapter(
                 ?: pendingLocalRestore?.identity
             return TvSubtitleTransactionSnapshot(
                 transition = transition,
+                committedSelectionConfirmed = committedSelectionConfirmed,
                 pendingIdentity = queuedIdentity
                     ?: publicationIdentity
                     ?: localIdentity
@@ -477,6 +526,14 @@ internal class TvSubtitleTransactionAdapter(
                     ?.inPlaceSwitch == true,
             )
         }
+
+    /**
+     * The route notification can precede settlement. Select the replacement's
+     * track in that window, even if a later choice is already queued.
+     */
+    fun retainedCommitIdentity(sessionId: String): SubtitleIdentity =
+        pendingLocalSelection?.takeIf { it.committedPlayback?.sessionId == sessionId }?.identity
+            ?: transition.committed.identity
 
     val hasActiveTransaction: Boolean
         get() = settlementInFlight ||
@@ -572,6 +629,9 @@ internal class TvSubtitleTransactionAdapter(
         contentGeneration += 1
         refreshGeneration += 1
         subtitleIntentGeneration += 1
+        if (this.context?.contentId != context.contentId || unconfirmedRetainedIdentity != committedIdentity) {
+            unconfirmedRetainedIdentity = null
+        }
         this.context = context
         committedOutputRouteGeneration = context.outputRouteGeneration
         desiredOutputRouteGeneration = context.outputRouteGeneration
@@ -616,6 +676,15 @@ internal class TvSubtitleTransactionAdapter(
         ).state.copy(committed = transition.committed)
         failureMessage = null
         publish()
+    }
+
+    /**
+     * Notes where the viewer went. A change being made then starts its stream
+     * there, not where the change was asked for.
+     */
+    fun moveTo(positionSeconds: Double) {
+        context = context?.copy(positionSeconds = positionSeconds)
+        movedSinceStaged = true
     }
 
     fun updatePlaybackContext(updated: TvSubtitlePlaybackContext) {
@@ -972,6 +1041,7 @@ internal class TvSubtitleTransactionAdapter(
     }
 
     fun reserveDurableFinalPersistence(): TvSubtitleDurablePersistenceReservation? {
+        if (!committedSelectionConfirmed) return null
         val committedContext = context ?: return null
         val writeScope = committedContext.writeScope ?: return null
         return TvSubtitleDurablePersistenceReservation(
@@ -987,6 +1057,11 @@ internal class TvSubtitleTransactionAdapter(
     fun requestDurableFinalPersistence(
         reservation: TvSubtitleDurablePersistenceReservation,
     ) {
+        // Exit may reserve this ticket before rollback settles on a retained plan.
+        if (!committedSelectionConfirmed) {
+            persistenceCoordinator.abandon(reservation.ticket)
+            return
+        }
         val request = PersistenceRequest(
             ticket = reservation.ticket,
             committed = transition.committed,
@@ -1124,6 +1199,8 @@ internal class TvSubtitleTransactionAdapter(
             if (selected) publicationSettlement?.mountedIdentity = identity
             return
         }
+        val confirmsRetained = selected && !committedSelectionConfirmed && identity == transition.committed.identity
+        if (confirmsRetained) unconfirmedRetainedIdentity = null
         val pendingSelection = pendingLocalSelection
             ?.takeIf { it.identity == identity && it.exposesMountBoundary }
         if (pendingSelection != null) {
@@ -1151,13 +1228,23 @@ internal class TvSubtitleTransactionAdapter(
             return
         }
 
-        val pendingRestore = pendingLocalRestore?.takeIf { it.identity == identity } ?: return
+        val pendingRestore = pendingLocalRestore?.takeIf { it.identity == identity }
+        if (pendingRestore == null) {
+            // The retained route's remount can finish after settlement already
+            // released the selection owner. Only its matching proof qualifies.
+            if (confirmsRetained) {
+                publish()
+                if (!hasActiveTransaction) persistCommittedSelection()
+            }
+            return
+        }
         if (selected) {
             val persistence = pendingRestore.persistence
             invalidateLocalMount()
             failureMessage = null
             publish()
-            persistence?.let { persist(it.committed, it.context) }
+            if (persistence != null) persist(persistence.committed, persistence.context)
+            else if (confirmsRetained) persistCommittedSelection()
         } else if (settled && !snapshotKey.isNullOrBlank()) {
             failLocalMount(pendingRestore.generation)
         }
@@ -1399,6 +1486,7 @@ internal class TvSubtitleTransactionAdapter(
                     requested.qualityPreference == it.replan.qualityPreference
             }
             ?.also { it.generation = requested.generation }
+        movedSinceStaged = false
         val request = TvSubtitleStageRequest(
             generation = requested.generation,
             contentId = requestContext.contentId,
@@ -1428,6 +1516,10 @@ internal class TvSubtitleTransactionAdapter(
             },
             qualityChanged = qualityChanged,
             bufferingQuality = bufferingQuality?.replan,
+            userIntent = bufferingQuality == null ||
+                desiredOutputRouteGeneration != committedOutputRouteGeneration ||
+                requested.audioTrackIndex != transition.committed.audioTrackIndex ||
+                requested.identity != transition.committed.identity,
         )
         val staged = try {
             stagedPort.stage(request)
@@ -1478,14 +1570,20 @@ internal class TvSubtitleTransactionAdapter(
                 candidate = StagedSubtitleCandidate(candidate.id),
             ),
         )
-        if (validated.state == transition) {
-            // Superseded. A buffering lowering on this request has already
-            // reported its observation, so a later request that merges it
-            // repeats the estimate as a kept one, without the source.
+        // The viewer went where this stream can't start. The old one plays on
+        // while the server prepares another from there.
+        val outOfReach = movedSinceStaged &&
+            context?.let { candidate.timeline?.reaches(it.positionSeconds) } == false
+        if (validated.state == transition || outOfReach) {
+            // Superseded, or asked for again. A buffering lowering on this
+            // request has already reported its observation, so a later request
+            // that merges it repeats the estimate as a kept one, without the
+            // source.
             bufferingQualityIntent?.takeIf { it.generation == requested.generation }?.let {
                 it.replan = it.replan.copy(bandwidthEstimateSource = null)
             }
             discardCandidateBestEffort(candidate)
+            if (outOfReach) transition.pending?.let(stagedRequests::trySend)
             return
         }
         val validatedState = candidate.authoritativeValidatedState(
@@ -1524,20 +1622,14 @@ internal class TvSubtitleTransactionAdapter(
                         )
                     settlement.ownerGeneration = owner.generation
                     settlement.phase = PublicationSettlementPhase.RollingBack
-                    val rolledBack = abandonCommittedPlayback(committed.data)
-                    if (!rolledBack) {
+                    val rollback = abandonCommittedPlayback(committed.data)
+                    if (rollback == null) {
                         failureMessage = TvSubtitleFailure.RollbackFailed.english
                         publish()
                         finishSettlement(settlement, false)
                         return
                     }
-                    restoreRollbackOwner(owner)
-                    failureMessage = null
-                    drainSettledPublication(
-                        owner = owner,
-                        confirmed = false,
-                        compensating = false,
-                    )
+                    finishRollbackSettlement(owner, rollback, compensating = false)
                     finishSettlement(settlement, true)
                     return
                 }
@@ -1557,8 +1649,11 @@ internal class TvSubtitleTransactionAdapter(
                     requestedSourcePositionSeconds = adoptionContext.positionSeconds,
                     bufferingQuality = request.bufferingQuality != null,
                     currentOwner = {
+                        // Sequenced replans keep the session ID. A stop can retire
+                        // it after commit without changing the subtitle generation.
                         ownerGeneration == adoptionGeneration &&
-                            !resetDuringCommit
+                            !resetDuringCommit &&
+                            stagedPort.canAdoptReplan(playback.sessionId)
                     },
                     currentPendingIdentity = {
                         queuedPreviewState()?.pending?.identity
@@ -1589,31 +1684,38 @@ internal class TvSubtitleTransactionAdapter(
                         playback = playback,
                         adoptionContext = adoptionContext,
                     )
-                    AdoptionOutcome.Superseded -> {
-                        if (rollbackCommittedPlayback(playback, restoreUi = false)) {
-                            finishSupersededAdoption()
-                        } else {
-                            retainFailedAdoptionPublication(
-                                requested = requested,
-                                validatedState = validatedState,
-                                playback = playback,
-                                adoptionContext = adoptionContext,
-                            )
-                        }
-                    }
-                    is AdoptionOutcome.Failed -> {
+                    AdoptionOutcome.Superseded, is AdoptionOutcome.Failed -> {
+                        val rollback = rollbackCommittedPlayback(playback, restoreUi = false)
                         val message = TvSubtitleFailure.AdoptionFailed.english
-                        if (rollbackCommittedPlayback(playback, restoreUi = false)) {
-                            commitInFlight = false
-                            finishFailedCommit(requested.generation, message)
-                        } else {
-                            retainFailedAdoptionPublication(
+                        when {
+                            rollback == null -> retainFailedAdoptionPublication(
                                 requested = requested,
                                 validatedState = validatedState,
                                 playback = playback,
                                 adoptionContext = adoptionContext,
                             )
+                            rollback == TvSubtitleCommittedRollback.CommitRetained -> {
+                                val settlement = publicationSettlement
+                                val owner = installCommittedPublicationOwner(
+                                    requested = requested,
+                                    validatedState = validatedState,
+                                    playback = playback,
+                                    adoptionContext = adoptionContext,
+                                    rollbackIncludesLifecycle = true,
+                                    exposesMountBoundary = false,
+                                    persistOnSuccess = false,
+                                )
+                                finishRollbackSettlement(owner, rollback, compensating = false)
+                                settlement?.let { finishSettlement(it, true) }
+                                return
+                            }
+                            adoptionOutcome == AdoptionOutcome.Superseded -> finishSupersededAdoption(rollback)
+                            else -> {
+                                commitInFlight = false
+                                finishFailedCommit(requested.generation, message)
+                            }
                         }
+                        if (adoptionOutcome !is AdoptionOutcome.Failed) return
                         withContext(NonCancellable) {
                             try {
                                 onCommittedPlaybackFailure(
@@ -1842,11 +1944,11 @@ internal class TvSubtitleTransactionAdapter(
         }
     }
 
-    private fun finishSupersededAdoption() {
+    private fun finishSupersededAdoption(rollback: TvSubtitleCommittedRollback) {
         commitInFlight = false
         resetDuringCommit = false
         if (finishAwaitingCommitWithoutPublication()) return
-        applyQueuedMutations()
+        if (rollback == TvSubtitleCommittedRollback.Released) invalidateNow() else applyQueuedMutations()
     }
 
     private fun finishAwaitingCommitWithoutPublication(): Boolean {
@@ -1880,16 +1982,15 @@ internal class TvSubtitleTransactionAdapter(
      */
     private suspend fun abandonCommittedPlayback(
         playback: TvSubtitleCommittedPlayback,
-    ): Boolean = withContext(NonCancellable) {
-            try {
-                stagedPort.abandonCommitted(playback)
-                stagedPort.forgetCommitted(playback)
-                true
-            } catch (_: Exception) {
-                // The manager owns authoritative cleanup; a cleanup transport
-                // failure must not kill the serialized transaction worker.
-                false
+    ): TvSubtitleCommittedRollback? = withContext(NonCancellable) {
+        try {
+            stagedPort.rollBackCommitted(playback).also { rollback ->
+                if (rollback != TvSubtitleCommittedRollback.CommitRetained) stagedPort.forgetCommitted(playback)
             }
+        } catch (_: Exception) {
+            // A cleanup transport failure must not kill the serialized worker.
+            null
+        }
     }
 
 
@@ -1934,17 +2035,7 @@ internal class TvSubtitleTransactionAdapter(
                 return@launch
             }
             if (confirmed) {
-                transition = currentOwner.proposedState.reconcileMaterialisedIdentity(playback)
-                committedOutputRouteGeneration = settledCommittedOutputRouteGeneration(
-                    playback.outputRouteGeneration,
-                )
-                invalidateLocalMount()
-                failureMessage = null
-                drainSettledPublication(
-                    owner = currentOwner,
-                    confirmed = true,
-                    compensating = false,
-                )
+                finishCommittedPublication(currentOwner)
                 finishSettlement(settlement, true)
                 return@launch
             }
@@ -1980,7 +2071,8 @@ internal class TvSubtitleTransactionAdapter(
                 return@launch
             }
             settlement.phase = PublicationSettlementPhase.Compensating
-            if (!rollbackCommittedPlayback(playback, restoreUi = true)) {
+            val rollback = rollbackCommittedPlayback(playback, restoreUi = true)
+            if (rollback == null) {
                 failureMessage = TvSubtitleFailure.RollbackFailed.english
                 publish()
                 finishSettlement(settlement, false)
@@ -1992,13 +2084,7 @@ internal class TvSubtitleTransactionAdapter(
                 finishSettlement(settlement, false)
                 return@launch
             }
-            restoreRollbackOwner(compensatedOwner)
-            failureMessage = TvSubtitleFailure.NotMounted.english
-            drainSettledPublication(
-                owner = compensatedOwner,
-                confirmed = false,
-                compensating = true,
-            )
+            finishRollbackSettlement(compensatedOwner, rollback, compensating = true, selectionConfirmed = true)
             finishSettlement(settlement, true)
         }
     }
@@ -2013,33 +2099,25 @@ internal class TvSubtitleTransactionAdapter(
             phase = PublicationSettlementPhase.RollingBack,
         )
         settlementScope.launch {
-            val settled = owner.committedPlayback?.let { playback ->
-                if (owner.rollbackIncludesLifecycle) {
-                    rollbackCommittedPlayback(playback, restoreUi)
-                } else {
-                    abandonCommittedPlayback(playback)
-                }
-            } ?: true
+            val playback = owner.committedPlayback
+            val rollback = when {
+                playback == null -> TvSubtitleCommittedRollback.RolledBack
+                owner.rollbackIncludesLifecycle -> rollbackCommittedPlayback(playback, restoreUi)
+                else -> abandonCommittedPlayback(playback)
+            }
             val currentOwner = currentSettlementOwner(settlement)
             if (currentOwner == null) {
                 drainOrphanedSettlement(settlement)
-                finishSettlement(settlement, settled)
+                finishSettlement(settlement, rollback != null)
                 return@launch
             }
-            if (!settled) {
+            if (rollback == null) {
                 failureMessage = TvSubtitleFailure.RollbackFailed.english
                 publish()
                 finishSettlement(settlement, false)
                 return@launch
             }
-
-            restoreRollbackOwner(currentOwner)
-            failureMessage = null
-            drainSettledPublication(
-                owner = currentOwner,
-                confirmed = false,
-                compensating = false,
-            )
+            finishRollbackSettlement(currentOwner, rollback, compensating = false)
             finishSettlement(settlement, true)
         }
         return settlement.completion
@@ -2055,27 +2133,24 @@ internal class TvSubtitleTransactionAdapter(
         )
         settlementScope.launch {
             val playback = owner.committedPlayback
-            val rolledBack = playback == null ||
+            val rollback = if (playback == null) {
+                TvSubtitleCommittedRollback.RolledBack
+            } else {
                 rollbackCommittedPlayback(playback, restoreUi = true)
+            }
             val currentOwner = currentSettlementOwner(settlement)
             if (currentOwner == null) {
                 drainOrphanedSettlement(settlement)
-                finishSettlement(settlement, rolledBack)
+                finishSettlement(settlement, rollback != null)
                 return@launch
             }
-            if (!rolledBack) {
+            if (rollback == null) {
                 failureMessage = TvSubtitleFailure.RollbackFailed.english
                 publish()
                 finishSettlement(settlement, false)
                 return@launch
             }
-            restoreRollbackOwner(currentOwner)
-            failureMessage = TvSubtitleFailure.NotMounted.english
-            drainSettledPublication(
-                owner = currentOwner,
-                confirmed = false,
-                compensating = true,
-            )
+            finishRollbackSettlement(currentOwner, rollback, compensating = true)
             finishSettlement(settlement, true)
         }
         return settlement.completion
@@ -2112,7 +2187,10 @@ internal class TvSubtitleTransactionAdapter(
     }
 
     private fun restoreRollbackOwner(owner: PendingLocalSelection) {
-        context = owner.rollbackContext
+        // Everything but the position goes back: the viewer may have moved since.
+        context = owner.rollbackContext.copy(
+            positionSeconds = context?.positionSeconds ?: owner.rollbackContext.positionSeconds,
+        )
         transition = owner.rollbackState
         committedOutputRouteGeneration = owner.rollbackOutputRouteGeneration
         desiredOutputRouteGeneration = owner.rollbackContext.outputRouteGeneration
@@ -2279,23 +2357,75 @@ internal class TvSubtitleTransactionAdapter(
         }
     }
 
+    /** How the rollback ended, or null when it failed. */
     private suspend fun rollbackCommittedPlayback(
         playback: TvSubtitleCommittedPlayback,
         restoreUi: Boolean,
-    ): Boolean = withContext(NonCancellable) {
-        val managerRolledBack = try {
-            stagedPort.abandonCommitted(playback)
-            true
+    ): TvSubtitleCommittedRollback? = withContext(NonCancellable) {
+        val rollback = try {
+            stagedPort.rollBackCommitted(playback)
+        } catch (_: Exception) {
+            return@withContext null
+        }
+        val settled = try {
+            if (rollback == TvSubtitleCommittedRollback.CommitRetained) {
+                // The manager already settled this commit. Release the UI
+                // snapshot without undoing the plan or its ownership token.
+                onCommittedPlaybackConfirmed(playback)
+            } else {
+                // A released replacement's predecessor was stopped too.
+                onCommittedPlaybackRollback(
+                    playback,
+                    restoreUi && rollback == TvSubtitleCommittedRollback.RolledBack,
+                )
+            }
         } catch (_: Exception) {
             false
         }
-        if (!managerRolledBack) return@withContext false
-        val playbackRolledBack = try {
-            onCommittedPlaybackRollback(playback, restoreUi)
-        } catch (_: Exception) {
-            false
+        rollback.takeIf { settled }
+    }
+
+    private fun finishCommittedPublication(owner: PendingLocalSelection, selectionConfirmed: Boolean = true) {
+        val playback = requireNotNull(owner.committedPlayback)
+        transition = owner.proposedState.reconcileMaterialisedIdentity(playback)
+        unconfirmedRetainedIdentity = transition.committed.identity.takeUnless { selectionConfirmed }
+        committedOutputRouteGeneration = settledCommittedOutputRouteGeneration(playback.outputRouteGeneration)
+        invalidateLocalMount()
+        failureMessage = null
+        drainSettledPublication(owner, confirmed = true, compensating = false)
+    }
+
+    /**
+     * Ends a settlement whose rollback succeeded. A released replacement
+     * leaves no session to retry, restore or compensate on, so it ends as a
+     * plain rollback with no subtitle failure over the stop.
+     */
+    private fun finishRollbackSettlement(
+        owner: PendingLocalSelection,
+        rollback: TvSubtitleCommittedRollback,
+        compensating: Boolean,
+        selectionConfirmed: Boolean = false,
+    ) {
+        if (rollback == TvSubtitleCommittedRollback.CommitRetained) {
+            val confirmed = selectionConfirmed ||
+                !owner.identity.requiresPlayerBoundaryConfirmation() ||
+                publicationSettlement?.mountedIdentity == owner.identity
+            finishCommittedPublication(owner, selectionConfirmed = confirmed)
+            return
         }
-        playbackRolledBack
+        restoreRollbackOwner(owner)
+        val released = rollback == TvSubtitleCommittedRollback.Released
+        if (released) {
+            // Neither a mount retry nor another queued choice can target the stopped session.
+            subtitleIntentGeneration += 1
+            queuedMutations.clear()
+        }
+        failureMessage = TvSubtitleFailure.NotMounted.english.takeIf { compensating && !released }
+        drainSettledPublication(
+            owner = owner,
+            confirmed = false,
+            compensating = compensating && !released,
+        )
     }
 
     private suspend fun discardCandidateBestEffort(candidate: TvStagedSubtitleCandidate) {
@@ -2602,6 +2732,7 @@ internal class TvSubtitleTransactionAdapter(
         context: TvSubtitlePlaybackContext,
         completion: CompletableDeferred<Boolean>? = null,
     ): PersistenceRequest? {
+        if (committed.identity == unconfirmedRetainedIdentity) return null
         val writeScope = context.writeScope ?: return null
         return PersistenceRequest(
             ticket = persistenceCoordinator.capture(
@@ -2681,6 +2812,8 @@ internal class PlaybackSessionManagerTvSubtitleStagedReplanPort(
      * settles as a failure.
      */
     private val onPausedTimeout: (sessionId: String) -> Unit = {},
+    /** A replan a Direct-only device may not play (`direct_unavailable`): the screen shows the Direct-unavailable stop. */
+    private val onDirectUnavailable: (sessionId: String) -> Unit = {},
 ) : TvSubtitleStagedReplanPort {
     override suspend fun stage(request: TvSubtitleStageRequest): ApiResult<TvStagedSubtitleCandidate> {
         val input = when (val mapped = request.toManagerStageInput()) {
@@ -2711,6 +2844,7 @@ internal class PlaybackSessionManagerTvSubtitleStagedReplanPort(
                     null
                 },
                 bufferingQuality = request.bufferingQuality,
+                userIntent = request.userIntent,
             )
         ) {
             is ApiResult.Success -> {
@@ -2735,17 +2869,14 @@ internal class PlaybackSessionManagerTvSubtitleStagedReplanPort(
                         // is an opaque equality token and must never be parsed
                         // or used as a local counter.
                         outputRouteGeneration = input.outputRouteGeneration,
+                        timeline = ready.session.playbackPlan?.timeline.takeUnless { ready.inPlace },
                         managerHandle = handle,
                     ),
                 )
             }
-            is ApiResult.Error -> result.alsoLeaveOnPausedTimeout(request.sessionId)
+            is ApiResult.Error -> result.reportTvReplanFailure(request.sessionId, onPausedTimeout, onDirectUnavailable)
             is ApiResult.NetworkError -> result
         }
-    }
-
-    private fun ApiResult.Error.alsoLeaveOnPausedTimeout(sessionId: String): ApiResult.Error = also {
-        if (playbackServerEnd() == PlaybackServerEnd.PAUSED_TIMEOUT) onPausedTimeout(sessionId)
     }
 
     override suspend fun commit(
@@ -2772,7 +2903,7 @@ internal class PlaybackSessionManagerTvSubtitleStagedReplanPort(
                     outputRouteGeneration = candidate.outputRouteGeneration,
                 ),
             )
-            is ApiResult.Error -> result.alsoLeaveOnPausedTimeout(candidate.sessionId)
+            is ApiResult.Error -> result.reportTvReplanFailure(handle.baseSessionId, onPausedTimeout, onDirectUnavailable)
             is ApiResult.NetworkError -> result
         }
     }
@@ -2780,6 +2911,8 @@ internal class PlaybackSessionManagerTvSubtitleStagedReplanPort(
     override suspend fun discard(candidate: TvStagedSubtitleCandidate) {
         candidate.managerHandle?.let { manager.discardStagedVideoReplan(it) }
     }
+
+    override fun canAdoptReplan(sessionId: String): Boolean = lifecycle.ownsSession(sessionId)
 
     override suspend fun confirmCommitted(playback: TvSubtitleCommittedPlayback) {
         check(
@@ -2796,24 +2929,52 @@ internal class PlaybackSessionManagerTvSubtitleStagedReplanPort(
     }
 
     override suspend fun abandonCommitted(playback: TvSubtitleCommittedPlayback) {
-        val jointlyRolledBack = lifecycle.settlePendingPublicationIfCurrent(
-            sessionId = playback.sessionId,
-            confirm = false,
-            settleManager = {
-                manager.rollbackUnpublishedVideoSession(playback.sessionId)
-            },
-        )
-        check(
-            jointlyRolledBack ||
-                manager.rollbackUnpublishedVideoSession(playback.sessionId),
-        ) {
-            "The staged subtitle session was no longer awaiting rollback."
+        rollBackCommitted(playback)
+    }
+
+    /**
+     * A stop of the session on screen rolls an unsettled replacement back in
+     * the lifecycle and the manager and ends both sessions, so nothing is left
+     * to roll back. That counts as [TvSubtitleCommittedRollback.Released] only
+     * when neither of them still holds the session in any form; a rollback
+     * either of them refuses while holding it fails as before.
+     */
+    override suspend fun rollBackCommitted(playback: TvSubtitleCommittedPlayback): TvSubtitleCommittedRollback {
+        val sessionId = playback.sessionId
+        val joint = lifecycle.settlePendingRollbackIfCurrent(sessionId) {
+            manager.rollbackUnpublishedVideoSessionResult(sessionId)
+        }
+        // A reset can preempt lifecycle adoption after the manager committed.
+        val result = if (joint == VideoRollbackResult.NOT_PENDING) {
+            manager.rollbackUnpublishedVideoSessionResult(sessionId)
+        } else {
+            joint
+        }
+        return when (result) {
+            VideoRollbackResult.COMMIT_RETAINED -> TvSubtitleCommittedRollback.CommitRetained
+            VideoRollbackResult.ROLLED_BACK -> TvSubtitleCommittedRollback.RolledBack
+            VideoRollbackResult.NOT_PENDING -> {
+                check(!manager.holdsVideoSession(sessionId) && !lifecycle.holdsSession(sessionId)) {
+                    "The staged subtitle session was no longer awaiting rollback."
+                }
+                TvSubtitleCommittedRollback.Released
+            }
         }
     }
 
     override fun forgetCommitted(playback: TvSubtitleCommittedPlayback) {
         playback.ready?.let { manager.forgetPlanIdentity(it.plan.planId, it.planAttemptId) }
     }
+}
+
+/** Bind a late stage or commit failure to the session that requested the replan. */
+internal fun ApiResult.Error.reportTvReplanFailure(
+    sessionId: String,
+    onPausedTimeout: (String) -> Unit,
+    onDirectUnavailable: (String) -> Unit,
+): ApiResult.Error = also {
+    if (playbackServerEnd() == PlaybackServerEnd.PAUSED_TIMEOUT) onPausedTimeout(sessionId)
+    if (isDirectUnavailable()) onDirectUnavailable(sessionId)
 }
 
 private fun SubtitleIdentity.serverTrackIndex(): Int = when (this) {

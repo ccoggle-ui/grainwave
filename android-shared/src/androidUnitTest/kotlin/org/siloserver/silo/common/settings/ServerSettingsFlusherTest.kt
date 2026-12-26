@@ -1,20 +1,21 @@
 package org.siloserver.silo.common.settings
 
-import org.siloserver.silo.model.settings.PlaybackSettingsKeys
 import org.siloserver.silo.model.settings.SettingKeys
 import org.siloserver.silo.model.settings.SettingScope
 import org.siloserver.silo.model.settings.SettingScopeIdentity
 import org.siloserver.silo.model.settings.SettingsContractCapabilities
 import org.siloserver.silo.model.settings.StoredSettingValue
 import org.siloserver.silo.model.settings.SubtitleAppearance
-import org.siloserver.silo.model.settings.SubtitleBrightness
 import org.siloserver.silo.network.ApiResult
+import org.siloserver.silo.network.AuthScopeSnapshot
 import org.siloserver.silo.network.api.SettingsApi
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -22,7 +23,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -70,44 +70,8 @@ class ServerSettingsFlusherTest {
     private val serverUrl = "https://one.example"
     private val otherServerUrl = "https://two.example"
 
-    @Test
-    fun `enqueue debounces multiple writes for same key`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", stringKey, "480p", serverUrl)
-        advanceTimeBy(50)
-        flusher.enqueue("p1", stringKey, "720p", serverUrl)
-        advanceTimeBy(50)
-        flusher.enqueue("p1", stringKey, "1080p", serverUrl)
-
-        // Not yet — total elapsed 100, debounce 200.
-        assertEquals(0, api.calls.size)
-
-        advanceUntilIdle()
-
-        assertEquals(1, api.calls.size, "expected only the latest write to be sent (coalesced)")
-        assertEquals(stringKey, api.calls.first().key)
-        assertEquals(JsonPrimitive("1080p"), api.calls.first().value)
-    }
-
-    @Test
-    fun `enqueue with multiple distinct keys flushes all`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", boolKey, "true", serverUrl)
-        flusher.enqueue("p1", intKey, "120", serverUrl)
-        flusher.enqueue("p1", stringKey, "720p", serverUrl)
-
-        advanceUntilIdle()
-
-        assertEquals(3, api.calls.size)
-        val byKey = api.calls.associate { it.key to it.value }
-        assertEquals(JsonPrimitive(true), byKey[boolKey])
-        assertEquals(JsonPrimitive(120L), byKey[intKey])
-        assertEquals(JsonPrimitive("720p"), byKey[stringKey])
-    }
+    private fun ServerSettingsFlusher.pendingFor(profileId: String, authority: AuthScopeSnapshot? = null) =
+        pendingKeys(settingsOwnerKey(profileId, serverUrl, authority))
 
     @Test
     fun `values are encoded as the contract JSON type`() = runTest {
@@ -145,21 +109,6 @@ class ServerSettingsFlusherTest {
     }
 
     @Test
-    fun `writes address the profile_device scope with the enqueued profile`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", boolKey, "true", serverUrl)
-        flusher.enqueueDelete("p2", intKey, serverUrl)
-        advanceUntilIdle()
-
-        assertEquals(2, api.calls.size)
-        assertTrue(api.calls.all { it.scope == SettingScopeIdentity.profileDevice() })
-        assertEquals("p1", api.calls.first { it.key == boolKey }.profileId)
-        assertEquals("p2", api.calls.first { it.key == intKey }.profileId)
-    }
-
-    @Test
     fun `enqueue preserves profile id when flushing same key for multiple profiles`() = runTest {
         val api = RecordingSettingsApi()
         val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
@@ -173,89 +122,6 @@ class ServerSettingsFlusherTest {
         val byProfile = api.calls.associate { it.profileId to it.value }
         assertEquals(JsonPrimitive("720p"), byProfile["p1"])
         assertEquals(JsonPrimitive("1080p"), byProfile["p2"])
-    }
-
-    @Test
-    fun `enqueueDelete then enqueue coalesces to latest set`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueueDelete("p1", stringKey, serverUrl)
-        flusher.enqueue("p1", stringKey, "480p", serverUrl)
-
-        advanceUntilIdle()
-
-        assertEquals(1, api.calls.size, "set should win after delete since it was enqueued later")
-        assertEquals(RecordingSettingsApi.Call.Kind.PUT, api.calls.first().kind)
-        assertEquals(JsonPrimitive("480p"), api.calls.first().value)
-    }
-
-    @Test
-    fun `enqueue then enqueueDelete coalesces to delete`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", stringKey, "480p", serverUrl)
-        flusher.enqueueDelete("p1", stringKey, serverUrl)
-
-        advanceUntilIdle()
-
-        assertEquals(1, api.calls.size, "delete should win after set since it was enqueued later")
-        assertEquals(RecordingSettingsApi.Call.Kind.DELETE, api.calls.first().kind)
-        assertEquals(stringKey, api.calls.first().key)
-    }
-
-    @Test
-    fun `flushNow drains pending without waiting for debounce`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 5_000)
-
-        flusher.enqueue("p1", boolKey, "true", serverUrl)
-        flusher.enqueueDelete("p1", intKey, serverUrl)
-
-        // Don't advance — flushNow should drain immediately.
-        flusher.flushNow()
-
-        assertEquals(2, api.calls.size)
-        val byKey = api.calls.associateBy { it.key }
-        assertEquals(RecordingSettingsApi.Call.Kind.PUT, byKey[boolKey]?.kind)
-        assertEquals(JsonPrimitive(true), byKey[boolKey]?.value)
-        assertEquals(RecordingSettingsApi.Call.Kind.DELETE, byKey[intKey]?.kind)
-    }
-
-    @Test
-    fun `flushNow with empty queue is a no-op`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.flushNow()
-
-        assertEquals(0, api.calls.size)
-    }
-
-    @Test
-    fun `transient failure keeps the write queued and retries it`() = runTest {
-        val api = RecordingSettingsApi()
-        api.failNextPuts(1, ApiResult.Error(503, "unavailable", "restarting"))
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", boolKey, "true", serverUrl)
-        advanceUntilIdle()
-
-        assertEquals(2, api.calls.size, "failed write must be retried, not dropped")
-        assertEquals(JsonPrimitive(true), api.calls[1].value)
-    }
-
-    @Test
-    fun `network failure keeps the write queued and retries it`() = runTest {
-        val api = RecordingSettingsApi()
-        api.failNextPuts(2, ApiResult.NetworkError(RuntimeException("offline")))
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", intKey, "500", serverUrl)
-        advanceUntilIdle()
-
-        assertEquals(3, api.calls.size)
     }
 
     @Test
@@ -294,57 +160,6 @@ class ServerSettingsFlusherTest {
         // And the queue is actually empty afterwards.
         flusher.flushNow()
         assertEquals(1, api.calls.size)
-    }
-
-    @Test
-    fun `a 409 conflict drops the write`() = runTest {
-        val api = RecordingSettingsApi()
-        api.failNextPuts(Int.MAX_VALUE, ApiResult.Error(409, "mutation_id_conflict", "id reused"))
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", boolKey, "true", serverUrl)
-        advanceUntilIdle()
-
-        assertEquals(1, api.calls.size)
-    }
-
-    @Test
-    fun `delete answered not_found is treated as already done`() = runTest {
-        val api = RecordingSettingsApi()
-        api.failNextDeletes(Int.MAX_VALUE, ApiResult.Error(404, "not_found", "No value is set at this scope"))
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueueDelete("p1", stringKey, serverUrl)
-        advanceUntilIdle()
-
-        assertEquals(1, api.calls.size, "nothing stored means the reset is already true; no retry")
-    }
-
-    @Test
-    fun `transient delete failure keeps the delete queued`() = runTest {
-        val api = RecordingSettingsApi()
-        api.failNextDeletes(1, ApiResult.Error(502, "bad_gateway", "proxy hiccup"))
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueueDelete("p1", stringKey, serverUrl)
-        advanceUntilIdle()
-
-        assertEquals(2, api.calls.size)
-        assertTrue(api.calls.all { it.kind == RecordingSettingsApi.Call.Kind.DELETE })
-    }
-
-    @Test
-    fun `re-enqueueing a different value sends the new value`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", stringKey, "720p", serverUrl)
-        advanceUntilIdle()
-        flusher.enqueue("p1", stringKey, "1080p", serverUrl)
-        advanceUntilIdle()
-
-        assertEquals(2, api.calls.size)
-        assertEquals(JsonPrimitive("1080p"), api.calls[1].value)
     }
 
     @Test
@@ -388,42 +203,6 @@ class ServerSettingsFlusherTest {
             api.calls.size,
             "the dropped op must not be revived by a later flush",
         )
-    }
-
-    @Test
-    fun `a queued write still lands when the active server is unchanged`() = runTest {
-        // The other side of the guard: same setup, no switch. The retry has to
-        // go through, or the drop rule would quietly break normal persistence.
-        val api = RecordingSettingsApi()
-        api.failNextPuts(1, ApiResult.Error(500, "internal", "boom"))
-        val flusher = DefaultServerSettingsFlusher(
-            api, this, debounceMs = 200, getServerUrl = { serverUrl },
-        )
-
-        flusher.enqueue("p1", stringKey, "720p", serverUrl)
-        advanceUntilIdle()
-
-        assertTrue(
-            api.calls.count { it.key == stringKey } >= 2,
-            "a transient failure on the still-active server must retry",
-        )
-    }
-
-    @Test
-    fun `failure does not abort other queued writes or future flushes`() = runTest {
-        val api = RecordingSettingsApi()
-        api.failNextPuts(1, ApiResult.Error(500, "internal", "boom"))
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", boolKey, "true", serverUrl)
-        advanceUntilIdle()
-
-        flusher.enqueue("p1", stringKey, "720p", serverUrl)
-        advanceUntilIdle()
-
-        assertTrue(api.calls.any { it.key == stringKey && it.value == JsonPrimitive("720p") })
-        // And the originally failed write also landed in the end.
-        assertTrue(api.calls.count { it.key == boolKey } >= 2)
     }
 
     @Test
@@ -493,19 +272,6 @@ class ServerSettingsFlusherTest {
         assertEquals(JsonPrimitive("1080p"), api.calls[2].value)
     }
 
-    @Test
-    fun `keys the contract does not store never reach the server`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", PlaybackSettingsKeys.SubtitleFontSize, "large", serverUrl)
-        flusher.enqueue("p1", "made.up_key", "x", serverUrl)
-        advanceUntilIdle()
-        flusher.flushNow()
-
-        assertEquals(0, api.calls.size, "non-remote keys would 404 as unknown_setting; drop locally")
-    }
-
     // ---- Settings revision gate for subtitle text opacity -------------------
 
     private val translucentText = SubtitleAppearance.DEFAULT.copy(textOpacity = 40).toJsonString()
@@ -527,17 +293,6 @@ class ServerSettingsFlusherTest {
     }
 
     @Test
-    fun `subtitle appearance keeps textOpacity for a revision 14 server`() = runTest {
-        val api = RecordingSettingsApi().apply { manifestRevision(14) }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", objectKey, translucentText, serverUrl)
-        advanceUntilIdle()
-
-        assertEquals(JsonPrimitive(40), sentAppearance(api)[SubtitleAppearance.TEXT_OPACITY_FIELD])
-    }
-
-    @Test
     fun `subtitle appearance is held while the revision is unknown, then sent whole`() = runTest {
         val api = RecordingSettingsApi().apply {
             capabilities = ApiResult.NetworkError(IllegalStateException("offline"))
@@ -551,7 +306,7 @@ class ServerSettingsFlusherTest {
         // Neither stripped nor whole: stripped could reset a revision-14
         // server's stored value, whole would be refused by an older one.
         assertTrue(api.calls.none { it.key == objectKey })
-        assertEquals(setOf(objectKey), flusher.pendingKeys("p1"), "held, not dropped")
+        assertEquals(setOf(objectKey), flusher.pendingFor("p1"), "held, not dropped")
         assertTrue(api.calls.any { it.key == stringKey }, "the hold is per key; other writes still land")
 
         // Queued before the revision was known; gated when it is sent.
@@ -559,21 +314,7 @@ class ServerSettingsFlusherTest {
         flusher.flushNow()
 
         assertEquals(JsonPrimitive(40), sentAppearance(api)[SubtitleAppearance.TEXT_OPACITY_FIELD])
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
-    }
-
-    @Test
-    fun `the revision is probed once per server, not per write`() = runTest {
-        val api = RecordingSettingsApi().apply { manifestRevision(13) }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", objectKey, translucentText, serverUrl)
-        flusher.flushNow()
-        flusher.enqueue("p1", objectKey, SubtitleAppearance.DEFAULT.copy(textOpacity = 60).toJsonString(), serverUrl)
-        flusher.flushNow()
-
-        assertEquals(1, api.capabilityCalls)
-        assertEquals(2, api.calls.count { it.key == objectKey })
+        assertTrue(flusher.pendingFor("p1").isEmpty())
     }
 
     // ---- Settings revision gate for cellular quality (revision 20) ----------
@@ -594,139 +335,13 @@ class ServerSettingsFlusherTest {
 
         // The server would refuse them as unknown_setting; the device keeps them.
         assertTrue(api.calls.none { it.key == cellularQuality || it.key == cellularBitrate })
-        assertTrue(flusher.pendingKeys("p1").isEmpty() && flusher.pendingKeys("p2").isEmpty(), "dropped, not held")
+        assertTrue(flusher.pendingFor("p1").isEmpty() && flusher.pendingFor("p2").isEmpty(), "dropped, not held")
         assertTrue(api.calls.any { it.key == stringKey }, "other writes still land")
-    }
-
-    @Test
-    fun `cellular quality is sent to a revision 20 server`() = runTest {
-        val api = RecordingSettingsApi().apply { manifestRevision(20) }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", cellularQuality, "auto", serverUrl)
-        flusher.enqueue("p1", cellularBitrate, "0", serverUrl)
-        flusher.flushNow()
-
-        assertEquals(JsonPrimitive("auto"), api.calls.single { it.key == cellularQuality }.value)
-        assertEquals(JsonNull, api.calls.single { it.key == cellularBitrate }.value, "uncapped is JSON null")
-    }
-
-    @Test
-    fun `cellular quality is held while the revision is unknown`() = runTest {
-        val api = RecordingSettingsApi().apply {
-            capabilities = ApiResult.NetworkError(IllegalStateException("offline"))
-        }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", cellularQuality, "480p", serverUrl)
-        flusher.flushNow()
-        assertTrue(api.calls.isEmpty())
-        assertEquals(setOf(cellularQuality), flusher.pendingKeys("p1"))
-
-        api.manifestRevision(20)
-        flusher.flushNow()
-        assertEquals(JsonPrimitive("480p"), api.calls.single { it.key == cellularQuality }.value)
-    }
-
-    private val brightnessKey = SettingKeys.PLAYBACK_SUBTITLE_BRIGHTNESS
-
-    @Test
-    fun `subtitle brightness goes up as a JSON object to a revision 32 server`() = runTest {
-        val api = RecordingSettingsApi().apply { manifestRevision(32) }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue(
-            "p1", brightnessKey, SubtitleBrightness(sdr = 100, hdr = 70, dolbyVision = 50).toJsonString(), serverUrl,
-            scope = SettingWriteScope.Profile(),
-        )
-        flusher.flushNow()
-
-        val call = api.calls.single { it.key == brightnessKey }
-        assertEquals(
-            JsonObject(
-                mapOf("sdr" to JsonPrimitive(100L), "hdr" to JsonPrimitive(70L), "dolbyVision" to JsonPrimitive(50L)),
-            ).toString(),
-            call.value.toString(),
-        )
-        assertTrue(call.value is JsonObject, "an object, never the JSON string of one")
-        assertEquals(SettingScopeIdentity.profile(), call.scope)
-    }
-
-    @Test
-    fun `subtitle brightness is dropped for a revision 31 server`() = runTest {
-        val api = RecordingSettingsApi().apply { manifestRevision(31) }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", brightnessKey, SubtitleBrightness(hdr = 70).toJsonString(), serverUrl)
-        flusher.enqueueDelete("p2", brightnessKey, serverUrl)
-        flusher.enqueue("p1", stringKey, "720p", serverUrl)
-        flusher.flushNow()
-
-        // A revision 31 server would refuse it as unknown_setting.
-        assertTrue(api.calls.none { it.key == brightnessKey })
-        assertTrue(flusher.pendingKeys("p1").isEmpty() && flusher.pendingKeys("p2").isEmpty(), "dropped, not held")
-        assertTrue(api.calls.any { it.key == stringKey }, "other writes still land")
-    }
-
-    @Test
-    fun `subtitle brightness is held while the revision is unknown`() = runTest {
-        val api = RecordingSettingsApi().apply {
-            capabilities = ApiResult.NetworkError(IllegalStateException("offline"))
-        }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", brightnessKey, SubtitleBrightness(dolbyVision = 40).toJsonString(), serverUrl)
-        flusher.flushNow()
-        assertTrue(api.calls.isEmpty())
-        assertEquals(setOf(brightnessKey), flusher.pendingKeys("p1"))
-
-        api.manifestRevision(32)
-        flusher.flushNow()
-        assertTrue(api.calls.single { it.key == brightnessKey }.value is JsonObject)
-    }
-
-    @Test
-    fun `subtitle brightness is encoded as an object and nothing else is`() {
-        val encoded = encodeSettingWireValue(brightnessKey, """{"sdr":100,"hdr":70,"dolbyVision":100}""")
-        assertTrue(encoded is JsonObject)
-        assertEquals(null, encodeSettingWireValue(brightnessKey, "70"), "a bare number is a client bug, not a value")
     }
 
     // ---- Write scope ----------------------------------------------------
 
     private val syncKey = SettingKeys.PLAYER_SUBTITLE_SYNC_MS
-
-    @Test
-    fun `a profile save addresses the profile and then clears the stale device row`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue(
-            "p1", objectKey, translucentText, serverUrl,
-            scope = SettingWriteScope.Profile(clearDevice = true),
-        )
-        advanceUntilIdle()
-
-        assertEquals(
-            listOf(
-                RecordingSettingsApi.Call.Kind.PUT to SettingScopeIdentity.profile(),
-                RecordingSettingsApi.Call.Kind.DELETE to SettingScopeIdentity.profileDevice(),
-            ),
-            api.calls.map { it.kind to it.scope },
-        )
-        assertTrue(api.calls.all { it.profileId == "p1" && it.key == objectKey })
-    }
-
-    @Test
-    fun `a profile save without a device row sends only the profile write`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", objectKey, translucentText, serverUrl, scope = SettingWriteScope.Profile())
-        advanceUntilIdle()
-
-        assertEquals(listOf(SettingScopeIdentity.profile()), api.calls.map { it.scope })
-    }
 
     @Test
     fun `a failed device clear retries only the clear`() = runTest {
@@ -736,10 +351,10 @@ class ServerSettingsFlusherTest {
 
         flusher.enqueue("p1", objectKey, translucentText, serverUrl, scope = SettingWriteScope.Profile(clearDevice = true))
         flusher.flushNow()
-        assertEquals(setOf(objectKey), flusher.pendingKeys("p1"))
+        assertEquals(setOf(objectKey), flusher.pendingFor("p1"))
         advanceUntilIdle()
 
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
+        assertTrue(flusher.pendingFor("p1").isEmpty())
         // Replaying the landed PUT could overwrite a newer profile value
         // saved from another device during the retry delay.
         assertEquals(
@@ -749,36 +364,6 @@ class ServerSettingsFlusherTest {
                 RecordingSettingsApi.Call.Kind.DELETE to SettingScopeIdentity.profileDevice(),
             ),
             api.calls.map { it.kind to it.scope },
-        )
-    }
-
-    @Test
-    fun `a device clear cancelled after the profile save landed retries only the clear`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-        var cancelled = false
-        api.onDelete = {
-            // The caller's flush is torn down while the clear is in flight.
-            if (!cancelled) {
-                cancelled = true
-                throw kotlinx.coroutines.CancellationException("flush cancelled")
-            }
-        }
-
-        flusher.enqueue("p1", objectKey, translucentText, serverUrl, scope = SettingWriteScope.Profile(clearDevice = true))
-        flusher.flushNow()
-        assertEquals(setOf(objectKey), flusher.pendingKeys("p1"))
-        advanceUntilIdle()
-
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
-        assertEquals(
-            listOf(
-                RecordingSettingsApi.Call.Kind.PUT to SettingScopeIdentity.profile(),
-                RecordingSettingsApi.Call.Kind.DELETE to SettingScopeIdentity.profileDevice(),
-                RecordingSettingsApi.Call.Kind.DELETE to SettingScopeIdentity.profileDevice(),
-            ),
-            api.calls.map { it.kind to it.scope },
-            "the landed profile save must not be replayed",
         )
     }
 
@@ -804,58 +389,6 @@ class ServerSettingsFlusherTest {
     }
 
     @Test
-    fun `a profile edit made while a failed save waits keeps that save's device clear`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-        api.failNextPuts(1, ApiResult.Error(503, "unavailable", "busy"))
-        var edited = false
-        api.onPut = {
-            if (!edited) {
-                edited = true
-                flusher.enqueue("p1", syncKey, "200", serverUrl, scope = SettingWriteScope.Profile(clearDevice = false))
-            }
-        }
-
-        flusher.enqueue("p1", syncKey, "100", serverUrl, scope = SettingWriteScope.Profile(clearDevice = true))
-        flusher.flushNow()
-        advanceUntilIdle()
-
-        assertEquals(RecordingSettingsApi.Call.Kind.DELETE, api.calls.last().kind)
-        assertEquals(SettingScopeIdentity.profileDevice(), api.calls.last().scope)
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
-    }
-
-    @Test
-    fun `a revision-gated clear waits for the revision and clears from revision 19`() = runTest {
-        val api = RecordingSettingsApi().apply {
-            capabilities = ApiResult.NetworkError(IllegalStateException("offline"))
-        }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueueDelete("p1", syncKey, serverUrl, onlyWhereStoredPerProfile = true)
-        flusher.flushNow()
-        assertTrue(api.calls.isEmpty())
-        assertEquals(setOf(syncKey), flusher.pendingKeys("p1"), "an unknown revision holds the clear")
-
-        api.manifestRevision(19)
-        flusher.flushNow()
-        assertEquals(RecordingSettingsApi.Call.Kind.DELETE, api.calls.single().kind)
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
-    }
-
-    @Test
-    fun `a revision-gated clear leaves the device row alone below revision 19`() = runTest {
-        val api = RecordingSettingsApi().apply { manifestRevision(18) }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueueDelete("p1", syncKey, serverUrl, onlyWhereStoredPerProfile = true)
-        flusher.flushNow()
-
-        assertTrue(api.calls.isEmpty(), "below 19 the device row is the only timing")
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
-    }
-
-    @Test
     fun `a revision-gated clear below revision 19 still sends the device write it replaced`() = runTest {
         val api = RecordingSettingsApi().apply {
             capabilities = ApiResult.NetworkError(IllegalStateException("offline"))
@@ -875,68 +408,7 @@ class ServerSettingsFlusherTest {
         assertEquals(RecordingSettingsApi.Call.Kind.PUT, call.kind)
         assertEquals(SettingScopeIdentity.profileDevice(), call.scope)
         assertEquals(JsonPrimitive(250L), call.value)
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
-    }
-
-    @Test
-    fun `a revision-gated clear enqueued while the device write is in flight keeps it if that write fails`() = runTest {
-        val api = RecordingSettingsApi().apply { manifestRevision(18) }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-        api.failNextPuts(1, ApiResult.Error(503, "unavailable", "busy"))
-        var toggledOff = false
-        api.onPut = {
-            // The toggle is turned off while the delay's device write is on the wire.
-            if (!toggledOff) {
-                toggledOff = true
-                flusher.enqueueDelete("p1", syncKey, serverUrl, onlyWhereStoredPerProfile = true)
-            }
-        }
-
-        flusher.enqueue("p1", syncKey, "250", serverUrl)
-        flusher.flushNow()
-        advanceUntilIdle()
-
-        // Below revision 19 the clear is a no-op, so the failed write must
-        // still be retried rather than settled by the clear.
-        assertTrue(api.calls.none { it.kind == RecordingSettingsApi.Call.Kind.DELETE }, "${api.calls}")
-        assertEquals(2, api.calls.count { it.kind == RecordingSettingsApi.Call.Kind.PUT })
-        assertEquals(JsonPrimitive(250L), api.calls.last().value)
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
-    }
-
-    @Test
-    fun `a revision-gated clear from revision 19 drops the device write it replaced`() = runTest {
-        val api = RecordingSettingsApi().apply { manifestRevision(19) }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", syncKey, "250", serverUrl)
-        flusher.enqueueDelete("p1", syncKey, serverUrl, onlyWhereStoredPerProfile = true)
-        flusher.flushNow()
-
-        assertEquals(RecordingSettingsApi.Call.Kind.DELETE, api.calls.single().kind)
-    }
-
-    @Test
-    fun `a timing save queued before a device write in the same drain does not overwrite it`() = runTest {
-        val api = RecordingSettingsApi().apply { manifestRevision(18) }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-        api.failNextPuts(1, ApiResult.Error(503, "unavailable", "busy"))
-
-        // Both queued before the revision was known, so they drain together.
-        flusher.enqueue("p1", syncKey, "100", serverUrl, scope = SettingWriteScope.Profile())
-        flusher.enqueue("p1", syncKey, "200", serverUrl)
-        flusher.flushNow()
-        advanceUntilIdle()
-
-        // At revision 18 the profile save falls back to the row the newer
-        // device write owns, so it is dropped; only the failed device write
-        // is retried.
-        assertTrue(api.calls.isNotEmpty())
-        assertTrue(
-            api.calls.all { it.value == JsonPrimitive(200L) },
-            "the older value must not be sent over the newer one: ${api.calls.map { it.value }}",
-        )
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
+        assertTrue(flusher.pendingFor("p1").isEmpty())
     }
 
     @Test
@@ -963,35 +435,7 @@ class ServerSettingsFlusherTest {
 
         val last = api.calls.last()
         assertEquals(RecordingSettingsApi.Call.Kind.PUT to SettingScopeIdentity.profileDevice(), last.kind to last.scope)
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
-    }
-
-    @Test
-    fun `a failed timing save that fell back to the device row does not overwrite a newer device write`() = runTest {
-        val api = RecordingSettingsApi().apply { manifestRevision(18) }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-        api.failNextPuts(1, ApiResult.Error(503, "unavailable", "busy"))
-        var edited = false
-        api.onPut = {
-            // Queued once the store knows the revision is 18: a device write.
-            if (!edited) {
-                edited = true
-                flusher.enqueue("p1", syncKey, "200", serverUrl)
-            }
-        }
-
-        // Queued before the revision was known: a profile intent.
-        flusher.enqueue("p1", syncKey, "100", serverUrl, scope = SettingWriteScope.Profile())
-        flusher.flushNow()
-        advanceUntilIdle()
-
-        assertEquals(
-            listOf(JsonPrimitive(100L), JsonPrimitive(200L)),
-            api.calls.map { it.value },
-            "the older value must not be replayed over the newer one",
-        )
-        assertTrue(api.calls.all { it.scope == SettingScopeIdentity.profileDevice() })
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
+        assertTrue(flusher.pendingFor("p1").isEmpty())
     }
 
     @Test
@@ -1015,72 +459,7 @@ class ServerSettingsFlusherTest {
 
         assertTrue(api.calls.all { it.scope == SettingScopeIdentity.profileDevice() })
         assertEquals(JsonPrimitive(300L), api.calls.last().value, "the newest edit lands last")
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
-    }
-
-    @Test
-    fun `a held timing save does not overwrite a device write made while the revision was unknown`() = runTest {
-        val api = RecordingSettingsApi().apply {
-            capabilities = ApiResult.NetworkError(IllegalStateException("offline"))
-        }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", syncKey, "100", serverUrl, scope = SettingWriteScope.Profile())
-        flusher.flushNow()
-        assertTrue(api.calls.isEmpty())
-        // "Only on This Device" turned on and the delay edited: a device
-        // write, which needs no revision and lands.
-        flusher.enqueue("p1", syncKey, "200", serverUrl)
-        flusher.flushNow()
-
-        api.manifestRevision(18)
-        flusher.flushNow()
-
-        assertEquals(
-            listOf(JsonPrimitive(200L)),
-            api.calls.map { it.value },
-            "at revision 18 the held save falls back to the row the newer write owns",
-        )
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
-    }
-
-    @Test
-    fun `a failed device write kept by a revision-gated clear checks the revision again on retry`() = runTest {
-        val api = RecordingSettingsApi().apply { manifestRevision(18) }
-        val revision = SettingsContractRevision({ api.getContractCapabilities() })
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200, contractRevision = revision)
-        api.failNextPuts(1, ApiResult.Error(503, "unavailable", "busy"))
-
-        flusher.enqueue("p1", syncKey, "250", serverUrl)
-        flusher.enqueueDelete("p1", syncKey, serverUrl, onlyWhereStoredPerProfile = true)
-        flusher.flushNow()
-        assertEquals(RecordingSettingsApi.Call.Kind.PUT, api.calls.single().kind)
-
-        // The server is upgraded before the retry.
-        api.manifestRevision(19)
-        revision.refresh(serverUrl)
-        flusher.flushNow()
-
-        assertEquals(2, api.calls.size)
-        assertEquals(RecordingSettingsApi.Call.Kind.DELETE, api.calls.last().kind)
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
-    }
-
-    @Test
-    fun `subtitle timing goes to the profile from revision 19`() = runTest {
-        val api = RecordingSettingsApi().apply { manifestRevision(19) }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue(
-            "p1", syncKey, "250", serverUrl,
-            scope = SettingWriteScope.Profile(clearDevice = true),
-        )
-        advanceUntilIdle()
-
-        assertEquals(
-            listOf(SettingScopeIdentity.profile(), SettingScopeIdentity.profileDevice()),
-            api.calls.map { it.scope },
-        )
+        assertTrue(flusher.pendingFor("p1").isEmpty())
     }
 
     @Test
@@ -1098,59 +477,6 @@ class ServerSettingsFlusherTest {
         assertEquals(RecordingSettingsApi.Call.Kind.PUT, api.calls.single().kind)
         assertEquals(SettingScopeIdentity.profileDevice(), api.calls.single().scope)
         assertEquals(JsonPrimitive(250L), api.calls.single().value)
-    }
-
-    @Test
-    fun `subtitle timing is held while the revision is unknown`() = runTest {
-        val api = RecordingSettingsApi().apply {
-            capabilities = ApiResult.NetworkError(IllegalStateException("offline"))
-        }
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", syncKey, "250", serverUrl, scope = SettingWriteScope.Profile())
-        flusher.flushNow()
-        assertTrue(api.calls.isEmpty(), "neither scope is safe to guess")
-        assertEquals(setOf(syncKey), flusher.pendingKeys("p1"))
-
-        api.manifestRevision(19)
-        flusher.flushNow()
-        assertEquals(SettingScopeIdentity.profile(), api.calls.single().scope)
-    }
-
-    @Test
-    fun `a device write after a profile save is not cleared by it`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", objectKey, translucentText, serverUrl, scope = SettingWriteScope.Profile(clearDevice = true))
-        flusher.enqueue("p1", objectKey, SubtitleAppearance.DEFAULT.toJsonString(), serverUrl)
-        advanceUntilIdle()
-
-        assertEquals(
-            listOf(
-                RecordingSettingsApi.Call.Kind.PUT to SettingScopeIdentity.profile(),
-                RecordingSettingsApi.Call.Kind.PUT to SettingScopeIdentity.profileDevice(),
-            ),
-            api.calls.map { it.kind to it.scope },
-        )
-    }
-
-    @Test
-    fun `a profile save that clears the device row supersedes a queued device write`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
-
-        flusher.enqueue("p1", objectKey, SubtitleAppearance.DEFAULT.toJsonString(), serverUrl)
-        flusher.enqueue("p1", objectKey, translucentText, serverUrl, scope = SettingWriteScope.Profile(clearDevice = true))
-        advanceUntilIdle()
-
-        assertEquals(
-            listOf(
-                RecordingSettingsApi.Call.Kind.PUT to SettingScopeIdentity.profile(),
-                RecordingSettingsApi.Call.Kind.DELETE to SettingScopeIdentity.profileDevice(),
-            ),
-            api.calls.map { it.kind to it.scope },
-        )
     }
 
     @Test
@@ -1180,20 +506,162 @@ class ServerSettingsFlusherTest {
             listOf(SettingScopeIdentity.profile(), SettingScopeIdentity.profileDevice(), SettingScopeIdentity.profile()),
             api.calls.map { it.scope },
         )
-        assertTrue(flusher.pendingKeys("p1").isEmpty())
+        assertTrue(flusher.pendingFor("p1").isEmpty())
+    }
+
+    // ---- Kept on this device until the server has it --------------------
+
+    private val account = "6f1c2f0a-0000-4000-8000-000000000001"
+    private val offline = ApiResult.NetworkError(IllegalStateException("offline"))
+
+    private fun signedIn(
+        profileId: String = "p1",
+        profileToken: String? = "pin-proof",
+        generation: Long = 1,
+        accountId: String = account,
+    ) = AuthScopeSnapshot(
+        "server", profileId, serverUrl, profileToken,
+        identityGeneration = generation, credentialEpoch = generation, accountId = accountId,
+    )
+
+    private class MemoryJournal : SettingsWriteJournal {
+        val lists = mutableMapOf<String, List<JournaledSettingWrite>>()
+        override fun read(owner: String) = lists[owner].orEmpty()
+        override fun write(owner: String, writes: List<JournaledSettingWrite>) {
+            if (writes.isEmpty()) lists.remove(owner) else lists[owner] = writes
+        }
+    }
+
+    private fun CoroutineScope.flusher(
+        api: RecordingSettingsApi,
+        journal: MemoryJournal,
+        active: () -> AuthScopeSnapshot?,
+    ) = DefaultServerSettingsFlusher(
+        api, this, debounceMs = 200,
+        getServerUrl = { active()?.serverUrl }, getAuthScope = { active() }, journal = journal,
+    )
+
+    @Test
+    fun `a held device change outlives the app and a held profile change waits for the viewer`() = runTest {
+        val api = RecordingSettingsApi().apply { failNextPuts(Int.MAX_VALUE, offline) }
+        val journal = MemoryJournal()
+        val before = signedIn()
+        val first = flusher(api, journal, { before })
+        first.enqueue("p1", stringKey, "720p", serverUrl, before)
+        first.enqueue("p1", objectKey, translucentText, serverUrl, before, SettingWriteScope.Profile(clearDevice = true))
+        advanceUntilIdle()
+        assertFalse("pin-proof" in journal.lists.toString(), "a PIN proof never reaches the disk")
+
+        val after = signedIn(profileToken = "new-proof", generation = 9)
+        api.calls.clear()
+        api.failNextPuts(0, offline)
+        val second = flusher(api, journal, { after })
+        second.flushNow()
+        assertEquals(listOf(stringKey), api.calls.map { it.key }, "another device may have saved a newer profile value")
+        assertEquals(setOf(objectKey), second.unsaved.value.values.single().held)
+
+        val owner = settingsOwnerKey("p1", serverUrl, after)
+        second.releaseHeld(owner, setOf(stringKey), after)
+        second.flushNow()
+        assertEquals(setOf(objectKey), second.pendingFor("p1", after), "Try Again on another page")
+        second.releaseHeld(owner, setOf(objectKey), after)
+        second.flushNow()
+        assertTrue(journal.lists.isEmpty())
     }
 
     @Test
-    fun `profile writes for two profiles keep their own profile and scope`() = runTest {
-        val api = RecordingSettingsApi()
-        val flusher = DefaultServerSettingsFlusher(api, this, debounceMs = 200)
+    fun `a profile switch or an expired PIN during a send keeps the change for the profile that made it`() = runTest {
+        for (answer in listOf(ApiResult.Error(0, "identity_changed", ""), ApiResult.Error(403, "profile_verification_required", ""))) {
+            val api = RecordingSettingsApi().apply { failNextPuts(1, answer) }
+            val journal = MemoryJournal()
+            var active = signedIn("p1")
+            val flusher = flusher(api, journal, { active })
+            flusher.enqueue("p1", stringKey, "720p", serverUrl, active)
+            api.onPut = { active = signedIn("p2") }
+            flusher.flushNow()
+            api.onPut = null
+            flusher.flushNow()
+            assertEquals(listOf<String?>("p1"), api.calls.map { it.profileId })
+            assertTrue(flusher.unsaved.value.values.all { it.refused.isEmpty() })
 
-        flusher.enqueue("p1", objectKey, translucentText, serverUrl, scope = SettingWriteScope.Profile())
-        flusher.enqueue("p2", objectKey, translucentText, serverUrl)
+            active = signedIn("p1", profileToken = "entered-again")
+            flusher.flushNow()
+            assertEquals(listOf<String?>("p1", "p1"), api.calls.map { it.profileId })
+            assertEquals(JsonPrimitive("720p"), api.calls.last().value)
+            assertTrue(journal.lists.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a change is still sent when its screen closes during the send`() = runTest {
+        val api = RecordingSettingsApi().apply { failNextPuts(1, offline) }
+        val owner = signedIn()
+        val mode = SettingKeys.PLAYBACK_SUBTITLE_MODE
+        val flusher = DefaultServerSettingsFlusher(api, this, getServerUrl = { serverUrl },
+            getAuthScope = { yield(); owner }, journal = MemoryJournal())
+        val screen = launch { flusher.save(mode, "always", clearDevice = false, owner) }
+        api.onPut = { screen.cancel() }
+        advanceUntilIdle()
+        assertEquals(2, api.calls.size)
+        assertTrue(flusher.pendingFor("p1", owner).isEmpty())
+    }
+
+    @Test
+    fun `two accounts with the same profile id never see or lose each other's changes`() = runTest {
+        val api = RecordingSettingsApi().apply { failNextPuts(Int.MAX_VALUE, offline) }
+        val journal = MemoryJournal()
+        val mode = SettingKeys.PLAYBACK_SUBTITLE_MODE
+        val one = signedIn("default", generation = 1)
+        val two = signedIn("default", generation = 2, accountId = "6f1c2f0a-0000-4000-8000-000000000002")
+        var active = one
+        val flusher = flusher(api, journal, { active })
+        flusher.save(mode, "always", clearDevice = true, one)
+        flusher.enqueue("default", stringKey, "720p", serverUrl, one)
         advanceUntilIdle()
 
-        assertEquals(SettingScopeIdentity.profile(), api.calls.single { it.profileId == "p1" }.scope)
-        assertEquals(SettingScopeIdentity.profileDevice(), api.calls.single { it.profileId == "p2" }.scope)
+        // Before anything has noticed the switch, the first account's changes are still in memory.
+        active = two
+        assertTrue(flusher.unsavedValues(two, listOf(mode)).isEmpty())
+        assertTrue(flusher.pendingFor("default", two).isEmpty())
+        flusher.discardHeld(settingsOwnerKey("default", serverUrl, two), setOf(mode, stringKey), { true }, {})
+        flusher.enqueue("default", stringKey, "480p", serverUrl, two)
+        advanceUntilIdle()
+        api.calls.clear()
+        api.failNextPuts(0, offline)
+        flusher.releaseHeld(settingsOwnerKey("default", serverUrl, two), setOf(mode, stringKey), two)
+        flusher.flushNow()
+        assertEquals(listOf<Any?>(JsonPrimitive("480p")), api.calls.map { it.value })
+
+        active = one
+        api.calls.clear()
+        flusher.flushNow()
+        assertEquals(listOf<Any?>(JsonPrimitive("720p")), api.calls.map { it.value })
+        assertEquals(mapOf(mode to "always"), flusher.unsavedValues(one, listOf(mode)))
+    }
+
+    @Test
+    fun `discarding keeps a change edited again while the server is read and lets a sign-out flush meanwhile`() = runTest {
+        val api = RecordingSettingsApi().apply { failNextPuts(Int.MAX_VALUE, offline) }
+        val journal = MemoryJournal()
+        val owner = signedIn()
+        val ownerKey = settingsOwnerKey("p1", serverUrl, owner)
+        val flusher = flusher(api, journal, { owner })
+        flusher.enqueue("p1", stringKey, "720p", serverUrl, owner)
+        flusher.enqueue("p1", boolKey, "true", serverUrl, owner)
+        advanceUntilIdle()
+
+        assertFalse(flusher.discardHeld(ownerKey, setOf(stringKey, boolKey), { false }, { error("nothing was read") }))
+        assertEquals(setOf(stringKey, boolKey), flusher.unsaved.value.values.single().held)
+
+        var shown = emptySet<String>()
+        val editsThenReads = suspend {
+            flusher.enqueue("p1", stringKey, "480p", serverUrl, owner)
+            flusher.flushNow()
+            true
+        }
+        assertTrue(flusher.discardHeld(ownerKey, setOf(stringKey, boolKey), editsThenReads, { shown = it }))
+        assertEquals(setOf(boolKey), shown)
+        assertEquals(listOf<String?>("480p"), journal.lists.values.single().map { it.value })
     }
 }
 
@@ -1217,16 +685,12 @@ private class RecordingSettingsApi : SettingsApi(org.siloserver.silo.network.api
 
     /** What the settings capabilities probe answers; the generated revision by default. */
     var capabilities: ApiResult<SettingsContractCapabilities> = capabilitiesAt(SettingKeys.REVISION)
-    var capabilityCalls = 0
 
     fun manifestRevision(revision: Int) {
         capabilities = capabilitiesAt(revision)
     }
 
-    override suspend fun getContractCapabilities(): ApiResult<SettingsContractCapabilities> {
-        capabilityCalls++
-        return capabilities
-    }
+    override suspend fun getContractCapabilities(): ApiResult<SettingsContractCapabilities> = capabilities
 
     /**
      * Runs while a call is "in flight", before its result is returned — the

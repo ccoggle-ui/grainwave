@@ -3,6 +3,7 @@ package org.siloserver.silo.android.ui.screens.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +30,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -38,11 +41,14 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.VerticalAlignBottom
+import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,7 +76,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -86,10 +95,16 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.compose.koinInject
 import org.siloserver.silo.android.ui.components.EmptyStateView
 import org.siloserver.silo.android.ui.components.ErrorView
+import org.siloserver.silo.android.ui.components.SiloConfirmDialog
+import org.siloserver.silo.android.ui.components.SiloDropdownMenu
+import org.siloserver.silo.android.ui.components.SiloMenuItem
 import org.siloserver.silo.android.ui.components.SiloTopBar
 import org.siloserver.silo.android.ui.screens.libraries.libraryIcon
+import org.siloserver.silo.android.ui.screens.settings.SettingsDestructiveRow
+import org.siloserver.silo.android.ui.screens.settings.SettingsSection
 import org.siloserver.silo.android.ui.screens.settings.SettingsSectionCard
 import org.siloserver.silo.android.ui.screens.settings.SettingsSegmentedRow
+import org.siloserver.silo.android.ui.screens.settings.SettingsSwitchRow
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.i18n.pluralStringResourceWithNames
 import org.siloserver.silo.common.i18n.sectionTitle
@@ -98,6 +113,8 @@ import org.siloserver.silo.common.i18n.text
 import org.siloserver.silo.common.ui.components.DefaultArtworkKind
 import org.siloserver.silo.common.ui.components.ThumbhashImage
 import org.siloserver.silo.common.ui.rememberViewerAccessKey
+import org.siloserver.silo.common.ui.settings.description
+import org.siloserver.silo.common.ui.settings.label
 import org.siloserver.silo.common.ui.settings.rememberSectionLibraries
 import org.siloserver.silo.common.ui.settings.TheatreGlassColors
 import org.siloserver.silo.common.ui.settings.theatreGlassCanvas
@@ -108,19 +125,21 @@ import org.siloserver.silo.network.IdentityTransitionBarrier
 import org.siloserver.silo.model.section.ProfileSectionSetting
 import org.siloserver.silo.model.section.ResolvedSection
 import org.siloserver.silo.viewmodel.HomeSectionsEditorViewModel
+import org.siloserver.silo.viewmodel.HomeSwitch
 
-/** One editor per profile page. The server saves changes as they are made. */
+/** One editor per profile page, opened on [libraryId]'s or on Home. The server saves changes as they are made. */
 @Composable
 fun HomeSectionsEditor(
     onDismiss: () -> Unit,
     activeProfile: Profile?,
+    libraryId: Int? = null,
     viewModel: HomeSectionsEditorViewModel = koinViewModel(),
 ) {
     val identities: IdentityTransitionBarrier = koinInject()
     val generation by identities.generation.collectAsState()
     val access = rememberViewerAccessKey(koinInject())
     key(viewModel, activeProfile?.id, generation, access) {
-        SectionPagesDialog(onDismiss, activeProfile, viewModel, generation)
+        SectionPagesDialog(onDismiss, activeProfile, libraryId, viewModel, generation)
     }
 }
 
@@ -129,6 +148,7 @@ fun HomeSectionsEditor(
 private fun SectionPagesDialog(
     onDismiss: () -> Unit,
     activeProfile: Profile?,
+    initialLibraryId: Int?,
     viewModel: HomeSectionsEditorViewModel,
     generation: Long,
 ) {
@@ -137,10 +157,10 @@ private fun SectionPagesDialog(
     val settings: PlayerSettingsStore = koinInject()
     val showAudiobooks by settings.showAudiobooksFlow.collectAsState(initial = false)
     var refresh by remember { mutableIntStateOf(0) }
-    val (libraries, libraryError) = rememberSectionLibraries(showAudiobooks, refresh, koinInject())
-    var selectedId by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(libraries) {
-        if (libraries.none { it.id == selectedId }) selectedId = null
+    val (libraries, libraryError, librariesLoaded) = rememberSectionLibraries(showAudiobooks, refresh, koinInject())
+    var selectedId by remember { mutableStateOf(initialLibraryId) }
+    LaunchedEffect(libraries, librariesLoaded) {
+        if (librariesLoaded && libraries.none { it.id == selectedId }) selectedId = null
     }
 
     val editor = remember(selectedId) { pages.page(selectedId) }
@@ -183,6 +203,28 @@ private fun SectionPagesDialog(
     fun close() {
         if (draggingId == null) closeAfterSave = true
     }
+    val canEdit = !state.isLoading && !state.isResetting && !closeAfterSave
+    var addingRow by remember(editor) { mutableStateOf(false) }
+    /** The row just added, which the list scrolls to. */
+    var addedId by remember(editor) { mutableStateOf<String?>(null) }
+
+    if (addingRow) {
+        val library = libraries.find { it.id == selectedId }
+        AddRowDialog(
+            page = AddRowPage(
+                name = library?.name ?: stringResource(CommonR.string.tab_home),
+                isHome = selectedId == null,
+                rows = state.rows,
+                libraries = libraries,
+            ),
+            collectionLibraries = if (library == null) libraries else listOf(library),
+            onAdd = {
+                addedId = editor.addRow(it)
+                addingRow = false
+            },
+            onDismiss = { addingRow = false },
+        )
+    }
 
     Dialog(
         onDismissRequest = ::close,
@@ -192,6 +234,19 @@ private fun SectionPagesDialog(
             modifier = Modifier.fillMaxSize().theatreGlassCanvas(),
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbarHostState) },
+            floatingActionButton = {
+                if (!state.isLoading && state.loadError == null) {
+                    val label = stringResource(CommonR.string.home_customize_addRow)
+                    ExtendedFloatingActionButton(
+                        text = { Text(label) },
+                        // The button hides its text from TalkBack.
+                        icon = { Icon(Icons.Default.Add, contentDescription = label) },
+                        onClick = { if (canEdit) addingRow = true },
+                        containerColor = TheatreGlassColors.PrimaryText,
+                        contentColor = TheatreGlassColors.Canvas,
+                    )
+                }
+            },
             topBar = {
                 SiloTopBar(
                     title = stringResource(CommonR.string.home_editor_title),
@@ -238,25 +293,34 @@ private fun SectionPagesDialog(
                                 message = state.loadError?.text() ?: stringResource(CommonR.string.home_editor_loadFailed),
                                 onRetry = { editor.load() },
                             )
-                            rows.isEmpty() && selectedId != null -> EmptyStateView(
-                                title = stringResource(CommonR.string.library_noRecommendations),
-                            )
-                            rows.isEmpty() -> EmptyStateView(
-                                title = stringResource(CommonR.string.home_editor_empty),
-                                subtitle = stringResource(CommonR.string.home_editor_emptyBody),
-                            )
+                            // Every row can have been removed from the page on the web.
+                            rows.isEmpty() -> Column(Modifier.widthIn(max = 680.dp).padding(16.dp)) {
+                                EmptyStateView(
+                                    title = stringResource(CommonR.string.home_customize_emptyNoRowsTitle),
+                                    subtitle = stringResource(CommonR.string.home_customize_emptyNoRowsBody),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                ResetLayoutSection(canEdit, editor::resetToServerDefault, Modifier.padding(bottom = AddRowClearance))
+                            }
                             else -> HomeSectionReorderList(
                                 rows = rows,
+                                isHome = selectedId == null,
                                 libraryName = libraries.find { it.id == selectedId }?.name,
                                 separateNextUp = state.separateNextUp,
                                 onToggleNextUp = editor::toggleNextUp,
+                                switches = state.switches,
+                                onSetSwitch = editor::setSwitch,
                                 previews = state.previews,
-                                enabled = !state.isLoading && !closeAfterSave,
+                                enabled = canEdit,
                                 saving = state.pendingSaves > 0,
                                 draggingId = draggingId,
                                 onDraggingIdChange = { draggingId = it },
                                 onReorder = editor::setOrder,
                                 onToggleHidden = { row -> editor.setHidden(row.id, !row.hidden) },
+                                onDelete = { row -> editor.deleteRow(row.id) },
+                                onReset = editor::resetToServerDefault,
+                                addedId = addedId,
+                                onAddedShown = { addedId = null },
                             )
                         }
                     }
@@ -265,6 +329,9 @@ private fun SectionPagesDialog(
         }
     }
 }
+
+/** Room below the last row for the Add Row button that floats over it. */
+private val AddRowClearance = 88.dp
 
 @Composable
 private fun SectionPageSwitcher(
@@ -312,9 +379,13 @@ private fun SectionPageSwitcher(
 @Composable
 private fun HomeSectionReorderList(
     rows: MutableList<ProfileSectionSetting>,
+    isHome: Boolean,
+    /** Null on Home, and until the list of libraries arrives. */
     libraryName: String?,
     separateNextUp: Boolean?,
     onToggleNextUp: () -> Unit,
+    switches: Map<HomeSwitch, Boolean>,
+    onSetSwitch: (HomeSwitch, Boolean) -> Unit,
     draggingId: String?,
     onDraggingIdChange: (String?) -> Unit,
     onReorder: (List<String>, List<String>) -> Unit,
@@ -322,14 +393,25 @@ private fun HomeSectionReorderList(
     enabled: Boolean,
     saving: Boolean,
     onToggleHidden: (ProfileSectionSetting) -> Unit,
+    onDelete: (ProfileSectionSetting) -> Unit,
+    onReset: () -> Unit,
+    addedId: String?,
+    onAddedShown: () -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val isHome = libraryName == null
     // Track the finger in list coordinates. Re-centering on every crossed
     // row would turn each half-row of travel into a full move.
     var draggedCenter by remember { mutableFloatStateOf(0f) }
     val (hidden, shown) = rows.partition { it.hidden }
     var expanded by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(addedId, rows.toList()) {
+        val index = shown.indexOfFirst { it.id == addedId }
+        if (index < 0) return@LaunchedEffect
+        // The text above the rows, then the Next Up choice and the switches where the page has them.
+        val above = 1 + (if (separateNextUp != null) 1 else 0) + (if (switches.isNotEmpty()) 1 else 0)
+        listState.animateScrollToItem(above + index)
+        onAddedShown()
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier.widthIn(max = 680.dp).fillMaxSize(),
@@ -339,8 +421,10 @@ private fun HomeSectionReorderList(
     ) {
         item {
             Text(
-                text = if (libraryName == null) stringResource(CommonR.string.home_editor_profileInstructions)
-                    else "$libraryName · ${stringResource(CommonR.string.library_recommended)}",
+                text = listOfNotNull(
+                    if (isHome) null else listOfNotNull(libraryName, stringResource(CommonR.string.library_recommended)).joinToString(" · "),
+                    stringResource(CommonR.string.home_customize_subtitle),
+                ).joinToString("\n"),
                 style = MaterialTheme.typography.bodySmall,
                 color = TheatreGlassColors.SecondaryText,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
@@ -363,11 +447,42 @@ private fun HomeSectionReorderList(
                 }
             }
         }
+        if (switches.isNotEmpty()) {
+            item {
+                SettingsSectionCard {
+                    switches.entries.forEachIndexed { index, (switch, on) ->
+                        SettingsSwitchRow(
+                            label = stringResource(switch.label),
+                            description = stringResource(switch.description),
+                            checked = on,
+                            onCheckedChange = { onSetSwitch(switch, it) },
+                            enabled = enabled && draggingId == null,
+                            showDivider = index > 0,
+                        )
+                    }
+                }
+            }
+        }
+        if (shown.isEmpty() && hidden.isNotEmpty()) {
+            item {
+                EmptyStateView(
+                    title = stringResource(CommonR.string.home_customize_emptyAllHiddenTitle),
+                    subtitle = stringResource(CommonR.string.home_customize_emptyAllHiddenBody),
+                )
+            }
+        }
         itemsIndexed(shown, key = { _, row -> row.id }) { index, section ->
             val isDragging = draggingId == section.id
             val title = sectionTitle(section)
             val moveUp = stringResourceWithNames(CommonR.string.settings_homeSections_moveEarlier, title)
             val moveDown = stringResourceWithNames(CommonR.string.settings_homeSections_moveLater, title)
+            fun move(to: Int) {
+                val next = rows.moveVisibleRow(index, to)
+                onReorder(rows.map { it.id }, next.map { it.id })
+            }
+            val actions = rowActions(section, onToggleHidden, onDelete, canMoveUp = index > 0, canMoveDown = index < shown.lastIndex) { toTop ->
+                move(if (toTop) 0 else shown.lastIndex)
+            }
             SettingsSectionCard(
                 modifier = Modifier
                     .zIndex(if (isDragging) 1f else 0f)
@@ -378,13 +493,9 @@ private fun HomeSectionReorderList(
                     .semantics {
                         if (enabled && draggingId == null) {
                             customActions = buildList {
-                                fun move(to: Int): Boolean {
-                                    val next = rows.moveVisibleRow(index, to)
-                                    onReorder(rows.map { it.id }, next.map { it.id })
-                                    return true
-                                }
-                                if (index > 0) add(CustomAccessibilityAction(moveUp) { move(index - 1) })
-                                if (index < shown.lastIndex) add(CustomAccessibilityAction(moveDown) { move(index + 1) })
+                                if (index > 0) add(CustomAccessibilityAction(moveUp) { move(index - 1); true })
+                                if (index < shown.lastIndex) add(CustomAccessibilityAction(moveDown) { move(index + 1); true })
+                                actions.mapTo(this) { it.forTalkBack() }
                             }
                         }
                     },
@@ -393,7 +504,7 @@ private fun HomeSectionReorderList(
                     modifier = Modifier.background(if (isDragging) TheatreGlassColors.RailSelected else Color.Transparent),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    HomeRowSummary(section, previews[section.id], enabled && draggingId == null, onToggleHidden)
+                    HomeRowSummary(section, previews[section.id], enabled && draggingId == null, onToggleHidden, actions)
                     if (shown.size > 1 && enabled) {
                         Box(
                             modifier = Modifier
@@ -476,15 +587,50 @@ private fun HomeSectionReorderList(
             }
             if (showHidden) {
                 items(hidden, key = { it.id }) { section ->
-                    SettingsSectionCard {
+                    val actions = rowActions(section, onToggleHidden, onDelete)
+                    SettingsSectionCard(
+                        Modifier.semantics {
+                            if (enabled && draggingId == null) customActions = actions.map { it.forTalkBack() }
+                        },
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            HomeRowSummary(section, previews[section.id], enabled && draggingId == null, onToggleHidden)
+                            HomeRowSummary(section, previews[section.id], enabled && draggingId == null, onToggleHidden, actions)
                         }
                     }
                 }
             }
         }
-        item { Spacer(Modifier.size(24.dp)) }
+        item {
+            ResetLayoutSection(enabled && draggingId == null, onReset, Modifier.padding(top = 12.dp, bottom = AddRowClearance))
+        }
+    }
+}
+
+@Composable
+private fun ResetLayoutSection(enabled: Boolean, onReset: () -> Unit, modifier: Modifier = Modifier) {
+    var confirming by remember { mutableStateOf(false) }
+    SettingsSection(
+        title = null,
+        modifier = modifier,
+        footer = stringResource(CommonR.string.home_customize_resetFooter),
+    ) {
+        SettingsDestructiveRow(
+            label = stringResource(CommonR.string.home_customize_resetToDefault),
+            onClick = { confirming = true },
+            enabled = enabled,
+        )
+    }
+    if (confirming) {
+        SiloConfirmDialog(
+            title = stringResource(CommonR.string.home_customize_resetConfirmTitle),
+            body = stringResource(CommonR.string.home_customize_resetConfirmBody),
+            confirmLabel = stringResource(CommonR.string.home_customize_resetConfirmAction),
+            onConfirm = {
+                confirming = false
+                onReset()
+            },
+            onDismiss = { confirming = false },
+        )
     }
 }
 
@@ -497,28 +643,85 @@ internal fun List<ProfileSectionSetting>.moveVisibleRow(from: Int, to: Int): Lis
     return map { if (it.hidden) it else reordered.next() }
 }
 
+private class RowAction(val label: String, val icon: ImageVector, val destructive: Boolean = false, val onClick: () -> Unit) {
+    fun forTalkBack() = CustomAccessibilityAction(label) { onClick(); true }
+}
+
+/** What holding a row offers. Only a row the profile added can be deleted. */
+@Composable
+private fun rowActions(
+    section: ProfileSectionSetting,
+    onToggleHidden: (ProfileSectionSetting) -> Unit,
+    onDelete: (ProfileSectionSetting) -> Unit,
+    canMoveUp: Boolean = false,
+    canMoveDown: Boolean = false,
+    onMoveToEnd: (top: Boolean) -> Unit = {},
+): List<RowAction> = buildList {
+    if (canMoveUp) {
+        add(RowAction(stringResource(CommonR.string.home_customize_moveToTop), Icons.Default.VerticalAlignTop) { onMoveToEnd(true) })
+    }
+    if (canMoveDown) {
+        add(RowAction(stringResource(CommonR.string.home_customize_moveToBottom), Icons.Default.VerticalAlignBottom) { onMoveToEnd(false) })
+    }
+    add(
+        RowAction(
+            stringResource(if (section.hidden) CommonR.string.home_customize_showRow else CommonR.string.home_customize_hideRow),
+            if (section.hidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+        ) { onToggleHidden(section) },
+    )
+    if (section.isCustom) {
+        add(RowAction(stringResource(CommonR.string.home_customize_deleteRow), Icons.Default.Delete, destructive = true) { onDelete(section) })
+    }
+}
+
 @Composable
 private fun RowScope.HomeRowSummary(
     section: ProfileSectionSetting,
     preview: ResolvedSection?,
     enabled: Boolean,
     toggle: (ProfileSectionSetting) -> Unit,
+    actions: List<RowAction>,
 ) {
     val title = sectionTitle(section)
-    Spacer(Modifier.width(12.dp))
-    HomeRowArtwork(section.sectionType, preview)
-    Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 12.dp)) {
-        Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-            maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                stringResource(if (section.isCustom) CommonR.string.settings_playback_customBadge else CommonR.string.account_server),
-                Modifier.background(TheatreGlassColors.CustomBadgeBackground, CircleShape).padding(horizontal = 7.dp, vertical = 2.dp),
-                color = TheatreGlassColors.SecondaryText, style = MaterialTheme.typography.labelSmall,
-            )
-            preview?.totalCount?.takeIf { it > 0 }?.let { count ->
-                Text(pluralStringResourceWithNames(CommonR.plurals.collections_itemCount, count),
-                    color = TheatreGlassColors.SecondaryText, style = MaterialTheme.typography.labelSmall)
+    var menuOpen by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    Row(
+        Modifier.weight(1f).pointerInput(enabled) {
+            if (enabled) detectTapGestures(onLongPress = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                menuOpen = true
+            })
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(Modifier.width(12.dp))
+        HomeRowArtwork(section.sectionType, preview)
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    stringResource(if (section.isCustom) CommonR.string.home_customize_badgeYours else CommonR.string.account_server),
+                    Modifier.background(TheatreGlassColors.CustomBadgeBackground, CircleShape).padding(horizontal = 7.dp, vertical = 2.dp),
+                    color = TheatreGlassColors.SecondaryText, style = MaterialTheme.typography.labelSmall,
+                )
+                preview?.totalCount?.takeIf { it > 0 }?.let { count ->
+                    Text(pluralStringResourceWithNames(CommonR.plurals.collections_itemCount, count),
+                        color = TheatreGlassColors.SecondaryText, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        SiloDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            actions.forEach { action ->
+                SiloMenuItem(
+                    label = action.label,
+                    icon = action.icon,
+                    destructive = action.destructive,
+                    onClick = {
+                        menuOpen = false
+                        action.onClick()
+                    },
+                )
             }
         }
     }

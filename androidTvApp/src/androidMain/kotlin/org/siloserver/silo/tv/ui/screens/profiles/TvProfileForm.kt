@@ -30,10 +30,12 @@ import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +50,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -68,9 +71,11 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.i18n.displayUppercase
 import org.siloserver.silo.common.i18n.text
+import org.siloserver.silo.model.profile.AdvisoryAgeSupport
 import org.siloserver.silo.model.profile.AssignableLibraries
 import org.siloserver.silo.model.profile.ProfileAccessLimits
 import org.siloserver.silo.common.ui.components.ThumbhashImage
@@ -86,6 +91,7 @@ import org.siloserver.silo.tv.ui.components.TvHeroActionPill
 import org.siloserver.silo.tv.ui.components.TvPillVariant
 import org.siloserver.silo.tv.ui.components.TvTextInputDialog
 import org.siloserver.silo.tv.ui.focus.claimFocusOrReport
+import org.siloserver.silo.viewmodel.AllowancesEntry
 
 private val ProfileEditorHeaderPadding = 80.dp
 private val ProfileEditorContentPadding = 80.dp
@@ -118,12 +124,12 @@ data class TvProfileFormState(
     val selectedAvatar: String?,
     val farmAvatarsSupported: Boolean,
     /**
-     * Server-supplied URL for [selectedAvatar] as it was LOADED, so an uploaded
-     * avatar shows in the preview tile. Null for create, and ignored once the
-     * picker moves the selection off the stored ref.
+     * Server-supplied URL for [selectedAvatar], loaded with the profile or taken
+     * from the chosen preset, for the preview tile.
      */
     val selectedAvatarUrl: String? = null,
     val access: ProfileAccessLimits,
+    val advisoryAgeSupport: AdvisoryAgeSupport,
     val libraries: AssignableLibraries,
     val pinEnabled: Boolean,
     val pin: String,
@@ -135,16 +141,25 @@ data class TvProfileFormState(
     val submitLabel: String,
     val isSubmitting: Boolean,
     val error: String?,
+    /** The Allowed titles row, for a stored profile with a limit. */
+    val allowances: AllowancesEntry = AllowancesEntry.Hidden,
+    /** The form came back from Allowed titles, so focus starts on that row. */
+    val startsOnAllowances: Boolean = false,
 )
 
 data class TvProfileFormCallbacks(
     val onNameChanged: (String) -> Unit,
-    val onAvatarSelected: (String) -> Unit,
+    val onAvatarSelected: (FarmAvatar?) -> Unit,
     val onChildToggled: (Boolean) -> Unit,
     val onContentRatingSelected: (String?) -> Unit,
+    val onMaxAdvisoryAgeSelected: (Int?) -> Unit,
+    val onRequireAdvisoryAgeToggled: (Boolean) -> Unit,
+    val onMaxPlaybackQualitySelected: (String?) -> Unit,
     val onLibraryRestrictionsToggled: (Boolean) -> Unit,
     val onLibraryToggled: (Int, Boolean) -> Unit,
     val onRetryLibraries: () -> Unit,
+    val onOpenAllowances: () -> Unit = {},
+    val onCheckAllowances: () -> Unit = {},
     val onPinToggled: (Boolean) -> Unit,
     val onPinChanged: (String) -> Unit,
     val onQualitySelected: (String) -> Unit,
@@ -170,11 +185,18 @@ fun TvProfileForm(
     val access = state.access
     val accessFocus = rememberTvProfileAccessFocus(
         access = access,
+        advisoryAgeSupport = state.advisoryAgeSupport,
+        allowances = state.allowances,
         libraries = state.libraries,
         childFocusRequester = childFocusRequester,
         // The Allow requests switch, when shown, sits between the limits and submit.
         submitFocusRequester = if (state.requestsAllowedSupported) requestsFocusRequester else submitFocusRequester,
     )
+    LaunchedEffect(Unit) {
+        if (!state.startsOnAllowances) return@LaunchedEffect
+        withFrameNanos { }
+        accessFocus.allowances.claimFocusOrReport(target = "profile_allowances", action = "return")
+    }
     val formScrollState = rememberScrollState()
     var editingTextField by remember { mutableStateOf<ProfileTextField?>(null) }
     // Local validation feedback: without it, Save on a blank name is a silent
@@ -317,10 +339,13 @@ fun TvProfileForm(
                                     )
                                     TvPresetAvatarCell(
                                         preset = preset,
+                                        picture = avatars.picture(preset),
                                         isSelected = preset.ref == state.selectedAvatar,
                                         onSelect = {
-                                            avatars.browse(category)
-                                            callbacks.onAvatarSelected(if (state.selectedAvatar == preset.ref) "" else preset.ref)
+                                            if (avatars.loaded) {
+                                                avatars.browse(category)
+                                                callbacks.onAvatarSelected(preset.takeUnless { state.selectedAvatar == preset.ref })
+                                            }
                                         },
                                         modifier = if (isBottomRow) {
                                             cell
@@ -395,7 +420,8 @@ fun TvProfileForm(
                             },
                         ) {
                             TvProfileTextEntryField(
-                                value = state.pin,
+                                // The room can see this row, so show how many digits were typed, not which.
+                                value = "\u2022".repeat(state.pin.length),
                                 placeholder = state.pinHelper,
                                 onClick = { editingTextField = ProfileTextField.Pin },
                                 modifier = Modifier
@@ -434,6 +460,8 @@ fun TvProfileForm(
 
                         TvProfileAccessControls(
                             access = access,
+                            advisoryAgeSupport = state.advisoryAgeSupport,
+                            allowances = state.allowances,
                             libraries = state.libraries,
                             focus = accessFocus,
                             callbacks = callbacks,
@@ -662,7 +690,7 @@ private fun TvProfileTilePreview(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun TvProfileTextEntryField(
+internal fun TvProfileTextEntryField(
     value: String,
     placeholder: String,
     onClick: () -> Unit,
@@ -768,6 +796,7 @@ internal fun TvChoiceChip(
 @Composable
 private fun TvPresetAvatarCell(
     preset: FarmAvatar,
+    picture: ProfileAvatarRef,
     isSelected: Boolean,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
@@ -813,8 +842,15 @@ private fun TvPresetAvatarCell(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
+            val image = rememberProfileAvatarImage(picture)
+            val context = LocalContext.current
             AsyncImage(
-                model = rememberProfileAvatarImage(ProfileAvatarRef(preset.ref))?.url,
+                model = remember(image, context) {
+                    image?.let {
+                        ImageRequest.Builder(context).data(it.url)
+                            .memoryCacheKey(it.cacheKey).diskCacheKey(it.cacheKey).build()
+                    }
+                },
                 contentDescription = preset.label.text(),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

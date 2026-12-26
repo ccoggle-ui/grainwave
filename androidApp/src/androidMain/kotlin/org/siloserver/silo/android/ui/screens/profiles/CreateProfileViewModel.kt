@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.i18n.UiText
+import org.siloserver.silo.common.ui.components.FarmAvatar
+import org.siloserver.silo.model.profile.AdvisoryAgeSupport
 import org.siloserver.silo.model.profile.AssignableLibraries
 import org.siloserver.silo.model.profile.CreateProfileRequest
 import org.siloserver.silo.model.profile.ProfileAccessLimits
@@ -27,6 +29,7 @@ data class CreateProfileUiState(
     val farmAvatarsSupported: Boolean = false,
     val profileLoadFailed: Boolean = false,
     val selectedAvatar: String? = null,
+    val selectedAvatarUrl: String? = null,
     val access: ProfileAccessLimits = ProfileAccessLimits(),
     val libraries: AssignableLibraries = AssignableLibraries.Loading,
     val pinEnabled: Boolean = false,
@@ -39,19 +42,17 @@ data class CreateProfileUiState(
      * sends it. Null until the household list has been read.
      */
     val requestsAllowedSupported: Boolean? = null,
+    val advisoryAgeSupport: AdvisoryAgeSupport = AdvisoryAgeSupport.None,
     val isLoading: Boolean = false,
     val error: UiText? = null,
     val createSuccess: Boolean = false,
 )
 
-/** Available content ratings, ordered from least to most restrictive. */
-val CONTENT_RATINGS = listOf("G", "PG", "PG-13", "R", "NC-17")
-
 /** Available quality preferences, shown through [qualityOptionLabel]. */
 val QUALITY_OPTIONS = listOf("Auto", "4K", "1080p", "720p", "480p")
 
 /** Available subtitle modes, shown through [subtitleModeLabel]. */
-val SUBTITLE_MODES = listOf("Off", "Default", "Always", "Forced Only")
+val SUBTITLE_MODES = listOf("Auto", "Off", "Default", "Always", "Forced Only")
 
 class CreateProfileViewModel(
     private val profileRepository: ProfileRepository,
@@ -59,6 +60,9 @@ class CreateProfileViewModel(
 
     private val _uiState = MutableStateFlow(CreateProfileUiState())
     val uiState: StateFlow<CreateProfileUiState> = _uiState.asStateFlow()
+
+    /** The management session this form was opened in; it saves in no other. */
+    private val managementSession = profileRepository.householdManagement.generation
 
     /** Existing profiles, loaded for the duplicate-name pre-check. Best
      *  effort: if the load fails the server still enforces the rule. */
@@ -86,6 +90,7 @@ class CreateProfileViewModel(
                     profileLoadFailed = false,
                     farmAvatarsSupported = result.data.farmAvatarsSupported,
                     requestsAllowedSupported = result.data.requestsAllowedSupported,
+                    advisoryAgeSupport = result.data.advisoryAgeSupport,
                 )
             }
         } else {
@@ -106,8 +111,8 @@ class CreateProfileViewModel(
         _uiState.update { it.copy(name = value, error = null) }
     }
 
-    fun onAvatarSelected(avatarRef: String) {
-        _uiState.update { it.copy(selectedAvatar = avatarRef) }
+    fun onAvatarSelected(preset: FarmAvatar?) {
+        _uiState.update { it.copy(selectedAvatar = preset?.ref.orEmpty(), selectedAvatarUrl = preset?.url) }
     }
 
     fun onChildToggled(checked: Boolean) {
@@ -115,7 +120,19 @@ class CreateProfileViewModel(
     }
 
     fun onContentRatingSelected(rating: String?) {
-        _uiState.update { it.copy(access = it.access.withContentRating(rating)) }
+        _uiState.update { if (it.isLoading) it else it.copy(access = it.access.withContentRating(rating)) }
+    }
+
+    fun onMaxAdvisoryAgeSelected(age: Int?) {
+        _uiState.update { if (it.isLoading) it else it.copy(access = it.access.withMaxAdvisoryAge(age)) }
+    }
+
+    fun onRequireAdvisoryAgeToggled(required: Boolean) {
+        _uiState.update { if (it.isLoading) it else it.copy(access = it.access.withRequireAdvisoryAge(required)) }
+    }
+
+    fun onMaxPlaybackQualitySelected(quality: String?) {
+        _uiState.update { if (it.isLoading) it else it.copy(access = it.access.withMaxPlaybackQuality(quality)) }
     }
 
     fun onRequestsAllowedToggled(allowed: Boolean) {
@@ -123,11 +140,11 @@ class CreateProfileViewModel(
     }
 
     fun onLibraryRestrictionsToggled(enabled: Boolean) {
-        _uiState.update { it.copy(access = it.access.withLibraryRestrictions(enabled), error = null) }
+        _uiState.update { if (it.isLoading) it else it.copy(access = it.access.withLibraryRestrictions(enabled), error = null) }
     }
 
     fun onLibraryToggled(libraryId: Int, allowed: Boolean) {
-        _uiState.update { it.copy(access = it.access.withLibrary(libraryId, allowed), error = null) }
+        _uiState.update { if (it.isLoading) it else it.copy(access = it.access.withLibrary(libraryId, allowed), error = null) }
     }
 
     fun onPinToggled(enabled: Boolean) {
@@ -150,7 +167,8 @@ class CreateProfileViewModel(
 
     fun onSubtitleModeSelected(mode: String) {
         _uiState.update {
-            it.copy(subtitleMode = if (mode == "Off") null else mode.lowercase().replace(" ", "_"))
+            // "Off" goes out as "off": for a missing mode the server applies its own default.
+            it.copy(subtitleMode = mode.lowercase().replace(" ", "_"))
         }
     }
 
@@ -208,9 +226,13 @@ class CreateProfileViewModel(
                 language = current.language,
                 subtitleLanguage = current.subtitleLanguage,
                 subtitleMode = current.subtitleMode,
-            ).withAccessLimits(current.access, requestsAllowedSupported)
+            ).withAccessLimits(
+                current.access,
+                requestsAllowedSupported = requestsAllowedSupported,
+                advisoryAgeSupport = _uiState.value.advisoryAgeSupport,
+            )
 
-            when (val result = profileRepository.createProfile(request)) {
+            when (val result = profileRepository.createProfile(request, managementSession)) {
                 is ApiResult.Success -> {
                     _uiState.update { it.copy(isLoading = false, createSuccess = true) }
                 }

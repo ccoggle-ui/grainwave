@@ -1,52 +1,45 @@
 package org.siloserver.silo.android.ui.components
 
-import org.siloserver.silo.android.ui.theme.SiloAccent
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Inbox
-import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SwitchAccount
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.koin.compose.koinInject
-import org.siloserver.silo.android.ui.navigation.LocalAddProfile
+import org.siloserver.silo.android.ui.navigation.LocalProfileSwitcher
 import org.siloserver.silo.android.ui.screens.profiles.ProfileAvatar
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.ui.components.avatarRef
-import org.siloserver.silo.common.ui.marquee.ServerBranding
 import org.siloserver.silo.model.profile.Profile
-import org.siloserver.silo.model.server.ProfileMenuRow
-import org.siloserver.silo.model.server.profileMenuRow
 import org.siloserver.silo.network.ServerRegistry
-import org.siloserver.silo.network.TokenManager
 
 /**
  * Profile dropdown shared by Home, Libraries and the top bar.
  * Requests and Watch Party appear when their callbacks are available.
- * [profileMenuRow] chooses Switch profile, Add profile or neither for the active account.
+ * The name at the top opens the profile and account switcher ([LocalProfileSwitcher]).
  */
 @Composable
 fun ProfileMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     onSettingsClick: () -> Unit,
-    onSwitchProfileClick: () -> Unit,
-    onChangeAccountClick: () -> Unit,
     // True for "Sign out & remove server".
     onSignOutClick: (removeServer: Boolean) -> Unit,
     onRequestsClick: (() -> Unit)? = null,
     onWatchPartyClick: (() -> Unit)? = null,
-    // Who is signed in, for the header. Null hides the header.
+    // Who is signed in, for the header. While null, a row opens the switcher instead.
     activeProfile: Profile? = null,
 ) {
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
@@ -54,45 +47,54 @@ fun ProfileMenu(
     val activeServer by serverRegistry.activeEntry.collectAsState()
     val activeAccount by serverRegistry.activeAccount.collectAsState()
     val accounts by serverRegistry.accounts.collectAsState()
-    val addProfile = LocalAddProfile.current
-    val tokenManager: TokenManager = koinInject()
-    // A remote-playback handoff session can neither switch nor add.
-    val isHandoffSession by produceState(false, expanded) {
-        value = expanded && tokenManager.hasTemporaryScope()
+    val openSwitcher = LocalProfileSwitcher.current
+    // The switcher opens once the menu has gone.
+    var opensSwitcher by remember { mutableStateOf(false) }
+    val switchProfileOrAccount = {
+        opensSwitcher = true
+        onDismissRequest()
     }
-    // From the account's cached list and limit, which the picker's loads and
-    // the launch and return refreshes keep current.
-    val profileRow = activeAccount.profileMenuRow(isHandoffSession)
     // The username only tells accounts apart when the server has more than one (spec §4.3).
     val username = activeAccount?.username?.takeIf { name ->
         name.isNotBlank() && accounts.count { it.serverId == activeServer?.id } > 1
     }
 
+    val switchLabel = stringResource(CommonR.string.menu_profileMenu_switchProfileOrAccount)
     val hasFeatureGroup = onRequestsClick != null || onWatchPartyClick != null
 
     SiloDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
+        modifier = Modifier.widthIn(min = 300.dp),
+        onClosed = {
+            if (opensSwitcher) openSwitcher()
+            opensSwitcher = false
+        },
     ) {
         if (activeProfile != null) {
             SiloMenuHeader(
                 title = activeProfile.name,
-                detail = activeServer?.let { server ->
-                    listOfNotNull(username, server.displayName, ServerBranding.hostLabel(server.url))
-                        .distinct()
-                        .joinToString(" · ")
-                },
+                detail = activeServer?.let { server -> listOfNotNull(server.displayName, username).joinToString(" · ") },
+                onClick = switchProfileOrAccount,
+                onClickLabel = switchLabel,
                 leading = {
-                    ProfileAvatar(avatar = activeProfile.avatarRef(), name = activeProfile.name, size = 40.dp)
+                    ProfileAvatar(avatar = activeProfile.avatarRef(), name = activeProfile.name, size = ProfileMenuAvatarSize)
                 },
             )
-            SiloMenuDivider()
+        } else {
+            SiloMenuItem(
+                label = switchLabel,
+                icon = Icons.Outlined.People,
+                iconWidth = ProfileMenuAvatarSize,
+                onClick = switchProfileOrAccount,
+            )
         }
+        SiloMenuDivider()
         if (onRequestsClick != null) {
             SiloMenuItem(
                 label = stringResource(CommonR.string.menu_requests),
-                icon = Icons.Rounded.Inbox,
-                iconTint = SiloAccent.Mint,
+                icon = Icons.Outlined.Inbox,
+                iconWidth = ProfileMenuAvatarSize,
                 onClick = {
                     onDismissRequest()
                     onRequestsClick()
@@ -102,8 +104,8 @@ fun ProfileMenu(
         if (onWatchPartyClick != null) {
             SiloMenuItem(
                 label = stringResource(CommonR.string.menu_profileMenu_watchParty),
-                icon = Icons.Rounded.Groups,
-                iconTint = SiloAccent.Violet,
+                icon = Icons.Outlined.Groups,
+                iconWidth = ProfileMenuAvatarSize,
                 onClick = {
                     onDismissRequest()
                     onWatchPartyClick()
@@ -112,47 +114,18 @@ fun ProfileMenu(
         }
         SiloMenuItem(
             label = stringResource(CommonR.string.menu_settings),
-            icon = Icons.Rounded.Settings,
+            icon = Icons.Outlined.Settings,
+            iconWidth = ProfileMenuAvatarSize,
             showDivider = hasFeatureGroup,
             onClick = {
                 onDismissRequest()
                 onSettingsClick()
             },
         )
-        when (profileRow) {
-            ProfileMenuRow.SwitchProfile -> SiloMenuItem(
-                label = stringResource(CommonR.string.menu_profileMenu_switchProfile),
-                icon = Icons.Rounded.People,
-                iconTint = SiloAccent.Mint,
-                onClick = {
-                    onDismissRequest()
-                    onSwitchProfileClick()
-                },
-            )
-            // Sentence case, as this menu's other rows; TV uses menu_addProfile.
-            ProfileMenuRow.AddProfile -> SiloMenuItem(
-                label = stringResource(CommonR.string.profiles_addProfile),
-                icon = Icons.Rounded.PersonAdd,
-                iconTint = SiloAccent.Mint,
-                onClick = {
-                    onDismissRequest()
-                    addProfile()
-                },
-            )
-            ProfileMenuRow.None -> Unit
-        }
-        SiloMenuItem(
-            label = stringResource(CommonR.string.changeAccount_menu),
-            icon = Icons.Rounded.SwitchAccount,
-            iconTint = SiloAccent.Amber,
-            onClick = {
-                onDismissRequest()
-                onChangeAccountClick()
-            },
-        )
         SiloMenuItem(
             label = stringResource(CommonR.string.common_signOut),
-            icon = Icons.AutoMirrored.Rounded.Logout,
+            icon = Icons.AutoMirrored.Outlined.Logout,
+            iconWidth = ProfileMenuAvatarSize,
             destructive = true,
             showDivider = true,
             onClick = {
@@ -175,3 +148,5 @@ fun ProfileMenu(
         },
     )
 }
+
+private val ProfileMenuAvatarSize = 40.dp

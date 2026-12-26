@@ -10,6 +10,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.*
 import org.siloserver.silo.model.section.ProfileSectionSetting
+import org.siloserver.silo.model.section.RecipeCatalog
+import org.siloserver.silo.model.section.RecipeDefinition
 import org.siloserver.silo.model.section.SectionOverride
 import org.siloserver.silo.network.*
 
@@ -72,6 +74,24 @@ class ProfileSectionsV2Api(
                 singleAttempt()
                 val body = OverrideSet(overrides, listedIds)
                 setBody(TextContent(SiloJson.encodeToString(OverrideSet.serializer(), body), ContentType.Application.Json))
+            }
+        }) { }
+
+    /** The recipes this viewer's pages can hold, and the presets of each. */
+    suspend fun recipes(owner: AuthScopeSnapshot): ApiResult<List<RecipeDefinition>> =
+        exchange<RecipeCatalog, List<RecipeDefinition>>(owner, HttpStatusCode.OK, {
+            client.get("/api/v2/sections/recipes") {
+                authScope(owner)
+                requireSiloAuth()
+            }
+        }) { catalog -> catalog.categories.flatMap { it.recipes } }
+
+    /** Deletes every override of the page, so it follows the server's layout again. */
+    suspend fun reset(owner: AuthScopeSnapshot, libraryId: Int? = null): ApiResult<Unit> =
+        exchange<Unit, Unit>(owner, HttpStatusCode.NoContent, {
+            nonReplayingClient.delete("/api/v2/profile/sections") {
+                scoped(owner, libraryId)
+                singleAttempt()
             }
         }) { }
 

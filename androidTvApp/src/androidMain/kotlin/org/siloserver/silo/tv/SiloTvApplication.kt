@@ -10,6 +10,7 @@ import org.siloserver.silo.common.di.playerInfraModule
 import org.siloserver.silo.common.ui.marquee.marqueeModule
 import org.siloserver.silo.common.di.watchPartyModule
 import org.siloserver.silo.common.di.playerModule
+import org.siloserver.silo.common.direct.SiloDirectStarter
 import org.siloserver.silo.common.diagnostics.DiagnosticsCoordinator
 import org.siloserver.silo.common.diagnostics.DiagnosticsStartup
 import org.siloserver.silo.common.diagnostics.diagnosticsModule
@@ -102,6 +103,27 @@ class SiloTvApplication : Application(), Configuration.Provider, SingletonImageL
         }.onFailure {
             android.util.Log.w("SiloTvApplication", "WorkManager.initialize failed (already initialised?)", it)
         }
+        // Refresh the launcher's Watch Next row whenever playback ends. Built off
+        // the main thread, since it creates the playback session managers.
+        // Guarded: without it the hourly refresh still runs.
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default,
+        ).launch {
+            runCatching {
+                val koin = koinApp.koin
+                koin.get<org.siloserver.silo.tv.watchnext.WatchNextSeeder>().seedAfterPlayback(
+                    sessions = listOf(
+                        koin.get<org.siloserver.silo.common.player.PlaybackSessionLifecycle>().state,
+                        koin.get<org.siloserver.silo.common.player.PlaybackSessionLifecycle>(
+                            org.siloserver.silo.common.di.AUDIOBOOK_PLAYBACK_SESSION_LIFECYCLE_QUALIFIER,
+                        ).state,
+                    ),
+                    hasTemporaryScope = koin.get<org.siloserver.silo.network.TokenManager>()::hasTemporaryScope,
+                )
+            }.onFailure {
+                android.util.Log.w("SiloTvApplication", "Watch Next playback refresh init failed: ${it::class.simpleName}")
+            }
+        }
         // GRAINWAVE-SEAM: live tv — resolve the reminder service so it installs its worker deps,
         // then start its sync loop. After WorkManager, because the service resolves it.
         runCatching { koinApp.koin.get<app.grainwave.livetv.reminders.ReminderService>().start() }
@@ -120,6 +142,27 @@ class SiloTvApplication : Application(), Configuration.Provider, SingletonImageL
             ).start(androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle)
         }.onFailure {
             android.util.Log.w("SiloTvApplication", "Local route starter init failed", it)
+        }
+        // Read the saved login's path even if Direct cannot start. Only
+        // Automatic may fall back to the saved address.
+        runCatching {
+            val registry = koinApp.koin.get<org.siloserver.silo.network.ServerRegistry>()
+            SiloDirectStarter.watchConnectionPath(registry, koinApp.koin.get())
+            SiloDirectStarter.create(
+                context = this@SiloTvApplication,
+                registry = registry,
+                tokenManager = koinApp.koin.get(),
+                deviceMetadata = koinApp.koin.getOrNull(),
+                identities = koinApp.koin.get(),
+                authorities = koinApp.koin.get(),
+                api = koinApp.koin.get(),
+                accessChanges = koinApp.koin.get(),
+                identityTransitions = koinApp.koin.get(),
+                network = koinApp.koin.get(),
+                routeComparisons = koinApp.koin.get(),
+            ).start(androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle)
+        }.onFailure {
+            android.util.Log.w("SiloTvApplication", "Silo Direct starter init failed: ${it::class.simpleName}")
         }
         // Measure the connection in the background after sign-in and each
         // return to the foreground, for Auto quality and Settings. Guarded —

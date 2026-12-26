@@ -3,6 +3,8 @@ package org.siloserver.silo.android.ui.screens.settings
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.selection.selectable
@@ -11,17 +13,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +66,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
@@ -144,10 +154,10 @@ private enum class TabletDetailSubpage {
 
 /**
  * Unified Theatre Glass Settings screen:
- * - On **Tablet / expanded width (`maxWidth >= 600.dp`)**: renders a true 2-pane
+ * - On **Tablet / expanded width** ([settingsRailWidth]): renders a true 2-pane
  *   split layout with persistent left category rail (profile card, 7 categories,
  *   Sign Out) beside the active detail pane on the right.
- * - On **Phone (`maxWidth < 600.dp`)**: renders the clean single-pane Theatre
+ * - On **Phone**: renders the clean single-pane Theatre
  *   Glass overview with profile card, search, the 7 unified categories, and
  *   Sign Out — pushing dedicated category pages on tap.
  */
@@ -198,31 +208,38 @@ fun SettingsScreen(
         MobileSettingsCategory.entries.filter { it != MobileSettingsCategory.Downloads || showDownloadsCategory }
     }
 
+    // Rotating a small tablet leaves two panes and comes back: keep the open page.
+    val twoPaneState = rememberSaveableStateHolder()
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .theatreGlassCanvas(),
     ) {
-        val isTabletTwoPane = maxWidth >= 600.dp && LocalDensity.current.fontScale < 1.5f
+        val railWidth = settingsRailWidth(maxWidth, LocalDensity.current.fontScale)
 
-        if (isTabletTwoPane) {
-            TabletTwoPaneSettings(
-                state = state,
-                visibleCategories = visibleCategories,
-                onBackClick = onBackClick,
-                onSwitchProfile = onSwitchProfile,
-                onNavigateToServers = onNavigateToServers,
-                onPairDevice = onPairDevice,
-                onReportSelected = onReportSelected,
-                onSignOutClick = { confirmSignOut = true },
-                viewModel = viewModel,
-                diagnosticsViewModel = diagnosticsViewModel,
-                signInViewModel = signInViewModel,
-                downloadsViewModel = downloadsViewModel,
-                proStatusLabel = proStatusLabel, // GRAINWAVE-SEAM: pro
-                onOpenLiveTv = { showLiveTvSettings = true }, // GRAINWAVE-SEAM: live tv
-                onOpenPro = { showProScreen = true }, // GRAINWAVE-SEAM: pro
-            )
+        if (railWidth != null) {
+            twoPaneState.SaveableStateProvider("two-pane") {
+                TabletTwoPaneSettings(
+                    railWidth = railWidth,
+                    showDescriptions = maxWidth >= WideRailWindowWidth,
+                    state = state,
+                    visibleCategories = visibleCategories,
+                    onBackClick = onBackClick,
+                    onSwitchProfile = onSwitchProfile,
+                    onNavigateToServers = onNavigateToServers,
+                    onPairDevice = onPairDevice,
+                    onReportSelected = onReportSelected,
+                    onSignOutClick = { confirmSignOut = true },
+                    viewModel = viewModel,
+                    diagnosticsViewModel = diagnosticsViewModel,
+                    signInViewModel = signInViewModel,
+                    downloadsViewModel = downloadsViewModel,
+                    proStatusLabel = proStatusLabel, // GRAINWAVE-SEAM: pro
+                    onOpenLiveTv = { showLiveTvSettings = true }, // GRAINWAVE-SEAM: live tv
+                    onOpenPro = { showProScreen = true }, // GRAINWAVE-SEAM: pro
+                )
+            }
         } else {
             PhoneSettingsOverview(
                 state = state,
@@ -308,17 +325,12 @@ private fun PhoneSettingsOverview(
         },
         containerColor = Color.Transparent,
     ) { padding ->
-        LazyColumn(
+        SettingsPageColumn(
+            topPadding = 0.dp,
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(
-                start = SettingsDimens.pageGutter,
-                end = SettingsDimens.pageGutter,
-                bottom = SettingsDimens.pageBottomSpacer,
-            ),
-            verticalArrangement = Arrangement.spacedBy(SettingsDimens.sectionGap),
         ) {
             item(key = "title") {
                 Column {
@@ -418,8 +430,25 @@ private fun PhoneSettingsOverview(
     }
 }
 
+/** From this width the rail has room for each category's description. */
+private val WideRailWindowWidth = 720.dp
+
+/**
+ * The category rail's width in two-pane Settings, or null where the page needs
+ * the whole window: below 620dp, or with large text. The same breakpoints as
+ * iPad and an unfolded iPhone. The wide rail is 20dp wider than theirs, or
+ * nearly every description would wrap.
+ */
+private fun settingsRailWidth(windowWidth: Dp, fontScale: Float): Dp? = when {
+    windowWidth < 620.dp || fontScale >= 1.5f -> null
+    windowWidth < WideRailWindowWidth -> (windowWidth * 0.32f).coerceAtLeast(212.dp)
+    else -> 300.dp
+}
+
 @Composable
 private fun TabletTwoPaneSettings(
+    railWidth: Dp,
+    showDescriptions: Boolean,
     state: SettingsUiState,
     visibleCategories: List<MobileSettingsCategory>,
     onBackClick: (() -> Unit)?,
@@ -457,9 +486,12 @@ private fun TabletTwoPaneSettings(
         // Persistent left category rail
         Column(
             modifier = Modifier
-                .width(300.dp)
                 .fillMaxHeight()
                 .background(Color.White.copy(alpha = 0.02f))
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical),
+                )
+                .width(railWidth)
                 .padding(horizontal = 14.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -484,87 +516,99 @@ private fun TabletTwoPaneSettings(
                 )
             }
 
-            SettingsAccountCard(
-                profile = state.activeProfile,
-                user = state.user,
-                serverHost = serverHostForSettings(state.serverUrl),
-                onClick = onSwitchProfile,
-            )
+            // One scrolling list, so a short window doesn't squeeze the categories
+            // between the card and Sign Out. Sign Out stays at the bottom when
+            // there is room.
+            BoxWithConstraints(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = maxHeight),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SettingsAccountCard(
+                        profile = state.activeProfile,
+                        user = state.user,
+                        serverHost = serverHostForSettings(state.serverUrl),
+                        onClick = onSwitchProfile,
+                    )
 
-            SettingsSearchField(query = query, onQueryChange = { query = it })
+                    SettingsSearchField(query = query, onQueryChange = { query = it })
 
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                items(filteredCategories.size, key = { filteredCategories[it].name }) { idx ->
-                    val category = filteredCategories[idx]
-                    val selected = category == activeCategory
-                    val shape = RoundedCornerShape(12.dp)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(shape)
-                            .background(if (selected) TheatreGlassColors.RailSelected else Color.Transparent)
-                            .then(
-                                if (selected) {
-                                    Modifier.border(
-                                        BorderStroke(1.dp, TheatreGlassColors.TopSpecular),
-                                        shape,
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        filteredCategories.forEach { category ->
+                            val selected = category == activeCategory
+                            val shape = RoundedCornerShape(12.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(shape)
+                                    .background(if (selected) TheatreGlassColors.RailSelected else Color.Transparent)
+                                    .then(
+                                        if (selected) {
+                                            Modifier.border(
+                                                BorderStroke(1.dp, TheatreGlassColors.TopSpecular),
+                                                shape,
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
                                     )
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .selectable(selected = selected, role = Role.Tab) {
-                                selectedCategory = category
-                                detailSubpage = TabletDetailSubpage.Root
+                                    .selectable(selected = selected, role = Role.Tab) {
+                                        selectedCategory = category
+                                        detailSubpage = TabletDetailSubpage.Root
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                SettingsIconTile(icon = category.icon, tint = category.accent)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(category.titleRes),
+                                        style = SettingsTextStyles.rowLabel,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = TheatreGlassColors.PrimaryText,
+                                    )
+                                    if (showDescriptions) {
+                                        Text(
+                                            text = stringResource(category.subtitleRes),
+                                            style = SettingsTextStyles.rowDescription,
+                                            color = TheatreGlassColors.SecondaryText,
+                                        )
+                                    }
+                                }
                             }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        SettingsIconTile(icon = category.icon, tint = category.accent)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(category.titleRes),
-                                style = SettingsTextStyles.rowLabel,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = TheatreGlassColors.PrimaryText,
-                            )
-                            Text(
-                                text = stringResource(category.subtitleRes),
-                                style = SettingsTextStyles.rowDescription,
-                                color = TheatreGlassColors.SecondaryText,
-                            )
                         }
                     }
+
+                    // GRAINWAVE-SEAM: live tv / pro
+                    SettingsSectionCard {
+                        if (app.grainwave.livetv.phone.rememberLiveTvAllowed()) SettingsNavigationRow( // GRAINWAVE-SEAM: live tv
+                            label = stringResource(app.grainwave.livetv.phone.R.string.livetv_settings_title),
+                            icon = Icons.Filled.LiveTv,
+                            value = app.grainwave.livetv.phone.rememberLiveTvStatusLabel(),
+                            showDivider = false,
+                            onClick = onOpenLiveTv,
+                        )
+                        SettingsNavigationRow(
+                            label = stringResource(CommonR.string.grainwave_pro_title),
+                            icon = Icons.Filled.Star,
+                            value = proStatusLabel,
+                            showDivider = true,
+                            onClick = onOpenPro,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    SettingsSectionCard {
+                        SettingsButtonRow(
+                            label = stringResource(CommonR.string.settings_signOut),
+                            onClick = onSignOutClick,
+                        )
+                    }
                 }
-            }
-
-            // GRAINWAVE-SEAM: live tv / pro
-            SettingsSectionCard {
-                if (app.grainwave.livetv.phone.rememberLiveTvAllowed()) SettingsNavigationRow( // GRAINWAVE-SEAM: live tv
-                    label = stringResource(app.grainwave.livetv.phone.R.string.livetv_settings_title),
-                    icon = Icons.Filled.LiveTv,
-                    value = app.grainwave.livetv.phone.rememberLiveTvStatusLabel(),
-                    showDivider = false,
-                    onClick = onOpenLiveTv,
-                )
-                SettingsNavigationRow(
-                    label = stringResource(CommonR.string.grainwave_pro_title),
-                    icon = Icons.Filled.Star,
-                    value = proStatusLabel,
-                    showDivider = true,
-                    onClick = onOpenPro,
-                )
-            }
-
-            SettingsSectionCard {
-                SettingsButtonRow(
-                    label = stringResource(CommonR.string.settings_signOut),
-                    onClick = onSignOutClick,
-                )
             }
         }
 
@@ -577,23 +621,34 @@ private fun TabletTwoPaneSettings(
         )
 
         // Right detail pane
-        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Bottom),
+                ),
+        ) {
             val detailTitle = when (detailSubpage) {
                 TabletDetailSubpage.Root -> stringResource(activeCategory.titleRes)
                 TabletDetailSubpage.PlaybackAdvanced -> stringResource(CommonR.string.settings_playback_advanced)
                 TabletDetailSubpage.ExternalSignIn -> stringResource(CommonR.string.settings_signIn_title)
                 TabletDetailSubpage.Acknowledgements -> stringResource(CommonR.string.settings_about_acknowledgements)
             }
-            SiloTopBar(
-                title = detailTitle,
-                onBackClick = if (detailSubpage != TabletDetailSubpage.Root) {
-                    { detailSubpage = TabletDetailSubpage.Root }
-                } else {
-                    null
-                },
-                containerColor = Color.Transparent,
-                centerTitle = false,
-            )
+            // As wide as the page's column, so the title lines up with the rows.
+            Box(Modifier.align(Alignment.CenterHorizontally).widthIn(max = SettingsDimens.pageMaxWidth)) {
+                SiloTopBar(
+                    title = detailTitle,
+                    onBackClick = if (detailSubpage != TabletDetailSubpage.Root) {
+                        { detailSubpage = TabletDetailSubpage.Root }
+                    } else {
+                        null
+                    },
+                    containerColor = Color.Transparent,
+                    centerTitle = false,
+                )
+            }
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when (detailSubpage) {
@@ -633,7 +688,10 @@ private fun TabletTwoPaneSettings(
 }
 
 @Composable
-private fun matchesCategory(category: MobileSettingsCategory, search: SettingsSearch): Boolean =
+private fun matchesCategory(
+    category: MobileSettingsCategory,
+    search: SettingsSearch,
+): Boolean =
     search.matches(stringResource(category.titleRes), stringResource(category.subtitleRes)) || when (category) {
         MobileSettingsCategory.General -> search.matches(
             *searchTerms(CommonR.string.settings_search_terms_experimental),
@@ -693,7 +751,7 @@ private fun matchesCategory(category: MobileSettingsCategory, search: SettingsSe
         )
     }
 
-private class SettingsSearch(query: String) {
+internal class SettingsSearch(query: String) {
     private val needle = query.trim()
     fun matches(vararg terms: String): Boolean =
         needle.isEmpty() || terms.any { it.contains(needle, ignoreCase = true) }

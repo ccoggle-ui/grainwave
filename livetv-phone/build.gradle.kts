@@ -3,7 +3,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
 }
 
@@ -14,12 +13,13 @@ plugins {
  *
  * material3 brings the AndroidX Compose artifacts (ui, foundation, runtime) it
  * is built on as `api`, so this module compiles Compose code without declaring
- * them again. It is a plain Android library — the Compose Multiplatform plugin
- * and its `compose.*` dependency DSL require the Kotlin Multiplatform plugin.
+ * them again. The Compose BOM sets their versions, as in the apps.
  */
 android {
     namespace = "app.grainwave.livetv.phone"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         minSdk = 24
@@ -65,8 +65,9 @@ kotlin {
 dependencies {
     implementation(project(":livetv-core"))
 
-    implementation(libs.androidx.compose.material3)
-    implementation("androidx.compose.material:material-icons-extended:1.7.8")
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons.extended)
     implementation(libs.activity.compose)
     implementation(libs.androidx.room.runtime)
 
@@ -94,6 +95,7 @@ dependencies {
 
     // Compose UI tests (src/androidTest), mirroring :livetv-tv. ui-test-junit4 brings the
     // activity the rule hosts; the manifest artifact registers it in the debug test APK only.
+    androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import org.siloserver.silo.common.i18n.UiText
 import org.siloserver.silo.common.i18n.uiText
 import org.siloserver.silo.network.ApiResult
+import org.siloserver.silo.network.ServerRegistry
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.repository.AuthRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,19 +20,27 @@ data class SetupUiState(
     val email: String = "",
     val password: String = "",
     val isLoading: Boolean = false,
+    /** Back was pressed and the account used before is opening: the form takes nothing more. */
+    val leaving: Boolean = false,
     val error: UiText? = null,
     val setupSuccess: Boolean = false,
-)
+) {
+    val busy: Boolean get() = isLoading || leaving
+}
 
 /**
  * ViewModel for the first-time server setup screen (admin account creation).
  */
 class SetupViewModel(
     private val authRepository: AuthRepository,
+    serverRegistry: ServerRegistry,
     // GRAINWAVE-SEAM: play build hides in-app account creation
     /** Whether in-app account creation is offered in this build. */
     private val accountCreationEnabled: Boolean = true,
 ) : ViewModel() {
+
+    /** The saved server this form creates the first account on; nothing typed here goes to another one. */
+    private val screenServerId: String? = serverRegistry.activeServerId.value
 
     private val _uiState = MutableStateFlow(SetupUiState())
     val uiState: StateFlow<SetupUiState> = _uiState.asStateFlow()
@@ -48,9 +57,13 @@ class SetupViewModel(
         _uiState.update { it.copy(password = value, error = null) }
     }
 
+    fun onLeaving() {
+        _uiState.update { it.copy(leaving = true) }
+    }
+
     fun onCreateAccountClick() {
         if (!accountCreationEnabled) return
-        if (_uiState.value.isLoading) return
+        if (_uiState.value.busy) return
         val current = _uiState.value
 
         // Client-side validation.
@@ -63,7 +76,7 @@ class SetupViewModel(
         _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
 
-            when (val result = authRepository.setup(current.username, current.email, current.password)) {
+            when (val result = authRepository.setup(current.username, current.email, current.password, screenServerId)) {
                 is ApiResult.Success -> {
                     _uiState.update { it.copy(isLoading = false, setupSuccess = true) }
                 }

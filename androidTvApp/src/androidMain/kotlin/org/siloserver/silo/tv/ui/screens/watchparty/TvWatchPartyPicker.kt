@@ -1,13 +1,15 @@
 package org.siloserver.silo.tv.ui.screens.watchparty
 
+import androidx.annotation.StringRes
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import org.siloserver.silo.tv.ui.components.TvRowStyle
+import org.siloserver.silo.repository.CatalogRepository
 import org.siloserver.silo.repository.SectionRepository
-import org.siloserver.silo.network.getOrNull
+import org.siloserver.silo.common.i18n.sectionTitle
 import org.koin.compose.koinInject
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Job
@@ -76,9 +78,10 @@ import kotlinx.coroutines.delay
 import org.koin.compose.viewmodel.koinViewModel
 import org.siloserver.silo.common.ui.components.DefaultArtworkKind
 import org.siloserver.silo.model.catalog.BrowseItem
+import org.siloserver.silo.model.catalog.EpisodeListItem
+import org.siloserver.silo.model.catalog.EpisodeRange
 import org.siloserver.silo.model.section.SectionItem
 import org.siloserver.silo.model.watchtogether.ItemMemberState
-import org.siloserver.silo.model.watchtogether.MemberWatchState
 import org.siloserver.silo.model.watchtogether.PickerEntry
 import org.siloserver.silo.model.watchtogether.RoomMember
 import org.siloserver.silo.tv.ui.components.TvMediaRow
@@ -96,8 +99,13 @@ import org.siloserver.silo.tv.ui.theme.FocusedContent
 import org.siloserver.silo.tv.ui.theme.SiloOnSurface
 import org.siloserver.silo.tv.ui.theme.SiloSecondaryText
 import org.siloserver.silo.tv.ui.theme.TvSkyline
+import org.siloserver.silo.viewmodel.WatchPartyEpisodePicker
+import org.siloserver.silo.viewmodel.WatchPartyHomeShelves
 import org.siloserver.silo.viewmodel.WatchPartyItem
+import org.siloserver.silo.viewmodel.WatchPartySeries
+import org.siloserver.silo.viewmodel.toPartySeries
 import org.siloserver.silo.viewmodel.WatchPartyPickerViewModel
+import org.siloserver.silo.viewmodel.loadHomeShelves
 import org.siloserver.silo.viewmodel.WatchPartySpoilers
 import org.siloserver.silo.common.cards.LocalEpisodeSpoilerPrefs
 import org.siloserver.silo.common.R as CommonR
@@ -107,6 +115,34 @@ import org.siloserver.silo.common.watchparty.watchPartyHistoryLabel
 import org.siloserver.silo.common.watchparty.watchPartyRuntimeText
 import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.common.i18n.currentNumberLocale
+
+/** What choosing a title in the picker does. */
+internal enum class TvPartyPickMode(
+    @StringRes val title: Int,
+    @StringRes val eyebrow: Int,
+    @StringRes val confirmLabel: Int,
+) {
+    /** Host Picks host in the lobby: stage it as the next title. */
+    Stage(
+        CommonR.string.watchParty_picker_select,
+        CommonR.string.watchParty_picker_watchTogether,
+        CommonR.string.watchParty_confirm_choose,
+    ),
+
+    /** Host Picks host while the party plays: everyone switches to it now. */
+    Replace(
+        CommonR.string.watchParty_picker_select,
+        CommonR.string.watchParty_picker_watchTogether,
+        CommonR.string.watchParty_confirm_playForEveryone,
+    ),
+
+    /** Everyone else, and voting rooms: suggest it. */
+    Suggest(
+        CommonR.string.watchParty_picker_suggest,
+        CommonR.string.watchParty_picker_suggestToParty,
+        CommonR.string.watchParty_confirm_addSuggestion,
+    ),
+}
 
 /** One Home-style shelf of the picker. */
 private data class TvPickerShelf(
@@ -145,31 +181,33 @@ private data class TvPickerChoice(
     /** Rating and genre, after the runtime. */
     val otherFacts: List<String> = emptyList(),
     val spoilers: WatchPartySpoilers = item.spoilers,
-    val seriesId: String? = null,
+    /** The series to browse from here. Null for a movie, and for an episode picked from its series' own list. */
+    val series: WatchPartySeries? = null,
     val episodeLabels: String? = null,
     val airDate: String? = null,
+    /** The last episode of a multi-episode video: "S1·E4–E5". */
+    val episodeEnd: Int? = null,
 )
 
 /**
  * Choose or suggest a title, as the tvOS picker does it: a full-screen page of
- * Home-style shelves (Continue Together, On Your Watchlists, or search
- * results) under a slim strip with the page name, Search, and Close. Picking a
- * movie or episode opens a confirmation page (artwork, overview, "Who's seen
- * it") whose primary action stages or suggests it. A series offers the
- * resolved episode first, with the full episode list one action away.
+ * Home-style shelves (the group's rows, this profile's Continue Watching,
+ * Home's discovery rows and the newest titles, or search results) under a slim
+ * strip with the page name, Search, and Close. Picking a movie or episode
+ * opens a confirmation page (artwork, overview, "Who's seen it") whose primary
+ * action stages or suggests it. A series offers the resolved episode first,
+ * with the full episode list one action away.
  *
  * Focus: the first card of the first shelf, else Search. If the focused card
  * disappears (a newer search), focus returns to Search instead of dropping.
  */
 @Composable
 internal fun TvWatchPartyPicker(
-    /** Host Picks host: the pick is staged. Otherwise it is suggested. */
-    stages: Boolean,
+    mode: TvPartyPickMode,
     members: List<RoomMember>,
     /** Who in the room has watched a title; null when the server can't say. */
     memberState: (suspend (String) -> ItemMemberState?)?,
     onPick: (WatchPartyItem) -> Unit,
-    onOpenSeries: (contentId: String) -> Unit,
     onDismiss: () -> Unit,
     viewModel: WatchPartyPickerViewModel = koinViewModel(key = "tv-watch-party-picker"),
 ) {
@@ -181,17 +219,16 @@ internal fun TvWatchPartyPicker(
     val membership = state.membership ?: return
     // Drop remembered choices, focus and in-flight lookups when the room is replaced.
     key(membership) {
-        TvWatchPartyPickerContent(stages, members, memberState, onPick, onOpenSeries, onDismiss, viewModel, state, membership)
+        TvWatchPartyPickerContent(mode, members, memberState, onPick, onDismiss, viewModel, state, membership)
     }
 }
 
 @Composable
 private fun TvWatchPartyPickerContent(
-    stages: Boolean,
+    mode: TvPartyPickMode,
     members: List<RoomMember>,
     memberState: (suspend (String) -> ItemMemberState?)?,
     onPick: (WatchPartyItem) -> Unit,
-    onOpenSeries: (String) -> Unit,
     onDismiss: () -> Unit,
     viewModel: WatchPartyPickerViewModel,
     state: WatchPartyPickerViewModel.PickerState,
@@ -200,6 +237,11 @@ private fun TvWatchPartyPickerContent(
     var searchOpen by remember { mutableStateOf(false) }
     var choice by remember { mutableStateOf<TvPickerChoice?>(null) }
     var choiceShelf by remember { mutableStateOf<String?>(null) }
+    /** The open series' episode list, over [choice] when it was opened from there. */
+    var episodes by remember { mutableStateOf<WatchPartyEpisodePicker?>(null) }
+    /** An episode picked from that list, waiting for confirmation. */
+    var episodeChoice by remember { mutableStateOf<TvPickerChoice?>(null) }
+    val covered = choice != null || episodes != null
     var searchFocused by remember { mutableStateOf(false) }
     var pickerHasFocus by remember { mutableStateOf(false) }
     val searchFocus = remember { FocusRequester() }
@@ -208,15 +250,9 @@ private fun TvWatchPartyPickerContent(
     val shelfRequesters = remember { mutableMapOf<String, FocusRequester>() }
 
     val sections: SectionRepository = koinInject()
-    val personal by produceState<List<BrowseItem>>(emptyList(), sections) {
-        value = viewModel.loadHome(
-            membership, sections.captureHomeAuthority(), sections::isHomeAuthorityCurrent, emptyList(),
-        ) { owner ->
-            val home = sections.getHomeSections(owner).getOrNull() ?: return@loadHome emptyList()
-            home.sections.firstOrNull { it.sectionType == "continue_watching" || it.sectionType == "in_progress" }
-                ?.items.orEmpty().filter { it.type == "movie" || it.type == "episode" }.map { it.toBrowseItem() }
-        }
-    }
+    val catalog: CatalogRepository = koinInject()
+    val home by produceState(WatchPartyHomeShelves()) { value = viewModel.loadHomeShelves(membership, sections, catalog) }
+    val discoveryTitles = home.discovery.map { sectionTitle(it) }
     val scope = rememberCoroutineScope()
     var pendingSeries by remember { mutableStateOf<Job?>(null) }
     var hidingWithRemote by remember { mutableStateOf(false) }
@@ -224,6 +260,8 @@ private fun TvWatchPartyPickerContent(
     val resultsTitle = stringResource(CommonR.string.watchParty_picker_resultsFor, state.query.trim())
     val togetherTitle = stringResource(CommonR.string.watchParty_picker_continueTogether)
     val watchlistTitle = stringResource(CommonR.string.watchParty_picker_watchlists)
+    val moviesTitle = stringResource(CommonR.string.watchParty_picker_recentMovies)
+    val seriesTitle = stringResource(CommonR.string.watchParty_picker_recentSeries)
     val shelves: List<TvPickerShelf> = if (searching) {
         listOf(TvPickerShelf("results", resultsTitle, state.results.map { it to null }))
     } else {
@@ -237,19 +275,41 @@ private fun TvWatchPartyPickerContent(
             TvPickerShelf(
                 "resume",
                 stringResource(CommonR.string.watchParty_next_personal),
-                personal.filter { state.personalVisible(it.contentId, it.positionSeconds) }.map { it to null },
+                home.resume.filter { state.personalVisible(it.contentId, it.positionSeconds) }.map { it.toBrowseItem() to null },
                 showProgress = true,
             ),
             TvPickerShelf("watchlist", watchlistTitle, state.rows?.watchlistUnion.orEmpty().map { it.item to it }),
-        )
+        ) + if (state.rowsLoading) {
+            // The group's rows go above these, so they wait: a card with focus must not be pushed down.
+            emptyList()
+        } else {
+            home.discovery.mapIndexed { index, section ->
+                TvPickerShelf("home-$index", discoveryTitles[index], section.items.map { it.toBrowseItem() to null })
+            } + listOf(
+                TvPickerShelf("movies", moviesTitle, home.recentMovies.map { it to null }),
+                TvPickerShelf("series", seriesTitle, home.recentSeries.map { it to null }),
+            )
+        }
     }.filter { it.entries.isNotEmpty() }
     val shelfKeys = shelves.joinToString { it.key }
 
+    fun browse(series: WatchPartySeries) {
+        if (viewModel.ownsMembership(membership)) episodes = viewModel.episodes(series, membership, scope)
+    }
+
+    fun pick(item: WatchPartyItem) {
+        choice = null
+        episodes = null
+        episodeChoice = null
+        if (viewModel.ownsMembership(membership)) onPick(item)
+    }
+
     fun open(shelf: TvPickerShelf, contentId: String, nextUp: PickerNextUp? = null) {
         val (item, _) = shelf.entries.first { it.first.contentId == contentId }
+        val series = item.toSectionItem(entry = null).toPartySeries()
+        choiceShelf = shelf.key
         when {
             item.type == "series" && nextUp != null -> {
-                choiceShelf = shelf.key
                 choice = TvPickerChoice(
                     // Sent to the server as the suggestion's title and subtitle: stays English.
                     item = WatchPartyItem(
@@ -263,7 +323,7 @@ private fun TvWatchPartyPickerContent(
                     ),
                     title = item.title,
                     sourceContentId = item.contentId,
-                    seriesId = item.contentId,
+                    series = series.copy(fromSeason = nextUp.seasonNumber, fromEpisodeId = nextUp.contentId),
                     season = nextUp.seasonNumber,
                     episode = nextUp.episodeNumber,
                     episodeTitle = nextUp.title.takeIf { it.isNotBlank() },
@@ -274,9 +334,8 @@ private fun TvWatchPartyPickerContent(
                     overview = null,
                 )
             }
-            item.type == "series" -> onOpenSeries(item.contentId)
+            item.type == "series" -> browse(series)
             else -> {
-                choiceShelf = shelf.key
                 choice = TvPickerChoice(
                     item = WatchPartyItem(
                         contentId = item.contentId,
@@ -287,7 +346,7 @@ private fun TvWatchPartyPickerContent(
                         spoilers = WatchPartySpoilers.of(item),
                     ),
                     title = item.seriesTitle ?: item.title,
-                    seriesId = item.seriesId,
+                    series = series.takeIf { item.type == "episode" && it.contentId.isNotBlank() },
                     episodeTitle = item.title.takeIf { item.seriesTitle != null },
                     season = item.seasonNumber,
                     episode = item.episodeNumber,
@@ -311,8 +370,8 @@ private fun TvWatchPartyPickerContent(
 
     // A card that vanished under focus (a newer search, reloaded rows) would
     // otherwise leave the picker with no focus owner.
-    LaunchedEffect(pickerHasFocus, searchOpen, choice != null) {
-        if (pickerHasFocus || searchOpen || choice != null) return@LaunchedEffect
+    LaunchedEffect(pickerHasFocus, searchOpen, covered) {
+        if (pickerHasFocus || searchOpen || covered) return@LaunchedEffect
         delay(PICKER_FOCUS_RESCUE_DELAY_MS)
         requestFocusUntilObserved(
             maxAttempts = 20,
@@ -375,7 +434,7 @@ private fun TvWatchPartyPickerContent(
                 horizontalArrangement = Arrangement.spacedBy(TvSkyline.barTrailingSpacing),
             ) {
                 Text(
-                    text = stringResource(if (stages) CommonR.string.watchParty_picker_select else CommonR.string.watchParty_picker_suggest),
+                    text = stringResource(mode.title),
                     fontSize = TvSkyline.tabLabelSize,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White,
@@ -426,7 +485,7 @@ private fun TvWatchPartyPickerContent(
                     searching && state.error != null && shelves.isEmpty() -> state.error?.text()
                     searching && state.searching && shelves.isEmpty() -> stringResource(CommonR.string.search_searching)
                     searching && shelves.isEmpty() -> stringResource(CommonR.string.watchParty_picker_noMatch, state.query.trim())
-                    !searching && state.rowsLoading && shelves.isEmpty() -> stringResource(CommonR.string.status_loading)
+                    !searching && (state.rowsLoading || home.loading) && shelves.isEmpty() -> stringResource(CommonR.string.status_loading)
                     else -> null
                 }
                 if (status != null) {
@@ -451,6 +510,10 @@ private fun TvWatchPartyPickerContent(
                             )
                         }
                     }
+                }
+                // The other rows still show when the group's could not be read.
+                if (!searching && shelves.isNotEmpty()) state.error?.let { message ->
+                    TvPartyBanner(message = message.text(), warning = true, modifier = Modifier.padding(horizontal = TvSkyline.safeAreaX))
                 }
                 shelves.forEachIndexed { index, shelf ->
                     TvMediaRow(
@@ -484,7 +547,7 @@ private fun TvWatchPartyPickerContent(
                         rowTopPadding = 10.dp,
                         rowBottomPadding = 16.dp,
                         firstItemFocusRequester = if (index == 0) firstCardFocus else null,
-                        rowContainerFocusRequester = shelfRequesters.getOrPut(shelf.key) { FocusRequester() },
+                        rowContainerFocusRequester = remember(shelf.key) { shelfRequesters.getOrPut(shelf.key) { FocusRequester() } },
                         onRowFocusChanged = { shelfFocus[shelf.key] = it },
                     )
                 }
@@ -515,27 +578,57 @@ private fun TvWatchPartyPickerContent(
     choice?.let { current ->
         TvPickerConfirmation(
             choice = current,
-            stages = stages,
+            mode = mode,
             members = members,
             memberState = memberState,
-            onConfirm = {
-                choice = null
-                if (viewModel.ownsMembership(membership)) onPick(current.item)
-            },
+            onConfirm = { pick(current.item) },
             onHide = if (state.canHide && (choiceShelf == "resume" || choiceShelf == "together")) {
                 {
                     viewModel.hide(membership, current.sourceContentId, personal = choiceShelf == "resume")
                     choice = null
                 }
             } else null,
-            onOpenSeries = current.seriesId?.let { id -> { if (viewModel.ownsMembership(membership)) onOpenSeries(id) } },
+            onSeeAllEpisodes = current.series?.let { { browse(it) } },
+            covered = episodes != null,
             onDismiss = { choice = null },
+        )
+    }
+    episodes?.let { list ->
+        DisposableEffect(list) { onDispose { list.close() } }
+        TvWatchPartyEpisodePage(
+            picker = list,
+            mode = mode,
+            members = members,
+            covered = episodeChoice != null,
+            onPick = { episode ->
+                // A lobby pick only stages the episode, so it needs no second look.
+                // A suggestion, or a pick everyone switches to, does.
+                if (mode == TvPartyPickMode.Stage) {
+                    pick(list.series.partyItem(episode))
+                } else {
+                    episodeChoice = tvPickerChoice(list.series, episode)
+                }
+            },
+            onDismiss = { episodes = null },
+        )
+    }
+    episodeChoice?.let { current ->
+        TvPickerConfirmation(
+            choice = current,
+            mode = mode,
+            members = members,
+            memberState = memberState,
+            onConfirm = { pick(current.item) },
+            onHide = null,
+            onSeeAllEpisodes = null,
+            covered = false,
+            onDismiss = { episodeChoice = null },
         )
     }
     // Back from the confirmation returns to the shelf it came from; the row's
     // focus restorer puts focus back on the card.
     TvRestoreFocusOnModalDismiss(
-        visible = choice != null,
+        visible = covered,
         opener = choiceShelf?.let { shelfRequesters[it] },
         isOpenerFocused = { choiceShelf?.let { shelfFocus[it] } == true },
     )
@@ -548,15 +641,20 @@ private fun TvWatchPartyPickerContent(
 @Composable
 private fun TvPickerConfirmation(
     choice: TvPickerChoice,
-    stages: Boolean,
+    mode: TvPartyPickMode,
     members: List<RoomMember>,
     memberState: (suspend (String) -> ItemMemberState?)?,
     onConfirm: () -> Unit,
     onHide: (() -> Unit)?,
-    onOpenSeries: (() -> Unit)?,
+    onSeeAllEpisodes: (() -> Unit)?,
+    /** The episode list is open over this page and owns focus. */
+    covered: Boolean,
     onDismiss: () -> Unit,
 ) {
     val confirmFocus = remember { FocusRequester() }
+    val allEpisodesFocus = remember { FocusRequester() }
+    var allEpisodesFocused by remember { mutableStateOf(false) }
+    TvRestoreFocusOnModalDismiss(visible = covered, opener = allEpisodesFocus, isOpenerFocused = { allEpisodesFocused })
     val spoilerPrefs = LocalEpisodeSpoilerPrefs.current
     val contentId = choice.item.contentId
     val seen by produceState<MemberStateLoad>(initialValue = MemberStateLoad.Loading, contentId) {
@@ -599,7 +697,7 @@ private fun TvPickerConfirmation(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         TvPartyEyebrow(
-                            stringResource(if (stages) CommonR.string.watchParty_picker_watchTogether else CommonR.string.watchParty_picker_suggestToParty),
+                            stringResource(mode.eyebrow),
                         )
                         Text(
                             text = choice.title,
@@ -612,7 +710,7 @@ private fun TvPickerConfirmation(
                             overflow = TextOverflow.Ellipsis,
                         )
                         val code = choice.season?.let { season ->
-                            choice.episode?.let { watchPartyEpisodeLine(season, it, choice.episodeLabels, choice.airDate) }
+                            choice.episode?.let { watchPartyEpisodeLine(season, it, choice.episodeLabels, choice.airDate, choice.episodeEnd) }
                         }
                         val rtl = isRightToLeftText()
                         val episodeTitle = choice.episodeTitle?.let { if (code != null) bidiIsolated(it, rtl) else it }
@@ -636,15 +734,18 @@ private fun TvPickerConfirmation(
                     )
                 }
                 TvPartyButton(
-                    label = stringResource(if (stages) CommonR.string.watchParty_confirm_choose else CommonR.string.watchParty_confirm_addSuggestion),
-                    icon = if (stages) Icons.Filled.Check else Icons.Filled.Add,
+                    label = stringResource(mode.confirmLabel),
+                    icon = if (mode == TvPartyPickMode.Suggest) Icons.Filled.Add else Icons.Filled.Check,
                     onClick = onConfirm,
                     modifier = Modifier.focusRequester(confirmFocus),
                 )
-                if (onOpenSeries != null) TvPartyButton(
+                if (onSeeAllEpisodes != null) TvPartyButton(
                     label = stringResource(CommonR.string.watchParty_confirm_allEpisodes),
                     kind = TvPartyButtonKind.Secondary,
-                    onClick = onOpenSeries,
+                    onClick = onSeeAllEpisodes,
+                    modifier = Modifier
+                        .focusRequester(allEpisodesFocus)
+                        .onFocusChanged { allEpisodesFocused = it.isFocused },
                 )
                 if (onHide != null) TvPartyButton(
                     label = stringResource(CommonR.string.watchParty_next_hide),
@@ -670,7 +771,7 @@ private fun TvPickerConfirmation(
                                     color = SiloOnSurface,
                                     modifier = Modifier.weight(1f),
                                 )
-                                Text(text = tvWatchPartyHistoryLabel(watch), fontSize = TvPartyMetrics.body, color = SiloSecondaryText)
+                                Text(text = watchPartyHistoryLabel(watch), fontSize = TvPartyMetrics.body, color = SiloSecondaryText)
                             }
                         }
                     }
@@ -694,14 +795,26 @@ private fun WhoSeenSection(content: @Composable () -> Unit) {
     }
 }
 
-/** "Watched", "In progress · Watchlist", "No viewing history". */
-@Composable
-internal fun tvWatchPartyHistoryLabel(state: MemberWatchState?): String = watchPartyHistoryLabel(
-    watched = state?.let { it.state in setOf("watched", "completed", "played") },
-    inProgress = state != null &&
-        (state.state in setOf("in_progress", "inprogress") || (state.positionSeconds ?: 0.0) > 0.0),
-    onWatchlist = state?.onWatchlist == true,
-)
+/** An episode picked from [series]' own list. */
+private fun tvPickerChoice(series: WatchPartySeries, episode: EpisodeListItem): TvPickerChoice {
+    val still = episode.stillUrl?.takeIf { it.isNotBlank() }
+    return TvPickerChoice(
+        item = series.partyItem(episode),
+        title = series.title,
+        season = episode.seasonNumber,
+        episode = episode.episodeNumber,
+        episodeTitle = episode.title?.takeIf { it.isNotBlank() },
+        episodeLabels = series.episodeLabels,
+        airDate = episode.airDate,
+        episodeEnd = EpisodeRange.end(episode),
+        posterUrl = series.posterUrl,
+        posterThumbhash = series.posterThumbhash,
+        backdropUrl = still ?: series.backdropUrl,
+        backdropThumbhash = if (still != null) episode.stillThumbhash else series.backdropThumbhash,
+        overview = episode.overview?.takeIf { it.isNotBlank() },
+        runtimeMinutes = episode.runtime.takeIf { it > 0 },
+    )
+}
 
 /** Capsule icon in the strip, the same geometry as the app's top bar. */
 @OptIn(ExperimentalTvMaterial3Api::class)

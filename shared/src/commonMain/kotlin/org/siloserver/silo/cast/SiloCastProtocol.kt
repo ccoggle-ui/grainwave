@@ -56,13 +56,18 @@ object SiloCastFeature {
     /** The phone can wake the TV's device login poll after approving a challenge. */
     const val HandoffApproved = "handoff_approved"
 
+    const val ContextActions = "context_actions_v1"
+    const val CommandReceipt = "command_receipt_v1"
+
+    // GRAINWAVE-SEAM: live tv cast
     /** The receiver accepts `live_launch` to tune a Live TV channel locally on the TV. */
     const val LiveChannel = "live_channel"
 
     val receiverFeatures: List<String> = listOf(
-        MultiController, CloseReason, ResumeToken, ReplaceConfirmation, Presence, HandoffApproved, LiveChannel,
+        MultiController, CloseReason, ResumeToken, ReplaceConfirmation, Presence, HandoffApproved, ContextActions, CommandReceipt,
+        LiveChannel, // GRAINWAVE-SEAM: live tv cast
     )
-    val phoneFeatures: List<String> = listOf(CloseReason, ResumeToken, ReplaceConfirmation, HandoffApproved)
+    val phoneFeatures: List<String> = listOf(CloseReason, ResumeToken, ReplaceConfirmation, HandoffApproved, ContextActions, CommandReceipt)
 }
 
 /** Why a peer closed the session. Sent only to peers that list [SiloCastFeature.CloseReason]. */

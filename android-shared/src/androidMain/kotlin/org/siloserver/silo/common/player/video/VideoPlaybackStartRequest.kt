@@ -45,9 +45,9 @@ data class VideoPlaybackStartRequest(
      */
     val episodeSelectionHandoff: EpisodeSelectionHandoff? = null,
     /**
-     * Exact adoption-time evidence for renewing a server session that vanished.
-     * A renewal is the same output route, so probing capabilities or rebuilding
-     * context here would silently turn it into a different playback decision.
+     * What a server session that vanished was started with, for its renewal.
+     * The device's capabilities are detected again, as for a failure replan: a
+     * conversion that has failed here since must not be offered once more.
      */
     val recoveryStartParams: StartParams? = null,
     val libraryId: Int? = null,
@@ -62,12 +62,24 @@ data class VideoPlaybackStartRequest(
      * version switch), so no replan may swap it for another version.
      */
     val versionChosen: Boolean = false,
+    /** The server binds a transfer to one v3 attempt. Never carry it to retries or the next episode. */
+    val remoteAttempt: String? = null,
+    /** Another screen sent this title here: [subtitleTrackIndex] is the server's number, not a position on the title page. */
+    val namesServerSubtitle: Boolean = false,
     /**
      * Audio and subtitle the viewer picked earlier in this player session,
      * laid over the target's effective tracks when it is the same series.
      */
     val carriedTrackChoices: org.siloserver.silo.model.playback.CarriedSeriesTrackChoices? = null,
+    /**
+     * The viewer's Play or Resume, or an autoplay of the next item. A retry, a
+     * renewal, a version switch or another restart in place leaves it false.
+     */
+    val playIntent: Boolean = false,
 ) {
+    /** Whether this start tells Silo Direct a play was committed: a [playIntent] outside a Watch Party. */
+    fun sendsPlayIntent(): Boolean = playIntent && room == null && roomId == null
+
     /**
      * `allow_alternate_versions` for this start. False pins the file: a Watch
      * Party room, or a version the viewer chose. A renewal keeps what its

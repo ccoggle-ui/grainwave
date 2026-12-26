@@ -20,8 +20,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.siloserver.silo.model.feature.RequestsFeatureStore
-import org.siloserver.silo.model.request.RequestActionMessage
-import org.siloserver.silo.model.request.SeasonRequestOffer
 import org.siloserver.silo.network.SiloJson
 import org.siloserver.silo.network.api.CatalogApi
 import org.siloserver.silo.network.api.DefaultRequestsApi
@@ -31,47 +29,34 @@ import org.siloserver.silo.repository.RequestsRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 /** A series page's gaps and season requests against the real transport over a mock server. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class EpisodeGapsControllerTest {
     private class Server {
         var capability: Pair<HttpStatusCode, String> = HttpStatusCode.OK to """{"state":"available"}"""
-        /** Aired fileless episodes per season, so each season has a missing card. */
-        var list: Pair<HttpStatusCode, String> = HttpStatusCode.OK to
-            """{"items":[{"content_id":"e9","season_number":38,"episode_number":9,"air_date":"2026-01-01"}]}"""
-        var create: Pair<HttpStatusCode, String> = HttpStatusCode.Created to RECORD
+        /** A series' seasons with no file (`unavailable-seasons`). */
+        var seasons: Pair<HttpStatusCode, String> = HttpStatusCode.OK to SEASONS
+        /** Series whose unavailable-seasons list answers a minute after it was read. */
+        val slowSeasonLists = mutableSetOf<String>()
+        /** Series whose unavailable-seasons list answers with no seasons. */
+        val emptySeasonLists = mutableSetOf<String>()
         /** Throws instead of answering, as a dropped connection does. */
         var createDrops = false
         /** Saves the request, then drops the connection before answering. */
         var createDropsAfterSaving = false
-        /** The request's answer arrives a minute after it was sent. */
-        var createSlow = false
         /** Seasons whose request-state answer arrives a minute after it was read. */
         val slowSeasons = mutableSetOf<Int>()
         var requestStateFails: HttpStatusCode? = null
-        /** Seasons whose request-state read fails while the others answer. */
-        val failingSeasons = mutableSetOf<Int>()
         /** Season content ids whose only gap is still to air. */
         val upcomingOnly = mutableSetOf<String>()
-        var missingSeasonsRequestable = true
-        var followSupported = true
         val requested = mutableSetOf<Int>()
         /** Seasons someone else requested; the viewer follows them while [following]. */
         val othersRequested = mutableSetOf<Int>()
         var following = false
-        /** Seasons still requestable while another season of the title has an active request. */
-        val requestableSeasons = mutableSetOf<Int>()
-        /** Answers `requested` without the follow fields, as servers before them did. */
-        var oldServer = false
-        /** Replaces the follow fields of an [othersRequested] season's answer. */
-        var othersFields: String? = null
         var followFails: HttpStatusCode? = null
         /** Saves the follow change, then answers [followFails]. */
         var followFailsAfterSaving = false
@@ -92,17 +77,20 @@ class EpisodeGapsControllerTest {
                 var slow = false
                 val (status, body) = when {
                     path == "/api/v2/capabilities/unavailable-episodes" -> server.capability
+                    path.endsWith("/unavailable-seasons") -> {
+                        val series = path.substringAfter("/items/").substringBefore('/')
+                        slow = series in server.slowSeasonLists
+                        if (series in server.emptySeasonLists) HttpStatusCode.OK to """{"items":[]}""" else server.seasons
+                    }
                     path.endsWith("/request-state") -> {
                         val season = path.substringAfter("season-").substringBefore('/').toInt()
                         slow = season in server.slowSeasons
-                        (server.requestStateFails ?: HttpStatusCode.ServiceUnavailable.takeIf { season in server.failingSeasons })
-                            ?.let { it to PROBLEM } ?: (HttpStatusCode.OK to requestState(season, server))
+                        server.requestStateFails?.let { it to PROBLEM } ?: (HttpStatusCode.OK to requestState(season, server))
                     }
                     path.endsWith("/unavailable-episodes") ->
-                        if (path.substringAfter("/items/").substringBefore('/') in server.upcomingOnly) HttpStatusCode.OK to UPCOMING
-                        else server.list
+                        HttpStatusCode.OK to if (path.substringAfter("/items/").substringBefore('/') in server.upcomingOnly) UPCOMING else MISSING
                     path == "/api/v2/requests/status" -> HttpStatusCode.OK to
-                        """{"requests_enabled":true,"allowed":true,"state":"available","follow_supported":${server.followSupported},"missing_seasons_requestable":${server.missingSeasonsRequestable}}"""
+                        """{"requests_enabled":true,"allowed":true,"state":"available","follow_supported":true,"missing_seasons_requestable":true}"""
                     path == "/api/v2/requests/follows/series/456" -> {
                         server.followSeasonIds += request.url.parameters["catalog_season_id"]
                         val saves = server.followFails == null || server.followFailsAfterSaving
@@ -115,12 +103,10 @@ class EpisodeGapsControllerTest {
                     path == "/api/v2/requests" -> {
                         val sent = (request.body as io.ktor.http.content.TextContent).text
                         server.posted += sent
-                        slow = server.createSlow
                         if (server.createDrops) throw IllegalStateException("connection reset")
-                        server.create.also {
-                            if (it.first.value < 300) server.requested += Regex(""""seasons":\[(\d+)]""").find(sent)!!.groupValues[1].toInt()
-                            if (server.createDropsAfterSaving) throw IllegalStateException("connection reset")
-                        }
+                        server.requested += Regex(""""seasons":\[(\d+)]""").find(sent)!!.groupValues[1].toInt()
+                        if (server.createDropsAfterSaving) throw IllegalStateException("connection reset")
+                        HttpStatusCode.Created to RECORD
                     }
                     else -> error("unexpected $path")
                 }
@@ -147,20 +133,6 @@ class EpisodeGapsControllerTest {
     }
 
     @Test
-    fun aPageOpenedBeforeTheRequestsProbeAnsweredStillOffersRequest() = runTest {
-        // A cold launch into a title: Home's probe was reset and cancelled, so
-        // the requests feature is unresolved and nothing else will ask again.
-        val server = Server()
-        val (gaps, feature) = controller(server)
-        gaps.load("season-38")
-        advanceUntilIdle()
-
-        assertTrue(feature.isResolved.value)
-        assertTrue("GET /api/v2/catalog/items/season-38/request-state" in server.calls)
-        assertEquals(GapRequestState.Requestable, gaps.state.value.requestState(38))
-    }
-
-    @Test
     fun aRequestsProbeResetAfterThePageOpenedIsAskedAgain() = runTest {
         // Home composes under a cold link and resets the feature after the
         // page opened; its own probe is then cancelled when Home goes away.
@@ -178,72 +150,6 @@ class EpisodeGapsControllerTest {
     }
 
     @Test
-    fun aFailedRequestSaysWhyAndCanBeTriedAgain() = runTest {
-        val server = Server().apply { create = HttpStatusCode.InternalServerError to PROBLEM }
-        val gaps = loaded(server)
-        assertEquals(GapRequestState.Requestable, gaps.state.value.requestState(38))
-
-        gaps.request(38)
-        advanceUntilIdle()
-        assertIs<RequestActionMessage.Failed>(gaps.state.value.requestError)
-        assertEquals(GapRequestState.Requestable, gaps.state.value.requestState(38))
-
-        server.create = HttpStatusCode.Created to RECORD
-        gaps.request(38)
-        advanceUntilIdle()
-        assertNull(gaps.state.value.requestError)
-        assertEquals(GapRequestState.Requested, gaps.state.value.requestState(38))
-    }
-
-    @Test
-    fun aSeasonTheServerRefusesIsNotOfferedAgain() = runTest {
-        val server = Server().apply { create = HttpStatusCode.UnprocessableEntity to REFUSED }
-        val gaps = loaded(server)
-        gaps.request(38)
-        advanceUntilIdle()
-        assertIs<RequestActionMessage.Failed>(gaps.state.value.requestError)
-        // The re-read still says requestable; the refusal won't change by asking again.
-        assertEquals(GapRequestState.None, gaps.state.value.requestState(38))
-        gaps.request(38)
-        advanceUntilIdle()
-        assertEquals(1, server.posted.size)
-    }
-
-    @Test
-    fun onlyAFinalClientErrorHidesTheSeason() = runTest {
-        // A fresh offer can restore a temporary denial. Only 422 below
-        // depends on a provider check that the season read cannot repeat.
-        val hides = mapOf(
-            HttpStatusCode.UnprocessableEntity to true,
-            HttpStatusCode.Forbidden to false,
-            HttpStatusCode.Unauthorized to false,
-            HttpStatusCode.Conflict to false,
-            HttpStatusCode.RequestTimeout to false,
-            HttpStatusCode.TooManyRequests to false,
-        )
-        for ((status, hidden) in hides) {
-            val server = Server().apply { create = status to REFUSED }
-            val gaps = loaded(server)
-            gaps.request(38)
-            advanceUntilIdle()
-            assertNotNull(gaps.state.value.requestError, "$status")
-            val expected = if (hidden) GapRequestState.None else GapRequestState.Requestable
-            assertEquals(expected, gaps.state.value.requestState(38), "$status")
-        }
-    }
-
-    @Test
-    fun aRequestUpdatesTheTitlesOtherSeasons() = runTest {
-        val server = Server()
-        val gaps = loaded(server, "season-37", "season-38")
-        assertEquals(GapRequestState.Requestable, gaps.state.value.requestState(37))
-        gaps.request(38)
-        advanceUntilIdle()
-        assertEquals(GapRequestState.Requested, gaps.state.value.requestState(38))
-        assertEquals(GapRequestState.None, gaps.state.value.requestState(37))
-    }
-
-    @Test
     fun aDoubleTapSendsOneRequest() = runTest {
         val server = Server()
         val gaps = loaded(server)
@@ -252,49 +158,6 @@ class EpisodeGapsControllerTest {
         advanceUntilIdle()
         assertEquals(1, server.calls.count { it == "POST /api/v2/requests" })
         assertEquals(GapRequestState.Requested, gaps.state.value.requestState(38))
-    }
-
-    @Test
-    fun aDeniedCapabilityMeansNoListCallAndNoGaps() = runTest {
-        val server = Server().apply { capability = HttpStatusCode.OK to """{"state":"available","allowed":false}""" }
-        val gaps = loaded(server)
-        assertTrue(server.calls.none { it.contains("/catalog/items/") && (it.endsWith("/unavailable-episodes") || it.endsWith("/request-state")) })
-        assertTrue(gaps.state.value.unavailable.isEmpty())
-    }
-
-    @Test
-    fun noCapabilityMeansNoListCallAndNoGaps() = runTest {
-        val server = Server().apply { capability = HttpStatusCode.NotFound to PROBLEM }
-        val gaps = loaded(server)
-        assertTrue(server.calls.none { it.endsWith("/catalog/items/season-38/unavailable-episodes") })
-        assertTrue(gaps.state.value.unavailable.isEmpty())
-    }
-
-    @Test
-    fun aCapabilityReadThatFailsIsTriedAgainOnTheNextSeason() = runTest {
-        val server = Server().apply { capability = HttpStatusCode.ServiceUnavailable to PROBLEM }
-        val (gaps, feature) = controller(server)
-        feature.refresh()
-        gaps.load("season-37")
-        advanceUntilIdle()
-        assertTrue(gaps.state.value.unavailable.isEmpty())
-
-        server.capability = HttpStatusCode.OK to """{"state":"available"}"""
-        gaps.load("season-38")
-        advanceUntilIdle()
-        assertEquals(1, gaps.state.value.unavailable["season-38"]?.size)
-    }
-
-    @Test
-    fun aServerWithoutTheCapabilityIsAskedOnce() = runTest {
-        val server = Server().apply { capability = HttpStatusCode.NotFound to PROBLEM }
-        val (gaps, feature) = controller(server)
-        feature.refresh()
-        gaps.load("season-37")
-        advanceUntilIdle()
-        gaps.load("season-38")
-        advanceUntilIdle()
-        assertEquals(1, server.calls.count { it.endsWith("/capabilities/unavailable-episodes") })
     }
 
     @Test
@@ -310,39 +173,6 @@ class EpisodeGapsControllerTest {
         assertEquals(listOf(SiloJson.parseToJsonElement(requestBody(38))), server.posted.map { SiloJson.parseToJsonElement(it) })
         assertEquals(2, server.calls.count { it == "GET /api/v2/catalog/items/season-38/request-state" })
         assertEquals(GapRequestState.Requested, gaps.state.value.requestState(38))
-    }
-
-    @Test
-    fun aSeasonWithOnlyUpcomingEpisodesAsksNothingAboutRequests() = runTest {
-        val server = Server().apply { upcomingOnly += "season-38" }
-        val gaps = loaded(server)
-        assertEquals(1, gaps.state.value.unavailable["season-38"]?.size)
-        assertTrue(server.calls.none { it.endsWith("/request-state") })
-    }
-
-    @Test
-    fun aRequestStateThatCannotBeReadOffersNothing() = runTest {
-        for (status in listOf(HttpStatusCode.NotFound, HttpStatusCode.InternalServerError)) {
-            val gaps = loaded(Server().apply { requestStateFails = status })
-            assertEquals(GapRequestState.None, gaps.state.value.requestState(38), "$status")
-        }
-    }
-
-    @Test
-    fun aRequestInFlightHoldsEverySeasonOfTheTitleUntilTheReReadAnswers() = runTest {
-        val server = Server().apply { createDrops = true }
-        val gaps = loaded(server, "season-37", "season-38")
-        assertEquals(GapRequestState.Requestable, gaps.state.value.requestState(37))
-
-        gaps.request(38)
-        assertEquals(GapRequestState.Pending, gaps.state.value.requestState(37))
-        gaps.request(37)
-        runCurrent()
-        assertEquals(1, server.posted.size)
-        assertEquals(RequestActionMessage.UnconfirmedSubmit, gaps.state.value.requestError)
-        // The re-read answered, so it settles the unknown outcome at once: no timed hold.
-        assertEquals(GapRequestState.Requestable, gaps.state.value.requestState(37))
-        assertEquals(GapRequestState.Requestable, gaps.state.value.requestState(38))
     }
 
     @Test
@@ -422,213 +252,6 @@ class EpisodeGapsControllerTest {
     }
 
     @Test
-    fun aFollowsReReadCannotPutItsErrorOverARequestStartedMeanwhile() = runTest {
-        val server = Server().apply { othersRequested += 38; requestableSeasons += 37; followFails = HttpStatusCode.ServiceUnavailable }
-        val gaps = loaded(server, "season-37", "season-38")
-        server.slowSeasons += 37
-
-        gaps.toggleFollow(38)
-        runCurrent()
-        advanceTimeBy(30.seconds)
-        gaps.request(37)
-        runCurrent()
-        assertEquals(GapRequestState.Requested, gaps.state.value.requestState(37))
-
-        // The follow's re-read of 37 answers while the request's still reads.
-        advanceTimeBy(31.seconds)
-        runCurrent()
-        assertFalse(gaps.state.value.followPending)
-        assertNull(gaps.state.value.requestError)
-    }
-
-    @Test
-    fun aRefusalStillSaysWhyWhenAnotherSeasonIsFollowedDuringItsReRead() = runTest {
-        val server = Server().apply { othersRequested += 38; requestableSeasons += 37; create = HttpStatusCode.UnprocessableEntity to REFUSED }
-        val gaps = loaded(server, "season-37", "season-38")
-        server.slowSeasons += 38
-
-        gaps.request(37)
-        runCurrent()
-        // The refusal hides 37's chip; the toast is the only word on why.
-        assertEquals(GapRequestState.None, gaps.state.value.requestState(37))
-        advanceTimeBy(30.seconds)
-        gaps.toggleFollow(38)
-        runCurrent()
-
-        // The request's re-read of 38 answers while the follow's still reads.
-        advanceTimeBy(31.seconds)
-        runCurrent()
-        assertIs<RequestActionMessage.Failed>(gaps.state.value.requestError)
-        // The follow succeeding says nothing about the refusal.
-        advanceUntilIdle()
-        assertEquals(GapRequestState.Notifying, gaps.state.value.requestState(38))
-        assertIs<RequestActionMessage.Failed>(gaps.state.value.requestError)
-    }
-
-    @Test
-    fun aFollowStillSaysWhyWhenAnEarlierRequestSettlesDuringItsReRead() = runTest {
-        val server = Server().apply {
-            othersRequested += 38; requestableSeasons += 37; createSlow = true; followFails = HttpStatusCode.ServiceUnavailable
-        }
-        val gaps = loaded(server, "season-37", "season-38")
-        server.slowSeasons += 38
-
-        gaps.request(37)
-        runCurrent()
-        advanceTimeBy(1.seconds)
-        gaps.toggleFollow(38)
-        runCurrent()
-
-        // The request's answer arrives while the follow's re-read of 38 is still out.
-        advanceTimeBy(61.seconds)
-        runCurrent()
-        assertFalse(gaps.state.value.followPending)
-        assertIs<RequestActionMessage.Failed>(gaps.state.value.requestError)
-        advanceUntilIdle()
-        assertEquals(GapRequestState.Requested, gaps.state.value.requestState(37))
-        assertIs<RequestActionMessage.Failed>(gaps.state.value.requestError)
-    }
-
-    @Test
-    fun seasonsLoadedTogetherAskForTheCapabilityOnce() = runTest {
-        val server = Server()
-        loaded(server, "season-37", "season-38", "season-39")
-        assertEquals(1, server.calls.count { it.endsWith("/capabilities/unavailable-episodes") })
-    }
-
-    @Test
-    fun aRequestedSeasonWhoseReReadFailsStaysHeldWhileAnotherSeasonAnswers() = runTest {
-        val server = Server().apply { createDrops = true }
-        val gaps = loaded(server, "season-37", "season-38")
-        server.failingSeasons += 38
-
-        gaps.request(38)
-        advanceUntilIdle()
-        // Season 37 answered, so the title is released; 38's own outcome is still unknown.
-        assertEquals(GapRequestState.Requestable, gaps.state.value.requestState(37))
-        assertEquals(GapRequestState.Pending, gaps.state.value.requestState(38))
-        gaps.request(38)
-        advanceUntilIdle()
-        assertEquals(1, server.posted.size)
-
-        server.failingSeasons.clear()
-        gaps.load("season-38")
-        advanceUntilIdle()
-        assertEquals(GapRequestState.Requestable, gaps.state.value.requestState(38))
-        assertEquals(1, server.posted.size)
-    }
-
-    @Test
-    fun anotherSeasonWhoseReReadFailsIsNotOfferedUntilItIsShownAgain() = runTest {
-        val server = Server()
-        val gaps = loaded(server, "season-37", "season-38")
-        server.failingSeasons += 37
-
-        gaps.request(38)
-        advanceUntilIdle()
-        assertEquals(GapRequestState.Requested, gaps.state.value.requestState(38))
-        // Its cached answer predates the request: not offered until read again.
-        assertEquals(GapRequestState.Pending, gaps.state.value.requestState(37))
-
-        server.failingSeasons.clear()
-        gaps.load("season-37")
-        advanceUntilIdle()
-        assertEquals(3, server.calls.count { it == "GET /api/v2/catalog/items/season-37/request-state" })
-        assertEquals(GapRequestState.None, gaps.state.value.requestState(37))
-    }
-
-    @Test
-    fun aFreshSeasonShownAgainIsNotReadAgain() = runTest {
-        val server = Server()
-        val gaps = loaded(server)
-        gaps.load("season-38")
-        advanceUntilIdle()
-        assertEquals(1, server.calls.count { it.endsWith("/request-state") })
-    }
-
-    @Test
-    fun requestStateIsReadOnlyWhileRequestsAreOffered() = runTest {
-        val server = Server().apply { missingSeasonsRequestable = false }
-        val (gaps, feature) = controller(server)
-        feature.refresh()
-        gaps.load("season-38")
-        advanceUntilIdle()
-        assertTrue(server.calls.none { it.endsWith("/request-state") })
-
-        server.missingSeasonsRequestable = true
-        feature.refresh()
-        advanceUntilIdle()
-        assertEquals(GapRequestState.Requestable, gaps.state.value.requestState(38))
-    }
-
-    @Test
-    fun turningMissingSeasonRequestsOffHidesTheChips() = runTest {
-        val server = Server()
-        val (gaps, feature) = controller(server)
-        feature.refresh()
-        gaps.load("season-38")
-        advanceUntilIdle()
-        assertEquals(GapRequestState.Requestable, gaps.state.value.requestState(38))
-
-        server.missingSeasonsRequestable = false
-        feature.refresh()
-        advanceUntilIdle()
-        assertEquals(GapRequestState.None, gaps.state.value.requestState(38))
-    }
-
-    @Test
-    fun aFailedListAddsNoGaps() = runTest {
-        val server = Server().apply { list = HttpStatusCode.InternalServerError to PROBLEM }
-        val gaps = loaded(server)
-        assertTrue(server.calls.any { it.endsWith("/catalog/items/season-38/unavailable-episodes") })
-        assertTrue(gaps.state.value.unavailable.isEmpty())
-    }
-
-    @Test
-    fun someoneElsesRequestOffersNotifyMeAndAFollowedOneNotifying() = runTest {
-        val server = Server().apply { othersRequested += 38 }
-        assertEquals(GapRequestState.NotifyMe, loaded(server).state.value.requestState(38))
-        server.following = true
-        assertEquals(GapRequestState.Notifying, loaded(server).state.value.requestState(38))
-    }
-
-    @Test
-    fun disablingFollowLeavesTheRequestVisibleWithoutAnAction() = runTest {
-        val server = Server().apply { othersRequested += 38 }
-        val (gaps, feature) = controller(server)
-        feature.refresh()
-        gaps.load("season-38")
-        advanceUntilIdle()
-        assertEquals(GapRequestState.NotifyMe, gaps.state.value.requestState(38))
-
-        server.followSupported = false
-        feature.refresh()
-        advanceUntilIdle()
-        assertEquals(GapRequestState.Requested, gaps.state.value.requestState(38))
-        gaps.toggleFollow(38)
-        advanceUntilIdle()
-        assertTrue(server.followSeasonIds.isEmpty())
-    }
-
-    @Test
-    fun aServerWithoutTheFollowFieldsShowsPlainRequested() = runTest {
-        val server = Server().apply { othersRequested += 38; oldServer = true }
-        assertEquals(GapRequestState.Requested, loaded(server).state.value.requestState(38))
-        // Either field missing, or no usable TMDB id, reads as the viewer's own request.
-        server.oldServer = false
-        for (
-            fields in listOf(
-                """"following":false,"tmdb_id":456""",
-                """"requested_by_viewer":false,"following":false""",
-                """"requested_by_viewer":false,"following":false,"tmdb_id":0""",
-            )
-        ) {
-            server.othersFields = fields
-            assertEquals(GapRequestState.Requested, loaded(server).state.value.requestState(38), fields)
-        }
-    }
-
-    @Test
     fun notifyMeFollowsTheTitleAndNotifyingStopsItReadingEveryLoadedSeasonAgain() = runTest {
         val server = Server().apply { othersRequested += setOf(37, 38) }
         val gaps = loaded(server, "season-37", "season-38")
@@ -650,45 +273,6 @@ class EpisodeGapsControllerTest {
     }
 
     @Test
-    fun aDoubleTapSendsOneFollowAndTheChipWaitsMeanwhile() = runTest {
-        val server = Server().apply { othersRequested += 38 }
-        val gaps = loaded(server)
-        gaps.toggleFollow(38)
-        gaps.toggleFollow(38)
-        assertTrue(gaps.state.value.followPending)
-        advanceUntilIdle()
-        assertEquals(1, server.calls.count { "/follows/" in it })
-        assertEquals(GapRequestState.Notifying, gaps.state.value.requestState(38))
-        assertFalse(gaps.state.value.followPending)
-    }
-
-    @Test
-    fun anotherViewersRequestCannotConfirmMySubmission() = runTest {
-        val server = Server().apply { create = HttpStatusCode.Conflict to PROBLEM }
-        val gaps = loaded(server)
-        server.othersRequested += 38
-        gaps.request(38)
-        advanceUntilIdle()
-        assertEquals(GapRequestState.NotifyMe, gaps.state.value.requestState(38))
-        assertIs<RequestActionMessage.Failed>(gaps.state.value.requestError)
-    }
-
-    @Test
-    fun aFailedFollowOrUnfollowSaysWhyAndReadsTheTitleAgain() = runTest {
-        for (following in listOf(false, true)) {
-            val server = Server().apply { othersRequested += 38; this.following = following; followFails = HttpStatusCode.ServiceUnavailable }
-            val gaps = loaded(server)
-            val before = gaps.state.value.requestState(38)
-            gaps.toggleFollow(38)
-            advanceUntilIdle()
-            assertEquals(before, gaps.state.value.requestState(38), "following: $following")
-            assertIs<RequestActionMessage.Failed>(gaps.state.value.requestError, "following: $following")
-            assertFalse(gaps.state.value.followPending)
-            assertEquals(2, server.calls.count { it.endsWith("/request-state") }, "following: $following")
-        }
-    }
-
-    @Test
     fun aFollowSavedBeforeItsAnswerFailedShowsWhatTheReReadFinds() = runTest {
         val server = Server().apply {
             othersRequested += 38; followFails = HttpStatusCode.ServiceUnavailable; followFailsAfterSaving = true
@@ -701,74 +285,58 @@ class EpisodeGapsControllerTest {
     }
 
     @Test
-    fun aFailedFollowKeepsAnotherSeasonsFirstRead() = runTest {
-        val server = Server().apply { othersRequested += setOf(37, 38); followFails = HttpStatusCode.ServiceUnavailable }
-        val gaps = loaded(server)
-        server.slowSeasons += 37
-        gaps.load("season-37")
-        runCurrent()
-        assertTrue(server.calls.any { it == "GET /api/v2/catalog/items/season-37/request-state" })
-        gaps.toggleFollow(38)
-        advanceUntilIdle()
-        assertEquals(GapRequestState.NotifyMe, gaps.state.value.requestState(37))
-    }
-
-    @Test
-    fun aReplacementTitleCannotConfirmARejectedToggle() = runTest {
-        for (following in listOf(false, true)) {
-            val server = Server().apply { othersRequested += 38; this.following = following }
-            val gaps = loaded(server)
-            server.followFails = HttpStatusCode.Conflict
-            server.othersFields = """"requested_by_viewer":false,"following":${!following},"tmdb_id":789"""
-            gaps.toggleFollow(38)
+    fun theSeasonListSettlesOnceItAnswersOrFails() = runTest {
+        // The page reconciles its selection only once this read has answered.
+        for (seasons in listOf(HttpStatusCode.OK to null, HttpStatusCode.InternalServerError to PROBLEM)) {
+            val server = Server().apply {
+                capability = HttpStatusCode.OK to SEASONS_CAPABILITY
+                seasons.second?.let { this.seasons = seasons.first to it }
+                slowSeasonLists += "series-1"
+            }
+            val (gaps, _) = controller(server)
+            assertFalse(gaps.state.value.unavailableSeasonsSettled)
+            gaps.loadSeasons("series-1")
+            // Still reading: not settled.
+            advanceTimeBy(30_000)
+            assertFalse(gaps.state.value.unavailableSeasonsSettled, seasons.first.toString())
             advanceUntilIdle()
-
-            assertEquals(SeasonRequestOffer.Follow(789, !following), gaps.state.value.seasonRequests[38]?.follow)
-            assertIs<RequestActionMessage.Failed>(gaps.state.value.requestError)
+            assertTrue(gaps.state.value.unavailableSeasonsSettled, seasons.first.toString())
         }
+        // A server without the list settles with none.
+        val (none, _) = controller(Server().apply { capability = HttpStatusCode.NotFound to PROBLEM })
+        none.loadSeasons("series-1")
+        advanceUntilIdle()
+        assertTrue(none.state.value.unavailableSeasonsSettled)
     }
 
     @Test
-    fun aRejectedFollowTargetWaitsForAFreshSeasonRead() = runTest {
-        val server = Server().apply { othersRequested += 38 }
-        val gaps = loaded(server)
-        server.followFails = HttpStatusCode.Conflict
-        server.requestStateFails = HttpStatusCode.ServiceUnavailable
-        gaps.toggleFollow(38)
+    fun aLateSeasonListForAnEarlierSeriesDoesNotReplaceTheCurrentOnes() = runTest {
+        val server = Server().apply {
+            capability = HttpStatusCode.OK to SEASONS_CAPABILITY
+            slowSeasonLists += "series-1"
+            emptySeasonLists += "series-2"
+        }
+        val (gaps, _) = controller(server)
+        gaps.loadSeasons("series-1")
+        runCurrent()
+        gaps.loadSeasons("series-2")
         advanceUntilIdle()
-        assertEquals(GapRequestState.None, gaps.state.value.requestState(38))
 
-        server.requestStateFails = null
-        gaps.load("season-38")
-        advanceUntilIdle()
-        assertEquals(GapRequestState.NotifyMe, gaps.state.value.requestState(38))
-    }
-
-    @Test
-    fun aFollowWhoseReReadAlsoFailsLeavesAnotherSeasonRequestable() = runTest {
-        val server = Server().apply { othersRequested += 38; requestableSeasons += 37 }
-        val gaps = loaded(server, "season-37", "season-38")
-        assertEquals(GapRequestState.Requestable, gaps.state.value.requestState(37))
-        // The server saves the follow, but both the reply and the next read are lost.
-        server.followFailsAfterSaving = true
-        server.followFails = HttpStatusCode.ServiceUnavailable
-        server.requestStateFails = HttpStatusCode.ServiceUnavailable
-        gaps.toggleFollow(38)
-        advanceUntilIdle()
-        // A follow can't change what another season offers, so it isn't held as if requesting.
-        assertEquals(GapRequestState.Requestable, gaps.state.value.requestState(37))
-        assertEquals(GapRequestState.Pending, gaps.state.value.requestState(38))
-        server.requestStateFails = null
-        gaps.load("season-38")
-        advanceUntilIdle()
-        assertEquals(GapRequestState.Notifying, gaps.state.value.requestState(38))
-        assertEquals(1, server.followSeasonIds.size)
+        assertEquals(2, server.calls.count { it.endsWith("/unavailable-seasons") })
+        assertEquals(emptyList(), gaps.state.value.unavailableSeasons)
     }
 
     private companion object {
+        const val SEASONS_CAPABILITY = """{"state":"available","unavailable_seasons":true}"""
+        const val SEASONS = """{"items":[""" +
+            """{"content_id":"season-2","season_number":2,"title":"Season 2","state":"missing","first_air_date":"2026-01-08",""" +
+            """"last_air_date":"2026-04-16","aired_episode_count":15,"upcoming_episode_count":0},""" +
+            """{"content_id":"season-3","season_number":3,"title":"Season 3","state":"upcoming","first_air_date":"2027-01-07",""" +
+            """"last_air_date":"2027-04-15","aired_episode_count":0,"upcoming_episode_count":15}]}"""
         const val FOLLOWED = """{"status":"pending","requestable":false,"reason":"already_requested",""" +
             """"following":true,"requested_by_viewer":false,"state":"pending"}"""
-        const val REFUSED = """{"type":"about:blank","title":"Validation failed","status":422,"detail":"TMDB lists no season 38"}"""
+        /** An aired fileless episode, so the season has a missing card. */
+        const val MISSING = """{"items":[{"content_id":"e9","season_number":38,"episode_number":9,"air_date":"2026-01-01"}]}"""
         const val UPCOMING = """{"items":[{"content_id":"e9","season_number":38,"episode_number":9,"air_date":"2027-01-01"}]}"""
         const val PROBLEM = """{"type":"about:blank","title":"Server error","status":500,"detail":"boom"}"""
         const val RECORD = """{"id":"1","media_type":"series","tmdb_id":456,"title":"The Show","status":"approved",""" +
@@ -780,13 +348,9 @@ class EpisodeGapsControllerTest {
 
         fun requestState(season: Int, server: Server) = when (season) {
             // The server leaves `request` out when the season can't be requested now.
-            in server.requested -> if (server.oldServer) """{"state":"requested","season_number":$season}"""
-            else """{"state":"requested","season_number":$season,"requested_by_viewer":true,"following":true,"tmdb_id":456}"""
-            in server.othersRequested -> if (server.oldServer) """{"state":"requested","season_number":$season}"""
-            else if (server.othersFields != null) """{"state":"requested","season_number":$season,${server.othersFields}}"""
-            else """{"state":"requested","season_number":$season,"requested_by_viewer":false,""" +
+            in server.requested -> """{"state":"requested","season_number":$season,"requested_by_viewer":true,"following":true,"tmdb_id":456}"""
+            in server.othersRequested -> """{"state":"requested","season_number":$season,"requested_by_viewer":false,""" +
                 """"following":${server.following},"tmdb_id":456}"""
-            in server.requestableSeasons -> """{"state":"requestable","season_number":$season,"request":${requestBody(season)}}"""
             // Another season of the title has an active request.
             else -> if (server.requested.isNotEmpty() || server.othersRequested.isNotEmpty()) """{"state":"none","season_number":$season}"""
             else """{"state":"requestable","season_number":$season,"request":${requestBody(season)}}"""

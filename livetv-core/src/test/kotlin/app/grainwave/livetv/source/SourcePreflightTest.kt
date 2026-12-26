@@ -3,6 +3,7 @@ package app.grainwave.livetv.source
 
 import java.io.ByteArrayInputStream
 import java.io.InputStream
+import java.lang.reflect.Proxy
 import java.math.BigInteger
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -14,8 +15,6 @@ import java.security.cert.X509Certificate
 import java.util.Date
 import javax.net.ssl.SSLHandshakeException
 import kotlinx.coroutines.test.runTest
-import okhttp3.Call
-import okhttp3.Connection
 import okhttp3.Interceptor
 import okhttp3.Protocol
 import okhttp3.Request
@@ -454,7 +453,7 @@ class SourcePreflightTest {
     private class FakeChain(
         private val initialRequest: Request,
         private val responder: (Request, Int) -> Response,
-    ) : Interceptor.Chain {
+    ) : Interceptor.Chain by unusedChain() {
         val capturedRequests: MutableList<Request> = mutableListOf()
 
         override fun request(): Request = initialRequest
@@ -463,31 +462,6 @@ class SourcePreflightTest {
             capturedRequests.add(request)
             return responder(request, capturedRequests.size)
         }
-
-        override fun connection(): Connection? = null
-
-        override fun call(): Call = throw UnsupportedOperationException()
-
-        override fun connectTimeoutMillis(): Int = 0
-
-        override fun readTimeoutMillis(): Int = 0
-
-        override fun writeTimeoutMillis(): Int = 0
-
-        override fun withConnectTimeout(
-            timeout: Int,
-            unit: java.util.concurrent.TimeUnit,
-        ): Interceptor.Chain = this
-
-        override fun withReadTimeout(
-            timeout: Int,
-            unit: java.util.concurrent.TimeUnit,
-        ): Interceptor.Chain = this
-
-        override fun withWriteTimeout(
-            timeout: Int,
-            unit: java.util.concurrent.TimeUnit,
-        ): Interceptor.Chain = this
     }
 
     @Suppress("OVERRIDE_DEPRECATION")
@@ -555,6 +529,12 @@ class SourcePreflightTest {
     }
 
     private companion object {
+        /** Every member [FakeChain] does not override fails the test that reaches it. */
+        fun unusedChain(): Interceptor.Chain = Proxy.newProxyInstance(
+            Interceptor.Chain::class.java.classLoader,
+            arrayOf(Interceptor.Chain::class.java),
+        ) { _, method, _ -> throw UnsupportedOperationException(method.name) } as Interceptor.Chain
+
         val VALID_EPG: String =
             """
             <?xml version="1.0" encoding="UTF-8"?>

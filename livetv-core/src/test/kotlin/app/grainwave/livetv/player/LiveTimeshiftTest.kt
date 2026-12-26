@@ -56,6 +56,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okio.Timeout
@@ -1841,7 +1842,9 @@ class LiveTimeshiftTest {
     }
 
     /** A request that hangs until it is cancelled, as a blocking OkHttp call does. */
-    private class BlockingCall : Call {
+    private class BlockingCall(
+        unused: Call = OkHttpClient().newCall(Request.Builder().url(HLS_URL).build()),
+    ) : Call by unused {
         val executing = CountDownLatch(1)
         private val cancelled = CountDownLatch(1)
 
@@ -1861,8 +1864,6 @@ class LiveTimeshiftTest {
         override fun isCanceled(): Boolean = cancelled.count == 0L
 
         override fun isExecuted(): Boolean = executing.count == 0L
-
-        override fun request(): Request = Request.Builder().url(HLS_URL).build()
 
         override fun enqueue(responseCallback: Callback) = error("unused")
 

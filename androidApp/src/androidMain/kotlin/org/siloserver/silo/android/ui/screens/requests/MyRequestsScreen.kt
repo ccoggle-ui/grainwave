@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -59,7 +60,7 @@ import org.siloserver.silo.viewmodel.MyRequestsViewModel
 
 /**
  * The signed-in user's requests as a grouped list in the Downloads manager's
- * shape: a stage track on every row, swipe to cancel, Open once a title
+ * shape: a stage track on every row, a swipe that uncovers Cancel, Open once a title
  * lands, and a filter menu in the bar.
  */
 @Composable
@@ -76,6 +77,12 @@ fun MyRequestsScreen(
     val router = rememberRequestRouter(koinInject(), onLibraryItemClick, onRequestDetailClick)
     var filter by remember { mutableStateOf<MyRequestsBucket?>(null) }
     var removeTarget by remember { mutableStateOf<MediaRequest?>(null) }
+    /** The request whose Cancel button a swipe uncovered. */
+    var cancelRevealedId by remember { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) cancelRevealedId = null
+    }
     val context = LocalContext.current
     // The view model outlives a detail push and Back, so a notice shows once.
     var seenNotice by rememberSaveable { mutableStateOf(state.notice?.sequence) }
@@ -98,6 +105,7 @@ fun MyRequestsScreen(
         onBackClick = onBackClick,
         isRefreshing = state.isRefreshing,
         onRefresh = viewModel::refresh,
+        listState = listState,
         itemSpacing = 0.dp,
         actions = {
             if (state.buckets.size > 1) {
@@ -141,6 +149,11 @@ fun MyRequestsScreen(
                             onOpen = { router.openRecord(record) },
                             onOpenInLibrary = record.libraryContentId?.takeIf { it.isNotBlank() }?.let { id -> { onLibraryItemClick(id) } },
                             onCancel = if (state.canCancel(record)) ({ viewModel.cancel(record) }) else sentCancels.cancelAction(record), // GRAINWAVE-SEAM: cancel sent requests
+                            cancelRevealed = cancelRevealedId == record.id,
+                            onCancelRevealedChange = { revealed ->
+                                if (revealed) cancelRevealedId = record.id
+                                else if (cancelRevealedId == record.id) cancelRevealedId = null
+                            },
                             // GRAINWAVE-SEAM: cancel sent requests
                             sentLine = sentCancels.statusLine(record),
                             showCancel = !state.canCancel(record),

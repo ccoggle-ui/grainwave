@@ -1,7 +1,5 @@
 package org.siloserver.silo.android.ui.metadata
 
-import androidx.compose.ui.graphics.Color
-import org.siloserver.silo.android.ui.theme.SiloAccent
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,8 +30,6 @@ import org.siloserver.silo.android.ui.theme.SiloDestructive
 import org.siloserver.silo.android.ui.theme.SiloForeground
 import org.siloserver.silo.common.i18n.*
 import org.siloserver.silo.common.R.string as S
-
-internal val LocalPart = compositionLocalOf<org.siloserver.silo.model.catalog.EpisodeRange.Part?> { null }
 
 @Composable
 internal fun ManageRow(target: MetadataTarget?, children: List<MetadataTarget> = emptyList(), dismiss: () -> Unit) {
@@ -152,22 +148,22 @@ private fun ActionList(panel: Panel) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ActionGroup {
             if (!item.card) {
-                ActionRow(stringResource(Action.Edit.title), Icons.Outlined.Edit, SiloAccent.Blue) {
+                ActionRow(stringResource(Action.Edit.title), Icons.Outlined.Edit) {
                     panel.action = Action.Edit
                 }
             }
             if (panel.management.artwork(item)) {
-                ActionRow(stringResource(Action.Artwork.title), Icons.Outlined.PhotoLibrary, SiloAccent.Violet) {
+                ActionRow(stringResource(Action.Artwork.title), Icons.Outlined.PhotoLibrary) {
                     panel.action = Action.Artwork
                 }
             }
             if (item.matchable) {
-                ActionRow(stringResource(Action.Fix.title), Icons.Outlined.Search, SiloAccent.Mint) {
+                ActionRow(stringResource(Action.Fix.title), Icons.Outlined.Search) {
                     panel.action = Action.Fix
                 }
             }
             if (!item.card) {
-                ActionRow(stringResource(Action.Refresh.title), Icons.Outlined.Refresh, SiloAccent.Amber) {
+                ActionRow(stringResource(Action.Refresh.title), Icons.Outlined.Refresh) {
                     panel.action = Action.Refresh
                 }
             }
@@ -191,13 +187,13 @@ private fun RefreshMenu(panel: Panel) {
     if (running != null) Text(running.text())
     else ActionGroup {
         ActionRow(
-            stringResource(S.curation_quickRefresh), Icons.Outlined.Bolt, SiloAccent.Amber,
+            stringResource(S.curation_quickRefresh), Icons.Outlined.Bolt,
             enabled = !panel.busy, navigates = false,
         ) {
             scope.launch { panel.refresh("quick") }
         }
         ActionRow(
-            stringResource(S.curation_completeRefresh), Icons.Outlined.Sync, SiloAccent.Blue,
+            stringResource(S.curation_completeRefresh), Icons.Outlined.Sync,
             enabled = !panel.busy, navigates = false,
         ) {
             scope.launch { panel.refresh("complete") }
@@ -218,7 +214,6 @@ private fun ActionGroup(content: @Composable ColumnScope.() -> Unit) {
 private fun ActionRow(
     title: String,
     icon: ImageVector,
-    accent: Color? = null,
     enabled: Boolean = true,
     navigates: Boolean = true,
     onClick: () -> Unit,
@@ -226,7 +221,6 @@ private fun ActionRow(
     MediaActionRow(
         text = title,
         icon = icon,
-        accent = accent,
         modifier = Modifier.clip(RoundedCornerShape(5.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .heightIn(min = 60.dp),

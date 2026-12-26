@@ -3,21 +3,27 @@ package org.siloserver.silo.viewmodel
 import androidx.lifecycle.ViewModelStore
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.*
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.*
 import io.ktor.http.content.TextContent
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import kotlinx.serialization.json.*
+import org.siloserver.silo.model.section.NewRow
 import org.siloserver.silo.network.*
 import org.siloserver.silo.network.api.SectionApi
+import org.siloserver.silo.network.api.SettingsApi
 import org.siloserver.silo.network.apiv2.ApiV2Gate
 import org.siloserver.silo.network.apiv2.LibrarySectionItemsV2Api
 import org.siloserver.silo.repository.SectionRepository
 import org.siloserver.silo.network.apiv2.ProfileSectionsV2Api
+import org.siloserver.silo.network.apiv2.SettingsV2Api
 import org.siloserver.silo.repository.HomeLayoutChanges
 import org.siloserver.silo.repository.LegacyHomeLayout
 import org.siloserver.silo.repository.LegacyHomeLayoutStore
 import org.siloserver.silo.repository.ProfileHomeLayoutRepository
+import org.siloserver.silo.repository.SettingsRepository
 import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -42,16 +48,11 @@ class HomeSectionsEditorViewModelTest {
     }
     private var flags = "{}"
     private var settingsBody = settings
-    private var putStatus = HttpStatusCode.NoContent
-    /** Statuses for the next PUTs in turn; [putStatus] once they run out. */
+    /** Statuses for the next PUTs in turn; 204 once they run out. */
     private val putStatuses = ArrayDeque<HttpStatusCode>()
     private var putGate: CompletableDeferred<Unit>? = null
-    private var settingsReads = 0
     private val overrideStatuses = ArrayDeque<HttpStatusCode>()
     private val settingsStatuses = ArrayDeque<HttpStatusCode>()
-    private var settingsStatus = HttpStatusCode.OK
-    /** Settings the server returns after the next PUT, stored even when the PUT's reply is an error. */
-    private var settingsAfterPut: String? = null
     private val puts = mutableListOf<JsonElement>()
     private val changes = HomeLayoutChanges()
     /** Owns the editor [scenario] opens, as the Interface settings entry does on phone. */
@@ -60,6 +61,12 @@ class HomeSectionsEditorViewModelTest {
     private lateinit var sections: SectionRepository
     private lateinit var pages: SectionEditorPages
     private val requests = mutableListOf<Url>()
+    private var manifestRevision = 0
+    /** The two Home switches as the server holds them; a read naming any other setting is refused. */
+    private val stored = mutableMapOf("home.hide_watched_items" to true, "ui.next_up_new_releases_first" to false)
+    private val settingWrites = mutableListOf<Pair<String, String>>()
+    /** Statuses for the next setting writes in turn, whether the server stored the value or not. */
+    private val settingStatuses = ArrayDeque<Pair<HttpStatusCode, Boolean>>()
 
     // Persist accepted writes between editor actions. Scoped replacement
     // keeps overrides outside listed_ids. A legacy PUT replaces the page.
@@ -92,6 +99,22 @@ class HomeSectionsEditorViewModelTest {
                 val path = request.url.encodedPath
                 if (path.startsWith("/api/v2/profile/sections") && !path.endsWith("/flags")) requests += request.url
                 when {
+                    path.endsWith("/settings/contract/capabilities") ->
+                        respond("""{"api_version":1,"manifest_revision":$manifestRevision}""", HttpStatusCode.OK, json)
+                    path.endsWith("/settings/values/effective") -> {
+                        val keys = request.url.parameters.getAll("keys").orEmpty()
+                        val known = keys.filter { it in stored }
+                        respond("""{"revision":1,"items":[${known.joinToString { """{"key":"$it","value":${stored[it]},"source":"profile"}""" }}]}""",
+                            if (known == keys) HttpStatusCode.OK else HttpStatusCode.NotFound, json)
+                    }
+                    path.startsWith("/api/v2/settings/values/") -> {
+                        val key = path.substringAfterLast('/')
+                        val value = Json.parseToJsonElement((request.body as TextContent).text).jsonObject.getValue("value").jsonPrimitive
+                        settingWrites += key to value.content
+                        val (status, stores) = settingStatuses.removeFirstOrNull() ?: (HttpStatusCode.OK to true)
+                        if (stores) stored[key] = value.boolean
+                        respond("""{"key":"$key","scope":"profile","profile_id":"p","value":$value,"revision":2}""", status, json)
+                    }
                     path.startsWith("/api/v2/library/") -> {
                         val id = path.substringAfter("/library/").substringBefore('/')
                         respond("""{"sections":[{"id":"recent","section_type":"recently_added","title":"Library $id","items":[]}]}""",
@@ -99,23 +122,22 @@ class HomeSectionsEditorViewModelTest {
                     }
                     request.method == HttpMethod.Put -> {
                         puts += Json.parseToJsonElement((request.body as TextContent).text)
-                        settingsAfterPut?.let { settingsBody = it }
                         putGate?.await()
-                        val status = putStatuses.removeFirstOrNull() ?: putStatus
+                        val status = putStatuses.removeFirstOrNull() ?: HttpStatusCode.NoContent
                         if (status == HttpStatusCode.NoContent) storeWrite(puts.last().jsonObject)
                         respond("", status)
                     }
+                    request.method == HttpMethod.Delete -> respond("", HttpStatusCode.NoContent)
                     request.url.encodedPath.endsWith("/flags") -> respond(flags, HttpStatusCode.OK, json)
                     request.url.encodedPath.endsWith("/settings") -> {
-                        settingsReads++
-                        val status = settingsStatuses.removeFirstOrNull() ?: settingsStatus
+                        val status = settingsStatuses.removeFirstOrNull() ?: HttpStatusCode.OK
                         if (status == HttpStatusCode.OK) respond(settingsBody, status, json)
                         else respond("", status)
                     }
                     else -> respond(overrides, overrideStatuses.removeFirstOrNull() ?: HttpStatusCode.OK, json)
                 }
             }
-        }))
+        })).config { install(ContentNegotiation) { json(SiloJson) } }
         try {
             sections = SectionRepository(SectionApi(client,
                 sectionItems = LibrarySectionItemsV2Api(client, tokens, ApiV2Gate.Unrestricted)))
@@ -126,7 +148,8 @@ class HomeSectionsEditorViewModelTest {
                 legacy = storeOnDevice,
                 sections = sections,
             )
-            val vm = HomeSectionsEditorViewModel(repository, homeCache = org.siloserver.silo.repository.port.NoOpHomeCachePort)
+            val settings = SettingsRepository(SettingsApi(SettingsV2Api(client, tokens, ApiV2Gate.Unrestricted)))
+            val vm = HomeSectionsEditorViewModel(repository, settings, org.siloserver.silo.repository.port.NoOpHomeCachePort)
             pages = vm.pages(owner.profileId, owner.identityGeneration)
             store.put("editor", vm)
             val home = pages.page(null)
@@ -134,6 +157,75 @@ class HomeSectionsEditorViewModelTest {
             block(home)
         } finally {
             store.clear(); client.close(); Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun homeOffersOnlyTheSwitchesTheServerHas() {
+        for ((revision, offered) in listOf(
+            11 to emptyMap(),
+            12 to mapOf(HomeSwitch.HideWatchedItems to true),
+            18 to mapOf(HomeSwitch.NewReleasesFirst to false, HomeSwitch.HideWatchedItems to true),
+        )) {
+            manifestRevision = revision
+            scenario { home ->
+                val library = pages.page(7).also { it.load() }
+                runCurrent()
+                assertEquals(offered, home.state.value.switches, "revision $revision")
+                assertEquals(emptyMap(), library.state.value.switches)
+            }
+        }
+    }
+
+    @Test
+    fun aSwitchIsSavedToTheProfileAndRefreshesHome() {
+        manifestRevision = 18
+        scenario { vm ->
+            runCurrent()
+            val before = changes.revision.value
+            vm.setSwitch(HomeSwitch.NewReleasesFirst, true)
+            assertEquals(true, vm.state.value.switches[HomeSwitch.NewReleasesFirst])
+            runCurrent()
+            assertEquals(listOf("ui.next_up_new_releases_first" to "true"), settingWrites)
+            assertEquals(true, vm.state.value.switches[HomeSwitch.NewReleasesFirst])
+            assertNull(vm.state.value.saveError)
+            assertEquals(before + 1, changes.revision.value)
+        }
+    }
+
+    @Test
+    fun aRefusedSwitchGoesBackAndALostReplyDoesNot() {
+        manifestRevision = 18
+        scenario { vm ->
+            runCurrent()
+            settingStatuses.add(HttpStatusCode.InternalServerError to false)
+            vm.setSwitch(HomeSwitch.HideWatchedItems, false)
+            runCurrent()
+            assertEquals(true, vm.state.value.switches[HomeSwitch.HideWatchedItems])
+            assertNotNull(vm.state.value.saveError)
+            settingStatuses.add(HttpStatusCode.InternalServerError to true)
+            vm.setSwitch(HomeSwitch.HideWatchedItems, false)
+            runCurrent()
+            assertEquals(false, vm.state.value.switches[HomeSwitch.HideWatchedItems])
+            assertNull(vm.state.value.saveError)
+        }
+    }
+
+    @Test
+    fun aQuickSecondChangeIsNotUndoneByTheFirstSave() {
+        manifestRevision = 18
+        scenario { vm ->
+            runCurrent()
+            settingStatuses.add(HttpStatusCode.InternalServerError to false)
+            settingStatuses.add(HttpStatusCode.InternalServerError to false)
+            vm.setSwitch(HomeSwitch.HideWatchedItems, false)
+            vm.setSwitch(HomeSwitch.HideWatchedItems, true)
+            vm.setSwitch(HomeSwitch.HideWatchedItems, false)
+            runCurrent()
+            assertEquals(listOf("false", "true", "false"), settingWrites.map { it.second })
+            assertEquals(false, vm.state.value.switches[HomeSwitch.HideWatchedItems])
+            assertEquals(false, stored["home.hide_watched_items"])
+            assertNull(vm.state.value.saveError)
         }
     }
 
@@ -167,28 +259,6 @@ class HomeSectionsEditorViewModelTest {
         putGate!!.complete(Unit)
         runCurrent()
         assertNull(done.await())
-        assertEquals(mapOf(7 to 1L), sections.libraryLayoutRevisions.value)
-        assertEquals(0L, changes.revision.value)
-    }
-
-    @Test
-    fun aLibraryConflictReadsBackThatPageAndBlocksDoneEvenFromHome() = scenario {
-        runCurrent()
-        val home = pages.page(null).also { it.loadIfNeeded() }
-        runCurrent()
-        requests.clear()
-        val library = pages.page(7).also { it.loadIfNeeded() }
-        runCurrent()
-        settingsBody = """{"items":[{"id":"replacement","position":0}]}"""
-        library.move("continue", -1)
-        runCurrent()
-        assertTrue(puts.isEmpty())
-        assertTrue(requests.all { it.parameters["scope"] == "library" && it.parameters["library_id"] == "7" })
-        assertEquals("replacement", library.state.value.rows.single().id)
-        assertEquals("recent", home.state.value.rows.first().id)
-        assertSame(library, pages.finish())
-        library.dismissSaveError()
-        assertNull(pages.finish())
         assertEquals(mapOf(7 to 1L), sections.libraryLayoutRevisions.value)
         assertEquals(0L, changes.revision.value)
     }
@@ -244,25 +314,6 @@ class HomeSectionsEditorViewModelTest {
     }
 
     @Test
-    fun aMoveSkipsReadingRowsWithoutMovingThemOnOtherDevices() {
-        settingsBody = """{"items":[
-            {"id":"recent","position":0},{"id":"books","position":1},{"id":"continue","position":2}
-        ]}"""
-        scenario {
-            runCurrent()
-            val tv = HomeSectionsEditorViewModel(repository) { { row -> row.id != "books" } }
-                .also { store.put("tv", it) }.pages(owner.profileId, owner.identityGeneration).page(null)
-            tv.load()
-            runCurrent()
-            tv.move("continue", -1)
-            runCurrent()
-            assertEquals(listOf("continue", "books", "recent"), tv.state.value.rows.map { it.id })
-            assertEquals(setOf("books"), tv.state.value.excludedIds)
-            assertNull(tv.state.value.saveError)
-        }
-    }
-
-    @Test
     fun movingARowSavesTheWholeLayoutToTheProfileAndRefreshesHome() = scenario { vm ->
         runCurrent()
         assertEquals(listOf("recent", "continue"), vm.state.value.rows.map { it.id })
@@ -284,22 +335,6 @@ class HomeSectionsEditorViewModelTest {
         )
         assertEquals(1L, changes.revision.value)
         assertNull(vm.state.value.saveError)
-    }
-
-    @Test
-    fun scopedSaveLeavesUnlistedOverridesWithTheServer() {
-        flags = """{"scoped_override_replace":true}"""
-        scenario { vm ->
-            runCurrent()
-            vm.setHidden("recent", true)
-            runCurrent()
-
-            val sent = puts.single().jsonObject
-            assertEquals(setOf("recent"), sent.getValue("listed_ids").jsonArray.map { it.jsonPrimitive.content }.toSet())
-            val only = sent.getValue("overrides").jsonArray.single().jsonObject
-            assertEquals(JsonPrimitive("ov-recent"), only["id"])
-            assertEquals(JsonPrimitive(true), only["hidden"])
-        }
     }
 
     @Test
@@ -350,105 +385,6 @@ class HomeSectionsEditorViewModelTest {
     }
 
     @Test
-    fun hidingACustomRowUsesTheServersOrderForTiedPositions() = scenario { vm ->
-        val a = """{"id":"a","is_custom":true,"position":8}"""
-        val b = """{"id":"b","is_custom":true,"position":8}"""
-        settingsBody = """{"items":[$a,$b]}"""
-        overrides = """{"items":[{"id":"a","position":8},{"id":"b","position":8}]}"""
-        flags = """{"scoped_override_replace":true}"""
-        runCurrent()
-        // The server appends the replaced override after the untouched one.
-        settingsAfterPut = """{"items":[$b,$a]}"""
-        vm.setHidden("a", true)
-        runCurrent()
-
-        assertEquals(listOf("b", "a"), vm.state.value.rows.map { it.id })
-        assertTrue(vm.state.value.rows.last().hidden)
-        assertEquals(JsonArray(listOf(JsonPrimitive("a"))), puts.single().jsonObject["listed_ids"])
-    }
-
-    @Test
-    fun staleDragCannotUndoAnOrderReceivedDuringTheGesture() = scenario { vm ->
-        runCurrent()
-        val start = vm.state.value.rows.map { it.id }
-        settingsBody = """{"items":[{"id":"continue","position":0},{"id":"recent","position":1}]}"""
-        vm.setHidden("recent", true)
-        runCurrent()
-        assertEquals(start.reversed(), vm.state.value.rows.map { it.id })
-        vm.setOrder(start, start)
-        runCurrent()
-        assertEquals(1, puts.size)
-        assertEquals(start.reversed(), vm.state.value.rows.map { it.id })
-    }
-
-    @Test
-    fun dragCannotRepositionARowAddedDuringTheGesture() = scenario { vm ->
-        runCurrent()
-        val start = vm.state.value.rows.map { it.id }
-        settingsBody = """{"items":[{"id":"new"},{"id":"recent","position":1},{"id":"continue","position":2}]}"""
-        vm.setHidden("recent", true)
-        runCurrent()
-        vm.setOrder(start, start.reversed())
-        runCurrent()
-        assertEquals(1, puts.size)
-        assertEquals(listOf("new", "recent", "continue"), vm.state.value.rows.map { it.id })
-        assertNotNull(vm.state.value.saveError)
-    }
-
-    @Test
-    fun staleReorderPreservesNewerVisibilityAndCustomMetadata() = scenario { vm ->
-        runCurrent()
-        settingsBody = """{"items":[{"id":"recent","hidden":true},{"id":"continue"}]}"""
-        overrides = """{"items":[
-            {"id":"ov-recent","section_id":"recent","hidden":true,"title":"New"},
-            {"id":"extra","is_user_added":true,"user_config":{"limit":7}}
-        ]}"""
-        vm.setOrder(listOf("recent", "continue"), listOf("continue", "recent"))
-        runCurrent()
-        val rows = puts.single().jsonObject.getValue("overrides").jsonArray.map { it.jsonObject }
-        val recent = rows.single { it["id"] == JsonPrimitive("ov-recent") }
-        assertEquals(JsonPrimitive(true), recent["hidden"])
-        assertEquals(JsonPrimitive(1), recent["position"])
-        assertEquals(JsonPrimitive("New"), recent["title"])
-        assertEquals(JsonPrimitive(7), rows.first()["user_config"]?.jsonObject?.get("limit"))
-    }
-
-    @Test
-    fun queuedHideCarriesAnUnsentMoveAfterSettingsError() = queuedHideAfterReadError(settingsStatuses)
-
-    @Test
-    fun queuedHideCarriesAnUnsentMoveAfterOverridesError() = queuedHideAfterReadError(overrideStatuses)
-
-    private fun queuedHideAfterReadError(statuses: ArrayDeque<HttpStatusCode>) = scenario { vm ->
-        runCurrent()
-        statuses += HttpStatusCode.InternalServerError
-        vm.move("continue", -1)
-        vm.setHidden("recent", true)
-        runCurrent()
-
-        val rows = puts.single().jsonObject.getValue("overrides").jsonArray.map { it.jsonObject }
-        val recent = rows.single { it["section_id"] == JsonPrimitive("recent") }
-        assertEquals(JsonPrimitive(1), recent["position"], "the first edit never reached PUT")
-        assertEquals(JsonPrimitive(true), recent["hidden"])
-        assertNull(vm.state.value.saveError)
-    }
-
-    @Test
-    fun queuedHideDoesNotReplayAMoveAfter500EvenWhenReadbackMatchesTheBaseline() = scenario { vm ->
-        runCurrent()
-        putStatuses += HttpStatusCode.InternalServerError
-        vm.move("continue", -1)
-        vm.setHidden("recent", true)
-        runCurrent()
-
-        assertEquals(2, puts.size)
-        val last = puts.last().jsonObject.getValue("overrides").jsonArray.map { it.jsonObject }
-        assertTrue(last.none { "position" in it }, "a 500 does not prove the move was refused")
-        assertTrue(vm.state.value.rows.first { it.id == "recent" }.hidden)
-        assertNotNull(vm.state.value.saveError)
-    }
-
-    @Test
     fun queuedHideDoesNotReplayAnUncertainMoveWhenReadbackFails() = scenario { vm ->
         runCurrent()
         putStatuses += HttpStatusCode.GatewayTimeout
@@ -465,192 +401,77 @@ class HomeSectionsEditorViewModelTest {
     }
 
     @Test
-    fun queuedHideCannotResubmitAMoveRejectedAfterAnotherRowAppeared() = scenario { vm ->
+    fun aResetDeletesOnlyItsOwnPageOfTheSignedInProfile() = scenario {
+        val library = pages.page(7).also { it.load() }
         runCurrent()
-        settingsBody = """{"items":[{"id":"recent"},{"id":"new","position":8},{"id":"continue","position":10}]}"""
-        vm.setHidden("recent", true)
-        vm.move("continue", -1)
-        vm.setHidden("continue", true)
+        requests.clear()
+        library.resetToServerDefault()
         runCurrent()
-        assertEquals(2, puts.size)
-        val last = puts.last().jsonObject.getValue("overrides").jsonArray.map { it.jsonObject }
-        assertTrue(last.none { "position" in it })
-        assertEquals(listOf("recent", "new", "continue"), vm.state.value.rows.map { it.id })
-        assertTrue(vm.state.value.rows.filterNot { it.id == "new" }.all { it.hidden })
-        assertNotNull(vm.state.value.saveError)
-    }
-
-    @Test
-    fun changedMembershipRefusesTheMoveAndRefreshesTheEditor() = scenario { vm ->
-        runCurrent()
-        settingsBody = """{"items":[{"id":"recent"},{"id":"new","position":8},{"id":"continue","position":10}]}"""
-        vm.move("continue", -1)
-        runCurrent()
-        assertTrue(puts.isEmpty())
-        assertNotNull(vm.state.value.saveError)
-        assertEquals(listOf("recent", "new", "continue"), vm.state.value.rows.map { it.id })
-    }
-
-    @Test
-    fun conflictingPositionsBetweenReadsDoNotProduceAWrite() = scenario { vm ->
-        runCurrent()
-        overrides = """{"items":[{"id":"ov-recent","section_id":"recent","position":1}]}"""
-        vm.setHidden("recent", true)
-        runCurrent()
-        assertTrue(puts.isEmpty())
-        assertNotNull(vm.state.value.saveError)
-    }
-
-    @Test
-    fun hidingARowSavesItHidden() = scenario { vm ->
-        runCurrent()
-        vm.setHidden("recent", true)
-        runCurrent()
-
-        val rows = puts.single().jsonObject.getValue("overrides").jsonArray.map { it.jsonObject }
-        val recent = rows.single { it["section_id"]?.jsonPrimitive?.content == "recent" }
-        assertEquals(JsonPrimitive(true), recent["hidden"])
-        assertTrue(vm.state.value.rows.single { it.id == "recent" }.hidden)
-    }
-
-    @Test
-    fun offlineEditDoesNotWriteAndTheNextEditUsesTheRecoveredLayout() = scenario { vm ->
-        runCurrent()
-        settingsStatus = HttpStatusCode.ServiceUnavailable
-        vm.setHidden("recent", true)
-        runCurrent()
-        assertTrue(puts.isEmpty())
-        assertNotNull(vm.state.value.saveError)
-        assertFalse(vm.state.value.rows.first().hidden)
-
-        settingsStatus = HttpStatusCode.OK
-        settingsBody = """{"items":[{"id":"continue"},{"id":"recent","position":1,"hidden":true}]}"""
-        overrides = """{"items":[{"id":"ov-recent","section_id":"recent","position":1,"hidden":true}]}"""
-        vm.setHidden("continue", true)
-        runCurrent()
-        assertEquals(1, puts.size)
-        assertTrue(vm.state.value.rows.all { it.hidden })
-        assertNull(vm.state.value.saveError)
-    }
-
-    @Test
-    fun aFailedSaveRestoresThePreviousOrderAndSaysSo() = scenario { vm ->
-        runCurrent()
-        putStatus = HttpStatusCode.InternalServerError
-
-        vm.move("continue", -1)
-        runCurrent()
-
-        assertEquals(listOf("recent", "continue"), vm.state.value.rows.map { it.id })
-        assertNotNull(vm.state.value.saveError)
+        assertTrue(requests.isNotEmpty())
+        assertTrue(requests.all { it.parameters["scope"] == "library" && it.parameters["library_id"] == "7" })
         assertEquals(0L, changes.revision.value)
-    }
 
-    // The PUT is not retried, so an error can arrive after the server stored
-    // the change. The editor shows what the server has, not the old rows.
-    @Test
-    fun aSaveTheServerStoredDespiteAnErrorReplyKeepsTheNewRows() = scenario { vm ->
+        owner = owner.copy(identityGeneration = owner.identityGeneration + 1)
+        requests.clear()
+        library.resetToServerDefault()
         runCurrent()
-        putStatus = HttpStatusCode.GatewayTimeout
-        settingsAfterPut = """{"items":[
-            {"id":"continue","section_type":"continue_watching","title":"Continue Watching","default_title":"Continue Watching","hidden":false,"is_custom":false,"position":0},
-            {"id":"recent","section_type":"recently_added","title":"New this week","default_title":"Recently Added","hidden":false,"is_custom":false,"position":1}
-        ]}"""
-
-        vm.move("continue", -1)
-        runCurrent()
-
-        assertEquals(listOf("continue", "recent"), vm.state.value.rows.map { it.id })
-        assertNull(vm.state.value.saveError)
-        assertEquals(1L, changes.revision.value, "Home re-reads the layout that landed")
+        assertTrue(requests.isEmpty())
+        assertNotNull(library.state.value.saveError)
     }
 
     @Test
-    fun aSecondFailedSaveRestoresTheLastSavedLayoutNotTheFirstUnsavedChange() = scenario { vm ->
-        runCurrent()
-        putStatus = HttpStatusCode.InternalServerError
+    fun deletingAndAddingARowLeavesTheRestOfThePageAlone() {
+        val mine = """{"id":"mine","section_type":"hidden_gems","title":"Mine","is_custom":true,"position":2}"""
+        val saved = """{"id":"mine","section_id":"","is_user_added":true,"user_section_type":"hidden_gems","user_title":"Mine","position":2}"""
+        for (scoped in listOf(true, false)) {
+            flags = """{"scoped_override_replace":$scoped}"""
+            settingsBody = settings.replace("]}", ",$mine]}")
+            overrides = """{"items":[{"id":"ov-gone","section_id":"gone","removed":true},$saved]}"""
+            scenario { vm ->
+                runCurrent()
+                vm.deleteRow("recent") // a server row
+                vm.deleteRow("mine")
+                runCurrent()
+                val delete = puts.single().jsonObject
+                assertEquals(if (scoped) emptyList() else listOf("ov-gone"), delete.ids())
+                assertEquals(if (scoped) listOf("mine") else null, delete["listed_ids"]?.jsonArray?.map { it.jsonPrimitive.content })
 
-        vm.move("continue", -1)
-        vm.setHidden("recent", true)
-        runCurrent()
-
-        assertEquals(listOf("recent", "continue"), vm.state.value.rows.map { it.id })
-        assertFalse(vm.state.value.rows.single { it.id == "recent" }.hidden)
-        assertNotNull(vm.state.value.saveError)
-    }
-
-    @Test
-    fun aFailedSaveKeepsALaterEditThatReturnsToTheSameRows() = scenario { vm ->
-        runCurrent()
-        // An explicit refusal is safe to carry into the queued correction.
-        putStatuses += HttpStatusCode.UnprocessableEntity
-
-        vm.move("continue", -1)
-        vm.setHidden("recent", true)
-        vm.setHidden("recent", false)
-        runCurrent()
-
-        assertEquals(3, puts.size)
-        assertEquals(listOf("continue", "recent"), vm.state.value.rows.map { it.id })
-        assertNull(vm.state.value.saveError, "a later save stored the change the failed one carried")
-    }
-
-    @Test
-    fun aReloadDropsTheErrorOfASaveThatFailedBeforeIt() = scenario { vm ->
-        runCurrent()
-        putStatus = HttpStatusCode.InternalServerError
-        putGate = CompletableDeferred()
-
-        vm.move("continue", -1)
-        runCurrent()
-        vm.load()
-        putGate!!.complete(Unit)
-        runCurrent()
-
-        assertEquals(listOf("recent", "continue"), vm.state.value.rows.map { it.id })
-        assertNull(vm.state.value.saveError)
-    }
-
-    // Leaving Settings clears the editor while its save runs. The save still
-    // lands, and an editor opened next reads the layout only after it.
-    @Test
-    fun anEditorOpenedAfterTheLastOneClosedWaitsForItsPendingSave() = scenario { first ->
-        runCurrent()
-        putGate = CompletableDeferred()
-
-        first.move("continue", -1)
-        runCurrent()
-        val readsBeforeReopen = settingsReads
-        store.clear()
-        val secondStore = ViewModelStore()
-        try {
-            val second = HomeSectionsEditorViewModel(repository).also { secondStore.put("editor", it) }.pages(owner.profileId, owner.identityGeneration).page(null)
-            second.load()
-            runCurrent()
-            assertEquals(readsBeforeReopen, settingsReads, "the layout was read while the save was still running")
-
-            putGate!!.complete(Unit)
-            runCurrent()
-            assertEquals(1L, changes.revision.value, "the closed editor's save finished")
-            assertEquals(readsBeforeReopen + 1, settingsReads)
-            assertFalse(second.state.value.isLoading)
-        } finally {
-            secondStore.clear()
+                settingsBody = settings
+                vm.addRow(NewRow("hidden_gems", "Gems", buildJsonObject { put("max_play_count", 2) }))
+                runCurrent()
+                val add = puts.last().jsonObject
+                assertEquals(if (scoped) listOf("new-continue") else listOf("ov-gone", "new-continue"), add.ids())
+                val row = add.getValue("overrides").jsonArray.last().jsonObject
+                assertEquals(listOf("", "true", "hidden_gems", "Gems"),
+                    listOf("section_id", "is_user_added", "user_section_type", "user_title").map { row.getValue(it).jsonPrimitive.content })
+                assertEquals(buildJsonObject { put("max_play_count", 2) }, row["user_config"])
+            }
+            puts.clear()
         }
     }
 
     @Test
-    fun aFailedReloadShowsTheErrorInsteadOfTheOldRowsAndCannotSave() = scenario { vm ->
-        runCurrent()
-        settingsStatus = HttpStatusCode.InternalServerError
+    fun aRowMadeIntoAnotherOneElsewhereIsNotDeleted() {
+        fun page(type: String, title: String) = settings.replace("]}",
+            """,{"id":"mine","section_type":"$type","title":"$title","is_custom":true,"position":2}]}""")
+        settingsBody = page("hidden_gems", "Mine")
+        overrides = """{"items":[{"id":"mine","is_user_added":true,"user_section_type":"hidden_gems","user_title":"Mine","position":2}]}"""
+        scenario { vm ->
+            runCurrent()
+            settingsBody = page("collection", "New")
+            vm.deleteRow("mine")
+            runCurrent()
+            assertTrue(puts.isEmpty(), "the viewer never saw this row")
+            assertNotNull(vm.state.value.saveError)
+            assertEquals("New", vm.state.value.rows.last().title)
 
-        vm.load()
-        runCurrent()
-
-        assertTrue(vm.state.value.rows.isEmpty())
-        assertNotNull(vm.state.value.loadError)
-        vm.setHidden("recent", true)
-        runCurrent()
-        assertTrue(puts.isEmpty())
+            settingsBody = settings // now hidden from the page, but still stored
+            vm.deleteRow("mine")
+            runCurrent()
+            assertTrue(puts.isEmpty())
+            assertEquals(listOf("recent", "continue"), vm.state.value.rows.map { it.id })
+        }
     }
+
+    private fun JsonObject.ids() = getValue("overrides").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
 }

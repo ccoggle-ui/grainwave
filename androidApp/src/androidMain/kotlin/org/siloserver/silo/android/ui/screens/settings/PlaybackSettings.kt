@@ -23,6 +23,7 @@ import org.siloserver.silo.common.settings.connectionRateLabel
 import org.siloserver.silo.common.settings.connectionSpeedLabel
 import org.siloserver.silo.common.settings.connectionSpeedMessageLabel
 import org.siloserver.silo.common.settings.connectionSpeedSkipLabel
+import org.siloserver.silo.common.settings.directSpeedLabel
 import org.siloserver.silo.common.settings.learnedLimitLabel
 import org.siloserver.silo.common.settings.rememberMinuteClock
 import org.siloserver.silo.domain.player.BufferingQualityMode
@@ -52,7 +53,10 @@ private fun passOutThresholdLabel(count: Int) =
 /**
  * Playback → Video quality: Resolution, Max bitrate, Cellular quality,
  * Lower quality when buffering (inline pills), conditional Buffering limit + Reset,
- * and conditional Connection speed + Test.
+ * a note when the account has its most devices on Silo Direct
+ * ([directDeviceLimitReached]), and conditional Connection speed + Test with
+ * the Silo Direct connection speed under it while the account has a Direct
+ * client.
  */
 @Composable
 fun PlaybackVideoQualitySection(
@@ -65,6 +69,7 @@ fun PlaybackVideoQualitySection(
     learnedLimit: PlaybackLearnedLimitV2?,
     learnedLimitResetFailed: Boolean,
     connectionSpeed: ConnectionSpeedUiState?,
+    directDeviceLimitReached: Boolean,
     deviceOverrides: Set<String>,
     onResolutionSelected: (String) -> Unit,
     onMaxBitrateSelected: (Int?) -> Unit,
@@ -72,12 +77,16 @@ fun PlaybackVideoQualitySection(
     onBufferingQualityModeChanged: (BufferingQualityMode) -> Unit,
     onResetLearnedLimit: () -> Unit,
     onTestSpeed: () -> Unit,
+    onUseProfileSetting: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     fun overridden(key: String) = PlaybackSettingsKeys.hasDeviceOverride(deviceOverrides, key)
     val bitrateChoices = remember(maxBitrateKbps) { QualityChoices.bitrateChoices(maxBitrateKbps) }
     val cellularLabel = CellularQuality.label(cellularResolution, cellularMaxBitrateKbps)
-    val cellularCustom = cellularLabel.takeIf { QualityPresets.presetFor(cellularResolution, cellularMaxBitrateKbps) == null }
+    val cellularCustom = cellularLabel.takeIf {
+        overridden(PlaybackSettingsKeys.CellularPreferredQuality) &&
+            QualityPresets.presetFor(cellularResolution, cellularMaxBitrateKbps) == null
+    }
     val cellularOptions = QualityPresets.ALL.map { it.label } + listOfNotNull(cellularCustom)
     val now by rememberMinuteClock()
 
@@ -96,34 +105,37 @@ fun PlaybackVideoQualitySection(
     ) {
         val resolutionValue = QualityChoices.resolutionLabel(qualityResolution)
         val resolutionOptions = QualityChoices.RESOLUTIONS.map { it.label }
-        SettingsIndexedDropdownRow(
+        ProfileBackedDropdownRow(
             label = stringResource(CommonR.string.settings_control_resolution),
             value = resolutionValue.text(),
             options = resolutionOptions.map { it.text() },
             selectedIndex = resolutionOptions.indexOf(resolutionValue),
             overridden = overridden(PlaybackSettingsKeys.PreferredQuality),
+            onUseProfileSetting = { onUseProfileSetting(PlaybackSettingsKeys.PreferredQuality) },
             onIndexSelected = { onResolutionSelected(QualityChoices.RESOLUTIONS[it].value) },
             showDivider = false,
         )
 
         val bitrateValue = QualityChoices.bitrateLabel(maxBitrateKbps)
         val bitrateOptions = bitrateChoices.map { it.label }
-        SettingsIndexedDropdownRow(
+        ProfileBackedDropdownRow(
             label = stringResource(CommonR.string.settings_control_bitrate),
             value = bitrateValue.text(),
             options = bitrateOptions.map { it.text() },
             selectedIndex = bitrateOptions.indexOf(bitrateValue),
             overridden = overridden(PlaybackSettingsKeys.MaxBitrateKbps),
+            onUseProfileSetting = { onUseProfileSetting(PlaybackSettingsKeys.MaxBitrateKbps) },
             onIndexSelected = { onMaxBitrateSelected(bitrateChoices[it].value) },
         )
 
-        SettingsIndexedDropdownRow(
+        ProfileBackedDropdownRow(
             label = stringResource(CommonR.string.settings_playback_cellularQuality),
             description = stringResource(CommonR.string.settings_playback_cellularQualityCaption),
             value = cellularLabel.text(),
             options = cellularOptions.map { it.text() },
             selectedIndex = cellularOptions.indexOf(cellularLabel),
             overridden = overridden(PlaybackSettingsKeys.CellularPreferredQuality),
+            onUseProfileSetting = { onUseProfileSetting(PlaybackSettingsKeys.CellularPreferredQuality) },
             onIndexSelected = { index -> QualityPresets.ALL.getOrNull(index)?.let { onCellularPresetSelected(it.id) } },
         )
 
@@ -154,6 +166,10 @@ fun PlaybackVideoQualitySection(
             }
         }
 
+        if (directDeviceLimitReached) {
+            SettingsProse(body = stringResource(CommonR.string.error_direct_device_limit))
+        }
+
         if (connectionSpeed?.visible == true) {
             val skipped = connectionSpeed.skipped
             SettingsRow(
@@ -179,11 +195,50 @@ fun PlaybackVideoQualitySection(
                     }
                 }
             }
+            connectionSpeed.direct?.let { direct ->
+                SettingsRow(
+                    label = stringResource(CommonR.string.settings_connection_directSpeed),
+                    description = directSpeedLabel(direct, now),
+                )
+            }
             connectionSpeed.message?.takeIf { skipped == null }?.let {
                 SettingsProse(body = connectionSpeedMessageLabel(it))
             }
         }
     }
+}
+
+/**
+ * A menu for a setting the profile also holds. Its first option drops this
+ * device's own value, and stays checked while there is none.
+ * [selectedIndex] and [onIndexSelected] count [options] alone.
+ */
+@Composable
+private fun ProfileBackedDropdownRow(
+    label: String,
+    value: String,
+    options: List<String>,
+    selectedIndex: Int,
+    overridden: Boolean,
+    onUseProfileSetting: () -> Unit,
+    onIndexSelected: (Int) -> Unit,
+    description: String? = null,
+    showDivider: Boolean = true,
+) {
+    SettingsIndexedDropdownRow(
+        label = label,
+        description = description,
+        value = value,
+        options = listOf(UseProfileSettingsCopy.option) + options,
+        selectedIndex = when {
+            !overridden -> 0
+            selectedIndex < 0 -> selectedIndex
+            else -> selectedIndex + 1
+        },
+        overridden = overridden,
+        onIndexSelected = { if (it == 0) onUseProfileSetting() else onIndexSelected(it - 1) },
+        showDivider = showDivider,
+    )
 }
 
 /**
@@ -205,6 +260,7 @@ fun PlaybackAudioEpisodesSection(
     pictureInPictureEnabled: Boolean,
     deviceOverrides: Set<String>,
     onAudioLanguageChanged: (String) -> Unit,
+    onUseProfileSetting: (String) -> Unit,
     onNextEpisodeModeChanged: (NextEpisodeMode) -> Unit,
     onIntroSkipModeChanged: (IntroSkipMode) -> Unit,
     onAutoSkipRecapChanged: (Boolean) -> Unit,
@@ -237,12 +293,13 @@ fun PlaybackAudioEpisodesSection(
     ) {
         val audioLanguageValue = LanguageOptions.label(audioLanguage, SettingKeys.PLAYBACK_AUDIO_LANGUAGE)
         val audioLanguageLabels = audioLanguageOptions.map { it.second }
-        SettingsIndexedDropdownRow(
+        ProfileBackedDropdownRow(
             label = stringResource(CommonR.string.settings_control_audioLanguage),
             value = audioLanguageValue.text(),
             options = audioLanguageLabels.map { it.text() },
             selectedIndex = audioLanguageLabels.indexOf(audioLanguageValue),
             overridden = overridden(PlaybackSettingsKeys.AudioLanguage),
+            onUseProfileSetting = { onUseProfileSetting(PlaybackSettingsKeys.AudioLanguage) },
             onIndexSelected = { onAudioLanguageChanged(audioLanguageOptions[it].first) },
             showDivider = false,
         )

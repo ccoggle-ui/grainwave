@@ -27,6 +27,7 @@ import org.siloserver.silo.model.section.ResolvedSection
 import org.siloserver.silo.model.section.SectionItem
 import org.siloserver.silo.model.section.showsWholeList
 import org.siloserver.silo.network.ApiResult
+import org.siloserver.silo.network.isExpiredCursor
 import org.siloserver.silo.network.AuthScopeSnapshot
 import org.siloserver.silo.network.apiv2.CatalogContinuationV2
 import org.siloserver.silo.repository.CatalogRepository
@@ -269,12 +270,15 @@ class TvLibraryDetailViewModel(
         val browseLoading: Boolean = false,
         val browseLoadingMore: Boolean = false,
         val browseError: UiText? = null,
+        /** A later Browse page failed; the titles stay and paging can be retried. */
+        val browseLoadMoreError: UiText? = null,
         val browseFilter: TvLibraryBrowseFilter = TvLibraryBrowseFilter(),
         val audiobookGroups: List<AudiobookGroup> = emptyList(),
         val audiobookGroupsHasMore: Boolean = false,
         val audiobookGroupsLoading: Boolean = false,
         val audiobookGroupsLoadingMore: Boolean = false,
         val audiobookGroupsError: UiText? = null,
+        val audiobookGroupsLoadMoreError: UiText? = null,
         val selectedAudiobookGroup: AudiobookGroup? = null,
         val collections: List<LibraryCollection> = emptyList(),
         val collectionSections: List<TvCollectionSection> = emptyList(),
@@ -466,14 +470,14 @@ class TvLibraryDetailViewModel(
     fun loadMoreBrowse() {
         val state = _uiState.value
         if (state.browseError != null || state.browseLoading || state.browseLoadingMore || !state.browseHasMore) return
-        loadBrowse(reset = false)
+        loadBrowse(reset = browseContinuation == null)
     }
 
     fun loadMoreAudiobookGroups() {
         val state = _uiState.value
         val groupBy = state.selectedTab.audiobookGroupBy ?: return
         if (state.audiobookGroupsError != null || state.audiobookGroupsLoading || state.audiobookGroupsLoadingMore || !state.audiobookGroupsHasMore) return
-        loadAudiobookGroups(groupBy = groupBy, reset = false)
+        loadAudiobookGroups(groupBy = groupBy, reset = audiobookContinuation == null)
     }
 
     fun onAudiobookGroupSelected(group: AudiobookGroup) {
@@ -495,6 +499,7 @@ class TvLibraryDetailViewModel(
                 browseItems = emptyList(),
                 browseHasMore = false,
                 browseError = null,
+                browseLoadMoreError = null,
                 browseFilter = TvLibraryBrowseFilter(
                     sort = TvLibrarySortOption.Title.wireValue,
                     order = "asc",
@@ -515,6 +520,7 @@ class TvLibraryDetailViewModel(
                 browseLoading = false,
                 browseLoadingMore = false,
                 browseError = null,
+                browseLoadMoreError = null,
                 browseFilter = it.browseFilter.forTab(it.selectedTab),
             )
         }
@@ -746,9 +752,11 @@ class TvLibraryDetailViewModel(
                 return valid
             }
             var membershipWitnesses = mediaActions?.memberships?.readWitnesses().orEmpty()
+            var readAtMs = System.currentTimeMillis()
             val layoutResult = sectionRepository.getLibrarySections(libraryId, owner) {
                 // The offline layout can predate a confirmed change.
                 membershipWitnesses = emptySet()
+                readAtMs = 0L
             }
             if (!mayPublish()) return@launch
             val layout = when (layoutResult) {
@@ -825,7 +833,7 @@ class TvLibraryDetailViewModel(
             val rows = scoped.map { it.section }.visibleOnTv()
             val ids = rows.flatMap { row -> row.items.map { it.contentId } }.distinct()
             val displayed = if (ids.isEmpty()) rows else applyLocalStateOverlay(
-                rows, userItemState.localContentStates(ids), userItemState.localPlaybackProgressForContent(ids),
+                rows, userItemState.localContentStates(ids), userItemState.localPlaybackProgressForContent(ids), readAtMs,
             )
             if (!mayPublish()) return@launch
             recommendedOwner = owner
@@ -903,9 +911,10 @@ class TvLibraryDetailViewModel(
                         browseLoading = true,
                         browseLoadingMore = false,
                         browseError = null,
+                        browseLoadMoreError = null,
                     )
                 } else {
-                    it.copy(browseLoadingMore = true)
+                    it.copy(browseLoadingMore = true, browseLoadMoreError = null)
                 }
             }
 
@@ -978,23 +987,20 @@ class TvLibraryDetailViewModel(
                         )
                     }
                 }
-                is ApiResult.Error -> {
-                    loadedBrowse = false
-                    _uiState.update {
-                        it.copy(
-                            browseLoading = false,
-                            browseLoadingMore = false,
-                            browseError = result.errorText(CommonR.string.library_error_loadLibrary),
-                        )
+                is ApiResult.Error, is ApiResult.NetworkError -> {
+                    if (reset) loadedBrowse = false
+                    if (result.isExpiredCursor) browseContinuation = null
+                    val message = if (result is ApiResult.NetworkError) {
+                        result.detailedErrorText()
+                    } else {
+                        result.errorText(CommonR.string.library_error_loadLibrary)
                     }
-                }
-                is ApiResult.NetworkError -> {
-                    loadedBrowse = false
                     _uiState.update {
                         it.copy(
                             browseLoading = false,
                             browseLoadingMore = false,
-                            browseError = result.detailedErrorText(),
+                            browseError = if (reset) message else it.browseError,
+                            browseLoadMoreError = message.takeUnless { reset },
                         )
                     }
                 }
@@ -1024,10 +1030,11 @@ class TvLibraryDetailViewModel(
                         audiobookGroupsLoading = true,
                         audiobookGroupsLoadingMore = false,
                         audiobookGroupsError = null,
+                        audiobookGroupsLoadMoreError = null,
                         selectedAudiobookGroup = null,
                     )
                 } else {
-                    it.copy(audiobookGroupsLoadingMore = true)
+                    it.copy(audiobookGroupsLoadingMore = true, audiobookGroupsLoadMoreError = null)
                 }
             }
 
@@ -1054,25 +1061,21 @@ class TvLibraryDetailViewModel(
                         )
                     }
                 }
-                is ApiResult.Error -> {
+                is ApiResult.Error, is ApiResult.NetworkError -> {
                     if (generation != audiobookGroupsGeneration) return@launch
-                    loadedAudiobookGroupBy = null
-                    _uiState.update {
-                        it.copy(
-                            audiobookGroupsLoading = false,
-                            audiobookGroupsLoadingMore = false,
-                            audiobookGroupsError = result.errorText(CommonR.string.library_error_loadAudiobookGroups),
-                        )
+                    if (reset) loadedAudiobookGroupBy = null
+                    if (result.isExpiredCursor) audiobookContinuation = null
+                    val message = if (result is ApiResult.NetworkError) {
+                        result.detailedErrorText()
+                    } else {
+                        result.errorText(CommonR.string.library_error_loadAudiobookGroups)
                     }
-                }
-                is ApiResult.NetworkError -> {
-                    if (generation != audiobookGroupsGeneration) return@launch
-                    loadedAudiobookGroupBy = null
                     _uiState.update {
                         it.copy(
                             audiobookGroupsLoading = false,
                             audiobookGroupsLoadingMore = false,
-                            audiobookGroupsError = result.detailedErrorText(),
+                            audiobookGroupsError = if (reset) message else it.audiobookGroupsError,
+                            audiobookGroupsLoadMoreError = message.takeUnless { reset },
                         )
                     }
                 }

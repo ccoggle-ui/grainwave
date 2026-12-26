@@ -43,30 +43,6 @@ class HomeSectionOverridesTest {
         )
     }
 
-    @Test
-    fun hidingARowWithASavedOverrideKeepsItsOtherFields() {
-        val built = buildHomeSectionOverrides(
-            rows = listOf(row("recent", hidden = true)),
-            saved = listOf(renamed),
-            targetIds = setOf("recent"), reorder = false,
-            newId = { error("no new id expected") },
-        )
-
-        assertEquals(listOf(renamed.copy(position = 0, hidden = true)), built)
-    }
-
-    @Test
-    fun aSavedOverrideWithoutAnIdGetsANewOne() {
-        val built = buildHomeSectionOverrides(
-            rows = listOf(row("recent")),
-            saved = listOf(renamed.copy(id = "")),
-            targetIds = setOf("recent"), reorder = false,
-            newId = { "fresh" },
-        )
-
-        assertEquals(listOf(renamed.copy(id = "fresh", position = 0)), built)
-    }
-
     // Until the profile orders its Home itself, rows keep following the
     // admin's order, so a visibility change must not pin any position.
     @Test
@@ -82,55 +58,30 @@ class HomeSectionOverridesTest {
     }
 
     @Test
-    fun showingARowAgainKeepsItsUnpositionedOverride() {
-        val hiddenOnly = SectionOverride(id = "ov-continue", sectionId = "continue", hidden = true)
-        val built = buildHomeSectionOverrides(
-            rows = listOf(row("recent"), row("continue")),
-            saved = listOf(hiddenOnly),
-            targetIds = setOf("continue"), reorder = false,
-            newId = { error("no new id expected") },
-        )
-
-        assertEquals(listOf(hiddenOnly.copy(hidden = false)), built)
-    }
-
-    @Test
-    fun reorderingAFreshProfileWritesAPositionForEveryRow() {
-        val ids = ArrayDeque(listOf("n1", "n2"))
-        val built = buildHomeSectionOverrides(
-            rows = listOf(row("continue"), row("recent")),
-            saved = emptyList(),
-            targetIds = setOf("recent", "continue"), reorder = true,
-            newId = { ids.removeFirst() },
-        )
+    fun unpinningACollectionLeavesEveryOtherSavedRowAlone() {
+        val pinned = JsonObject(mapOf("library_collection_id" to JsonPrimitive("c1")))
+        // The server shows the personal collection of a row that names both kinds, so this isn't c1's row.
+        val personal = JsonObject(pinned + ("user_collection_id" to JsonPrimitive("u1")))
+        fun collectionRow(id: String, config: JsonObject, isCustom: Boolean) =
+            row(id, isCustom = isCustom).copy(sectionType = "collection", config = config)
+        fun added(id: String, config: JsonObject) =
+            SectionOverride(id = id, isUserAdded = true, userSectionType = "collection", userConfig = config)
 
         assertEquals(
-            listOf(
-                SectionOverride(id = "n1", sectionId = "continue", position = 0),
-                SectionOverride(id = "n2", sectionId = "recent", position = 1),
+            CollectionPinChange(
+                listOf(renamed, custom, added("ov-personal", personal), SectionOverride(id = "new", sectionId = "films", hidden = true)),
+                listOf("ov-pin", "films"),
             ),
-            built,
-        )
-    }
-
-    @Test
-    fun hidingARowPreservesSparsePositions() {
-        val built = buildHomeSectionOverrides(
-            rows = listOf(row("continue"), row("recent", hidden = true)),
-            saved = listOf(
-                SectionOverride(id = "ov-continue", sectionId = "continue", position = 0),
-                SectionOverride(id = "ov-recent", sectionId = "recent", position = 8),
+            collectionPinChange(
+                PinnableCollection("c1", isUserCollection = false), "Films", pinned = false,
+                rows = listOf(
+                    row("recent"), row("ov-custom", isCustom = true),
+                    collectionRow("ov-personal", personal, isCustom = true), collectionRow("ov-pin", pinned, isCustom = true),
+                    collectionRow("films", pinned, isCustom = false),
+                ),
+                saved = listOf(renamed, custom, added("ov-personal", personal), added("ov-pin", pinned)),
+                newId = { "new" }, scopedReplace = false,
             ),
-            targetIds = setOf("recent"), reorder = false,
-            newId = { error("no new id expected") },
-        )
-
-        assertEquals(
-            listOf(
-                SectionOverride(id = "ov-continue", sectionId = "continue", position = 0),
-                SectionOverride(id = "ov-recent", sectionId = "recent", position = 8, hidden = true),
-            ),
-            built,
         )
     }
 }

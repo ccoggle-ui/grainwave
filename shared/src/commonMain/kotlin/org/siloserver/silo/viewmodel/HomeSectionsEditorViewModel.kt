@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import org.siloserver.silo.model.settings.SettingKeys
 import org.siloserver.silo.network.AuthScopeSnapshot
 import org.siloserver.silo.network.getOrNull
@@ -18,10 +20,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.siloserver.silo.common.i18n.SharedString
 import org.siloserver.silo.common.i18n.UiText
 import org.siloserver.silo.common.i18n.errorText
+import org.siloserver.silo.model.section.NewRow
 import org.siloserver.silo.model.section.ProfileSectionSetting
 import org.siloserver.silo.model.section.ResolvedSection
 import org.siloserver.silo.repository.port.HomeCachePort
@@ -29,7 +33,14 @@ import org.siloserver.silo.network.ApiResult
 import org.siloserver.silo.repository.HomeSectionEdit
 import org.siloserver.silo.repository.ProfileHomeLayout
 import org.siloserver.silo.repository.ProfileHomeLayoutRepository
+import org.siloserver.silo.repository.ids
 import org.siloserver.silo.repository.sameHomeLayout
+
+/** An on/off choice for the profile's Home. Without one, the server's default applies; an administrator can turn New Releases First on there. */
+enum class HomeSwitch(internal val key: String, internal val sinceRevision: Int) {
+    NewReleasesFirst(SettingKeys.UI_NEXT_UP_NEW_RELEASES_FIRST, 18),
+    HideWatchedItems(SettingKeys.HOME_HIDE_WATCHED_ITEMS, 12),
+}
 
 data class HomeSectionsEditorState(
     val isLoading: Boolean = true,
@@ -37,7 +48,11 @@ data class HomeSectionsEditorState(
     val rows: List<ProfileSectionSetting> = emptyList(),
     val loadError: UiText? = null,
     val pendingSaves: Int = 0,
+    /** The page takes no edits until the reset is answered. */
+    val isResetting: Boolean = false,
     val separateNextUp: Boolean? = null,
+    /** The switches this server offers the profile, with their values; empty on a library page. */
+    val switches: Map<HomeSwitch, Boolean> = emptyMap(),
     val previews: Map<String, ResolvedSection> = emptyMap(),
     val excludedIds: Set<String> = emptySet(),
     /** The last change that could not be saved; unless a later change carries it, the rows are back as the server has them. */
@@ -54,6 +69,36 @@ class HomeSectionsEditorViewModel(
     fun pages(profileId: String?, generation: Long) = SectionEditorPages { libraryId ->
         SectionPageEditor(viewModelScope, repository, settings, homeCache, rowFilter, libraryId = libraryId,
             profileId = profileId, generation = generation)
+    }
+
+    private val quickEdits = Mutex()
+
+    /**
+     * Makes one [change] to Home's rows from outside the editor and reports what went wrong, if anything.
+     * Each change reads the layout after the one before it is saved, so two quick ones both land. It
+     * outlives the screen that asked, so leaving Home before the read returns can't drop the change.
+     */
+    fun quickEdit(
+        profileId: String?,
+        generation: Long,
+        onError: (UiText) -> Unit,
+        change: (SectionPageEditor) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val error = quickEdits.withLock {
+                val editor = SectionPageEditor(viewModelScope, repository, settings = null, homeCache = null,
+                    profileId = profileId, generation = generation)
+                editor.load()
+                editor.state.first { !it.isLoading }.loadError ?: run {
+                    val rows = editor.state.value.rows
+                    change(editor)
+                    // Another device already made this change, so Home is showing an older layout.
+                    if (editor.state.value.rows == rows) repository.homeOutdated()
+                    editor.state.first { it.pendingSaves == 0 }.saveError
+                }
+            }
+            error?.let(onError)
+        }
     }
 }
 
@@ -96,10 +141,17 @@ class SectionPageEditor internal constructor(
     // Accessed under the shared lock. A queued edit carries an earlier
     // failure, but must never replay a choice that already landed.
     private var pending = HomeSectionEdit()
+
+    /** New rows the server turned down. Changes made to them before its answer have nothing left to change. */
+    private val refused = mutableSetOf<String>()
     private var loadJob: Job? = null
 
     /** Counts edits and reloads, so a failed save can tell whether something later owns the rows on screen. */
     private var rowsGeneration = 0L
+
+    /** The switches as the server last confirmed them, and how often each was changed here. */
+    private var confirmedSwitches: Map<HomeSwitch, Boolean> = emptyMap()
+    private val switchEdits = mutableMapOf<HomeSwitch, Int>()
 
     private var eligible: (ProfileSectionSetting) -> Boolean = { true }
 
@@ -133,11 +185,18 @@ class SectionPageEditor internal constructor(
                 when (result) {
                     is ApiResult.Success -> {
                         eligible = rowFilter?.invoke() ?: { true }
+                        val offered = async { if (libraryId == null) offeredSwitches(result.data.owner) else emptyMap() }
                         val separate = if (libraryId == null) nextUpMode(result.data.owner) else null
+                        val switches = offered.await()
                         if (!isActive) return@launch
                         layout = result.data
                         confirmed = result.data.rows
-                        _state.update { it.withRows(confirmed).copy(isLoading = false, separateNextUp = separate, loadError = null, saveError = null) }
+                        confirmedSwitches = switches
+                        _state.update {
+                            it.withRows(confirmed).copy(
+                                isLoading = false, separateNextUp = separate, switches = switches, loadError = null, saveError = null,
+                            )
+                        }
                     }
                     else -> _state.update {
                         it.copy(
@@ -193,6 +252,57 @@ class SectionPageEditor internal constructor(
         commit(rows, HomeSectionEdit(hidden = mapOf(id to hidden)))
     }
 
+    /**
+     * Adds [row] below the others, or shows its hidden twin again instead of
+     * adding a second. Returns the id of the row shown.
+     */
+    fun addRow(row: NewRow): String {
+        val rows = _state.value.rows
+        val hidden = row.hiddenTwin(rows.filterNot { it.id in _state.value.excludedIds })
+        if (hidden != null) {
+            setHidden(hidden.id, false)
+            return hidden.id
+        }
+        val added = ProfileSectionSetting(
+            id = repository.newId(),
+            sectionType = row.sectionType,
+            // Never ends in half of an emoji.
+            title = row.title.take(NewRow.MAX_TITLE_LENGTH).trimEnd { it.isHighSurrogate() },
+            featured = row.featured,
+            itemLimit = row.itemLimit,
+            isCustom = true,
+            position = (rows.maxOfOrNull { it.position } ?: -1) + 1,
+            config = row.config.takeIf { it.isNotEmpty() },
+        )
+        commit(rows + added, HomeSectionEdit(added = listOf(added)))
+        return added.id
+    }
+
+    /** Deletes a row the profile added. The server's own rows can only be hidden. */
+    fun deleteRow(id: String) {
+        val rows = _state.value.rows
+        val row = rows.firstOrNull { it.id == id && it.isCustom } ?: return
+        commit(rows - row, HomeSectionEdit(removed = listOf(row)))
+    }
+
+    /** Deletes the profile's choices for this page once its queued edits are saved. */
+    fun resetToServerDefault() {
+        val current = layout ?: return
+        // An edit made now would build on rows the reset is about to replace.
+        layout = null
+        _state.update { it.copy(isResetting = true, saveError = null) }
+        enqueue {
+            val result = repository.reset(current)
+            if (result is ApiResult.Success) {
+                load(keepRows = true)
+                _state.update { it.copy(isResetting = false) }
+            } else {
+                layout = current
+                _state.update { it.copy(isResetting = false, saveError = result.errorText(saveFailed)) }
+            }
+        }
+    }
+
     fun dismissSaveError() {
         _state.update { it.copy(saveError = null) }
     }
@@ -203,8 +313,8 @@ class SectionPageEditor internal constructor(
         _state.update { it.copy(rows = next, saveError = null) }
         val edit = ++rowsGeneration
         enqueue {
-            val baseline = if (pending.order != null) layout.copy(rows = confirmed) else layout
-            pending = pending.followedBy(change)
+            val baseline = layout.copy(rows = if (pending.order != null) confirmed else layout.rows.filterNot { it.id in refused })
+            pending = pending.followedBy(change.without(refused))
             val (result, putAttempted) = repository.save(baseline, pending)
             if (result is ApiResult.Success) {
                 pending = HomeSectionEdit()
@@ -226,13 +336,16 @@ class SectionPageEditor internal constructor(
                 (result is ApiResult.Error && (result.code == 408 || result.code in 500..599))
             val changed = serverRows != null && !serverRows.sameHomeLayout(confirmed)
             val discarded = conflict || changed || (putAttempted && (serverRows == null || ambiguous))
-            if (latest || landed || discarded) pending = HomeSectionEdit()
+            // Sending a new row again after a definite no would sink the later edit with it.
+            val turnedDown = if (putAttempted && !ambiguous && !landed) pending.added.ids() else emptySet()
+            refused += turnedDown
+            pending = if (latest || landed || discarded) HomeSectionEdit() else pending.without(turnedDown)
             if (serverRows != null) confirmed = serverRows
             _state.update { state ->
-                state.withRows(if (latest) confirmed else state.rows).copy(
+                state.withRows(if (latest) confirmed else state.rows.filterNot { it.id in turnedDown }).copy(
                     saveError = when {
                         landed || state.isLoading -> state.saveError
-                        !latest && !discarded -> state.saveError
+                        !latest && !discarded && turnedDown.isEmpty() -> state.saveError
                         else -> result.errorText(saveFailed)
                     },
                 )
@@ -269,6 +382,49 @@ class SectionPageEditor internal constructor(
                 it.copy(
                     separateNextUp = actual,
                     saveError = if (actual == separate) it.saveError else result.errorText(saveFailed),
+                )
+            }
+        }
+    }
+
+    /** An older server refuses a read that names a setting it doesn't have. */
+    private suspend fun offeredSwitches(owner: AuthScopeSnapshot): Map<HomeSwitch, Boolean> {
+        val revision = settings?.contractCapabilities()?.getOrNull()?.manifestRevision ?: return emptyMap()
+        return readSwitches(owner, HomeSwitch.entries.filter { it.sinceRevision <= revision })
+    }
+
+    /** Leaves out a switch that an administrator's policy fixes or that can't be read. */
+    private suspend fun readSwitches(owner: AuthScopeSnapshot, switches: List<HomeSwitch>): Map<HomeSwitch, Boolean> {
+        if (switches.isEmpty()) return emptyMap()
+        val values = settings?.getEffectiveValues(switches.map { it.key }, authority = owner)?.getOrNull().orEmpty()
+        return buildMap {
+            for (switch in switches) {
+                val resolved = values[switch.key]?.takeUnless { it.constrained } ?: continue
+                (resolved.value as? JsonPrimitive)?.booleanOrNull?.let { put(switch, it) }
+            }
+        }
+    }
+
+    /** Shows the change at once. A save that fails puts back what the server has. */
+    fun setSwitch(switch: HomeSwitch, on: Boolean) {
+        val owner = layout?.owner ?: return
+        val settings = settings ?: return
+        val shown = _state.value.switches[switch] ?: return
+        if (shown == on) return
+        val edit = (switchEdits[switch] ?: 0) + 1
+        switchEdits[switch] = edit
+        _state.update { it.copy(switches = it.switches + (switch to on), saveError = null) }
+        enqueue {
+            val result = settings.setProfileValue(switch.key, JsonPrimitive(on), owner)
+            // The server may have stored the change although its reply was lost.
+            val stored = if (result is ApiResult.Success) on else readSwitches(owner, listOf(switch))[switch]
+            if (stored != null) confirmedSwitches = confirmedSwitches + (switch to stored)
+            if (stored == on) repository.nextUpChanged()
+            if (switchEdits[switch] != edit) return@enqueue
+            _state.update {
+                it.copy(
+                    switches = it.switches + (switch to confirmedSwitches.getValue(switch)),
+                    saveError = if (stored == on) it.saveError else result.errorText(saveFailed),
                 )
             }
         }

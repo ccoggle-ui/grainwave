@@ -16,13 +16,18 @@ import org.siloserver.silo.network.map
 import org.siloserver.silo.repository.port.CatalogCachePort
 import org.siloserver.silo.repository.port.NoOpCatalogCachePort
 import org.siloserver.silo.repository.port.canServeCache
+import org.siloserver.silo.util.wallClockMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -38,18 +43,23 @@ class SectionRepository(
     suspend fun isHomeAuthorityCurrent(owner: org.siloserver.silo.network.AuthScopeSnapshot) = sectionApi.isHomeAuthorityCurrent(owner)
 
     private val homeReadLock = Mutex()
-    private var homeRead: Pair<org.siloserver.silo.network.AuthScopeSnapshot, CompletableDeferred<ApiResult<SectionsResponse>>>? = null
+    private var homeRead: HomeRead? = null
+
+    private class HomeRead(val owner: org.siloserver.silo.network.AuthScopeSnapshot) {
+        val startedAtMs = wallClockMillis()
+        val result = CompletableDeferred<ApiResult<SectionsResponse>>()
+    }
 
     suspend fun getHomeSections(owner: org.siloserver.silo.network.AuthScopeSnapshot): ApiResult<SectionsResponse> {
-        val read = CompletableDeferred<ApiResult<SectionsResponse>>()
-        homeReadLock.withLock { homeRead = owner to read }
+        val read = HomeRead(owner)
+        homeReadLock.withLock { homeRead = read }
         try {
-            return sectionApi.getHomeSections(owner, artwork.request(ArtworkSurface.HOME)).also { read.complete(it) }
+            return sectionApi.getHomeSections(owner, artwork.request(ArtworkSurface.HOME)).also { read.result.complete(it) }
         } catch (e: Throwable) {
-            read.completeExceptionally(e)
+            read.result.completeExceptionally(e)
             throw e
         } finally {
-            withContext(NonCancellable) { homeReadLock.withLock { if (homeRead?.second === read) homeRead = null } }
+            withContext(NonCancellable) { homeReadLock.withLock { if (homeRead === read) homeRead = null } }
         }
     }
 
@@ -58,13 +68,17 @@ class SectionRepository(
      * running instead of starting another. At launch the startup warmup starts
      * one, and with 100-item rows each read downloads and decodes over 1 MB.
      * Refreshes use [getHomeSections], which never joins: they must see changes
-     * made after an earlier read started.
+     * made after an earlier read started. [onJoined] hears when the joined read
+     * started, if its answer is the one returned.
      */
-    suspend fun getHomeSectionsJoiningRead(owner: org.siloserver.silo.network.AuthScopeSnapshot): ApiResult<SectionsResponse> {
-        val running = homeReadLock.withLock { homeRead?.takeIf { it.first == owner }?.second }
+    suspend fun getHomeSectionsJoiningRead(
+        owner: org.siloserver.silo.network.AuthScopeSnapshot,
+        onJoined: (startedAtMs: Long) -> Unit = {},
+    ): ApiResult<SectionsResponse> {
+        val running = homeReadLock.withLock { homeRead?.takeIf { it.owner == owner } }
         if (running != null) {
             try {
-                return running.await()
+                return running.result.await().also { onJoined(running.startedAtMs) }
             } catch (e: CancellationException) {
                 // The read we joined was cancelled with its caller; read for ourselves.
                 currentCoroutineContext().ensureActive()
@@ -79,8 +93,16 @@ class SectionRepository(
     suspend fun getHomeSectionItems(id: String, owner: org.siloserver.silo.network.AuthScopeSnapshot) =
         sectionApi.getHomeSectionItems(id, owner, artwork.request(ArtworkSurface.HOME))
 
-    suspend fun dismissHomeItem(surface: String, itemId: String, anchor: String, owner: org.siloserver.silo.network.AuthScopeSnapshot) =
-        sectionApi.dismissHomeItem(surface, itemId, anchor, owner)
+    private val _dismissalFailures = MutableSharedFlow<ApiResult<Unit>>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Failed removals from Continue Watching or Next Up, for the app to report; the card stays where it is. */
+    val dismissalFailures: SharedFlow<ApiResult<Unit>> = _dismissalFailures.asSharedFlow()
+
+    suspend fun dismissHomeItem(surface: String, itemId: String, anchor: String, owner: org.siloserver.silo.network.AuthScopeSnapshot): ApiResult<Unit> {
+        val result = sectionApi.dismissHomeItem(surface, itemId, anchor, owner)
+        if (result !is ApiResult.Success && isHomeAuthorityCurrent(owner)) _dismissalFailures.tryEmit(result)
+        return result
+    }
 
     /** Scoped consumers never share the legacy Home request or its cache. */
     suspend fun loadScopedHomeSections(owner: org.siloserver.silo.network.AuthScopeSnapshot,

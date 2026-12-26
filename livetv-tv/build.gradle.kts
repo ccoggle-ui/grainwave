@@ -3,7 +3,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
 }
 
@@ -14,12 +13,13 @@ plugins {
  *
  * tv-material brings the AndroidX Compose artifacts (ui, foundation, runtime) it
  * is built on as `api`, so this module compiles Compose code without declaring
- * them again. It is a plain Android library — the Compose Multiplatform plugin
- * and its `compose.*` dependency DSL require the Kotlin Multiplatform plugin.
+ * them again. The Compose BOM sets their versions, as in the apps.
  */
 android {
     namespace = "app.grainwave.livetv.tv"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         minSdk = 24
@@ -61,10 +61,10 @@ dependencies {
 
     implementation(project(":livetv-core"))
 
+    implementation(platform(libs.compose.bom))
     // Compose for TV — tv-foundation was merged into tv-material in 1.0.0.
     implementation(libs.tv.material)
-    // Material extended icons (1.7.8 is already pinned and verified in gradle/verification-metadata.xml).
-    implementation("androidx.compose.material:material-icons-extended:1.7.8")
+    implementation(libs.compose.material.icons.extended)
 
     // QR rendering for the pairing payload on the TV setup wizard (todo 22a).
     implementation(libs.zxing.core)
@@ -76,9 +76,7 @@ dependencies {
 
     // The @Preview in guide/LiveTvGuideGridPreview.kt annotates a src/main
     // composable, so the annotation artifact has to be on the main compile
-    // classpath. Pinned to the Compose ui version this module already resolves
-    // through tv-material/koin-compose; only the annotation, not the IDE
-    // preview runtime (ui-tooling).
+    // classpath. Only the annotation, not the IDE preview runtime (ui-tooling).
     implementation(libs.compose.ui.tooling.preview)
 
     // Koin Compose + ViewModel: screens resolve LiveTvTvViewModel via koinViewModel().
@@ -109,6 +107,7 @@ dependencies {
     // plus the espresso stack it runs on; the manifest artifact registers that
     // host activity in the test APK's merged manifest and is debug-only so it
     // never reaches a release build.
+    androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)

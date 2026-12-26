@@ -48,7 +48,9 @@ import org.siloserver.silo.common.diagnostics.DiagnosticsKeyCollection
 import org.siloserver.silo.common.diagnostics.DiagnosticsListSnapshot
 import org.siloserver.silo.common.i18n.isRightToLeftText
 import org.siloserver.silo.common.i18n.LocaleFormat
+import org.siloserver.silo.common.i18n.text
 import androidx.compose.ui.platform.LocalConfiguration
+import org.siloserver.silo.model.catalog.cardYears
 
 /** Visual style of cards inside a [TvMediaRow]. */
 enum class TvRowStyle { Poster, Backdrop }
@@ -119,6 +121,9 @@ fun TvMediaRow(
      *  their own header above a bare rail (e.g. the detail "More Like This" rail). */
     showHeader: Boolean = true,
     itemCardModifier: Modifier = Modifier,
+    /** Lets the remote's Play button start a focused card, in this library if set; see [tvCardPlayKey]. */
+    playKeyStartsCards: Boolean = false,
+    playLibraryId: Int? = null,
     upFocusRequester: FocusRequester? = null,
     onDirectionUp: (() -> Boolean)? = null,
     firstItemFocusRequester: FocusRequester? = null,
@@ -407,6 +412,12 @@ fun TvMediaRow(
                     if (index == 0) firstItemCardModifier else Modifier,
                 ).then(
                     slotFocusModifier(index, isRestoreFocusTarget),
+                ).then(
+                    if (playKeyStartsCards) {
+                        Modifier.tvCardPlayKey(item.contentId, item.type, playLibraryId, item.positionSeconds)
+                    } else {
+                        Modifier
+                    },
                 )
                 .then(
                     if (onItemFocused != null || onItemFocusedAtIndex != null) {
@@ -473,7 +484,7 @@ fun TvMediaRow(
                             airDate = item.airDate,
                             mediaType = item.type,
                             progress = rowItem.progress,
-                            year = item.year.takeIf { it > 0 },
+                            years = item.cardYears()?.text(),
                             onClick = openItem,
                             focusRequester = itemFocusRequester,
                             cardModifier = appliedCardModifier,
@@ -488,12 +499,11 @@ fun TvMediaRow(
                             title = rowItem.episodeLabel?.seriesTitle ?: item.title,
                             caption = rowItem.episodeLabel?.let {
                                 tvEpisodeTitleLine(item.seasonNumber, item.episodeNumber, it.episodeTitle.orEmpty(), item.episodeLabels, item.airDate)
-                            },
-                            // An episode caption stays on one line, so a long title cannot make its card taller than the row.
+                            } ?: item.cardYears()?.text(),
+                            // A caption stays on one line, so a long title cannot make its card taller than the row.
                             captionMaxLines = 1,
                             posterUrl = item.posterUrl,
                             posterThumbhash = item.posterThumbhash,
-                            year = item.year.takeIf { it > 0 },
                             userState = item.userState,
                             progress = rowItem.progress,
                             mediaType = item.type,

@@ -3,9 +3,27 @@ package org.siloserver.silo.model.settings
 import org.siloserver.silo.common.i18n.SharedString
 import org.siloserver.silo.common.i18n.UiText
 import org.siloserver.silo.playback.canonicalSubtitleLanguage
+import java.util.Locale
 
 /** Alias-aware identity that retains explicit script and region subtags. */
-internal expect fun canonicalLanguageIdentity(tag: String): String
+internal fun canonicalLanguageIdentity(tag: String): String {
+    val parts = tag.replace('_', '-').split('-').toMutableList()
+    if (parts.isEmpty()) return tag.lowercase(Locale.ROOT)
+
+    val primary = parts.first().lowercase(Locale.ROOT)
+    val canonicalPrimary = if (primary.length == 3) {
+        Locale.getISOLanguages().firstOrNull { twoLetter ->
+            runCatching {
+                Locale.forLanguageTag(twoLetter).isO3Language.equals(primary, ignoreCase = true)
+            }
+                .getOrDefault(false)
+        } ?: primary
+    } else {
+        primary
+    }
+    parts[0] = canonicalPrimary
+    return parts.joinToString("-").lowercase(Locale.ROOT)
+}
 
 /**
  * Presentation adapter for the generated settings language catalogs.
@@ -32,15 +50,6 @@ object LanguageOptions {
     fun isOriginalLanguage(value: String?): Boolean =
         value?.trim()?.lowercase() in originalLanguageAliases
 
-    /**
-     * Contract revision whose language floor the pickers offer. Revision 8
-     * added regional and script tags (`zh-Hans`, `en-US`, ...); this client
-     * has not adopted them yet, so the picker keeps the revision-7 floor even
-     * though the generated bindings now carry the newer entries. Exact current
-     * and server-suggested values stay selectable regardless.
-     */
-    internal const val FLOOR_REVISION = 7
-
     fun namedOptions(
         key: String,
         currentValue: String? = null,
@@ -62,7 +71,7 @@ object LanguageOptions {
             values += value
         }
 
-        SettingPresentationMetadata.suggestedValues(key, FLOOR_REVISION).forEach { add(it, false) }
+        SettingPresentationMetadata.suggestedValues(key).forEach { add(it, false) }
         runtimeValues.forEach { add(it, false) }
         currentValue?.let { add(it, true) }
 

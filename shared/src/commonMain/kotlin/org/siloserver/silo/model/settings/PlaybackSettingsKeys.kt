@@ -143,6 +143,9 @@ object PlaybackSettingsKeys {
      */
     const val KeepWatchedDownloads = "downloads.keep_watched"
 
+    /** Whether a new series monitor starts with Delete after watching on. Device-local, like the Apple apps. */
+    const val DeleteWatchedForNewMonitors = "downloads.default_delete_watched"
+
     /**
      * Local-only per-profile default for queued downloads. Values are
      * [org.siloserver.silo.model.download.DownloadQuality.wire] presets.
@@ -278,8 +281,8 @@ object PlaybackSettingsKeys {
      * The device settings that also have a profile layer (`profile` is among
      * their allowed scopes), so clearing this device's value falls back to the
      * profile's rather than straight to the contract default. These are the
-     * ones that offer "Use profile setting". Pinned to the manifest by
-     * `PlaybackSettingsKeysContractTest`.
+     * ones that offer "Use profile setting". Keep in step with the settings
+     * manifest.
      */
     val ProfileLayeredDeviceSettings: Set<String> = setOf(
         PreferredQuality,
