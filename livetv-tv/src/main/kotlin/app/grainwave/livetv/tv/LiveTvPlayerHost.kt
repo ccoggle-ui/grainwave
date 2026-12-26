@@ -1812,10 +1812,11 @@ internal fun LiveTvPlayerHost(
             }
         }
         if (sleepTimerPickerOpen && recording == null) {
+            val timeshift by session.timeshift.collectAsState()
             val effectiveProgrammes =
                 if (sleepTimerProgrammes.isNotEmpty()) sleepTimerProgrammes else fallbackSleepProgrammes
             val watchedProgramme = currentChannelId?.let {
-                sleepTimer.watchedProgrammeFor(effectiveProgrammes, session.timeshift.value)
+                sleepTimer.watchedProgrammeFor(effectiveProgrammes, timeshift)
             }
             LiveSleepTimerPickerDialog(
                 state = sleepTimerState,
