@@ -56,11 +56,12 @@ internal class ActiveLivePlayerHosts<T : Any> {
         active.removeAll { it === host }
     }
 
-    fun closeAll(close: (T) -> Unit) {
-        if (active.isEmpty()) return
-        val snapshot = active.toList()
-        active.clear()
-        snapshot.forEach(close)
+    fun closeAll(close: (T) -> Unit) = closeAllExcept(keep = null, close = close)
+
+    fun closeAllExcept(keep: T?, close: (T) -> Unit) {
+        val others = active.filter { it !== keep }
+        active.removeAll { it !== keep }
+        others.forEach(close)
     }
 }
 
@@ -79,6 +80,14 @@ object LiveTvPhonePlayerWindow {
 
     internal fun detach(activity: LivePlayerPhoneActivity) {
         hosts.detach(activity)
+    }
+
+    /**
+     * Closes a live channel or recording left in Picture in Picture when another one opens. Android
+     * gives the window its own task, so the new player is a second activity instead of a new intent.
+     */
+    internal fun closeOthers(activity: LivePlayerPhoneActivity) {
+        hosts.closeAllExcept(activity, LivePlayerPhoneActivity::closeForOtherVideo)
     }
 
     /**

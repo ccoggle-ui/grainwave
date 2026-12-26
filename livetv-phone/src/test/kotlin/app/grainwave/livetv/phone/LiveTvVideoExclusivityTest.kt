@@ -54,6 +54,22 @@ class LiveTvVideoExclusivityTest {
     }
 
     @Test
+    fun openingAPlayerClosesTheOthersAndKeepsItself() {
+        val hosts = ActiveLivePlayerHosts<Any>()
+        val inPictureInPicture = Any()
+        val opening = Any()
+        hosts.attach(inPictureInPicture)
+        hosts.attach(opening)
+
+        val closed = mutableListOf<Any>()
+        hosts.closeAllExcept(opening) { closed += it }
+        assertEquals(listOf(inPictureInPicture), closed)
+
+        hosts.closeAll { closed += it }
+        assertEquals(listOf(inPictureInPicture, opening), closed)
+    }
+
+    @Test
     fun detachingOldInstanceNeverRemovesNewerReplacement() {
         val hosts = ActiveLivePlayerHosts<Any>()
         val oldInstance = Any()

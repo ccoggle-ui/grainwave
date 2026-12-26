@@ -257,6 +257,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         restoredState = null
         if (shouldCloseOtherVideoOnBegin(restoredFromState = savedInstanceState != null)) {
             otherVideo?.closeForLiveTv()
+            LiveTvPhonePlayerWindow.closeOthers(this)
         }
         pipAllowed = supportsLivePip() && isLivePipAllowed()
         registerPipReceiver()
