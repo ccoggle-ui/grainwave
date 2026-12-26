@@ -108,6 +108,8 @@ fun RecordingsTvScreen(
     viewModel: RecordingsViewModel,
     onPlay: (RecordingDto, RecordingPlayResponse) -> Unit,
     modifier: Modifier = Modifier,
+    entry: RecordingsEntry? = null,
+    onEntryHandled: () -> Unit = {},
 ) {
     val hiddenChannels: HiddenChannels = koinInject()
     val availabilityHolder: LiveTvAvailabilityHolder = koinInject()
@@ -165,6 +167,8 @@ fun RecordingsTvScreen(
         modifier = modifier,
         hidden = hidden,
         failedRowAction = failedRowAction,
+        entry = entry,
+        onEntryHandled = onEntryHandled,
     )
 }
 
@@ -184,6 +188,8 @@ internal fun RecordingsTvContent(
     onStop: (String) -> Unit = {},
     noticeIsError: Boolean = true,
     failedRowAction: FailedRowAction? = null,
+    entry: RecordingsEntry? = null,
+    onEntryHandled: () -> Unit = {},
 ) {
     val visibleState = remember(state, hidden) { filterRecordingsUiState(state, hidden) }
     val listState = rememberLazyListState()
@@ -305,6 +311,11 @@ internal fun RecordingsTvContent(
         } else if (handOffFromLoading && focusTarget == null) {
             focusTarget = visibleState.rowIds().firstOrNull()?.let { RecordingFocusTarget(recordingId = it) }
         }
+    }
+    LaunchedEffect(entry, statusMode) {
+        if (entry == null || statusMode == "loading") return@LaunchedEffect
+        rowToFocusOnEntry(entry, visibleState)?.let { focusTarget = RecordingFocusTarget(recordingId = it) }
+        onEntryHandled()
     }
     Column(
         modifier = modifier

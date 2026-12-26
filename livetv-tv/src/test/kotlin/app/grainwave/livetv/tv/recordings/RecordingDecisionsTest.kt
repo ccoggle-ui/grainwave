@@ -255,6 +255,15 @@ class RecordingDecisionsTest {
     }
 
     @Test
+    fun comingBackFromThePlayerFocusesTheRecordingThatPlayed() {
+        val state = RecordingsUiState(scheduled = listOf(row("a")), completed = listOf(row("b"), row("c")))
+        assertEquals("c", rowToFocusOnEntry(RecordingsEntry("c"), state))
+        assertEquals("a", rowToFocusOnEntry(RecordingsEntry("gone"), state))
+        assertEquals("a", rowToFocusOnEntry(RecordingsEntry(null), state))
+        assertNull(rowToFocusOnEntry(RecordingsEntry("c"), RecordingsUiState()))
+    }
+
+    @Test
     fun focusFollowsAStoppedRowAndMovesOnFromADeletedOne() {
         val before = RecordingsUiState(
             scheduled = listOf(row("a")),

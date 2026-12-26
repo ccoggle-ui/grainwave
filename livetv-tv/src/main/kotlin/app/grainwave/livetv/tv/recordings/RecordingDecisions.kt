@@ -438,6 +438,15 @@ internal fun rowToFocusAfter(action: RecordingRowAction, state: RecordingsUiStat
         ?: focusable.first()
 }
 
+/** The Recordings list was opened from the player; [recordingId] is the recording that played, if one did. */
+data class RecordingsEntry(val recordingId: String?)
+
+/** The row to focus on such an entry: the one that played, else the first. Null when there are no rows. */
+internal fun rowToFocusOnEntry(entry: RecordingsEntry, state: RecordingsUiState): String? {
+    val rows = state.rowIds()
+    return entry.recordingId?.takeIf { it in rows } ?: rows.firstOrNull()
+}
+
 /** Which action on a row a focus hand-off asks for. */
 internal enum class RecordingRowFocusButton {
     Primary,

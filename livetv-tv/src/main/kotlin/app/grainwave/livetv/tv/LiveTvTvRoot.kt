@@ -99,6 +99,7 @@ import app.grainwave.livetv.tv.recordings.RECORDING_MESSAGE_TIMEOUT_MS
 import app.grainwave.livetv.tv.recordings.RecordingMessage
 import app.grainwave.livetv.tv.recordings.RecordingMessageCard
 import app.grainwave.livetv.tv.recordings.RecordingMessageKind
+import app.grainwave.livetv.tv.recordings.RecordingsEntry
 import app.grainwave.livetv.tv.recordings.RecordingsTvScreen
 import app.grainwave.livetv.tv.recordings.formatRecordingTime
 import app.grainwave.livetv.tv.recordings.guideRecordDecision
@@ -460,6 +461,9 @@ private fun LiveTvHome(
     // One-shot tab focus request after choosing a non-guide section from the guide's own tab row.
     var pendingTabFocus by remember { mutableStateOf<SectionTabFocusRequest?>(null) }
     val contentHasFocus = remember { BooleanArray(1) }
+    // One-shot: the Recordings list was reached from the player, so a row takes focus, the one just played if any.
+    var recordingsEntry by remember { mutableStateOf<RecordingsEntry?>(null) }
+    var playedRecordingId by remember { mutableStateOf<String?>(null) }
     // A tune link (a reminder's Watch or SiloCast included) can arrive while Live TV is already
     // showing, so watch requestId and consume the pending request inside a LaunchedEffect (never
     // inside remember during composition, which can discard the request if composition aborts).
@@ -540,6 +544,7 @@ private fun LiveTvHome(
             activeSportsTune = null
             if (wasRecording) {
                 playback.closeRecording()
+                recordingsEntry = RecordingsEntry(playedRecordingId)
                 screen = LiveTvScreen.Recordings
             } else {
                 val origin = playerReturnTo
@@ -692,6 +697,7 @@ private fun LiveTvHome(
         returnedToRail = false
         pendingTabFocus = null
         contentHasFocus[0] = false
+        recordingsEntry = null
         screen = next
     }
 
@@ -946,6 +952,7 @@ private fun LiveTvHome(
             },
             capturedDurationMs = recordingCapturedDurationMs(recording),
         )
+        playedRecordingId = recording.id
         leave(LiveTvScreen.Player)
     }
 
@@ -953,6 +960,7 @@ private fun LiveTvHome(
     fun closeRecording() {
         playback.closeRecording()
         leave(LiveTvScreen.Recordings)
+        recordingsEntry = RecordingsEntry(playedRecordingId)
     }
 
     // Recording outcomes show over whatever is on screen, the player included. The Recordings screen
@@ -1302,6 +1310,7 @@ private fun LiveTvHome(
     fun openRecordingsFromPlayer() {
         playback.cancelPending()
         leave(LiveTvScreen.Recordings)
+        recordingsEntry = RecordingsEntry(recordingId = null)
     }
 
     fun openSportsFromPlayer() {
@@ -1456,6 +1465,8 @@ private fun LiveTvHome(
                 RecordingsTvScreen(
                     viewModel = recordings,
                     onPlay = ::playRecording,
+                    entry = recordingsEntry,
+                    onEntryHandled = { recordingsEntry = null },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
