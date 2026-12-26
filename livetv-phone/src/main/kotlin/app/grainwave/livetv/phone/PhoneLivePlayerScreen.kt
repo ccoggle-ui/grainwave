@@ -73,6 +73,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -103,6 +104,7 @@ import app.grainwave.livetv.player.LiveTextTrack
 import app.grainwave.livetv.player.LiveTimeshift
 import app.grainwave.livetv.player.LiveTimeshiftEvent
 import app.grainwave.livetv.player.formatPlaybackTime
+import app.grainwave.livetv.recordings.RecordButtonState
 import app.grainwave.livetv.zap.ZapDirection
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -155,6 +157,7 @@ internal fun PhoneLivePlayerScreen(
     onToggleLive: () -> Unit = {},
     onSeekLive: (Long) -> Unit = {},
     onGoLive: () -> Unit = {},
+    record: PlayerRecordControls? = null,
     modifier: Modifier = Modifier,
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
@@ -165,15 +168,6 @@ internal fun PhoneLivePlayerScreen(
     var castPickerVisible by remember { mutableStateOf(false) }
     var interactionTick by remember { mutableIntStateOf(0) }
     var showEmptyIdle by remember { mutableStateOf(false) }
-
-    val anySideSheetVisible = miniSheetVisible || audioSheetVisible || subtitlesSheetVisible || pictureSheetVisible
-    BackHandler(enabled = !inPipMode && anySideSheetVisible) {
-        miniSheetVisible = false
-        audioSheetVisible = false
-        subtitlesSheetVisible = false
-        pictureSheetVisible = false
-        interactionTick++
-    }
 
     val isEmptyIdle = state is LiveState.Idle && previewChannel == null && channels.isEmpty()
     LaunchedEffect(isEmptyIdle) {
@@ -205,6 +199,26 @@ internal fun PhoneLivePlayerScreen(
         channelId = activeChannel?.id,
         programmes = activeChannel?.let { programmesByChannel[it.id] }.orEmpty(),
     )
+    val recordUi = rememberPlayerRecordUi(
+        controls = record,
+        channelId = activeChannel?.id,
+        channelName = (channelEntity?.name ?: activeChannel?.name).orEmpty(),
+        channelHidden = (state as? LiveState.Error)?.kind == LiveErrorKind.ChannelHidden,
+        programmes = programmes,
+        nowUtcMs = nowUtcMs,
+        inPipMode = inPipMode,
+    )
+    val recordSheetVisible = recordUi.sheet != null
+    val anySideSheetVisible = miniSheetVisible || audioSheetVisible || subtitlesSheetVisible ||
+        pictureSheetVisible || recordSheetVisible
+    BackHandler(enabled = !inPipMode && anySideSheetVisible) {
+        miniSheetVisible = false
+        audioSheetVisible = false
+        subtitlesSheetVisible = false
+        pictureSheetVisible = false
+        recordUi.onCloseSheet()
+        interactionTick++
+    }
     val nowNext = remember(programmes, watchedUtcMs) { nowNextFor(programmes, watchedUtcMs) }
     val holdControls = shownMode.holdsControls
     val pauseLost = shownMode.isLost
@@ -252,8 +266,8 @@ internal fun PhoneLivePlayerScreen(
         }
     }
 
-    LaunchedEffect(controlsVisible, interactionTick, miniSheetVisible, audioSheetVisible, subtitlesSheetVisible, pictureSheetVisible, castPickerVisible, inPipMode, holdControls) {
-        if (controlsVisible && !holdControls && !miniSheetVisible && !audioSheetVisible && !subtitlesSheetVisible && !pictureSheetVisible && !castPickerVisible && !inPipMode) {
+    LaunchedEffect(controlsVisible, interactionTick, anySideSheetVisible, castPickerVisible, inPipMode, holdControls) {
+        if (controlsVisible && !holdControls && !anySideSheetVisible && !castPickerVisible && !inPipMode) {
             delay(CONTROLS_AUTO_HIDE_MS)
             controlsVisible = false
         }
@@ -272,6 +286,13 @@ internal fun PhoneLivePlayerScreen(
                 is LiveTimeshiftEvent.SkippedForward -> skippedMessage.format(formatPlaybackTime(event.skippedMs))
             }
             snackbarHostState.showSnackbar(message)
+        }
+    }
+    val localContext = LocalContext.current
+    val recordingMessages = record?.messages
+    LaunchedEffect(recordingMessages, localContext) {
+        recordingMessages?.collectLatest { message ->
+            if (!currentInPip) snackbarHostState.showSnackbar(message.text(localContext))
         }
     }
 
@@ -360,7 +381,7 @@ internal fun PhoneLivePlayerScreen(
         }
 
         AnimatedVisibility(
-            visible = !inPipMode && controlsVisible && !miniSheetVisible && !audioSheetVisible && !subtitlesSheetVisible && !pictureSheetVisible,
+            visible = !inPipMode && controlsVisible && !anySideSheetVisible,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.fillMaxSize(),
@@ -418,6 +439,11 @@ internal fun PhoneLivePlayerScreen(
                 },
                 onEnterPip = onEnterPip,
                 onClose = onClose,
+                recordState = recordUi.button,
+                onRecord = {
+                    recordUi.onPress()
+                    interactionTick++
+                },
             )
         }
 
@@ -533,6 +559,33 @@ internal fun PhoneLivePlayerScreen(
             )
         }
 
+        AnimatedVisibility(
+            visible = !inPipMode && recordSheetVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            recordUi.drawnSheet?.let { sheet ->
+                PlayerRecordSheetOverlay(
+                    sheet = sheet,
+                    onOption = { option ->
+                        controlsVisible = true
+                        interactionTick++
+                        recordUi.onOption(option)
+                    },
+                    onPickLength = { minutes ->
+                        controlsVisible = true
+                        interactionTick++
+                        recordUi.onPickLength(minutes)
+                    },
+                    onDismiss = {
+                        interactionTick++
+                        recordUi.onCloseSheet()
+                    },
+                )
+            }
+        }
+
         if (!inPipMode && castPickerVisible && canCastChannel && liveCastUi != null && activeChannel != null) {
             liveCastUi.TargetPicker(
                 channel = activeChannel,
@@ -570,6 +623,8 @@ private fun PlayerControlsOverlay(
     onOpenCast: () -> Unit,
     onEnterPip: () -> Unit,
     onClose: () -> Unit,
+    recordState: RecordButtonState?,
+    onRecord: () -> Unit,
 ) {
     val displayNumber = channelEntity?.displayNumber?.takeIf { it.isNotBlank() }
     val channelTitle = buildString {
@@ -636,6 +691,9 @@ private fun PlayerControlsOverlay(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                if (recordState != null) {
+                    PlayerRecordButton(state = recordState, onClick = onRecord)
+                }
                 if (canCast) {
                     LiveTvPlayerDisc(
                         contentDescription = stringResource(R.string.livetv_phone_player_cast),
@@ -1176,7 +1234,7 @@ private fun TrackSelectionSheetOverlay(
 }
 
 @Composable
-private fun PlayerOptionSideSheet(
+internal fun PlayerOptionSideSheet(
     title: String,
     onDismiss: () -> Unit,
     content: LazyListScope.() -> Unit,
@@ -1220,6 +1278,9 @@ private fun PlayerOptionSideSheet(
                     color = LiveTvPhoneColors.Paper,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
                 LiveTvPlayerDisc(
                     contentDescription = stringResource(R.string.livetv_phone_action_close),

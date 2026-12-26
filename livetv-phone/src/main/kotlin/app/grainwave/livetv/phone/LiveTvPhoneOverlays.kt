@@ -2,6 +2,8 @@
 package app.grainwave.livetv.phone
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.MoreVert
@@ -11,6 +13,8 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -19,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -31,6 +36,7 @@ import app.grainwave.livetv.phone.guide.EditGroupsPhoneScreen
 import app.grainwave.livetv.phone.ui.LiveTvDropdownMenu
 import app.grainwave.livetv.phone.ui.LiveTvMenuItem
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
 import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.reminders.ReminderService
 import app.grainwave.livetv.repository.LiveSearchRepository
@@ -146,6 +152,7 @@ internal fun LiveTvPhoneOverlayContent(
     onTuneProgramme: (SearchProgrammeHitDto) -> Unit,
     onRequestReminder: (SearchProgrammeHitDto) -> Unit,
     onBack: () -> Unit,
+    snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
     commitScope: CoroutineScope? = null,
 ) {
@@ -174,6 +181,7 @@ internal fun LiveTvPhoneOverlayContent(
 
         LiveTvPhoneOverlayScreen.RECORDINGS -> RecordingsOverlay(
             recordings = recordings,
+            snackbarHostState = snackbarHostState,
             onBack = onBack,
             modifier = modifier,
         )
@@ -191,6 +199,7 @@ internal fun LiveTvPhoneOverlayContent(
 @Composable
 private fun RecordingsOverlay(
     recordings: RecordingsViewModel,
+    snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
@@ -198,15 +207,24 @@ private fun RecordingsOverlay(
     val hidden by hiddenChannels.snapshot.collectAsState()
     val state by recordings.state.collectAsState()
     LaunchedEffect(recordings) { recordings.refresh() }
-    RecordingsPhoneScreen(
-        state = state,
-        onPlay = recordings::play,
-        onDelete = recordings::delete,
-        onRetry = recordings::refresh,
-        onBack = onBack,
-        modifier = modifier,
-        hidden = hidden,
-    )
+    Box(modifier = modifier.fillMaxSize()) {
+        RecordingsPhoneScreen(
+            state = state,
+            onPlay = recordings::play,
+            onStop = recordings::stop,
+            onDelete = recordings::delete,
+            onRetry = recordings::refresh,
+            onBack = onBack,
+            hidden = hidden,
+        )
+        // The guide, which holds the other host, is not drawn behind this screen.
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = rememberLiveTvBottomContentPadding()),
+        )
+    }
 }
 
 @Composable

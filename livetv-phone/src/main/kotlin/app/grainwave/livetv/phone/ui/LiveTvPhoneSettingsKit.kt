@@ -235,17 +235,18 @@ internal fun LiveTvSection(
 @Composable
 internal fun LiveTvSectionCard(
     modifier: Modifier = Modifier,
+    containerColor: Color = LiveTvPhoneColors.GroupedCell,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(LiveTvPhoneDimens.GroupRadius))
-            .background(LiveTvPhoneColors.GroupedCell)
+            .background(containerColor)
             .drawWithContent {
                 drawContent()
                 drawRect(
-                    color = LiveTvPhoneColors.GroupedCell,
+                    color = containerColor,
                     size = Size(size.width, ceil(LiveTvPhoneDimens.SeparatorThickness.toPx())),
                 )
             },

@@ -64,7 +64,10 @@ import app.grainwave.livetv.phone.ui.LiveTvActionButton
 import app.grainwave.livetv.phone.ui.LiveTvButtonKind
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
 import app.grainwave.livetv.phone.ui.LiveTvPhoneText
+import app.grainwave.livetv.phone.ui.LiveTvSectionCard
+import app.grainwave.livetv.phone.ui.LiveTvSectionHeader
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
+import app.grainwave.livetv.recordings.RecordingPadding
 import app.grainwave.livetv.source.SourceCapabilities
 import coil3.compose.AsyncImage
 import java.text.SimpleDateFormat
@@ -93,8 +96,9 @@ internal fun ProgrammeDetailsSheet(
     onWatch: (LiveChannelEntity) -> Unit,
     onSetReminder: ((LiveChannelEntity, GuideProgrammeDto) -> Unit)?,
     onRemoveReminder: ((GuideProgrammeDto) -> Unit)?,
-    onRecord: ((LiveChannelEntity, GuideProgrammeDto) -> Unit)?,
+    onRecord: ((LiveChannelEntity, GuideProgrammeDto, RecordingPadding?) -> Unit)?,
     onDismiss: () -> Unit,
+    recordingPadding: RecordingPadding? = null,
     capabilities: SourceCapabilities = capabilitiesForChannel(target.channel.channelId),
     highlightRule: HighlightRule? = null,
 ) {
@@ -112,6 +116,9 @@ internal fun ProgrammeDetailsSheet(
         onRecord != null &&
         endMs != null &&
         endMs > nowUtcMs
+    val paddingChoice = recordingPaddingChoice(programme, nowUtcMs, canPad = recordingPadding != null)
+    // Starts from the settings and changes only this recording.
+    var padding by remember(programme.id, recordingPadding) { mutableStateOf(recordingPadding) }
 
     val channelLabel = remember(channel.displayNumber, channel.name) {
         listOf(channel.displayNumber, channel.name)
@@ -317,6 +324,22 @@ internal fun ProgrammeDetailsSheet(
                         color = LiveTvPhoneColors.Foreground.copy(alpha = 0.86f),
                     )
                 }
+
+                val shownPadding = padding
+                if (canRecord && !isRecordingScheduled && shownPadding != null &&
+                    paddingChoice != RecordingPaddingChoice.NONE
+                ) {
+                    Column {
+                        LiveTvSectionHeader(stringResource(R.string.livetv_phone_recording_extra_time_title))
+                        LiveTvSectionCard(containerColor = LiveTvPhoneColors.SurfaceContainerHighest) {
+                            RecordingPaddingRows(
+                                padding = shownPadding,
+                                onChange = { padding = it },
+                                showStartEarly = paddingChoice == RecordingPaddingChoice.START_AND_END,
+                            )
+                        }
+                    }
+                }
             }
 
             if (canWatch || canRemind || canRecord) {
@@ -379,7 +402,11 @@ internal fun ProgrammeDetailsSheet(
                                     R.string.livetv_phone_action_record
                                 },
                             ),
-                            onClick = { onRecord?.invoke(channel, programme) },
+                            onClick = {
+                                // The answer is a message on the guide, which this sheet would cover.
+                                onDismiss()
+                                onRecord?.invoke(channel, programme, padding)
+                            },
                             kind = LiveTvButtonKind.Glass,
                             fullWidth = false,
                             compact = true,

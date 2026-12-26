@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package app.grainwave.livetv.phone
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,8 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,15 +46,17 @@ import app.grainwave.livetv.phone.ui.LiveTvSection
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
 import app.grainwave.livetv.phone.ui.rememberLiveTvBottomContentPadding
 import app.grainwave.livetv.recordings.RecordingsUiState
+import app.grainwave.livetv.recordings.capturedWindowIfDifferent
 
 /**
  * The phone Recordings list: Scheduled, In progress and Completed sections, with Play on the playable
- * recordings and Delete on each.
+ * recordings and Delete on each. A running recording can also be stopped and kept, when the gateway can.
  */
 @Composable
 internal fun RecordingsPhoneScreen(
     state: RecordingsUiState,
     onPlay: (String) -> Unit,
+    onStop: (String) -> Unit,
     onDelete: (String) -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
@@ -60,6 +66,7 @@ internal fun RecordingsPhoneScreen(
     val visibleState = remember(state, hidden) { filterRecordingsUiState(state, hidden) }
     val bottomExtra = rememberLiveTvBottomContentPadding()
     var pendingDelete by remember { mutableStateOf<RecordingDto?>(null) }
+    var runningSheet by remember { mutableStateOf<RecordSheet?>(null) }
     LiveTvPageScaffold(
         title = stringResource(R.string.livetv_phone_recordings_title),
         onBackClick = onBack,
@@ -105,7 +112,13 @@ internal fun RecordingsPhoneScreen(
             recordings = visibleState.inProgress,
             pendingId = visibleState.pendingId,
             onPlay = onPlay,
-            onDelete = { pendingDelete = it },
+            onStop = if (visibleState.canStopRecordings) {
+                { runningSheet = RecordSheet.ConfirmStop(it) }
+            } else {
+                null
+            },
+            onDelete = { runningSheet = RecordSheet.ConfirmDelete(it) },
+            phase = RecordingPhase.RUNNING,
         )
         recordingSection(
             titleRes = R.string.livetv_phone_recordings_section_completed,
@@ -113,11 +126,12 @@ internal fun RecordingsPhoneScreen(
             pendingId = visibleState.pendingId,
             onPlay = onPlay,
             onDelete = { pendingDelete = it },
+            phase = RecordingPhase.DONE,
         )
     }
 
     pendingDelete?.let { recording ->
-        val label = recording.title.orEmpty().ifBlank { recording.channelName.orEmpty() }
+        val label = recording.displayTitle()
         LiveTvPhoneConfirmDialog(
             title = stringResource(R.string.livetv_phone_recordings_delete_confirm_title),
             body = stringResource(R.string.livetv_phone_recordings_delete_confirm_body, label),
@@ -132,7 +146,24 @@ internal fun RecordingsPhoneScreen(
             onDismiss = { pendingDelete = null },
         )
     }
+
+    runningSheet?.let { sheet ->
+        RecordingConfirmDialog(
+            sheet = sheet,
+            onOption = { option ->
+                runningSheet = null
+                when (val step = recordOptionStep(sheet, option)) {
+                    is RecordStep.Stop -> onStop(step.recordingId)
+                    is RecordStep.Delete -> onDelete(step.recordingId)
+                    else -> Unit
+                }
+            },
+            onDismiss = { runningSheet = null },
+        )
+    }
 }
+
+private enum class RecordingPhase { SCHEDULED, RUNNING, DONE }
 
 private fun LazyListScope.recordingSection(
     titleRes: Int,
@@ -140,6 +171,8 @@ private fun LazyListScope.recordingSection(
     pendingId: String?,
     onPlay: (String) -> Unit,
     onDelete: (RecordingDto) -> Unit,
+    onStop: ((RecordingDto) -> Unit)? = null,
+    phase: RecordingPhase = RecordingPhase.SCHEDULED,
 ) {
     if (recordings.isEmpty()) return
     item(key = "section-$titleRes") {
@@ -147,8 +180,10 @@ private fun LazyListScope.recordingSection(
             recordings.forEach { recording ->
                 RecordingRow(
                     recording = recording,
+                    phase = phase,
                     busy = pendingId == recording.id,
                     onPlay = { onPlay(recording.id) },
+                    onStop = onStop?.let { stop -> { stop(recording) } },
                     onDelete = { onDelete(recording) },
                 )
             }
@@ -159,11 +194,17 @@ private fun LazyListScope.recordingSection(
 @Composable
 private fun RecordingRow(
     recording: RecordingDto,
+    phase: RecordingPhase,
     busy: Boolean,
     onPlay: () -> Unit,
+    onStop: (() -> Unit)?,
     onDelete: () -> Unit,
 ) {
-    val startLabel = parseGuideInstantMs(recording.start)?.let(::formatPhoneDateTime) ?: recording.start
+    val context = LocalContext.current
+    val startLabel = parseGuideInstantMs(recording.start)
+        ?.let { formatPhoneDeviceDateTime(context, it) }
+        ?: recording.start
+    val captured = remember(recording) { capturedWindowIfDifferent(recording) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -176,7 +217,7 @@ private fun RecordingRow(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = recording.title.orEmpty().ifBlank { recording.channelName.orEmpty() },
+                text = recording.displayTitle(),
                 style = LiveTvPhoneText.RowLabel,
                 color = LiveTvPhoneColors.OnSurface,
                 maxLines = 1,
@@ -189,11 +230,25 @@ private fun RecordingRow(
                 style = LiveTvPhoneText.RowDescription.copy(fontFeatureSettings = "tnum"),
                 color = LiveTvPhoneColors.SecondaryText,
             )
+            if (captured != null) {
+                Text(
+                    text = stringResource(
+                        if (phase == RecordingPhase.DONE) {
+                            R.string.livetv_phone_recordings_window_done
+                        } else {
+                            R.string.livetv_phone_recordings_window
+                        },
+                        formatPhoneDeviceClock(context, captured.startMs),
+                        formatPhoneDeviceClock(context, captured.endMs),
+                    ),
+                    style = LiveTvPhoneText.RowDescription.copy(fontFeatureSettings = "tnum"),
+                    color = LiveTvPhoneColors.SecondaryText,
+                )
+            }
         }
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
             if (recording.playable) {
                 LiveTvActionButton(
@@ -206,8 +261,22 @@ private fun RecordingRow(
                     icon = Icons.Outlined.PlayArrow,
                 )
             }
+            if (onStop != null) {
+                LiveTvControlPill(
+                    label = stringResource(R.string.livetv_phone_recording_stop_keep),
+                    icon = Icons.Outlined.StopCircle,
+                    enabled = !busy,
+                    onClick = onStop,
+                )
+            }
             LiveTvControlPill(
-                label = stringResource(R.string.livetv_phone_recordings_delete),
+                label = stringResource(
+                    if (phase == RecordingPhase.RUNNING) {
+                        R.string.livetv_phone_recording_cancel_delete
+                    } else {
+                        R.string.livetv_phone_recordings_delete
+                    },
+                ),
                 icon = Icons.Outlined.DeleteOutline,
                 enabled = !busy,
                 destructive = true,

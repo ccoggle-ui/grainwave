@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.lifecycleScope
+import app.grainwave.livetv.api.GatewayFeatureNames
 import app.grainwave.livetv.backup.BackupRelay
 import app.grainwave.livetv.backup.BackupRepository
 import app.grainwave.livetv.backup.RestoreSummary
@@ -113,6 +114,7 @@ import org.koin.compose.koinInject
 @Composable
 fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
     val availability = rememberLiveTvAvailability()
+    val canPadRecordings = GatewayFeatureNames.DVR_PADDING in rememberLiveTvGatewayFeatures()
     val preferences: LiveTvPreferences = koinInject()
     val database: LiveTvDatabase = koinInject()
     val transferRepository: ConfigTransferRepository = koinInject()
@@ -327,6 +329,30 @@ fun LiveTvSettingsScreen(onDismiss: () -> Unit) {
                             scope.launch { preferences.setReminderLeadMinutes(leadOptions[idx]) }
                         },
                     )
+                }
+            }
+
+            if (canPadRecordings) {
+                item(key = "recordings") {
+                    LiveTvSection(
+                        title = stringResource(R.string.livetv_phone_recordings_title),
+                        footer = stringResource(R.string.livetv_phone_settings_recordings_help),
+                    ) {
+                        val padding = prefs.recordingPadding
+                        RecordingPaddingRows(
+                            padding = padding,
+                            onChange = { next ->
+                                scope.launch {
+                                    if (next.startMinutes != padding.startMinutes) {
+                                        preferences.setRecordingPadStartMinutes(next.startMinutes)
+                                    }
+                                    if (next.endMinutes != padding.endMinutes) {
+                                        preferences.setRecordingPadEndMinutes(next.endMinutes)
+                                    }
+                                }
+                            },
+                        )
+                    }
                 }
             }
 

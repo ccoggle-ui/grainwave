@@ -16,13 +16,18 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FiberManualRecord
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MoreTime
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,7 +35,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +47,9 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +64,7 @@ import app.grainwave.livetv.phone.guide.labelRes
 import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
 import app.grainwave.livetv.phone.ui.LiveTvPhoneText
 import app.grainwave.livetv.phone.ui.liveTvRowDivider
+import app.grainwave.livetv.recordings.RecordingPadding
 import app.grainwave.livetv.source.SourceCapabilities
 
 /** The channel a long press opened the actions sheet for, with the programme under the press if any. */
@@ -87,7 +99,9 @@ internal fun ChannelActionsSheet(
     onToggleFavorite: (String) -> Unit,
     onSetReminder: (LiveChannelEntity, GuideProgrammeDto) -> Unit,
     onDismiss: () -> Unit,
-    onRecord: ((LiveChannelEntity, GuideProgrammeDto?) -> Unit)? = null,
+    onRecord: ((LiveChannelEntity, GuideProgrammeDto?, RecordingPadding?) -> Unit)? = null,
+    recordingPadding: RecordingPadding? = null,
+    paddingChoice: RecordingPaddingChoice = RecordingPaddingChoice.NONE,
     detailsProgramme: GuideProgrammeDto? = target.programme,
     onShowDetails: ((LiveChannelEntity, GuideProgrammeDto) -> Unit)? = null,
     onAddToList: ((LiveChannelEntity) -> Unit)? = null,
@@ -105,6 +119,9 @@ internal fun ChannelActionsSheet(
         selectedProgramme?.let(::guideGenreOf)
     }
     val palette = LocalGuideGenrePalette.current
+    // Starts from the settings and changes only this recording.
+    var padding by remember(target, recordingPadding) { mutableStateOf(recordingPadding) }
+    var paddingOpen by remember(target) { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -131,6 +148,7 @@ internal fun ChannelActionsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(bottom = 16.dp),
         ) {
             Column(
@@ -235,10 +253,30 @@ internal fun ChannelActionsSheet(
                     icon = Icons.Outlined.FiberManualRecord,
                     label = stringResource(R.string.livetv_phone_action_record),
                     onClick = {
-                        onRecord(target.channel, target.programme)
+                        onRecord(target.channel, target.programme, padding)
                         onDismiss()
                     },
                 )
+                val shownPadding = padding
+                if (shownPadding != null && paddingChoice != RecordingPaddingChoice.NONE) {
+                    val showStartEarly = paddingChoice == RecordingPaddingChoice.START_AND_END
+                    ExtraTimeRow(
+                        padding = shownPadding,
+                        showStartEarly = showStartEarly,
+                        expanded = paddingOpen,
+                        onToggle = { paddingOpen = !paddingOpen },
+                    )
+                    if (paddingOpen) {
+                        // Lines the row labels up with the labels above.
+                        Column(modifier = Modifier.padding(start = 40.dp)) {
+                            RecordingPaddingRows(
+                                padding = shownPadding,
+                                onChange = { padding = it },
+                                showStartEarly = showStartEarly,
+                            )
+                        }
+                    }
+                }
             }
             SheetActionRow(
                 icon = Icons.Outlined.Close,
@@ -246,6 +284,70 @@ internal fun ChannelActionsSheet(
                 onClick = onDismiss,
             )
         }
+    }
+}
+
+/** Shows the extra time the Record row above uses, and opens the choices for it. */
+@Composable
+private fun ExtraTimeRow(
+    padding: RecordingPadding,
+    showStartEarly: Boolean,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .liveTvRowDivider(show = true, startInset = 20.dp)
+            .semantics {
+                if (expanded) {
+                    collapse { onToggle(); true }
+                } else {
+                    expand { onToggle(); true }
+                }
+            }
+            .clickable(role = Role.Button, onClick = onToggle)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.MoreTime,
+            contentDescription = null,
+            tint = LiveTvPhoneColors.MenuIcon,
+            modifier = Modifier.size(22.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.livetv_phone_recording_extra_time),
+                color = LiveTvPhoneColors.Foreground,
+                fontSize = 16.sp,
+                lineHeight = 22.sp,
+            )
+            Text(
+                text = if (showStartEarly) {
+                    stringResource(
+                        R.string.livetv_phone_recording_extra_time_both,
+                        recordingMinutesLabel(padding.startMinutes),
+                        recordingMinutesLabel(padding.endMinutes),
+                    )
+                } else {
+                    stringResource(
+                        R.string.livetv_phone_recording_extra_time_end,
+                        recordingMinutesLabel(padding.endMinutes),
+                    )
+                },
+                color = LiveTvPhoneColors.SecondaryText,
+                style = LiveTvPhoneText.RowDescription,
+            )
+        }
+        Icon(
+            imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+            contentDescription = null,
+            tint = LiveTvPhoneColors.MenuIcon,
+            modifier = Modifier.size(22.dp),
+        )
     }
 }
 

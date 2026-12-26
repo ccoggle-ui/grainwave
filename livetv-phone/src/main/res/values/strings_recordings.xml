@@ -17,9 +17,9 @@
     <string name="livetv_phone_recordings_load_failed">Couldn\'t load your recordings. Check the connection and try again.</string>
     <string name="livetv_phone_recording_scheduled">Recording scheduled</string>
     <string name="livetv_phone_recording_nothing_to_record">Nothing is on air on that channel to record</string>
-    <string name="livetv_phone_recording_limit_reached">Recording limit reached. Delete a recording to make room.</string>
-    <string name="livetv_phone_recording_conflict">That overlaps a recording you already have</string>
-    <string name="livetv_phone_recording_schedule_failed">Couldn\'t schedule that recording</string>
+    <string name="livetv_phone_recording_limit_reached">You\'ve reached the limit of 50 recordings. Delete one first.</string>
+    <string name="livetv_phone_recording_conflict">You already have a recording at that time on another channel</string>
+    <string name="livetv_phone_recording_schedule_failed">Can\'t reach the server. The recording wasn\'t scheduled.</string>
     <string name="livetv_phone_recording_delete_failed">Couldn\'t delete that recording</string>
     <string name="livetv_phone_recording_play_failed">Couldn\'t play that recording</string>
     <string name="livetv_phone_recording_back_30">-30 s</string>
@@ -29,4 +29,57 @@
     <string name="livetv_phone_recording_play_pause">Play / pause</string>
     <string name="livetv_phone_recording_close">Close</string>
     <string name="livetv_phone_recording_ended">Recording finished</string>
+    <!-- %1$s is the recording's title. -->
+    <string name="livetv_phone_recording_started">Recording %1$s</string>
+    <!-- %1$s is a time of day such as 8:05 PM. -->
+    <string name="livetv_phone_recording_starts_late">Starts at %1$s, when your other recording ends</string>
+    <string name="livetv_phone_recording_padding_shortened">Recording scheduled with less extra time, because of another recording</string>
+    <string name="livetv_phone_recording_stopped">Recording stopped and kept</string>
+    <string name="livetv_phone_recording_stop_not_active">That recording had already ended</string>
+    <string name="livetv_phone_recording_stop_failed">Couldn\'t stop the recording. Try again.</string>
+    <!-- When a recording really starts and ends, if extra time makes that differ from the programme. -->
+    <string name="livetv_phone_recordings_window">Records %1$s - %2$s</string>
+    <string name="livetv_phone_recordings_window_done">Recorded %1$s - %2$s</string>
+    <!-- Extra time before and after a programme. -->
+    <string name="livetv_phone_recording_start_early">Start early</string>
+    <string name="livetv_phone_recording_end_late">End late</string>
+    <string name="livetv_phone_recording_padding_none">None</string>
+    <plurals name="livetv_phone_recording_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="livetv_phone_recording_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <string name="livetv_phone_settings_recordings_help">Extra time for new recordings, in case a programme starts early or runs late. You can change it for one recording in the programme\'s details.</string>
+    <string name="livetv_phone_recording_extra_time">Extra time</string>
+    <string name="livetv_phone_recording_extra_time_title">Extra time for this recording</string>
+    <!-- The first value is for "Start early" and the second for "End late", such as 5 minutes. -->
+    <string name="livetv_phone_recording_extra_time_both">Start early: %1$s · End late: %2$s</string>
+    <string name="livetv_phone_recording_extra_time_end">End late: %1$s</string>
+    <!-- Stopping, deleting and cancelling. Deleting is never called only "Cancel" or "Stop". -->
+    <string name="livetv_phone_recording_continue">Continue recording</string>
+    <string name="livetv_phone_recording_stop_keep">Stop and keep</string>
+    <string name="livetv_phone_recording_cancel_delete">Cancel and delete</string>
+    <string name="livetv_phone_recording_stop_title">Stop recording?</string>
+    <string name="livetv_phone_recording_stop_body">\"%1$s\" stops now. What was recorded so far is kept.</string>
+    <string name="livetv_phone_recording_cancel_delete_title">Cancel and delete recording?</string>
+    <string name="livetv_phone_recording_cancel_delete_body">\"%1$s\" stops now and what was recorded so far is deleted. This cannot be undone.</string>
+    <string name="livetv_phone_recording_keep_scheduled">Keep scheduled</string>
+    <string name="livetv_phone_recording_cancel_scheduled">Cancel recording</string>
+    <string name="livetv_phone_recording_cancel_scheduled_title">Cancel this recording?</string>
+    <string name="livetv_phone_recording_cancel_scheduled_body">\"%1$s\" won\'t be recorded.</string>
+    <!-- The live player's record button. The state strings are also read aloud by TalkBack. -->
+    <string name="livetv_phone_recording_button">Record</string>
+    <string name="livetv_phone_recording_state_idle">Not recording</string>
+    <string name="livetv_phone_recording_state_recording">Recording</string>
+    <string name="livetv_phone_recording_state_scheduled">Scheduled</string>
+    <string name="livetv_phone_recording_state_busy">Please wait</string>
+    <string name="livetv_phone_recording_press_record">Record what is on now</string>
+    <string name="livetv_phone_recording_press_options">Show recording options</string>
+    <!-- %1$s is a time of day such as 9:05 PM. -->
+    <string name="livetv_phone_recording_until">Recording until %1$s</string>
+    <string name="livetv_phone_recording_length_title">Record for how long?</string>
+    <string name="livetv_phone_recording_length_body">There is no guide information for what is on %1$s now.</string>
 </resources>

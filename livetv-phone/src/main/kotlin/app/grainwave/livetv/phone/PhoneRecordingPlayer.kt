@@ -58,6 +58,7 @@ import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
 import app.grainwave.livetv.phone.ui.LiveTvPhoneText
 import app.grainwave.livetv.phone.ui.LiveTvPlayerDisc
 import app.grainwave.livetv.player.RecordingPlayback
+import app.grainwave.livetv.player.effectiveRecordingDurationMs
 import app.grainwave.livetv.player.formatPlaybackTime
 import kotlinx.coroutines.delay
 
@@ -150,15 +151,16 @@ internal fun PhoneRecordingPlayer(
         }
     }
 
-    val progressFraction = if (durationMs > 0L) {
-        (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    val shownDurationMs = effectiveRecordingDurationMs(durationMs, recording.capturedDurationMs) ?: 0L
+    val progressFraction = if (shownDurationMs > 0L) {
+        (positionMs.toFloat() / shownDurationMs.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
     }
     val status = when {
         recording.failed -> stringResource(R.string.livetv_phone_recording_play_failed)
         recording.ended -> stringResource(R.string.livetv_phone_recording_ended)
-        else -> "${formatPlaybackTime(positionMs)} / ${formatPlaybackTime(durationMs)}"
+        else -> "${formatPlaybackTime(positionMs)} / ${formatPlaybackTime(shownDurationMs)}"
     }
 
     Box(

@@ -1,0 +1,430 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.grainwave.livetv.phone
+
+import android.os.SystemClock
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.outlined.FiberManualRecord
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.grainwave.livetv.access.LiveTvProfileAccess
+import app.grainwave.livetv.access.LiveTvProfileGate
+import app.grainwave.livetv.api.CreateRecordingRequest
+import app.grainwave.livetv.api.GuideProgrammeDto
+import app.grainwave.livetv.discovery.LiveTvPreferences
+import app.grainwave.livetv.guide.GuideWindowLoad
+import app.grainwave.livetv.guide.GuideWindowLoader
+import app.grainwave.livetv.phone.ui.LiveTvPhoneColors
+import app.grainwave.livetv.phone.ui.LiveTvPhoneText
+import app.grainwave.livetv.phone.ui.liveTvRowDivider
+import app.grainwave.livetv.recordings.MANUAL_RECORDING_DURATION_OPTIONS_MINUTES
+import app.grainwave.livetv.recordings.RecordButtonState
+import app.grainwave.livetv.recordings.RecordingPadding
+import app.grainwave.livetv.recordings.RecordingsUiState
+import app.grainwave.livetv.recordings.RecordingsViewModel
+import app.grainwave.livetv.recordings.manualRecordingRequest
+import app.grainwave.livetv.recordings.recordingRequestFor
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** How long after its start a recording that is still listed as scheduled is looked up again, once. */
+private const val RECORDING_RECHECK_MS: Long = 5_000L
+
+/** How long a press waits for guide data before the viewer is asked for a length instead. */
+private const val FIND_PROGRAMME_TIMEOUT_MS: Long = 4_000L
+
+/** A confirmation takes the place of the row just tapped, so a double tap must not confirm it too. */
+private const val DOUBLE_TAP_GUARD_MS: Long = 400L
+
+/** What the live player needs for its record button, resolved by the activity. */
+internal class PlayerRecordControls(
+    val uiState: RecordingsUiState,
+    val padding: RecordingPadding,
+    val profileAllowed: Boolean,
+    val messages: Flow<PhoneRecordingMessage>,
+    val findProgrammes: suspend (channelId: Int, nowMs: Long) -> List<GuideProgrammeDto>,
+    val onSchedule: (CreateRecordingRequest) -> Unit,
+    val onStop: (String) -> Unit,
+    val onDelete: (String) -> Unit,
+    val onRefresh: () -> Unit,
+)
+
+@Composable
+internal fun rememberPlayerRecordControls(
+    recordings: RecordingsViewModel,
+    preferences: LiveTvPreferences,
+    profileGate: LiveTvProfileGate,
+    guideWindowLoader: GuideWindowLoader,
+): PlayerRecordControls {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val uiState by recordings.state.collectAsState()
+    val access by profileGate.access.collectAsState()
+    val padding by preferences.recordingPadding.collectAsState(initial = preferences.current.recordingPadding)
+    val messages = remember(recordings, lifecycle, context) {
+        recordings.events.mapNotNull { event ->
+            recordingMessageFor(event, System.currentTimeMillis()) { formatPhoneDeviceClock(context, it) }
+                // Behind another screen the guide tells the viewer instead.
+                ?.takeIf { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
+        }
+    }
+    return PlayerRecordControls(
+        uiState = uiState,
+        padding = padding,
+        profileAllowed = access == LiveTvProfileAccess.Allowed,
+        messages = messages,
+        findProgrammes = { channelId, nowMs ->
+            (guideWindowLoader.window(nowMs, listOf(channelId)) as? GuideWindowLoad.Loaded)
+                ?.programmesByChannelId
+                ?.get(channelId)
+                .orEmpty()
+        },
+        onSchedule = recordings::schedule,
+        onStop = recordings::stop,
+        onDelete = recordings::delete,
+        onRefresh = recordings::refresh,
+    )
+}
+
+/** The record button and its side sheet as the player shows them now. */
+internal class PlayerRecordUi(
+    /** Null while the player offers no recording. */
+    val button: RecordButtonState?,
+    val sheet: RecordSheet?,
+    /** The sheet opened last, still drawn while it fades out. */
+    val drawnSheet: RecordSheet?,
+    val onPress: () -> Unit,
+    val onOption: (RecordOption) -> Unit,
+    val onPickLength: (minutes: Int) -> Unit,
+    val onCloseSheet: () -> Unit,
+)
+
+/**
+ * The record button for the channel on screen. It always works with what is on air now, also while the
+ * viewer watches from behind live, so it takes the wall clock and never the watched time.
+ */
+@Composable
+internal fun rememberPlayerRecordUi(
+    controls: PlayerRecordControls?,
+    channelId: Int?,
+    channelName: String,
+    channelHidden: Boolean,
+    programmes: List<GuideProgrammeDto>,
+    nowUtcMs: Long,
+    inPipMode: Boolean,
+): PlayerRecordUi {
+    val scope = rememberCoroutineScope()
+    var sheet by remember { mutableStateOf<RecordSheet?>(null) }
+    var drawnSheet by remember { mutableStateOf<RecordSheet?>(null) }
+    var findingProgramme by remember(channelId) { mutableStateOf(false) }
+
+    val shownChannelId = channelId?.takeIf {
+        controls != null && showsRecordButton(it, channelHidden, controls.profileAllowed, inPipMode)
+    }
+    val currentChannelId by rememberUpdatedState(shownChannelId)
+    val currentControls by rememberUpdatedState(controls)
+    LaunchedEffect(shownChannelId) { sheet = null }
+
+    fun open(next: RecordSheet) {
+        sheet = next
+        drawnSheet = next
+    }
+
+    // [nowUtcMs] is up to half a minute old, which would hide a recording that just started.
+    val button = remember(controls?.uiState, shownChannelId, programmes, nowUtcMs, findingProgramme) {
+        if (controls == null || shownChannelId == null) {
+            null
+        } else if (findingProgramme) {
+            RecordButtonState.Busy
+        } else {
+            val nowMs = System.currentTimeMillis()
+            playerRecordState(controls.uiState, shownChannelId, nowNextFor(programmes, nowMs).now, nowMs)
+        }
+    }
+
+    val overdueId = (button as? RecordButtonState.Scheduled)?.recording
+        ?.takeIf { it.shouldHaveStartedBy(System.currentTimeMillis()) }
+        ?.id
+    LaunchedEffect(overdueId) {
+        if (overdueId != null) {
+            delay(RECORDING_RECHECK_MS)
+            currentControls?.onRefresh?.invoke()
+        }
+    }
+
+    fun requestFor(id: Int, known: List<GuideProgrammeDto>, from: PlayerRecordControls) = recordingRequestFor(
+        channelId = id,
+        programme = null,
+        programmesOnChannel = known,
+        nowMs = System.currentTimeMillis(),
+        padding = from.padding,
+        paddingSupported = from.uiState.canPadRecordings,
+    )
+
+    fun findProgramme(id: Int, from: PlayerRecordControls) {
+        findingProgramme = true
+        scope.launch {
+            try {
+                val found = withTimeoutOrNull(FIND_PROGRAMME_TIMEOUT_MS) {
+                    from.findProgrammes(id, System.currentTimeMillis())
+                }.orEmpty()
+                val request = requestFor(id, found, from)
+                if (request != null) {
+                    from.onSchedule(request)
+                } else if (currentChannelId == id) {
+                    open(RecordSheet.PickLength(channelId = id, channelName = channelName))
+                }
+            } finally {
+                findingProgramme = false
+            }
+        }
+    }
+
+    fun perform(step: RecordStep) {
+        val from = controls ?: return
+        when (step) {
+            RecordStep.None -> Unit
+            RecordStep.CloseSheet -> sheet = null
+            is RecordStep.OpenSheet -> open(step.sheet)
+            is RecordStep.Schedule -> from.onSchedule(step.request)
+            RecordStep.FindProgramme -> shownChannelId?.let { findProgramme(it, from) }
+            is RecordStep.Stop -> {
+                sheet = null
+                from.onStop(step.recordingId)
+            }
+            is RecordStep.Delete -> {
+                sheet = null
+                from.onDelete(step.recordingId)
+            }
+        }
+    }
+
+    return PlayerRecordUi(
+        button = button,
+        sheet = sheet,
+        drawnSheet = drawnSheet,
+        onPress = {
+            if (controls != null && shownChannelId != null && button != null) {
+                val request = requestFor(shownChannelId, programmes, controls)
+                perform(recordPressStep(button, request, controls.uiState.canStopRecordings))
+            }
+        },
+        onOption = { option -> sheet?.let { perform(recordOptionStep(it, option)) } },
+        onPickLength = { minutes ->
+            (sheet as? RecordSheet.PickLength)?.let { picked ->
+                sheet = null
+                manualRecordingRequest(
+                    channelId = picked.channelId,
+                    channelName = picked.channelName,
+                    durationMinutes = minutes,
+                    nowMs = System.currentTimeMillis(),
+                )?.let { controls?.onSchedule?.invoke(it) }
+            }
+        },
+        onCloseSheet = { sheet = null },
+    )
+}
+
+/**
+ * The record button in the player's top bar, styled like the discs beside it. On a narrow window, or with
+ * large text, it drops its label so the channel name and the other buttons keep their place.
+ */
+@Composable
+internal fun PlayerRecordButton(
+    state: RecordButtonState,
+    onClick: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val windowWidthDp = with(density) { LocalWindowInfo.current.containerSize.width.toDp().value }
+    val showLabel = recordButtonShowsLabel(windowWidthDp, density.fontScale)
+    val enabled = state != RecordButtonState.Busy
+    val label = stringResource(
+        when (state) {
+            RecordButtonState.Idle, RecordButtonState.Busy -> R.string.livetv_phone_action_record
+            is RecordButtonState.Scheduled -> R.string.livetv_phone_recording_state_scheduled
+            is RecordButtonState.Recording -> R.string.livetv_phone_recording_state_recording
+        },
+    )
+    val description = stringResource(R.string.livetv_phone_recording_button)
+    val spokenState = stringResource(
+        when (state) {
+            RecordButtonState.Idle -> R.string.livetv_phone_recording_state_idle
+            RecordButtonState.Busy -> R.string.livetv_phone_recording_state_busy
+            is RecordButtonState.Scheduled -> R.string.livetv_phone_recording_state_scheduled
+            is RecordButtonState.Recording -> R.string.livetv_phone_recording_state_recording
+        },
+    )
+    val pressLabel = stringResource(
+        when (state) {
+            RecordButtonState.Idle, RecordButtonState.Busy -> R.string.livetv_phone_recording_press_record
+            is RecordButtonState.Scheduled -> R.string.livetv_phone_recording_cancel_scheduled
+            is RecordButtonState.Recording -> R.string.livetv_phone_recording_press_options
+        },
+    )
+    Row(
+        modifier = Modifier
+            // A disabled button lets taps through, and a tap on the picture hides the controls.
+            .then(if (enabled) Modifier else Modifier.pointerInput(Unit) { detectTapGestures() })
+            .minimumInteractiveComponentSize()
+            .sizeIn(minWidth = 40.dp, minHeight = 40.dp)
+            .clip(CircleShape)
+            .background(LiveTvPhoneColors.PlayerDisc)
+            .border(1.dp, LiveTvPhoneColors.PlayerDiscStroke, CircleShape)
+            .semantics {
+                contentDescription = description
+                stateDescription = spokenState
+            }
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = pressLabel, onClick = onClick)
+            .padding(horizontal = if (showLabel) 14.dp else 0.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RecordStateIcon(state = state, large = !showLabel)
+        if (showLabel) {
+            Text(
+                text = label,
+                color = LiveTvPhoneColors.Paper,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecordStateIcon(state: RecordButtonState, large: Boolean) {
+    val size = if (large) 20.dp else 16.dp
+    if (state == RecordButtonState.Busy) {
+        CircularProgressIndicator(
+            color = LiveTvPhoneColors.Paper,
+            strokeWidth = 2.dp,
+            modifier = Modifier.size(size).clearAndSetSemantics {},
+        )
+        return
+    }
+    val recording = state is RecordButtonState.Recording
+    Icon(
+        imageVector = when (state) {
+            is RecordButtonState.Recording -> Icons.Filled.FiberManualRecord
+            is RecordButtonState.Scheduled -> Icons.Outlined.Schedule
+            else -> Icons.Outlined.FiberManualRecord
+        },
+        contentDescription = null,
+        tint = if (recording) LiveTvPhoneColors.Destructive else LiveTvPhoneColors.Paper,
+        modifier = Modifier.size(size),
+    )
+}
+
+/** The player's side sheet for [sheet]: how long to record, or how a recording ends. */
+@Composable
+internal fun PlayerRecordSheetOverlay(
+    sheet: RecordSheet,
+    onOption: (RecordOption) -> Unit,
+    onPickLength: (minutes: Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val body = recordSheetBody(sheet)
+    val openedAtMs = remember(sheet) { SystemClock.uptimeMillis() }
+    PlayerOptionSideSheet(title = recordSheetTitle(sheet), onDismiss = onDismiss) {
+        if (body != null) {
+            item(key = "body") {
+                Text(
+                    text = body,
+                    color = LiveTvPhoneColors.PlayerGraphite,
+                    style = LiveTvPhoneText.Body,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                )
+            }
+        }
+        if (sheet is RecordSheet.PickLength) {
+            MANUAL_RECORDING_DURATION_OPTIONS_MINUTES.forEach { minutes ->
+                item(key = minutes) {
+                    RecordSheetRow(label = recordingMinutesLabel(minutes), onClick = { onPickLength(minutes) })
+                }
+            }
+        }
+        recordOptions(sheet).forEach { option ->
+            item(key = option) {
+                RecordSheetRow(
+                    label = stringResource(option.labelRes),
+                    onClick = {
+                        if (SystemClock.uptimeMillis() - openedAtMs >= DOUBLE_TAP_GUARD_MS) onOption(option)
+                    },
+                    color = if (option.destructive) LiveTvPhoneColors.Destructive else LiveTvPhoneColors.Paper,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordSheetRow(
+    label: String,
+    onClick: () -> Unit,
+    color: Color = LiveTvPhoneColors.Paper,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .liveTvRowDivider(show = true, startInset = 18.dp, color = LiveTvPhoneColors.PlayerGroupSeparator)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = label,
+            color = color,
+            style = LiveTvPhoneText.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+        )
+    }
+}

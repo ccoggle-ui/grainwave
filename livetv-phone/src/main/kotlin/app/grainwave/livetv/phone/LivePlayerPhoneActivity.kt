@@ -13,6 +13,7 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -41,12 +42,14 @@ import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.guide.GuideWindowCache
+import app.grainwave.livetv.guide.GuideWindowLoader
 import app.grainwave.livetv.phone.ui.LiveTvPhoneTheme
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
 import app.grainwave.livetv.player.LiveTimeshift
 import app.grainwave.livetv.recordings.RecordingsSource
+import app.grainwave.livetv.recordings.RecordingsViewModel
 import app.grainwave.livetv.recordings.toPlayTarget
 import app.grainwave.livetv.repository.ChannelGroupIds
 import app.grainwave.livetv.zap.ChannelNavigator
@@ -109,6 +112,9 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private val lastChannels: LastChannelTracker by inject()
     private val zapScheduler: ZapScheduler by inject()
     private val recordingsSource: RecordingsSource by inject()
+    private val recordings: RecordingsViewModel by inject()
+    private val guideWindowLoader: GuideWindowLoader by inject()
+    private val recordingsRefresh = RecordingsRefreshPolicy()
     private val preferences: LiveTvPreferences by inject()
     private val profileGate: LiveTvProfileGate by inject()
     private val liveCastUi: LiveCastUi? by lazy { getKoin().getOrNull<LiveCastUi>() }
@@ -319,6 +325,12 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                         onGoLive = controller::goLive,
                         liveCastUi = liveCastUi,
                         castHandoff = castHandoff,
+                        record = rememberPlayerRecordControls(
+                            recordings = recordings,
+                            preferences = preferences,
+                            profileGate = profileGate,
+                            guideWindowLoader = guideWindowLoader,
+                        ),
                     )
                     }
                 }
@@ -374,6 +386,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         isActivityResumed = true
         pipAllowed = supportsLivePip() && isLivePipAllowed()
         updateKeepScreenOn()
+        refreshRecordings(RecordingsRefreshTrigger.RESUMED)
     }
 
     override fun onPause() {
@@ -525,6 +538,9 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                         }
                     }
                 },
+                capturedDurationMs = launchIntent
+                    ?.getLongExtra(EXTRA_RECORDING_DURATION_MS, 0L)
+                    ?.takeIf { it > 0L },
             )
             return
         }
@@ -556,6 +572,15 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         focusChannelId = channel.id.toString()
         focusChannelName = channel.name
         controller.tune(channel)
+        refreshRecordings(RecordingsRefreshTrigger.TUNED)
+    }
+
+    private fun refreshRecordings(trigger: RecordingsRefreshTrigger) {
+        if (!begun || released) return
+        val channelId = focusChannelId?.toIntOrNull()
+        if (recordingsRefresh.shouldRefresh(trigger, channelId, SystemClock.elapsedRealtime())) {
+            recordings.refresh()
+        }
     }
 
     private fun zap(direction: ZapDirection) {
@@ -919,6 +944,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         const val EXTRA_RECORDING_HLS: String = "app.grainwave.livetv.phone.EXTRA_RECORDING_HLS"
         const val EXTRA_RECORDING_ID: String = "app.grainwave.livetv.phone.EXTRA_RECORDING_ID"
         const val EXTRA_RECORDING_EXPIRES_AT_MS: String = "app.grainwave.livetv.phone.EXTRA_RECORDING_EXPIRES_AT_MS"
+        const val EXTRA_RECORDING_DURATION_MS: String = "app.grainwave.livetv.phone.EXTRA_RECORDING_DURATION_MS"
         private const val NO_EXPIRES_AT_MS: Long = Long.MIN_VALUE
 
         /** Builds an [Intent] that plays the recording at [url] (a signed relay URL) in this player. */
@@ -929,6 +955,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             hls: Boolean,
             recordingId: String? = null,
             expiresAtMs: Long? = null,
+            capturedDurationMs: Long? = null,
         ): Intent = Intent(context, LivePlayerPhoneActivity::class.java)
             .putExtra(EXTRA_RECORDING_TITLE, title)
             .putExtra(EXTRA_RECORDING_URL, url)
@@ -936,6 +963,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
             .apply {
                 if (!recordingId.isNullOrBlank()) putExtra(EXTRA_RECORDING_ID, recordingId)
                 if (expiresAtMs != null) putExtra(EXTRA_RECORDING_EXPIRES_AT_MS, expiresAtMs)
+                if (capturedDurationMs != null) putExtra(EXTRA_RECORDING_DURATION_MS, capturedDurationMs)
             }
 
         /** Builds an [Intent] that opens [LivePlayerPhoneActivity] tuned to [channelId]. */
