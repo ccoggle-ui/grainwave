@@ -3114,6 +3114,8 @@ fun AppNavigation(
         // audiobook first (iOS closes its players at the same boundaries).
         LaunchedEffect(currentRoute) {
             if (currentRoute in AudiobookSessionEndingRoutes) audiobookSession.stop()
+            // GRAINWAVE-SEAM: live tv — Watch Party video plays inside MainActivity rather than SoloPlayer
+            if (currentRoute == Route.Player.ROUTE) app.grainwave.livetv.phone.LiveTvPhonePlayerWindow.closeForOtherVideo()
         }
         // Solo video is the other way round: it ends the audiobook as its
         // window opens, and closes at those same screens and at Change Account.

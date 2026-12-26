@@ -60,6 +60,8 @@ internal class SoloPlayer(
      */
     fun open(context: Context, route: String, remoteCommand: String? = null, askedBy: String = viewer()) {
         if (askedBy != viewer()) return
+        // GRAINWAVE-SEAM: live tv — close any Live TV player or PiP before opening a film
+        app.grainwave.livetv.phone.LiveTvPhonePlayerWindow.closeForOtherVideo()
         owner = askedBy
         opening = UUID.randomUUID().toString()
         context.startActivity(

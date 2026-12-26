@@ -704,6 +704,10 @@ val androidModule = module {
     }
     single { org.siloserver.silo.android.SiloPresence(get(), get()) }
     single { org.siloserver.silo.android.ui.navigation.SoloPlayer(get(), get(), get<org.siloserver.silo.common.player.PlaybackSessionLifecycle>()::awaitPlayerExit) }
+    // GRAINWAVE-SEAM: live tv — close solo video when local Live TV or a recording starts
+    single<app.grainwave.livetv.phone.LiveTvOtherVideo> {
+        app.grainwave.livetv.phone.LiveTvOtherVideo(get<org.siloserver.silo.android.ui.navigation.SoloPlayer>()::close)
+    }
     single {
         org.siloserver.silo.android.profiles.ProfileReturnDecision(
             get(), get(), get(), get(), get(), get(),
