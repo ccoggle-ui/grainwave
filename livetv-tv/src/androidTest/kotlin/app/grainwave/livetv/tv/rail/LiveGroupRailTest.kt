@@ -38,10 +38,11 @@ class LiveGroupRailTest {
     fun selectingAGroupEmitsItsId() {
         val selected = mutableListOf<String>()
         val railRequester = FocusRequester()
+        val guideRequester = FocusRequester()
         composeRule.setContent {
             RailHost(
                 railRequester = railRequester,
-                guideRequester = FocusRequester(),
+                guideRequester = guideRequester,
                 onSelect = { selected.add(it) },
             )
         }

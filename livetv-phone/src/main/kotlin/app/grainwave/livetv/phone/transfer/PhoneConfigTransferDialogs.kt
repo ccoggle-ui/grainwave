@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -130,6 +131,7 @@ fun PhoneExportSetupCodeDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
@@ -197,7 +199,7 @@ fun PhoneExportSetupCodeDialog(
                         onGenerate = {
                             if (isGenerating) return@ExportConfigureContent
                             if (!includeSiloServer && !includeLiveTvPrefs && !includeM3uSources) {
-                                exportError = context.getString(R.string.livetv_transfer_error_nothing_selected)
+                                exportError = resources.getString(R.string.livetv_transfer_error_nothing_selected)
                                 return@ExportConfigureContent
                             }
                             scope.launch {
@@ -232,7 +234,7 @@ fun PhoneExportSetupCodeDialog(
                             val systemClipboard = context.getSystemService(ClipboardManager::class.java)
                             if (systemClipboard != null) {
                                 val clip = ClipData.newPlainText(
-                                    context.getString(R.string.livetv_transfer_import_code_label),
+                                    resources.getString(R.string.livetv_transfer_import_code_label),
                                     result.formattedCode,
                                 )
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -257,13 +259,13 @@ fun PhoneExportSetupCodeDialog(
                                     -> isRevoked = true
 
                                     is ConfigTransferResult.RateLimited ->
-                                        revokeError = context.getString(R.string.livetv_transfer_error_rate_limited)
+                                        revokeError = resources.getString(R.string.livetv_transfer_error_rate_limited)
 
                                     is ConfigTransferResult.NetworkError ->
-                                        revokeError = context.getString(R.string.livetv_transfer_error_network)
+                                        revokeError = resources.getString(R.string.livetv_transfer_error_network)
 
                                     else ->
-                                        revokeError = context.getString(R.string.livetv_transfer_error_revoke_failed)
+                                        revokeError = resources.getString(R.string.livetv_transfer_error_revoke_failed)
                                 }
                                 isRevoking = false
                             }
@@ -295,6 +297,7 @@ fun PhoneImportSetupCodeDialog(
     persistServerInRegistry: Boolean = true,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     var step by remember { mutableStateOf<ImportStep>(ImportStep.EnterCode) }
@@ -430,7 +433,7 @@ fun PhoneImportSetupCodeDialog(
                                     isApplying = false
                                     if (summary.liveTvWithheld && summary.appliedServerUrl == null) {
                                         // Blocked since the preview, which must not stay on screen.
-                                        lookupError = context.getString(R.string.livetv_phone_profile_blocked)
+                                        lookupError = resources.getString(R.string.livetv_phone_profile_blocked)
                                         step = ImportStep.EnterCode
                                     } else {
                                         step = ImportStep.Applied(summary)

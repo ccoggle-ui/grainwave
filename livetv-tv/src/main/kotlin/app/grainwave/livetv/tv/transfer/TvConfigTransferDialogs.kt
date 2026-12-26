@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -136,6 +137,7 @@ fun TvExportSetupCodeDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     var step by remember { mutableStateOf<ExportDialogStep>(ExportDialogStep.Options) }
@@ -309,7 +311,7 @@ fun TvExportSetupCodeDialog(
                                 style = LiveTvDialogActionStyle.Primary,
                                 onClick = {
                                     if (!includeSiloServer && !includeLiveTvPrefs && !includeM3uSources) {
-                                        errorMessage = context.getString(R.string.livetv_tv_transfer_export_none_selected)
+                                        errorMessage = resources.getString(R.string.livetv_tv_transfer_export_none_selected)
                                         return@LiveTvDialogButton
                                     }
                                     errorMessage = null
@@ -537,7 +539,7 @@ fun TvExportSetupCodeDialog(
                                             }
                                             else -> {
                                                 isRevoking = false
-                                                revokeErrorMessage = context.getString(
+                                                revokeErrorMessage = resources.getString(
                                                     R.string.livetv_tv_transfer_error_revoke_failed,
                                                 )
                                             }
@@ -587,6 +589,7 @@ fun TvImportSetupCodeDialog(
     persistServerInRegistry: Boolean = true,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     var step by remember { mutableStateOf<ImportDialogStep>(ImportDialogStep.EnterCode) }
@@ -1130,13 +1133,13 @@ fun TvImportSetupCodeDialog(
                                                 selectedSourceIndices.isEmpty() &&
                                                 (hasSiloServer || hasLiveTvPrefs || preview.payload.m3uSources.isNotEmpty() || preview.hiddenCount == 0)
                                             if (nothingSelected) {
-                                                previewError = context.getString(
+                                                previewError = resources.getString(
                                                     R.string.livetv_tv_transfer_preview_error_none_selected,
                                                 )
                                                 return@LiveTvDialogButton
                                             }
                                             if (selectedSourceIndices.isNotEmpty() && !lawfulSourceConfirmed) {
-                                                previewError = context.getString(
+                                                previewError = resources.getString(
                                                     R.string.livetv_tv_transfer_preview_error_lawful_required,
                                                 )
                                                 return@LiveTvDialogButton
@@ -1157,7 +1160,7 @@ fun TvImportSetupCodeDialog(
                                                     isApplying = false
                                                     if (summary.liveTvWithheld && summary.appliedServerUrl == null) {
                                                         // Blocked since the preview, which must not stay on screen.
-                                                        lookupError = context.getString(R.string.livetv_root_profile_blocked)
+                                                        lookupError = resources.getString(R.string.livetv_root_profile_blocked)
                                                         step = ImportDialogStep.EnterCode
                                                     } else {
                                                         onApplied(summary)

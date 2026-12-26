@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -187,6 +188,7 @@ fun TvCreateBackupDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     var step by remember { mutableStateOf<CreateBackupStep>(CreateBackupStep.Configure) }
@@ -255,7 +257,7 @@ fun TvCreateBackupDialog(
             } catch (_: Exception) {
                 step = CreateBackupStep.UploadError(
                     backupResult = backupResult,
-                    message = context.getString(R.string.livetv_tv_backup_relay_error_unavailable),
+                    message = resources.getString(R.string.livetv_tv_backup_relay_error_unavailable),
                 )
             }
         }
@@ -264,11 +266,11 @@ fun TvCreateBackupDialog(
     fun startCreateBackup() {
         if (isBusy) return
         if (passphrase.length < MIN_PASSPHRASE_LENGTH || passphrase.isBlank()) {
-            configureError = context.getString(R.string.livetv_tv_backup_error_passphrase_short)
+            configureError = resources.getString(R.string.livetv_tv_backup_error_passphrase_short)
             return
         }
         if (passphrase != confirmPassphrase) {
-            configureError = context.getString(R.string.livetv_tv_backup_error_passphrase_mismatch)
+            configureError = resources.getString(R.string.livetv_tv_backup_error_passphrase_mismatch)
             return
         }
         configureError = null
@@ -300,12 +302,12 @@ fun TvCreateBackupDialog(
                     }
 
                     BackupResult.InvalidPassphrase -> {
-                        configureError = context.getString(R.string.livetv_tv_backup_error_passphrase_short)
+                        configureError = resources.getString(R.string.livetv_tv_backup_error_passphrase_short)
                         step = CreateBackupStep.Configure
                     }
 
                     is BackupResult.ValidationFailed -> {
-                        configureError = context.getString(
+                        configureError = resources.getString(
                             R.string.livetv_tv_backup_error_validation,
                             outcome.errors.firstOrNull().orEmpty(),
                         )
@@ -315,7 +317,7 @@ fun TvCreateBackupDialog(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                configureError = context.getString(R.string.livetv_tv_backup_relay_error_unavailable)
+                configureError = resources.getString(R.string.livetv_tv_backup_relay_error_unavailable)
                 step = CreateBackupStep.Configure
             }
         }
@@ -930,19 +932,19 @@ fun TvCreateBackupDialog(
                                                         }
 
                                                         is ConfigTransferResult.RateLimited -> {
-                                                            revokeError = context.getString(
+                                                            revokeError = resources.getString(
                                                                 R.string.livetv_tv_backup_relay_error_rate_limited,
                                                             )
                                                         }
 
                                                         is ConfigTransferResult.NetworkError -> {
-                                                            revokeError = context.getString(
+                                                            revokeError = resources.getString(
                                                                 R.string.livetv_tv_backup_relay_error_network,
                                                             )
                                                         }
 
                                                         else -> {
-                                                            revokeError = context.getString(
+                                                            revokeError = resources.getString(
                                                                 R.string.livetv_tv_backup_relay_error_revoke_failed,
                                                             )
                                                         }
@@ -1009,6 +1011,7 @@ fun TvRestoreBackupFromCodeDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     var step by remember { mutableStateOf<RestoreDialogStep>(RestoreDialogStep.EnterCode) }
@@ -1086,14 +1089,14 @@ fun TvRestoreBackupFromCodeDialog(
                         val blob = outcome.result.blob
                         when (val headerCheck = repository.previewRestore(blob, "")) {
                             is BackupPreviewOutcome.UnsupportedVersion -> {
-                                codeError = context.getString(
+                                codeError = resources.getString(
                                     R.string.livetv_tv_backup_error_unsupported_version,
                                     headerCheck.version,
                                 )
                             }
 
                             is BackupPreviewOutcome.Corrupt -> {
-                                codeError = context.getString(R.string.livetv_tv_backup_error_corrupt)
+                                codeError = resources.getString(R.string.livetv_tv_backup_error_corrupt)
                             }
 
                             else -> {
@@ -1111,7 +1114,7 @@ fun TvRestoreBackupFromCodeDialog(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                codeError = context.getString(R.string.livetv_tv_backup_relay_error_unavailable)
+                codeError = resources.getString(R.string.livetv_tv_backup_relay_error_unavailable)
             } finally {
                 isDownloading = false
             }
@@ -1151,7 +1154,7 @@ fun TvRestoreBackupFromCodeDialog(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                unlockError = context.getString(R.string.livetv_tv_backup_error_restore_failed)
+                unlockError = resources.getString(R.string.livetv_tv_backup_error_restore_failed)
             } finally {
                 isUnlocking = false
             }
@@ -1863,7 +1866,7 @@ fun TvRestoreBackupFromCodeDialog(
                                             onClick = {
                                                 if (isRestoring) return@LiveTvDialogButton
                                                 if (!hasAnySelection) {
-                                                    restoreError = context.getString(
+                                                    restoreError = resources.getString(
                                                         R.string.livetv_tv_backup_preview_error_none_selected,
                                                     )
                                                     return@LiveTvDialogButton
@@ -1904,7 +1907,7 @@ fun TvRestoreBackupFromCodeDialog(
                                                     } catch (cancelled: CancellationException) {
                                                         throw cancelled
                                                     } catch (_: Exception) {
-                                                        restoreError = context.getString(
+                                                        restoreError = resources.getString(
                                                             R.string.livetv_tv_backup_error_restore_failed,
                                                         )
                                                     } finally {
