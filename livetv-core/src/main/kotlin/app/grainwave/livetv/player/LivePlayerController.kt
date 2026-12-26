@@ -654,8 +654,7 @@ class ExoLivePlayerEngine(
                 .setUri(Uri.parse(url))
                 .setMimeType(MimeTypes.APPLICATION_M3U8)
                 .build()
-            // A running recording is a live playlist, which would otherwise open near its live end.
-            exoPlayer.setMediaItem(item, 0L)
+            exoPlayer.setMediaItem(item, RUNNING_RECORDING_START_MS)
         } else {
             exoPlayer.setMediaSource(recordingMediaSource(url))
         }
@@ -677,7 +676,7 @@ class ExoLivePlayerEngine(
                 .setUri(Uri.parse(url))
                 .setMimeType(MimeTypes.APPLICATION_M3U8)
                 .build()
-            exoPlayer.setMediaItem(item, startPositionMs)
+            exoPlayer.setMediaItem(item, startPositionMs.coerceAtLeast(RUNNING_RECORDING_START_MS))
         } else {
             exoPlayer.setMediaSource(recordingMediaSource(url), startPositionMs)
         }
@@ -1042,6 +1041,9 @@ class ExoLivePlayerEngine(
         const val STALL_POLL_MS: Long = 500L
         const val STALLED_DECODERS_PREFS: String = "livetv_stalled_decoders"
         const val STREAM_VARIANT_PREFS: String = "livetv_stream_variant"
+
+        /** A running recording is a live playlist, and ExoPlayer turns a start of 0 into near live. */
+        const val RUNNING_RECORDING_START_MS: Long = 1L
 
         fun playbackStateName(state: Int): String =
             when (state) {
