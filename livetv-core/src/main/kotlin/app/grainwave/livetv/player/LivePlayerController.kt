@@ -1484,6 +1484,15 @@ class LivePlayerController(
         timeshiftController.seekLive(deltaMs)
     }
 
+    /**
+     * Seeks to the held pause point so a newly attached video surface receives a decoded frame,
+     * without moving the pause point, changing state, or starting playback.
+     */
+    fun redrawPausedFrame() {
+        if (released || recordingMode) return
+        timeshiftController.redrawPausedFrame()
+    }
+
     /** Leaves timeshift, ends the HLS session, and returns to live `.ts` keeping audio and subtitles. */
     fun goLive() {
         if (released || recordingMode) return

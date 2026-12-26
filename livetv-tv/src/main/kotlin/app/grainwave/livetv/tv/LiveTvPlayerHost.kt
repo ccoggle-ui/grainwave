@@ -114,16 +114,21 @@ import app.grainwave.livetv.zap.NumberEntryBuffer
 import app.grainwave.livetv.zap.ZapChannelSource
 import app.grainwave.livetv.zap.ZapDirection
 import app.grainwave.livetv.zap.ZapTarget
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.compose.koinInject
 
 /** Wall-clock source for the mini-guide's now-and-next. A stable reference, so its idle timer is not restarted. */
 private val epochClockMs: () -> Long = System::currentTimeMillis
+
+/** Longest wait for the video surface after the activity starts again. */
+private const val VIDEO_SURFACE_WAIT_MS: Long = 3_000L
 
 /**
  * Owns the Live TV root's single [LivePlayerController]. The guide preview and the fullscreen
@@ -340,6 +345,35 @@ internal class LiveTvPlayback(
     /** Guide preview released: frees the stream. Never called while the fullscreen player owns it. */
     fun stopPreview() {
         if (!closed) controller.stop()
+    }
+
+    /** Waits, for a few seconds at most, until the player has a surface to draw on again. */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    suspend fun awaitVideoSurface(): Boolean {
+        if (closed) return false
+        val player = controller.player ?: return false
+        if (player.surfaceSize.width > 0 && player.surfaceSize.height > 0) return true
+        val attached = CompletableDeferred<Unit>()
+        val listener = object : Player.Listener {
+            override fun onSurfaceSizeChanged(width: Int, height: Int) {
+                if (width > 0 && height > 0) attached.complete(Unit)
+            }
+        }
+        player.addListener(listener)
+        return try {
+            if (player.surfaceSize.width > 0 && player.surfaceSize.height > 0) {
+                true
+            } else {
+                withTimeoutOrNull(VIDEO_SURFACE_WAIT_MS) { attached.await() } != null && !closed
+            }
+        } finally {
+            player.removeListener(listener)
+        }
+    }
+
+    /** Draws the paused picture again on a new surface when the pause is still safely within the buffer. */
+    fun redrawHeldPicture() {
+        if (!closed) controller.redrawPausedFrame()
     }
 
     /** Plays the recording at [url] on the shared player. The live channel stops first, as a tune does. */

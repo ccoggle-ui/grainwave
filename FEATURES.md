@@ -108,7 +108,7 @@ Grainwave ships no channels, playlists, or streams. Live TV comes from a self-ho
 | Sports hub (scores, follows, alerts) | ✅ | ✅ | |
 | Device Setup Transfer | ✅ | ✅ | Encrypted transfer code between devices; see `PRIVACY.md` |
 | Cast a live channel | ✅ | ✅ | Phone sender, TV receiver |
-| Pause live TV | ✅ | ✅ | Up to the length the gateway advertises (`live.pause`); jump 10 s, Go to live. Not on local sources, in multi-view, or while casting. On TV, OK pauses and Left opens the mini guide |
+| Pause live TV | ✅ | ✅ | Up to the length the gateway advertises (`live.pause`); jump 10 s, Go to live. Not on local sources, in multi-view, or while casting. On TV, OK pauses, Left opens the mini guide, and the pause outlasts the screensaver but not Home or sleep |
 | Audio track, subtitle/caption, and picture shape (aspect/zoom) choice in live playback | ✅ | ✅ | `LiveAspectMode` for picture shape |
 | Per-source EPG time offset | ✅ | ✅ | `epgOffsetMinutes` per source |
 | Local M3U/XMLTV sources with channel numbers and manual order | ✅ | ✅ | User-added sources only; the app ships none |

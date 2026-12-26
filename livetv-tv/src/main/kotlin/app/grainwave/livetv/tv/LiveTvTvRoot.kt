@@ -3,9 +3,13 @@ package app.grainwave.livetv.tv
 
 import android.Manifest
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
+import android.os.PowerManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -31,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
@@ -62,6 +68,7 @@ import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.LivePerf
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.player.LiveTimeshift
 import app.grainwave.livetv.player.MultiViewCapability
 import app.grainwave.livetv.player.MultiViewLimits
 import app.grainwave.livetv.player.MultiViewPlayerPool
@@ -126,6 +133,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -475,16 +483,15 @@ private fun LiveTvHome(
 
     // Pressing Home stops the activity without disposing LiveTvHome. Release active live,
     // recording and multi-view streams on ON_STOP so gateway stream slots and audio stop at once,
-    // and move off fullscreen playback surfaces so resume lands on a sane screen.
+    // and move off fullscreen playback surfaces so resume lands on a sane screen. The one exception is
+    // a pause covered by the screensaver, which LivePauseKeeper holds until the viewer is back.
     val context = LocalContext.current
     var hostStarted by remember(context) {
         mutableStateOf(
             context.findLifecycleOwner()?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) ?: true,
         )
     }
-    val onHostStop by rememberUpdatedState {
-        if ((context.findLifecycleOwner() as? Activity)?.isChangingConfigurations == true) return@rememberUpdatedState
-        hostStarted = false
+    val endStoppedPlayback by rememberUpdatedState {
         cancelPendingMultiView()
         val lastChannelId = playback.lastShownChannelId()
         val wasRecording = playback.controller.recording.value != null
@@ -521,6 +528,78 @@ private fun LiveTvHome(
             }
         }
     }
+    val pauseKeeper = remember(scope) { LivePauseKeeper(scope) { endStoppedPlayback() } }
+    var pauseRedrawJob by remember { mutableStateOf<Job?>(null) }
+    fun cancelPauseRedraw() {
+        pauseRedrawJob?.cancel()
+        pauseRedrawJob = null
+    }
+    val onHostStop by rememberUpdatedState {
+        if ((context.findLifecycleOwner() as? Activity)?.isChangingConfigurations == true) return@rememberUpdatedState
+        hostStarted = false
+        cancelPauseRedraw()
+        val timeshift = playback.controller.timeshift
+        // Anything but the player's own pause, another screen included, counts as nothing to keep.
+        fun shownOn(current: LiveTvScreen, value: LiveTimeshift): LiveTimeshift =
+            if (current == LiveTvScreen.Player) value else LiveTimeshift.Unavailable
+        val kept = pauseKeeper.onHostStop(
+            shown = shownOn(screen, timeshift.value),
+            changes = combine(snapshotFlow { screen }, timeshift) { current, value -> shownOn(current, value) },
+            interactive = context.getSystemService(PowerManager::class.java)?.isInteractive != false,
+        )
+        if (kept) {
+            cancelPendingMultiView()
+            playback.cancelPending()
+            // A pause still being set up must stay a pause if it fails, not go back to playing live.
+            playback.controller.holdPause()
+        } else {
+            endStoppedPlayback()
+        }
+    }
+    val onHostStart by rememberUpdatedState {
+        hostStarted = true
+        cancelPauseRedraw()
+        if (pauseKeeper.onHostStart()) {
+            val job = scope.launch {
+                val self = coroutineContext[Job]
+                try {
+                    if (playback.awaitVideoSurface() && hostStarted) {
+                        playback.redrawHeldPicture()
+                    }
+                } finally {
+                    if (pauseRedrawJob === self) {
+                        pauseRedrawJob = null
+                    }
+                }
+            }
+            if (job.isActive) {
+                pauseRedrawJob = job
+            }
+        }
+    }
+    DisposableEffect(context, pauseKeeper) {
+        val appContext = context.applicationContext
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                when (intent.action) {
+                    Intent.ACTION_DREAMING_STARTED -> pauseKeeper.onDreamStarted()
+                    Intent.ACTION_DREAMING_STOPPED -> pauseKeeper.onDreamStopped()
+                    Intent.ACTION_SCREEN_OFF -> pauseKeeper.onScreenOff()
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_DREAMING_STARTED)
+            addAction(Intent.ACTION_DREAMING_STOPPED)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        ContextCompat.registerReceiver(appContext, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose {
+            appContext.unregisterReceiver(receiver)
+            cancelPauseRedraw()
+            pauseKeeper.cancel()
+        }
+    }
     DisposableEffect(context) {
         val lifecycle = context.findLifecycleOwner()?.lifecycle
         if (lifecycle == null) {
@@ -530,7 +609,7 @@ private fun LiveTvHome(
         hostStarted = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> hostStarted = true
+                Lifecycle.Event.ON_START -> onHostStart()
                 Lifecycle.Event.ON_STOP -> onHostStop()
                 else -> Unit
             }

@@ -675,6 +675,163 @@ class LiveTimeshiftTest {
             assertTrue("saw $seenAtStart", seenAtStart.all { it is LiveTimeshift.BehindLive })
         }
 
+    // ---------- Redrawing a paused frame after a new surface ----------
+
+    @Test
+    fun `redrawPausedFrame seeks to the paused position without changing state or pause point`() =
+        withController { controller ->
+            clock.now = 0L
+            pauseIntoHls(
+                controller,
+                initialWindowPosMs = 10_000L,
+                windowDurationMs = 20_000L,
+                windowStartInPeriodMs = 50_000L,
+            )
+            engine.seeks.clear()
+            engine.calls.clear()
+
+            // Clock advanced and window slid 4s, still covering pausedPeriodPosMs (60s), while published behindMs is still 0.
+            clock.now = 15_000L
+            engine.snapshot = engine.snapshot.copy(windowPositionMs = 6_000L, windowStartInPeriodMs = 54_000L)
+
+            controller.redrawPausedFrame()
+
+            assertEquals(listOf(6_000L), engine.seeks)
+            assertEquals(LiveTimeshift.Paused(behindMs = 0L, limitMs = LIMIT_MS), controller.timeshift.value)
+            assertFalse(engine.calls.contains("play"))
+
+            // Even if READY after the redraw reports a shifted keyframe, pausedPeriodPosMs stays at 60s.
+            engine.snapshot = engine.snapshot.copy(windowPositionMs = 8_000L, windowStartInPeriodMs = 54_000L)
+            engine.ready()
+            assertEquals(LiveTimeshift.Paused(behindMs = 15_000L, limitMs = LIMIT_MS), controller.timeshift.value)
+        }
+
+    @Test
+    fun `redrawPausedFrame does nothing when window slid past pause point and Play still reports SkippedForward`() =
+        withController { controller ->
+            collectingEvents(controller) { events ->
+                clock.now = 0L
+                pauseIntoHls(
+                    controller,
+                    initialWindowPosMs = 10_000L,
+                    windowDurationMs = 20_000L,
+                    windowStartInPeriodMs = 50_000L,
+                )
+                engine.seeks.clear()
+
+                // Fresh behindMs is under the limit, but the sliding window has moved past pausedPeriodPosMs (60s).
+                clock.now = 20_000L
+                engine.snapshot = engine.snapshot.copy(windowPositionMs = 0L, windowStartInPeriodMs = 75_000L)
+
+                controller.redrawPausedFrame()
+
+                assertTrue(engine.seeks.isEmpty())
+                assertTrue(events.isEmpty())
+                assertEquals(LiveTimeshift.Paused(behindMs = 0L, limitMs = LIMIT_MS), controller.timeshift.value)
+
+                controller.resumeLive()
+
+                assertEquals(listOf(0L), engine.seeks)
+                assertEquals(listOf(LiveTimeshiftEvent.SkippedForward(15_000L)), events)
+                assertTrue(controller.timeshift.value is LiveTimeshift.BehindLive)
+            }
+        }
+
+    @Test
+    fun `redrawPausedFrame does nothing when fresh behind time is near or over the limit though published behindMs is old`() =
+        withController { controller ->
+            clock.now = 0L
+            pauseIntoHls(
+                controller,
+                initialWindowPosMs = 10_000L,
+                windowDurationMs = 60_000L,
+                windowStartInPeriodMs = 50_000L,
+            )
+            engine.seeks.clear()
+            val stalePublished = LiveTimeshift.Paused(behindMs = 0L, limitMs = LIMIT_MS)
+            assertEquals(stalePublished, controller.timeshift.value)
+
+            // At the edge safety margin below limitMs: leave black rather than risk a 404.
+            clock.now = LIMIT_MS - LiveTimeshiftController.REDRAW_LIMIT_MARGIN_MS
+            controller.redrawPausedFrame()
+            assertTrue(engine.seeks.isEmpty())
+            assertEquals(stalePublished, controller.timeshift.value)
+
+            // Well past limitMs while the cached playlist still covers pausedPeriodPosMs and published behindMs is stale.
+            clock.now = LIMIT_MS + 10_000L
+            controller.redrawPausedFrame()
+            assertTrue(engine.seeks.isEmpty())
+            assertEquals(stalePublished, controller.timeshift.value)
+        }
+
+    @Test
+    fun `redrawPausedFrame does nothing during error recovery, after behind window, or when not paused on ready HLS`() =
+        withController { controller ->
+            // Unavailable (Idle)
+            controller.redrawPausedFrame()
+            assertTrue(engine.seeks.isEmpty())
+
+            // Live
+            controller.tune(CHANNEL)
+            engine.playing()
+            controller.redrawPausedFrame()
+            assertTrue(engine.seeks.isEmpty())
+
+            // Switching (after HLS swap, before READY)
+            engine.snapshot = LivePlaybackSnapshot(windowPositionMs = 20_000L, rawPts90k = 9_000_000L)
+            gateway.playlists.addLast(LiveTimeshiftPlaylistResult.Success(playlistWithSegments(7, 2.0)))
+            gateway.firstSegmentPts90k = 8_100_000L
+            controller.pauseLive()
+            assertTrue(controller.timeshift.value is LiveTimeshift.Switching)
+            controller.redrawPausedFrame()
+            assertTrue(engine.seeks.isEmpty())
+
+            // Ready and paused -> BehindLive
+            engine.snapshot =
+                LivePlaybackSnapshot(
+                    windowPositionMs = 10_000L,
+                    windowDurationMs = 20_000L,
+                    windowStartInPeriodMs = 50_000L,
+                    rawPts90k = 9_000_000L,
+                )
+            engine.ready()
+            controller.resumeLive()
+            engine.seeks.clear()
+            controller.redrawPausedFrame()
+            assertTrue(engine.seeks.isEmpty())
+
+            // Paused during IO error recovery
+            controller.pauseLive()
+            engine.error(LiveFailure(LiveFailureKind.IO))
+            assertTrue(controller.timeshift.value is LiveTimeshift.Paused)
+            controller.redrawPausedFrame()
+            assertTrue(engine.seeks.isEmpty())
+
+            // Recover, then fall behind live window while paused
+            waits.releaseAll()
+            engine.ready()
+            engine.error(LiveFailure(LiveFailureKind.BEHIND_LIVE_WINDOW))
+            assertTrue(controller.timeshift.value is LiveTimeshift.Paused)
+            controller.redrawPausedFrame()
+            assertTrue(engine.seeks.isEmpty())
+
+            // Lost
+            engine.error(LiveFailure(LiveFailureKind.UNKNOWN, status = 410))
+            assertTrue(controller.timeshift.value is LiveTimeshift.Lost)
+            controller.redrawPausedFrame()
+            assertTrue(engine.seeks.isEmpty())
+
+            // Paused on held .ts (not swapped to HLS)
+            controller.goLive()
+            engine.playing()
+            gateway.playlists.addLast(LiveTimeshiftPlaylistResult.Success(playlistWithSegments(7, 2.0)))
+            gateway.pauseSucceeds = false
+            engine.externalPauseRequested()
+            assertTrue(controller.timeshift.value is LiveTimeshift.Paused)
+            controller.redrawPausedFrame()
+            assertTrue(engine.seeks.isEmpty())
+        }
+
     // ---------- Waiting for an ended pause ----------
 
     @Test

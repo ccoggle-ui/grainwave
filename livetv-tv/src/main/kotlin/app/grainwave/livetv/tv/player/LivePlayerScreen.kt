@@ -3,6 +3,7 @@
 
 package app.grainwave.livetv.tv.player
 
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
@@ -128,6 +130,13 @@ fun LivePlayerScreen(
     val liveActive = state is LiveState.Playing || state is LiveState.Tuning || state is LiveState.Retrying
     val keepScreenOn = isPlayerPlaying || (liveActive && !pictureHeld)
     val keepLastFrame = timeshiftMode.isAwayFromLive()
+
+    // When the activity resumes during playback (a tune link, say), Android can copy the PlayerView's
+    // keepScreenOn into the window's own flags, where turning it off on the view no longer clears it.
+    val window = LocalContext.current.findActivity()?.window
+    DisposableEffect(window, keepScreenOn) {
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
 
     val focusRequester = remember { FocusRequester() }
     var bannerChannel by remember { mutableStateOf<LiveChannel?>(null) }

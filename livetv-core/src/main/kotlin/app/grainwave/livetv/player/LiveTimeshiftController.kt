@@ -103,6 +103,7 @@ internal class LiveTimeshiftController(
 
     private var inErrorRecovery: Boolean = false
     private var pausedFellBehindWindow: Boolean = false
+    private var redrawSeekInFlight: Boolean = false
     private var suppressNextBehindWindowSkip: Boolean = false
     private var pendingReanchorMediaOffsetMs: Long? = null
     private var pendingBehindWindowRecovery: BehindWindowRecovery? = null
@@ -175,6 +176,8 @@ internal class LiveTimeshiftController(
     fun onReady() {
         if (!swappedToHls) return
         val snap = engine.playbackSnapshot()
+        val fromRedraw = redrawSeekInFlight
+        redrawSeekInFlight = false
         inErrorRecovery = false
         resetRetryBudget()
         suppressNextBehindWindowSkip = false
@@ -227,7 +230,7 @@ internal class LiveTimeshiftController(
             lastKnownWindowPosMs = snap.windowPositionMs
             lastKnownPeriodPosMs = snap.periodPositionMs
             lastKnownRawPts90k = snap.rawPts90k
-            if (_timeshift.value is LiveTimeshift.Paused) {
+            if (_timeshift.value is LiveTimeshift.Paused && !fromRedraw) {
                 pausedPeriodPosMs = snap.periodPositionMs
             }
         }
@@ -255,6 +258,7 @@ internal class LiveTimeshiftController(
      */
     fun onError(failure: LiveFailure): Boolean {
         if (!isActive) return false
+        redrawSeekInFlight = false
         if (!swappedToHls) {
             tsDied = true
             return true
@@ -296,6 +300,7 @@ internal class LiveTimeshiftController(
      */
     fun onVideoStalled(): Boolean {
         if (!isActive) return false
+        redrawSeekInFlight = false
         if (!swappedToHls) {
             tsDied = true
             return true
@@ -447,6 +452,7 @@ internal class LiveTimeshiftController(
         val targetWindowPosMs = (snap.windowPositionMs + deltaMs).coerceIn(0L, maxWindowPosMs)
         val targetPeriodPosMs = snap.windowStartInPeriodMs + targetWindowPosMs
 
+        redrawSeekInFlight = false
         engine.seekTo(targetWindowPosMs)
         lastKnownWindowPosMs = targetWindowPosMs
         lastKnownPeriodPosMs = targetPeriodPosMs
@@ -461,6 +467,28 @@ internal class LiveTimeshiftController(
                 is LiveTimeshift.BehindLive -> LiveTimeshift.BehindLive(behindMs = newBehindMs, limitMs = sessionLimitMs)
                 else -> current
             }
+    }
+
+    /**
+     * Seeks to the held pause point so a newly attached video surface receives a decoded frame,
+     * without moving [pausedPeriodPosMs], changing the published state, clamping, or starting
+     * playback. Leaves the picture blank rather than seeking near or past the sliding window edge.
+     */
+    fun redrawPausedFrame() {
+        if (isReleased() || isRecordingMode()) return
+        if (_timeshift.value !is LiveTimeshift.Paused) return
+        if (!swappedToHls || awaitingSwapReady) return
+        if (inErrorRecovery || pausedFellBehindWindow) return
+        val maxRedrawBehindMs = (sessionLimitMs - REDRAW_LIMIT_MARGIN_MS).coerceAtLeast(0L)
+        if (computeBehindMs(pausedPeriodPosMs) >= maxRedrawBehindMs) return
+        val snap = engine.playbackSnapshot() ?: return
+        if (snap.windowStartInPeriodMs > pausedPeriodPosMs) return
+        val targetWindowPosMs = pausedPeriodPosMs - snap.windowStartInPeriodMs
+        if (snap.windowDurationMs != C.TIME_UNSET && snap.windowDurationMs >= 0L && targetWindowPosMs > snap.windowDurationMs) {
+            return
+        }
+        redrawSeekInFlight = true
+        engine.seekTo(targetWindowPosMs)
     }
 
     fun goLive() {
@@ -886,6 +914,7 @@ internal class LiveTimeshiftController(
     }
 
     private fun pauseExistingHlsSession() {
+        redrawSeekInFlight = false
         engine.pause()
         if (!inErrorRecovery) captureHealthySnapshot()
         pausedPeriodPosMs = lastKnownPeriodPosMs
@@ -897,6 +926,7 @@ internal class LiveTimeshiftController(
 
     private fun resumeExistingHlsSession() {
         val hlsUrl = activeHlsUrl ?: return
+        redrawSeekInFlight = false
         val snap = if (inErrorRecovery) null else engine.playbackSnapshot()
         if (snap != null) {
             lastKnownWindowPosMs = snap.windowPositionMs
@@ -1112,6 +1142,7 @@ internal class LiveTimeshiftController(
         swappedToHls = false
         awaitingSwapReady = false
         inErrorRecovery = false
+        redrawSeekInFlight = false
         engine.stop()
         if (url != null) {
             endSession(LeftHlsSession(url, handover = null))
@@ -1220,6 +1251,7 @@ internal class LiveTimeshiftController(
         pausedPeriodPosMs = 0L
         inErrorRecovery = false
         pausedFellBehindWindow = false
+        redrawSeekInFlight = false
         suppressNextBehindWindowSkip = false
         pendingReanchorMediaOffsetMs = null
         pendingBehindWindowRecovery = null
@@ -1241,6 +1273,7 @@ internal class LiveTimeshiftController(
         internal const val END_SESSION_TIMEOUT_MS: Long = 2_000L
         internal const val BEHIND_UPDATE_INTERVAL_MS: Long = 1_000L
         internal const val REFINE_THRESHOLD_MS: Long = 250L
+        internal const val REDRAW_LIMIT_MARGIN_MS: Long = 10_000L
         private const val EDGE_MARGIN_MS: Long = 1_000L
         private const val MAX_PAST_WINDOW_MARGIN_MS: Long = 15_000L
         private const val MAX_CATCHUP_AHEAD_MS: Long = 30_000L
