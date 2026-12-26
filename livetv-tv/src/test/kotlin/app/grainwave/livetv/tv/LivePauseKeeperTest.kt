@@ -100,6 +100,7 @@ class LivePauseKeeperTest {
         keeper.onDreamStarted()
         timeshift.value = LiveTimeshift.Switching(resumeRequested = false)
         assertTrue(keeper.stop())
+        runCurrent()
 
         timeshift.value = paused
         advanceTimeBy(60_000L)

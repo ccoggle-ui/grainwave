@@ -692,7 +692,7 @@ class LiveTimeshiftTest {
 
             // Clock advanced and window slid 4s, still covering pausedPeriodPosMs (60s), while published behindMs is still 0.
             clock.now = 15_000L
-            engine.snapshot = engine.snapshot.copy(windowPositionMs = 6_000L, windowStartInPeriodMs = 54_000L)
+            engine.snapshot = engine.snapshot.copy(windowPositionMs = 2_000L, windowStartInPeriodMs = 54_000L)
 
             controller.redrawPausedFrame()
 
@@ -830,6 +830,49 @@ class LiveTimeshiftTest {
             assertTrue(controller.timeshift.value is LiveTimeshift.Paused)
             controller.redrawPausedFrame()
             assertTrue(engine.seeks.isEmpty())
+        }
+
+    /** Pauses at 60 s, then redraws after the window slid 4 s, which puts the pause point at 6 s. */
+    private fun redrawAfterSlide(controller: LivePlayerController) {
+        clock.now = 0L
+        pauseIntoHls(
+            controller,
+            initialWindowPosMs = 10_000L,
+            windowDurationMs = 20_000L,
+            windowStartInPeriodMs = 50_000L,
+        )
+        clock.now = 15_000L
+        engine.snapshot = engine.snapshot.copy(windowStartInPeriodMs = 54_000L)
+        controller.redrawPausedFrame()
+        engine.calls.clear()
+    }
+
+    @Test
+    fun `a missing segment under a redraw keeps the pause and Play starts at the oldest picture`() =
+        withController { controller ->
+            redrawAfterSlide(controller)
+
+            engine.error(LiveFailure(LiveFailureKind.NOT_FOUND, status = 404))
+            assertTrue(controller.timeshift.value is LiveTimeshift.Paused)
+
+            controller.resumeLive()
+            assertTrue(engine.calls.contains("swapToTimeshiftHls"))
+            assertTrue(controller.timeshift.value is LiveTimeshift.BehindLive)
+
+            // Without a redraw to blame, the same answer means the session is over.
+            engine.error(LiveFailure(LiveFailureKind.NOT_FOUND, status = 404))
+            assertEquals(LiveTimeshift.Lost(LiveTimeshiftLostReason.EXPIRED), controller.timeshift.value)
+        }
+
+    @Test
+    fun `a network error under a redraw prepares again at the pause point in the moved window`() =
+        withController { controller ->
+            redrawAfterSlide(controller)
+
+            engine.error(LiveFailure(LiveFailureKind.IO))
+            controller.resumeLive()
+
+            assertEquals(6_000L, engine.swaps.last().startPositionMs)
         }
 
     // ---------- Waiting for an ended pause ----------

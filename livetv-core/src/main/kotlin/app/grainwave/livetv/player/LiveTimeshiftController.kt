@@ -258,6 +258,7 @@ internal class LiveTimeshiftController(
      */
     fun onError(failure: LiveFailure): Boolean {
         if (!isActive) return false
+        val fromRedraw = redrawSeekInFlight
         redrawSeekInFlight = false
         if (!swappedToHls) {
             tsDied = true
@@ -270,6 +271,11 @@ internal class LiveTimeshiftController(
 
         // 404 or 410: server expired or ended the HLS session.
         if (failure.status == 404 || failure.status == 410 || failure.kind == LiveFailureKind.NOT_FOUND) {
+            if (fromRedraw && failure.status != 410 && _timeshift.value is LiveTimeshift.Paused) {
+                // The redraw may have asked for a segment that is gone while the session is not. Play finds out.
+                handleBehindLiveWindow(hlsUrl)
+                return true
+            }
             transitionToLost(LiveTimeshiftLostReason.EXPIRED)
             return true
         }
@@ -489,6 +495,8 @@ internal class LiveTimeshiftController(
         }
         redrawSeekInFlight = true
         engine.seekTo(targetWindowPosMs)
+        lastKnownWindowPosMs = targetWindowPosMs
+        lastKnownPeriodPosMs = pausedPeriodPosMs
     }
 
     fun goLive() {

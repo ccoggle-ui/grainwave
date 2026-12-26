@@ -30,6 +30,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -133,9 +136,21 @@ fun LivePlayerScreen(
 
     // When the activity resumes during playback (a tune link, say), Android can copy the PlayerView's
     // keepScreenOn into the window's own flags, where turning it off on the view no longer clears it.
-    val window = LocalContext.current.findActivity()?.window
-    DisposableEffect(window, keepScreenOn) {
-        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    // The copy is made after ON_RESUME, hence the post. The view's own hold is not affected.
+    val activity = LocalContext.current.findActivity()
+    DisposableEffect(activity) {
+        val window = activity?.window
+        val lifecycle = (activity as? LifecycleOwner)?.lifecycle
+        if (window == null || lifecycle == null) return@DisposableEffect onDispose {}
+        val clearCopy = Runnable { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) window.decorView.post(clearCopy)
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            window.decorView.removeCallbacks(clearCopy)
+        }
     }
 
     val focusRequester = remember { FocusRequester() }
