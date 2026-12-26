@@ -1,28 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Silo mark for notifications: Android draws only a small icon's shape. A Silo trademark, see NOTICE in this resource directory. -->
+<!-- GRAINWAVE-SEAM: Grainwave mark in place of the Silo mark. Android draws only a small icon's shape. -->
+<!-- Same paths as ic_launcher_monochrome.xml, moved to fill the 24dp icon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="933"
-    android:viewportHeight="933">
+    android:viewportWidth="56"
+    android:viewportHeight="56">
     <group
-        android:translateX="333.4"
-        android:translateY="38.8">
+        android:translateX="-25.5"
+        android:translateY="-23">
         <path
-            android:fillColor="#FFFFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M0.167,24.131 A24.000,24.000 0 0 1 36.167,3.346 L239.822,120.927 A24.000,24.000 0 0 1 239.822,162.496 L36.167,280.077 A24.000,24.000 0 0 1 0.167,259.292 Z" />
+            android:fillColor="#FFFFFF"
+            android:pathData="M51.5,76.8 C34.5,73.5 29.5,52.0 43.5,30.2 C34.8,50.5 38.8,69.5 52.5,73.6 C53.6,74.4 53.0,76.8 51.5,76.8 Z" />
         <path
-            android:fillColor="#FFFFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M0.167,356.350 A27.000,27.000 0 0 1 13.667,332.967 L225.667,210.569 A27.000,27.000 0 0 1 266.167,233.952 L266.167,323.098 A27.000,27.000 0 0 1 252.667,346.481 L40.667,468.879 A27.000,27.000 0 0 1 0.167,445.496 Z M81.167,349.097 A11.000,11.000 0 0 1 86.667,339.571 L168.667,292.228 A11.000,11.000 0 0 1 185.167,301.754 L185.167,330.351 A11.000,11.000 0 0 1 179.667,339.877 L97.667,387.220 A11.000,11.000 0 0 1 81.167,377.694 Z" />
+            android:fillColor="#FFFFFF"
+            android:pathData="M42.91,31.62 C43.77,27.21 47.03,24.84 51.49,25.38 C50.63,29.79 47.37,32.16 42.91,31.62 Z" />
         <path
-            android:fillColor="#FFFFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M0.167,547.750 A27.000,27.000 0 0 1 13.667,524.367 L225.667,401.969 A27.000,27.000 0 0 1 266.167,425.352 L266.167,514.498 A27.000,27.000 0 0 1 252.667,537.881 L40.667,660.279 A27.000,27.000 0 0 1 0.167,636.896 Z M81.167,540.497 A11.000,11.000 0 0 1 86.667,530.971 L168.667,483.628 A11.000,11.000 0 0 1 185.167,493.154 L185.167,521.751 A11.000,11.000 0 0 1 179.667,531.277 L97.667,578.620 A11.000,11.000 0 0 1 81.167,569.094 Z" />
+            android:fillColor="#FFFFFF"
+            android:pathData="M37.7,38.83 C33.49,37.73 31.44,34.44 32.3,30.17 C36.51,31.27 38.56,34.56 37.7,38.83 Z" />
         <path
-            android:fillColor="#FFFFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M0.167,739.150 A27.000,27.000 0 0 1 13.667,715.767 L225.667,593.369 A27.000,27.000 0 0 1 266.167,616.752 L266.167,705.898 A27.000,27.000 0 0 1 252.667,729.281 L40.667,851.679 A27.000,27.000 0 0 1 0.167,828.296 Z M81.167,731.897 A11.000,11.000 0 0 1 86.667,722.371 L168.667,675.028 A11.000,11.000 0 0 1 185.167,684.554 L185.167,713.151 A11.000,11.000 0 0 1 179.667,722.677 L97.667,770.020 A11.000,11.000 0 0 1 81.167,760.494 Z" />
+            android:fillColor="#FFFFFF"
+            android:pathData="M41.61,39.45 C43.17,35.63 46.5,34.15 50.39,35.55 C48.83,39.37 45.5,40.85 41.61,39.45 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M32.01,51.95 C28.11,49.82 26.88,46.06 28.79,42.05 C32.69,44.18 33.92,47.94 32.01,51.95 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M31.97,65.2 C28.94,62.2 28.81,58.4 31.63,55.2 C34.66,58.2 34.79,62.0 31.97,65.2 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M50.5,43.0 Q50.5,39.0 54.04,40.86 L75.46,52.14 Q79.0,54.0 75.46,55.86 L54.04,67.14 Q50.5,69.0 50.5,65.0 Z" />
     </group>
 </vector>
