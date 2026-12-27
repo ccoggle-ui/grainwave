@@ -207,11 +207,12 @@ fun LivePlayerScreen(
                 LivePlayerKeyOutcome.ToggleLive -> session.toggleLive()
                 LivePlayerKeyOutcome.GoLive -> session.goLive()
                 is LivePlayerKeyOutcome.SeekLive -> session.seekLive(outcome.deltaMs)
-                // The pause bar and the record button are the host's; without them these keys have nothing to act on.
-                LivePlayerKeyOutcome.FocusGoLive,
-                LivePlayerKeyOutcome.LeaveGoLive,
-                LivePlayerKeyOutcome.FocusRecord,
+                // The pause bar and its buttons are the host's; without them these keys have nothing to act on.
+                is LivePlayerKeyOutcome.FocusPauseBar,
+                LivePlayerKeyOutcome.LeavePauseBar,
                 LivePlayerKeyOutcome.PressRecord,
+                LivePlayerKeyOutcome.OpenAudio,
+                LivePlayerKeyOutcome.OpenSubtitles,
                 LivePlayerKeyOutcome.OpenRecordRow,
                 LivePlayerKeyOutcome.HidePauseBar,
                 LivePlayerKeyOutcome.Ignored,

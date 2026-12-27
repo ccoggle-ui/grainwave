@@ -157,7 +157,7 @@ internal fun LiveRecordMiniGuideRow(
     )
 }
 
-/** The pause bar's record button, under "Go to live". */
+/** The pause bar's record button, beside "Go to live". */
 @Composable
 internal fun LiveRecordPauseBarButton(
     recordings: StateFlow<RecordingsUiState>,

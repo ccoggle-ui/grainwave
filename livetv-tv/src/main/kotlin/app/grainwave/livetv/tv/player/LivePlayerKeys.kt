@@ -23,6 +23,14 @@ internal const val LIVE_PLAYER_KEYCODE_MEDIA_RECORD: Int = 130
 /** How far one Left or Right press moves a paused or behind-live channel. */
 internal const val LIVE_SEEK_STEP_MS: Long = 10_000L
 
+/** The pause bar button that holds focus, in visual left-to-right order. */
+enum class LivePauseBarButton {
+    GoLive,
+    Record,
+    Audio,
+    Subtitles,
+}
+
 /** What a remote key means on the fullscreen player, after the digit buffer is taken into account. */
 sealed interface LivePlayerKeyOutcome {
     /** Channel up/down (or D-pad up/down while fullscreen): step the group. */
@@ -64,17 +72,22 @@ sealed interface LivePlayerKeyOutcome {
         val deltaMs: Long,
     ) : LivePlayerKeyOutcome
 
-    /** Down with the pause bar up, or Up from its record button: focus "Go to live". */
-    data object FocusGoLive : LivePlayerKeyOutcome
+    /** Down with the pause bar up, or Left/Right between its buttons: focus [button]. */
+    data class FocusPauseBar(
+        val button: LivePauseBarButton,
+    ) : LivePlayerKeyOutcome
 
-    /** Up on "Go to live", or Back on either pause bar button: back to the picture, with the pause untouched. */
-    data object LeaveGoLive : LivePlayerKeyOutcome
-
-    /** Down on "Go to live": focus the pause bar's record button below it. */
-    data object FocusRecord : LivePlayerKeyOutcome
+    /** Up or Back on any pause bar button: back to the picture, with the pause untouched. */
+    data object LeavePauseBar : LivePlayerKeyOutcome
 
     /** OK on the pause bar's record button, or the remote's Record key. */
     data object PressRecord : LivePlayerKeyOutcome
+
+    /** OK on the pause bar's Audio button: open the audio panel without touching the pause. */
+    data object OpenAudio : LivePlayerKeyOutcome
+
+    /** OK on the pause bar's Subtitles button: open the subtitle picker without touching the pause. */
+    data object OpenSubtitles : LivePlayerKeyOutcome
 
     /** Right at the live picture: open the mini-guide on its record row. */
     data object OpenRecordRow : LivePlayerKeyOutcome
@@ -100,46 +113,60 @@ sealed interface LivePlayerKeyOutcome {
  *
  * [digitsPending] comes first: OK commits a typed number whatever [timeshift] is, and Back cancels
  * the number instead of leaving the player. After that [timeshift] decides OK, Left, Right and the
- * media keys. [pauseBarVisible] and [goLiveFocused] give Down, Up and Back their meaning on the
- * pause bar; everywhere else Up and Down zap.
+ * media keys. [pauseBarVisible] and [focusedPauseBarButton] give Down, Left, Right, Up, Back and OK
+ * their meaning on the pause bar; everywhere else Up and Down zap.
  *
- * The record keys mean something only while [recordVisible], when the channel can be recorded. Without
- * it every key does what it did before recording existed.
+ * The record keys and Record button mean something only while [recordVisible], when the channel can
+ * be recorded; Subtitles is included only while [subtitlesVisible], when the channel has text tracks.
  */
 fun livePlayerKeyOutcome(
     keyCode: Int,
     digitsPending: Boolean,
     timeshift: LiveTimeshift = LiveTimeshift.Unavailable,
     pauseBarVisible: Boolean = false,
-    goLiveFocused: Boolean = false,
+    focusedPauseBarButton: LivePauseBarButton? = null,
     recordVisible: Boolean = false,
-    recordFocused: Boolean = false,
-): LivePlayerKeyOutcome =
-    when (keyCode) {
+    subtitlesVisible: Boolean = false,
+): LivePlayerKeyOutcome {
+    val visibleButtons = visiblePauseBarButtons(recordVisible = recordVisible, subtitlesVisible = subtitlesVisible)
+    val focusedButton = focusedPauseBarButton?.takeIf { it in visibleButtons }
+    return when (keyCode) {
         LIVE_PLAYER_KEYCODE_BACK ->
             when {
                 digitsPending -> LivePlayerKeyOutcome.CancelNumber
-                goLiveFocused || recordFocused -> LivePlayerKeyOutcome.LeaveGoLive
+                focusedButton != null -> LivePlayerKeyOutcome.LeavePauseBar
                 pauseBarVisible && timeshift is LiveTimeshift.BehindLive -> LivePlayerKeyOutcome.HidePauseBar
                 else -> LivePlayerKeyOutcome.ReturnToGuide
             }
         LIVE_PLAYER_KEYCODE_DPAD_LEFT ->
-            sideKeyOutcome(
-                timeshift = timeshift,
-                deltaMs = -LIVE_SEEK_STEP_MS,
-                // The mini-guide never opens over a half-typed number.
-                atLive = if (digitsPending) LivePlayerKeyOutcome.Unhandled else LivePlayerKeyOutcome.OpenMiniGuide,
-            )
+            if (focusedButton != null) {
+                stepPauseBarButton(visibleButtons, focusedButton, step = -1)
+                    ?.let(LivePlayerKeyOutcome::FocusPauseBar)
+                    ?: LivePlayerKeyOutcome.Ignored
+            } else {
+                sideKeyOutcome(
+                    timeshift = timeshift,
+                    deltaMs = -LIVE_SEEK_STEP_MS,
+                    // The mini-guide never opens over a half-typed number.
+                    atLive = if (digitsPending) LivePlayerKeyOutcome.Unhandled else LivePlayerKeyOutcome.OpenMiniGuide,
+                )
+            }
         LIVE_PLAYER_KEYCODE_DPAD_RIGHT ->
-            sideKeyOutcome(
-                timeshift = timeshift,
-                deltaMs = LIVE_SEEK_STEP_MS,
-                atLive = if (recordVisible && !digitsPending) {
-                    LivePlayerKeyOutcome.OpenRecordRow
-                } else {
-                    LivePlayerKeyOutcome.Unhandled
-                },
-            )
+            if (focusedButton != null) {
+                stepPauseBarButton(visibleButtons, focusedButton, step = 1)
+                    ?.let(LivePlayerKeyOutcome::FocusPauseBar)
+                    ?: LivePlayerKeyOutcome.Ignored
+            } else {
+                sideKeyOutcome(
+                    timeshift = timeshift,
+                    deltaMs = LIVE_SEEK_STEP_MS,
+                    atLive = if (recordVisible && !digitsPending) {
+                        LivePlayerKeyOutcome.OpenRecordRow
+                    } else {
+                        LivePlayerKeyOutcome.Unhandled
+                    },
+                )
+            }
         LIVE_PLAYER_KEYCODE_MEDIA_RECORD ->
             if (recordVisible) LivePlayerKeyOutcome.PressRecord else LivePlayerKeyOutcome.Unhandled
         LIVE_PLAYER_KEYCODE_MEDIA_PLAY_PAUSE ->
@@ -153,13 +180,12 @@ fun livePlayerKeyOutcome(
                 null -> LivePlayerKeyOutcome.Unhandled
                 is LiveKeyAction.Zap ->
                     when {
-                        keyCode == LiveKeyMap.KEYCODE_DPAD_UP && recordFocused -> LivePlayerKeyOutcome.FocusGoLive
-                        keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN && recordFocused -> LivePlayerKeyOutcome.Ignored
-                        keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN && goLiveFocused && recordVisible ->
-                            LivePlayerKeyOutcome.FocusRecord
-                        keyCode == LiveKeyMap.KEYCODE_DPAD_UP && goLiveFocused -> LivePlayerKeyOutcome.LeaveGoLive
-                        keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN && goLiveFocused -> LivePlayerKeyOutcome.Ignored
-                        keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN && pauseBarVisible -> LivePlayerKeyOutcome.FocusGoLive
+                        keyCode == LiveKeyMap.KEYCODE_DPAD_UP && focusedButton != null ->
+                            LivePlayerKeyOutcome.LeavePauseBar
+                        keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN && focusedButton != null ->
+                            LivePlayerKeyOutcome.Ignored
+                        keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN && pauseBarVisible ->
+                            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.GoLive)
                         else -> LivePlayerKeyOutcome.Zap(action.direction)
                     }
                 is LiveKeyAction.Digit -> LivePlayerKeyOutcome.Digit(action.digit)
@@ -167,13 +193,41 @@ fun livePlayerKeyOutcome(
                 LiveKeyAction.ToggleOsd ->
                     when {
                         digitsPending -> LivePlayerKeyOutcome.CommitNumber
-                        recordFocused -> LivePlayerKeyOutcome.PressRecord
-                        goLiveFocused -> LivePlayerKeyOutcome.GoLive
+                        focusedButton != null -> pauseBarOkOutcome(focusedButton)
                         else -> okOutcome(timeshift)
                     }
                 LiveKeyAction.OpenGuide -> LivePlayerKeyOutcome.ReturnToGuide
                 LiveKeyAction.ShowBanner -> LivePlayerKeyOutcome.ShowBanner
             }
+    }
+}
+
+private fun visiblePauseBarButtons(
+    recordVisible: Boolean,
+    subtitlesVisible: Boolean,
+): List<LivePauseBarButton> =
+    buildList(4) {
+        add(LivePauseBarButton.GoLive)
+        if (recordVisible) add(LivePauseBarButton.Record)
+        add(LivePauseBarButton.Audio)
+        if (subtitlesVisible) add(LivePauseBarButton.Subtitles)
+    }
+
+private fun stepPauseBarButton(
+    visibleButtons: List<LivePauseBarButton>,
+    current: LivePauseBarButton,
+    step: Int,
+): LivePauseBarButton? {
+    val index = visibleButtons.indexOf(current)
+    return if (index < 0) null else visibleButtons.getOrNull(index + step)
+}
+
+private fun pauseBarOkOutcome(button: LivePauseBarButton): LivePlayerKeyOutcome =
+    when (button) {
+        LivePauseBarButton.GoLive -> LivePlayerKeyOutcome.GoLive
+        LivePauseBarButton.Record -> LivePlayerKeyOutcome.PressRecord
+        LivePauseBarButton.Audio -> LivePlayerKeyOutcome.OpenAudio
+        LivePauseBarButton.Subtitles -> LivePlayerKeyOutcome.OpenSubtitles
     }
 
 private fun okOutcome(timeshift: LiveTimeshift): LivePlayerKeyOutcome =
@@ -222,10 +276,11 @@ internal fun LivePlayerKeyOutcome.isOneShot(): Boolean =
         LivePlayerKeyOutcome.ResumeLive,
         LivePlayerKeyOutcome.ToggleLive,
         LivePlayerKeyOutcome.GoLive,
-        LivePlayerKeyOutcome.FocusGoLive,
-        LivePlayerKeyOutcome.LeaveGoLive,
-        LivePlayerKeyOutcome.FocusRecord,
+        is LivePlayerKeyOutcome.FocusPauseBar,
+        LivePlayerKeyOutcome.LeavePauseBar,
         LivePlayerKeyOutcome.PressRecord,
+        LivePlayerKeyOutcome.OpenAudio,
+        LivePlayerKeyOutcome.OpenSubtitles,
         LivePlayerKeyOutcome.OpenRecordRow,
         LivePlayerKeyOutcome.HidePauseBar,
         -> true

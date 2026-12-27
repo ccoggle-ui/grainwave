@@ -7,12 +7,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,10 +66,16 @@ internal const val LIVE_PAUSE_MESSAGE_TIMEOUT_MS: Long = 5_000L
 
 private const val WATCHED_MINUTE_MS: Long = 60_000L
 
+private val PAUSE_INDICATOR_SIZE = 44.dp
+private val TOP_ROW_SPACING = 16.dp
+private val BUTTON_ROW_START_INSET = PAUSE_INDICATOR_SIZE + TOP_ROW_SPACING
+
 /** Test tags for the live-pause overlays. */
 object LivePauseOverlayTags {
     const val BAR: String = "live_pause_bar"
     const val GO_LIVE: String = "live_pause_go_live"
+    const val AUDIO: String = "live_pause_audio"
+    const val SUBTITLES: String = "live_pause_subtitles"
     const val BADGE: String = "live_pause_badge"
     const val LOST: String = "live_pause_lost"
     const val MESSAGE: String = "live_pause_message"
@@ -215,8 +219,9 @@ private fun rememberBehindLiveMs(timeshiftFlow: StateFlow<LiveTimeshift>): Long 
 
 /**
  * The bar along the bottom while a channel is paused or behind live: what is on, whether it plays,
- * how far behind live it is, and "Go to live". The host owns the keys and moves focus to the button
- * through [goLiveFocus].
+ * how far behind live it is, and the action row ("Go to live", "Record" when available, "Audio",
+ * and "Subtitles" when the channel has text tracks). The host owns the keys and moves focus between
+ * the buttons through [goLiveFocus], [recordButton], [audioFocus] and [subtitlesFocus].
  */
 @Composable
 internal fun LivePauseBar(
@@ -229,15 +234,19 @@ internal fun LivePauseBar(
     nowUtcMs: Long,
     goLiveFocus: FocusRequester,
     onGoLive: () -> Unit,
+    audioFocus: FocusRequester,
+    onAudio: () -> Unit,
     clockMs: () -> Long,
     modifier: Modifier = Modifier,
-    /** The record button, drawn under "Go to live" so Down reaches it; null when the channel can't be recorded. */
+    /** The record button, drawn between "Go to live" and "Audio"; null when the channel can't be recorded. */
     recordButton: (@Composable (Modifier) -> Unit)? = null,
+    subtitlesFocus: FocusRequester? = null,
+    /** Opens the subtitle picker; null hides the button when the channel has no text tracks. */
+    onSubtitles: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(16.dp)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
@@ -246,45 +255,69 @@ internal fun LivePauseBar(
             .padding(horizontal = 20.dp, vertical = 14.dp)
             .testTag(LivePauseOverlayTags.BAR),
     ) {
-        PauseIndicator(timeshiftMode)
-        Column(
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.weight(1f),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(TOP_ROW_SPACING),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(
-                text = if (channelNumber.isEmpty()) channelName else "$channelNumber  $channelName",
-                style = LiveTvType.sectionHeader().copy(fontFeatureSettings = "tnum"),
-                color = LiveTvColors.Paper,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            WatchedProgrammeTitle(
-                programmes = programmes,
+            PauseIndicator(timeshiftMode)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = if (channelNumber.isEmpty()) channelName else "$channelNumber  $channelName",
+                    style = LiveTvType.sectionHeader().copy(fontFeatureSettings = "tnum"),
+                    color = LiveTvColors.Paper,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                WatchedProgrammeTitle(
+                    programmes = programmes,
+                    timeshift = timeshift,
+                    switchingFrozenAtMs = switchingFrozenAtMs,
+                    nowUtcMs = nowUtcMs,
+                    clockMs = clockMs,
+                )
+            }
+            // End-aligned in a slot wide enough for h:mm:ss, so a ticking time moves nothing around it.
+            BehindLiveTimeText(
                 timeshift = timeshift,
-                switchingFrozenAtMs = switchingFrozenAtMs,
-                nowUtcMs = nowUtcMs,
-                clockMs = clockMs,
+                modifier = Modifier.widthIn(min = 160.dp),
             )
         }
-        // End-aligned in a slot wide enough for h:mm:ss, so a ticking time moves nothing around it.
-        BehindLiveTimeText(
-            timeshift = timeshift,
-            modifier = Modifier.widthIn(min = 160.dp),
-        )
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.width(IntrinsicSize.Max),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(start = BUTTON_ROW_START_INSET),
         ) {
             LiveTvDialogButton(
                 label = stringResource(R.string.livetv_player_go_live),
                 onClick = onGoLive,
                 style = LiveTvDialogActionStyle.Primary,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .focusRequester(goLiveFocus)
                     .testTag(LivePauseOverlayTags.GO_LIVE),
             )
-            recordButton?.invoke(Modifier.fillMaxWidth())
+            recordButton?.invoke(Modifier)
+            LiveTvDialogButton(
+                label = stringResource(R.string.livetv_player_audio),
+                onClick = onAudio,
+                style = LiveTvDialogActionStyle.Default,
+                modifier = Modifier
+                    .focusRequester(audioFocus)
+                    .testTag(LivePauseOverlayTags.AUDIO),
+            )
+            if (onSubtitles != null) {
+                LiveTvDialogButton(
+                    label = stringResource(R.string.livetv_player_subtitles),
+                    onClick = onSubtitles,
+                    style = LiveTvDialogActionStyle.Default,
+                    modifier = Modifier
+                        .then(if (subtitlesFocus != null) Modifier.focusRequester(subtitlesFocus) else Modifier)
+                        .testTag(LivePauseOverlayTags.SUBTITLES),
+                )
+            }
         }
     }
 }
@@ -361,7 +394,7 @@ private fun PauseIndicator(timeshiftMode: LiveTimeshiftMode) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(44.dp)
+            .size(PAUSE_INDICATOR_SIZE)
             .clip(CircleShape)
             .background(LiveTvColors.RowRest)
             .semantics {

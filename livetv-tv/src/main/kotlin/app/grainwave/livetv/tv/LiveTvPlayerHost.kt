@@ -92,6 +92,7 @@ import app.grainwave.livetv.tv.player.LiveBannerContent
 import app.grainwave.livetv.tv.player.LiveBehindBadge
 import app.grainwave.livetv.tv.player.LiveFrameRateController
 import app.grainwave.livetv.tv.player.LivePauseBar
+import app.grainwave.livetv.tv.player.LivePauseBarButton
 import app.grainwave.livetv.tv.player.LivePauseLostCard
 import app.grainwave.livetv.tv.player.LivePauseMessage
 import app.grainwave.livetv.tv.player.LivePlayerKeyOutcome
@@ -708,16 +709,18 @@ internal fun LiveTvPlayerHost(
     val switchingFrozenAtMs = remember(timeshiftMode is LiveTimeshiftMode.Switching) { epochClockMs() }
     var pauseBarTimedOut by remember { mutableStateOf(false) }
     var pauseBarTick by remember { mutableIntStateOf(0) }
-    var goLiveRequested by remember { mutableStateOf(false) }
+    var requestedPauseBarButton by remember { mutableStateOf<LivePauseBarButton?>(null) }
     var pauseNotice by remember { mutableStateOf<LiveTimeshiftEvent?>(null) }
     // The key whose last press acted once. Its auto-repeats are dropped until the next press.
     var spentKeyCode by remember { mutableStateOf<Int?>(null) }
     val goLiveFocus = remember { FocusRequester() }
+    val recordFocus = remember { FocusRequester() }
+    val audioFocus = remember { FocusRequester() }
+    val subtitlesFocus = remember { FocusRequester() }
     val pauseBarVisible = !playback.zapPending &&
         (timeshiftMode is LiveTimeshiftMode.Switching ||
             timeshiftMode is LiveTimeshiftMode.Paused ||
             (behindLive && !pauseBarTimedOut))
-    val goLiveFocused = pauseBarVisible && goLiveRequested
     val onScreenChannel = if (recording == null) liveStateChannel(state) else null
     val profileAccess by profileGate.access.collectAsState()
     val recordVisible = recordings != null && isRecordButtonVisible(
@@ -727,13 +730,18 @@ internal fun LiveTvPlayerHost(
         profileAllowed = profileAccess == LiveTvProfileAccess.Allowed,
         channelHidden = (state as? LiveState.Error)?.kind == LiveErrorKind.ChannelHidden,
     )
-    val recordFocus = remember { FocusRequester() }
-    var recordRequested by remember { mutableStateOf(false) }
-    val recordFocused = pauseBarVisible && recordVisible && recordRequested
+    val subtitlesVisible = recording == null && textTracks.isNotEmpty()
+    val focusedPauseBarButton = requestedPauseBarButton?.takeIf { button ->
+        pauseBarVisible && when (button) {
+            LivePauseBarButton.Record -> recordVisible
+            LivePauseBarButton.Subtitles -> subtitlesVisible
+            LivePauseBarButton.GoLive, LivePauseBarButton.Audio -> true
+        }
+    }
     var recordDialog by remember { mutableStateOf<LiveRecordDialog?>(null) }
-    // The OK key held down on the pause bar's record button. It acts on release: a dialog opened on the
-    // press would take the same release as a click on its first row.
-    var recordKeyDown by remember { mutableStateOf<Int?>(null) }
+    // The OK key held down on a pause bar button that opens a dialog (Record, Audio or Subtitles).
+    // It acts on release: a dialog opened on the press would take the same release as a click on its first row.
+    var pauseBarKeyDown by remember { mutableStateOf<Pair<Int, LivePauseBarButton>?>(null) }
     var miniGuideOnRecord by remember { mutableStateOf(false) }
     var recordRowFocusTick by remember { mutableIntStateOf(0) }
     var recordRowPressed by remember { mutableStateOf(false) }
@@ -746,28 +754,52 @@ internal fun LiveTvPlayerHost(
 
     // Built here, outside any condition, because the overlays that take it come and go.
     val goLive: () -> Unit = {
-        goLiveRequested = false
+        requestedPauseBarButton = null
         session.goLive()
     }
+    val openAudioFromPauseBar: () -> Unit = {
+        requestedPauseBarButton = LivePauseBarButton.Audio
+        showPauseBar()
+        audioPickerOpen = true
+    }
+    val openSubtitlesFromPauseBar: () -> Unit = {
+        if (subtitlesVisible) {
+            requestedPauseBarButton = LivePauseBarButton.Subtitles
+            showPauseBar()
+            subtitlePickerOpen = true
+        }
+    }
 
-    LaunchedEffect(behindLive, pauseBarTick, recordDialog != null) {
+    val pauseBarDialogOpen = recordDialog != null || audioPickerOpen || subtitlePickerOpen
+    LaunchedEffect(behindLive, pauseBarTick) {
         pauseBarTimedOut = false
-        // The bar waits under a dialog opened from it, so Back returns to its button.
-        if (behindLive && recordDialog == null) {
+    }
+    LaunchedEffect(behindLive, pauseBarTick, pauseBarTimedOut, pauseBarDialogOpen) {
+        // The bar waits under a dialog opened from it, so Back or a choice returns to its button.
+        if (behindLive && !pauseBarTimedOut && !pauseBarDialogOpen) {
             delay(LIVE_PAUSE_BAR_TIMEOUT_MS)
             pauseBarTimedOut = true
         }
     }
     LaunchedEffect(pauseBarVisible) {
         if (!pauseBarVisible) {
-            goLiveRequested = false
-            recordRequested = false
+            requestedPauseBarButton = null
         }
     }
     LaunchedEffect(recordVisible) {
         if (!recordVisible) {
-            recordRequested = false
+            if (requestedPauseBarButton == LivePauseBarButton.Record) {
+                requestedPauseBarButton = null
+            }
             recordDialog = null
+        }
+    }
+    LaunchedEffect(subtitlesVisible) {
+        if (!subtitlesVisible) {
+            if (requestedPauseBarButton == LivePauseBarButton.Subtitles) {
+                requestedPauseBarButton = null
+            }
+            subtitlePickerOpen = false
         }
     }
     LaunchedEffect(recordDialog != null) {
@@ -993,7 +1025,7 @@ internal fun LiveTvPlayerHost(
         miniGuideOpen = false
         subtitlePickerOpen = true
     }
-    val onOpenSubtitles: (() -> Unit)? = if (recording == null && textTracks.isNotEmpty()) openSubtitlesAction else null
+    val onOpenSubtitles: (() -> Unit)? = if (subtitlesVisible) openSubtitlesAction else null
     val openPictureAction: () -> Unit = {
         miniGuideOpen = false
         picturePickerOpen = true
@@ -1172,9 +1204,10 @@ internal fun LiveTvPlayerHost(
 
     LaunchedEffect(state) { playback.recordOnScreen(state) }
     // Not tied to the track list: a sound switch can make the player publish it again.
-    LaunchedEffect(currentChannelId, recording != null) { audioPickerOpen = false }
-    LaunchedEffect(textTracks.isEmpty()) {
-        if (textTracks.isEmpty()) subtitlePickerOpen = false
+    LaunchedEffect(currentChannelId, recording != null) {
+        audioPickerOpen = false
+        requestedPauseBarButton = null
+        pauseBarKeyDown = null
     }
     LaunchedEffect(
         miniGuideOpen,
@@ -1185,8 +1218,7 @@ internal fun LiveTvPlayerHost(
         addToListChannel,
         showProFallback,
         actionableError,
-        goLiveFocused,
-        recordFocused,
+        focusedPauseBarButton,
         recordDialog != null,
         lostPause != null,
     ) {
@@ -1200,12 +1232,16 @@ internal fun LiveTvPlayerHost(
             !showProFallback &&
             !actionableError
         ) {
-            if (goLiveFocused || lostPause != null) {
-                requestFocusWhenAttached { goLiveFocus }
-            } else if (recordFocused) {
-                requestFocusWhenAttached { recordFocus }
-            } else {
-                hostFocus.requestFocus()
+            when {
+                lostPause != null || focusedPauseBarButton == LivePauseBarButton.GoLive ->
+                    requestFocusWhenAttached { goLiveFocus }
+                focusedPauseBarButton == LivePauseBarButton.Record ->
+                    requestFocusWhenAttached { recordFocus }
+                focusedPauseBarButton == LivePauseBarButton.Audio ->
+                    requestFocusWhenAttached { audioFocus }
+                focusedPauseBarButton == LivePauseBarButton.Subtitles ->
+                    requestFocusWhenAttached { subtitlesFocus }
+                else -> hostFocus.requestFocus()
             }
         }
     }
@@ -1315,15 +1351,14 @@ internal fun LiveTvPlayerHost(
                     digitsPending = digits.isNotEmpty(),
                     timeshift = session.timeshift.value,
                     pauseBarVisible = pauseBarVisible,
-                    goLiveFocused = goLiveFocused,
+                    focusedPauseBarButton = focusedPauseBarButton,
                     recordVisible = recordVisible,
-                    recordFocused = recordFocused,
+                    subtitlesVisible = subtitlesVisible,
                 )
                 when (outcome) {
                     LivePlayerKeyOutcome.CancelNumber -> playback.cancelNumber()
-                    LivePlayerKeyOutcome.LeaveGoLive -> {
-                        goLiveRequested = false
-                        recordRequested = false
+                    LivePlayerKeyOutcome.LeavePauseBar -> {
+                        requestedPauseBarButton = null
                         showPauseBar()
                     }
                     LivePlayerKeyOutcome.HidePauseBar -> { pauseBarTimedOut = true }
@@ -1375,7 +1410,7 @@ internal fun LiveTvPlayerHost(
         when (warningAction) {
             SleepTimerWarningKeyOutcome.KeepWatching -> {
                 spentKeyCode = null
-                recordKeyDown = null
+                pauseBarKeyDown = null
                 sleepTimer.keepWatching()
                 return true
             }
@@ -1386,13 +1421,25 @@ internal fun LiveTvPlayerHost(
             if (isRepeat && keyCode == spentKeyCode) return true
             if (!isRepeat) {
                 spentKeyCode = null
-                recordKeyDown = null
+                pauseBarKeyDown = null
             }
-        } else if (event.type == KeyEventType.KeyUp && keyCode == recordKeyDown) {
-            recordKeyDown = null
-            if (recordFocused) {
-                showPauseBar()
-                pressRecord()
+        } else if (event.type == KeyEventType.KeyUp && pauseBarKeyDown?.first == keyCode) {
+            val button = pauseBarKeyDown?.second
+            pauseBarKeyDown = null
+            if (!otherPanelOpen) {
+                when (button) {
+                    LivePauseBarButton.Record -> if (focusedPauseBarButton == LivePauseBarButton.Record) {
+                        showPauseBar()
+                        pressRecord()
+                    }
+                    LivePauseBarButton.Audio -> if (focusedPauseBarButton == LivePauseBarButton.Audio) {
+                        openAudioFromPauseBar()
+                    }
+                    LivePauseBarButton.Subtitles -> if (focusedPauseBarButton == LivePauseBarButton.Subtitles) {
+                        openSubtitlesFromPauseBar()
+                    }
+                    LivePauseBarButton.GoLive, null -> Unit
+                }
             }
             return true
         }
@@ -1419,10 +1466,10 @@ internal fun LiveTvPlayerHost(
             digitsPending = digits.isNotEmpty(),
             timeshift = session.timeshift.value,
             pauseBarVisible = pauseBarVisible,
-            goLiveFocused = goLiveFocused,
+            focusedPauseBarButton = focusedPauseBarButton,
             // Right stays with "Try again" too, so the mini-guide does not open over an error.
             recordVisible = recordVisible && !(actionableError && keyCode == LIVE_PLAYER_KEYCODE_DPAD_RIGHT),
-            recordFocused = recordFocused,
+            subtitlesVisible = subtitlesVisible,
         )
         if (outcome.isOneShot()) {
             if (isRepeat) return true
@@ -1478,26 +1525,30 @@ internal fun LiveTvPlayerHost(
                 goLive()
                 true
             }
-            LivePlayerKeyOutcome.FocusGoLive -> {
-                goLiveRequested = true
-                recordRequested = false
+            is LivePlayerKeyOutcome.FocusPauseBar -> {
+                requestedPauseBarButton = outcome.button
                 showPauseBar()
                 true
             }
-            LivePlayerKeyOutcome.LeaveGoLive -> {
-                goLiveRequested = false
-                recordRequested = false
-                showPauseBar()
-                true
-            }
-            LivePlayerKeyOutcome.FocusRecord -> {
-                goLiveRequested = false
-                recordRequested = true
+            LivePlayerKeyOutcome.LeavePauseBar -> {
+                requestedPauseBarButton = null
                 showPauseBar()
                 true
             }
             LivePlayerKeyOutcome.PressRecord -> {
-                if (keyCode == LIVE_PLAYER_KEYCODE_MEDIA_RECORD) pressRecord() else recordKeyDown = keyCode
+                if (keyCode == LIVE_PLAYER_KEYCODE_MEDIA_RECORD) {
+                    pressRecord()
+                } else {
+                    pauseBarKeyDown = keyCode to LivePauseBarButton.Record
+                }
+                true
+            }
+            LivePlayerKeyOutcome.OpenAudio -> {
+                pauseBarKeyDown = keyCode to LivePauseBarButton.Audio
+                true
+            }
+            LivePlayerKeyOutcome.OpenSubtitles -> {
+                pauseBarKeyDown = keyCode to LivePauseBarButton.Subtitles
                 true
             }
             LivePlayerKeyOutcome.OpenRecordRow -> {
@@ -1585,7 +1636,11 @@ internal fun LiveTvPlayerHost(
                     channelId = channel.id,
                     programmes = guide.programmesByChannel[channel.id].orEmpty(),
                     tickMs = nowUtcMs,
-                    onClick = { pressRecord() },
+                    onClick = {
+                        requestedPauseBarButton = LivePauseBarButton.Record
+                        showPauseBar()
+                        pressRecord()
+                    },
                     modifier = buttonModifier.focusRequester(recordFocus),
                     searchingChannelId = programmeLookup.searchingChannelId,
                 )
@@ -1604,6 +1659,8 @@ internal fun LiveTvPlayerHost(
                     nowUtcMs = nowUtcMs,
                     goLiveFocus = goLiveFocus,
                     onGoLive = goLive,
+                    audioFocus = audioFocus,
+                    onAudio = openAudioFromPauseBar,
                     clockMs = epochClockMs,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -1613,6 +1670,8 @@ internal fun LiveTvPlayerHost(
                     } else {
                         null
                     },
+                    subtitlesFocus = subtitlesFocus,
+                    onSubtitles = if (subtitlesVisible) openSubtitlesFromPauseBar else null,
                 )
             } else if (!playback.zapPending) {
                 LiveBehindBadge(
