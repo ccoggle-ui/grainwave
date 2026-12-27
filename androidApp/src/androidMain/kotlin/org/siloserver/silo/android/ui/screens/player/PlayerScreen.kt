@@ -1028,7 +1028,9 @@ fun PlayerScreen(
     val preferredPlaybackSpeed by viewModel.playbackSpeed.collectAsState()
     // A speed other than 1x plays only on decoded audio (see
     // PlaybackSpeedAudioPolicy). Groups and parties ignore the saved speed.
-    val decodedAudioForSpeed = !inRoom && !inGroup && PlaybackSpeedAudioPolicy.needsDecodedAudio(preferredPlaybackSpeed)
+    val audioFx: org.siloserver.silo.common.player.audio.FilmAudioFxController = koinInject() // GRAINWAVE-SEAM: sound effects
+    val audioFxNeedsDecoded by audioFx.needsDecodedAudio.collectAsState() // GRAINWAVE-SEAM: sound effects
+    val decodedAudioForSpeed = (!inRoom && !inGroup && PlaybackSpeedAudioPolicy.needsDecodedAudio(preferredPlaybackSpeed)) || audioFxNeedsDecoded // GRAINWAVE-SEAM: sound effects
     var presetsDecodedAudioForSpeed by remember(videoBackend) { mutableStateOf(false) }
     val presetsSettle = remember(videoBackend) { TrackSelectionSettle(TrackSelectionSettleMs) }
 
@@ -1422,6 +1424,7 @@ fun PlayerScreen(
                     eventTime: AnalyticsListener.EventTime,
                     error: PlaybackException,
                 ) {
+                    if (audioFx.recoverEffectDecodeFailure(player, error)) return // GRAINWAVE-SEAM: sound effects
                     fun hasStartupTransformStuckEvidence(mountGeneration: Long): Boolean {
                         val live = viewModel.uiState.value
                         val mountKey = live.sessionId?.let { sessionId ->

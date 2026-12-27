@@ -87,6 +87,7 @@ dependencies {
     // classpaths. ass-media itself remains an implementation detail of
     // :libass-bridge and is not exposed to Kotlin compilation.
     api(project(":libass-bridge"))
+    api(project(":audio-fx")) // GRAINWAVE-SEAM: sound effects
 
     // DataStore (per-profile player settings store)
     implementation(libs.datastore.preferences)

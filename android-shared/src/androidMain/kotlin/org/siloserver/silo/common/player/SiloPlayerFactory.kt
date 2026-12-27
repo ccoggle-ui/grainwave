@@ -151,6 +151,7 @@ class SiloPlayerFactory(
     private val directOnly: () -> Boolean = { false },
     /** The identity that requested this plan, even if its first media read happens after a switch. */
     private val mediaOwnerFor: (streamUrl: String, sessionId: String) -> AuthScopeSnapshot? = { _, _ -> null },
+    private val audioFx: org.siloserver.silo.common.player.audio.FilmAudioFxController? = org.siloserver.silo.common.player.audio.resolveDefaultFilmAudioFx(), // GRAINWAVE-SEAM: sound effects
 ) {
     val isTv: Boolean = TvModeDetector.isTv(context)
 
@@ -386,7 +387,7 @@ class SiloPlayerFactory(
         val audioOutputProvider = DirectPassthroughAudioOutputProvider(context)
         val defaultAudioSink = DefaultAudioSink.Builder(context)
             .setAudioProcessorChain(
-                DefaultAudioSink.DefaultAudioProcessorChain(delayProcessor),
+                DefaultAudioSink.DefaultAudioProcessorChain(*(audioFx?.audioProcessors(delayProcessor) ?: arrayOf<androidx.media3.common.audio.AudioProcessor>(delayProcessor))), // GRAINWAVE-SEAM: sound effects
             )
             .setAudioOutputProvider(
                 AppPackedAudioOutputProvider(
@@ -406,8 +407,9 @@ class SiloPlayerFactory(
             forceDecode = { format ->
                 val decodeWithFfmpeg = preferFfmpegAudio &&
                     HdmiSinkDtsSupport.shouldDecodeWithFfmpeg(context, format.sampleMimeType)
-                decodeWithFfmpeg ||
-                    PlaybackSpeedAudioPolicy.shouldDecode(format, decodedAudioForSpeed, ::canDecodeAudioLocally)
+                val sinkSupportsDirect = { defaultAudioSink.getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED || defaultAudioSink.getFormatOffloadSupport(format).isFormatSupported } // GRAINWAVE-SEAM: sound effects
+                audioFx?.shouldForceDecode(format, decodeWithFfmpeg, decodedAudioForSpeed, ::canDecodeAudioLocally, sinkSupportsDirect) // GRAINWAVE-SEAM: sound effects
+                    ?: (decodeWithFfmpeg || PlaybackSpeedAudioPolicy.shouldDecode(format, decodedAudioForSpeed, ::canDecodeAudioLocally)) // GRAINWAVE-SEAM: sound effects
             },
         )
 
@@ -620,11 +622,13 @@ class SiloPlayerFactory(
             }
             libassBridge.initialize(player)
             player.addListener(loadControl.playingListener)
+            audioFx?.attachPlayer(player, ::canDecodeAudioLocally) // GRAINWAVE-SEAM: sound effects
         }
     }
 
     /** Releases the player first so render/loader threads stop before native libass teardown. */
     fun releasePlayer(player: Player) {
+        audioFx?.detachPlayer(player) // GRAINWAVE-SEAM: sound effects
         // This factory outlives the screen: the next one must not start on this player's path.
         mountedPath.value = null
         synchronized(playerMismatchLock) {
@@ -722,7 +726,7 @@ class SiloPlayerFactory(
      * `decodedAudioForSpeed` can apply; see [PlaybackSpeedAudioPolicy.needsRemount].
      */
     fun needsRemountForDecodedAudio(): Boolean =
-        decodedAudioForSpeed &&
+        (audioFx?.shouldRequestDecodedAudio(decodedAudioForSpeed) ?: decodedAudioForSpeed) && // GRAINWAVE-SEAM: sound effects
             PlaybackSpeedAudioPolicy.needsRemount(
                 output = playbackAnalytics.audioOutput.value,
                 inputFormat = playbackAnalytics.audioInputFormat,

@@ -104,6 +104,8 @@ val playerModule = module {
 
     single { DelayAudioProcessor() }
 
+    includes(org.siloserver.silo.common.player.audio.filmAudioFxModule) // GRAINWAVE-SEAM: sound effects
+
     single { SubtitleOffsetHolder() }
 
     single { LibassBridge(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) }

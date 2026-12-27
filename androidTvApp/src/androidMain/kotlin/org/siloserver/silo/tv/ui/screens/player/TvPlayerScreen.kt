@@ -1861,7 +1861,9 @@ fun TvPlayerScreen(
     // (A.3d-hdr).
     // A speed other than 1x plays only on decoded, untunneled audio (see
     // PlaybackSpeedAudioPolicy). A party ignores the saved speed.
-    val decodedAudioForSpeed = watchParty == null && PlaybackSpeedAudioPolicy.needsDecodedAudio(playbackSpeed)
+    val audioFx: org.siloserver.silo.common.player.audio.FilmAudioFxController = koinInject() // GRAINWAVE-SEAM: sound effects
+    val audioFxNeedsDecoded by audioFx.needsDecodedAudio.collectAsState() // GRAINWAVE-SEAM: sound effects
+    val decodedAudioForSpeed = (watchParty == null && PlaybackSpeedAudioPolicy.needsDecodedAudio(playbackSpeed)) || audioFxNeedsDecoded // GRAINWAVE-SEAM: sound effects
     LaunchedEffect(
         mediaController,
         videoBackend,
@@ -2046,6 +2048,7 @@ fun TvPlayerScreen(
                     eventTime: AnalyticsListener.EventTime,
                     error: PlaybackException,
                 ) {
+                    if (audioFx.recoverEffectDecodeFailure(player, error)) return // GRAINWAVE-SEAM: sound effects
                     fun hasStartupTransformStuckEvidence(mountNonce: Long): Boolean {
                         val live = viewModel.uiState.value
                         val mountKey = live.sessionId?.let { sessionId ->
