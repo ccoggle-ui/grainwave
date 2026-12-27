@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import app.grainwave.audiofx.AudioFxSettings
 import app.grainwave.livetv.access.LiveTvProfileAccess
 import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.access.isAllowedNow
@@ -653,6 +654,7 @@ internal fun LiveTvPlayerHost(
     val availabilityHolder: LiveTvAvailabilityHolder = koinInject()
     val sessionProvider: SiloSessionProvider = koinInject()
     val sleepTimer: LiveSleepTimer = koinInject()
+    val audioFxSettings: AudioFxSettings = koinInject()
     val sleepTimerState by sleepTimer.state.collectAsState()
     val optionScope = rememberCoroutineScope()
     val state by session.state.collectAsState()
@@ -1744,6 +1746,7 @@ internal fun LiveTvPlayerHost(
                     audioPickerOpen = false
                 },
                 onDismiss = { audioPickerOpen = false },
+                settings = audioFxSettings,
             )
         }
         if (subtitlePickerOpen && textTracks.isNotEmpty()) {

@@ -161,6 +161,31 @@ class LivePlayerControllerTest {
         }
 
     @Test
+    fun `sound effects set aside open the stream again within the same tune, whatever stalls came before`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+            repeat(2) {
+                engine.videoStalled()
+                waits.releaseAll()
+            }
+            engine.playing()
+
+            engine.soundEffectsSetAside()
+            assertEquals(LiveState.Tuning(CHANNEL), controller.state.value)
+            waits.releaseAll()
+
+            assertEquals(4, streamSource.requested.size)
+            assertEquals(4, engine.prepared.size)
+            // Only the tune itself: clearing it here would decode the sound again, and fail again.
+            assertEquals(1, engine.fallbackClears)
+
+            controller.playRecording("Game", "https://example.invalid/rec.ts", hls = false)
+            engine.soundEffectsSetAside()
+            waits.releaseAll()
+            assertEquals(4, streamSource.requested.size)
+        }
+
+    @Test
     fun `io failure re-requests the url with the first backoff`() =
         withController { controller ->
             controller.tune(CHANNEL_ONE)
@@ -690,8 +715,14 @@ private class FakeLivePlayerEngine : LivePlayerEngine {
     val replaced = mutableListOf<String>()
     var released: Boolean = false
         private set
+    var fallbackClears: Int = 0
+        private set
 
     private var listener: LivePlayerEngine.Listener? = null
+
+    override fun clearSoundEffectsFallback() {
+        fallbackClears++
+    }
 
     override fun prepare(url: String) {
         calls += "prepare"
@@ -752,6 +783,10 @@ private class FakeLivePlayerEngine : LivePlayerEngine {
 
     fun videoStalled() {
         listener?.onVideoStalled()
+    }
+
+    fun soundEffectsSetAside() {
+        listener?.onSoundEffectsSetAside()
     }
 
     fun videoOverloaded() {

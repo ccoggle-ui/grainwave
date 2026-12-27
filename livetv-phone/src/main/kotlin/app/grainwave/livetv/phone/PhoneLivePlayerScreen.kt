@@ -571,7 +571,7 @@ internal fun PhoneLivePlayerScreen(
             PhoneAudioSheetOverlay(
                 tracks = audioTracks,
                 isAutoSelected = isAutoAudio,
-                soundEffects = soundEffects,
+                soundEffects = soundEffects.takeUnless { isCasting },
                 onSelectAuto = {
                     audioSheetVisible = false
                     controlsVisible = true

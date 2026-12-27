@@ -649,6 +649,24 @@ class LiveTimeshiftTest {
         }
 
     @Test
+    fun `sound effects set aside while paused prepare the same HLS stream again at the held position`() =
+        withController { controller ->
+            pauseIntoHls(controller, initialWindowPosMs = 10_000L)
+            val paused = controller.timeshift.value
+            val tsIssues = streamSource.requested.size
+            engine.swaps.clear()
+
+            engine.soundEffectsSetAside()
+            waits.releaseAll()
+            engine.ready()
+
+            assertEquals(listOf(HLS_URL), engine.swaps.map { it.url })
+            assertEquals(10_000L, engine.lastSwapStartPositionMs)
+            assertEquals(paused, controller.timeshift.value)
+            assertEquals(tsIssues, streamSource.requested.size)
+        }
+
+    @Test
     fun `playback that starts on resume already finds the state BehindLive`() =
         withController { controller ->
             val seenAtStart = mutableListOf<LiveTimeshift>()
@@ -1990,6 +2008,8 @@ class LiveTimeshiftTest {
         fun error(failure: LiveFailure) = listener?.onError(failure)
 
         fun videoStalled() = listener?.onVideoStalled()
+
+        fun soundEffectsSetAside() = listener?.onSoundEffectsSetAside()
 
         fun videoOverloaded() = listener?.onVideoOverloaded()
 

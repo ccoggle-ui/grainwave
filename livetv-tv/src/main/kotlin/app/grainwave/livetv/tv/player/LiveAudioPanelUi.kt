@@ -67,7 +67,6 @@ import app.grainwave.livetv.tv.ui.liveTvDialogSurface
 import java.io.IOException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.koin.compose.koinInject
 
 /** How long a shrunken track list must last before the panel believes it. */
 private const val AUDIO_TRACKS_SETTLE_MS: Long = 5_000L
@@ -100,7 +99,7 @@ internal fun LiveAudioPanelDialog(
     onSelectAuto: () -> Unit,
     onSelectTrack: (String) -> Unit,
     onDismiss: () -> Unit,
-    settings: AudioFxSettings = koinInject(),
+    settings: AudioFxSettings,
 ) {
     val effects by settings.state.collectAsState()
     val shownTracks = rememberSteadyAudioTracks(tracks)
@@ -137,7 +136,9 @@ internal fun LiveAudioPanelDialog(
         ),
     ) {
         LaunchedEffect(Unit) {
-            requestFocusWhenAttached { if (initialTrackKey != null) initialTrackFocus else switchFocus }
+            if (initialTrackKey == null || !requestFocusWhenAttached { initialTrackFocus }) {
+                requestFocusWhenAttached { switchFocus }
+            }
         }
         // A programme change can take away the track that has focus.
         LaunchedEffect(shownTracks) {

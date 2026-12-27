@@ -4,23 +4,19 @@
 package app.grainwave.livetv.player
 
 import android.content.Context
-import android.media.MediaFormat
 import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.FormatHolder
 import androidx.media3.exoplayer.Renderer
-import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioOffloadSupport
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
@@ -36,302 +32,224 @@ import app.grainwave.audiofx.AudioFxState
 import app.grainwave.audiofx.ClearVoicesAudioProcessor
 import app.grainwave.audiofx.NightSoundAudioProcessor
 import java.lang.reflect.Method
-import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.CoroutineExceptionHandler
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 private const val LIVE_AUDIO_FX_TAG = "GrainwaveLiveAudioFx"
+private const val SINK_ANSWER_TIMEOUT_MS: Long = 500L
+internal const val AUDIO_SWITCH_GRACE_MS: Long = 2_000L
 
-/** Identifies one audio track format across Media3 queries and error reports. */
-internal data class LiveAudioTrackKey(
-    val mime: String,
-    val channelCount: Int,
-) {
-    constructor(format: Format) : this(
-        mime = format.sampleMimeType.orEmpty().lowercase(Locale.US),
-        channelCount = format.channelCount,
-    )
-}
+/** Media3 numbers its decoder errors 4xxx, its audio track errors 5xxx and its DRM errors from 6000. */
+private val DECODER_AND_AUDIO_TRACK_ERRORS: IntRange =
+    PlaybackException.ERROR_CODE_DECODER_INIT_FAILED until PlaybackException.ERROR_CODE_DRM_UNSPECIFIED
 
-/** Pure rules for Live TV sound effects: format classification, switching, and error attribution. */
-internal object LiveAudioFxPolicy {
-    val sinkErrorCodes: Set<Int> =
-        setOf(
-            PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
-            PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
-        )
-
-    private val recoverableErrorCodes: Set<Int> =
-        sinkErrorCodes +
-            setOf(
-                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
-                PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
-                PlaybackException.ERROR_CODE_DECODING_FAILED,
-                PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
-                PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
-            )
-
-    fun isEncodedAudioBitstream(format: Format): Boolean {
-        val mime = format.sampleMimeType ?: return false
-        return MimeTypes.isAudio(mime) && mime != MimeTypes.AUDIO_RAW
-    }
-
-    /**
-     * The audio track an audio renderer's error is about, or null when a decoder needed only for
-     * an effect cannot be the cause.
-     *
-     * A decoder error names the encoded track's own format. An AudioTrack failure while playing
-     * decoded PCM carries the PCM output format instead, so [currentInput] decides there.
-     */
-    fun failedTrackFormat(
-        errorCode: Int,
-        rendererFormat: Format?,
-        currentInput: Format?,
-    ): Format? =
-        when {
-            errorCode !in recoverableErrorCodes -> null
-            rendererFormat != null && isEncodedAudioBitstream(rendererFormat) -> rendererFormat
-            errorCode in sinkErrorCodes -> currentInput?.takeIf(::isEncodedAudioBitstream)
-            else -> null
-        }
-
-    /**
-     * Whether a change from [previousEffectsWanted] to [newEffectsWanted] changes "decoded here"
-     * for the active audio track and therefore requires re-selecting/reconfiguring the audio
-     * renderer without reloading the stream.
-     *
-     * Returns false when the sound is PCM either way (processors fade in/out in place), when the
-     * bitstream cannot be decoded locally, when audio is disabled (unfocused multi-view tile), or
-     * when no media is active.
-     */
-    fun needsRendererSwitch(
-        previousEffectsWanted: Boolean,
-        newEffectsWanted: Boolean,
-        audioEnabled: Boolean,
-        hasActiveStream: Boolean,
-        inputFormat: Format?,
-        outputIsPcm: Boolean?,
-        passthroughObserved: Boolean,
-        passthroughSuppressed: Boolean,
-        canDecodeLocally: Boolean,
-        switchInFlight: Boolean,
-    ): Boolean {
-        if (previousEffectsWanted == newEffectsWanted) return false
-        if (!audioEnabled || !hasActiveStream) return false
-        if (inputFormat == null || !isEncodedAudioBitstream(inputFormat)) return false
-        if (!canDecodeLocally) return false
-        return if (newEffectsWanted) {
-            outputIsPcm == false || (outputIsPcm == null && passthroughObserved) || switchInFlight
-        } else {
-            outputIsPcm != false && (passthroughSuppressed || switchInFlight)
-        }
-    }
-}
+private fun isEncodedAudio(format: Format): Boolean =
+    MimeTypes.isAudio(format.sampleMimeType) && format.sampleMimeType != MimeTypes.AUDIO_RAW
 
 /**
- * Per-tune fallback guard: if decoding an encoded audio track *only* for a sound effect fails,
- * sets the effects aside for this tune once so the engine can re-prepare on the untouched path.
+ * What the main thread knows about the sound effects of one engine: the switches, whether they were
+ * set aside for this tune, and whether the sound on the player can be decoded here at all.
+ *
+ * It never decides whether the renderers have to change: it publishes [effectsWanted], and then
+ * [onWantedChanged] has the playback thread line up with it.
  */
-internal class LiveAudioFxFallback {
-    var quarantinedForTune: Boolean = false
+internal class LiveAudioFxRules(
+    initial: AudioFxState,
+    private val elapsedRealtimeMs: () -> Long,
+    private val isCurrentPeriod: (Any) -> Boolean,
+    private val isDecodedForEffects: (Format) -> Boolean,
+    private val applySwitches: (AudioFxState) -> Unit,
+    private val onWantedChanged: () -> Unit,
+    private val onUnavailableChanged: (Boolean) -> Unit,
+) {
+    private var switches: AudioFxState = initial
+    private var setAside: Boolean = false
+    private var undecodable: Boolean = false
+    private var graceUntilMs: Long = 0L
+
+    /** Whether decodable sound is to be decoded here. Read on the playback thread. */
+    @Volatile
+    var effectsWanted: Boolean = initial.anyEnabled
         private set
 
-    fun tryRecover(
+    /** Whether the effects cannot run on the current sound, or were set aside for this tune. */
+    var unavailable: Boolean = false
+        private set
+
+    /**
+     * How long the video health checks still have to look away: a change of renderers costs a short
+     * gap and restarts the audio counters. Counts from the last change and runs out by itself.
+     */
+    val graceRemainingMs: Long
+        get() = (graceUntilMs - elapsedRealtimeMs()).coerceAtLeast(0L)
+
+    init {
+        applySwitches(initial)
+    }
+
+    fun onSwitches(state: AudioFxState) {
+        switches = state
+        refresh()
+    }
+
+    /** A new tune gives effects that were set aside another chance. */
+    fun onNewTune() {
+        setAside = false
+        refresh()
+    }
+
+    /** Another source replaces the current one, or playback stops: what the old one showed is void. */
+    fun onSourceStarting() {
+        undecodable = false
+        graceUntilMs = 0L
+        refresh()
+    }
+
+    /** The sink was set up for the period [periodUid], with sound that is [undecodable] here or not. */
+    fun onSinkConfigured(
+        periodUid: Any?,
+        undecodable: Boolean,
+    ) {
+        // Posted by the playback thread, so the source may have been replaced on the way here.
+        if (periodUid == null || !isCurrentPeriod(periodUid)) return
+        this.undecodable = undecodable
+        refresh()
+    }
+
+    /**
+     * Sets the effects aside for this tune when they are what made the audio renderer fail: the
+     * track is decoded here although the sink would take it as it is. At most once per tune.
+     *
+     * An AudioTrack that fails with decoded sound reports the PCM format, so the selected track's
+     * format decides there.
+     */
+    fun setAsideAfterError(
         errorCode: Int,
         rendererFormat: Format?,
-        currentInput: Format?,
-        outputIsPcm: Boolean?,
-        effectsWanted: Boolean,
-        wasDecodedOnlyForEffect: (Format) -> Boolean,
+        selectedFormat: Format?,
     ): Boolean {
-        if (quarantinedForTune || !effectsWanted) return false
-        val failed = LiveAudioFxPolicy.failedTrackFormat(errorCode, rendererFormat, currentInput) ?: return false
-        // A sink failure while the AudioTrack carries a bitstream has nothing to do with an effect.
-        if (outputIsPcm == false && errorCode in LiveAudioFxPolicy.sinkErrorCodes) return false
-        if (!wasDecodedOnlyForEffect(failed)) return false
-        quarantinedForTune = true
+        if (setAside || !effectsWanted || errorCode !in DECODER_AND_AUDIO_TRACK_ERRORS) return false
+        val failed = listOfNotNull(rendererFormat, selectedFormat).firstOrNull(::isEncodedAudio) ?: return false
+        if (!isDecodedForEffects(failed)) return false
+        setAside = true
+        refresh()
         return true
     }
 
-    fun resetForNewTune() {
-        quarantinedForTune = false
+    private fun refresh() {
+        applySwitches(if (setAside) AudioFxState() else switches)
+        val nowUnavailable = setAside || undecodable
+        if (unavailable != nowUnavailable) {
+            unavailable = nowUnavailable
+            onUnavailableChanged(nowUnavailable)
+        }
+        val nowWanted = switches.anyEnabled && !setAside
+        if (effectsWanted != nowWanted) {
+            effectsWanted = nowWanted
+            graceUntilMs = elapsedRealtimeMs() + AUDIO_SWITCH_GRACE_MS
+            onWantedChanged()
+        }
     }
 }
 
 /**
- * Wraps an [AudioSink] to hide encoded bitstream passthrough and offload while a sound effect is
- * wanted, but only for formats this device can decode locally.
+ * Wraps the real sink and hides that it takes a bitstream while an effect is wanted, but only for a
+ * format this device can decode. Every other answer is the wrapped sink's own.
  *
- * Called on Media3's playback thread while [effectsWanted] is updated on the main thread; all
- * shared state is thread-safe. With effects off, every query delegates verbatim to [delegate].
+ * It keeps nothing between calls. For the playback thread only: Media3 throws when another one asks.
  */
-@UnstableApi
 internal class LiveAudioFxSink(
     private val delegate: AudioSink,
     private val effectsWanted: () -> Boolean,
-    private val canDecodeLocally: (Format) -> Boolean,
+    private val canDecode: (Format) -> Boolean,
+    private val onConfigured: (periodUid: Any?, undecodable: Boolean) -> Unit,
 ) : ForwardingAudioSink(delegate) {
-    private val passthroughObserved = ConcurrentHashMap.newKeySet<LiveAudioTrackKey>()
-    private val passthroughSuppressed = ConcurrentHashMap.newKeySet<LiveAudioTrackKey>()
+    override fun supportsFormat(format: Format): Boolean = !hidesBitstream(format) && delegate.supportsFormat(format)
 
-    override fun supportsFormat(format: Format): Boolean {
-        if (shouldSuppressPassthrough(format)) return false
-        val supported = delegate.supportsFormat(format)
-        if (supported && LiveAudioFxPolicy.isEncodedAudioBitstream(format)) {
-            passthroughObserved.add(LiveAudioTrackKey(format))
-        }
-        return supported
-    }
-
-    override fun getFormatSupport(format: Format): Int {
-        if (shouldSuppressPassthrough(format)) return AudioSink.SINK_FORMAT_UNSUPPORTED
-        val support = delegate.getFormatSupport(format)
-        if (support != AudioSink.SINK_FORMAT_UNSUPPORTED && LiveAudioFxPolicy.isEncodedAudioBitstream(format)) {
-            passthroughObserved.add(LiveAudioTrackKey(format))
-        }
-        return support
-    }
+    override fun getFormatSupport(format: Format): Int =
+        if (hidesBitstream(format)) AudioSink.SINK_FORMAT_UNSUPPORTED else delegate.getFormatSupport(format)
 
     override fun getFormatOffloadSupport(format: Format): AudioOffloadSupport =
-        if (shouldSuppressPassthrough(format)) {
-            AudioOffloadSupport.DEFAULT_UNSUPPORTED
-        } else {
-            delegate.getFormatOffloadSupport(format)
-        }
+        if (hidesBitstream(format)) AudioOffloadSupport.DEFAULT_UNSUPPORTED else delegate.getFormatOffloadSupport(format)
 
-    fun wasPassthroughObserved(format: Format): Boolean =
-        LiveAudioTrackKey(format) in passthroughObserved
-
-    fun wasPassthroughSuppressed(format: Format): Boolean =
-        LiveAudioTrackKey(format) in passthroughSuppressed
-
-    fun clearSuppressed(format: Format) {
-        passthroughSuppressed.remove(LiveAudioTrackKey(format))
+    override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
+        super.configure(audioSinkConfig)
+        val format = audioSinkConfig.format
+        onConfigured(audioSinkConfig.mediaPeriodId?.periodUid, isEncodedAudio(format) && !canDecode(format))
     }
 
-    fun clearObserved() {
-        passthroughObserved.clear()
-        passthroughSuppressed.clear()
+    /** Whether the wrapped sink plays [format] as it is, whatever the effects want. */
+    fun takesUndecoded(format: Format): Boolean = delegate.supportsFormat(format)
+
+    /** Whether nothing but an effect keeps [format] from reaching the wrapped sink as a bitstream. */
+    fun isDecodedForEffects(format: Format): Boolean {
+        val bitstream =
+            delegate.getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED ||
+                delegate.getFormatOffloadSupport(format).isFormatSupported
+        return bitstream && isEncodedAudio(format) && canDecode(format)
     }
 
-    private fun shouldSuppressPassthrough(format: Format): Boolean {
-        if (!effectsWanted()) return false
-        if (!LiveAudioFxPolicy.isEncodedAudioBitstream(format)) return false
-        if (!canDecodeLocally(format)) return false
-        if (delegate.getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED) {
-            val key = LiveAudioTrackKey(format)
-            passthroughObserved.add(key)
-            passthroughSuppressed.add(key)
-        }
-        return true
-    }
+    private fun hidesBitstream(format: Format): Boolean = effectsWanted() && isEncodedAudio(format) && canDecode(format)
 }
 
 /**
- * Probes the Media3 FFmpeg audio extension reflectively so `:livetv-core` needs no dependency on
- * `:android-shared` or the FFmpeg AAR. Consumer keep rules pin the class and methods for release.
+ * Asks the Media3 FFmpeg audio extension by reflection, so `:livetv-core` needs no dependency on
+ * `:android-shared` or the FFmpeg AAR. Consumer keep rules pin the classes and methods for release.
  */
-internal object ReflectiveFfmpegAudioProbe {
-    private const val RENDERER_CLASS = "androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer"
-    private const val LIBRARY_CLASS = "androidx.media3.decoder.ffmpeg.FfmpegLibrary"
-
-    private val supportsFormatMethod: Method? by lazy {
+private object FfmpegAudioProbe {
+    private val supportsFormat: Method? by lazy {
         runCatching {
-            Class.forName(RENDERER_CLASS)
-            val library = Class.forName(LIBRARY_CLASS)
-            val isAvailable = library.getMethod("isAvailable")
-            if (isAvailable.invoke(null) != true) return@runCatching null
+            Class.forName("androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer")
+            val library = Class.forName("androidx.media3.decoder.ffmpeg.FfmpegLibrary")
+            if (library.getMethod("isAvailable").invoke(null) != true) return@runCatching null
             library.getMethod("supportsFormat", String::class.java)
         }.getOrNull()
     }
 
-    private val mimeSupportCache = ConcurrentHashMap<String, Boolean>()
-
-    fun supportsMimeType(mimeType: String): Boolean =
-        mimeSupportCache.computeIfAbsent(mimeType) { mime ->
-            val method = supportsFormatMethod ?: return@computeIfAbsent false
-            runCatching { method.invoke(null, mime) == true }.getOrDefault(false)
-        }
+    fun supports(mimeType: String): Boolean =
+        runCatching { supportsFormat?.invoke(null, mimeType) == true }.getOrDefault(false)
 }
 
 /**
- * Thread-safe check of whether a platform `MediaCodec` or the FFmpeg extension renderer can decode
- * [Format] to PCM locally. Matches the checks performed by `MediaCodecAudioRenderer` and
- * `FfmpegAudioRenderer`.
+ * Which formats this device can decode. For the playback thread only: the first look at a MIME type
+ * searches the platform's codecs, and Media3 remembers the result.
  */
-@UnstableApi
-internal class LiveAudioDecoderProbe(
+internal class LiveAudioDecoders(
     private val appContext: Context,
     private val mediaCodecSelector: MediaCodecSelector,
-    private val ffmpegSupportsMimeType: (String) -> Boolean = ReflectiveFfmpegAudioProbe::supportsMimeType,
 ) {
-    private data class CacheKey(
-        val mime: String,
-        val codecs: String?,
-        val channelCount: Int,
-        val sampleRate: Int,
-        val cryptoType: Int,
-    )
-
-    private val cache = ConcurrentHashMap<CacheKey, Boolean>()
-
-    fun canDecodeLocally(format: Format): Boolean {
-        val mime = format.sampleMimeType ?: return false
-        if (!MimeTypes.isAudio(mime)) return false
-        if (mime == MimeTypes.AUDIO_RAW) return true
-        val key = CacheKey(mime, format.codecs, format.channelCount, format.sampleRate, format.cryptoType)
-        return cache.computeIfAbsent(key) {
-            if (format.cryptoType == C.CRYPTO_TYPE_NONE && ffmpegSupportsMimeType(mime)) {
-                return@computeIfAbsent true
-            }
-            runCatching {
-                MediaCodecUtil.getDecoderInfosSoftMatch(
-                    mediaCodecSelector,
-                    format,
-                    /* requiresSecureDecoder = */ false,
-                    /* requiresTunnelingDecoder = */ false,
-                ).any { it.isFormatSupported(appContext, format) }
-            }.getOrDefault(false)
-        }
+    fun canDecode(format: Format): Boolean {
+        val mimeType = format.sampleMimeType ?: return false
+        val ffmpeg = format.cryptoType == C.CRYPTO_TYPE_NONE && FfmpegAudioProbe.supports(mimeType)
+        return ffmpeg || hasPlatformDecoder(format)
     }
+
+    fun hasPlatformDecoder(format: Format): Boolean =
+        runCatching {
+            MediaCodecUtil.getDecoderInfosSoftMatch(
+                mediaCodecSelector,
+                format,
+                /* requiresSecureDecoder = */ false,
+                /* requiresTunnelingDecoder = */ false,
+            ).any { it.isFormatSupported(appContext, format) }
+        }.getOrDefault(false)
+}
+
+/** Exposes `TrackSelector.invalidate`, which chooses the renderers again without a new prepare or seek. */
+internal class InvalidatableTrackSelector(context: Context) : DefaultTrackSelector(context) {
+    fun invalidateSelections() = invalidate(/* parameters = */ null)
 }
 
 /**
- * Exposes `TrackSelector.invalidate(null)` so the engine can re-run renderer selection via
- * `ExoPlayerImplInternal.reselectTracksInternal()` without seeking the live period (which would
- * cancel `ProgressiveMediaPeriod`'s loader and reopen the live stream connection).
- */
-@UnstableApi
-internal class InvalidatableTrackSelector(
-    context: Context,
-) : DefaultTrackSelector(context) {
-    fun invalidateSelections() {
-        invalidate(/* parameters = */ null)
-    }
-}
-
-/**
- * `MediaCodecAudioRenderer` that can switch between bypass (passthrough) and a platform decoder
- * in place on the playback thread when `audioSink.supportsFormat` changes, without seeking or
- * reopening the live stream.
+ * The platform audio renderer, which on [MSG_LINE_UP] moves between bypass (passthrough) and its own
+ * decoder when the sink's answer for the current format has changed.
  *
- * When the renderer index does not change during `reselectTracksInternal()` (because this same
- * renderer handles both passthrough and platform decoding), `TrackSelectorResult.isEquivalent` is
- * true and Media3 leaves the running renderer untouched. Sending [MSG_RECONFIGURE_AUDIO_PATH]
- * re-runs `onInputFormatChanged` with the current format:
- * - bypass -> platform decoder: drains the bypass batch buffer, disables bypass, and opens the
- *   platform codec via `maybeInitCodecOrBypass()`.
- * - platform decoder -> bypass: `canReuseCodec` sees `isBypassPossible(format) == true`
- *   (`DISCARD_REASON_AUDIO_BYPASS_POSSIBLE`), drains and releases the codec, and enters bypass via
- *   `maybeInitCodecOrBypass()` with `waitingForFirstSampleInFormat` still set so the sink is
- *   reconfigured for bitstream output.
+ * A new track selection cannot do that: this renderer handles both, so the selection stays the same
+ * and Media3 leaves the running renderer alone.
  */
-@UnstableApi
 internal class LiveMediaCodecAudioRenderer(
     context: Context,
     codecAdapterFactory: MediaCodecAdapter.Factory,
@@ -339,7 +257,8 @@ internal class LiveMediaCodecAudioRenderer(
     enableDecoderFallback: Boolean,
     eventHandler: Handler,
     eventListener: AudioRendererEventListener,
-    audioSink: AudioSink,
+    private val fxSink: LiveAudioFxSink,
+    private val hasPlatformDecoder: (Format) -> Boolean,
 ) : MediaCodecAudioRenderer(
         context,
         codecAdapterFactory,
@@ -347,371 +266,181 @@ internal class LiveMediaCodecAudioRenderer(
         enableDecoderFallback,
         eventHandler,
         eventListener,
-        audioSink,
+        fxSink,
     ) {
-    private var latestInputFormat: Format? = null
-    private var latestHasDrm: Boolean = false
-    private var reinitRequested: Boolean = false
+    private var latestFormat: Format? = null
+
+    /** The codec that is running empty before it is replaced. Any other codec, or none, is not. */
+    private var drainingCodec: MediaCodecAdapter? = null
+
+    /**
+     * Without a platform decoder the way out of bypass is another renderer, which the new selection
+     * brings. Until that arrives this one stays in bypass, or it would fail for want of a decoder.
+     */
+    override fun shouldUseBypass(format: Format): Boolean =
+        super.shouldUseBypass(format) || (fxSink.takesUndecoded(format) && !hasPlatformDecoder(format))
 
     override fun onInputFormatChanged(formatHolder: FormatHolder): DecoderReuseEvaluation? {
-        latestInputFormat = formatHolder.format
-        latestHasDrm = formatHolder.drmSession != null
-        return super.onInputFormatChanged(formatHolder)
+        latestFormat = formatHolder.format
+        val before = getCodec()
+        val evaluation = super.onInputFormatChanged(formatHolder)
+        if (evaluation?.result == DecoderReuseEvaluation.REUSE_RESULT_NO) drainingCodec = before
+        return evaluation
     }
 
-    override fun onCodecInitialized(
-        name: String,
-        configuration: MediaCodecAdapter.Configuration,
-        initializedTimestampMs: Long,
-        initializationDurationMs: Long,
-    ) {
-        reinitRequested = false
-        super.onCodecInitialized(name, configuration, initializedTimestampMs, initializationDurationMs)
-    }
-
-    override fun onCodecReleased(name: String) {
-        reinitRequested = false
-        super.onCodecReleased(name)
-    }
-
-    override fun onOutputFormatChanged(
-        format: Format,
-        mediaFormat: MediaFormat?,
-    ) {
-        reinitRequested = false
-        super.onOutputFormatChanged(format, mediaFormat)
-    }
-
+    /** A seek empties bypass at once, and Media3 then forgets that bypass was about to end. */
     override fun onPositionReset(
         positionUs: Long,
         joining: Boolean,
         sampleStreamIsResetToKeyFrame: Boolean,
     ) {
-        reinitRequested = false
         super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame)
+        lineUpWithSink()
     }
 
     override fun onDisabled() {
-        latestInputFormat = null
-        latestHasDrm = false
-        reinitRequested = false
+        latestFormat = null
+        drainingCodec = null
         super.onDisabled()
-    }
-
-    override fun onReset() {
-        latestInputFormat = null
-        latestHasDrm = false
-        reinitRequested = false
-        super.onReset()
     }
 
     override fun handleMessage(
         messageType: Int,
         message: Any?,
     ) {
-        if (messageType == MSG_RECONFIGURE_AUDIO_PATH) {
-            maybeReconfigureAudioPath()
-            return
-        }
-        super.handleMessage(messageType, message)
+        if (messageType == MSG_LINE_UP) lineUpWithSink() else super.handleMessage(messageType, message)
     }
 
-    private fun maybeReconfigureAudioPath() {
-        if (state == Renderer.STATE_DISABLED || reinitRequested || latestHasDrm) return
-        val format = latestInputFormat ?: return
-        val currentlyBypass = isBypassEnabled()
-        if (!currentlyBypass && getCodec() == null) return
-        if (currentlyBypass == isBypassPossible(format)) return
-        reinitRequested = true
-        val holder = FormatHolder().apply { this.format = format }
-        onInputFormatChanged(holder)
+    /**
+     * Treats the current format as a new one, which is how Media3 leaves bypass or a codec without
+     * losing sound. What follows is chosen from the sink's answer once the old path has run empty, so
+     * a drain under way needs nothing, and starting it twice would queue a second end of stream.
+     */
+    private fun lineUpWithSink() {
+        val format = latestFormat ?: return
+        val codec = getCodec()
+        val bypass = isBypassEnabled()
+        // With neither, the next render picks one.
+        if (codec == null && !bypass) return
+        if (codec != null && codec === drainingCodec) return
+        if (bypass == isBypassPossible(format)) return
+        onInputFormatChanged(FormatHolder().apply { this.format = format })
     }
 
     companion object {
-        const val MSG_RECONFIGURE_AUDIO_PATH: Int = Renderer.MSG_CUSTOM_BASE + 1
+        const val MSG_LINE_UP: Int = Renderer.MSG_CUSTOM_BASE + 1
     }
 }
 
 /**
- * Per-engine owner of Live TV's sound effects ("Clearer voices", then "Night sound").
- *
- * Each [ExoLivePlayerEngine] owns its own [LiveAudioFxBridge] and its own processor instances.
- * Initial switches are applied synchronously before `ExoPlayer` is built; afterwards the bridge
- * follows [AudioFxSettings.state] on the main thread until [release].
+ * The sound effects of one [ExoLivePlayerEngine], "Clearer voices" and then "Night sound": connects
+ * [rules] to the switches, the player and this engine's own processors. Main thread only.
  */
-@UnstableApi
 internal class LiveAudioFxBridge(
     appContext: Context,
     mediaCodecSelector: MediaCodecSelector,
     private val settings: AudioFxSettings?,
-    private val onResetVideoHealthDetectors: () -> Unit,
-    private val onUnavailableChanged: (Boolean) -> Unit,
-    private val elapsedRealtimeMs: () -> Long = SystemClock::elapsedRealtime,
+    onUnavailableChanged: (Boolean) -> Unit,
 ) {
     private val clearVoices = ClearVoicesAudioProcessor()
     private val nightSound = NightSoundAudioProcessor()
-    private val decoderProbe = LiveAudioDecoderProbe(appContext, mediaCodecSelector)
-    private val fallback = LiveAudioFxFallback()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
-    private var currentState: AudioFxState = settings?.state?.value ?: AudioFxState()
+    /** Null before [attach] and after [release]; nothing below reaches the player then. */
+    private var player: ExoPlayer? = null
+    private var trackSelector: InvalidatableTrackSelector? = null
+    private var platformRenderer: LiveMediaCodecAudioRenderer? = null
+    private var scope: CoroutineScope? = null
 
-    @Volatile
-    private var effectsWanted: Boolean = currentState.anyEnabled
+    val rules: LiveAudioFxRules =
+        LiveAudioFxRules(
+            initial = settings?.state?.value ?: AudioFxState(),
+            elapsedRealtimeMs = SystemClock::elapsedRealtime,
+            // Every source gets period uids of its own, so those of a replaced one are not found.
+            isCurrentPeriod = { uid -> player?.let { it.currentTimeline.getIndexOfPeriod(uid) != C.INDEX_UNSET } == true },
+            isDecodedForEffects = ::askWhetherDecodedForEffects,
+            applySwitches = { switches ->
+                clearVoices.enabled = switches.clearVoices
+                nightSound.enabled = switches.nightSound
+            },
+            onWantedChanged = ::lineUpPlaybackThread,
+            onUnavailableChanged = onUnavailableChanged,
+        )
 
-    private val defaultAudioSink: DefaultAudioSink =
-        DefaultAudioSink.Builder(appContext)
-            .setAudioProcessorChain(
-                DefaultAudioSink.DefaultAudioProcessorChain(clearVoices, nightSound),
-            )
-            .build()
+    val decoders: LiveAudioDecoders = LiveAudioDecoders(appContext, mediaCodecSelector)
 
     val audioSink: LiveAudioFxSink =
         LiveAudioFxSink(
-            delegate = defaultAudioSink,
-            effectsWanted = { effectsWanted },
-            canDecodeLocally = decoderProbe::canDecodeLocally,
-        )
-
-    private var exoPlayer: ExoPlayer? = null
-    private var trackSelector: InvalidatableTrackSelector? = null
-    private var platformAudioRenderer: LiveMediaCodecAudioRenderer? = null
-    private var scope: CoroutineScope? = null
-
-    private var currentInputFormat: Format? = null
-    private var outputIsPcm: Boolean? = null
-    private var audioSwitchGraceUntilMs: Long = 0L
-    private var released: Boolean = false
-
-    var soundEffectsUnavailable: Boolean = false
-        private set
-
-    init {
-        applyProcessors(currentState, unavailable = false)
-    }
-
-    /**
-     * Attaches the built [ExoPlayer] and starts following [AudioFxSettings.state] on the main
-     * thread. Must be called once on the main thread right after `ExoPlayer.Builder.build()`.
-     */
-    fun attach(
-        player: ExoPlayer,
-        selector: InvalidatableTrackSelector,
-        mediaCodecAudioRenderer: LiveMediaCodecAudioRenderer?,
-    ) {
-        exoPlayer = player
-        trackSelector = selector
-        platformAudioRenderer = mediaCodecAudioRenderer
-        player.addAnalyticsListener(
-            object : AnalyticsListener {
-                override fun onAudioInputFormatChanged(
-                    eventTime: AnalyticsListener.EventTime,
-                    format: Format,
-                    decoderReuseEvaluation: DecoderReuseEvaluation?,
-                ) {
-                    if (released) return
-                    if (currentInputFormat?.let(::LiveAudioTrackKey) != LiveAudioTrackKey(format)) {
-                        outputIsPcm = null
-                    }
-                    currentInputFormat = format
-                    refreshUnavailableAndProcessors()
-                }
-
-                override fun onAudioDecoderInitialized(
-                    eventTime: AnalyticsListener.EventTime,
-                    decoderName: String,
-                    initializedTimestampMs: Long,
-                    initializationDurationMs: Long,
-                ) {
-                    if (released) return
-                    outputIsPcm = null
-                }
-
-                override fun onAudioTrackInitialized(
-                    eventTime: AnalyticsListener.EventTime,
-                    audioTrackConfig: AudioSink.AudioTrackConfig,
-                ) {
-                    if (released) return
-                    val isPcm = !audioTrackConfig.offload && Util.isEncodingLinearPcm(audioTrackConfig.encoding)
-                    outputIsPcm = isPcm
-                    if (!isPcm) {
-                        currentInputFormat?.let(audioSink::clearSuppressed)
-                    }
-                    if (audioSwitchGraceUntilMs > 0L) {
-                        audioSwitchGraceUntilMs = 0L
-                        onResetVideoHealthDetectors()
-                    }
-                    refreshUnavailableAndProcessors()
-                }
+            delegate =
+                DefaultAudioSink.Builder(appContext)
+                    .setAudioProcessorChain(DefaultAudioSink.DefaultAudioProcessorChain(clearVoices, nightSound))
+                    .build(),
+            effectsWanted = { rules.effectsWanted },
+            canDecode = decoders::canDecode,
+            onConfigured = { periodUid, undecodable ->
+                mainHandler.post { rules.onSinkConfigured(periodUid, undecodable) }
             },
         )
-        val audioFxSettings = settings ?: return
-        val mainScope =
-            CoroutineScope(
-                SupervisorJob() +
-                    Dispatchers.Main.immediate +
-                    CoroutineExceptionHandler { _, failure ->
-                        Log.w(LIVE_AUDIO_FX_TAG, "audio fx settings scope failed: ${failure::class.simpleName}")
-                    },
-            )
-        scope = mainScope
-        mainScope.launch {
-            audioFxSettings.state.collect(::onSettingsChanged)
-        }
-    }
 
-    /** True while an audio-fx renderer/path transition is settling and detectors should ignore jitter. */
-    fun isSwitchInGrace(nowMs: Long = elapsedRealtimeMs()): Boolean {
-        val until = audioSwitchGraceUntilMs
-        if (until <= 0L) return false
-        if (nowMs >= until) {
-            audioSwitchGraceUntilMs = 0L
-            return false
-        }
-        return true
-    }
-
-    /** Clears per-source format observations when a new source or timeshift/recording swap starts. */
-    fun onSourceStarting() {
-        currentInputFormat = null
-        outputIsPcm = null
-        audioSwitchGraceUntilMs = 0L
-        audioSink.clearObserved()
-        refreshUnavailableAndProcessors()
-    }
-
-    /** Clears a per-tune decode fallback before a new tune, variant step-down, recording, or stop. */
-    fun clearFallback() {
-        fallback.resetForNewTune()
-        effectsWanted = currentState.anyEnabled
-        refreshUnavailableAndProcessors()
-    }
-
-    /**
-     * If [error] is an audio renderer failure while decoding a track only because of a sound
-     * effect: sets effects aside for this tune, reports unavailable, resets video health
-     * detectors, and prepares [player] once more on the untouched path.
-     */
-    fun tryRecoverAudioError(
+    /** Hands over the player built with [audioSink], and starts following the switches. */
+    fun attach(
         player: ExoPlayer,
-        error: PlaybackException,
-    ): Boolean {
-        val exo = error as? ExoPlaybackException ?: return false
-        if (exo.type != ExoPlaybackException.TYPE_RENDERER) return false
-        if (exo.rendererIndex !in 0 until player.rendererCount) return false
-        if (player.getRendererType(exo.rendererIndex) != C.TRACK_TYPE_AUDIO) return false
-        val recovered =
-            fallback.tryRecover(
-                errorCode = exo.errorCode,
-                rendererFormat = exo.rendererFormat,
-                currentInput = currentInputFormat,
-                outputIsPcm = outputIsPcm,
-                effectsWanted = effectsWanted,
-                wasDecodedOnlyForEffect = audioSink::wasPassthroughSuppressed,
-            )
-        if (!recovered) return false
-
-        Log.w(
-            LIVE_AUDIO_FX_TAG,
-            "Audio failed while decoded for sound effects (${exo.rendererFormat?.sampleMimeType ?: "unknown"}, " +
-                "${exo.errorCodeName}); returning to untouched audio for this tune",
-        )
-        effectsWanted = false
-        outputIsPcm = null
-        audioSink.clearObserved()
-        audioSwitchGraceUntilMs = elapsedRealtimeMs() + AUDIO_SWITCH_GRACE_MS
-        onResetVideoHealthDetectors()
-        refreshUnavailableAndProcessors()
-        player.prepare()
-        return true
+        trackSelector: InvalidatableTrackSelector,
+        platformRenderer: LiveMediaCodecAudioRenderer?,
+    ) {
+        this.player = player
+        this.trackSelector = trackSelector
+        this.platformRenderer = platformRenderer
+        val state = settings?.state ?: return
+        val mainScope = CoroutineScope(Dispatchers.Main.immediate)
+        scope = mainScope
+        mainScope.launch { state.collect { rules.onSwitches(it) } }
     }
 
     fun release() {
-        released = true
         scope?.cancel()
-        scope = null
-        audioSwitchGraceUntilMs = 0L
-        effectsWanted = false
-        clearVoices.enabled = false
-        nightSound.enabled = false
-        exoPlayer = null
-        trackSelector = null
-        platformAudioRenderer = null
+        player = null
     }
 
-    private fun onSettingsChanged(newState: AudioFxState) {
-        if (released) return
-        val previousWanted = effectsWanted
-        currentState = newState
-        val newWanted = newState.anyEnabled && !fallback.quarantinedForTune
-        // Publish before any track reselection or renderer message so the playback thread sees the
-        // new sink answer when it queries supportsFormat/isBypassPossible.
-        effectsWanted = newWanted
+    /** See [LiveAudioFxRules.setAsideAfterError]. True asks the caller to prepare the source again. */
+    fun setAsideAfterError(error: PlaybackException): Boolean {
+        val player = player ?: return false
+        if (error !is ExoPlaybackException || error.type != ExoPlaybackException.TYPE_RENDERER) return false
+        if (error.rendererIndex !in 0 until player.rendererCount) return false
+        if (player.getRendererType(error.rendererIndex) != C.TRACK_TYPE_AUDIO) return false
+        if (!rules.setAsideAfterError(error.errorCode, error.rendererFormat, selectedAudioFormat(player))) return false
+        Log.w(LIVE_AUDIO_FX_TAG, "audio decoded for sound effects failed (${error.errorCodeName}); off for this tune")
+        return true
+    }
 
-        val player = exoPlayer
-        val format = currentInputFormat
-        val audioEnabled =
-            player != null && C.TRACK_TYPE_AUDIO !in player.trackSelectionParameters.disabledTrackTypes
-        val hasActiveStream =
-            player != null && player.playbackState != Player.STATE_IDLE && !player.currentTimeline.isEmpty
-        val canDecode = format != null && decoderProbe.canDecodeLocally(format)
-        val switchNeeded =
-            LiveAudioFxPolicy.needsRendererSwitch(
-                previousEffectsWanted = previousWanted,
-                newEffectsWanted = newWanted,
-                audioEnabled = audioEnabled,
-                hasActiveStream = hasActiveStream,
-                inputFormat = format,
-                outputIsPcm = outputIsPcm,
-                passthroughObserved = format != null && audioSink.wasPassthroughObserved(format),
-                passthroughSuppressed = format != null && audioSink.wasPassthroughSuppressed(format),
-                canDecodeLocally = canDecode,
-                switchInFlight = isSwitchInGrace(),
-            )
-
-        refreshUnavailableAndProcessors()
-
-        if (switchNeeded && player != null) {
-            audioSwitchGraceUntilMs = elapsedRealtimeMs() + AUDIO_SWITCH_GRACE_MS
-            onResetVideoHealthDetectors()
-            // 1. Re-run selection without seeking: swaps MediaCodecAudioRenderer <-> FfmpegAudioRenderer
-            //    from buffered samples without reopening the live stream.
-            trackSelector?.invalidateSelections()
-            // 2. Queued behind the invalidation on the playback thread: if MediaCodecAudioRenderer
-            //    stayed selected (platform decoder <-> bypass), switches its mode in place.
-            platformAudioRenderer?.let { renderer ->
-                player.createMessage(renderer)
-                    .setType(LiveMediaCodecAudioRenderer.MSG_RECONFIGURE_AUDIO_PATH)
-                    .send()
-            }
+    /**
+     * Has the playback thread act on [LiveAudioFxRules.effectsWanted]. Both steps compare what runs
+     * with what is wanted when they get there, so they may come at any time and any number of times:
+     * the selection swaps the platform renderer and FFmpeg, the message swaps passthrough and the
+     * platform decoder.
+     */
+    private fun lineUpPlaybackThread() {
+        val player = player ?: return
+        trackSelector?.invalidateSelections()
+        platformRenderer?.let {
+            player.createMessage(it).setType(LiveMediaCodecAudioRenderer.MSG_LINE_UP).send()
         }
     }
 
-    private fun refreshUnavailableAndProcessors() {
-        val format = currentInputFormat
-        val undecodable =
-            format != null &&
-                LiveAudioFxPolicy.isEncodedAudioBitstream(format) &&
-                outputIsPcm != true &&
-                (currentState.anyEnabled || outputIsPcm == false) &&
-                !decoderProbe.canDecodeLocally(format)
-        val unavailable = fallback.quarantinedForTune || undecodable
-        applyProcessors(currentState, unavailable)
-        if (soundEffectsUnavailable != unavailable) {
-            soundEffectsUnavailable = unavailable
-            onUnavailableChanged(unavailable)
+    private fun selectedAudioFormat(player: ExoPlayer): Format? {
+        val group = player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected } ?: return null
+        return (0 until group.length).firstOrNull(group::isTrackSelected)?.let(group::getTrackFormat)
+    }
+
+    /** Only the playback thread may ask the sink. It is idle after an error, so this waits a moment. */
+    private fun askWhetherDecodedForEffects(format: Format): Boolean {
+        val player = player ?: return false
+        var answer = false
+        val question = player.createMessage { _, _ -> answer = audioSink.isDecodedForEffects(format) }.send()
+        return try {
+            question.blockUntilDelivered(SINK_ANSWER_TIMEOUT_MS) && answer
+        } catch (_: TimeoutException) {
+            false
         }
-    }
-
-    private fun applyProcessors(
-        state: AudioFxState,
-        unavailable: Boolean,
-    ) {
-        val active = !unavailable && !fallback.quarantinedForTune
-        clearVoices.enabled = active && state.clearVoices
-        nightSound.enabled = active && state.nightSound
-    }
-
-    private companion object {
-        const val AUDIO_SWITCH_GRACE_MS: Long = 2_000L
     }
 }
