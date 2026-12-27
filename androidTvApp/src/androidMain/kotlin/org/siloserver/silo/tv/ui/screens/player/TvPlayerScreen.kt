@@ -1931,7 +1931,7 @@ fun TvPlayerScreen(
             )
         ) {
             // The renderers restart for the switch: the coming wait is a reload, not a stall. GRAINWAVE-SEAM: sound effects
-            val restarts = trackPresetsApplied && presetsDecodedAudioForSpeed != decodedAudioForSpeed && tunneledBefore != org.siloserver.silo.common.player.audio.asksForTunneling(backend.player)
+            val restarts = backend.player.playbackState == Player.STATE_READY && tunneledBefore != org.siloserver.silo.common.player.audio.asksForTunneling(backend.player)
             if (restarts) viewModel.bufferingQualityAdapter.markReload()
             trackPresetsApplied = true
             presetsDecodedAudioForSpeed = decodedAudioForSpeed
