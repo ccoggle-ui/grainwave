@@ -16,7 +16,7 @@ Grainwave is a fork of `Silo-Server/silo-android` (`upstream`), hosted at `ccogg
 | `:livetv-core` | Fork | Shared Live TV models, gateway API client, repositories, EPG/game index, and Koin DI (`LiveTvCoreModule`). Direct sources are M3U playlists with optional XMLTV guides. |
 | `:livetv-tv` | Fork | Android TV Live TV guide, channel, and sports screens plus TV navigation hooks. |
 | `:livetv-phone` | Fork | Android phone and tablet Live TV guide, channel, and sports screens plus mobile navigation hooks. |
-| `:audio-fx` | Fork | "Clearer voices" and "Night sound": two Media3 audio processors and their per-device switches. No UI. The film player uses them through `android-shared/.../player/audio/FilmAudioFxController.kt`. |
+| `:audio-fx` | Fork | "Clearer voices" and "Night sound": two Media3 audio processors and their per-device switches. No UI. The film player uses them through `android-shared/.../player/audio/FilmAudioFxController.kt`, the Live TV player through `livetv-core/.../player/LiveAudioFx.kt`. |
 | `grainwave-gateway` (external repo) | Fork | Separate ASP.NET Core Live TV gateway (<https://github.com/ccoggle-ui/grainwave-gateway>) bridging Dispatcharr, Teamarr, and Silo auth/preferences. |
 | `scripts/qa/` | Fork | QA gate and journey scripts for the Live TV work (`gate*-livetv-*.ps1`, `livetv-tv-uitests.ps1`, `guide-jank.ps1`, `public-stream-check.ps1`). |
 | `:shared`, `:android-shared`, `:androidApp`, `:androidTvApp`, `:libass-bridge`, `:baselineprofile`, `:baselineprofile-tv` | Upstream | Core client modules from `Silo-Server/silo-android`. Modified only at marked seams. |
