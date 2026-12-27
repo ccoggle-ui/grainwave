@@ -407,8 +407,7 @@ class SiloPlayerFactory(
             forceDecode = { format ->
                 val decodeWithFfmpeg = preferFfmpegAudio &&
                     HdmiSinkDtsSupport.shouldDecodeWithFfmpeg(context, format.sampleMimeType)
-                val sinkSupportsDirect = { defaultAudioSink.getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED || defaultAudioSink.getFormatOffloadSupport(format).isFormatSupported } // GRAINWAVE-SEAM: sound effects
-                audioFx?.shouldForceDecode(format, decodeWithFfmpeg, decodedAudioForSpeed, ::canDecodeAudioLocally, sinkSupportsDirect) // GRAINWAVE-SEAM: sound effects
+                audioFx?.shouldForceDecode(format, decodeWithFfmpeg, decodedAudioForSpeed, ::canDecodeAudioLocally, defaultAudioSink) // GRAINWAVE-SEAM: sound effects
                     ?: (decodeWithFfmpeg || PlaybackSpeedAudioPolicy.shouldDecode(format, decodedAudioForSpeed, ::canDecodeAudioLocally)) // GRAINWAVE-SEAM: sound effects
             },
         )
@@ -675,7 +674,7 @@ class SiloPlayerFactory(
     ): Boolean {
         // Set even when the reselection below is skipped: the sink reads it
         // whenever it is next asked about a format, including the next mount.
-        this.decodedAudioForSpeed = decodedAudioForSpeed
+        this.decodedAudioForSpeed = audioFx?.speedPartOf(decodedAudioForSpeed) ?: decodedAudioForSpeed // GRAINWAVE-SEAM: sound effects
         // ExoPlayer resolves a track reselection by seeking the current media
         // period. With no media period — idle, empty timeline, or torn down
         // while this was in flight — that path dereferences a null holder and
@@ -726,7 +725,7 @@ class SiloPlayerFactory(
      * `decodedAudioForSpeed` can apply; see [PlaybackSpeedAudioPolicy.needsRemount].
      */
     fun needsRemountForDecodedAudio(): Boolean =
-        (audioFx?.shouldRequestDecodedAudio(decodedAudioForSpeed) ?: decodedAudioForSpeed) && // GRAINWAVE-SEAM: sound effects
+        (audioFx?.wantsDecodedAudio(decodedAudioForSpeed) ?: decodedAudioForSpeed) && // GRAINWAVE-SEAM: sound effects
             PlaybackSpeedAudioPolicy.needsRemount(
                 output = playbackAnalytics.audioOutput.value,
                 inputFormat = playbackAnalytics.audioInputFormat,

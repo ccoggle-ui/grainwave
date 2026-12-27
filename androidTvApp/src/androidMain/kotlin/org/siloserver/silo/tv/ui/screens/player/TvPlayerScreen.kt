@@ -1862,8 +1862,7 @@ fun TvPlayerScreen(
     // A speed other than 1x plays only on decoded, untunneled audio (see
     // PlaybackSpeedAudioPolicy). A party ignores the saved speed.
     val audioFx: org.siloserver.silo.common.player.audio.FilmAudioFxController = koinInject() // GRAINWAVE-SEAM: sound effects
-    val audioFxNeedsDecoded by audioFx.needsDecodedAudio.collectAsState() // GRAINWAVE-SEAM: sound effects
-    val decodedAudioForSpeed = (watchParty == null && PlaybackSpeedAudioPolicy.needsDecodedAudio(playbackSpeed)) || audioFxNeedsDecoded // GRAINWAVE-SEAM: sound effects
+    val decodedAudioForSpeed = org.siloserver.silo.common.player.audio.decodedAudioRequest(audioFx, watchParty == null && PlaybackSpeedAudioPolicy.needsDecodedAudio(playbackSpeed)) // GRAINWAVE-SEAM: sound effects
     LaunchedEffect(
         mediaController,
         videoBackend,
@@ -1917,6 +1916,7 @@ fun TvPlayerScreen(
                 org.siloserver.silo.player.DolbyVisionPolicy.Snapshot(dolbyVisionEnabled = dolbyVisionEnabled),
             ),
         )
+        val tunneledBefore = org.siloserver.silo.common.player.audio.asksForTunneling(backend.player) // GRAINWAVE-SEAM: sound effects
         // Only a REAL application counts. The factory skips silently while the
         // player is idle or unmounted; letting that skip flip the flag would
         // reclassify the true first application as a "later capability change"
@@ -1930,6 +1930,9 @@ fun TvPlayerScreen(
                 decodedAudioForSpeed = decodedAudioForSpeed,
             )
         ) {
+            // The renderers restart for the switch: the coming wait is a reload, not a stall. GRAINWAVE-SEAM: sound effects
+            val restarts = trackPresetsApplied && presetsDecodedAudioForSpeed != decodedAudioForSpeed && tunneledBefore != org.siloserver.silo.common.player.audio.asksForTunneling(backend.player)
+            if (restarts) viewModel.bufferingQualityAdapter.markReload()
             trackPresetsApplied = true
             presetsDecodedAudioForSpeed = decodedAudioForSpeed
         }
@@ -2048,7 +2051,7 @@ fun TvPlayerScreen(
                     eventTime: AnalyticsListener.EventTime,
                     error: PlaybackException,
                 ) {
-                    if (audioFx.recoverEffectDecodeFailure(player, error)) return // GRAINWAVE-SEAM: sound effects
+                    if (audioFx.recoverEffectDecodeFailure(player, eventTime, error, viewModel.uiState.value.transportMountNonce)) return // GRAINWAVE-SEAM: sound effects
                     fun hasStartupTransformStuckEvidence(mountNonce: Long): Boolean {
                         val live = viewModel.uiState.value
                         val mountKey = live.sessionId?.let { sessionId ->
@@ -2626,7 +2629,8 @@ fun TvPlayerScreen(
         playWhenReadyReconciliationGate = playWhenReadyReconciliationGate,
         plays = remoteEngine::plays,
         playbackSpeed = playbackSpeed,
-        decodedAudioPresetsApplied = decodedAudioForSpeed && presetsDecodedAudioForSpeed,
+        decodedAudioPresetsApplied = decodedAudioForSpeed && presetsDecodedAudioForSpeed && watchParty == null, // GRAINWAVE-SEAM: sound effects
+        mayRestoreAudio = !decodedAudioForSpeed && !presetsDecodedAudioForSpeed && watchParty == null, // GRAINWAVE-SEAM: sound effects
     )
 
     // Apply user subtitle styling whenever the PlayerView mounts or the
@@ -3412,6 +3416,7 @@ private fun TvPlayerCommandEffects(
     playbackSpeed: Double,
     /** The applied presets ask for decoded audio; see [DecodedAudioRemountEffect]. */
     decodedAudioPresetsApplied: Boolean,
+    mayRestoreAudio: Boolean, // GRAINWAVE-SEAM: sound effects
 ) {
     // Position polling — lifecycle-bounded so it doesn't outlive the screen.
     // Reads the player the backend mounts on, not the MediaController: a mount
@@ -3566,6 +3571,7 @@ private fun TvPlayerCommandEffects(
         audioOutput = viewModel.audioOutput,
         remount = viewModel::remountForDecodedAudio,
     )
+    org.siloserver.silo.common.player.audio.OriginalAudioRestoreEffect(koinInject(), videoBackend, mayRestoreAudio, viewModel.audioOutput) { viewModel.remountForDecodedAudio(originalAudio = true) } // GRAINWAVE-SEAM: sound effects
 }
 
 /**

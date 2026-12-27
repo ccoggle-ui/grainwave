@@ -11,12 +11,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
-import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
-import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
@@ -39,7 +37,12 @@ import org.koin.core.context.GlobalContext
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import org.siloserver.silo.common.player.AudioOutput
+import org.siloserver.silo.common.player.AudioOutputPath
 import org.siloserver.silo.common.player.PlaybackSpeedAudioPolicy
+import org.siloserver.silo.common.player.PlayerErrorMountAttribution
+import org.siloserver.silo.common.player.SiloMediaTransformTag
+import org.siloserver.silo.common.player.playerErrorMountAttribution
 import org.siloserver.silo.common.player.resolveInProcessError
 
 private const val FILM_AUDIO_FX_TAG = "FilmAudioFx"
@@ -59,16 +62,19 @@ enum class AudioFxUnavailableReason {
     CannotDecode,
 }
 
-/** Pure decision rules shared by [FilmAudioFxController] and unit tests. */
+/** Pure rules of [FilmAudioFxController]. */
 internal object FilmAudioFxPolicy {
-    val recoverableAudioErrorCodes: Set<Int> = setOf(
+    val sinkErrorCodes: Set<Int> = setOf(
+        PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+        PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
+    )
+
+    private val recoverableErrorCodes: Set<Int> = sinkErrorCodes + setOf(
         PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
         PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
         PlaybackException.ERROR_CODE_DECODING_FAILED,
         PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
         PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
-        PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
-        PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
     )
 
     fun isEncodedAudioBitstream(format: Format): Boolean {
@@ -85,88 +91,42 @@ internal object FilmAudioFxPolicy {
             ?: mediaItem.localConfiguration?.uri?.toString()?.takeIf(String::isNotBlank)
     }
 
-    fun evaluateAvailability(
-        inputFormat: Format?,
-        canDecodeLocally: (Format) -> Boolean,
-        outputIsPcmForCurrentFormat: Boolean,
-        quarantinedForTitle: Boolean,
-    ): AudioFxAvailability {
-        if (quarantinedForTitle) {
-            return AudioFxAvailability.Unavailable(AudioFxUnavailableReason.CannotDecode)
-        }
-        val format = inputFormat ?: return AudioFxAvailability.Available
-        if (!isEncodedAudioBitstream(format) || outputIsPcmForCurrentFormat) {
-            return AudioFxAvailability.Available
-        }
-        return if (canDecodeLocally(format)) {
-            AudioFxAvailability.Available
-        } else {
-            AudioFxAvailability.Unavailable(AudioFxUnavailableReason.CannotDecode)
-        }
-    }
-
     /**
-     * Outcome of evaluating whether [PassthroughSuppressingAudioSink] should refuse [format] as a
-     * bitstream so the renderer decodes it locally.
+     * The audio track an audio renderer's error is about, or null when a missing decoder for an
+     * effect cannot be the cause.
+     *
+     * A decoder error names the track's own format. FFmpeg's renderer reports an AudioTrack error
+     * with the PCM it was writing instead, so there [currentInput], the track being read, decides.
      */
-    data class ForceDecodeDecision(
-        val forceDecode: Boolean,
-        /** True only when an audio effect alone caused a sink-supported bitstream to decode. */
-        val forcedOnlyByEffect: Boolean,
-    )
-
-    fun decideForceDecode(
-        format: Format,
-        forcedByFfmpegQuirk: Boolean,
-        suppressedByRegistry: Boolean,
-        presetsRequestedDecodedAudio: Boolean,
-        playbackSpeed: Double,
-        effectsEnabled: Boolean,
-        isAudiobook: Boolean,
-        quarantinedForTitle: Boolean,
-        canDecodeLocally: (Format) -> Boolean,
-        sinkSupportsDirect: () -> Boolean,
-    ): ForceDecodeDecision {
-        if (forcedByFfmpegQuirk || suppressedByRegistry) {
-            return ForceDecodeDecision(forceDecode = true, forcedOnlyByEffect = false)
-        }
-        if (!isEncodedAudioBitstream(format) || !canDecodeLocally(format)) {
-            return ForceDecodeDecision(forceDecode = false, forcedOnlyByEffect = false)
-        }
-        val speedNeedsDecoded = PlaybackSpeedAudioPolicy.needsDecodedAudio(playbackSpeed)
-        val effectWantsDecode = effectsEnabled && !isAudiobook && !quarantinedForTitle
-        if (effectWantsDecode) {
-            val forcedOnlyByEffect = !speedNeedsDecoded && sinkSupportsDirect()
-            return ForceDecodeDecision(forceDecode = true, forcedOnlyByEffect = forcedOnlyByEffect)
-        }
-        // After a decoder failure forced only by an effect, presetsRequestedDecodedAudio can stay
-        // true until Compose recomposes; rely on the live playback speed while quarantined so the
-        // immediate retry returns to the untouched path.
-        val nonEffectRequestsDecode = if (quarantinedForTitle) {
-            speedNeedsDecoded
-        } else {
-            presetsRequestedDecodedAudio
-        }
-        return ForceDecodeDecision(forceDecode = nonEffectRequestsDecode, forcedOnlyByEffect = false)
+    fun failedTrackFormat(errorCode: Int, rendererFormat: Format?, currentInput: Format?): Format? = when {
+        errorCode !in recoverableErrorCodes -> null
+        rendererFormat != null && isEncodedAudioBitstream(rendererFormat) -> rendererFormat
+        errorCode in sinkErrorCodes -> currentInput?.takeIf(::isEncodedAudioBitstream)
+        else -> null
     }
+}
 
-    fun shouldRecoverEffectDecodeFailure(
-        errorCode: Int,
-        isAudioRendererError: Boolean,
-        failedFormatMime: String?,
-        effectForcedMime: String?,
-        isAudiobook: Boolean,
-        quarantinedForTitle: Boolean,
-        playbackSpeed: Double,
-    ): Boolean {
-        if (!isAudioRendererError || errorCode !in recoverableAudioErrorCodes) return false
-        if (isAudiobook || quarantinedForTitle) return false
-        if (PlaybackSpeedAudioPolicy.needsDecodedAudio(playbackSpeed)) return false
-        val forcedMime = effectForcedMime ?: return false
-        if (failedFormatMime != null && !failedFormatMime.equals(forcedMime, ignoreCase = true)) {
-            return false
-        }
-        return true
+/**
+ * A track that is decoded here only for an effect: without one the output takes it as it is.
+ *
+ * [offloadOnly]: it takes it only in offload, which Media3 uses for sound without a picture.
+ * [inForce]: the answer to Media3's latest question was still to decode for an effect.
+ */
+private data class EffectDecode(val offloadOnly: Boolean, val inForce: Boolean)
+
+private data class TrackKey(val mime: String, val channelCount: Int) {
+    constructor(format: Format) : this(format.sampleMimeType.orEmpty().lowercase(), format.channelCount)
+}
+
+/** One player's own processors: a player that is released resets its own, never its successor's. */
+@UnstableApi
+private class FilmAudioFxProcessors {
+    val clearVoices = ClearVoicesAudioProcessor()
+    val nightSound = NightSoundAudioProcessor()
+
+    fun apply(state: AudioFxState) {
+        clearVoices.enabled = state.clearVoices
+        nightSound.enabled = state.nightSound
     }
 }
 
@@ -186,12 +146,6 @@ class FilmAudioFxController(
     /** The user's persisted switches, mirrored directly from [AudioFxSettings]. */
     val state: StateFlow<AudioFxState> = settings.state
 
-    @UnstableApi
-    val clearVoicesProcessor: ClearVoicesAudioProcessor = ClearVoicesAudioProcessor()
-
-    @UnstableApi
-    val nightSoundProcessor: NightSoundAudioProcessor = NightSoundAudioProcessor()
-
     private val _availability = MutableStateFlow<AudioFxAvailability>(AudioFxAvailability.Available)
 
     /** Whether sound effects can apply to the current playback; observe in menus. */
@@ -206,31 +160,54 @@ class FilmAudioFxController(
      */
     val needsDecodedAudio: StateFlow<Boolean> = _needsDecodedAudio.asStateFlow()
 
+    private class Attachment(
+        val player: ExoPlayer,
+        val playerListener: Player.Listener,
+        val analyticsListener: AnalyticsListener,
+    ) {
+        fun removeListeners() {
+            player.removeListener(playerListener)
+            player.removeAnalyticsListener(analyticsListener)
+        }
+    }
+
     private val stateLock = Any()
 
-    @Volatile
-    private var isAudiobook: Boolean = false
-
-    @Volatile
-    private var playbackSpeed: Double = 1.0
-
-    @Volatile
-    private var currentTitleKey: String? = null
-
-    @Volatile
-    private var quarantinedTitleKey: String? = null
-
-    @Volatile
-    private var effectForcedMime: String? = null
-
+    // Guarded by stateLock. Main writes these, except effectDecodes, which the playback thread fills.
     private var stateVersion: Long = 0L
-    private var currentInputFormat: Format? = null
-    private var currentFormatOutputIsPcm: Boolean = false
-    private var currentCanDecodeLocally: (Format) -> Boolean = { true }
+    private var attachment: Attachment? = null
+    private var processors = FilmAudioFxProcessors()
+    private var isAudiobook: Boolean = false
+    private var currentTitleKey: String? = null
+    private var quarantinedTitleKey: String? = null
+    private var canDecodeLocally: (Format) -> Boolean = { true }
 
-    private var attachedPlayer: ExoPlayer? = null
-    private var playerListener: Player.Listener? = null
-    private var analyticsListener: AnalyticsListener? = null
+    /** Per title, since Media3 asks about every audio track of a file, not only the selected one. */
+    private val effectDecodes = HashMap<TrackKey, EffectDecode>()
+
+    /**
+     * The track last read, and whether its AudioTrack carries PCM (null until one opens). Both
+     * outlive a disabled renderer: Media3 reports that before the error that caused it.
+     */
+    private var inputFormat: Format? = null
+    private var outputIsPcm: Boolean? = null
+
+    /** The last answer of [canDecodeLocally], which may search the platform's codecs. */
+    private var decodable: Pair<Format, Boolean>? = null
+
+    /** Lets a sink query with everything off skip the lock. */
+    @Volatile
+    private var hasEffectDecodes: Boolean = false
+
+    /** What the player screen last asked for on behalf of the playback speed; null before any. */
+    @Volatile
+    private var speedNeedsDecodedAudio: Boolean? = null
+
+    internal val clearVoicesProcessor: ClearVoicesAudioProcessor
+        get() = synchronized(stateLock) { processors.clearVoices }
+
+    internal val nightSoundProcessor: NightSoundAudioProcessor
+        get() = synchronized(stateLock) { processors.nightSound }
 
     init {
         syncState()
@@ -251,59 +228,103 @@ class FilmAudioFxController(
         syncState()
     }
 
-    /** Returns the film player's audio processor chain in required order: delay, voices, night. */
+    /**
+     * The processor chain of a player about to be built, in order: delay, voices, night. Follow
+     * with [attachPlayer]. The effects of the player before it go off.
+     */
     @UnstableApi
-    fun audioProcessors(delayProcessor: AudioProcessor): Array<AudioProcessor> =
-        arrayOf(delayProcessor, clearVoicesProcessor, nightSoundProcessor)
+    fun audioProcessors(delayProcessor: AudioProcessor): Array<AudioProcessor> {
+        val created = FilmAudioFxProcessors()
+        synchronized(stateLock) {
+            stateVersion++
+            processors.apply(AudioFxState())
+            processors = created
+        }
+        syncState()
+        return arrayOf(delayProcessor, created.clearVoices, created.nightSound)
+    }
 
     /**
-     * Decides whether [PassthroughSuppressingAudioSink] should refuse [format] as a bitstream so
-     * it decodes locally. Called on ExoPlayer's playback thread; never touches [ExoPlayer].
+     * Whether [PassthroughSuppressingAudioSink] should refuse [format] as a bitstream so it decodes
+     * locally. [sink] is the one behind it. Called on the playback thread, for every audio track of
+     * a file and more than once each. With the effects off this is upstream's own answer.
      */
     @UnstableApi
     fun shouldForceDecode(
         format: Format,
         forcedByFfmpegQuirk: Boolean,
-        presetsRequestedDecodedAudio: Boolean,
+        decodedAudioForSpeed: Boolean,
         canDecodeLocally: (Format) -> Boolean,
-        sinkSupportsDirect: () -> Boolean,
+        sink: AudioSink,
     ): Boolean {
-        val decision = FilmAudioFxPolicy.decideForceDecode(
-            format = format,
-            forcedByFfmpegQuirk = forcedByFfmpegQuirk,
-            suppressedByRegistry = PassthroughSuppressionRegistry.isSuppressed(format),
-            presetsRequestedDecodedAudio = presetsRequestedDecodedAudio,
-            playbackSpeed = playbackSpeed,
-            effectsEnabled = settings.state.value.anyEnabled,
-            isAudiobook = isAudiobook,
-            quarantinedForTitle = isCurrentTitleQuarantined(),
-            canDecodeLocally = canDecodeLocally,
-            sinkSupportsDirect = sinkSupportsDirect,
-        )
-        if (decision.forcedOnlyByEffect) {
-            effectForcedMime = format.sampleMimeType
+        val withoutEffects = forcedByFfmpegQuirk ||
+            PlaybackSpeedAudioPolicy.shouldDecode(format, decodedAudioForSpeed, canDecodeLocally)
+        if (!settings.state.value.anyEnabled && !hasEffectDecodes) return withoutEffects
+        if (!FilmAudioFxPolicy.isEncodedAudioBitstream(format)) return withoutEffects
+
+        val decodeForEffect = effectsWanted() && (withoutEffects || canDecodeLocally(format))
+        val key = TrackKey(format)
+        val known = synchronized(stateLock) { effectDecodes[key] }
+        val decode = when {
+            // The sound would be decoded here with the effects off too.
+            forcedByFfmpegQuirk -> null
+            !decodeForEffect && known == null -> null
+            sink.getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED ->
+                EffectDecode(offloadOnly = false, inForce = decodeForEffect)
+            sink.getFormatOffloadSupport(format).isFormatSupported ->
+                EffectDecode(offloadOnly = true, inForce = decodeForEffect)
+            else -> null
         }
-        return decision.forceDecode
+        synchronized(stateLock) {
+            if (decode == null) effectDecodes.remove(key) else effectDecodes[key] = decode
+            hasEffectDecodes = effectDecodes.isNotEmpty()
+        }
+        return withoutEffects || decodeForEffect
+    }
+
+    /** Reports that the playback speed alone needs, or does not need, decoded audio. */
+    internal fun reportSpeedNeedsDecodedAudio(needed: Boolean) {
+        speedNeedsDecodedAudio = needed
     }
 
     /**
-     * Effective decoded-audio flag for [org.siloserver.silo.common.player.SiloPlayerFactory.needsRemountForDecodedAudio].
-     * Prevents a remount back into decode while a quarantined title waits for Compose to recompose.
+     * The part of a player screen's request for decoded audio that is about the speed. Only that
+     * may stay with the player factory, which outlives the film: the effects are asked for live.
      */
-    fun shouldRequestDecodedAudio(presetsRequestedDecodedAudio: Boolean): Boolean =
-        if (isCurrentTitleQuarantined()) {
-            PlaybackSpeedAudioPolicy.needsDecodedAudio(playbackSpeed)
-        } else {
-            presetsRequestedDecodedAudio
+    fun speedPartOf(decodedAudioRequested: Boolean): Boolean =
+        decodedAudioRequested && speedNeedsDecodedAudio != false
+
+    /** Whether the mounted stream should be decoded now, for the speed or for an effect. */
+    fun wantsDecodedAudio(decodedAudioForSpeed: Boolean): Boolean = decodedAudioForSpeed || effectsWanted()
+
+    /**
+     * Whether the sound is decoded only because an effect was on, and would be a bitstream again
+     * if the stream were mounted once more. [output] is the current AudioTrack. Main thread.
+     */
+    internal fun shouldRestoreOriginalAudio(output: AudioOutput?): Boolean {
+        if (output?.path != AudioOutputPath.Pcm) return false
+        val player: ExoPlayer?
+        val format: Format
+        val decode: EffectDecode
+        synchronized(stateLock) {
+            if (isAudiobook || effectsWantedLocked()) return false
+            format = inputFormat ?: return false
+            decode = effectDecodes[TrackKey(format)] ?: return false
+            player = attachment?.player
         }
+        if (PassthroughSuppressionRegistry.isSuppressed(format)) return false
+        return !decode.offloadOnly || player?.playsSoundOnly() == true
+    }
+
+    /** The stream is mounting again for [shouldRestoreOriginalAudio]: once, whatever comes of it. */
+    internal fun onOriginalAudioRestoring() {
+        synchronized(stateLock) { clearEffectDecodesLocked() }
+    }
 
     /** Attaches to [player] to enforce the audiobook rule and track live audio availability. */
     @UnstableApi
     fun attachPlayer(player: ExoPlayer, canDecodeLocally: (Format) -> Boolean) {
-        attachedPlayer?.let { previous ->
-            if (previous !== player) detachPlayer(previous)
-        }
-        val pListener = object : Player.Listener {
+        val playerListener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 onMediaItemChanged(mediaItem)
             }
@@ -311,12 +332,8 @@ class FilmAudioFxController(
             override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
                 onMetadataUpdated(player.currentMediaItem, mediaMetadata)
             }
-
-            override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-                playbackSpeed = playbackParameters.speed.toDouble()
-            }
         }
-        val aListener = object : AnalyticsListener {
+        val analyticsListener = object : AnalyticsListener {
             override fun onAudioInputFormatChanged(
                 eventTime: AnalyticsListener.EventTime,
                 format: Format,
@@ -325,267 +342,238 @@ class FilmAudioFxController(
                 onAudioInputFormat(format)
             }
 
+            override fun onAudioDecoderInitialized(
+                eventTime: AnalyticsListener.EventTime,
+                decoderName: String,
+                initializedTimestampMs: Long,
+                initializationDurationMs: Long,
+            ) {
+                onAudioDecoderStarted()
+            }
+
             override fun onAudioTrackInitialized(
                 eventTime: AnalyticsListener.EventTime,
                 audioTrackConfig: AudioSink.AudioTrackConfig,
             ) {
-                val isPcm = !audioTrackConfig.offload && Util.isEncodingLinearPcm(audioTrackConfig.encoding)
-                onAudioOutputInitialized(isPcm)
-            }
-
-            override fun onAudioDisabled(
-                eventTime: AnalyticsListener.EventTime,
-                decoderCounters: DecoderCounters,
-            ) {
-                onAudioTrackDisabled()
+                onAudioOutputInitialized(
+                    isPcm = !audioTrackConfig.offload && Util.isEncodingLinearPcm(audioTrackConfig.encoding),
+                )
             }
 
             override fun onPlayerReleased(eventTime: AnalyticsListener.EventTime) {
                 detachPlayer(player)
             }
         }
-        synchronized(stateLock) {
-            stateVersion++
-            attachedPlayer = player
-            playerListener = pListener
-            analyticsListener = aListener
-            currentCanDecodeLocally = canDecodeLocally
+        val attached = Attachment(player, playerListener, analyticsListener)
+        val previous = synchronized(stateLock) {
+            attachment.also {
+                attachment = attached
+                resetTitleLocked()
+                this.canDecodeLocally = canDecodeLocally
+            }
         }
-        player.addListener(pListener)
-        player.addAnalyticsListener(aListener)
-        playbackSpeed = player.playbackParameters.speed.toDouble()
+        previous?.removeListeners()
+        player.addListener(playerListener)
+        player.addAnalyticsListener(analyticsListener)
         onMediaItemChanged(player.currentMediaItem)
     }
 
-    /** Detaches listeners from [player] when it is released. */
+    /** Detaches from [player] when it is released; does nothing once another player took over. */
     @UnstableApi
     fun detachPlayer(player: Player) {
-        val oldPlayerListener: Player.Listener?
-        val oldAnalyticsListener: AnalyticsListener?
-        val oldPlayer: ExoPlayer?
-        synchronized(stateLock) {
-            if (attachedPlayer !== player) return
-            stateVersion++
-            oldPlayer = attachedPlayer
-            oldPlayerListener = playerListener
-            oldAnalyticsListener = analyticsListener
-            attachedPlayer = null
-            playerListener = null
-            analyticsListener = null
-            isAudiobook = false
-            playbackSpeed = 1.0
-            currentTitleKey = null
-            effectForcedMime = null
-            currentInputFormat = null
-            currentFormatOutputIsPcm = false
-            currentCanDecodeLocally = { true }
-        }
-        oldPlayerListener?.let { oldPlayer?.removeListener(it) }
-        oldAnalyticsListener?.let { oldPlayer?.removeAnalyticsListener(it) }
+        val detached = synchronized(stateLock) {
+            attachment?.takeIf { it.player === player }?.also {
+                attachment = null
+                resetTitleLocked()
+                canDecodeLocally = { true }
+            }
+        } ?: return
+        detached.removeListeners()
         syncState()
     }
 
     /**
-     * If [error] is an audio decoder or audio-track failure on a stream that only decoded locally
-     * because of an audio effect, quarantines effects for the current title, reports them as
-     * unavailable, and re-prepares [player] in place on the untouched path.
+     * If [error] belongs to the mount on screen ([currentMountToken]) and is a failure to decode,
+     * or to play decoded, a track that decodes locally only because of an audio effect:
+     * quarantines the effects for the title, reports them as unavailable, and prepares [player]
+     * again where it is, on the untouched path. At most once per title.
      *
      * Returns `true` when recovery was started (the caller must suppress normal error handling),
      * or `false` to leave the error to the player's normal recovery ladder.
      */
     @UnstableApi
-    fun recoverEffectDecodeFailure(player: ExoPlayer, error: PlaybackException): Boolean {
-        val resolved = error.resolveInProcessError(player)
-        val exo = resolved as? ExoPlaybackException ?: return false
+    fun recoverEffectDecodeFailure(
+        player: ExoPlayer,
+        eventTime: AnalyticsListener.EventTime,
+        error: PlaybackException,
+        currentMountToken: Long,
+    ): Boolean {
+        val mount = eventTime.playerErrorMountAttribution(error) as? PlayerErrorMountAttribution.Attributed
+        val item = player.currentMediaItem
+        // A mount still on its way to the player makes this error the outgoing one's.
+        if (mount == null || mount.mountToken != currentMountToken || item?.siloMountToken() != currentMountToken) {
+            return false
+        }
+        val exo = error.resolveInProcessError(player) as? ExoPlaybackException ?: return false
         if (exo.type != ExoPlaybackException.TYPE_RENDERER) return false
-        val failedMime = exo.rendererFormat?.sampleMimeType
-        val isAudioRenderer = (failedMime != null && MimeTypes.getTrackType(failedMime) == C.TRACK_TYPE_AUDIO) ||
-            (exo.rendererIndex in 0 until player.rendererCount && player.getRendererType(exo.rendererIndex) == C.TRACK_TYPE_AUDIO)
-        val item = player.currentMediaItem ?: return false
-        if (player.mediaItemCount == 0) return false
-        val titleKey = FilmAudioFxPolicy.titleKeyFor(item) ?: return false
-        val recovered = quarantineIfEffectDecodeFailure(
-            titleKey = titleKey,
-            errorCode = resolved.errorCode,
-            isAudioRendererError = isAudioRenderer,
-            failedFormatMime = failedMime,
-        )
-        if (!recovered) return false
+        if (exo.rendererIndex !in 0 until player.rendererCount) return false
+        if (player.getRendererType(exo.rendererIndex) != C.TRACK_TYPE_AUDIO) return false
+        if (!quarantineAfter(exo, soundOnly = player.playsSoundOnly())) return false
 
         Log.w(
             FILM_AUDIO_FX_TAG,
-            "Audio decode failed while forced for sound effects (${failedMime ?: "unknown"}, " +
-                "${resolved.errorCodeName}); returning to untouched audio for this title",
+            "Audio failed while decoded for sound effects (${exo.rendererFormat?.sampleMimeType ?: "unknown"}, " +
+                "${exo.errorCodeName}); returning to untouched audio for this title",
         )
-        val positionMs = player.currentPosition.coerceAtLeast(0L)
-        val playWhenReady = player.playWhenReady
-        val index = player.currentMediaItemIndex
-        if (index != C.INDEX_UNSET && index in 0 until player.mediaItemCount) {
-            player.seekTo(index, positionMs)
-        }
+        // Resumes at the position of the failure. A seek would do too, but a Watch Party or a
+        // Remote group takes one it did not ask for as the viewer's and moves everybody.
         player.prepare()
-        player.playWhenReady = playWhenReady
         return true
     }
 
-    internal fun setCanDecodeLocallyForTest(canDecodeLocally: (Format) -> Boolean) {
+    private fun quarantineAfter(error: ExoPlaybackException, soundOnly: Boolean): Boolean {
         synchronized(stateLock) {
+            if (speedNeedsDecodedAudio == true || !effectsAllowedLocked()) return false
+            val title = currentTitleKey ?: return false
+            val failed = FilmAudioFxPolicy.failedTrackFormat(error.errorCode, error.rendererFormat, inputFormat)
+                ?: return false
+            // An AudioTrack that carries the bitstream has nothing to do with an effect, even one
+            // switched on since: a Watch Party keeps such a bitstream until the next title.
+            if (outputIsPcm == false && error.errorCode in FilmAudioFxPolicy.sinkErrorCodes) return false
+            val decode = effectDecodes[TrackKey(failed)]?.takeIf(EffectDecode::inForce) ?: return false
+            if (decode.offloadOnly && !soundOnly) return false
             stateVersion++
-            currentCanDecodeLocally = canDecodeLocally
+            quarantinedTitleKey = title
+            clearEffectDecodesLocked()
         }
         syncState()
+        return true
     }
 
-    internal fun setPlaybackSpeedForTest(speed: Double) {
-        playbackSpeed = speed
-    }
-
-    internal fun onMediaItemChanged(mediaItem: MediaItem?) {
+    private fun onMediaItemChanged(mediaItem: MediaItem?) {
         val audiobook = FilmAudioFxPolicy.isAudiobookMediaItem(mediaItem)
         val newTitleKey = FilmAudioFxPolicy.titleKeyFor(mediaItem)
         synchronized(stateLock) {
             stateVersion++
+            if (newTitleKey == null || newTitleKey != currentTitleKey) resetTitleLocked()
+            if (newTitleKey != null && newTitleKey != quarantinedTitleKey) quarantinedTitleKey = null
             isAudiobook = audiobook
-            val titleChanged = newTitleKey != null && newTitleKey != currentTitleKey
-            if (titleChanged) {
-                if (quarantinedTitleKey != null && quarantinedTitleKey != newTitleKey) {
-                    quarantinedTitleKey = null
-                }
-                effectForcedMime = null
-                currentInputFormat = null
-                currentFormatOutputIsPcm = false
-            } else if (newTitleKey == null) {
-                effectForcedMime = null
-                currentInputFormat = null
-                currentFormatOutputIsPcm = false
-            }
             currentTitleKey = newTitleKey
         }
         syncState()
     }
 
-    internal fun onMetadataUpdated(currentItem: MediaItem?, metadata: MediaMetadata) {
+    private fun onMetadataUpdated(currentItem: MediaItem?, metadata: MediaMetadata) {
         val audiobook = FilmAudioFxPolicy.isAudiobookMediaItem(currentItem) ||
             metadata.mediaType == MediaMetadata.MEDIA_TYPE_AUDIO_BOOK
         synchronized(stateLock) {
+            if (isAudiobook == audiobook) return
             stateVersion++
             isAudiobook = audiobook
         }
         syncState()
     }
 
-    internal fun onAudioInputFormat(format: Format) {
+    private fun onAudioInputFormat(format: Format) {
         synchronized(stateLock) {
             stateVersion++
-            val previous = currentInputFormat
-            if (previous?.sampleMimeType != format.sampleMimeType || previous?.channelCount != format.channelCount) {
-                currentFormatOutputIsPcm = false
-            }
-            val forced = effectForcedMime
-            if (forced != null && !forced.equals(format.sampleMimeType, ignoreCase = true)) {
-                effectForcedMime = null
-            }
-            currentInputFormat = format
+            if (inputFormat?.let(::TrackKey) != TrackKey(format)) outputIsPcm = null
+            inputFormat = format
         }
         syncState()
     }
 
-    internal fun onAudioOutputInitialized(isPcm: Boolean) {
+    /** A decoder took over, so what the AudioTrack before it carried says nothing about the next. */
+    private fun onAudioDecoderStarted() {
+        synchronized(stateLock) { outputIsPcm = null }
+    }
+
+    private fun onAudioOutputInitialized(isPcm: Boolean) {
         synchronized(stateLock) {
             stateVersion++
-            currentFormatOutputIsPcm = isPcm
-            if (!isPcm) {
-                effectForcedMime = null
-            }
+            outputIsPcm = isPcm
+            // The bitstream really is in use, so nothing decodes this track any more.
+            if (!isPcm) inputFormat?.let { effectDecodes.remove(TrackKey(it)) }
+            hasEffectDecodes = effectDecodes.isNotEmpty()
         }
         syncState()
     }
 
-    internal fun onAudioTrackDisabled() {
-        synchronized(stateLock) {
-            stateVersion++
-            currentInputFormat = null
-            currentFormatOutputIsPcm = false
-            effectForcedMime = null
-        }
-        syncState()
+    private fun resetTitleLocked() {
+        stateVersion++
+        isAudiobook = false
+        currentTitleKey = null
+        inputFormat = null
+        outputIsPcm = null
+        decodable = null
+        clearEffectDecodesLocked()
     }
 
-    internal fun quarantineIfEffectDecodeFailure(
-        titleKey: String,
-        errorCode: Int,
-        isAudioRendererError: Boolean,
-        failedFormatMime: String?,
-    ): Boolean {
-        synchronized(stateLock) {
-            if (currentTitleKey == null) {
-                currentTitleKey = titleKey
-            }
-            val shouldRecover = FilmAudioFxPolicy.shouldRecoverEffectDecodeFailure(
-                errorCode = errorCode,
-                isAudioRendererError = isAudioRendererError,
-                failedFormatMime = failedFormatMime,
-                effectForcedMime = effectForcedMime,
-                isAudiobook = isAudiobook,
-                quarantinedForTitle = isCurrentTitleQuarantinedLocked(),
-                playbackSpeed = playbackSpeed,
-            )
-            if (!shouldRecover) return false
-            stateVersion++
-            quarantinedTitleKey = titleKey
-            effectForcedMime = null
-        }
-        syncState()
-        return true
+    private fun clearEffectDecodesLocked() {
+        effectDecodes.clear()
+        hasEffectDecodes = false
     }
 
-    private fun isCurrentTitleQuarantined(): Boolean {
-        val current = currentTitleKey ?: return false
-        return current == quarantinedTitleKey
-    }
+    private fun effectsAllowedLocked(): Boolean =
+        !isAudiobook && (currentTitleKey == null || currentTitleKey != quarantinedTitleKey)
 
-    private fun isCurrentTitleQuarantinedLocked(): Boolean {
-        val current = currentTitleKey ?: return false
-        return current == quarantinedTitleKey
-    }
+    private fun effectsWantedLocked(): Boolean = settings.state.value.anyEnabled && effectsAllowedLocked()
+
+    private fun effectsWanted(): Boolean = synchronized(stateLock) { effectsWantedLocked() }
 
     private fun syncState() {
         while (true) {
             val version: Long
-            val currentSettings: AudioFxState
-            val inputFormat: Format?
+            val switches: AudioFxState
+            val unprobed: Format?
             val canDecode: (Format) -> Boolean
-            val outputIsPcm: Boolean
-            val audiobook: Boolean
-            val quarantined: Boolean
             synchronized(stateLock) {
                 version = stateVersion
-                currentSettings = settings.state.value
-                inputFormat = currentInputFormat
-                canDecode = currentCanDecodeLocally
-                outputIsPcm = currentFormatOutputIsPcm
-                audiobook = isAudiobook
-                quarantined = isCurrentTitleQuarantinedLocked()
+                switches = settings.state.value
+                unprobed = formatToProbeLocked(switches)
+                canDecode = canDecodeLocally
             }
-            // Evaluate outside stateLock so a platform MediaCodec probe never blocks state updates.
-            val nextAvailability = FilmAudioFxPolicy.evaluateAvailability(
-                inputFormat = inputFormat,
-                canDecodeLocally = canDecode,
-                outputIsPcmForCurrentFormat = outputIsPcm,
-                quarantinedForTitle = quarantined,
-            )
-            val permitted = !audiobook && !quarantined && nextAvailability is AudioFxAvailability.Available
+            // Outside stateLock, so a platform MediaCodec probe never blocks the playback thread.
+            val probed = unprobed?.let { it to canDecode(it) }
             synchronized(stateLock) {
-                if (version != stateVersion || currentSettings != settings.state.value) continue
-                clearVoicesProcessor.enabled = permitted && currentSettings.clearVoices
-                nightSoundProcessor.enabled = permitted && currentSettings.nightSound
-                _availability.value = nextAvailability
-                _needsDecodedAudio.value = permitted && currentSettings.anyEnabled
+                if (version != stateVersion || switches != settings.state.value) return@synchronized
+                if (probed != null) decodable = probed
+                val unavailable = isQuarantinedLocked() || isUndecodableLocked()
+                val permitted = effectsAllowedLocked() && !unavailable
+                processors.apply(if (permitted) switches else AudioFxState())
+                _availability.value = if (unavailable) {
+                    AudioFxAvailability.Unavailable(AudioFxUnavailableReason.CannotDecode)
+                } else {
+                    AudioFxAvailability.Available
+                }
+                _needsDecodedAudio.value = permitted && switches.anyEnabled
                 return
             }
         }
     }
+
+    private fun isQuarantinedLocked(): Boolean = currentTitleKey != null && currentTitleKey == quarantinedTitleKey
+
+    /**
+     * The current track, if only a search for a decoder tells whether an effect can run on it.
+     * With the switches off that waits for an AudioTrack that carries a bitstream, so sound that
+     * is decoded anyway costs no search.
+     */
+    private fun formatToProbeLocked(switches: AudioFxState): Format? = inputFormat?.takeIf { format ->
+        FilmAudioFxPolicy.isEncodedAudioBitstream(format) &&
+            outputIsPcm != true &&
+            (switches.anyEnabled || outputIsPcm == false) &&
+            decodable?.first != format
+    }
+
+    private fun isUndecodableLocked(): Boolean =
+        outputIsPcm != true && decodable?.let { (format, canDecode) -> format == inputFormat && !canDecode } == true
 }
+
+private fun ExoPlayer.playsSoundOnly(): Boolean =
+    currentTracks.groups.none { it.isSelected && it.type != C.TRACK_TYPE_AUDIO }
+
+private fun MediaItem.siloMountToken(): Long? = (localConfiguration?.tag as? SiloMediaTransformTag)?.mountToken
 
 private fun defaultFilmAudioFxScope(): CoroutineScope = CoroutineScope(
     SupervisorJob() + Dispatchers.Default +

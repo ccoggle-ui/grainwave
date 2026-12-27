@@ -9077,6 +9077,8 @@ class TvPlayerViewModel(
         _aiTranslate.update { it.copy(phase = AiJobPhase.Idle) }
     }
 
+    private val remountAudioClaims = org.siloserver.silo.common.player.audio.RemountAudioClaims() // GRAINWAVE-SEAM: sound effects
+
     // ---- Settings setters (forward to per-profile DataStore) -------------------
     fun onSetPlaybackSpeed(value: Double) {
         // A Watch Party plays at 1x; its correction rate is never a user
@@ -9093,14 +9095,14 @@ class TvPlayerViewModel(
      * recovery, a subtitle switch, or another mount is under way; the screen
      * tries again.
      */
-    fun remountForDecodedAudio(): Boolean {
+    fun remountForDecodedAudio(originalAudio: Boolean = false): Boolean { // GRAINWAVE-SEAM: sound effects
         val state = _uiState.value
         // The same busy states hold off the buffering controller's same-route reload.
         if (roomId != null || state.error != null || bufferingReplanBlockedReason(state) != null) return false
-        reopenSameRoute(state, "client_speed=pcm_decode", endLoading = false) {
+        reopenSameRoute(state, if (originalAudio) "client_effects=original_audio" else "client_speed=pcm_decode", endLoading = false) { // GRAINWAVE-SEAM: sound effects
             it.copy(
                 claims = it.claims.copy(
-                    audio = it.claims.audio.copy(passthrough = false, reason = "client_speed_pcm"),
+                    audio = remountAudioClaims.next(it.claims.audio, originalAudio), // GRAINWAVE-SEAM: sound effects
                 ),
             )
         }

@@ -8438,6 +8438,8 @@ class PlayerViewModel(
         }
     }
 
+    private val remountAudioClaims = org.siloserver.silo.common.player.audio.RemountAudioClaims() // GRAINWAVE-SEAM: sound effects
+
     // ---- Settings setters (forward to per-profile DataStore) -------------------
     fun onSetPlaybackSpeed(value: Double) {
         viewModelScope.launch { playerSettingsStore.setPlaybackSpeed(value) }
@@ -8451,7 +8453,7 @@ class PlayerViewModel(
      * recovery, a subtitle switch, or another mount is under way; the screen
      * tries again.
      */
-    fun remountForDecodedAudio(): Boolean {
+    fun remountForDecodedAudio(originalAudio: Boolean = false): Boolean { // GRAINWAVE-SEAM: sound effects
         val state = _uiState.value
         if (inRoom || state.playbackPlan == null || state.isLoading || state.error != null ||
             state.isNextUpTransitioning || awaitingMediaMountGeneration != null ||
@@ -8459,10 +8461,10 @@ class PlayerViewModel(
         ) {
             return false
         }
-        reopenSameRoute(state, "client_speed=pcm_decode", endLoading = false) {
+        reopenSameRoute(state, if (originalAudio) "client_effects=original_audio" else "client_speed=pcm_decode", endLoading = false) { // GRAINWAVE-SEAM: sound effects
             it.copy(
                 claims = it.claims.copy(
-                    audio = it.claims.audio.copy(passthrough = false, reason = "client_speed_pcm"),
+                    audio = remountAudioClaims.next(it.claims.audio, originalAudio), // GRAINWAVE-SEAM: sound effects
                 ),
             )
         }
