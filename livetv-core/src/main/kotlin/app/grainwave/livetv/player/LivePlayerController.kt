@@ -27,8 +27,12 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
 import androidx.media3.exoplayer.hls.HlsExtractorFactory
 import androidx.media3.exoplayer.hls.HlsMediaChunkExtractor
@@ -48,6 +52,7 @@ import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.extractor.ts.TsExtractor
+import app.grainwave.audiofx.AudioFxSettings
 import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.access.allows
 import app.grainwave.livetv.access.isAllowedNow
@@ -57,6 +62,7 @@ import app.grainwave.livetv.api.LiveTvJson
 import app.grainwave.livetv.api.StreamRelayErrorDto
 import app.grainwave.livetv.hidden.HiddenChannelGate
 import java.io.EOFException
+import java.util.ArrayList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -301,6 +307,9 @@ interface LivePlayerEngine {
     /** Disables `C.TRACK_TYPE_TEXT` and clears any manual text track override. */
     fun subtitlesOff() = Unit
 
+    /** Clears any per-tune sound-effects decode fallback before a new tune, recording, or stop. */
+    fun clearSoundEffectsFallback() = Unit
+
     /**
      * Routes a missing video decoder to [listener] instead of [Listener.onError].
      *
@@ -350,6 +359,9 @@ interface LivePlayerEngine {
 
         /** The stream's selectable text/subtitle tracks (or their selection flags) changed. */
         fun onTextTracksChanged(tracks: List<LiveTextTrack>) = Unit
+
+        /** Whether sound effects are unavailable for the current audio track or tune. */
+        fun onSoundEffectsUnavailableChanged(unavailable: Boolean) = Unit
     }
 
     /** The lowest-rate version this device was found to need, or `source`. Engines with no memory answer `source`. */
@@ -382,6 +394,7 @@ class ExoLivePlayerEngine(
     startBufferMs: Int = LiveStartBufferPreset.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
     dataSourceFactoryProvider: (() -> HttpDataSource.Factory)? = null,
     private val handleAudioFocus: Boolean = true,
+    audioFxSettings: AudioFxSettings? = null,
 ) : LivePlayerEngine {
     private val appContext: Context = context.applicationContext
 
@@ -439,20 +452,85 @@ class ExoLivePlayerEngine(
 
     private val reusableWindow: Timeline.Window = Timeline.Window()
 
+    private val stallDetector = VideoStallDetector()
+    private val steadyDetector = SteadyVideoDetector()
+    private val dropDetector = DropRateDetector()
+
+    private val mediaCodecSelector: MediaCodecSelector =
+        MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+            val infos =
+                MediaCodecSelector.DEFAULT.getDecoderInfos(
+                    mimeType,
+                    requiresSecureDecoder,
+                    requiresTunnelingDecoder,
+                )
+            val stalled = StalledVideoDecoders.snapshot()
+            val allowed = infos.filter { it.name !in diagConfig.excludedDecoders && it.name !in stalled }
+            deprioritizeGoldfishDecoders(allowed.ifEmpty { infos }) { it.name }
+        }
+
+    private val trackSelector: InvalidatableTrackSelector = InvalidatableTrackSelector(appContext)
+    private var platformAudioRenderer: LiveMediaCodecAudioRenderer? = null
+
+    private val audioFx: LiveAudioFxBridge =
+        LiveAudioFxBridge(
+            appContext = appContext,
+            mediaCodecSelector = mediaCodecSelector,
+            settings = audioFxSettings,
+            onResetVideoHealthDetectors = ::resetVideoHealthDetectors,
+            onUnavailableChanged = { unavailable -> listener?.onSoundEffectsUnavailableChanged(unavailable) },
+        )
+
     private val renderersFactory: DefaultRenderersFactory =
-        DefaultRenderersFactory(appContext)
-            .setEnableDecoderFallback(true)
-            .setMediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
-                val infos =
-                    MediaCodecSelector.DEFAULT.getDecoderInfos(
-                        mimeType,
-                        requiresSecureDecoder,
-                        requiresTunnelingDecoder,
-                    )
-                val stalled = StalledVideoDecoders.snapshot()
-                val allowed = infos.filter { it.name !in diagConfig.excludedDecoders && it.name !in stalled }
-                deprioritizeGoldfishDecoders(allowed.ifEmpty { infos }) { it.name }
+        object : DefaultRenderersFactory(appContext) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): AudioSink = audioFx.audioSink
+
+            override fun buildAudioRenderers(
+                context: Context,
+                extensionRendererMode: Int,
+                mediaCodecSelector: MediaCodecSelector,
+                enableDecoderFallback: Boolean,
+                audioSink: AudioSink,
+                eventHandler: Handler,
+                eventListener: AudioRendererEventListener,
+                out: ArrayList<Renderer>,
+            ) {
+                val firstNew = out.size
+                super.buildAudioRenderers(
+                    context,
+                    extensionRendererMode,
+                    mediaCodecSelector,
+                    enableDecoderFallback,
+                    audioSink,
+                    eventHandler,
+                    eventListener,
+                    out,
+                )
+                val platformIndex = (firstNew until out.size).firstOrNull { out[it] is MediaCodecAudioRenderer }
+                if (platformIndex != null) {
+                    val renderer =
+                        LiveMediaCodecAudioRenderer(
+                            context = context,
+                            codecAdapterFactory = getCodecAdapterFactory(),
+                            mediaCodecSelector = mediaCodecSelector,
+                            enableDecoderFallback = enableDecoderFallback,
+                            eventHandler = eventHandler,
+                            eventListener = eventListener,
+                            audioSink = audioSink,
+                        )
+                    out[platformIndex] = renderer
+                    platformAudioRenderer = renderer
+                }
             }
+        }.apply {
+            setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+            setEnableDecoderFallback(true)
+            setMediaCodecSelector(mediaCodecSelector)
+        }
 
     private val liveAudioAttributes: AudioAttributes =
         AudioAttributes.Builder()
@@ -466,6 +544,7 @@ class ExoLivePlayerEngine(
 
     private val exoPlayer: ExoPlayer =
         ExoPlayer.Builder(appContext, renderersFactory)
+            .setTrackSelector(trackSelector)
             .setLoadControl(
                 DefaultLoadControl.Builder()
                     .setBufferDurationsMs(
@@ -473,6 +552,12 @@ class ExoLivePlayerEngine(
                         /* maxBufferMs = */ 30_000,
                         /* bufferForPlaybackMs = */ startBufferMs,
                         /* bufferForPlaybackAfterRebufferMs = */ 2_500,
+                    )
+                    // Keep a small back buffer so audio-renderer switches on live MPEG-TS
+                    // seek inside the existing SampleQueue instead of cancelling the HTTP load.
+                    .setBackBuffer(
+                        /* backBufferDurationMs = */ 2_000,
+                        /* retainBackBufferFromKeyframe = */ false,
                     )
                     .build(),
             )
@@ -491,6 +576,7 @@ class ExoLivePlayerEngine(
     init {
         // Live streams and multi-view tiles start with subtitles off unless the user picks one.
         clearTextTrackSelection(exoPlayer)
+        audioFx.attach(exoPlayer, trackSelector, platformAudioRenderer)
         exoPlayer.addAnalyticsListener(
             object : AnalyticsListener {
                 override fun onVideoDecoderInitialized(
@@ -509,9 +595,6 @@ class ExoLivePlayerEngine(
     private val counterLogger: LiveDecoderCounterLogger? =
         if (diagConfig.logCounters) LiveDecoderCounterLogger(exoPlayer) else null
 
-    private val stallDetector = VideoStallDetector()
-    private val steadyDetector = SteadyVideoDetector()
-    private val dropDetector = DropRateDetector()
     private val stallHandler = Handler(Looper.getMainLooper())
     private var watchingForStall: Boolean = false
 
@@ -548,17 +631,18 @@ class ExoLivePlayerEngine(
     private fun pollVideoHealth(): Boolean {
         val video = exoPlayer.videoDecoderCounters
         val tracks = exoPlayer.currentTracks
+        val now = SystemClock.elapsedRealtime()
         val eligible =
             video != null &&
                 exoPlayer.playWhenReady &&
                 (exoPlayer.playbackState == Player.STATE_READY || exoPlayer.playbackState == Player.STATE_BUFFERING) &&
                 tracks.isTypeSelected(C.TRACK_TYPE_VIDEO) &&
                 tracks.isTypeSelected(C.TRACK_TYPE_AUDIO) &&
-                exoPlayer.surfaceSize.width > 0
+                exoPlayer.surfaceSize.width > 0 &&
+                !audioFx.isSwitchInGrace(now)
         video?.ensureUpdated()
         val rendered = (video?.renderedOutputBufferCount ?: 0).toLong()
         val dropped = ((video?.droppedBufferCount ?: 0) + (video?.skippedOutputBufferCount ?: 0)).toLong()
-        val now = SystemClock.elapsedRealtime()
         if (stallDetector.sample(
                 nowMs = now,
                 videoFrames = rendered + dropped,
@@ -603,10 +687,14 @@ class ExoLivePlayerEngine(
         unconfirmedStall = name
         listener?.onVideoStalled()
     }
-    private fun startStallWatch() {
+    private fun resetVideoHealthDetectors() {
         stallDetector.reset()
         steadyDetector.reset()
         dropDetector.reset()
+    }
+
+    private fun startStallWatch() {
+        resetVideoHealthDetectors()
         if (watchingForStall) return
         watchingForStall = true
         stallHandler.postDelayed(stallPoll, STALL_POLL_MS)
@@ -629,6 +717,7 @@ class ExoLivePlayerEngine(
         // A live channel never resumes: the old item is a dead URL, so it goes before
         // the new one is attached (the LiveStreamCloser lesson, without the Jellyfin
         // close API: stopping the read is what releases the upstream slot).
+        audioFx.onSourceStarting()
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
         val sourceGen = sourceAdjusters.startSource()
@@ -646,6 +735,7 @@ class ExoLivePlayerEngine(
 
     override fun prepareRecording(url: String, hls: Boolean) {
         stopStallWatch()
+        audioFx.onSourceStarting()
         sourceAdjusters.startSource()
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
@@ -668,6 +758,7 @@ class ExoLivePlayerEngine(
         playWhenReady: Boolean,
     ) {
         stopStallWatch()
+        audioFx.onSourceStarting()
         sourceAdjusters.startSource()
         val startPositionMs = positionMs.coerceAtLeast(0L)
         exoPlayer.playWhenReady = playWhenReady
@@ -709,6 +800,7 @@ class ExoLivePlayerEngine(
         playWhenReady: Boolean,
     ) {
         if (playWhenReady) startStallWatch() else stopStallWatch()
+        audioFx.onSourceStarting()
         val sourceGen = sourceAdjusters.startSource()
         val source = hlsMediaSource(url, sourceGen)
         exoPlayer.playWhenReady = playWhenReady
@@ -753,8 +845,13 @@ class ExoLivePlayerEngine(
 
     override fun stop() {
         stopStallWatch()
+        audioFx.onSourceStarting()
         sourceAdjusters.startSource()
         exoPlayer.stop()
+    }
+
+    override fun clearSoundEffectsFallback() {
+        audioFx.clearFallback()
     }
 
     private fun tsMediaSource(
@@ -809,6 +906,7 @@ class ExoLivePlayerEngine(
         stallHandler.removeCallbacks(applyAudioFocusRunnable)
         stopStallWatch()
         counterLogger?.stop()
+        audioFx.release()
         playerListener?.let { exoPlayer.removeListener(it) }
         playerListener = null
         listener = null
@@ -818,6 +916,7 @@ class ExoLivePlayerEngine(
 
     override fun addListener(listener: LivePlayerEngine.Listener) {
         this.listener = listener
+        listener.onSoundEffectsUnavailableChanged(audioFx.soundEffectsUnavailable)
         val playerListener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) listener.onPlaying()
@@ -829,7 +928,8 @@ class ExoLivePlayerEngine(
                 lastPlaybackState = playbackState
                 when {
                     playbackState == Player.STATE_READY -> listener.onReady()
-                    playbackState == Player.STATE_BUFFERING && wasReady -> listener.onRebuffering()
+                    playbackState == Player.STATE_BUFFERING && wasReady && !audioFx.isSwitchInGrace() ->
+                        listener.onRebuffering()
                     playbackState == Player.STATE_ENDED -> listener.onEnded()
                 }
             }
@@ -850,6 +950,9 @@ class ExoLivePlayerEngine(
 
             override fun onPlayerError(error: PlaybackException) {
                 Log.w(TAG, "live player error=${error.errorCodeName}")
+                if (audioFx.tryRecoverAudioError(exoPlayer, error)) {
+                    return
+                }
                 val onDecoderFailure = decoderFailureListener
                 if (onDecoderFailure != null && isDecoderUnavailable(error.errorCode, error.cause)) {
                     // A multi-view tile has no decoder to spare: report it and leave the
@@ -1329,6 +1432,14 @@ class LivePlayerController(
     /** Selectable text/subtitle tracks for the active stream, derived from `Player.Listener.onTracksChanged`. */
     val textTracks: StateFlow<List<LiveTextTrack>> = _textTracks.asStateFlow()
 
+    private val _soundEffectsUnavailable = MutableStateFlow(false)
+
+    /**
+     * True when sound effects cannot run on the active audio track: either this device has no
+     * local decoder for its bitstream, or a decoder needed only for an effect failed on this tune.
+     */
+    val soundEffectsUnavailable: StateFlow<Boolean> = _soundEffectsUnavailable.asStateFlow()
+
     /** True from [playRecording] until the next [tune] or [stop]; live events are ignored while it holds. */
     private var recordingMode: Boolean = false
     private var recordingRefresh: (suspend () -> RecordingPlayTarget?)? = null
@@ -1433,6 +1544,10 @@ class LivePlayerController(
                 timeshiftController.onTextTracksChanged(tracks)
             }
 
+            override fun onSoundEffectsUnavailableChanged(unavailable: Boolean) {
+                _soundEffectsUnavailable.value = unavailable
+            }
+
             override fun onExternalPauseRequested() {
                 if (recordingMode || released) return
                 timeshiftController.onExternalPauseRequested()
@@ -1480,6 +1595,8 @@ class LivePlayerController(
         engine.selectAutoAudio()
         _textTracks.value = emptyList()
         engine.subtitlesOff()
+        _soundEffectsUnavailable.value = false
+        engine.clearSoundEffectsFallback()
         val expected = beginSession(channel)
         timeshiftController.endSession(leftHlsSession)
         _state.value = LiveState.Tuning(channel)
@@ -1602,6 +1719,8 @@ class LivePlayerController(
         variant = next
         unconfirmedVariant = next
         Log.w(TAG, "video overloaded; trying $next: channel=${channel.id}")
+        _soundEffectsUnavailable.value = false
+        engine.clearSoundEffectsFallback()
         val expected = beginSession(channel)
         _state.value = LiveState.Tuning(channel)
         tuneJob =
@@ -1630,6 +1749,8 @@ class LivePlayerController(
         engine.selectAutoAudio()
         _textTracks.value = emptyList()
         engine.subtitlesOff()
+        _soundEffectsUnavailable.value = false
+        engine.clearSoundEffectsFallback()
         engine.stop()
         engine.clearMediaItems()
         timeshiftController.endSession(leftHlsSession)
@@ -1729,6 +1850,8 @@ class LivePlayerController(
         engine.selectAutoAudio()
         _textTracks.value = emptyList()
         engine.subtitlesOff()
+        _soundEffectsUnavailable.value = false
+        engine.clearSoundEffectsFallback()
         engine.stop()
         engine.clearMediaItems()
         timeshiftController.endSession(leftHlsSession)

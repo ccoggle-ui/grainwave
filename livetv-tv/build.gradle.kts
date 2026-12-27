@@ -60,6 +60,8 @@ dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     implementation(project(":livetv-core"))
+    // The sound switches in the live player's Audio panel, shared with the film player.
+    implementation(project(":audio-fx"))
 
     implementation(platform(libs.compose.bom))
     // Compose for TV — tv-foundation was merged into tv-material in 1.0.0.

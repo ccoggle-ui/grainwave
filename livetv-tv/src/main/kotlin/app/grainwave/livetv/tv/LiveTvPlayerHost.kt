@@ -86,6 +86,7 @@ import app.grainwave.livetv.tv.player.LIVE_PAUSE_MESSAGE_TIMEOUT_MS
 import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_BACK
 import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_DPAD_RIGHT
 import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_MEDIA_RECORD
+import app.grainwave.livetv.tv.player.LiveAudioPanelDialog
 import app.grainwave.livetv.tv.player.LiveBannerContent
 import app.grainwave.livetv.tv.player.LiveBehindBadge
 import app.grainwave.livetv.tv.player.LiveFrameRateController
@@ -245,6 +246,9 @@ internal class LiveTvPlayback(
         override fun selectAutoAudio() {
             controller.selectAutoAudio()
         }
+
+        override val soundEffectsUnavailable: StateFlow<Boolean>
+            get() = controller.soundEffectsUnavailable
 
         override val textTracks: StateFlow<List<LiveTextTrack>>
             get() = controller.textTracks
@@ -982,7 +986,7 @@ internal fun LiveTvPlayerHost(
         miniGuideOpen = false
         audioPickerOpen = true
     }
-    val onOpenAudio: (() -> Unit)? = if (recording == null && audioTracks.size >= 2) openAudioAction else null
+    val onOpenAudio: (() -> Unit)? = if (recording == null) openAudioAction else null
     val openSubtitlesAction: () -> Unit = {
         miniGuideOpen = false
         subtitlePickerOpen = true
@@ -1165,9 +1169,8 @@ internal fun LiveTvPlayerHost(
     }
 
     LaunchedEffect(state) { playback.recordOnScreen(state) }
-    LaunchedEffect(audioTracks.size) {
-        if (audioTracks.size < 2) audioPickerOpen = false
-    }
+    // Not tied to the track list: a sound switch can make the player publish it again.
+    LaunchedEffect(currentChannelId, recording != null) { audioPickerOpen = false }
     LaunchedEffect(textTracks.isEmpty()) {
         if (textTracks.isEmpty()) subtitlePickerOpen = false
     }
@@ -1228,7 +1231,7 @@ internal fun LiveTvPlayerHost(
                 }
                 RemoteAction.LAST_CHANNEL -> playback.flipToLastChannel()
                 RemoteAction.AUDIO_TRACK -> {
-                    if (session.audioTracks.value.size >= 2) {
+                    if (recording == null) {
                         miniGuideOpen = false
                         audioPickerOpen = true
                     }
@@ -1726,37 +1729,20 @@ internal fun LiveTvPlayerHost(
                 onDelete = { id -> recordings?.delete(id) },
             )
         }
-        if (audioPickerOpen && audioTracks.size >= 2) {
-            val autoLabel = stringResource(R.string.livetv_player_audio_auto)
-            val options = buildList {
-                add(
-                    LiveTvDialogOption(
-                        key = "auto",
-                        title = autoLabel,
-                        selected = isAutoAudio,
-                        onClick = {
-                            session.selectAutoAudio()
-                            audioPickerOpen = false
-                        },
-                    ),
-                )
-                audioTracks.forEach { track ->
-                    add(
-                        LiveTvDialogOption(
-                            key = track.id,
-                            title = track.label,
-                            selected = !isAutoAudio && track.isSelected,
-                            onClick = {
-                                session.selectAudioTrack(track.id)
-                                audioPickerOpen = false
-                            },
-                        ),
-                    )
-                }
-            }
-            LiveTvOptionDialog(
-                title = stringResource(R.string.livetv_player_audio_title),
-                options = options,
+        if (audioPickerOpen && recording == null) {
+            val soundEffectsUnavailable by session.soundEffectsUnavailable.collectAsState()
+            LiveAudioPanelDialog(
+                tracks = audioTracks,
+                isAutoAudio = isAutoAudio,
+                soundEffectsUnavailable = soundEffectsUnavailable,
+                onSelectAuto = {
+                    session.selectAutoAudio()
+                    audioPickerOpen = false
+                },
+                onSelectTrack = { id ->
+                    session.selectAudioTrack(id)
+                    audioPickerOpen = false
+                },
                 onDismiss = { audioPickerOpen = false },
             )
         }

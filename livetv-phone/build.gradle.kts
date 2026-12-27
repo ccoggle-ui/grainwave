@@ -64,6 +64,8 @@ kotlin {
 
 dependencies {
     implementation(project(":livetv-core"))
+    // The sound switches in the live player's Audio panel, shared with the film player.
+    implementation(project(":audio-fx"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)

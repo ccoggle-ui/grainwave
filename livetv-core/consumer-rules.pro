@@ -15,3 +15,11 @@
 -keepclassmembers class app.grainwave.livetv.** {
     *** Companion;
 }
+
+# --- Media3 FFmpeg audio extension (reflective probe for Live TV sound effects) -
+-keep class androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer { *; }
+-keep class androidx.media3.decoder.ffmpeg.FfmpegLibrary {
+    public static boolean isAvailable();
+    public static boolean supportsFormat(java.lang.String);
+}
+-dontwarn androidx.media3.decoder.ffmpeg.**

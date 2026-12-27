@@ -150,6 +150,7 @@ internal fun PhoneLivePlayerScreen(
     isAutoAudio: Boolean = true,
     onSelectAudioTrack: (String) -> Unit = {},
     onSelectAutoAudio: () -> Unit = {},
+    soundEffects: PlayerSoundEffectsControls? = null,
     textTracks: List<LiveTextTrack> = emptyList(),
     onSelectTextTrack: (String) -> Unit = {},
     onSubtitlesOff: () -> Unit = {},
@@ -183,7 +184,6 @@ internal fun PhoneLivePlayerScreen(
         }
     }
 
-    val showAudioAction = audioTracks.size >= 2
     val showSubtitlesAction = textTracks.isNotEmpty()
 
     val activeChannel = previewChannel ?: state.activeChannel()
@@ -213,6 +213,8 @@ internal fun PhoneLivePlayerScreen(
         inPipMode = inPipMode,
     )
     val isCasting = liveCastUi?.activeTargetName != null
+    // The sound switches act on this device's own playback, so alone they give no entry while casting.
+    val showAudioAction = audioTracks.size >= 2 || (soundEffects != null && !isCasting)
     val showSleepTimer = sleepTimer != null && showsSleepTimerOption(isRecording = false, isCasting = isCasting)
     val sleepTimerState = sleepTimer?.state ?: LiveSleepTimerState.Off
     val showSleepTimerWarning = sleepTimer != null && showsSleepTimerWarning(
@@ -566,9 +568,10 @@ internal fun PhoneLivePlayerScreen(
             exit = fadeOut(),
             modifier = Modifier.fillMaxSize(),
         ) {
-            AudioTrackSheetOverlay(
+            PhoneAudioSheetOverlay(
                 tracks = audioTracks,
                 isAutoSelected = isAutoAudio,
+                soundEffects = soundEffects,
                 onSelectAuto = {
                     audioSheetVisible = false
                     controlsVisible = true
@@ -1277,26 +1280,6 @@ private data class TrackSheetOption(
 )
 
 @Composable
-private fun AudioTrackSheetOverlay(
-    tracks: List<LiveAudioTrack>,
-    isAutoSelected: Boolean,
-    onSelectAuto: () -> Unit,
-    onSelectTrack: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    TrackSelectionSheetOverlay(
-        title = stringResource(R.string.livetv_phone_player_audio_title),
-        defaultKey = "audio_auto",
-        defaultLabel = stringResource(R.string.livetv_phone_player_audio_auto),
-        isDefaultSelected = isAutoSelected,
-        onSelectDefault = onSelectAuto,
-        tracks = tracks.map { TrackSheetOption(it.id, it.label, !isAutoSelected && it.isSelected) },
-        onSelectTrack = onSelectTrack,
-        onDismiss = onDismiss,
-    )
-}
-
-@Composable
 private fun SubtitleTrackSheetOverlay(
     tracks: List<LiveTextTrack>,
     onSelectOff: () -> Unit,
@@ -1466,7 +1449,7 @@ private fun LiveAspectMode.toMedia3ResizeMode(): Int = when (this) {
 }
 
 @Composable
-private fun TrackSheetRow(
+internal fun TrackSheetRow(
     label: String,
     isSelected: Boolean,
     showDivider: Boolean,

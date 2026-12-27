@@ -4,6 +4,8 @@
 package app.grainwave.livetv.di
 
 import android.content.Context
+import app.grainwave.audiofx.AudioFxSettings
+import app.grainwave.audiofx.audioFxModule
 import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.hidden.HiddenChannelGate
@@ -51,6 +53,8 @@ private val LIVETV_TIMESHIFT_CLEANUP_SCOPE = named("livetv_timeshift_cleanup_sco
  * and `HttpDataSource.Factory`.
  */
 val playerModule: Module = module {
+    includes(audioFxModule)
+
     // A live stream that stops delivering bytes must fail after 10 s of silence into
     // the retry policy rather than hang the channel. The connect budget stays short so
     // a dead gateway cannot delay a zap.
@@ -96,6 +100,7 @@ val playerModule: Module = module {
                     context = androidContext(),
                     callFactory = get<OkHttpClient>(LIVETV_STREAM_HTTP_CLIENT),
                     startBufferMs = preferences.current.startBufferPreset.bufferForPlaybackMs,
+                    audioFxSettings = get(),
                 ),
             scope = get(LIVETV_PLAYER_SCOPE),
             profileGate = get(),
@@ -130,6 +135,7 @@ val playerModule: Module = module {
         val playerScope: CoroutineScope = get(LIVETV_PLAYER_SCOPE)
         val profileGate: LiveTvProfileGate = get()
         val hiddenGate: HiddenChannelGate = get()
+        val audioFxSettings: AudioFxSettings = get()
         MultiViewPlayerPoolFactory { maxTiles: Int ->
             MultiViewPlayerPool(
                 maxTiles = maxTiles,
@@ -138,6 +144,7 @@ val playerModule: Module = module {
                         context = appContext,
                         callFactory = callFactory,
                         startBufferMs = startBufferMs,
+                        audioFxSettings = audioFxSettings,
                     )
                 },
                 controllerFactory = { engine ->

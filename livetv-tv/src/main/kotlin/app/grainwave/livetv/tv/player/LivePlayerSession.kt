@@ -22,6 +22,9 @@ private val EmptyAudioTracks: StateFlow<List<LiveAudioTrack>> =
 private val DefaultAutoAudio: StateFlow<Boolean> =
     MutableStateFlow(true).asStateFlow()
 
+private val EffectsAvailable: StateFlow<Boolean> =
+    MutableStateFlow(false).asStateFlow()
+
 private val EmptyTextTracks: StateFlow<List<LiveTextTrack>> =
     MutableStateFlow<List<LiveTextTrack>>(emptyList()).asStateFlow()
 
@@ -51,6 +54,10 @@ interface LivePlayerSession {
     fun selectAudioTrack(id: String) = Unit
 
     fun selectAutoAudio() = Unit
+
+    /** True while the sound switches cannot act on what is playing. */
+    val soundEffectsUnavailable: StateFlow<Boolean>
+        get() = EffectsAvailable
 
     val textTracks: StateFlow<List<LiveTextTrack>>
         get() = EmptyTextTracks
@@ -104,6 +111,9 @@ fun LivePlayerController.asLivePlayerSession(): LivePlayerSession =
         override fun selectAutoAudio() {
             this@asLivePlayerSession.selectAutoAudio()
         }
+
+        override val soundEffectsUnavailable: StateFlow<Boolean>
+            get() = this@asLivePlayerSession.soundEffectsUnavailable
 
         override val textTracks: StateFlow<List<LiveTextTrack>>
             get() = this@asLivePlayerSession.textTracks

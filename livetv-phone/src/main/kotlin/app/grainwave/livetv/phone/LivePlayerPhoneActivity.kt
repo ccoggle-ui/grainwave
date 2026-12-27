@@ -33,6 +33,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.withStarted
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
+import app.grainwave.audiofx.AudioFxSettings
 import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.access.allows
 import app.grainwave.livetv.access.isAllowedNow
@@ -129,6 +130,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     private val preferences: LiveTvPreferences by inject()
     private val profileGate: LiveTvProfileGate by inject()
     private val sleepTimer: LiveSleepTimer by inject()
+    private val audioFxSettings: AudioFxSettings by inject()
     private val liveCastUi: LiveCastUi? by lazy { getKoin().getOrNull<LiveCastUi>() }
     private val otherVideo: LiveTvOtherVideo? by lazy { getKoin().getOrNull<LiveTvOtherVideo>() }
 
@@ -283,6 +285,8 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                 val recordingPlayback by controller.recording.collectAsState()
                 val audioTracks by controller.audioTracks.collectAsState()
                 val isAutoAudio by controller.isAutoAudio.collectAsState()
+                val audioFxState by audioFxSettings.state.collectAsState()
+                val soundEffectsUnavailable by controller.soundEffectsUnavailable.collectAsState()
 
                 val textTracks by controller.textTracks.collectAsState()
                 val sleepTimerState by sleepTimer.state.collectAsState()
@@ -338,6 +342,12 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                         isAutoAudio = isAutoAudio,
                         onSelectAudioTrack = controller::selectAudioTrack,
                         onSelectAutoAudio = controller::selectAutoAudio,
+                        soundEffects = PlayerSoundEffectsControls(
+                            state = audioFxState,
+                            unavailable = soundEffectsUnavailable,
+                            setClearVoices = audioFxSettings::setClearVoices,
+                            setNightSound = audioFxSettings::setNightSound,
+                        ),
                         textTracks = textTracks,
                         onSelectTextTrack = controller::selectTextTrack,
                         onSubtitlesOff = controller::subtitlesOff,

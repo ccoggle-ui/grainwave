@@ -2,8 +2,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <string name="livetv_player_audio">Audio</string>
-    <string name="livetv_player_audio_title">Audio track</string>
+    <string name="livetv_player_audio_title">Audio</string>
     <string name="livetv_player_audio_auto">Auto</string>
+    <string name="livetv_player_sound_clear_voices">Clearer voices</string>
+    <string name="livetv_player_sound_night_sound">Night sound</string>
+    <string name="livetv_player_sound_receiver_note">While either is on, Grainwave decodes the sound itself. A receiver or soundbar gets plain multichannel or stereo sound instead of Dolby or DTS.</string>
+    <string name="livetv_player_sound_unavailable">This device can\'t decode this channel\'s sound, so it plays unchanged.</string>
+    <string name="livetv_player_sound_save_failed">Couldn\'t save sound setting.</string>
     <string name="livetv_player_subtitles">Subtitles</string>
     <string name="livetv_player_subtitles_title">Subtitles</string>
     <string name="livetv_player_subtitles_off">Off</string>

@@ -61,6 +61,7 @@ room {
 dependencies {
     // Silo session bridge (ServerRegistry, TokenManager, AuthApi) for gateway auth.
     implementation(project(":shared"))
+    implementation(project(":audio-fx"))
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     // Gateway client. Ktor/OkHttp matches :android-shared's client so one
