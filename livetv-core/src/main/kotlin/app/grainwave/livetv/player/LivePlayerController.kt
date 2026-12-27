@@ -691,7 +691,7 @@ class ExoLivePlayerEngine(
      * keeps audio-only channels, muted multi-view tiles, a paused player and a backgrounded
      * surface out of it.
      *
-     * @return true when a stall was reported or an overload started a re-tune, which ends the watch until the next prepare.
+     * @return true when a reported stall or overload stopped the stream, which ends the watch until the next prepare.
      */
     private fun pollVideoHealth(now: Long): Boolean {
         val video = exoPlayer.videoDecoderCounters
@@ -716,7 +716,7 @@ class ExoLivePlayerEngine(
             )
         ) {
             onVideoStallDetected()
-            return true
+            return !watchingForStall
         }
         if (dropDetector.sample(now, rendered, dropped, eligible)) {
             Log.w(TAG, "video decoder drops most frames; decoder=$videoDecoderName")
@@ -848,6 +848,8 @@ class ExoLivePlayerEngine(
     private fun updateStreamFormatsFromPlayer() {
         if (!streamInfoEnabled || currentRecording != null) return
         val tracks = exoPlayer.currentTracks
+        // No tracks yet: the player may still report the formats of the source before this one.
+        if (tracks.groups.isEmpty()) return
         val trackVideo = selectedTrackFormat(tracks, C.TRACK_TYPE_VIDEO)
         val videoFormat = exoPlayer.videoFormat ?: trackVideo
         if (videoFormat != null) {
@@ -870,7 +872,7 @@ class ExoLivePlayerEngine(
             streamDeclaredFrameRate = videoFormat.frameRate.takeIf { it.isFinite() && it > 0f }
             streamVideoCodec = videoCodecLabel(videoFormat.sampleMimeType, videoFormat.codecs)
             streamDynamicRange = videoDynamicRangeLabel(videoFormat)
-        } else if (!tracks.groups.isEmpty() && !hasTrackType(tracks, C.TRACK_TYPE_VIDEO)) {
+        } else if (!hasTrackType(tracks, C.TRACK_TYPE_VIDEO)) {
             streamWidth = null
             streamHeight = null
             streamDeclaredFrameRate = null
@@ -893,7 +895,7 @@ class ExoLivePlayerEngine(
             streamAudioChannels =
                 channelCountLabel(effectiveAudio.channelCount)
                     ?: trackAudio?.let { channelCountLabel(it.channelCount) }
-        } else if (!tracks.groups.isEmpty() && !hasTrackType(tracks, C.TRACK_TYPE_AUDIO)) {
+        } else if (!hasTrackType(tracks, C.TRACK_TYPE_AUDIO)) {
             streamAudioCodec = null
             streamAudioChannels = null
         }
@@ -1223,7 +1225,7 @@ class ExoLivePlayerEngine(
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
-                if (videoSize.width > 0 && videoSize.height > 0) {
+                if (videoSize.width > 0 && videoSize.height > 0 && !exoPlayer.currentTracks.groups.isEmpty()) {
                     sourceHasVideoSize = true
                     updateStreamFormatsFromPlayer()
                 }
@@ -2007,11 +2009,11 @@ class LivePlayerController(
         dropStepDownLocked = true
         stallRecoveries = 0
         val carryAudio = !_isAutoAudio.value
-        if (timeshiftController.isActive) {
-            val left = timeshiftController.leaveKeepingTracks(carryAudio = carryAudio)
+        val left = timeshiftController.leaveKeepingTracks(carryAudio = carryAudio)
+        if (left != null) {
             retuneCurrentChannel(left, clearSoundEffectsFallback = true, clearStreamInfo = true)
         } else {
-            timeshiftController.leaveKeepingTracks(carryAudio = carryAudio)
+            // Live, or a pause with no session of its own yet: the old stream needs time to close.
             retuneAfterShortPause(channel, clearSoundEffectsFallback = true, clearStreamInfo = true)
         }
     }

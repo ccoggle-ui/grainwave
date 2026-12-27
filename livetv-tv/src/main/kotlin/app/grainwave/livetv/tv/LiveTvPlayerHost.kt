@@ -1568,15 +1568,18 @@ internal fun LiveTvPlayerHost(
                     pressRecord()
                 } else {
                     pauseBarKeyDown = keyCode to LivePauseBarButton.Record
+                    showPauseBar()
                 }
                 true
             }
             LivePlayerKeyOutcome.OpenAudio -> {
                 pauseBarKeyDown = keyCode to LivePauseBarButton.Audio
+                showPauseBar()
                 true
             }
             LivePlayerKeyOutcome.OpenSubtitles -> {
                 pauseBarKeyDown = keyCode to LivePauseBarButton.Subtitles
+                showPauseBar()
                 true
             }
             LivePlayerKeyOutcome.PlayFullQuality -> {
