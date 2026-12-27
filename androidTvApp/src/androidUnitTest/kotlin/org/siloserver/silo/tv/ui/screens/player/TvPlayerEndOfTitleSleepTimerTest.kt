@@ -83,10 +83,12 @@ class TvPlayerEndOfTitleSleepTimerTest {
         runCurrent()
 
         viewModel.onStartSleepTimer(15)
+        runCurrent()
         assertTrue(viewModel.sleepTimerState.value is SleepTimerState.Active)
         assertEquals(EndOfTitleSleepState.Idle, viewModel.endOfTitleSleepState.value)
 
         viewModel.onStartEndOfTitleSleepTimer()
+        runCurrent()
         assertEquals(SleepTimerState.Idle, viewModel.sleepTimerState.value)
         assertEquals(
             EndOfTitleSleepState.Active("ep-1", EndOfTitleSleepKind.Episode),
@@ -94,11 +96,13 @@ class TvPlayerEndOfTitleSleepTimerTest {
         )
 
         viewModel.onStartSleepTimer(30)
+        runCurrent()
         assertTrue(viewModel.sleepTimerState.value is SleepTimerState.Active)
         assertEquals(EndOfTitleSleepState.Idle, viewModel.endOfTitleSleepState.value)
 
         viewModel.onStartEndOfTitleSleepTimer()
         viewModel.onCancelSleepTimer()
+        runCurrent()
         assertEquals(SleepTimerState.Idle, viewModel.sleepTimerState.value)
         assertEquals(EndOfTitleSleepState.Idle, viewModel.endOfTitleSleepState.value)
     }
