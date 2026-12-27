@@ -10,4 +10,13 @@
     <string name="grainwave_server_setup_unavailable">This server hasn\'t been set up yet. Finish setup in a web browser, then sign in here.</string>
     <string name="grainwave_sleepTimer_endOfEpisode">End of episode</string>
     <string name="grainwave_sleepTimer_endOfMovie">End of movie</string>
+    <string name="grainwave_audioFx_section">Sound</string>
+    <string name="grainwave_audioFx_clearVoices">Clearer voices</string>
+    <string name="grainwave_audioFx_clearVoicesDescription">Makes speech stand out from music and effects.</string>
+    <string name="grainwave_audioFx_nightSound">Night sound</string>
+    <string name="grainwave_audioFx_nightSoundDescription">Makes loud scenes quieter and quiet speech easier to hear.</string>
+    <string name="grainwave_audioFx_receiverNote">While either is on, Grainwave decodes the sound itself. A receiver or soundbar gets plain multichannel or stereo sound instead of Dolby or DTS.</string>
+    <string name="grainwave_audioFx_unavailable">This device can\'t decode this title\'s sound, so it plays unchanged.</string>
+    <string name="grainwave_audioFx_watchPartyNextTitle">Starts with the next title.</string>
+    <string name="grainwave_audioFx_saveFailed">Couldn\'t save sound setting.</string>
 </resources>

@@ -21,7 +21,7 @@ internal fun tvPlayerMenuControls(
     hasSubtitleTracks: Boolean,
     canFindSubtitles: Boolean,
 ): List<TvPlayerMenu> = buildList {
-    if (audioTrackCount > 1 || audioDelayAvailable) add(TvPlayerMenu.Audio)
+    if (audioTrackCount >= 1 || audioDelayAvailable) add(TvPlayerMenu.Audio) // GRAINWAVE-SEAM: sound effects
     if (hasSubtitleTracks || canFindSubtitles) add(TvPlayerMenu.Subtitles)
     add(TvPlayerMenu.Playback)
 }

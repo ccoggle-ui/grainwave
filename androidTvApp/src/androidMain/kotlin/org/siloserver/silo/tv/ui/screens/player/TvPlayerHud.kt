@@ -139,6 +139,7 @@ import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.common.player.ArabicSubtitleTypeface
 import org.siloserver.silo.common.ui.withSubtitleBrightness
+import org.siloserver.silo.common.player.AudioOutput // GRAINWAVE-SEAM: sound effects
 import org.siloserver.silo.common.player.AudioOutputPath
 import org.siloserver.silo.common.player.PlayerStatsSnapshot
 import org.siloserver.silo.common.player.EndOfTitleSleepKind // GRAINWAVE-SEAM: sleep timer
@@ -327,6 +328,8 @@ internal fun TvPlayerHud(
      */
     versionAndSpeedControlsVisible: Boolean = true,
     speedControlsVisible: Boolean = versionAndSpeedControlsVisible,
+    inWatchParty: Boolean = false, // GRAINWAVE-SEAM: sound effects
+    audioOutput: AudioOutput? = null, // GRAINWAVE-SEAM: sound effects
     modifier: Modifier = Modifier,
 ) {
     // The active picker, shared by every menu. Null = none. It takes the
@@ -523,6 +526,8 @@ internal fun TvPlayerHud(
                         entryModifier = entryTracker,
                         enabled = menuEnabled,
                         onPresentPicker = presentPicker,
+                        inWatchParty = inWatchParty, // GRAINWAVE-SEAM: sound effects
+                        audioOutput = audioOutput, // GRAINWAVE-SEAM: sound effects
                     )
                 }
                 TvPlayerMenu.Subtitles -> HudMenuPanel(hidden = pickerOpen) {
@@ -927,6 +932,8 @@ private fun HudAudioMenu(
     entryModifier: Modifier,
     enabled: Boolean,
     onPresentPicker: (HudPickerPresentation) -> Unit,
+    inWatchParty: Boolean = false, // GRAINWAVE-SEAM: sound effects
+    audioOutput: AudioOutput? = null, // GRAINWAVE-SEAM: sound effects
 ) {
     val playbackText = org.siloserver.silo.tv.ui.screens.detail.rememberTvPlaybackText()
     val formatting = org.siloserver.silo.tv.ui.screens.detail.TvPlaybackFormatting
@@ -966,6 +973,7 @@ private fun HudAudioMenu(
         }
     }
 
+    val soundFxClaimedEntry = TvHudAudioFxSection(enabled, !hasChoice, entryFocusRequester, entryModifier, inWatchParty, audioOutput, audioDelayEnabled) // GRAINWAVE-SEAM: sound effects
     val audioDelayTitle = stringResource(CommonR.string.player_settings_audioDelay)
     HudMenuSection(header = stringResource(CommonR.string.player_tracks_timing)) {
         HudFocusedSettingRow(
@@ -974,8 +982,8 @@ private fun HudAudioMenu(
             // is nothing to delay.
             value = if (audioDelayEnabled) delayLabel(audioDelayMs) else stringResource(CommonR.string.player_hud_unavailable),
             enabled = enabled && audioDelayEnabled,
-            entryFocusRequester = entryFocusRequester.takeIf { !hasChoice },
-            modifier = if (!hasChoice) entryModifier else Modifier,
+            entryFocusRequester = entryFocusRequester.takeIf { !hasChoice && !soundFxClaimedEntry }, // GRAINWAVE-SEAM: sound effects
+            modifier = if (!hasChoice && !soundFxClaimedEntry) entryModifier else Modifier, // GRAINWAVE-SEAM: sound effects
             onActivate = {
                 onPresentPicker(
                     delayPicker(

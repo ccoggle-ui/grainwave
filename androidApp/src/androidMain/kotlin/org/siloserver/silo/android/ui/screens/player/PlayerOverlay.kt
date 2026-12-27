@@ -630,7 +630,7 @@ fun PlayerOverlay(
                 title = state.title,
                 subtitle = state.displaySubtitle(),
                 eyebrow = playerEyebrow(state),
-                audioLabel = if (state.audioTracks.size > 1) {
+                audioLabel = if (state.audioTracks.isNotEmpty()) { // GRAINWAVE-SEAM: sound effects
                     playerAudioLabel(state.audioTracks, state.selectedAudioIndex)
                 } else null,
                 subtitleLabel = if (hasSubtitles) {
@@ -845,6 +845,10 @@ fun PlayerOverlay(
             liveSubtitleLabel = liveSubtitles.track?.menuLabel(),
             secondarySubtitles = secondarySubtitles,
             onSelectSecondarySubtitle = viewModel::selectSecondarySubtitle,
+            // GRAINWAVE-SEAM: sound effects
+            showSoundEffects = true,
+            inWatchParty = inRoom,
+            audioOutput = viewModel.audioOutput.collectAsState().value,
         )
 
         if (subtitleSearchVisible) {

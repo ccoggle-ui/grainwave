@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.siloserver.silo.common.R as CommonR
+import org.siloserver.silo.common.player.AudioOutput // GRAINWAVE-SEAM: sound effects
 import org.siloserver.silo.common.player.subtitle.SecondarySubtitles
 import org.siloserver.silo.model.catalog.AudioTrack
 import org.siloserver.silo.model.playback.PlayerSubtitleInfo
@@ -66,6 +67,9 @@ fun TracksSheet(
     secondarySubtitles: SecondarySubtitles.State = SecondarySubtitles.State(),
     /** Null for off. */
     onSelectSecondarySubtitle: (PlayerSubtitleInfo?) -> Unit = {},
+    showSoundEffects: Boolean = false, // GRAINWAVE-SEAM: sound effects
+    inWatchParty: Boolean = false, // GRAINWAVE-SEAM: sound effects
+    audioOutput: AudioOutput? = null, // GRAINWAVE-SEAM: sound effects
 ) {
     if (picker == null) return
 
@@ -226,6 +230,7 @@ fun TracksSheet(
                         onClick = { choose { onSelectAudio(index) } },
                     )
                 }
+                if (showSoundEffects) MobilePlayerAudioFxSection(inWatchParty, audioOutput) // GRAINWAVE-SEAM: sound effects
                 Spacer(Modifier.height(8.dp))
             }
         }

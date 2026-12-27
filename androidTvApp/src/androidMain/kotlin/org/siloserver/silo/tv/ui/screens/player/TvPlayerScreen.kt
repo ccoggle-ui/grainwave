@@ -3079,6 +3079,8 @@ fun TvPlayerScreen(
                             audioDelayMs = audioDelayMs,
                             audioDelayEnabled = audioDelayAvailable,
                             onAudioDelayChanged = viewModel::onAudioDelayChanged,
+                            inWatchParty = watchParty != null, // GRAINWAVE-SEAM: sound effects
+                            audioOutput = viewModel.audioOutput.collectAsState().value, // GRAINWAVE-SEAM: sound effects
                             subtitleDelayMs = subtitleDelayMs,
                             subtitleDelayEnabled =
                                 subtitlePresentation.committedIdentity !is SubtitleIdentity.ServerBurnIn,

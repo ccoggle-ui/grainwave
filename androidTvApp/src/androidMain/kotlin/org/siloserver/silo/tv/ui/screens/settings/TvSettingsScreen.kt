@@ -1664,6 +1664,7 @@ private fun TvPlaybackSettingsPane(
                 )
             }
         }
+        item { TvPlaybackAudioFxGroup() } // GRAINWAVE-SEAM: sound effects
         if (seekState != null) {
             item {
                 TvSeekIntervalGroup(

@@ -289,6 +289,7 @@ fun PlaybackAudioEpisodesSection(
 
     SettingsSection(
         title = stringResource(CommonR.string.settings_playback_audioEpisodesSection),
+        footer = stringResource(CommonR.string.grainwave_audioFx_receiverNote), // GRAINWAVE-SEAM: sound effects
         modifier = modifier,
     ) {
         val audioLanguageValue = LanguageOptions.label(audioLanguage, SettingKeys.PLAYBACK_AUDIO_LANGUAGE)
@@ -355,6 +356,7 @@ fun PlaybackAudioEpisodesSection(
             checked = pictureInPictureEnabled,
             onCheckedChange = onPictureInPictureEnabledChanged,
         )
+        MobilePlaybackAudioFxRows() // GRAINWAVE-SEAM: sound effects
     }
 }
 
