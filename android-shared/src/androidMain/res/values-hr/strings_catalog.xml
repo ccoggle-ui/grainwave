@@ -438,7 +438,7 @@
     <string name="collections_error_missingLibrary">Nije odabrana medijateka</string>
     <string name="collections_error_reload">Nije moguće ponovno učitati kolekciju</string>
     <string name="collections_error_removeItem">Nije moguće ukloniti stavku</string>
-    <string name="collections_error_unconfirmedChange">Silo nije mogao potvrditi ovu promjenu. Ponovno učitajte kako biste provjerili je li spremljena prije ponovnog pokušaja.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave nije mogao potvrditi ovu promjenu. Ponovno učitajte kako biste provjerili je li spremljena prije ponovnog pokušaja.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s stavka</item>
         <item quantity="few">%2$s stavke</item>
@@ -1284,7 +1284,7 @@
     <string name="downloads_error_monitorChanged">Praćenje ove serije promijenjeno je na poslužitelju. Pokušajte ponovno.</string>
     <string name="downloads_error_monitorRemoved">Ova se serija više ne prati.</string>
     <string name="downloads_error_monitoredFailed">Praćeno preuzimanje nije uspjelo</string>
-    <string name="downloads_error_monitoringUncertain">Silo nije mogao potvrditi promjenu praćenja. Ponovno provjerite ovu seriju kada se vratite na mrežu.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave nije mogao potvrditi promjenu praćenja. Ponovno provjerite ovu seriju kada se vratite na mrežu.</string>
     <string name="downloads_error_needsLogin">Za preuzimanja je potrebna spremljena prijava.</string>
     <string name="downloads_error_ownerChanged">Vlasnik preuzimanja se promijenio.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1562,7 +1562,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Samo ova epizoda</string>
     <string name="downloads_settings_deleteWatched">Izbriši nakon gledanja</string>
     <string name="downloads_settings_otherData">Ostali podaci preuzimanja</string>
-    <string name="downloads_settings_otherDataFooter">Spremljeno za druge poslužitelje, druge profile ili iz drugih verzija aplikacije Silo. Ne prikazuje se u Preuzimanjima za ovaj profil.</string>
+    <string name="downloads_settings_otherDataFooter">Spremljeno za druge poslužitelje, druge profile ili iz drugih verzija aplikacije Grainwave. Ne prikazuje se u Preuzimanjima za ovaj profil.</string>
     <string name="downloads_settings_otherProfiles">Drugi profili i računi na ovom poslužitelju</string>
     <string name="downloads_settings_otherServer">Drugi poslužitelj koji ste dodali</string>
     <string name="downloads_settings_remove">Ukloni</string>
@@ -2626,7 +2626,7 @@
     <string name="player_creditsUpNext_autoPlay">Počinje automatski nakon odjavne špice</string>
     <string name="player_creditsUpNext_autoPlayOff">Automatska reprodukcija je isključena</string>
     <string name="player_error_cantPlayTitle">Nije moguće reproducirati ovaj naslov</string>
-    <string name="player_error_connectionLost">Veza je prekinuta\nSilo se nije uspio ponovno povezati s poslužiteljem. Provjerite vezu i pokušajte ponovno kako biste nastavili ondje gdje ste stali.</string>
+    <string name="player_error_connectionLost">Veza je prekinuta\nGrainwave se nije uspio ponovno povezati s poslužiteljem. Provjerite vezu i pokušajte ponovno kako biste nastavili ondje gdje ste stali.</string>
     <string name="player_error_damagedVideo">Čini se da je ova videodatoteka oštećena. Pokušajte s drugom verzijom ili prijavite problem administratoru poslužitelja.</string>
     <string name="player_error_directUnavailable">Izravna veza trenutačno nije dostupna, a ovaj je uređaj postavljen na „Samo izravno“.</string>
     <string name="player_error_loadFailed">Učitavanje sadržaja nije uspjelo: %1$s</string>
@@ -3181,13 +3181,13 @@
     <string name="profiles_delete_option">Izbriši profil</string>
     <string name="profiles_delete_titleQuoted">Izbrisati „%1$s“?</string>
     <string name="profiles_edit_age">Najviša preporučena dob</string>
-    <string name="profiles_edit_allowancesError">Silo nije mogao provjeriti možete li dopustiti pojedinačne naslove.</string>
+    <string name="profiles_edit_allowancesError">Grainwave nije mogao provjeriti možete li dopustiti pojedinačne naslove.</string>
     <string name="profiles_edit_initials">Koristi inicijale</string>
     <string name="profiles_edit_noLimit">Bez ograničenja</string>
     <string name="profiles_edit_photo">Odaberi fotografiju</string>
-    <string name="profiles_edit_photoError">Odaberite drugu fotografiju. Silo nije mogao pročitati ovu sliku.</string>
+    <string name="profiles_edit_photoError">Odaberite drugu fotografiju. Grainwave nije mogao pročitati ovu sliku.</string>
     <string name="profiles_edit_photoOnly">Fotografija je spremljena. Provjerite ostale promjene prije ponovnog pokušaja.</string>
-    <string name="profiles_edit_photoUnconfirmed">Fotografija je spremljena. Silo nije mogao potvrditi ostale promjene. Provjerite profil prije ponovnog pokušaja.</string>
+    <string name="profiles_edit_photoUnconfirmed">Fotografija je spremljena. Grainwave nije mogao potvrditi ostale promjene. Provjerite profil prije ponovnog pokušaja.</string>
     <string name="profiles_edit_pinHintTv">Novi PIN od 4 znamenke (prazno za zadržavanje)</string>
     <string name="profiles_edit_pinLabel">Novi PIN od 4 znamenke (ostavite prazno za zadržavanje trenutačnog)</string>
     <string name="profiles_edit_quality">Najviša kvaliteta reprodukcije</string>
@@ -3195,7 +3195,7 @@
     <string name="profiles_edit_save">Spremi promjene</string>
     <string name="profiles_edit_subtitle">Odaberite izgled i ažurirajte ovaj profil.</string>
     <string name="profiles_edit_title">Uredi profil</string>
-    <string name="profiles_edit_unconfirmed">Provjerite profil prije ponovnog pokušaja. Silo nije mogao potvrditi promjenu.</string>
+    <string name="profiles_edit_unconfirmed">Provjerite profil prije ponovnog pokušaja. Grainwave nije mogao potvrditi promjenu.</string>
     <string name="profiles_error_deleteFailed">Brisanje profila nije uspjelo</string>
     <string name="profiles_error_enterName">Unesite ime profila</string>
     <string name="profiles_error_loadFailed">Učitavanje profila nije uspjelo</string>
@@ -4522,7 +4522,7 @@
     <string name="setup_protocol_field">Protokol</string>
     <string name="setup_recent">Nedavno</string>
     <string name="setup_recovery_badgeNotRecognized">Nije prepoznat</string>
-    <string name="setup_recovery_error_forgetFailed">Silo nije mogao zaboraviti ovaj poslužitelj. Pokušajte ponovno.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave nije mogao zaboraviti ovaj poslužitelj. Pokušajte ponovno.</string>
     <string name="setup_recovery_forget">Zaboravi ovaj poslužitelj</string>
     <string name="setup_recovery_forgetBody">Time se s ovog uređaja uklanjaju spremljena veza i podaci za prijavu za %1$s. To se ne može poništiti.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Time se s ovog uređaja uklanjaju spremljena veza i podaci za prijavu za ovaj poslužitelj. To se ne može poništiti.</string>
@@ -4535,11 +4535,11 @@
     <string name="setup_recovery_serverAddress">Adresa poslužitelja: %1$s</string>
     <string name="setup_recovery_serverChanged">Poslužitelj se promijenio tijekom provjere. Pokušajte ponovno.</string>
     <string name="setup_recovery_serverFallback">Vaš poslužitelj</string>
-    <string name="setup_recovery_stillAppUpdate">Ovaj poslužitelj i dalje zahtijeva noviju verziju aplikacije Silo.</string>
+    <string name="setup_recovery_stillAppUpdate">Ovaj poslužitelj i dalje zahtijeva noviju verziju aplikacije Grainwave.</string>
     <string name="setup_recovery_stillNotRecognized">Ova adresa i dalje ne izgleda kao Silo poslužitelj.</string>
     <string name="setup_recovery_stillServerUpdate">Ovaj poslužitelj i dalje treba ažurirati.</string>
     <string name="setup_recovery_stillUnreachable">I dalje ne možemo pristupiti ovom poslužitelju. Vaši spremljeni podaci za prijavu nisu promijenjeni.</string>
-    <string name="setup_recovery_titleAppUpdate">Ažurirajte Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Ažurirajte Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">Nije moguće otvoriti ovaj poslužitelj</string>
     <string name="setup_scheme_auto">Auto</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5229,10 +5229,10 @@
     <string name="upNext_startFailedWithError">Nije moguće pokrenuti sljedeću epizodu: %1$s Pokušajte ponovno ili se vratite.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Nije moguće pokrenuti sljedeću epizodu: %1$s Pokušajte ponovno, odaberite nešto iz retka U tijeku ili se vratite.</string>
     <string name="upNext_stopShuffling">Zaustavi nasumičnu reprodukciju</string>
-    <string name="update_appRequired">Ažurirajte Silo da biste nastavili koristiti ovaj poslužitelj.</string>
+    <string name="update_appRequired">Ažurirajte Grainwave da biste nastavili koristiti ovaj poslužitelj.</string>
     <string name="update_body">Ovaj poslužitelj koristi stariju verziju Siloa koju ova aplikacija više ne podržava. Ažurirajte poslužitelj, a zatim pokušajte ponovno.</string>
     <string name="update_headline">Potrebno je ažuriranje poslužitelja</string>
-    <string name="update_serverRequired">Ovaj poslužitelj treba ažurirati prije nego što ga ova verzija Siloa može koristiti.</string>
+    <string name="update_serverRequired">Ovaj poslužitelj treba ažurirati prije nego što ga ova verzija Grainwavea može koristiti.</string>
     <string name="watchParty_action_dismiss">Odbaci</string>
     <string name="watchParty_activity_joined">%1$s se pridružuje partyju</string>
     <string name="watchParty_activity_left">%1$s napušta party</string>

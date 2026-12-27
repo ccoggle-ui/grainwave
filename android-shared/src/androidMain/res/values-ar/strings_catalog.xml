@@ -474,7 +474,7 @@
     <string name="collections_error_missingLibrary">لم يتم تحديد مكتبة</string>
     <string name="collections_error_reload">تعذّرت إعادة تحميل المجموعة</string>
     <string name="collections_error_removeItem">تعذّرت إزالة العنصر</string>
-    <string name="collections_error_unconfirmedChange">تعذّر على Silo تأكيد هذا التغيير. أعد التحميل للتحقق مما إذا كان قد حُفظ قبل المحاولة مرة أخرى.</string>
+    <string name="collections_error_unconfirmedChange">تعذّر على Grainwave تأكيد هذا التغيير. أعد التحميل للتحقق مما إذا كان قد حُفظ قبل المحاولة مرة أخرى.</string>
     <plurals name="collections_itemCount">
         <item quantity="zero">لا عناصر</item>
         <item quantity="one">عنصر واحد</item>
@@ -1407,7 +1407,7 @@
     <string name="downloads_error_monitorChanged">تغيّرت مراقبة هذا المسلسل على الخادم. حاول مرة أخرى.</string>
     <string name="downloads_error_monitorRemoved">لم يعد هذا المسلسل مراقَبًا.</string>
     <string name="downloads_error_monitoredFailed">فشل التنزيل المراقَب</string>
-    <string name="downloads_error_monitoringUncertain">تعذّر على Silo تأكيد تغيير المراقبة. تحقّق من هذا المسلسل مرة أخرى عند عودتك إلى الاتصال.</string>
+    <string name="downloads_error_monitoringUncertain">تعذّر على Grainwave تأكيد تغيير المراقبة. تحقّق من هذا المسلسل مرة أخرى عند عودتك إلى الاتصال.</string>
     <string name="downloads_error_needsLogin">تتطلب التنزيلات تسجيل دخول محفوظًا.</string>
     <string name="downloads_error_ownerChanged">تغيّر مالك التنزيل.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1754,7 +1754,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">هذه الحلقة فقط</string>
     <string name="downloads_settings_deleteWatched">الحذف بعد المشاهدة</string>
     <string name="downloads_settings_otherData">بيانات تنزيل أخرى</string>
-    <string name="downloads_settings_otherDataFooter">محفوظة لخوادم أخرى أو ملفات شخصية أخرى أو بواسطة إصدارات أخرى من Silo. لا تظهر في «التنزيلات» لهذا الملف الشخصي.</string>
+    <string name="downloads_settings_otherDataFooter">محفوظة لخوادم أخرى أو ملفات شخصية أخرى أو بواسطة إصدارات أخرى من Grainwave. لا تظهر في «التنزيلات» لهذا الملف الشخصي.</string>
     <string name="downloads_settings_otherProfiles">ملفات شخصية وحسابات أخرى على هذا الخادم</string>
     <string name="downloads_settings_otherServer">خادم آخر أضفته</string>
     <string name="downloads_settings_remove">إزالة</string>
@@ -2908,7 +2908,7 @@
     <string name="player_creditsUpNext_autoPlay">تبدأ تلقائيًا بعد شارة النهاية</string>
     <string name="player_creditsUpNext_autoPlayOff">التشغيل التلقائي معطّل</string>
     <string name="player_error_cantPlayTitle">تعذّر تشغيل هذا العنوان</string>
-    <string name="player_error_connectionLost">انقطع الاتصال\nتعذّر على Silo إعادة الاتصال بالخادم. تحقق من اتصالك، ثم حاول مرة أخرى لمتابعة المشاهدة من حيث توقفت.</string>
+    <string name="player_error_connectionLost">انقطع الاتصال\nتعذّر على Grainwave إعادة الاتصال بالخادم. تحقق من اتصالك، ثم حاول مرة أخرى لمتابعة المشاهدة من حيث توقفت.</string>
     <string name="player_error_damagedVideo">يبدو أن ملف الفيديو هذا تالف. جرّب إصدارًا آخر أو أبلغ مسؤول الخادم بالمشكلة.</string>
     <string name="player_error_directUnavailable">الاتصال المباشر غير متاح الآن، وهذا الجهاز مضبوط على «مباشر فقط».</string>
     <string name="player_error_loadFailed">تعذّر تحميل المحتوى: %1$s</string>
@@ -3505,13 +3505,13 @@
     <string name="profiles_delete_option">حذف الملف الشخصي</string>
     <string name="profiles_delete_titleQuoted">حذف «%1$s»؟</string>
     <string name="profiles_edit_age">الحد الأقصى للعمر الموصى به</string>
-    <string name="profiles_edit_allowancesError">تعذّر على Silo التحقق مما إذا كان بإمكانك السماح بعناوين فردية.</string>
+    <string name="profiles_edit_allowancesError">تعذّر على Grainwave التحقق مما إذا كان بإمكانك السماح بعناوين فردية.</string>
     <string name="profiles_edit_initials">استخدام الأحرف الأولى</string>
     <string name="profiles_edit_noLimit">بلا حد</string>
     <string name="profiles_edit_photo">اختيار صورة</string>
-    <string name="profiles_edit_photoError">اختر صورة أخرى. تعذّر على Silo قراءة هذه الصورة.</string>
+    <string name="profiles_edit_photoError">اختر صورة أخرى. تعذّر على Grainwave قراءة هذه الصورة.</string>
     <string name="profiles_edit_photoOnly">حُفظت الصورة. تحقق من التغييرات الأخرى قبل المحاولة مرة أخرى.</string>
-    <string name="profiles_edit_photoUnconfirmed">حُفظت الصورة. تعذّر على Silo تأكيد التغييرات الأخرى. تحقق من الملف الشخصي قبل المحاولة مرة أخرى.</string>
+    <string name="profiles_edit_photoUnconfirmed">حُفظت الصورة. تعذّر على Grainwave تأكيد التغييرات الأخرى. تحقق من الملف الشخصي قبل المحاولة مرة أخرى.</string>
     <string name="profiles_edit_pinHintTv">رمز PIN جديد من 4 أرقام (اتركه فارغًا للإبقاء عليه)</string>
     <string name="profiles_edit_pinLabel">رمز PIN جديد من 4 أرقام (اتركه فارغًا للإبقاء على الحالي)</string>
     <string name="profiles_edit_quality">الحد الأقصى لجودة التشغيل</string>
@@ -3519,7 +3519,7 @@
     <string name="profiles_edit_save">حفظ التغييرات</string>
     <string name="profiles_edit_subtitle">اختر مظهرًا وحدّث هذا الملف الشخصي.</string>
     <string name="profiles_edit_title">تعديل الملف الشخصي</string>
-    <string name="profiles_edit_unconfirmed">تحقق من الملف الشخصي قبل المحاولة مرة أخرى. تعذّر على Silo تأكيد التغيير.</string>
+    <string name="profiles_edit_unconfirmed">تحقق من الملف الشخصي قبل المحاولة مرة أخرى. تعذّر على Grainwave تأكيد التغيير.</string>
     <string name="profiles_error_deleteFailed">تعذّر حذف الملف الشخصي</string>
     <string name="profiles_error_enterName">أدخل اسم الملف الشخصي</string>
     <string name="profiles_error_loadFailed">تعذّر تحميل الملفات الشخصية</string>
@@ -4900,7 +4900,7 @@
     <string name="setup_protocol_field">البروتوكول</string>
     <string name="setup_recent">الأخيرة</string>
     <string name="setup_recovery_badgeNotRecognized">غير معروف</string>
-    <string name="setup_recovery_error_forgetFailed">تعذّر على Silo نسيان هذا الخادم. حاول مرة أخرى.</string>
+    <string name="setup_recovery_error_forgetFailed">تعذّر على Grainwave نسيان هذا الخادم. حاول مرة أخرى.</string>
     <string name="setup_recovery_forget">نسيان هذا الخادم</string>
     <string name="setup_recovery_forgetBody">سيؤدي هذا إلى إزالة الاتصال المحفوظ وبيانات اعتماد تسجيل الدخول الخاصة بـ %1$s من هذا الجهاز. لا يمكن التراجع عن ذلك.</string>
     <string name="setup_recovery_forgetBodyUnnamed">سيؤدي هذا إلى إزالة الاتصال المحفوظ وبيانات اعتماد تسجيل الدخول الخاصة بهذا الخادم من هذا الجهاز. لا يمكن التراجع عن ذلك.</string>
@@ -4913,11 +4913,11 @@
     <string name="setup_recovery_serverAddress">عنوان الخادم: %1$s</string>
     <string name="setup_recovery_serverChanged">تغيّرت حالة الخادم أثناء التحقق منه. حاول مرة أخرى.</string>
     <string name="setup_recovery_serverFallback">خادمك</string>
-    <string name="setup_recovery_stillAppUpdate">لا يزال هذا الخادم يتطلب إصدارًا أحدث من Silo.</string>
+    <string name="setup_recovery_stillAppUpdate">لا يزال هذا الخادم يتطلب إصدارًا أحدث من Grainwave.</string>
     <string name="setup_recovery_stillNotRecognized">لا يزال هذا العنوان لا يبدو كخادم Silo.</string>
     <string name="setup_recovery_stillServerUpdate">لا يزال هذا الخادم بحاجة إلى تحديث.</string>
     <string name="setup_recovery_stillUnreachable">لا يزال يتعذّر الوصول إلى هذا الخادم. لم تتغير معلومات تسجيل الدخول المحفوظة.</string>
-    <string name="setup_recovery_titleAppUpdate">تحديث Silo</string>
+    <string name="setup_recovery_titleAppUpdate">تحديث Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">يتعذّر فتح هذا الخادم</string>
     <string name="setup_scheme_auto">تلقائي</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5619,10 +5619,10 @@
     <string name="upNext_startFailedWithError">تعذّر بدء الحلقة التالية: %1$s حاول مرة أخرى أو ارجع.</string>
     <string name="upNext_startFailedWithErrorOnDeck">تعذّر بدء الحلقة التالية: %1$s حاول مرة أخرى، أو اختر شيئًا من «قيد المشاهدة»، أو ارجع.</string>
     <string name="upNext_stopShuffling">إيقاف التشغيل العشوائي</string>
-    <string name="update_appRequired">حدّث Silo لمواصلة استخدام هذا الخادم.</string>
+    <string name="update_appRequired">حدّث Grainwave لمواصلة استخدام هذا الخادم.</string>
     <string name="update_body">يعمل هذا الخادم بإصدار أقدم من Silo لم يعد هذا التطبيق يدعمه. حدّث الخادم، ثم حاول مرة أخرى.</string>
     <string name="update_headline">يلزم تحديث الخادم</string>
-    <string name="update_serverRequired">يجب تحديث هذا الخادم قبل أن يتمكن هذا الإصدار من Silo من استخدامه.</string>
+    <string name="update_serverRequired">يجب تحديث هذا الخادم قبل أن يتمكن هذا الإصدار من Grainwave من استخدامه.</string>
     <string name="watchParty_action_dismiss">تجاهل</string>
     <string name="watchParty_activity_joined">انضم %1$s إلى Watch Party</string>
     <string name="watchParty_activity_left">غادر %1$s Watch Party</string>

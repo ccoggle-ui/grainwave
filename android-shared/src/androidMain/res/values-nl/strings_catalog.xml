@@ -426,7 +426,7 @@
     <string name="collections_error_missingLibrary">Geen bibliotheek geselecteerd</string>
     <string name="collections_error_reload">Kan collectie niet opnieuw laden</string>
     <string name="collections_error_removeItem">Kan item niet verwijderen</string>
-    <string name="collections_error_unconfirmedChange">Silo kan deze wijziging niet bevestigen. Laad opnieuw om te controleren of ze is opgeslagen voordat je het nog eens probeert.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave kan deze wijziging niet bevestigen. Laad opnieuw om te controleren of ze is opgeslagen voordat je het nog eens probeert.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s item</item>
         <item quantity="other">%2$s items</item>
@@ -1243,7 +1243,7 @@
     <string name="downloads_error_monitorChanged">Het volgen van deze serie is op de server gewijzigd. Probeer het opnieuw.</string>
     <string name="downloads_error_monitorRemoved">Deze serie wordt niet meer gevolgd.</string>
     <string name="downloads_error_monitoredFailed">Gevolgde download mislukt</string>
-    <string name="downloads_error_monitoringUncertain">Silo kan de wijziging in het volgen niet bevestigen. Controleer deze serie opnieuw zodra je weer online bent.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave kan de wijziging in het volgen niet bevestigen. Controleer deze serie opnieuw zodra je weer online bent.</string>
     <string name="downloads_error_needsLogin">Voor downloads is een opgeslagen login nodig.</string>
     <string name="downloads_error_ownerChanged">De eigenaar van de download is gewijzigd.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1498,7 +1498,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Alleen deze aflevering</string>
     <string name="downloads_settings_deleteWatched">Verwijderen na kijken</string>
     <string name="downloads_settings_otherData">Overige downloadgegevens</string>
-    <string name="downloads_settings_otherDataFooter">Opgeslagen voor andere servers, andere profielen of door andere versies van Silo. Deze gegevens verschijnen niet in Downloads voor dit profiel.</string>
+    <string name="downloads_settings_otherDataFooter">Opgeslagen voor andere servers, andere profielen of door andere versies van Grainwave. Deze gegevens verschijnen niet in Downloads voor dit profiel.</string>
     <string name="downloads_settings_otherProfiles">Andere profielen en accounts op deze server</string>
     <string name="downloads_settings_otherServer">Een andere server die je hebt toegevoegd</string>
     <string name="downloads_settings_remove">Verwijderen</string>
@@ -2532,7 +2532,7 @@
     <string name="player_creditsUpNext_autoPlay">Start automatisch na de aftiteling</string>
     <string name="player_creditsUpNext_autoPlayOff">Automatisch afspelen staat uit</string>
     <string name="player_error_cantPlayTitle">Kan deze titel niet afspelen</string>
-    <string name="player_error_connectionLost">Verbinding verbroken\nSilo kan niet opnieuw verbinden met de server. Controleer je verbinding en probeer het opnieuw om verder te gaan waar je gebleven was.</string>
+    <string name="player_error_connectionLost">Verbinding verbroken\nGrainwave kan niet opnieuw verbinden met de server. Controleer je verbinding en probeer het opnieuw om verder te gaan waar je gebleven was.</string>
     <string name="player_error_damagedVideo">Dit videobestand lijkt beschadigd te zijn. Probeer een andere versie of meld het probleem aan je serverbeheerder.</string>
     <string name="player_error_directUnavailable">Er is nu geen directe verbinding beschikbaar en dit apparaat is ingesteld op Alleen direct.</string>
     <string name="player_error_loadFailed">Laden van content mislukt: %1$s</string>
@@ -3073,13 +3073,13 @@
     <string name="profiles_delete_option">Profiel verwijderen</string>
     <string name="profiles_delete_titleQuoted">“%1$s” verwijderen?</string>
     <string name="profiles_edit_age">Maximale adviesleeftijd</string>
-    <string name="profiles_edit_allowancesError">Silo kan niet controleren of je afzonderlijke titels kunt toestaan.</string>
+    <string name="profiles_edit_allowancesError">Grainwave kan niet controleren of je afzonderlijke titels kunt toestaan.</string>
     <string name="profiles_edit_initials">Initialen gebruiken</string>
     <string name="profiles_edit_noLimit">Geen limiet</string>
     <string name="profiles_edit_photo">Foto kiezen</string>
-    <string name="profiles_edit_photoError">Kies een andere foto. Silo kan deze afbeelding niet lezen.</string>
+    <string name="profiles_edit_photoError">Kies een andere foto. Grainwave kan deze afbeelding niet lezen.</string>
     <string name="profiles_edit_photoOnly">De foto is opgeslagen. Controleer de andere wijzigingen voordat je het opnieuw probeert.</string>
-    <string name="profiles_edit_photoUnconfirmed">De foto is opgeslagen. Silo kan de andere wijzigingen niet bevestigen. Controleer het profiel voordat je het opnieuw probeert.</string>
+    <string name="profiles_edit_photoUnconfirmed">De foto is opgeslagen. Grainwave kan de andere wijzigingen niet bevestigen. Controleer het profiel voordat je het opnieuw probeert.</string>
     <string name="profiles_edit_pinHintTv">Nieuwe 4-cijferige PIN (leeg laten om te behouden)</string>
     <string name="profiles_edit_pinLabel">Nieuwe 4-cijferige PIN (leeg laten om huidige te behouden)</string>
     <string name="profiles_edit_quality">Maximale afspeelkwaliteit</string>
@@ -3087,7 +3087,7 @@
     <string name="profiles_edit_save">Wijzigingen opslaan</string>
     <string name="profiles_edit_subtitle">Kies een uiterlijk en werk dit profiel bij.</string>
     <string name="profiles_edit_title">Profiel bewerken</string>
-    <string name="profiles_edit_unconfirmed">Controleer het profiel voordat je het opnieuw probeert. Silo kan de wijziging niet bevestigen.</string>
+    <string name="profiles_edit_unconfirmed">Controleer het profiel voordat je het opnieuw probeert. Grainwave kan de wijziging niet bevestigen.</string>
     <string name="profiles_error_deleteFailed">Verwijderen van profiel is mislukt</string>
     <string name="profiles_error_enterName">Voer een profielnaam in</string>
     <string name="profiles_error_loadFailed">Laden van profielen is mislukt</string>
@@ -4396,7 +4396,7 @@
     <string name="setup_protocol_field">Protocol</string>
     <string name="setup_recent">Recent</string>
     <string name="setup_recovery_badgeNotRecognized">Niet herkend</string>
-    <string name="setup_recovery_error_forgetFailed">Silo kan deze server niet vergeten. Probeer het opnieuw.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave kan deze server niet vergeten. Probeer het opnieuw.</string>
     <string name="setup_recovery_forget">Deze server vergeten</string>
     <string name="setup_recovery_forgetBody">Hiermee worden de opgeslagen verbinding en inloggegevens voor %1$s van dit apparaat verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Hiermee worden de opgeslagen verbinding en inloggegevens voor deze server van dit apparaat verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
@@ -4409,11 +4409,11 @@
     <string name="setup_recovery_serverAddress">Serveradres: %1$s</string>
     <string name="setup_recovery_serverChanged">De server is gewijzigd tijdens de controle. Probeer het opnieuw.</string>
     <string name="setup_recovery_serverFallback">Je server</string>
-    <string name="setup_recovery_stillAppUpdate">Deze server vereist nog steeds een nieuwere versie van Silo.</string>
+    <string name="setup_recovery_stillAppUpdate">Deze server vereist nog steeds een nieuwere versie van Grainwave.</string>
     <string name="setup_recovery_stillNotRecognized">Dit adres lijkt nog steeds niet op een Silo-server.</string>
     <string name="setup_recovery_stillServerUpdate">Deze server moet nog steeds worden bijgewerkt.</string>
     <string name="setup_recovery_stillUnreachable">We kunnen deze server nog steeds niet bereiken. Je opgeslagen inloggegevens zijn ongewijzigd.</string>
-    <string name="setup_recovery_titleAppUpdate">Silo bijwerken</string>
+    <string name="setup_recovery_titleAppUpdate">Grainwave bijwerken</string>
     <string name="setup_recovery_titleNotRecognized">Kan deze server niet openen</string>
     <string name="setup_scheme_auto">Auto</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5099,10 +5099,10 @@
     <string name="upNext_startFailedWithError">Kan de volgende aflevering niet starten: %1$s Probeer het opnieuw of ga terug.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Kan de volgende aflevering niet starten: %1$s Probeer het opnieuw, kies iets uit Bezig of ga terug.</string>
     <string name="upNext_stopShuffling">Shuffle stoppen</string>
-    <string name="update_appRequired">Werk Silo bij om deze server te blijven gebruiken.</string>
+    <string name="update_appRequired">Werk Grainwave bij om deze server te blijven gebruiken.</string>
     <string name="update_body">Deze server draait een oudere versie van Silo die deze app niet meer ondersteunt. Werk de server bij en probeer het opnieuw.</string>
     <string name="update_headline">Serverupdate vereist</string>
-    <string name="update_serverRequired">Deze server moet worden bijgewerkt voordat deze versie van Silo hem kan gebruiken.</string>
+    <string name="update_serverRequired">Deze server moet worden bijgewerkt voordat deze versie van Grainwave hem kan gebruiken.</string>
     <string name="watchParty_action_dismiss">Sluiten</string>
     <string name="watchParty_activity_joined">%1$s neemt deel aan de party</string>
     <string name="watchParty_activity_left">%1$s heeft de party verlaten</string>

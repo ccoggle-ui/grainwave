@@ -438,7 +438,7 @@
     <string name="collections_error_missingLibrary">Nu este selectată nicio bibliotecă</string>
     <string name="collections_error_reload">Nu s-a putut reîncărca colecția</string>
     <string name="collections_error_removeItem">Nu s-a putut elimina elementul</string>
-    <string name="collections_error_unconfirmedChange">Silo nu a putut confirma această modificare. Reîncărcați pentru a verifica dacă a fost salvată înainte de a încerca din nou.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave nu a putut confirma această modificare. Reîncărcați pentru a verifica dacă a fost salvată înainte de a încerca din nou.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s element</item>
         <item quantity="few">%2$s elemente</item>
@@ -1284,7 +1284,7 @@
     <string name="downloads_error_monitorChanged">Monitorizarea acestui serial s-a modificat pe server. Încercați din nou.</string>
     <string name="downloads_error_monitorRemoved">Acest serial nu mai este monitorizat.</string>
     <string name="downloads_error_monitoredFailed">Descărcarea monitorizată a eșuat</string>
-    <string name="downloads_error_monitoringUncertain">Silo nu a putut confirma modificarea monitorizării. Verificați din nou acest serial după ce reveniți online.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave nu a putut confirma modificarea monitorizării. Verificați din nou acest serial după ce reveniți online.</string>
     <string name="downloads_error_needsLogin">Descărcările necesită o conectare salvată.</string>
     <string name="downloads_error_ownerChanged">Proprietarul descărcării s-a schimbat.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1562,7 +1562,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Doar acest episod</string>
     <string name="downloads_settings_deleteWatched">Ștergere după vizionare</string>
     <string name="downloads_settings_otherData">Alte date de descărcare</string>
-    <string name="downloads_settings_otherDataFooter">Datele au fost salvate pentru alte servere, pentru alte profiluri sau de alte versiuni de Silo. Nu apar în Descărcări pentru acest profil.</string>
+    <string name="downloads_settings_otherDataFooter">Datele au fost salvate pentru alte servere, pentru alte profiluri sau de alte versiuni de Grainwave. Nu apar în Descărcări pentru acest profil.</string>
     <string name="downloads_settings_otherProfiles">Alte profiluri și conturi de pe acest server</string>
     <string name="downloads_settings_otherServer">Alt server pe care l-ați adăugat</string>
     <string name="downloads_settings_remove">Eliminați</string>
@@ -2626,7 +2626,7 @@
     <string name="player_creditsUpNext_autoPlay">Pornește automat după generic</string>
     <string name="player_creditsUpNext_autoPlayOff">Redarea automată este dezactivată</string>
     <string name="player_error_cantPlayTitle">Acest titlu nu poate fi redat</string>
-    <string name="player_error_connectionLost">Conexiune pierdută\nSilo nu s-a putut reconecta la server. Verificați conexiunea, apoi încercați din nou pentru a continua de unde ați rămas.</string>
+    <string name="player_error_connectionLost">Conexiune pierdută\nGrainwave nu s-a putut reconecta la server. Verificați conexiunea, apoi încercați din nou pentru a continua de unde ați rămas.</string>
     <string name="player_error_damagedVideo">Acest fișier video pare să fie deteriorat. Încercați altă versiune sau raportați problema administratorului serverului.</string>
     <string name="player_error_directUnavailable">O conexiune directă nu este disponibilă momentan, iar pe acest dispozitiv este setată opțiunea Doar directă.</string>
     <string name="player_error_loadFailed">Nu s-a putut încărca conținutul: %1$s</string>
@@ -3181,13 +3181,13 @@
     <string name="profiles_delete_option">Ștergeți profilul</string>
     <string name="profiles_delete_titleQuoted">Ștergeți profilul „%1$s”?</string>
     <string name="profiles_edit_age">Vârsta maximă recomandată</string>
-    <string name="profiles_edit_allowancesError">Silo nu a putut verifica dacă puteți permite titluri individuale.</string>
+    <string name="profiles_edit_allowancesError">Grainwave nu a putut verifica dacă puteți permite titluri individuale.</string>
     <string name="profiles_edit_initials">Folosiți inițialele</string>
     <string name="profiles_edit_noLimit">Fără limită</string>
     <string name="profiles_edit_photo">Alegeți o fotografie</string>
-    <string name="profiles_edit_photoError">Alegeți altă fotografie. Silo nu a putut citi această imagine.</string>
+    <string name="profiles_edit_photoError">Alegeți altă fotografie. Grainwave nu a putut citi această imagine.</string>
     <string name="profiles_edit_photoOnly">Fotografia a fost salvată. Verificați celelalte modificări înainte de a încerca din nou.</string>
-    <string name="profiles_edit_photoUnconfirmed">Fotografia a fost salvată. Silo nu a putut confirma celelalte modificări. Verificați profilul înainte de a încerca din nou.</string>
+    <string name="profiles_edit_photoUnconfirmed">Fotografia a fost salvată. Grainwave nu a putut confirma celelalte modificări. Verificați profilul înainte de a încerca din nou.</string>
     <string name="profiles_edit_pinHintTv">Cod PIN nou din 4 cifre (lăsați gol pentru a-l păstra)</string>
     <string name="profiles_edit_pinLabel">Cod PIN nou din 4 cifre (lăsați gol pentru a-l păstra pe cel actual)</string>
     <string name="profiles_edit_quality">Calitate maximă de redare</string>
@@ -3195,7 +3195,7 @@
     <string name="profiles_edit_save">Salvați modificările</string>
     <string name="profiles_edit_subtitle">Alegeți un aspect și actualizați acest profil.</string>
     <string name="profiles_edit_title">Editați profilul</string>
-    <string name="profiles_edit_unconfirmed">Verificați profilul înainte de a încerca din nou. Silo nu a putut confirma modificarea.</string>
+    <string name="profiles_edit_unconfirmed">Verificați profilul înainte de a încerca din nou. Grainwave nu a putut confirma modificarea.</string>
     <string name="profiles_error_deleteFailed">Nu s-a putut șterge profilul</string>
     <string name="profiles_error_enterName">Introduceți un nume de profil</string>
     <string name="profiles_error_loadFailed">Nu s-au putut încărca profilurile</string>
@@ -4522,7 +4522,7 @@
     <string name="setup_protocol_field">Protocol</string>
     <string name="setup_recent">Recente</string>
     <string name="setup_recovery_badgeNotRecognized">Nerecunoscut</string>
-    <string name="setup_recovery_error_forgetFailed">Silo nu a putut uita acest server. Încercați din nou.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave nu a putut uita acest server. Încercați din nou.</string>
     <string name="setup_recovery_forget">Uitați acest server</string>
     <string name="setup_recovery_forgetBody">Conexiunea salvată și datele de conectare pentru serverul %1$s vor fi eliminate de pe acest dispozitiv. Această acțiune nu poate fi anulată.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Conexiunea salvată și datele de conectare pentru acest server vor fi eliminate de pe acest dispozitiv. Această acțiune nu poate fi anulată.</string>
@@ -4535,11 +4535,11 @@
     <string name="setup_recovery_serverAddress">Adresa serverului: %1$s</string>
     <string name="setup_recovery_serverChanged">Serverul s-a modificat în timpul verificării. Încercați din nou.</string>
     <string name="setup_recovery_serverFallback">Serverul dvs.</string>
-    <string name="setup_recovery_stillAppUpdate">Acest server necesită în continuare o versiune mai nouă de Silo.</string>
+    <string name="setup_recovery_stillAppUpdate">Acest server necesită în continuare o versiune mai nouă de Grainwave.</string>
     <string name="setup_recovery_stillNotRecognized">Această adresă tot nu pare a fi un server Silo.</string>
     <string name="setup_recovery_stillServerUpdate">Acest server trebuie în continuare actualizat.</string>
     <string name="setup_recovery_stillUnreachable">Tot nu putem accesa acest server. Informațiile de conectare salvate nu s-au modificat.</string>
-    <string name="setup_recovery_titleAppUpdate">Actualizați Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Actualizați Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">Nu se poate deschide acest server</string>
     <string name="setup_scheme_auto">Automat</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5229,10 +5229,10 @@
     <string name="upNext_startFailedWithError">Nu s-a putut porni episodul următor: %1$s Încercați din nou sau reveniți.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Nu s-a putut porni episodul următor: %1$s Încercați din nou, alegeți ceva din „În curs” sau reveniți.</string>
     <string name="upNext_stopShuffling">Opriți redarea aleatorie</string>
-    <string name="update_appRequired">Actualizați aplicația Silo pentru a folosi în continuare acest server.</string>
+    <string name="update_appRequired">Actualizați aplicația Grainwave pentru a folosi în continuare acest server.</string>
     <string name="update_body">Acest server rulează o versiune Silo mai veche, pe care această aplicație nu o mai acceptă. Actualizați serverul, apoi încercați din nou.</string>
     <string name="update_headline">Este necesară actualizarea serverului</string>
-    <string name="update_serverRequired">Acest server trebuie actualizat înainte ca această versiune Silo să îl poată folosi.</string>
+    <string name="update_serverRequired">Acest server trebuie actualizat înainte ca această versiune Grainwave să îl poată folosi.</string>
     <string name="watchParty_action_dismiss">Închideți</string>
     <string name="watchParty_activity_joined">%1$s s-a alăturat Watch Party-ului</string>
     <string name="watchParty_activity_left">%1$s a părăsit Watch Party-ul</string>

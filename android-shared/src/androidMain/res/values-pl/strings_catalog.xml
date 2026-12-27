@@ -450,7 +450,7 @@
     <string name="collections_error_missingLibrary">Nie wybrano biblioteki</string>
     <string name="collections_error_reload">Nie udało się ponownie wczytać kolekcji</string>
     <string name="collections_error_removeItem">Nie udało się usunąć elementu</string>
-    <string name="collections_error_unconfirmedChange">Silo nie może potwierdzić tej zmiany. Wczytaj ponownie, aby sprawdzić, czy została zapisana, zanim spróbujesz ponownie.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave nie może potwierdzić tej zmiany. Wczytaj ponownie, aby sprawdzić, czy została zapisana, zanim spróbujesz ponownie.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s element</item>
         <item quantity="few">%2$s elementy</item>
@@ -1626,7 +1626,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Tylko ten odcinek</string>
     <string name="downloads_settings_deleteWatched">Usuwaj po obejrzeniu</string>
     <string name="downloads_settings_otherData">Inne dane pobierania</string>
-    <string name="downloads_settings_otherDataFooter">Zapisane dla innych serwerów, innych profili lub przez inne wersje aplikacji Silo. Nie są widoczne w sekcji Pobrane dla tego profilu.</string>
+    <string name="downloads_settings_otherDataFooter">Zapisane dla innych serwerów, innych profili lub przez inne wersje aplikacji Grainwave. Nie są widoczne w sekcji Pobrane dla tego profilu.</string>
     <string name="downloads_settings_otherProfiles">Inne profile i konta na tym serwerze</string>
     <string name="downloads_settings_otherServer">Inny dodany serwer</string>
     <string name="downloads_settings_remove">Usuń</string>
@@ -2720,7 +2720,7 @@
     <string name="player_creditsUpNext_autoPlay">Rozpocznie się automatycznie po napisach końcowych</string>
     <string name="player_creditsUpNext_autoPlayOff">Autoodtwarzanie wyłączone</string>
     <string name="player_error_cantPlayTitle">Nie można odtworzyć tego tytułu</string>
-    <string name="player_error_connectionLost">Utracono połączenie\nAplikacji Silo nie udało się ponownie połączyć z serwerem. Sprawdź połączenie i spróbuj ponownie, aby kontynuować od miejsca, w którym przerwano.</string>
+    <string name="player_error_connectionLost">Utracono połączenie\nAplikacji Grainwave nie udało się ponownie połączyć z serwerem. Sprawdź połączenie i spróbuj ponownie, aby kontynuować od miejsca, w którym przerwano.</string>
     <string name="player_error_damagedVideo">Ten plik wideo wygląda na uszkodzony. Wypróbuj inną wersję lub zgłoś problem administratorowi serwera.</string>
     <string name="player_error_directUnavailable">Połączenie bezpośrednie jest teraz niedostępne, a to urządzenie ma ustawioną opcję „Tylko bezpośrednio”.</string>
     <string name="player_error_loadFailed">Nie udało się wczytać treści: %1$s</string>
@@ -4661,11 +4661,11 @@
     <string name="setup_recovery_serverAddress">Adres serwera: %1$s</string>
     <string name="setup_recovery_serverChanged">Stan serwera zmienił się podczas sprawdzania. Spróbuj ponownie.</string>
     <string name="setup_recovery_serverFallback">Twój serwer</string>
-    <string name="setup_recovery_stillAppUpdate">Ten serwer nadal wymaga nowszej wersji aplikacji Silo.</string>
+    <string name="setup_recovery_stillAppUpdate">Ten serwer nadal wymaga nowszej wersji aplikacji Grainwave.</string>
     <string name="setup_recovery_stillNotRecognized">Ten adres nadal nie wygląda na serwer Silo.</string>
     <string name="setup_recovery_stillServerUpdate">Ten serwer nadal wymaga aktualizacji.</string>
     <string name="setup_recovery_stillUnreachable">Nadal nie udało się połączyć z tym serwerem. Zapisane dane logowania nie zostały zmienione.</string>
-    <string name="setup_recovery_titleAppUpdate">Zaktualizuj aplikację Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Zaktualizuj aplikację Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">Nie można otworzyć tego serwera</string>
     <string name="setup_scheme_auto">Auto</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5359,10 +5359,10 @@
     <string name="upNext_startFailedWithError">Nie udało się uruchomić następnego odcinka: %1$s Spróbuj ponownie lub wróć.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Nie udało się uruchomić następnego odcinka: %1$s Spróbuj ponownie, wybierz coś z sekcji W toku lub wróć.</string>
     <string name="upNext_stopShuffling">Wyłącz odtwarzanie losowe</string>
-    <string name="update_appRequired">Zaktualizuj aplikację Silo, aby dalej korzystać z tego serwera.</string>
+    <string name="update_appRequired">Zaktualizuj aplikację Grainwave, aby dalej korzystać z tego serwera.</string>
     <string name="update_body">Ten serwer używa starszej wersji Silo, której ta aplikacja już nie obsługuje. Zaktualizuj serwer i spróbuj ponownie.</string>
     <string name="update_headline">Wymagana aktualizacja serwera</string>
-    <string name="update_serverRequired">Ten serwer wymaga aktualizacji, zanim ta wersja aplikacji Silo będzie mogła z niego korzystać.</string>
+    <string name="update_serverRequired">Ten serwer wymaga aktualizacji, zanim ta wersja aplikacji Grainwave będzie mogła z niego korzystać.</string>
     <string name="watchParty_action_dismiss">Zamknij</string>
     <string name="watchParty_activity_joined">%1$s dołącza do Watch Party</string>
     <string name="watchParty_activity_left">%1$s opuszcza Watch Party</string>

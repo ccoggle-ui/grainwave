@@ -450,7 +450,7 @@
     <string name="collections_error_missingLibrary">Nepasirinkta biblioteka</string>
     <string name="collections_error_reload">Nepavyko iš naujo įkelti kolekcijos</string>
     <string name="collections_error_removeItem">Nepavyko pašalinti elemento</string>
-    <string name="collections_error_unconfirmedChange">„Silo“ nepavyko patvirtinti šio pakeitimo. Prieš bandydami dar kartą, įkelkite iš naujo ir patikrinkite, ar jis buvo išsaugotas.</string>
+    <string name="collections_error_unconfirmedChange">„Grainwave“ nepavyko patvirtinti šio pakeitimo. Prieš bandydami dar kartą, įkelkite iš naujo ir patikrinkite, ar jis buvo išsaugotas.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s elementas</item>
         <item quantity="few">%2$s elementai</item>
@@ -1325,7 +1325,7 @@
     <string name="downloads_error_monitorChanged">Šio serialo stebėjimas serveryje pasikeitė. Bandykite dar kartą.</string>
     <string name="downloads_error_monitorRemoved">Šis serialas nebestebimas.</string>
     <string name="downloads_error_monitoredFailed">Stebimo atsisiuntimo klaida</string>
-    <string name="downloads_error_monitoringUncertain">„Silo“ nepavyko patvirtinti stebėjimo pakeitimo. Kai vėl prisijungsite prie interneto, patikrinkite šį serialą dar kartą.</string>
+    <string name="downloads_error_monitoringUncertain">„Grainwave“ nepavyko patvirtinti stebėjimo pakeitimo. Kai vėl prisijungsite prie interneto, patikrinkite šį serialą dar kartą.</string>
     <string name="downloads_error_needsLogin">Atsisiuntimams reikia išsaugotų prisijungimo duomenų.</string>
     <string name="downloads_error_ownerChanged">Pasikeitė atsisiuntimo savininkas.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1626,7 +1626,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Tik šis epizodas</string>
     <string name="downloads_settings_deleteWatched">Ištrinti peržiūrėjus</string>
     <string name="downloads_settings_otherData">Kiti atsisiuntimų duomenys</string>
-    <string name="downloads_settings_otherDataFooter">Išsaugota kitiems serveriams, kitiems profiliams arba kitų „Silo“ versijų. Šie duomenys nerodomi šio profilio skiltyje „Atsisiuntimai“.</string>
+    <string name="downloads_settings_otherDataFooter">Išsaugota kitiems serveriams, kitiems profiliams arba kitų „Grainwave“ versijų. Šie duomenys nerodomi šio profilio skiltyje „Atsisiuntimai“.</string>
     <string name="downloads_settings_otherProfiles">Kiti šio serverio profiliai ir paskyros</string>
     <string name="downloads_settings_otherServer">Kitas jūsų pridėtas serveris</string>
     <string name="downloads_settings_remove">Pašalinti</string>
@@ -2720,7 +2720,7 @@
     <string name="player_creditsUpNext_autoPlay">Prasidės automatiškai po titrų</string>
     <string name="player_creditsUpNext_autoPlayOff">Automatinis leidimas išjungtas</string>
     <string name="player_error_cantPlayTitle">Nepavyko paleisti šio pavadinimo</string>
-    <string name="player_error_connectionLost">Ryšys nutrūko\nProgramai „Silo“ nepavyko vėl prisijungti prie serverio. Patikrinkite ryšį ir bandykite dar kartą, kad tęstumėte nuo ten, kur baigėte.</string>
+    <string name="player_error_connectionLost">Ryšys nutrūko\nProgramai „Grainwave“ nepavyko vėl prisijungti prie serverio. Patikrinkite ryšį ir bandykite dar kartą, kad tęstumėte nuo ten, kur baigėte.</string>
     <string name="player_error_damagedVideo">Panašu, kad šis vaizdo įrašo failas sugadintas. Pabandykite kitą versiją arba praneškite apie problemą serverio administratoriui.</string>
     <string name="player_error_directUnavailable">Tiesioginis ryšys šiuo metu nepasiekiamas, o šiame įrenginyje nustatyta parinktis „Tik tiesiogiai“.</string>
     <string name="player_error_loadFailed">Nepavyko įkelti turinio: %1$s</string>
@@ -3289,13 +3289,13 @@
     <string name="profiles_delete_option">Ištrinti profilį</string>
     <string name="profiles_delete_titleQuoted">Ištrinti profilį „%1$s“?</string>
     <string name="profiles_edit_age">Didžiausias rekomenduojamas amžius</string>
-    <string name="profiles_edit_allowancesError">„Silo“ nepavyko patikrinti, ar galite leisti atskirus kūrinius.</string>
+    <string name="profiles_edit_allowancesError">„Grainwave“ nepavyko patikrinti, ar galite leisti atskirus kūrinius.</string>
     <string name="profiles_edit_initials">Naudoti inicialus</string>
     <string name="profiles_edit_noLimit">Be apribojimo</string>
     <string name="profiles_edit_photo">Pasirinkti nuotrauką</string>
-    <string name="profiles_edit_photoError">Pasirinkite kitą nuotrauką. „Silo“ nepavyko nuskaityti šio vaizdo.</string>
+    <string name="profiles_edit_photoError">Pasirinkite kitą nuotrauką. „Grainwave“ nepavyko nuskaityti šio vaizdo.</string>
     <string name="profiles_edit_photoOnly">Nuotrauka išsaugota. Prieš bandydami dar kartą, patikrinkite kitus pakeitimus.</string>
-    <string name="profiles_edit_photoUnconfirmed">Nuotrauka išsaugota. „Silo“ nepavyko patvirtinti kitų pakeitimų. Prieš bandydami dar kartą, patikrinkite profilį.</string>
+    <string name="profiles_edit_photoUnconfirmed">Nuotrauka išsaugota. „Grainwave“ nepavyko patvirtinti kitų pakeitimų. Prieš bandydami dar kartą, patikrinkite profilį.</string>
     <string name="profiles_edit_pinHintTv">Naujas 4 skaitmenų PIN (palikite tuščią, kad nekeistumėte)</string>
     <string name="profiles_edit_pinLabel">Naujas 4 skaitmenų PIN (palikite tuščią, kad liktų dabartinis)</string>
     <string name="profiles_edit_quality">Didžiausia atkūrimo kokybė</string>
@@ -3303,7 +3303,7 @@
     <string name="profiles_edit_save">Išsaugoti pakeitimus</string>
     <string name="profiles_edit_subtitle">Pasirinkite išvaizdą ir atnaujinkite šį profilį.</string>
     <string name="profiles_edit_title">Redaguoti profilį</string>
-    <string name="profiles_edit_unconfirmed">Prieš bandydami dar kartą, patikrinkite profilį. „Silo“ nepavyko patvirtinti pakeitimo.</string>
+    <string name="profiles_edit_unconfirmed">Prieš bandydami dar kartą, patikrinkite profilį. „Grainwave“ nepavyko patvirtinti pakeitimo.</string>
     <string name="profiles_error_deleteFailed">Nepavyko ištrinti profilio</string>
     <string name="profiles_error_enterName">Įveskite profilio pavadinimą</string>
     <string name="profiles_error_loadFailed">Nepavyko įkelti profilių</string>
@@ -4648,7 +4648,7 @@
     <string name="setup_protocol_field">Protokolas</string>
     <string name="setup_recent">Naujausi</string>
     <string name="setup_recovery_badgeNotRecognized">Neatpažintas</string>
-    <string name="setup_recovery_error_forgetFailed">„Silo“ nepavyko pamiršti šio serverio. Bandykite dar kartą.</string>
+    <string name="setup_recovery_error_forgetFailed">„Grainwave“ nepavyko pamiršti šio serverio. Bandykite dar kartą.</string>
     <string name="setup_recovery_forget">Pamiršti šį serverį</string>
     <string name="setup_recovery_forgetBody">Iš šio įrenginio bus pašalinti išsaugoti serverio „%1$s“ ryšio ir prisijungimo duomenys. Šio veiksmo negalima anuliuoti.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Iš šio įrenginio bus pašalinti išsaugoti šio serverio ryšio ir prisijungimo duomenys. Šio veiksmo negalima anuliuoti.</string>
@@ -4661,11 +4661,11 @@
     <string name="setup_recovery_serverAddress">Serverio adresas: %1$s</string>
     <string name="setup_recovery_serverChanged">Serveris pasikeitė, kol buvo tikrinamas. Bandykite dar kartą.</string>
     <string name="setup_recovery_serverFallback">Jūsų serveris</string>
-    <string name="setup_recovery_stillAppUpdate">Šiam serveriui vis dar reikia naujesnės „Silo“ versijos.</string>
+    <string name="setup_recovery_stillAppUpdate">Šiam serveriui vis dar reikia naujesnės „Grainwave“ versijos.</string>
     <string name="setup_recovery_stillNotRecognized">Šis adresas vis dar nepanašus į „Silo“ serverį.</string>
     <string name="setup_recovery_stillServerUpdate">Šį serverį vis dar reikia atnaujinti.</string>
     <string name="setup_recovery_stillUnreachable">Vis dar nepavyksta pasiekti šio serverio. Išsaugoti prisijungimo duomenys nepakeisti.</string>
-    <string name="setup_recovery_titleAppUpdate">Atnaujinkite „Silo“</string>
+    <string name="setup_recovery_titleAppUpdate">Atnaujinkite „Grainwave“</string>
     <string name="setup_recovery_titleNotRecognized">Nepavyksta atidaryti šio serverio</string>
     <string name="setup_scheme_auto">Auto</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5359,10 +5359,10 @@
     <string name="upNext_startFailedWithError">Nepavyko paleisti kito epizodo: %1$s Bandykite dar kartą arba grįžkite.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Nepavyko paleisti kito epizodo: %1$s Bandykite dar kartą, pasirinkite ką nors iš eilutės „Nebaigta žiūrėti“ arba grįžkite.</string>
     <string name="upNext_stopShuffling">Išjungti maišymą</string>
-    <string name="update_appRequired">Atnaujinkite „Silo“, kad galėtumėte toliau naudotis šiuo serveriu.</string>
+    <string name="update_appRequired">Atnaujinkite „Grainwave“, kad galėtumėte toliau naudotis šiuo serveriu.</string>
     <string name="update_body">Šiame serveryje veikia senesnė „Silo“ versija, kurios ši programa nebepalaiko. Atnaujinkite serverį ir bandykite dar kartą.</string>
     <string name="update_headline">Būtina atnaujinti serverį</string>
-    <string name="update_serverRequired">Šį serverį reikia atnaujinti, kad ši „Silo“ versija galėtų juo naudotis.</string>
+    <string name="update_serverRequired">Šį serverį reikia atnaujinti, kad ši „Grainwave“ versija galėtų juo naudotis.</string>
     <string name="watchParty_action_dismiss">Uždaryti</string>
     <string name="watchParty_activity_joined">%1$s prisijungė prie „Watch Party“</string>
     <string name="watchParty_activity_left">%1$s išėjo iš „Watch Party“</string>

@@ -816,7 +816,7 @@
     <!-- Android phone: error on a collection's page when removing an item from the collection fails. -->
     <string name="collections_error_removeItem">Could not remove item</string>
     <!-- Apple iOS and tvOS: error in a collection or group sheet when the answer to an edit was lost. Reload is the button below it. -->
-    <string name="collections_error_unconfirmedChange">Silo couldn\'t confirm this change. Reload to check whether it was saved before trying again.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave couldn\'t confirm this change. Reload to check whether it was saved before trying again.</string>
     <!-- Number of items in a collection: under the collection's name on a library's Collections tab (Android phone; Apple tvOS (Apple TV) shows it in uppercase on the poster card) and beside the sort and filter buttons on a collection's page (Android TV). Apple iOS also uses it for the number of items in watch history. {count}: the number of items; {count_text}: the same number as digits. -->
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s item</item>
@@ -2363,7 +2363,7 @@
     <!-- Android phone: Downloads screen; message when checking a monitored download failed without a reason. -->
     <string name="downloads_error_monitoredFailed">Monitored download failed</string>
     <!-- Apple iOS/macOS: error message in the series download sheet when the connection dropped while saving monitoring. -->
-    <string name="downloads_error_monitoringUncertain">Silo couldn\'t confirm the monitoring change. Check this series again once you\'re back online.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave couldn\'t confirm the monitoring change. Check this series again once you\'re back online.</string>
     <!-- Android phone: message when starting a download while the account has no saved sign-in. -->
     <string name="downloads_error_needsLogin">Downloads need a saved login.</string>
     <!-- Android phone: message when the signed-in account changed while a season was being queued. -->
@@ -2804,7 +2804,7 @@
     <!-- Apple iOS/macOS: Downloads settings screen; section header listing download data saved for other servers, profiles or app versions. -->
     <string name="downloads_settings_otherData">Other Download Data</string>
     <!-- Apple iOS/macOS: Downloads settings screen; footer of the Other Download Data section. -->
-    <string name="downloads_settings_otherDataFooter">Saved for other servers, other profiles, or by other versions of Silo. It doesn\'t appear in Downloads for this profile.</string>
+    <string name="downloads_settings_otherDataFooter">Saved for other servers, other profiles, or by other versions of Grainwave. It doesn\'t appear in Downloads for this profile.</string>
     <!-- Apple iOS/macOS: Downloads settings screen; Other Download Data row detail: the data belongs to other profiles on the current server. -->
     <string name="downloads_settings_otherProfiles">Other profiles and accounts on this server</string>
     <!-- Apple iOS/macOS: Downloads settings screen; Other Download Data row detail: the data belongs to another server saved on this device. -->
@@ -4782,7 +4782,7 @@
     <!-- Apple iOS: heading of the player’s error screen. Apple tvOS: title of the player’s error card, above the error message and the Retry and Go Back buttons. -->
     <string name="player_error_cantPlayTitle">Can’t play this title</string>
     <!-- Apple iOS/tvOS/macOS: video player error screen after reconnecting to the server failed; the first line is a heading, the second the explanation, shown above a Try again button. -->
-    <string name="player_error_connectionLost">Connection lost\nSilo couldn\'t reconnect to the server. Check your connection, then try again to continue where you left off.</string>
+    <string name="player_error_connectionLost">Connection lost\nGrainwave couldn\'t reconnect to the server. Check your connection, then try again to continue where you left off.</string>
     <!-- Android phone and TV player error when the video data is malformed and changing playback formats cannot repair it. -->
     <string name="player_error_damagedVideo">This video file appears to be damaged. Try another version or report the problem to your server administrator.</string>
     <!-- Apple iOS/tvOS/macOS: video player error screen when the Connection path setting is Direct only and no direct connection can carry the video; shown above a Switch to Automatic button. "Direct only" is the setting's choice of that name. -->
@@ -5822,7 +5822,7 @@
     <!-- Apple profile editor. Age limit on titles this profile can see, from 1 to 21. -->
     <string name="profiles_edit_age">Maximum advisory age</string>
     <!-- Profile editor error beside the retry button when the server could not confirm support for exceptions to the profile’s rating or age limit. -->
-    <string name="profiles_edit_allowancesError">Silo couldn’t check whether you can allow individual titles.</string>
+    <string name="profiles_edit_allowancesError">Grainwave couldn’t check whether you can allow individual titles.</string>
     <!-- Apple profile editor. Button that removes the avatar and shows initials instead. -->
     <string name="profiles_edit_initials">Use Initials</string>
     <!-- Apple profile editor. Option that clears the age or resolution limit. -->
@@ -5830,11 +5830,11 @@
     <!-- Apple profile editor. Opens the system photo picker to choose a profile picture. -->
     <string name="profiles_edit_photo">Choose Photo</string>
     <!-- Apple profile editor. Error when a selected photo cannot be loaded or resized. -->
-    <string name="profiles_edit_photoError">Choose another photo. Silo couldn’t read this image.</string>
+    <string name="profiles_edit_photoError">Choose another photo. Grainwave couldn’t read this image.</string>
     <!-- Apple profile editor. Message when the photo upload succeeded but the following update failed. -->
     <string name="profiles_edit_photoOnly">The photo was saved. Check the other changes before trying again.</string>
     <!-- Profile editor alert after the photo upload succeeded but the server did not confirm the following changes to the same profile. -->
-    <string name="profiles_edit_photoUnconfirmed">The photo was saved. Silo couldn’t confirm the other changes. Check the profile before trying again.</string>
+    <string name="profiles_edit_photoUnconfirmed">The photo was saved. Grainwave couldn’t confirm the other changes. Check the profile before trying again.</string>
     <!-- TV: placeholder in the PIN field of the Edit Profile form; an empty field keeps the current PIN. -->
     <string name="profiles_edit_pinHintTv">New 4-Digit PIN (leave blank to keep)</string>
     <!-- Phone: label of the PIN field on the Edit Profile form; an empty field keeps the current PIN. -->
@@ -5850,7 +5850,7 @@
     <!-- Phone and TV: title of the form for editing an existing profile. -->
     <string name="profiles_edit_title">Edit Profile</string>
     <!-- Apple profile editor. Message after losing the reply to a profile edit or deletion. -->
-    <string name="profiles_edit_unconfirmed">Check the profile before trying again. Silo couldn’t confirm the change.</string>
+    <string name="profiles_edit_unconfirmed">Check the profile before trying again. Grainwave couldn’t confirm the change.</string>
     <!-- Phone and TV: error on the Who's watching? screen when the server refused to delete a profile without giving a reason. -->
     <string name="profiles_error_deleteFailed">Failed to delete profile</string>
     <!-- TV: error on the profile form when Save or Create is pressed with an empty name. -->
@@ -8414,7 +8414,7 @@
     <!-- Apple (iPhone, iPad, Mac, Apple TV) saved-server recovery screen: warning badge on the server card when the address no longer answers as the saved Silo server. -->
     <string name="setup_recovery_badgeNotRecognized">Not recognized</string>
     <!-- Apple (iPhone, iPad, Mac, Apple TV) saved-server recovery screen: error when removing the saved server failed. -->
-    <string name="setup_recovery_error_forgetFailed">Silo couldn\'t forget this server. Try again.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave couldn\'t forget this server. Try again.</string>
     <!-- Apple (iPhone, iPad, Mac, Apple TV) saved-server recovery screen: button that asks to remove this saved server from the device. -->
     <string name="setup_recovery_forget">Forget this server</string>
     <!-- Apple (iPhone, iPad, Mac, Apple TV) saved-server recovery screen: message of the confirmation before removing the saved server. {server}: the server's name. -->
@@ -8440,7 +8440,7 @@
     <!-- Apple (iPhone, iPad, Mac, Apple TV) saved-server recovery screen: server card name when the saved server has no name. -->
     <string name="setup_recovery_serverFallback">Your server</string>
     <!-- Apple (iPhone, iPad, Mac, Apple TV) saved-server recovery screen: error after Try again when the server still needs a newer app. -->
-    <string name="setup_recovery_stillAppUpdate">This server still requires a newer version of Silo.</string>
+    <string name="setup_recovery_stillAppUpdate">This server still requires a newer version of Grainwave.</string>
     <!-- Apple (iPhone, iPad, Mac, Apple TV) saved-server recovery screen: error after Try again when the address still doesn't answer as Silo. -->
     <string name="setup_recovery_stillNotRecognized">This address still doesn\'t look like a Silo server.</string>
     <!-- Apple (iPhone, iPad, Mac, Apple TV) saved-server recovery screen: error after Try again when the server still needs an update. -->
@@ -8448,7 +8448,7 @@
     <!-- Apple (iPhone, iPad, Mac, Apple TV) saved-server recovery screen: error after Try again when the server couldn't be reached. -->
     <string name="setup_recovery_stillUnreachable">We still can\'t reach this server. Your saved sign-in information is unchanged.</string>
     <!-- Apple (iPhone, iPad, Mac, Apple TV) saved-server recovery screen: headline when the server needs a newer version of this app. -->
-    <string name="setup_recovery_titleAppUpdate">Update Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Update Grainwave</string>
     <!-- Apple (iPhone, iPad, Mac, Apple TV) saved-server recovery screen: headline when the address no longer answers as the saved Silo server. -->
     <string name="setup_recovery_titleNotRecognized">Can\'t open this server</string>
     <!-- Roku and Android TV: option in the advanced protocol selector that lets the app choose between HTTPS and HTTP automatically. Apple (iPhone, iPad, Mac, Apple TV): same protocol option. -->
@@ -9808,13 +9808,13 @@
     <!-- Option that turns shuffle off so playback continues normally, on Roku, Android phone and TV, and the web player's Playing Next screen. On Apple iOS and tvOS it is a button on the player's Up Next screen. -->
     <string name="upNext_stopShuffling">Stop shuffling</string>
     <!-- Apple (iPhone, iPad, Mac, Apple TV): error shown on sign-in, pairing, playback, settings and other screens when the server no longer accepts this version of the app; the user should update the app. -->
-    <string name="update_appRequired">Update Silo to keep using this server.</string>
+    <string name="update_appRequired">Update Grainwave to keep using this server.</string>
     <!-- Message shown when the server runs an older Silo release that this app no longer supports: the Roku update screen, and Android phone and TV errors on server setup and any screen that loads from that server. -->
     <string name="update_body">This server runs an older Silo release that this app no longer supports. Update the server, then try again.</string>
     <!-- Heading on a Roku full-screen message saying the connected server software is too old for this app. Apple (iPhone, iPad, Mac, Apple TV): headline of the saved-server recovery screen when the server is too old. -->
     <string name="update_headline">Server update required</string>
     <!-- Apple (iPhone, iPad, Mac, Apple TV): error shown on sign-in, pairing, playback, settings and other screens when the connected Silo server is too old for this version of the app. -->
-    <string name="update_serverRequired">This server needs to be updated before this version of Silo can use it.</string>
+    <string name="update_serverRequired">This server needs to be updated before this version of Grainwave can use it.</string>
     <!-- Phone and TV Watch Party: close (X) button or button that dismisses a notice banner, such as why the last party ended or a suggestion that could not be confirmed. -->
     <string name="watchParty_action_dismiss">Dismiss</string>
     <!-- Watch Party on web, Apple, Android and Roku. Brief player notice after a member action. {name} is the display name of the person who acted. -->

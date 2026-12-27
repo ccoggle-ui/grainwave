@@ -414,7 +414,7 @@
     <string name="collections_error_missingLibrary">ไม่ได้เลือกคลัง</string>
     <string name="collections_error_reload">โหลดคอลเลกชันซ้ำไม่ได้</string>
     <string name="collections_error_removeItem">นำรายการออกไม่ได้</string>
-    <string name="collections_error_unconfirmedChange">Silo ยืนยันการเปลี่ยนแปลงนี้ไม่ได้ โหลดซ้ำเพื่อตรวจสอบว่าบันทึกแล้วหรือไม่ก่อนลองอีกครั้ง</string>
+    <string name="collections_error_unconfirmedChange">Grainwave ยืนยันการเปลี่ยนแปลงนี้ไม่ได้ โหลดซ้ำเพื่อตรวจสอบว่าบันทึกแล้วหรือไม่ก่อนลองอีกครั้ง</string>
     <plurals name="collections_itemCount">
         <item quantity="other">%2$s รายการ</item>
     </plurals>
@@ -1202,7 +1202,7 @@
     <string name="downloads_error_monitorChanged">การติดตามซีรีส์นี้เปลี่ยนแปลงในเซิร์ฟเวอร์ โปรดลองอีกครั้ง</string>
     <string name="downloads_error_monitorRemoved">ไม่ได้ติดตามซีรีส์นี้แล้ว</string>
     <string name="downloads_error_monitoredFailed">การดาวน์โหลดที่ติดตามล้มเหลว</string>
-    <string name="downloads_error_monitoringUncertain">Silo ยืนยันการเปลี่ยนแปลงการติดตามไม่ได้ โปรดตรวจสอบซีรีส์นี้อีกครั้งเมื่อกลับมาออนไลน์</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave ยืนยันการเปลี่ยนแปลงการติดตามไม่ได้ โปรดตรวจสอบซีรีส์นี้อีกครั้งเมื่อกลับมาออนไลน์</string>
     <string name="downloads_error_needsLogin">ต้องมีการลงชื่อเข้าใช้ที่บันทึกไว้จึงจะดาวน์โหลดได้</string>
     <string name="downloads_error_ownerChanged">เจ้าของการดาวน์โหลดเปลี่ยนไปแล้ว</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1434,7 +1434,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">เฉพาะตอนนี้</string>
     <string name="downloads_settings_deleteWatched">ลบหลังดูจบ</string>
     <string name="downloads_settings_otherData">ข้อมูลการดาวน์โหลดอื่น</string>
-    <string name="downloads_settings_otherDataFooter">บันทึกไว้สำหรับเซิร์ฟเวอร์อื่น โปรไฟล์อื่น หรือโดย Silo เวอร์ชันอื่น ข้อมูลนี้จะไม่แสดงในการดาวน์โหลดของโปรไฟล์นี้</string>
+    <string name="downloads_settings_otherDataFooter">บันทึกไว้สำหรับเซิร์ฟเวอร์อื่น โปรไฟล์อื่น หรือโดย Grainwave เวอร์ชันอื่น ข้อมูลนี้จะไม่แสดงในการดาวน์โหลดของโปรไฟล์นี้</string>
     <string name="downloads_settings_otherProfiles">โปรไฟล์และบัญชีอื่นในเซิร์ฟเวอร์นี้</string>
     <string name="downloads_settings_otherServer">เซิร์ฟเวอร์อื่นที่คุณเพิ่มไว้</string>
     <string name="downloads_settings_remove">นำออก</string>
@@ -2438,7 +2438,7 @@
     <string name="player_creditsUpNext_autoPlay">เริ่มเล่นอัตโนมัติหลังเครดิตจบ</string>
     <string name="player_creditsUpNext_autoPlayOff">การเล่นอัตโนมัติปิดอยู่</string>
     <string name="player_error_cantPlayTitle">เล่นรายการนี้ไม่ได้</string>
-    <string name="player_error_connectionLost">การเชื่อมต่อขาดหาย\nSilo เชื่อมต่อกับเซิร์ฟเวอร์อีกครั้งไม่ได้ ตรวจสอบการเชื่อมต่อ แล้วลองอีกครั้งเพื่อดูต่อจากจุดที่ค้างไว้</string>
+    <string name="player_error_connectionLost">การเชื่อมต่อขาดหาย\nGrainwave เชื่อมต่อกับเซิร์ฟเวอร์อีกครั้งไม่ได้ ตรวจสอบการเชื่อมต่อ แล้วลองอีกครั้งเพื่อดูต่อจากจุดที่ค้างไว้</string>
     <string name="player_error_damagedVideo">ไฟล์วิดีโอนี้ดูเหมือนจะเสียหาย โปรดลองเวอร์ชันอื่น หรือแจ้งปัญหาให้ผู้ดูแลเซิร์ฟเวอร์ทราบ</string>
     <string name="player_error_directUnavailable">ขณะนี้ใช้การเชื่อมต่อโดยตรงไม่ได้ และอุปกรณ์นี้ตั้งค่าเป็น “โดยตรงเท่านั้น”</string>
     <string name="player_error_loadFailed">โหลดเนื้อหาไม่ได้: %1$s</string>
@@ -2965,13 +2965,13 @@
     <string name="profiles_delete_option">ลบโปรไฟล์</string>
     <string name="profiles_delete_titleQuoted">ลบ “%1$s” ใช่ไหม</string>
     <string name="profiles_edit_age">อายุที่แนะนำสูงสุด</string>
-    <string name="profiles_edit_allowancesError">Silo ตรวจสอบไม่ได้ว่าคุณอนุญาตเรื่องเป็นรายเรื่องได้หรือไม่</string>
+    <string name="profiles_edit_allowancesError">Grainwave ตรวจสอบไม่ได้ว่าคุณอนุญาตเรื่องเป็นรายเรื่องได้หรือไม่</string>
     <string name="profiles_edit_initials">ใช้ตัวอักษรย่อ</string>
     <string name="profiles_edit_noLimit">ไม่จำกัด</string>
     <string name="profiles_edit_photo">เลือกรูปภาพ</string>
-    <string name="profiles_edit_photoError">เลือกรูปภาพอื่น Silo อ่านรูปภาพนี้ไม่ได้</string>
+    <string name="profiles_edit_photoError">เลือกรูปภาพอื่น Grainwave อ่านรูปภาพนี้ไม่ได้</string>
     <string name="profiles_edit_photoOnly">บันทึกรูปภาพแล้ว ตรวจสอบการเปลี่ยนแปลงอื่นก่อนลองอีกครั้ง</string>
-    <string name="profiles_edit_photoUnconfirmed">บันทึกรูปภาพแล้ว Silo ยืนยันการเปลี่ยนแปลงอื่นไม่ได้ ตรวจสอบโปรไฟล์ก่อนลองอีกครั้ง</string>
+    <string name="profiles_edit_photoUnconfirmed">บันทึกรูปภาพแล้ว Grainwave ยืนยันการเปลี่ยนแปลงอื่นไม่ได้ ตรวจสอบโปรไฟล์ก่อนลองอีกครั้ง</string>
     <string name="profiles_edit_pinHintTv">PIN ใหม่ 4 หลัก (เว้นว่างไว้เพื่อใช้ PIN เดิม)</string>
     <string name="profiles_edit_pinLabel">PIN ใหม่ 4 หลัก (เว้นว่างไว้เพื่อใช้ PIN ปัจจุบัน)</string>
     <string name="profiles_edit_quality">คุณภาพการเล่นสูงสุด</string>
@@ -2979,7 +2979,7 @@
     <string name="profiles_edit_save">บันทึกการเปลี่ยนแปลง</string>
     <string name="profiles_edit_subtitle">เลือกรูปลักษณ์และอัปเดตโปรไฟล์นี้</string>
     <string name="profiles_edit_title">แก้ไขโปรไฟล์</string>
-    <string name="profiles_edit_unconfirmed">ตรวจสอบโปรไฟล์ก่อนลองอีกครั้ง Silo ยืนยันการเปลี่ยนแปลงไม่ได้</string>
+    <string name="profiles_edit_unconfirmed">ตรวจสอบโปรไฟล์ก่อนลองอีกครั้ง Grainwave ยืนยันการเปลี่ยนแปลงไม่ได้</string>
     <string name="profiles_error_deleteFailed">ลบโปรไฟล์ไม่ได้</string>
     <string name="profiles_error_enterName">ป้อนชื่อโปรไฟล์</string>
     <string name="profiles_error_loadFailed">โหลดโปรไฟล์ไม่ได้</string>
@@ -4270,7 +4270,7 @@
     <string name="setup_protocol_field">โปรโตคอล</string>
     <string name="setup_recent">ล่าสุด</string>
     <string name="setup_recovery_badgeNotRecognized">ไม่รู้จัก</string>
-    <string name="setup_recovery_error_forgetFailed">Silo ลืมเซิร์ฟเวอร์นี้ไม่ได้ โปรดลองอีกครั้ง</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave ลืมเซิร์ฟเวอร์นี้ไม่ได้ โปรดลองอีกครั้ง</string>
     <string name="setup_recovery_forget">ลืมเซิร์ฟเวอร์นี้</string>
     <string name="setup_recovery_forgetBody">การดำเนินการนี้จะลบการเชื่อมต่อและข้อมูลการลงชื่อเข้าใช้ที่บันทึกไว้ของเซิร์ฟเวอร์ %1$s ออกจากอุปกรณ์นี้ และเลิกทำไม่ได้</string>
     <string name="setup_recovery_forgetBodyUnnamed">การดำเนินการนี้จะลบการเชื่อมต่อและข้อมูลการลงชื่อเข้าใช้ที่บันทึกไว้ของเซิร์ฟเวอร์นี้ออกจากอุปกรณ์นี้ และเลิกทำไม่ได้</string>
@@ -4283,11 +4283,11 @@
     <string name="setup_recovery_serverAddress">ที่อยู่เซิร์ฟเวอร์: %1$s</string>
     <string name="setup_recovery_serverChanged">เซิร์ฟเวอร์เปลี่ยนแปลงระหว่างการตรวจสอบ โปรดลองอีกครั้ง</string>
     <string name="setup_recovery_serverFallback">เซิร์ฟเวอร์ของคุณ</string>
-    <string name="setup_recovery_stillAppUpdate">เซิร์ฟเวอร์นี้ยังต้องใช้ Silo เวอร์ชันที่ใหม่กว่า</string>
+    <string name="setup_recovery_stillAppUpdate">เซิร์ฟเวอร์นี้ยังต้องใช้ Grainwave เวอร์ชันที่ใหม่กว่า</string>
     <string name="setup_recovery_stillNotRecognized">ที่อยู่นี้ยังดูไม่เหมือนเซิร์ฟเวอร์ Silo</string>
     <string name="setup_recovery_stillServerUpdate">เซิร์ฟเวอร์นี้ยังต้องอัปเดต</string>
     <string name="setup_recovery_stillUnreachable">ยังเข้าถึงเซิร์ฟเวอร์นี้ไม่ได้ ข้อมูลการลงชื่อเข้าใช้ที่บันทึกไว้ไม่มีการเปลี่ยนแปลง</string>
-    <string name="setup_recovery_titleAppUpdate">อัปเดต Silo</string>
+    <string name="setup_recovery_titleAppUpdate">อัปเดต Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">เปิดเซิร์ฟเวอร์นี้ไม่ได้</string>
     <string name="setup_scheme_auto">อัตโนมัติ</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -4969,10 +4969,10 @@
     <string name="upNext_startFailedWithError">เริ่มเล่นตอนถัดไปไม่ได้: %1$s โปรดลองอีกครั้งหรือย้อนกลับ</string>
     <string name="upNext_startFailedWithErrorOnDeck">เริ่มเล่นตอนถัดไปไม่ได้: %1$s โปรดลองอีกครั้ง เลือกรายการจากแถว “กำลังดู” หรือย้อนกลับ</string>
     <string name="upNext_stopShuffling">หยุดสุ่ม</string>
-    <string name="update_appRequired">อัปเดต Silo เพื่อใช้เซิร์ฟเวอร์นี้ต่อ</string>
+    <string name="update_appRequired">อัปเดต Grainwave เพื่อใช้เซิร์ฟเวอร์นี้ต่อ</string>
     <string name="update_body">เซิร์ฟเวอร์นี้ใช้ Silo รุ่นเก่าที่แอปนี้ไม่รองรับแล้ว โปรดอัปเดตเซิร์ฟเวอร์ แล้วลองอีกครั้ง</string>
     <string name="update_headline">ต้องอัปเดตเซิร์ฟเวอร์</string>
-    <string name="update_serverRequired">ต้องอัปเดตเซิร์ฟเวอร์นี้ก่อน Silo เวอร์ชันนี้จึงจะใช้งานได้</string>
+    <string name="update_serverRequired">ต้องอัปเดตเซิร์ฟเวอร์นี้ก่อน Grainwave เวอร์ชันนี้จึงจะใช้งานได้</string>
     <string name="watchParty_action_dismiss">ปิด</string>
     <string name="watchParty_activity_joined">%1$s เข้าร่วมปาร์ตี้แล้ว</string>
     <string name="watchParty_activity_left">%1$s ออกจากปาร์ตี้แล้ว</string>

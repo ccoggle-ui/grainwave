@@ -438,7 +438,7 @@
     <string name="collections_error_missingLibrary">Falta seleccionar una biblioteca</string>
     <string name="collections_error_reload">No se pudo recargar la colección</string>
     <string name="collections_error_removeItem">No se pudo quitar el elemento</string>
-    <string name="collections_error_unconfirmedChange">Silo no pudo confirmar este cambio. Recarga para comprobar si se guardó antes de volver a intentarlo.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave no pudo confirmar este cambio. Recarga para comprobar si se guardó antes de volver a intentarlo.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s elemento</item>
         <item quantity="many">%2$s de elementos</item>
@@ -1284,7 +1284,7 @@
     <string name="downloads_error_monitorChanged">La supervisión de esta serie cambió en el servidor. Vuelve a intentarlo.</string>
     <string name="downloads_error_monitorRemoved">Esta serie ya no está supervisada.</string>
     <string name="downloads_error_monitoredFailed">Error en la descarga supervisada</string>
-    <string name="downloads_error_monitoringUncertain">Silo no pudo confirmar el cambio de supervisión. Vuelve a revisar esta serie cuando tengas conexión.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave no pudo confirmar el cambio de supervisión. Vuelve a revisar esta serie cuando tengas conexión.</string>
     <string name="downloads_error_needsLogin">Las descargas requieren un inicio de sesión guardado.</string>
     <string name="downloads_error_ownerChanged">Cambió el propietario de la descarga.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1562,7 +1562,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Solo este episodio</string>
     <string name="downloads_settings_deleteWatched">Eliminar después de verlos</string>
     <string name="downloads_settings_otherData">Otros datos de descarga</string>
-    <string name="downloads_settings_otherDataFooter">Guardados para otros servidores, otros perfiles o por otras versiones de Silo. No aparecen en Descargas para este perfil.</string>
+    <string name="downloads_settings_otherDataFooter">Guardados para otros servidores, otros perfiles o por otras versiones de Grainwave. No aparecen en Descargas para este perfil.</string>
     <string name="downloads_settings_otherProfiles">Otros perfiles y cuentas en este servidor</string>
     <string name="downloads_settings_otherServer">Otro servidor que añadiste</string>
     <string name="downloads_settings_remove">Quitar</string>
@@ -2626,7 +2626,7 @@
     <string name="player_creditsUpNext_autoPlay">Empieza automáticamente después de los créditos</string>
     <string name="player_creditsUpNext_autoPlayOff">Reproducción automática desactivada</string>
     <string name="player_error_cantPlayTitle">No se puede reproducir este título</string>
-    <string name="player_error_connectionLost">Conexión perdida\nSilo no pudo volver a conectarse al servidor. Revisa tu conexión y vuelve a intentarlo para continuar donde lo dejaste.</string>
+    <string name="player_error_connectionLost">Conexión perdida\nGrainwave no pudo volver a conectarse al servidor. Revisa tu conexión y vuelve a intentarlo para continuar donde lo dejaste.</string>
     <string name="player_error_damagedVideo">Parece que este archivo de video está dañado. Prueba con otra versión o informa del problema al administrador de tu servidor.</string>
     <string name="player_error_directUnavailable">Ahora mismo no hay una conexión directa disponible y este dispositivo está configurado en “Solo directa”.</string>
     <string name="player_error_loadFailed">No se pudo cargar el contenido: %1$s</string>
@@ -3181,13 +3181,13 @@
     <string name="profiles_delete_option">Eliminar perfil</string>
     <string name="profiles_delete_titleQuoted">¿Eliminar “%1$s”?</string>
     <string name="profiles_edit_age">Edad máxima recomendada</string>
-    <string name="profiles_edit_allowancesError">Silo no pudo comprobar si puedes permitir títulos concretos.</string>
+    <string name="profiles_edit_allowancesError">Grainwave no pudo comprobar si puedes permitir títulos concretos.</string>
     <string name="profiles_edit_initials">Usar iniciales</string>
     <string name="profiles_edit_noLimit">Sin límite</string>
     <string name="profiles_edit_photo">Elegir foto</string>
-    <string name="profiles_edit_photoError">Elige otra foto. Silo no pudo leer esta imagen.</string>
+    <string name="profiles_edit_photoError">Elige otra foto. Grainwave no pudo leer esta imagen.</string>
     <string name="profiles_edit_photoOnly">Se guardó la foto. Revisa los demás cambios antes de volver a intentarlo.</string>
-    <string name="profiles_edit_photoUnconfirmed">Se guardó la foto. Silo no pudo confirmar los demás cambios. Revisa el perfil antes de volver a intentarlo.</string>
+    <string name="profiles_edit_photoUnconfirmed">Se guardó la foto. Grainwave no pudo confirmar los demás cambios. Revisa el perfil antes de volver a intentarlo.</string>
     <string name="profiles_edit_pinHintTv">Nuevo PIN de 4 dígitos (déjalo vacío para conservarlo)</string>
     <string name="profiles_edit_pinLabel">Nuevo PIN de 4 dígitos (déjalo vacío para conservar el actual)</string>
     <string name="profiles_edit_quality">Calidad máxima de reproducción</string>
@@ -3195,7 +3195,7 @@
     <string name="profiles_edit_save">Guardar cambios</string>
     <string name="profiles_edit_subtitle">Elige un aspecto y actualiza este perfil.</string>
     <string name="profiles_edit_title">Editar perfil</string>
-    <string name="profiles_edit_unconfirmed">Revisa el perfil antes de volver a intentarlo. Silo no pudo confirmar el cambio.</string>
+    <string name="profiles_edit_unconfirmed">Revisa el perfil antes de volver a intentarlo. Grainwave no pudo confirmar el cambio.</string>
     <string name="profiles_error_deleteFailed">No se pudo eliminar el perfil</string>
     <string name="profiles_error_enterName">Escribe un nombre de perfil</string>
     <string name="profiles_error_loadFailed">No se pudieron cargar los perfiles</string>
@@ -4522,7 +4522,7 @@
     <string name="setup_protocol_field">Protocolo</string>
     <string name="setup_recent">Recientes</string>
     <string name="setup_recovery_badgeNotRecognized">No reconocido</string>
-    <string name="setup_recovery_error_forgetFailed">Silo no pudo olvidar este servidor. Vuelve a intentarlo.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave no pudo olvidar este servidor. Vuelve a intentarlo.</string>
     <string name="setup_recovery_forget">Olvidar este servidor</string>
     <string name="setup_recovery_forgetBody">Se eliminarán de este dispositivo la conexión guardada y las credenciales de inicio de sesión de %1$s. Esta acción no se puede deshacer.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Se eliminarán de este dispositivo la conexión guardada y las credenciales de inicio de sesión de este servidor. Esta acción no se puede deshacer.</string>
@@ -4535,11 +4535,11 @@
     <string name="setup_recovery_serverAddress">Dirección del servidor: %1$s</string>
     <string name="setup_recovery_serverChanged">El servidor cambió mientras se comprobaba. Vuelve a intentarlo.</string>
     <string name="setup_recovery_serverFallback">Tu servidor</string>
-    <string name="setup_recovery_stillAppUpdate">Este servidor sigue necesitando una versión más reciente de Silo.</string>
+    <string name="setup_recovery_stillAppUpdate">Este servidor sigue necesitando una versión más reciente de Grainwave.</string>
     <string name="setup_recovery_stillNotRecognized">Esta dirección sigue sin parecer un servidor de Silo.</string>
     <string name="setup_recovery_stillServerUpdate">Este servidor todavía necesita actualizarse.</string>
     <string name="setup_recovery_stillUnreachable">Todavía no podemos conectar con este servidor. Tu información de inicio de sesión guardada no ha cambiado.</string>
-    <string name="setup_recovery_titleAppUpdate">Actualiza Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Actualiza Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">No se puede abrir este servidor</string>
     <string name="setup_scheme_auto">Auto</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5229,10 +5229,10 @@
     <string name="upNext_startFailedWithError">No se pudo iniciar el siguiente episodio: %1$s Vuelve a intentarlo o vuelve atrás.</string>
     <string name="upNext_startFailedWithErrorOnDeck">No se pudo iniciar el siguiente episodio: %1$s Vuelve a intentarlo, elige algo de En curso o vuelve atrás.</string>
     <string name="upNext_stopShuffling">Detener reproducción aleatoria</string>
-    <string name="update_appRequired">Actualiza Silo para seguir usando este servidor.</string>
+    <string name="update_appRequired">Actualiza Grainwave para seguir usando este servidor.</string>
     <string name="update_body">Este servidor ejecuta una versión anterior de Silo que esta app ya no admite. Actualiza el servidor y vuelve a intentarlo.</string>
     <string name="update_headline">Es necesario actualizar el servidor</string>
-    <string name="update_serverRequired">Hay que actualizar este servidor para que esta versión de Silo pueda usarlo.</string>
+    <string name="update_serverRequired">Hay que actualizar este servidor para que esta versión de Grainwave pueda usarlo.</string>
     <string name="watchParty_action_dismiss">Descartar</string>
     <string name="watchParty_activity_joined">%1$s se unió a la Watch Party</string>
     <string name="watchParty_activity_left">%1$s salió de la Watch Party</string>

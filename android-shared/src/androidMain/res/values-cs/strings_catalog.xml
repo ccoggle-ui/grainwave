@@ -450,7 +450,7 @@
     <string name="collections_error_missingLibrary">Chybí výběr knihovny</string>
     <string name="collections_error_reload">Kolekci se nepodařilo znovu načíst</string>
     <string name="collections_error_removeItem">Položku se nepodařilo odebrat</string>
-    <string name="collections_error_unconfirmedChange">Aplikaci Silo se nepodařilo tuto změnu potvrdit. Než to zkusíte znovu, načtěte data znovu a ověřte, zda byla uložena.</string>
+    <string name="collections_error_unconfirmedChange">Aplikaci Grainwave se nepodařilo tuto změnu potvrdit. Než to zkusíte znovu, načtěte data znovu a ověřte, zda byla uložena.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s položka</item>
         <item quantity="few">%2$s položky</item>
@@ -1325,7 +1325,7 @@
     <string name="downloads_error_monitorChanged">Sledování tohoto seriálu se na serveru změnilo. Zkuste to znovu.</string>
     <string name="downloads_error_monitorRemoved">Tento seriál se již nesleduje.</string>
     <string name="downloads_error_monitoredFailed">Sledované stahování selhalo</string>
-    <string name="downloads_error_monitoringUncertain">Aplikaci Silo se nepodařilo potvrdit změnu sledování. Až budete znovu online, zkontrolujte tento seriál.</string>
+    <string name="downloads_error_monitoringUncertain">Aplikaci Grainwave se nepodařilo potvrdit změnu sledování. Až budete znovu online, zkontrolujte tento seriál.</string>
     <string name="downloads_error_needsLogin">Stahování vyžaduje uložené přihlášení.</string>
     <string name="downloads_error_ownerChanged">Vlastník stahování se změnil.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1626,7 +1626,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Pouze tento díl</string>
     <string name="downloads_settings_deleteWatched">Smazat po zhlédnutí</string>
     <string name="downloads_settings_otherData">Další data stahování</string>
-    <string name="downloads_settings_otherDataFooter">Data uložená pro jiné servery, jiné profily nebo jinými verzemi aplikace Silo. Ve Stahování pro tento profil se nezobrazují.</string>
+    <string name="downloads_settings_otherDataFooter">Data uložená pro jiné servery, jiné profily nebo jinými verzemi aplikace Grainwave. Ve Stahování pro tento profil se nezobrazují.</string>
     <string name="downloads_settings_otherProfiles">Jiné profily a účty na tomto serveru</string>
     <string name="downloads_settings_otherServer">Jiný přidaný server</string>
     <string name="downloads_settings_remove">Odebrat</string>
@@ -2720,7 +2720,7 @@
     <string name="player_creditsUpNext_autoPlay">Spustí se automaticky po závěrečných titulcích</string>
     <string name="player_creditsUpNext_autoPlayOff">Automatické přehrávání je vypnuté</string>
     <string name="player_error_cantPlayTitle">Tento titul nelze přehrát</string>
-    <string name="player_error_connectionLost">Připojení ztraceno\nAplikaci Silo se nepodařilo znovu připojit k serveru. Zkontrolujte připojení a zkuste to znovu, přehrávání bude pokračovat tam, kde skončilo.</string>
+    <string name="player_error_connectionLost">Připojení ztraceno\nAplikaci Grainwave se nepodařilo znovu připojit k serveru. Zkontrolujte připojení a zkuste to znovu, přehrávání bude pokračovat tam, kde skončilo.</string>
     <string name="player_error_damagedVideo">Tento soubor videa je zřejmě poškozený. Zkuste jinou verzi, nebo problém nahlaste správci serveru.</string>
     <string name="player_error_directUnavailable">Přímé připojení teď není k dispozici a toto zařízení má nastavenou možnost Pouze přímé.</string>
     <string name="player_error_loadFailed">Obsah se nepodařilo načíst: %1$s</string>
@@ -3289,13 +3289,13 @@
     <string name="profiles_delete_option">Smazat profil</string>
     <string name="profiles_delete_titleQuoted">Smazat profil „%1$s“?</string>
     <string name="profiles_edit_age">Nejvyšší doporučený věk</string>
-    <string name="profiles_edit_allowancesError">Aplikaci Silo se nepodařilo ověřit, zda můžete povolit jednotlivé tituly.</string>
+    <string name="profiles_edit_allowancesError">Aplikaci Grainwave se nepodařilo ověřit, zda můžete povolit jednotlivé tituly.</string>
     <string name="profiles_edit_initials">Použít iniciály</string>
     <string name="profiles_edit_noLimit">Bez omezení</string>
     <string name="profiles_edit_photo">Vybrat fotku</string>
-    <string name="profiles_edit_photoError">Vyberte jinou fotku. Aplikaci Silo se nepodařilo přečíst tento obrázek.</string>
+    <string name="profiles_edit_photoError">Vyberte jinou fotku. Aplikaci Grainwave se nepodařilo přečíst tento obrázek.</string>
     <string name="profiles_edit_photoOnly">Fotka byla uložena. Před dalším pokusem zkontrolujte ostatní změny.</string>
-    <string name="profiles_edit_photoUnconfirmed">Fotka byla uložena. Aplikaci Silo se nepodařilo potvrdit ostatní změny. Před dalším pokusem zkontrolujte profil.</string>
+    <string name="profiles_edit_photoUnconfirmed">Fotka byla uložena. Aplikaci Grainwave se nepodařilo potvrdit ostatní změny. Před dalším pokusem zkontrolujte profil.</string>
     <string name="profiles_edit_pinHintTv">Nový 4místný PIN (nevyplněno = beze změny)</string>
     <string name="profiles_edit_pinLabel">Nový 4místný PIN (nevyplňujte, chcete-li zachovat stávající)</string>
     <string name="profiles_edit_quality">Nejvyšší kvalita přehrávání</string>
@@ -3303,7 +3303,7 @@
     <string name="profiles_edit_save">Uložit změny</string>
     <string name="profiles_edit_subtitle">Vyberte vzhled a upravte tento profil.</string>
     <string name="profiles_edit_title">Upravit profil</string>
-    <string name="profiles_edit_unconfirmed">Před dalším pokusem zkontrolujte profil. Aplikaci Silo se nepodařilo potvrdit změnu.</string>
+    <string name="profiles_edit_unconfirmed">Před dalším pokusem zkontrolujte profil. Aplikaci Grainwave se nepodařilo potvrdit změnu.</string>
     <string name="profiles_error_deleteFailed">Profil se nepodařilo smazat</string>
     <string name="profiles_error_enterName">Zadejte název profilu</string>
     <string name="profiles_error_loadFailed">Profily se nepodařilo načíst</string>
@@ -4648,7 +4648,7 @@
     <string name="setup_protocol_field">Protokol</string>
     <string name="setup_recent">Nedávné</string>
     <string name="setup_recovery_badgeNotRecognized">Nerozpoznáno</string>
-    <string name="setup_recovery_error_forgetFailed">Aplikaci Silo se nepodařilo tento server zapomenout. Zkuste to znovu.</string>
+    <string name="setup_recovery_error_forgetFailed">Aplikaci Grainwave se nepodařilo tento server zapomenout. Zkuste to znovu.</string>
     <string name="setup_recovery_forget">Zapomenout tento server</string>
     <string name="setup_recovery_forgetBody">Tímto z tohoto zařízení odeberete uložené připojení a přihlašovací údaje pro server %1$s. Tuto akci nelze vrátit zpět.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Tímto z tohoto zařízení odeberete uložené připojení a přihlašovací údaje pro tento server. Tuto akci nelze vrátit zpět.</string>
@@ -4661,11 +4661,11 @@
     <string name="setup_recovery_serverAddress">Adresa serveru: %1$s</string>
     <string name="setup_recovery_serverChanged">Během kontroly se stav serveru změnil. Zkuste to znovu.</string>
     <string name="setup_recovery_serverFallback">Váš server</string>
-    <string name="setup_recovery_stillAppUpdate">Tento server stále vyžaduje novější verzi aplikace Silo.</string>
+    <string name="setup_recovery_stillAppUpdate">Tento server stále vyžaduje novější verzi aplikace Grainwave.</string>
     <string name="setup_recovery_stillNotRecognized">Tato adresa stále nevypadá jako server Silo.</string>
     <string name="setup_recovery_stillServerUpdate">Tento server stále potřebuje aktualizaci.</string>
     <string name="setup_recovery_stillUnreachable">Server stále není dostupný. Uložené přihlašovací údaje se nezměnily.</string>
-    <string name="setup_recovery_titleAppUpdate">Aktualizujte Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Aktualizujte Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">Tento server nelze otevřít</string>
     <string name="setup_scheme_auto">Auto</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5359,10 +5359,10 @@
     <string name="upNext_startFailedWithError">Nepodařilo se spustit další díl: %1$s Zkuste to znovu, nebo se vraťte zpět.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Nepodařilo se spustit další díl: %1$s Zkuste to znovu, vyberte něco v sekci Rozkoukané, nebo se vraťte zpět.</string>
     <string name="upNext_stopShuffling">Vypnout náhodné přehrávání</string>
-    <string name="update_appRequired">Chcete-li tento server dál používat, aktualizujte Silo.</string>
+    <string name="update_appRequired">Chcete-li tento server dál používat, aktualizujte Grainwave.</string>
     <string name="update_body">Na tomto serveru běží starší verze Silo, kterou tato aplikace už nepodporuje. Aktualizujte server a zkuste to znovu.</string>
     <string name="update_headline">Je nutná aktualizace serveru</string>
-    <string name="update_serverRequired">Tento server je nutné aktualizovat, aby ho tato verze Silo mohla používat.</string>
+    <string name="update_serverRequired">Tento server je nutné aktualizovat, aby ho tato verze Grainwave mohla používat.</string>
     <string name="watchParty_action_dismiss">Zavřít</string>
     <string name="watchParty_activity_joined">Uživatel %1$s se připojil k Watch Party</string>
     <string name="watchParty_activity_left">Uživatel %1$s opustil Watch Party</string>

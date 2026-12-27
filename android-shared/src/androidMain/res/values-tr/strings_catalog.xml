@@ -426,7 +426,7 @@
     <string name="collections_error_missingLibrary">Kitaplık seçimi eksik</string>
     <string name="collections_error_reload">Koleksiyon yeniden yüklenemedi</string>
     <string name="collections_error_removeItem">Öğe kaldırılamadı</string>
-    <string name="collections_error_unconfirmedChange">Silo bu değişikliği doğrulayamadı. Tekrar denemeden önce kaydedilip kaydedilmediğini görmek için yeniden yükleyin.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave bu değişikliği doğrulayamadı. Tekrar denemeden önce kaydedilip kaydedilmediğini görmek için yeniden yükleyin.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s öğe</item>
         <item quantity="other">%2$s öğe</item>
@@ -1243,7 +1243,7 @@
     <string name="downloads_error_monitorChanged">Bu dizinin takip ayarı sunucuda değişti. Tekrar deneyin.</string>
     <string name="downloads_error_monitorRemoved">Bu dizi artık takip edilmiyor.</string>
     <string name="downloads_error_monitoredFailed">Takip edilen indirme başarısız oldu</string>
-    <string name="downloads_error_monitoringUncertain">Silo takip değişikliğini doğrulayamadı. Tekrar çevrimiçi olduğunuzda bu diziyi yeniden kontrol edin.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave takip değişikliğini doğrulayamadı. Tekrar çevrimiçi olduğunuzda bu diziyi yeniden kontrol edin.</string>
     <string name="downloads_error_needsLogin">İndirmeler için kayıtlı bir oturum gerekir.</string>
     <string name="downloads_error_ownerChanged">İndirmenin sahibi değişti.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1498,7 +1498,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Yalnızca bu bölüm</string>
     <string name="downloads_settings_deleteWatched">İzledikten sonra sil</string>
     <string name="downloads_settings_otherData">Diğer indirme verileri</string>
-    <string name="downloads_settings_otherDataFooter">Diğer sunucular veya profiller için ya da Silo’nun başka sürümleri tarafından kaydedildi. Bu profilin İndirmeler listesinde görünmez.</string>
+    <string name="downloads_settings_otherDataFooter">Diğer sunucular veya profiller için ya da Grainwave’in başka sürümleri tarafından kaydedildi. Bu profilin İndirmeler listesinde görünmez.</string>
     <string name="downloads_settings_otherProfiles">Bu sunucudaki diğer profiller ve hesaplar</string>
     <string name="downloads_settings_otherServer">Eklediğiniz başka bir sunucu</string>
     <string name="downloads_settings_remove">Kaldır</string>
@@ -2532,7 +2532,7 @@
     <string name="player_creditsUpNext_autoPlay">Jenerikten sonra otomatik olarak başlar</string>
     <string name="player_creditsUpNext_autoPlayOff">Otomatik oynatma kapalı</string>
     <string name="player_error_cantPlayTitle">Bu içerik oynatılamıyor</string>
-    <string name="player_error_connectionLost">Bağlantı kesildi\nSilo sunucuya yeniden bağlanamadı. Bağlantınızı kontrol edin, ardından kaldığınız yerden devam etmek için tekrar deneyin.</string>
+    <string name="player_error_connectionLost">Bağlantı kesildi\nGrainwave sunucuya yeniden bağlanamadı. Bağlantınızı kontrol edin, ardından kaldığınız yerden devam etmek için tekrar deneyin.</string>
     <string name="player_error_damagedVideo">Bu video dosyası hasarlı görünüyor. Başka bir sürüm deneyin veya sorunu sunucu yöneticinize bildirin.</string>
     <string name="player_error_directUnavailable">Şu anda doğrudan bağlantı kullanılamıyor ve bu cihaz “Yalnızca doğrudan” olarak ayarlı.</string>
     <string name="player_error_loadFailed">İçerik yüklenemedi: %1$s</string>
@@ -3073,13 +3073,13 @@
     <string name="profiles_delete_option">Profili sil</string>
     <string name="profiles_delete_titleQuoted">“%1$s” silinsin mi?</string>
     <string name="profiles_edit_age">En yüksek önerilen yaş</string>
-    <string name="profiles_edit_allowancesError">Silo, tek tek içeriklere izin verip veremeyeceğinizi kontrol edemedi.</string>
+    <string name="profiles_edit_allowancesError">Grainwave, tek tek içeriklere izin verip veremeyeceğinizi kontrol edemedi.</string>
     <string name="profiles_edit_initials">Baş harfleri kullan</string>
     <string name="profiles_edit_noLimit">Sınır yok</string>
     <string name="profiles_edit_photo">Fotoğraf seç</string>
-    <string name="profiles_edit_photoError">Başka bir fotoğraf seçin. Silo bu görüntüyü okuyamadı.</string>
+    <string name="profiles_edit_photoError">Başka bir fotoğraf seçin. Grainwave bu görüntüyü okuyamadı.</string>
     <string name="profiles_edit_photoOnly">Fotoğraf kaydedildi. Tekrar denemeden önce diğer değişiklikleri kontrol edin.</string>
-    <string name="profiles_edit_photoUnconfirmed">Fotoğraf kaydedildi. Silo diğer değişiklikleri doğrulayamadı. Tekrar denemeden önce profili kontrol edin.</string>
+    <string name="profiles_edit_photoUnconfirmed">Fotoğraf kaydedildi. Grainwave diğer değişiklikleri doğrulayamadı. Tekrar denemeden önce profili kontrol edin.</string>
     <string name="profiles_edit_pinHintTv">Yeni 4 haneli PIN (korumak için boş bırakın)</string>
     <string name="profiles_edit_pinLabel">Yeni 4 haneli PIN (mevcut PIN’i korumak için boş bırakın)</string>
     <string name="profiles_edit_quality">En yüksek oynatma kalitesi</string>
@@ -3087,7 +3087,7 @@
     <string name="profiles_edit_save">Değişiklikleri kaydet</string>
     <string name="profiles_edit_subtitle">Bir görünüm seçin ve bu profili güncelleyin.</string>
     <string name="profiles_edit_title">Profili düzenle</string>
-    <string name="profiles_edit_unconfirmed">Tekrar denemeden önce profili kontrol edin. Silo değişikliği doğrulayamadı.</string>
+    <string name="profiles_edit_unconfirmed">Tekrar denemeden önce profili kontrol edin. Grainwave değişikliği doğrulayamadı.</string>
     <string name="profiles_error_deleteFailed">Profil silinemedi</string>
     <string name="profiles_error_enterName">Bir profil adı girin</string>
     <string name="profiles_error_loadFailed">Profiller yüklenemedi</string>
@@ -4396,7 +4396,7 @@
     <string name="setup_protocol_field">Protokol</string>
     <string name="setup_recent">Son kullanılanlar</string>
     <string name="setup_recovery_badgeNotRecognized">Tanınmadı</string>
-    <string name="setup_recovery_error_forgetFailed">Silo bu sunucuyu unutamadı. Tekrar deneyin.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave bu sunucuyu unutamadı. Tekrar deneyin.</string>
     <string name="setup_recovery_forget">Bu sunucuyu unut</string>
     <string name="setup_recovery_forgetBody">Bu işlem, %1$s sunucusu için kaydedilmiş bağlantıyı ve oturum açma bilgilerini bu cihazdan kaldırır. Bu işlem geri alınamaz.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Bu işlem, bu sunucu için kaydedilmiş bağlantıyı ve oturum açma bilgilerini bu cihazdan kaldırır. Bu işlem geri alınamaz.</string>
@@ -4409,11 +4409,11 @@
     <string name="setup_recovery_serverAddress">Sunucu adresi: %1$s</string>
     <string name="setup_recovery_serverChanged">Sunucu kontrol edilirken değişti. Tekrar deneyin.</string>
     <string name="setup_recovery_serverFallback">Sunucunuz</string>
-    <string name="setup_recovery_stillAppUpdate">Bu sunucu hâlâ Silo’nun daha yeni bir sürümünü gerektiriyor.</string>
+    <string name="setup_recovery_stillAppUpdate">Bu sunucu hâlâ Grainwave’in daha yeni bir sürümünü gerektiriyor.</string>
     <string name="setup_recovery_stillNotRecognized">Bu adres hâlâ bir Silo sunucusuna benzemiyor.</string>
     <string name="setup_recovery_stillServerUpdate">Bu sunucunun hâlâ güncellenmesi gerekiyor.</string>
     <string name="setup_recovery_stillUnreachable">Bu sunucuya hâlâ ulaşılamıyor. Kayıtlı oturum açma bilgileriniz değişmedi.</string>
-    <string name="setup_recovery_titleAppUpdate">Silo’yu güncelleyin</string>
+    <string name="setup_recovery_titleAppUpdate">Grainwave’i güncelleyin</string>
     <string name="setup_recovery_titleNotRecognized">Bu sunucu açılamıyor</string>
     <string name="setup_scheme_auto">Otomatik</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5099,10 +5099,10 @@
     <string name="upNext_startFailedWithError">Sonraki bölüm başlatılamadı: %1$s Tekrar deneyin veya geri dönün.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Sonraki bölüm başlatılamadı: %1$s Tekrar deneyin, Devam edenler satırından bir şey seçin veya geri dönün.</string>
     <string name="upNext_stopShuffling">Karıştırmayı durdur</string>
-    <string name="update_appRequired">Bu sunucuyu kullanmaya devam etmek için Silo’yu güncelleyin.</string>
+    <string name="update_appRequired">Bu sunucuyu kullanmaya devam etmek için Grainwave’i güncelleyin.</string>
     <string name="update_body">Bu sunucu, bu uygulamanın artık desteklemediği eski bir Silo sürümünü çalıştırıyor. Sunucuyu güncelleyip tekrar deneyin.</string>
     <string name="update_headline">Sunucu güncellemesi gerekiyor</string>
-    <string name="update_serverRequired">Silo’nun bu sürümünün kullanabilmesi için bu sunucunun güncellenmesi gerekiyor.</string>
+    <string name="update_serverRequired">Grainwave’in bu sürümünün kullanabilmesi için bu sunucunun güncellenmesi gerekiyor.</string>
     <string name="watchParty_action_dismiss">Kapat</string>
     <string name="watchParty_activity_joined">%1$s partiye katıldı</string>
     <string name="watchParty_activity_left">%1$s partiden ayrıldı</string>

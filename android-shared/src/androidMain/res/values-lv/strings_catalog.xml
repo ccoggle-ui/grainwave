@@ -438,7 +438,7 @@
     <string name="collections_error_missingLibrary">Nav atlasīta bibliotēka</string>
     <string name="collections_error_reload">Neizdevās vēlreiz ielādēt kolekciju</string>
     <string name="collections_error_removeItem">Neizdevās noņemt vienumu</string>
-    <string name="collections_error_unconfirmedChange">Silo neizdevās apstiprināt šīs izmaiņas. Pirms atkārtota mēģinājuma ielādējiet vēlreiz, lai pārbaudītu, vai tās tika saglabātas.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave neizdevās apstiprināt šīs izmaiņas. Pirms atkārtota mēģinājuma ielādējiet vēlreiz, lai pārbaudītu, vai tās tika saglabātas.</string>
     <plurals name="collections_itemCount">
         <item quantity="zero">%2$s vienumi</item>
         <item quantity="one">%2$s vienums</item>
@@ -1284,7 +1284,7 @@
     <string name="downloads_error_monitorChanged">Šī seriāla pārraudzība serverī tika mainīta. Mēģiniet vēlreiz.</string>
     <string name="downloads_error_monitorRemoved">Šis seriāls vairs netiek pārraudzīts.</string>
     <string name="downloads_error_monitoredFailed">Pārraudzītā lejupielāde neizdevās</string>
-    <string name="downloads_error_monitoringUncertain">Silo neizdevās apstiprināt pārraudzības izmaiņas. Pārbaudiet šo seriālu vēlreiz, kad atkal būsiet tiešsaistē.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave neizdevās apstiprināt pārraudzības izmaiņas. Pārbaudiet šo seriālu vēlreiz, kad atkal būsiet tiešsaistē.</string>
     <string name="downloads_error_needsLogin">Lejupielādēm nepieciešama saglabāta pierakstīšanās.</string>
     <string name="downloads_error_ownerChanged">Lejupielādes īpašnieks mainījās.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1562,7 +1562,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Tikai šī epizode</string>
     <string name="downloads_settings_deleteWatched">Dzēst pēc noskatīšanās</string>
     <string name="downloads_settings_otherData">Citi lejupielāžu dati</string>
-    <string name="downloads_settings_otherDataFooter">Saglabāti citiem serveriem, citiem profiliem vai citās Silo versijās. Šim profilam tie netiek rādīti sadaļā „Lejupielādes”.</string>
+    <string name="downloads_settings_otherDataFooter">Saglabāti citiem serveriem, citiem profiliem vai citās Grainwave versijās. Šim profilam tie netiek rādīti sadaļā „Lejupielādes”.</string>
     <string name="downloads_settings_otherProfiles">Citi profili un konti šajā serverī</string>
     <string name="downloads_settings_otherServer">Cits jūsu pievienots serveris</string>
     <string name="downloads_settings_remove">Noņemt</string>
@@ -2626,7 +2626,7 @@
     <string name="player_creditsUpNext_autoPlay">Sāksies automātiski pēc titriem</string>
     <string name="player_creditsUpNext_autoPlayOff">Automātiskā atskaņošana ir izslēgta</string>
     <string name="player_error_cantPlayTitle">Šo vienumu nevar atskaņot</string>
-    <string name="player_error_connectionLost">Savienojums zaudēts\nSilo neizdevās atkārtoti izveidot savienojumu ar serveri. Pārbaudiet savienojumu un mēģiniet vēlreiz, lai turpinātu no vietas, kur pārtraucāt.</string>
+    <string name="player_error_connectionLost">Savienojums zaudēts\nGrainwave neizdevās atkārtoti izveidot savienojumu ar serveri. Pārbaudiet savienojumu un mēģiniet vēlreiz, lai turpinātu no vietas, kur pārtraucāt.</string>
     <string name="player_error_damagedVideo">Šis video fails, šķiet, ir bojāts. Izmēģiniet citu versiju vai ziņojiet par problēmu servera administratoram.</string>
     <string name="player_error_directUnavailable">Tiešs savienojums pašlaik nav pieejams, un šajā ierīcē ir iestatīts „Tikai tiešais savienojums”.</string>
     <string name="player_error_loadFailed">Neizdevās ielādēt saturu: %1$s</string>
@@ -3181,13 +3181,13 @@
     <string name="profiles_delete_option">Dzēst profilu</string>
     <string name="profiles_delete_titleQuoted">Vai dzēst profilu „%1$s”?</string>
     <string name="profiles_edit_age">Maksimālais ieteicamais vecums</string>
-    <string name="profiles_edit_allowancesError">Silo neizdevās pārbaudīt, vai varat atļaut atsevišķus nosaukumus.</string>
+    <string name="profiles_edit_allowancesError">Grainwave neizdevās pārbaudīt, vai varat atļaut atsevišķus nosaukumus.</string>
     <string name="profiles_edit_initials">Izmantot iniciāļus</string>
     <string name="profiles_edit_noLimit">Bez ierobežojuma</string>
     <string name="profiles_edit_photo">Izvēlēties fotoattēlu</string>
-    <string name="profiles_edit_photoError">Izvēlieties citu fotoattēlu. Silo neizdevās nolasīt šo attēlu.</string>
+    <string name="profiles_edit_photoError">Izvēlieties citu fotoattēlu. Grainwave neizdevās nolasīt šo attēlu.</string>
     <string name="profiles_edit_photoOnly">Fotoattēls tika saglabāts. Pirms mēģināt vēlreiz, pārbaudiet pārējās izmaiņas.</string>
-    <string name="profiles_edit_photoUnconfirmed">Fotoattēls tika saglabāts. Silo neizdevās apstiprināt pārējās izmaiņas. Pirms mēģināt vēlreiz, pārbaudiet profilu.</string>
+    <string name="profiles_edit_photoUnconfirmed">Fotoattēls tika saglabāts. Grainwave neizdevās apstiprināt pārējās izmaiņas. Pirms mēģināt vēlreiz, pārbaudiet profilu.</string>
     <string name="profiles_edit_pinHintTv">Jauns 4 ciparu PIN (atstājiet tukšu, lai saglabātu)</string>
     <string name="profiles_edit_pinLabel">Jauns 4 ciparu PIN (atstājiet tukšu, lai saglabātu pašreizējo)</string>
     <string name="profiles_edit_quality">Maksimālā atskaņošanas kvalitāte</string>
@@ -3195,7 +3195,7 @@
     <string name="profiles_edit_save">Saglabāt izmaiņas</string>
     <string name="profiles_edit_subtitle">Izvēlieties izskatu un atjauniniet šo profilu.</string>
     <string name="profiles_edit_title">Rediģēt profilu</string>
-    <string name="profiles_edit_unconfirmed">Pirms mēģināt vēlreiz, pārbaudiet profilu. Silo neizdevās apstiprināt izmaiņas.</string>
+    <string name="profiles_edit_unconfirmed">Pirms mēģināt vēlreiz, pārbaudiet profilu. Grainwave neizdevās apstiprināt izmaiņas.</string>
     <string name="profiles_error_deleteFailed">Neizdevās dzēst profilu</string>
     <string name="profiles_error_enterName">Ievadiet profila nosaukumu</string>
     <string name="profiles_error_loadFailed">Neizdevās ielādēt profilus</string>
@@ -4522,7 +4522,7 @@
     <string name="setup_protocol_field">Protokols</string>
     <string name="setup_recent">Nesenie</string>
     <string name="setup_recovery_badgeNotRecognized">Nav atpazīts</string>
-    <string name="setup_recovery_error_forgetFailed">Silo neizdevās aizmirst šo serveri. Mēģiniet vēlreiz.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave neizdevās aizmirst šo serveri. Mēģiniet vēlreiz.</string>
     <string name="setup_recovery_forget">Aizmirst šo serveri</string>
     <string name="setup_recovery_forgetBody">Tādējādi no šīs ierīces tiks noņemti servera %1$s saglabātais savienojums un pierakstīšanās akreditācijas dati. Šo darbību nevar atsaukt.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Tādējādi no šīs ierīces tiks noņemti šī servera saglabātais savienojums un pierakstīšanās akreditācijas dati. Šo darbību nevar atsaukt.</string>
@@ -4535,11 +4535,11 @@
     <string name="setup_recovery_serverAddress">Servera adrese: %1$s</string>
     <string name="setup_recovery_serverChanged">Serveris mainījās, kamēr tika pārbaudīts. Mēģiniet vēlreiz.</string>
     <string name="setup_recovery_serverFallback">Jūsu serveris</string>
-    <string name="setup_recovery_stillAppUpdate">Šim serverim joprojām nepieciešama jaunāka Silo versija.</string>
+    <string name="setup_recovery_stillAppUpdate">Šim serverim joprojām nepieciešama jaunāka Grainwave versija.</string>
     <string name="setup_recovery_stillNotRecognized">Šī adrese joprojām neizskatās pēc Silo servera.</string>
     <string name="setup_recovery_stillServerUpdate">Šis serveris joprojām ir jāatjaunina.</string>
     <string name="setup_recovery_stillUnreachable">Joprojām neizdodas sasniegt šo serveri. Jūsu saglabātā pierakstīšanās informācija nav mainīta.</string>
-    <string name="setup_recovery_titleAppUpdate">Atjauniniet Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Atjauniniet Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">Nevar atvērt šo serveri</string>
     <string name="setup_scheme_auto">Auto</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5229,10 +5229,10 @@
     <string name="upNext_startFailedWithError">Neizdevās sākt nākamo epizodi: %1$s Mēģiniet vēlreiz vai atgriezieties.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Neizdevās sākt nākamo epizodi: %1$s Mēģiniet vēlreiz, izvēlieties kaut ko no rindas „Nepabeigtie” vai atgriezieties.</string>
     <string name="upNext_stopShuffling">Pārtraukt jaukšanu</string>
-    <string name="update_appRequired">Atjauniniet Silo, lai turpinātu izmantot šo serveri.</string>
+    <string name="update_appRequired">Atjauniniet Grainwave, lai turpinātu izmantot šo serveri.</string>
     <string name="update_body">Šajā serverī darbojas vecāka Silo versija, ko šī lietotne vairs neatbalsta. Atjauniniet serveri un mēģiniet vēlreiz.</string>
     <string name="update_headline">Nepieciešams servera atjauninājums</string>
-    <string name="update_serverRequired">Šis serveris ir jāatjaunina, lai šī Silo versija varētu to izmantot.</string>
+    <string name="update_serverRequired">Šis serveris ir jāatjaunina, lai šī Grainwave versija varētu to izmantot.</string>
     <string name="watchParty_action_dismiss">Aizvērt</string>
     <string name="watchParty_activity_joined">%1$s pievienojās Watch Party</string>
     <string name="watchParty_activity_left">%1$s izgāja no Watch Party</string>

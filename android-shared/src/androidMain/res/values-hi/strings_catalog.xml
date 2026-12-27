@@ -426,7 +426,7 @@
     <string name="collections_error_missingLibrary">कोई लाइब्रेरी नहीं चुनी गई</string>
     <string name="collections_error_reload">कलेक्शन फिर से लोड नहीं किया जा सका</string>
     <string name="collections_error_removeItem">आइटम नहीं हटाया जा सका</string>
-    <string name="collections_error_unconfirmedChange">Silo इस बदलाव की पुष्टि नहीं कर सका। फिर से कोशिश करने से पहले, फिर से लोड करके देखें कि यह सेव हुआ था या नहीं।</string>
+    <string name="collections_error_unconfirmedChange">Grainwave इस बदलाव की पुष्टि नहीं कर सका। फिर से कोशिश करने से पहले, फिर से लोड करके देखें कि यह सेव हुआ था या नहीं।</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s आइटम</item>
         <item quantity="other">%2$s आइटम</item>
@@ -1243,7 +1243,7 @@
     <string name="downloads_error_monitorChanged">सर्वर पर इस सीरीज़ की मॉनिटरिंग बदल गई। फिर से कोशिश करें।</string>
     <string name="downloads_error_monitorRemoved">इस सीरीज़ को अब मॉनिटर नहीं किया जा रहा है।</string>
     <string name="downloads_error_monitoredFailed">मॉनिटर किया गया डाउनलोड विफल रहा</string>
-    <string name="downloads_error_monitoringUncertain">Silo मॉनिटरिंग में हुए बदलाव की पुष्टि नहीं कर सका। ऑनलाइन वापस आने पर इस सीरीज़ को फिर से जाँचें।</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave मॉनिटरिंग में हुए बदलाव की पुष्टि नहीं कर सका। ऑनलाइन वापस आने पर इस सीरीज़ को फिर से जाँचें।</string>
     <string name="downloads_error_needsLogin">डाउनलोड के लिए सेव किया गया लॉगिन ज़रूरी है।</string>
     <string name="downloads_error_ownerChanged">डाउनलोड का मालिक बदल गया।</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1498,7 +1498,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">सिर्फ़ यह एपिसोड</string>
     <string name="downloads_settings_deleteWatched">देखने के बाद मिटाएँ</string>
     <string name="downloads_settings_otherData">अन्य डाउनलोड डेटा</string>
-    <string name="downloads_settings_otherDataFooter">अन्य सर्वरों या अन्य प्रोफ़ाइलों के लिए, या Silo के अन्य वर्शन द्वारा सेव किया गया। यह इस प्रोफ़ाइल के डाउनलोड में नहीं दिखता।</string>
+    <string name="downloads_settings_otherDataFooter">अन्य सर्वरों या अन्य प्रोफ़ाइलों के लिए, या Grainwave के अन्य वर्शन द्वारा सेव किया गया। यह इस प्रोफ़ाइल के डाउनलोड में नहीं दिखता।</string>
     <string name="downloads_settings_otherProfiles">इस सर्वर पर अन्य प्रोफ़ाइलें और खाते</string>
     <string name="downloads_settings_otherServer">आपके द्वारा जोड़ा गया कोई दूसरा सर्वर</string>
     <string name="downloads_settings_remove">हटाएँ</string>
@@ -2532,7 +2532,7 @@
     <string name="player_creditsUpNext_autoPlay">क्रेडिट के बाद अपने-आप शुरू होगा</string>
     <string name="player_creditsUpNext_autoPlayOff">ऑटो-प्ले बंद है</string>
     <string name="player_error_cantPlayTitle">यह टाइटल नहीं चलाया जा सकता</string>
-    <string name="player_error_connectionLost">कनेक्शन टूट गया\nSilo सर्वर से फिर से कनेक्ट नहीं हो सका। अपना कनेक्शन जाँचें, फिर जहाँ छोड़ा था वहीं से जारी रखने के लिए फिर से कोशिश करें।</string>
+    <string name="player_error_connectionLost">कनेक्शन टूट गया\nGrainwave सर्वर से फिर से कनेक्ट नहीं हो सका। अपना कनेक्शन जाँचें, फिर जहाँ छोड़ा था वहीं से जारी रखने के लिए फिर से कोशिश करें।</string>
     <string name="player_error_damagedVideo">यह वीडियो फ़ाइल खराब लग रही है। कोई दूसरा वर्शन आज़माएँ या अपने सर्वर एडमिनिस्ट्रेटर को इस समस्या की रिपोर्ट करें।</string>
     <string name="player_error_directUnavailable">अभी डायरेक्ट कनेक्शन उपलब्ध नहीं है, और यह डिवाइस “सिर्फ़ डायरेक्ट” पर सेट है।</string>
     <string name="player_error_loadFailed">कॉन्टेंट लोड नहीं किया जा सका: %1$s</string>
@@ -3073,13 +3073,13 @@
     <string name="profiles_delete_option">प्रोफ़ाइल मिटाएँ</string>
     <string name="profiles_delete_titleQuoted">“%1$s” मिटाएँ?</string>
     <string name="profiles_edit_age">अधिकतम सुझाई गई आयु</string>
-    <string name="profiles_edit_allowancesError">Silo यह जाँच नहीं कर सका कि अलग-अलग टाइटल को अनुमति दी जा सकती है या नहीं।</string>
+    <string name="profiles_edit_allowancesError">Grainwave यह जाँच नहीं कर सका कि अलग-अलग टाइटल को अनुमति दी जा सकती है या नहीं।</string>
     <string name="profiles_edit_initials">इनिशियल इस्तेमाल करें</string>
     <string name="profiles_edit_noLimit">कोई सीमा नहीं</string>
     <string name="profiles_edit_photo">फ़ोटो चुनें</string>
-    <string name="profiles_edit_photoError">कोई दूसरी फ़ोटो चुनें। Silo इस इमेज को पढ़ नहीं सका।</string>
+    <string name="profiles_edit_photoError">कोई दूसरी फ़ोटो चुनें। Grainwave इस इमेज को पढ़ नहीं सका।</string>
     <string name="profiles_edit_photoOnly">फ़ोटो सेव हो गई। फिर से कोशिश करने से पहले बाकी बदलाव जाँचें।</string>
-    <string name="profiles_edit_photoUnconfirmed">फ़ोटो सेव हो गई। Silo बाकी बदलावों की पुष्टि नहीं कर सका। फिर से कोशिश करने से पहले प्रोफ़ाइल जाँचें।</string>
+    <string name="profiles_edit_photoUnconfirmed">फ़ोटो सेव हो गई। Grainwave बाकी बदलावों की पुष्टि नहीं कर सका। फिर से कोशिश करने से पहले प्रोफ़ाइल जाँचें।</string>
     <string name="profiles_edit_pinHintTv">नया 4 अंकों का PIN (रखने के लिए खाली छोड़ें)</string>
     <string name="profiles_edit_pinLabel">नया 4 अंकों का PIN (मौजूदा PIN रखने के लिए खाली छोड़ें)</string>
     <string name="profiles_edit_quality">अधिकतम प्लेबैक क्वालिटी</string>
@@ -3087,7 +3087,7 @@
     <string name="profiles_edit_save">बदलाव सेव करें</string>
     <string name="profiles_edit_subtitle">कोई लुक चुनें और इस प्रोफ़ाइल को अपडेट करें।</string>
     <string name="profiles_edit_title">प्रोफ़ाइल में बदलाव करें</string>
-    <string name="profiles_edit_unconfirmed">फिर से कोशिश करने से पहले प्रोफ़ाइल जाँचें। Silo बदलाव की पुष्टि नहीं कर सका।</string>
+    <string name="profiles_edit_unconfirmed">फिर से कोशिश करने से पहले प्रोफ़ाइल जाँचें। Grainwave बदलाव की पुष्टि नहीं कर सका।</string>
     <string name="profiles_error_deleteFailed">प्रोफ़ाइल मिटाई नहीं जा सकी</string>
     <string name="profiles_error_enterName">प्रोफ़ाइल का नाम डालें</string>
     <string name="profiles_error_loadFailed">प्रोफ़ाइलें लोड नहीं की जा सकीं</string>
@@ -4396,7 +4396,7 @@
     <string name="setup_protocol_field">प्रोटोकॉल</string>
     <string name="setup_recent">हाल ही के</string>
     <string name="setup_recovery_badgeNotRecognized">पहचाना नहीं गया</string>
-    <string name="setup_recovery_error_forgetFailed">Silo इस सर्वर को भूल नहीं सका। फिर से कोशिश करें।</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave इस सर्वर को भूल नहीं सका। फिर से कोशिश करें।</string>
     <string name="setup_recovery_forget">इस सर्वर को भूल जाएँ</string>
     <string name="setup_recovery_forgetBody">इससे इस डिवाइस से सर्वर %1$s का सेव किया गया कनेक्शन और साइन-इन क्रेडेंशियल हट जाएँगे। इसे पहले जैसा नहीं किया जा सकता।</string>
     <string name="setup_recovery_forgetBodyUnnamed">इससे इस डिवाइस से इस सर्वर का सेव किया गया कनेक्शन और साइन-इन क्रेडेंशियल हट जाएँगे। इसे पहले जैसा नहीं किया जा सकता।</string>
@@ -4409,11 +4409,11 @@
     <string name="setup_recovery_serverAddress">सर्वर का पता: %1$s</string>
     <string name="setup_recovery_serverChanged">जाँच के दौरान सर्वर बदल गया। फिर से कोशिश करें।</string>
     <string name="setup_recovery_serverFallback">आपका सर्वर</string>
-    <string name="setup_recovery_stillAppUpdate">इस सर्वर के लिए अब भी Silo का नया वर्शन ज़रूरी है।</string>
+    <string name="setup_recovery_stillAppUpdate">इस सर्वर के लिए अब भी Grainwave का नया वर्शन ज़रूरी है।</string>
     <string name="setup_recovery_stillNotRecognized">यह पता अब भी Silo सर्वर जैसा नहीं लग रहा है।</string>
     <string name="setup_recovery_stillServerUpdate">इस सर्वर को अब भी अपडेट करना ज़रूरी है।</string>
     <string name="setup_recovery_stillUnreachable">इस सर्वर तक अब भी नहीं पहुँचा जा सका। साइन-इन की आपकी सेव की गई जानकारी नहीं बदली है।</string>
-    <string name="setup_recovery_titleAppUpdate">Silo अपडेट करें</string>
+    <string name="setup_recovery_titleAppUpdate">Grainwave अपडेट करें</string>
     <string name="setup_recovery_titleNotRecognized">यह सर्वर खोला नहीं जा सकता</string>
     <string name="setup_scheme_auto">ऑटो</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5099,10 +5099,10 @@
     <string name="upNext_startFailedWithError">अगला एपिसोड शुरू नहीं किया जा सका: %1$s फिर से कोशिश करें या वापस जाएँ।</string>
     <string name="upNext_startFailedWithErrorOnDeck">अगला एपिसोड शुरू नहीं किया जा सका: %1$s फिर से कोशिश करें, “जारी” में से कुछ चुनें या वापस जाएँ।</string>
     <string name="upNext_stopShuffling">शफ़ल बंद करें</string>
-    <string name="update_appRequired">इस सर्वर का इस्तेमाल जारी रखने के लिए Silo अपडेट करें।</string>
+    <string name="update_appRequired">इस सर्वर का इस्तेमाल जारी रखने के लिए Grainwave अपडेट करें।</string>
     <string name="update_body">यह सर्वर Silo की पुरानी रिलीज़ चला रहा है, जिसे यह ऐप अब सपोर्ट नहीं करता। सर्वर अपडेट करें, फिर दोबारा कोशिश करें।</string>
     <string name="update_headline">सर्वर अपडेट ज़रूरी है</string>
-    <string name="update_serverRequired">Silo के इस वर्शन से इस सर्वर का इस्तेमाल करने से पहले सर्वर को अपडेट करना होगा।</string>
+    <string name="update_serverRequired">Grainwave के इस वर्शन से इस सर्वर का इस्तेमाल करने से पहले सर्वर को अपडेट करना होगा।</string>
     <string name="watchParty_action_dismiss">खारिज करें</string>
     <string name="watchParty_activity_joined">%1$s अब पार्टी में हैं</string>
     <string name="watchParty_activity_left">%1$s ने पार्टी छोड़ दी</string>

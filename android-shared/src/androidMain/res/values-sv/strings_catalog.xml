@@ -426,7 +426,7 @@
     <string name="collections_error_missingLibrary">Inget bibliotek har valts</string>
     <string name="collections_error_reload">Kunde inte läsa in samlingen igen</string>
     <string name="collections_error_removeItem">Kunde inte ta bort objektet</string>
-    <string name="collections_error_unconfirmedChange">Silo kunde inte bekräfta ändringen. Läs in igen för att kontrollera om den sparades innan du försöker på nytt.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave kunde inte bekräfta ändringen. Läs in igen för att kontrollera om den sparades innan du försöker på nytt.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s objekt</item>
         <item quantity="other">%2$s objekt</item>
@@ -1243,7 +1243,7 @@
     <string name="downloads_error_monitorChanged">Bevakningen av den här serien har ändrats på servern. Försök igen.</string>
     <string name="downloads_error_monitorRemoved">Den här serien bevakas inte längre.</string>
     <string name="downloads_error_monitoredFailed">Bevakad nedladdning misslyckades</string>
-    <string name="downloads_error_monitoringUncertain">Silo kunde inte bekräfta ändringen av bevakningen. Kontrollera serien igen när du är online.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave kunde inte bekräfta ändringen av bevakningen. Kontrollera serien igen när du är online.</string>
     <string name="downloads_error_needsLogin">Nedladdningar kräver en sparad inloggning.</string>
     <string name="downloads_error_ownerChanged">Nedladdningens ägare har ändrats.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1498,7 +1498,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Bara det här avsnittet</string>
     <string name="downloads_settings_deleteWatched">Radera efter visning</string>
     <string name="downloads_settings_otherData">Övrig nedladdningsdata</string>
-    <string name="downloads_settings_otherDataFooter">Sparad för andra servrar, andra profiler eller av andra versioner av Silo. Den visas inte under Nedladdningar för den här profilen.</string>
+    <string name="downloads_settings_otherDataFooter">Sparad för andra servrar, andra profiler eller av andra versioner av Grainwave. Den visas inte under Nedladdningar för den här profilen.</string>
     <string name="downloads_settings_otherProfiles">Andra profiler och konton på den här servern</string>
     <string name="downloads_settings_otherServer">En annan server som du har lagt till</string>
     <string name="downloads_settings_remove">Ta bort</string>
@@ -2532,7 +2532,7 @@
     <string name="player_creditsUpNext_autoPlay">Startar automatiskt efter eftertexterna</string>
     <string name="player_creditsUpNext_autoPlayOff">Automatisk uppspelning är av</string>
     <string name="player_error_cantPlayTitle">Det går inte att spela upp den här titeln</string>
-    <string name="player_error_connectionLost">Anslutningen bröts\nSilo kunde inte återansluta till servern. Kontrollera anslutningen och försök sedan igen för att fortsätta där du slutade.</string>
+    <string name="player_error_connectionLost">Anslutningen bröts\nGrainwave kunde inte återansluta till servern. Kontrollera anslutningen och försök sedan igen för att fortsätta där du slutade.</string>
     <string name="player_error_damagedVideo">Videofilen verkar vara skadad. Prova en annan version eller rapportera problemet till serverns administratör.</string>
     <string name="player_error_directUnavailable">Det finns ingen direktanslutning just nu, och den här enheten är inställd på Endast direkt.</string>
     <string name="player_error_loadFailed">Det gick inte att läsa in innehållet: %1$s</string>
@@ -3073,13 +3073,13 @@
     <string name="profiles_delete_option">Radera profil</string>
     <string name="profiles_delete_titleQuoted">Radera ”%1$s”?</string>
     <string name="profiles_edit_age">Högsta rekommenderade ålder</string>
-    <string name="profiles_edit_allowancesError">Silo kunde inte kontrollera om du kan tillåta enskilda titlar.</string>
+    <string name="profiles_edit_allowancesError">Grainwave kunde inte kontrollera om du kan tillåta enskilda titlar.</string>
     <string name="profiles_edit_initials">Använd initialer</string>
     <string name="profiles_edit_noLimit">Ingen gräns</string>
     <string name="profiles_edit_photo">Välj foto</string>
-    <string name="profiles_edit_photoError">Välj ett annat foto. Silo kunde inte läsa den här bilden.</string>
+    <string name="profiles_edit_photoError">Välj ett annat foto. Grainwave kunde inte läsa den här bilden.</string>
     <string name="profiles_edit_photoOnly">Fotot sparades. Kontrollera de andra ändringarna innan du försöker igen.</string>
-    <string name="profiles_edit_photoUnconfirmed">Fotot sparades. Silo kunde inte bekräfta de andra ändringarna. Kontrollera profilen innan du försöker igen.</string>
+    <string name="profiles_edit_photoUnconfirmed">Fotot sparades. Grainwave kunde inte bekräfta de andra ändringarna. Kontrollera profilen innan du försöker igen.</string>
     <string name="profiles_edit_pinHintTv">Ny 4-siffrig PIN-kod (lämna tomt för att behålla)</string>
     <string name="profiles_edit_pinLabel">Ny 4-siffrig PIN-kod (lämna tomt för att behålla nuvarande)</string>
     <string name="profiles_edit_quality">Högsta uppspelningskvalitet</string>
@@ -3087,7 +3087,7 @@
     <string name="profiles_edit_save">Spara ändringar</string>
     <string name="profiles_edit_subtitle">Välj ett utseende och uppdatera profilen.</string>
     <string name="profiles_edit_title">Redigera profil</string>
-    <string name="profiles_edit_unconfirmed">Kontrollera profilen innan du försöker igen. Silo kunde inte bekräfta ändringen.</string>
+    <string name="profiles_edit_unconfirmed">Kontrollera profilen innan du försöker igen. Grainwave kunde inte bekräfta ändringen.</string>
     <string name="profiles_error_deleteFailed">Det gick inte att radera profilen</string>
     <string name="profiles_error_enterName">Ange ett profilnamn</string>
     <string name="profiles_error_loadFailed">Det gick inte att läsa in profiler</string>
@@ -4396,7 +4396,7 @@
     <string name="setup_protocol_field">Protokoll</string>
     <string name="setup_recent">Senaste</string>
     <string name="setup_recovery_badgeNotRecognized">Känns inte igen</string>
-    <string name="setup_recovery_error_forgetFailed">Silo kunde inte glömma den här servern. Försök igen.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave kunde inte glömma den här servern. Försök igen.</string>
     <string name="setup_recovery_forget">Glöm den här servern</string>
     <string name="setup_recovery_forgetBody">Det här tar bort den sparade anslutningen och inloggningsuppgifterna för servern %1$s från den här enheten. Det går inte att ångra.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Det här tar bort den sparade anslutningen och inloggningsuppgifterna för den här servern från den här enheten. Det går inte att ångra.</string>
@@ -4409,11 +4409,11 @@
     <string name="setup_recovery_serverAddress">Serveradress: %1$s</string>
     <string name="setup_recovery_serverChanged">Servern ändrades medan den kontrollerades. Försök igen.</string>
     <string name="setup_recovery_serverFallback">Din server</string>
-    <string name="setup_recovery_stillAppUpdate">Servern kräver fortfarande en nyare version av Silo.</string>
+    <string name="setup_recovery_stillAppUpdate">Servern kräver fortfarande en nyare version av Grainwave.</string>
     <string name="setup_recovery_stillNotRecognized">Adressen ser fortfarande inte ut som en Silo-server.</string>
     <string name="setup_recovery_stillServerUpdate">Servern behöver fortfarande uppdateras.</string>
     <string name="setup_recovery_stillUnreachable">Det går fortfarande inte att nå servern. Dina sparade inloggningsuppgifter är oförändrade.</string>
-    <string name="setup_recovery_titleAppUpdate">Uppdatera Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Uppdatera Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">Det går inte att öppna servern</string>
     <string name="setup_scheme_auto">Auto</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5099,10 +5099,10 @@
     <string name="upNext_startFailedWithError">Det gick inte att starta nästa avsnitt: %1$s Försök igen eller gå tillbaka.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Det gick inte att starta nästa avsnitt: %1$s Försök igen, välj något från Pågående eller gå tillbaka.</string>
     <string name="upNext_stopShuffling">Sluta blanda</string>
-    <string name="update_appRequired">Uppdatera Silo för att fortsätta använda den här servern.</string>
+    <string name="update_appRequired">Uppdatera Grainwave för att fortsätta använda den här servern.</string>
     <string name="update_body">Den här servern kör en äldre version av Silo som appen inte längre stöder. Uppdatera servern och försök sedan igen.</string>
     <string name="update_headline">Serveruppdatering krävs</string>
-    <string name="update_serverRequired">Den här servern måste uppdateras innan den här versionen av Silo kan använda den.</string>
+    <string name="update_serverRequired">Den här servern måste uppdateras innan den här versionen av Grainwave kan använda den.</string>
     <string name="watchParty_action_dismiss">Stäng</string>
     <string name="watchParty_activity_joined">%1$s gick med i Watch Partyn</string>
     <string name="watchParty_activity_left">%1$s lämnade Watch Partyn</string>

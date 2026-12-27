@@ -414,7 +414,7 @@
     <string name="collections_error_missingLibrary">Perpustakaan belum dipilih</string>
     <string name="collections_error_reload">Tidak dapat memuat ulang koleksi</string>
     <string name="collections_error_removeItem">Tidak dapat menghapus item</string>
-    <string name="collections_error_unconfirmedChange">Silo tidak dapat mengonfirmasi perubahan ini. Muat ulang untuk memeriksa apakah perubahan sudah disimpan sebelum mencoba lagi.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave tidak dapat mengonfirmasi perubahan ini. Muat ulang untuk memeriksa apakah perubahan sudah disimpan sebelum mencoba lagi.</string>
     <plurals name="collections_itemCount">
         <item quantity="other">%2$s item</item>
     </plurals>
@@ -1202,7 +1202,7 @@
     <string name="downloads_error_monitorChanged">Pemantauan serial ini berubah di server. Coba lagi.</string>
     <string name="downloads_error_monitorRemoved">Serial ini tidak lagi dipantau.</string>
     <string name="downloads_error_monitoredFailed">Unduhan yang dipantau gagal</string>
-    <string name="downloads_error_monitoringUncertain">Silo tidak dapat mengonfirmasi perubahan pemantauan. Periksa serial ini lagi setelah Anda kembali online.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave tidak dapat mengonfirmasi perubahan pemantauan. Periksa serial ini lagi setelah Anda kembali online.</string>
     <string name="downloads_error_needsLogin">Unduhan memerlukan info masuk yang disimpan.</string>
     <string name="downloads_error_ownerChanged">Pemilik unduhan berubah.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1434,7 +1434,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Hanya episode ini</string>
     <string name="downloads_settings_deleteWatched">Hapus setelah ditonton</string>
     <string name="downloads_settings_otherData">Data unduhan lainnya</string>
-    <string name="downloads_settings_otherDataFooter">Disimpan untuk server lain, profil lain, atau oleh versi Silo lain. Data ini tidak muncul di Unduhan untuk profil ini.</string>
+    <string name="downloads_settings_otherDataFooter">Disimpan untuk server lain, profil lain, atau oleh versi Grainwave lain. Data ini tidak muncul di Unduhan untuk profil ini.</string>
     <string name="downloads_settings_otherProfiles">Profil dan akun lain di server ini</string>
     <string name="downloads_settings_otherServer">Server lain yang telah Anda tambahkan</string>
     <string name="downloads_settings_remove">Hapus</string>
@@ -2438,7 +2438,7 @@
     <string name="player_creditsUpNext_autoPlay">Dimulai otomatis setelah kredit</string>
     <string name="player_creditsUpNext_autoPlayOff">Putar otomatis nonaktif</string>
     <string name="player_error_cantPlayTitle">Tidak dapat memutar judul ini</string>
-    <string name="player_error_connectionLost">Koneksi terputus\nSilo tidak dapat terhubung kembali ke server. Periksa koneksi Anda, lalu coba lagi untuk melanjutkan dari posisi terakhir.</string>
+    <string name="player_error_connectionLost">Koneksi terputus\nGrainwave tidak dapat terhubung kembali ke server. Periksa koneksi Anda, lalu coba lagi untuk melanjutkan dari posisi terakhir.</string>
     <string name="player_error_damagedVideo">File video ini tampaknya rusak. Coba versi lain atau laporkan masalah ini ke administrator server Anda.</string>
     <string name="player_error_directUnavailable">Koneksi langsung tidak tersedia saat ini, dan perangkat ini diatur ke “Hanya langsung”.</string>
     <string name="player_error_loadFailed">Gagal memuat konten: %1$s</string>
@@ -2965,13 +2965,13 @@
     <string name="profiles_delete_option">Hapus profil</string>
     <string name="profiles_delete_titleQuoted">Hapus “%1$s”?</string>
     <string name="profiles_edit_age">Usia anjuran maksimum</string>
-    <string name="profiles_edit_allowancesError">Silo tidak dapat memeriksa apakah Anda dapat mengizinkan judul satu per satu.</string>
+    <string name="profiles_edit_allowancesError">Grainwave tidak dapat memeriksa apakah Anda dapat mengizinkan judul satu per satu.</string>
     <string name="profiles_edit_initials">Gunakan inisial</string>
     <string name="profiles_edit_noLimit">Tanpa batas</string>
     <string name="profiles_edit_photo">Pilih foto</string>
-    <string name="profiles_edit_photoError">Pilih foto lain. Silo tidak dapat membaca gambar ini.</string>
+    <string name="profiles_edit_photoError">Pilih foto lain. Grainwave tidak dapat membaca gambar ini.</string>
     <string name="profiles_edit_photoOnly">Foto sudah disimpan. Periksa perubahan lainnya sebelum mencoba lagi.</string>
-    <string name="profiles_edit_photoUnconfirmed">Foto sudah disimpan. Silo tidak dapat mengonfirmasi perubahan lainnya. Periksa profil sebelum mencoba lagi.</string>
+    <string name="profiles_edit_photoUnconfirmed">Foto sudah disimpan. Grainwave tidak dapat mengonfirmasi perubahan lainnya. Periksa profil sebelum mencoba lagi.</string>
     <string name="profiles_edit_pinHintTv">PIN baru 4 digit (kosongkan untuk mempertahankan)</string>
     <string name="profiles_edit_pinLabel">PIN baru 4 digit (kosongkan untuk mempertahankan PIN saat ini)</string>
     <string name="profiles_edit_quality">Kualitas pemutaran maksimum</string>
@@ -2979,7 +2979,7 @@
     <string name="profiles_edit_save">Simpan perubahan</string>
     <string name="profiles_edit_subtitle">Pilih tampilan dan perbarui profil ini.</string>
     <string name="profiles_edit_title">Edit profil</string>
-    <string name="profiles_edit_unconfirmed">Periksa profil sebelum mencoba lagi. Silo tidak dapat mengonfirmasi perubahan.</string>
+    <string name="profiles_edit_unconfirmed">Periksa profil sebelum mencoba lagi. Grainwave tidak dapat mengonfirmasi perubahan.</string>
     <string name="profiles_error_deleteFailed">Gagal menghapus profil</string>
     <string name="profiles_error_enterName">Masukkan nama profil</string>
     <string name="profiles_error_loadFailed">Gagal memuat profil</string>
@@ -4270,7 +4270,7 @@
     <string name="setup_protocol_field">Protokol</string>
     <string name="setup_recent">Terbaru</string>
     <string name="setup_recovery_badgeNotRecognized">Tidak dikenali</string>
-    <string name="setup_recovery_error_forgetFailed">Silo tidak dapat melupakan server ini. Coba lagi.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave tidak dapat melupakan server ini. Coba lagi.</string>
     <string name="setup_recovery_forget">Lupakan server ini</string>
     <string name="setup_recovery_forgetBody">Tindakan ini menghapus koneksi tersimpan dan kredensial masuk untuk server %1$s dari perangkat ini. Tindakan ini tidak dapat diurungkan.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Tindakan ini menghapus koneksi tersimpan dan kredensial masuk untuk server ini dari perangkat ini. Tindakan ini tidak dapat diurungkan.</string>
@@ -4283,11 +4283,11 @@
     <string name="setup_recovery_serverAddress">Alamat server: %1$s</string>
     <string name="setup_recovery_serverChanged">Server berubah saat sedang diperiksa. Coba lagi.</string>
     <string name="setup_recovery_serverFallback">Server Anda</string>
-    <string name="setup_recovery_stillAppUpdate">Server ini masih memerlukan versi Silo yang lebih baru.</string>
+    <string name="setup_recovery_stillAppUpdate">Server ini masih memerlukan versi Grainwave yang lebih baru.</string>
     <string name="setup_recovery_stillNotRecognized">Alamat ini masih tidak tampak seperti server Silo.</string>
     <string name="setup_recovery_stillServerUpdate">Server ini masih perlu diperbarui.</string>
     <string name="setup_recovery_stillUnreachable">Server ini masih tidak dapat dijangkau. Informasi masuk Anda yang tersimpan tidak berubah.</string>
-    <string name="setup_recovery_titleAppUpdate">Perbarui Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Perbarui Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">Tidak dapat membuka server ini</string>
     <string name="setup_scheme_auto">Otomatis</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -4969,10 +4969,10 @@
     <string name="upNext_startFailedWithError">Tidak dapat memulai episode berikutnya: %1$s Coba lagi atau kembali.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Tidak dapat memulai episode berikutnya: %1$s Coba lagi, pilih sesuatu dari Sedang ditonton, atau kembali.</string>
     <string name="upNext_stopShuffling">Hentikan putar acak</string>
-    <string name="update_appRequired">Perbarui Silo untuk terus menggunakan server ini.</string>
+    <string name="update_appRequired">Perbarui Grainwave untuk terus menggunakan server ini.</string>
     <string name="update_body">Server ini menjalankan rilis Silo lama yang tidak lagi didukung aplikasi ini. Perbarui server, lalu coba lagi.</string>
     <string name="update_headline">Pembaruan server diperlukan</string>
-    <string name="update_serverRequired">Server ini perlu diperbarui sebelum versi Silo ini dapat menggunakannya.</string>
+    <string name="update_serverRequired">Server ini perlu diperbarui sebelum versi Grainwave ini dapat menggunakannya.</string>
     <string name="watchParty_action_dismiss">Tutup</string>
     <string name="watchParty_activity_joined">%1$s bergabung ke Watch Party</string>
     <string name="watchParty_activity_left">%1$s keluar dari Watch Party</string>

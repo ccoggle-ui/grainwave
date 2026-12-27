@@ -438,7 +438,7 @@
     <string name="collections_error_missingLibrary">No s’ha seleccionat cap biblioteca</string>
     <string name="collections_error_reload">No s’ha pogut tornar a carregar la col·lecció</string>
     <string name="collections_error_removeItem">No s’ha pogut treure l’element</string>
-    <string name="collections_error_unconfirmedChange">Silo no ha pogut confirmar aquest canvi. Torna a carregar per comprovar si s’ha desat abans de tornar-ho a provar.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave no ha pogut confirmar aquest canvi. Torna a carregar per comprovar si s’ha desat abans de tornar-ho a provar.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s element</item>
         <item quantity="many">%2$s d’elements</item>
@@ -1284,7 +1284,7 @@
     <string name="downloads_error_monitorChanged">La supervisió d’aquesta sèrie ha canviat al servidor. Torna-ho a provar.</string>
     <string name="downloads_error_monitorRemoved">Aquesta sèrie ja no està supervisada.</string>
     <string name="downloads_error_monitoredFailed">Ha fallat una baixada supervisada</string>
-    <string name="downloads_error_monitoringUncertain">Silo no ha pogut confirmar el canvi de supervisió. Torna a comprovar aquesta sèrie quan tornis a estar en línia.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave no ha pogut confirmar el canvi de supervisió. Torna a comprovar aquesta sèrie quan tornis a estar en línia.</string>
     <string name="downloads_error_needsLogin">Les baixades requereixen un inici de sessió desat.</string>
     <string name="downloads_error_ownerChanged">El propietari de la baixada ha canviat.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1562,7 +1562,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Només aquest episodi</string>
     <string name="downloads_settings_deleteWatched">Elimina després de veure</string>
     <string name="downloads_settings_otherData">Altres dades de baixada</string>
-    <string name="downloads_settings_otherDataFooter">Desades per a altres servidors, per a altres perfils o per altres versions de Silo. No apareixen a Baixades per a aquest perfil.</string>
+    <string name="downloads_settings_otherDataFooter">Desades per a altres servidors, per a altres perfils o per altres versions de Grainwave. No apareixen a Baixades per a aquest perfil.</string>
     <string name="downloads_settings_otherProfiles">Altres perfils i comptes d’aquest servidor</string>
     <string name="downloads_settings_otherServer">Un altre servidor que has afegit</string>
     <string name="downloads_settings_remove">Elimina</string>
@@ -2626,7 +2626,7 @@
     <string name="player_creditsUpNext_autoPlay">Comença automàticament després dels crèdits</string>
     <string name="player_creditsUpNext_autoPlayOff">La reproducció automàtica està desactivada</string>
     <string name="player_error_cantPlayTitle">No es pot reproduir aquest títol</string>
-    <string name="player_error_connectionLost">S’ha perdut la connexió\nSilo no s’ha pogut tornar a connectar al servidor. Comprova la connexió i torna-ho a provar per continuar on ho havies deixat.</string>
+    <string name="player_error_connectionLost">S’ha perdut la connexió\nGrainwave no s’ha pogut tornar a connectar al servidor. Comprova la connexió i torna-ho a provar per continuar on ho havies deixat.</string>
     <string name="player_error_damagedVideo">Sembla que aquest fitxer de vídeo està malmès. Prova una altra versió o informa del problema a l’administrador del servidor.</string>
     <string name="player_error_directUnavailable">Ara mateix no hi ha cap connexió directa disponible i aquest dispositiu té configurada l’opció Només directa.</string>
     <string name="player_error_loadFailed">No s’ha pogut carregar el contingut: %1$s</string>
@@ -3181,13 +3181,13 @@
     <string name="profiles_delete_option">Elimina el perfil</string>
     <string name="profiles_delete_titleQuoted">Vols eliminar «%1$s»?</string>
     <string name="profiles_edit_age">Edat recomanada màxima</string>
-    <string name="profiles_edit_allowancesError">Silo no ha pogut comprovar si pots permetre títols individuals.</string>
+    <string name="profiles_edit_allowancesError">Grainwave no ha pogut comprovar si pots permetre títols individuals.</string>
     <string name="profiles_edit_initials">Utilitza les inicials</string>
     <string name="profiles_edit_noLimit">Sense límit</string>
     <string name="profiles_edit_photo">Tria una foto</string>
-    <string name="profiles_edit_photoError">Tria una altra foto. Silo no ha pogut llegir aquesta imatge.</string>
+    <string name="profiles_edit_photoError">Tria una altra foto. Grainwave no ha pogut llegir aquesta imatge.</string>
     <string name="profiles_edit_photoOnly">S’ha desat la foto. Revisa els altres canvis abans de tornar-ho a provar.</string>
-    <string name="profiles_edit_photoUnconfirmed">S’ha desat la foto. Silo no ha pogut confirmar els altres canvis. Revisa el perfil abans de tornar-ho a provar.</string>
+    <string name="profiles_edit_photoUnconfirmed">S’ha desat la foto. Grainwave no ha pogut confirmar els altres canvis. Revisa el perfil abans de tornar-ho a provar.</string>
     <string name="profiles_edit_pinHintTv">PIN nou de 4 xifres (deixa-ho en blanc per mantenir-lo)</string>
     <string name="profiles_edit_pinLabel">PIN nou de 4 xifres (deixa-ho en blanc per mantenir l’actual)</string>
     <string name="profiles_edit_quality">Qualitat de reproducció màxima</string>
@@ -3195,7 +3195,7 @@
     <string name="profiles_edit_save">Desa els canvis</string>
     <string name="profiles_edit_subtitle">Tria un aspecte i actualitza aquest perfil.</string>
     <string name="profiles_edit_title">Edita el perfil</string>
-    <string name="profiles_edit_unconfirmed">Revisa el perfil abans de tornar-ho a provar. Silo no ha pogut confirmar el canvi.</string>
+    <string name="profiles_edit_unconfirmed">Revisa el perfil abans de tornar-ho a provar. Grainwave no ha pogut confirmar el canvi.</string>
     <string name="profiles_error_deleteFailed">No s’ha pogut eliminar el perfil</string>
     <string name="profiles_error_enterName">Introdueix un nom de perfil</string>
     <string name="profiles_error_loadFailed">No s’han pogut carregar els perfils</string>
@@ -4522,7 +4522,7 @@
     <string name="setup_protocol_field">Protocol</string>
     <string name="setup_recent">Recents</string>
     <string name="setup_recovery_badgeNotRecognized">No reconegut</string>
-    <string name="setup_recovery_error_forgetFailed">Silo no ha pogut oblidar aquest servidor. Torna-ho a provar.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave no ha pogut oblidar aquest servidor. Torna-ho a provar.</string>
     <string name="setup_recovery_forget">Oblida aquest servidor</string>
     <string name="setup_recovery_forgetBody">Això elimina d’aquest dispositiu la connexió desada i les credencials d’inici de sessió del servidor %1$s. No es pot desfer.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Això elimina d’aquest dispositiu la connexió desada i les credencials d’inici de sessió d’aquest servidor. No es pot desfer.</string>
@@ -4535,11 +4535,11 @@
     <string name="setup_recovery_serverAddress">Adreça del servidor: %1$s</string>
     <string name="setup_recovery_serverChanged">El servidor ha canviat mentre es comprovava. Torna-ho a provar.</string>
     <string name="setup_recovery_serverFallback">El teu servidor</string>
-    <string name="setup_recovery_stillAppUpdate">Aquest servidor encara requereix una versió més recent de Silo.</string>
+    <string name="setup_recovery_stillAppUpdate">Aquest servidor encara requereix una versió més recent de Grainwave.</string>
     <string name="setup_recovery_stillNotRecognized">Aquesta adreça encara no sembla un servidor de Silo.</string>
     <string name="setup_recovery_stillServerUpdate">Aquest servidor encara s’ha d’actualitzar.</string>
     <string name="setup_recovery_stillUnreachable">Encara no podem accedir a aquest servidor. La informació d’inici de sessió desada no ha canviat.</string>
-    <string name="setup_recovery_titleAppUpdate">Actualitza Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Actualitza Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">No es pot obrir aquest servidor</string>
     <string name="setup_scheme_auto">Automàtic</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5229,10 +5229,10 @@
     <string name="upNext_startFailedWithError">No s’ha pogut iniciar l’episodi següent: %1$s Torna-ho a provar o torna enrere.</string>
     <string name="upNext_startFailedWithErrorOnDeck">No s’ha pogut iniciar l’episodi següent: %1$s Torna-ho a provar, tria alguna cosa de la fila En curs o torna enrere.</string>
     <string name="upNext_stopShuffling">Atura la reproducció aleatòria</string>
-    <string name="update_appRequired">Actualitza Silo per continuar utilitzant aquest servidor.</string>
+    <string name="update_appRequired">Actualitza Grainwave per continuar utilitzant aquest servidor.</string>
     <string name="update_body">Aquest servidor executa una versió antiga de Silo que aquesta aplicació ja no admet. Actualitza el servidor i torna-ho a provar.</string>
     <string name="update_headline">Cal actualitzar el servidor</string>
-    <string name="update_serverRequired">Cal actualitzar aquest servidor perquè aquesta versió de Silo el pugui utilitzar.</string>
+    <string name="update_serverRequired">Cal actualitzar aquest servidor perquè aquesta versió de Grainwave el pugui utilitzar.</string>
     <string name="watchParty_action_dismiss">Tanca</string>
     <string name="watchParty_activity_joined">%1$s s’ha unit a la Watch Party</string>
     <string name="watchParty_activity_left">%1$s ha sortit de la Watch Party</string>

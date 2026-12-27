@@ -426,7 +426,7 @@
     <string name="collections_error_missingLibrary">Kirjastoa ei ole valittu</string>
     <string name="collections_error_reload">Kokoelman lataaminen uudelleen epäonnistui</string>
     <string name="collections_error_removeItem">Kohteen poistaminen epäonnistui</string>
-    <string name="collections_error_unconfirmedChange">Silo ei voinut vahvistaa tätä muutosta. Valitse Lataa uudelleen ja tarkista, tallentuiko muutos, ennen kuin yrität uudelleen.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave ei voinut vahvistaa tätä muutosta. Valitse Lataa uudelleen ja tarkista, tallentuiko muutos, ennen kuin yrität uudelleen.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s kohde</item>
         <item quantity="other">%2$s kohdetta</item>
@@ -1243,7 +1243,7 @@
     <string name="downloads_error_monitorChanged">Tämän sarjan seuranta muuttui palvelimella. Yritä uudelleen.</string>
     <string name="downloads_error_monitorRemoved">Tätä sarjaa ei enää seurata.</string>
     <string name="downloads_error_monitoredFailed">Seurattu lataus epäonnistui</string>
-    <string name="downloads_error_monitoringUncertain">Silo ei voinut vahvistaa seurannan muutosta. Tarkista tämä sarja uudelleen, kun olet taas verkossa.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave ei voinut vahvistaa seurannan muutosta. Tarkista tämä sarja uudelleen, kun olet taas verkossa.</string>
     <string name="downloads_error_needsLogin">Lataukset edellyttävät tallennettua kirjautumista.</string>
     <string name="downloads_error_ownerChanged">Latauksen omistaja vaihtui.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1498,7 +1498,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Vain tämä jakso</string>
     <string name="downloads_settings_deleteWatched">Poista katselun jälkeen</string>
     <string name="downloads_settings_otherData">Muut lataustiedot</string>
-    <string name="downloads_settings_otherDataFooter">Tallennettu muita palvelimia tai profiileja varten tai Silon muilla versioilla. Ei näy tämän profiilin Latauksissa.</string>
+    <string name="downloads_settings_otherDataFooter">Tallennettu muita palvelimia tai profiileja varten tai Grainwaven muilla versioilla. Ei näy tämän profiilin Latauksissa.</string>
     <string name="downloads_settings_otherProfiles">Tämän palvelimen muut profiilit ja tilit</string>
     <string name="downloads_settings_otherServer">Toinen lisäämäsi palvelin</string>
     <string name="downloads_settings_remove">Poista</string>
@@ -2532,7 +2532,7 @@
     <string name="player_creditsUpNext_autoPlay">Alkaa automaattisesti lopputekstien jälkeen</string>
     <string name="player_creditsUpNext_autoPlayOff">Automaattinen toisto on pois päältä</string>
     <string name="player_error_cantPlayTitle">Kohdetta ei voi toistaa</string>
-    <string name="player_error_connectionLost">Yhteys katkesi\nSilo ei saanut yhteyttä palvelimeen uudelleen. Tarkista yhteys ja yritä sitten uudelleen jatkaaksesi siitä, mihin jäit.</string>
+    <string name="player_error_connectionLost">Yhteys katkesi\nGrainwave ei saanut yhteyttä palvelimeen uudelleen. Tarkista yhteys ja yritä sitten uudelleen jatkaaksesi siitä, mihin jäit.</string>
     <string name="player_error_damagedVideo">Tämä videotiedosto näyttää olevan vioittunut. Kokeile toista versiota tai ilmoita ongelmasta palvelimen ylläpitäjälle.</string>
     <string name="player_error_directUnavailable">Suora yhteys ei ole juuri nyt käytettävissä, ja tälle laitteelle on valittu ”Vain suora”.</string>
     <string name="player_error_loadFailed">Sisällön lataaminen epäonnistui: %1$s</string>
@@ -3073,13 +3073,13 @@
     <string name="profiles_delete_option">Poista profiili</string>
     <string name="profiles_delete_titleQuoted">Poistetaanko profiili ”%1$s”?</string>
     <string name="profiles_edit_age">Suositeltu enimmäisikäraja</string>
-    <string name="profiles_edit_allowancesError">Silo ei voinut tarkistaa, voitko sallia yksittäisiä nimikkeitä.</string>
+    <string name="profiles_edit_allowancesError">Grainwave ei voinut tarkistaa, voitko sallia yksittäisiä nimikkeitä.</string>
     <string name="profiles_edit_initials">Käytä nimikirjaimia</string>
     <string name="profiles_edit_noLimit">Ei rajoitusta</string>
     <string name="profiles_edit_photo">Valitse kuva</string>
-    <string name="profiles_edit_photoError">Valitse toinen kuva. Silo ei voinut lukea tätä kuvaa.</string>
+    <string name="profiles_edit_photoError">Valitse toinen kuva. Grainwave ei voinut lukea tätä kuvaa.</string>
     <string name="profiles_edit_photoOnly">Kuva tallennettiin. Tarkista muut muutokset ennen kuin yrität uudelleen.</string>
-    <string name="profiles_edit_photoUnconfirmed">Kuva tallennettiin. Silo ei voinut vahvistaa muita muutoksia. Tarkista profiili ennen kuin yrität uudelleen.</string>
+    <string name="profiles_edit_photoUnconfirmed">Kuva tallennettiin. Grainwave ei voinut vahvistaa muita muutoksia. Tarkista profiili ennen kuin yrität uudelleen.</string>
     <string name="profiles_edit_pinHintTv">Uusi 4-numeroinen PIN (säilytä jättämällä tyhjäksi)</string>
     <string name="profiles_edit_pinLabel">Uusi 4-numeroinen PIN (säilytä nykyinen jättämällä tyhjäksi)</string>
     <string name="profiles_edit_quality">Toiston enimmäislaatu</string>
@@ -3087,7 +3087,7 @@
     <string name="profiles_edit_save">Tallenna muutokset</string>
     <string name="profiles_edit_subtitle">Valitse ulkoasu ja päivitä tämä profiili.</string>
     <string name="profiles_edit_title">Muokkaa profiilia</string>
-    <string name="profiles_edit_unconfirmed">Tarkista profiili ennen kuin yrität uudelleen. Silo ei voinut vahvistaa muutosta.</string>
+    <string name="profiles_edit_unconfirmed">Tarkista profiili ennen kuin yrität uudelleen. Grainwave ei voinut vahvistaa muutosta.</string>
     <string name="profiles_error_deleteFailed">Profiilin poistaminen epäonnistui</string>
     <string name="profiles_error_enterName">Anna profiilin nimi</string>
     <string name="profiles_error_loadFailed">Profiilien lataaminen epäonnistui</string>
@@ -4396,7 +4396,7 @@
     <string name="setup_protocol_field">Protokolla</string>
     <string name="setup_recent">Viimeisimmät</string>
     <string name="setup_recovery_badgeNotRecognized">Ei tunnistettu</string>
-    <string name="setup_recovery_error_forgetFailed">Silo ei voinut unohtaa tätä palvelinta. Yritä uudelleen.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave ei voinut unohtaa tätä palvelinta. Yritä uudelleen.</string>
     <string name="setup_recovery_forget">Unohda tämä palvelin</string>
     <string name="setup_recovery_forgetBody">Tämä poistaa palvelimen %1$s tallennetun yhteyden ja kirjautumistiedot tästä laitteesta. Toimintoa ei voi kumota.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Tämä poistaa tämän palvelimen tallennetun yhteyden ja kirjautumistiedot tästä laitteesta. Toimintoa ei voi kumota.</string>
@@ -4409,11 +4409,11 @@
     <string name="setup_recovery_serverAddress">Palvelimen osoite: %1$s</string>
     <string name="setup_recovery_serverChanged">Palvelin muuttui tarkistuksen aikana. Yritä uudelleen.</string>
     <string name="setup_recovery_serverFallback">Palvelimesi</string>
-    <string name="setup_recovery_stillAppUpdate">Tämä palvelin vaatii edelleen Silon uudemman version.</string>
+    <string name="setup_recovery_stillAppUpdate">Tämä palvelin vaatii edelleen Grainwaven uudemman version.</string>
     <string name="setup_recovery_stillNotRecognized">Tämä osoite ei vieläkään näytä Silo-palvelimelta.</string>
     <string name="setup_recovery_stillServerUpdate">Tämä palvelin on edelleen päivitettävä.</string>
     <string name="setup_recovery_stillUnreachable">Palvelinta ei vieläkään tavoiteta. Tallennetut kirjautumistietosi ovat ennallaan.</string>
-    <string name="setup_recovery_titleAppUpdate">Päivitä Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Päivitä Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">Palvelinta ei voi avata</string>
     <string name="setup_scheme_auto">Auto</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5099,10 +5099,10 @@
     <string name="upNext_startFailedWithError">Seuraavan jakson aloittaminen epäonnistui: %1$s Yritä uudelleen tai palaa takaisin.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Seuraavan jakson aloittaminen epäonnistui: %1$s Yritä uudelleen, valitse jotain Kesken-riviltä tai palaa takaisin.</string>
     <string name="upNext_stopShuffling">Lopeta satunnaistoisto</string>
-    <string name="update_appRequired">Päivitä Silo, jotta voit jatkaa tämän palvelimen käyttöä.</string>
+    <string name="update_appRequired">Päivitä Grainwave, jotta voit jatkaa tämän palvelimen käyttöä.</string>
     <string name="update_body">Tällä palvelimella on vanhempi Silo-versio, jota tämä sovellus ei enää tue. Päivitä palvelin ja yritä sitten uudelleen.</string>
     <string name="update_headline">Palvelin on päivitettävä</string>
-    <string name="update_serverRequired">Tämä palvelin on päivitettävä, ennen kuin tämä Silo-versio voi käyttää sitä.</string>
+    <string name="update_serverRequired">Tämä palvelin on päivitettävä, ennen kuin tämä Grainwave-versio voi käyttää sitä.</string>
     <string name="watchParty_action_dismiss">Sulje</string>
     <string name="watchParty_activity_joined">%1$s liittyi Watch Partyyn</string>
     <string name="watchParty_activity_left">%1$s poistui Watch Partysta</string>

@@ -414,7 +414,7 @@
     <string name="collections_error_missingLibrary">未選擇媒體庫</string>
     <string name="collections_error_reload">無法重新載入合輯</string>
     <string name="collections_error_removeItem">無法移除項目</string>
-    <string name="collections_error_unconfirmedChange">Silo 無法確認這項變更。請重新載入，確認是否已儲存後再試一次。</string>
+    <string name="collections_error_unconfirmedChange">Grainwave 無法確認這項變更。請重新載入，確認是否已儲存後再試一次。</string>
     <plurals name="collections_itemCount">
         <item quantity="other">%2$s 個項目</item>
     </plurals>
@@ -1202,7 +1202,7 @@
     <string name="downloads_error_monitorChanged">此影集的監控設定已在伺服器上變更。請再試一次。</string>
     <string name="downloads_error_monitorRemoved">此影集已不再受監控。</string>
     <string name="downloads_error_monitoredFailed">監控的下載項目失敗</string>
-    <string name="downloads_error_monitoringUncertain">Silo 無法確認監控變更。恢復連線後，請再次檢查此影集。</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave 無法確認監控變更。恢復連線後，請再次檢查此影集。</string>
     <string name="downloads_error_needsLogin">下載需要已儲存的登入資訊。</string>
     <string name="downloads_error_ownerChanged">下載項目的擁有者已變更。</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1434,7 +1434,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">僅此集</string>
     <string name="downloads_settings_deleteWatched">看完後刪除</string>
     <string name="downloads_settings_otherData">其他下載資料</string>
-    <string name="downloads_settings_otherDataFooter">為其他伺服器或其他個人檔案儲存，或由其他版本的 Silo 儲存。不會出現在此個人檔案的下載項目中。</string>
+    <string name="downloads_settings_otherDataFooter">為其他伺服器或其他個人檔案儲存，或由其他版本的 Grainwave 儲存。不會出現在此個人檔案的下載項目中。</string>
     <string name="downloads_settings_otherProfiles">此伺服器上的其他個人檔案和帳號</string>
     <string name="downloads_settings_otherServer">你新增的另一個伺服器</string>
     <string name="downloads_settings_remove">移除</string>
@@ -2438,7 +2438,7 @@
     <string name="player_creditsUpNext_autoPlay">片尾名單結束後自動開始</string>
     <string name="player_creditsUpNext_autoPlayOff">自動播放已關閉</string>
     <string name="player_error_cantPlayTitle">無法播放此影片</string>
-    <string name="player_error_connectionLost">連線中斷\nSilo 無法重新連線至伺服器。請檢查你的連線，然後再試一次，從上次中斷的地方繼續觀看。</string>
+    <string name="player_error_connectionLost">連線中斷\nGrainwave 無法重新連線至伺服器。請檢查你的連線，然後再試一次，從上次中斷的地方繼續觀看。</string>
     <string name="player_error_damagedVideo">此影片檔案似乎已損毀。請嘗試其他版本，或向你的伺服器管理員回報此問題。</string>
     <string name="player_error_directUnavailable">目前無法使用直接連線，而此裝置已設為「僅限直接連線」。</string>
     <string name="player_error_loadFailed">無法載入內容：%1$s</string>
@@ -2965,13 +2965,13 @@
     <string name="profiles_delete_option">刪除個人檔案</string>
     <string name="profiles_delete_titleQuoted">要刪除「%1$s」嗎？</string>
     <string name="profiles_edit_age">建議年齡上限</string>
-    <string name="profiles_edit_allowancesError">Silo 無法確認你是否可以允許個別作品。</string>
+    <string name="profiles_edit_allowancesError">Grainwave 無法確認你是否可以允許個別作品。</string>
     <string name="profiles_edit_initials">使用姓名縮寫</string>
     <string name="profiles_edit_noLimit">不限制</string>
     <string name="profiles_edit_photo">選擇照片</string>
-    <string name="profiles_edit_photoError">請選擇其他照片。Silo 無法讀取這張影像。</string>
+    <string name="profiles_edit_photoError">請選擇其他照片。Grainwave 無法讀取這張影像。</string>
     <string name="profiles_edit_photoOnly">照片已儲存。請檢查其他變更，然後再試一次。</string>
-    <string name="profiles_edit_photoUnconfirmed">照片已儲存。Silo 無法確認其他變更。請檢查個人檔案，然後再試一次。</string>
+    <string name="profiles_edit_photoUnconfirmed">照片已儲存。Grainwave 無法確認其他變更。請檢查個人檔案，然後再試一次。</string>
     <string name="profiles_edit_pinHintTv">新的 4 位數 PIN（留空則保留）</string>
     <string name="profiles_edit_pinLabel">新的 4 位數 PIN（留空則保留目前的 PIN）</string>
     <string name="profiles_edit_quality">最高播放畫質</string>
@@ -2979,7 +2979,7 @@
     <string name="profiles_edit_save">儲存變更</string>
     <string name="profiles_edit_subtitle">選擇外觀並更新這個個人檔案。</string>
     <string name="profiles_edit_title">編輯個人檔案</string>
-    <string name="profiles_edit_unconfirmed">請檢查個人檔案，然後再試一次。Silo 無法確認這項變更。</string>
+    <string name="profiles_edit_unconfirmed">請檢查個人檔案，然後再試一次。Grainwave 無法確認這項變更。</string>
     <string name="profiles_error_deleteFailed">無法刪除個人檔案</string>
     <string name="profiles_error_enterName">請輸入個人檔案名稱</string>
     <string name="profiles_error_loadFailed">無法載入個人檔案</string>
@@ -4270,7 +4270,7 @@
     <string name="setup_protocol_field">通訊協定</string>
     <string name="setup_recent">最近使用</string>
     <string name="setup_recovery_badgeNotRecognized">無法辨識</string>
-    <string name="setup_recovery_error_forgetFailed">Silo 無法忘記此伺服器。請再試一次。</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave 無法忘記此伺服器。請再試一次。</string>
     <string name="setup_recovery_forget">忘記此伺服器</string>
     <string name="setup_recovery_forgetBody">這會從此裝置移除 %1$s 的已儲存連線和登入憑證。此動作無法復原。</string>
     <string name="setup_recovery_forgetBodyUnnamed">這會從此裝置移除此伺服器的已儲存連線和登入憑證。此動作無法復原。</string>
@@ -4283,11 +4283,11 @@
     <string name="setup_recovery_serverAddress">伺服器位址：%1$s</string>
     <string name="setup_recovery_serverChanged">檢查期間伺服器發生變更。請再試一次。</string>
     <string name="setup_recovery_serverFallback">你的伺服器</string>
-    <string name="setup_recovery_stillAppUpdate">此伺服器仍需要較新版本的 Silo。</string>
+    <string name="setup_recovery_stillAppUpdate">此伺服器仍需要較新版本的 Grainwave。</string>
     <string name="setup_recovery_stillNotRecognized">此位址看起來仍不像 Silo 伺服器。</string>
     <string name="setup_recovery_stillServerUpdate">此伺服器仍需要更新。</string>
     <string name="setup_recovery_stillUnreachable">仍然無法連上此伺服器。你已儲存的登入資訊沒有變更。</string>
-    <string name="setup_recovery_titleAppUpdate">更新 Silo</string>
+    <string name="setup_recovery_titleAppUpdate">更新 Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">無法開啟此伺服器</string>
     <string name="setup_scheme_auto">自動</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -4969,10 +4969,10 @@
     <string name="upNext_startFailedWithError">無法開始播放下一集：%1$s 請再試一次，或返回。</string>
     <string name="upNext_startFailedWithErrorOnDeck">無法開始播放下一集：%1$s 請再試一次、從進行中挑選其他內容，或返回。</string>
     <string name="upNext_stopShuffling">停止隨機播放</string>
-    <string name="update_appRequired">請更新 Silo 以繼續使用這台伺服器。</string>
+    <string name="update_appRequired">請更新 Grainwave 以繼續使用這台伺服器。</string>
     <string name="update_body">這台伺服器執行的是較舊的 Silo 版本，此 App 已不再支援。請更新伺服器，然後再試一次。</string>
     <string name="update_headline">需要更新伺服器</string>
-    <string name="update_serverRequired">這台伺服器需要先更新，這個版本的 Silo 才能使用。</string>
+    <string name="update_serverRequired">這台伺服器需要先更新，這個版本的 Grainwave 才能使用。</string>
     <string name="watchParty_action_dismiss">關閉</string>
     <string name="watchParty_activity_joined">%1$s 加入了 Watch Party</string>
     <string name="watchParty_activity_left">%1$s 離開了 Watch Party</string>

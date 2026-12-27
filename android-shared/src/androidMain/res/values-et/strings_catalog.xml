@@ -426,7 +426,7 @@
     <string name="collections_error_missingLibrary">Meediakogu pole valitud</string>
     <string name="collections_error_reload">Kollektsiooni ei õnnestunud uuesti laadida</string>
     <string name="collections_error_removeItem">Üksust ei õnnestunud eemaldada</string>
-    <string name="collections_error_unconfirmedChange">Silo ei saanud seda muudatust kinnitada. Enne uuesti proovimist laadige uuesti, et kontrollida, kas see salvestati.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave ei saanud seda muudatust kinnitada. Enne uuesti proovimist laadige uuesti, et kontrollida, kas see salvestati.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s üksus</item>
         <item quantity="other">%2$s üksust</item>
@@ -1243,7 +1243,7 @@
     <string name="downloads_error_monitorChanged">Selle sarja jälgimine muutus serveris. Proovige uuesti.</string>
     <string name="downloads_error_monitorRemoved">Seda sarja enam ei jälgita.</string>
     <string name="downloads_error_monitoredFailed">Jälgitav allalaadimine ebaõnnestus</string>
-    <string name="downloads_error_monitoringUncertain">Silo ei saanud jälgimise muudatust kinnitada. Kontrollige seda sarja uuesti, kui olete taas võrgus.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave ei saanud jälgimise muudatust kinnitada. Kontrollige seda sarja uuesti, kui olete taas võrgus.</string>
     <string name="downloads_error_needsLogin">Allalaadimiseks on vaja salvestatud sisselogimisandmeid.</string>
     <string name="downloads_error_ownerChanged">Allalaadimise omanik muutus.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1498,7 +1498,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Ainult see osa</string>
     <string name="downloads_settings_deleteWatched">Kustuta pärast vaatamist</string>
     <string name="downloads_settings_otherData">Muud allalaadimisandmed</string>
-    <string name="downloads_settings_otherDataFooter">Salvestatud teiste serverite või teiste profiilide jaoks või Silo muude versioonidega. Neid ei kuvata selle profiili jaotises „Allalaadimised“.</string>
+    <string name="downloads_settings_otherDataFooter">Salvestatud teiste serverite või teiste profiilide jaoks või Grainwave muude versioonidega. Neid ei kuvata selle profiili jaotises „Allalaadimised“.</string>
     <string name="downloads_settings_otherProfiles">Teised profiilid ja kontod selles serveris</string>
     <string name="downloads_settings_otherServer">Teine teie lisatud server</string>
     <string name="downloads_settings_remove">Eemalda</string>
@@ -2532,7 +2532,7 @@
     <string name="player_creditsUpNext_autoPlay">Algab automaatselt pärast lõputiitreid</string>
     <string name="player_creditsUpNext_autoPlayOff">Automaatesitus on väljas</string>
     <string name="player_error_cantPlayTitle">Seda pealkirja ei saa esitada</string>
-    <string name="player_error_connectionLost">Ühendus katkes\nSilo ei saanud serveriga uuesti ühendust. Kontrollige ühendust ja proovige uuesti, et jätkata sealt, kus pooleli jäite.</string>
+    <string name="player_error_connectionLost">Ühendus katkes\nGrainwave ei saanud serveriga uuesti ühendust. Kontrollige ühendust ja proovige uuesti, et jätkata sealt, kus pooleli jäite.</string>
     <string name="player_error_damagedVideo">See videofail näib olevat kahjustatud. Proovige mõnda teist versiooni või teatage probleemist oma serveri administraatorile.</string>
     <string name="player_error_directUnavailable">Otseühendus pole praegu saadaval ja selles seadmes on valitud „Ainult otseühendus“.</string>
     <string name="player_error_loadFailed">Sisu laadimine ebaõnnestus: %1$s</string>
@@ -3073,13 +3073,13 @@
     <string name="profiles_delete_option">Kustuta profiil</string>
     <string name="profiles_delete_titleQuoted">Kas kustutada profiil „%1$s“?</string>
     <string name="profiles_edit_age">Kõrgeim soovituslik vanus</string>
-    <string name="profiles_edit_allowancesError">Silo ei saanud kontrollida, kas te saate üksikuid pealkirju lubada.</string>
+    <string name="profiles_edit_allowancesError">Grainwave ei saanud kontrollida, kas te saate üksikuid pealkirju lubada.</string>
     <string name="profiles_edit_initials">Kasuta initsiaale</string>
     <string name="profiles_edit_noLimit">Piiranguta</string>
     <string name="profiles_edit_photo">Vali foto</string>
-    <string name="profiles_edit_photoError">Valige mõni teine foto. Silo ei saanud seda pilti lugeda.</string>
+    <string name="profiles_edit_photoError">Valige mõni teine foto. Grainwave ei saanud seda pilti lugeda.</string>
     <string name="profiles_edit_photoOnly">Foto salvestati. Enne uuesti proovimist kontrollige teisi muudatusi.</string>
-    <string name="profiles_edit_photoUnconfirmed">Foto salvestati. Silo ei saanud teisi muudatusi kinnitada. Enne uuesti proovimist kontrollige profiili.</string>
+    <string name="profiles_edit_photoUnconfirmed">Foto salvestati. Grainwave ei saanud teisi muudatusi kinnitada. Enne uuesti proovimist kontrollige profiili.</string>
     <string name="profiles_edit_pinHintTv">Uus 4-kohaline PIN (säilitamiseks jätke tühjaks)</string>
     <string name="profiles_edit_pinLabel">Uus 4-kohaline PIN (praeguse säilitamiseks jätke tühjaks)</string>
     <string name="profiles_edit_quality">Kõrgeim esituskvaliteet</string>
@@ -3087,7 +3087,7 @@
     <string name="profiles_edit_save">Salvesta muudatused</string>
     <string name="profiles_edit_subtitle">Valige välimus ja värskendage seda profiili.</string>
     <string name="profiles_edit_title">Muuda profiili</string>
-    <string name="profiles_edit_unconfirmed">Enne uuesti proovimist kontrollige profiili. Silo ei saanud muudatust kinnitada.</string>
+    <string name="profiles_edit_unconfirmed">Enne uuesti proovimist kontrollige profiili. Grainwave ei saanud muudatust kinnitada.</string>
     <string name="profiles_error_deleteFailed">Profiili kustutamine ebaõnnestus</string>
     <string name="profiles_error_enterName">Sisestage profiili nimi</string>
     <string name="profiles_error_loadFailed">Profiilide laadimine ebaõnnestus</string>
@@ -4396,7 +4396,7 @@
     <string name="setup_protocol_field">Protokoll</string>
     <string name="setup_recent">Hiljutised</string>
     <string name="setup_recovery_badgeNotRecognized">Tuvastamata</string>
-    <string name="setup_recovery_error_forgetFailed">Silo ei suutnud seda serverit unustada. Proovige uuesti.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave ei suutnud seda serverit unustada. Proovige uuesti.</string>
     <string name="setup_recovery_forget">Unusta see server</string>
     <string name="setup_recovery_forgetBody">See eemaldab sellest seadmest serveri %1$s salvestatud ühenduse ja sisselogimisandmed. Seda ei saa tagasi võtta.</string>
     <string name="setup_recovery_forgetBodyUnnamed">See eemaldab sellest seadmest selle serveri salvestatud ühenduse ja sisselogimisandmed. Seda ei saa tagasi võtta.</string>
@@ -4409,11 +4409,11 @@
     <string name="setup_recovery_serverAddress">Serveri aadress: %1$s</string>
     <string name="setup_recovery_serverChanged">Server muutus kontrollimise ajal. Proovige uuesti.</string>
     <string name="setup_recovery_serverFallback">Teie server</string>
-    <string name="setup_recovery_stillAppUpdate">See server nõuab endiselt Silo uuemat versiooni.</string>
+    <string name="setup_recovery_stillAppUpdate">See server nõuab endiselt Grainwave uuemat versiooni.</string>
     <string name="setup_recovery_stillNotRecognized">See aadress ei paista endiselt olevat Silo server.</string>
     <string name="setup_recovery_stillServerUpdate">Seda serverit tuleb endiselt värskendada.</string>
     <string name="setup_recovery_stillUnreachable">Selle serveriga ei õnnestu endiselt ühendust saada. Teie salvestatud sisselogimisandmed on muutmata.</string>
-    <string name="setup_recovery_titleAppUpdate">Värskendage Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Värskendage Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">Seda serverit ei saa avada</string>
     <string name="setup_scheme_auto">Auto</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5099,10 +5099,10 @@
     <string name="upNext_startFailedWithError">Järgmise osa käivitamine ebaõnnestus: %1$s Proovige uuesti või minge tagasi.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Järgmise osa käivitamine ebaõnnestus: %1$s Proovige uuesti, valige midagi reast „Pooleli“ või minge tagasi.</string>
     <string name="upNext_stopShuffling">Lõpeta juhuesitus</string>
-    <string name="update_appRequired">Selle serveri kasutamise jätkamiseks värskendage Silo rakendust.</string>
+    <string name="update_appRequired">Selle serveri kasutamise jätkamiseks värskendage Grainwave rakendust.</string>
     <string name="update_body">Selles serveris töötab Silo vanem versioon, mida see rakendus enam ei toeta. Värskendage serverit ja proovige siis uuesti.</string>
     <string name="update_headline">Vajalik on serveri värskendus</string>
-    <string name="update_serverRequired">Seda serverit tuleb värskendada, enne kui see Silo versioon saab seda kasutada.</string>
+    <string name="update_serverRequired">Seda serverit tuleb värskendada, enne kui see Grainwave versioon saab seda kasutada.</string>
     <string name="watchParty_action_dismiss">Sulge</string>
     <string name="watchParty_activity_joined">%1$s liitus Watch Partyga</string>
     <string name="watchParty_activity_left">%1$s lahkus Watch Partyst</string>

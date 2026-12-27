@@ -426,7 +426,7 @@
     <string name="collections_error_missingLibrary">Chưa chọn thư viện</string>
     <string name="collections_error_reload">Không thể tải lại bộ sưu tập</string>
     <string name="collections_error_removeItem">Không thể gỡ mục</string>
-    <string name="collections_error_unconfirmedChange">Silo không thể xác nhận thay đổi này. Tải lại để kiểm tra xem thay đổi đã được lưu chưa trước khi thử lại.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave không thể xác nhận thay đổi này. Tải lại để kiểm tra xem thay đổi đã được lưu chưa trước khi thử lại.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s mục</item>
         <item quantity="other">%2$s mục</item>
@@ -1243,7 +1243,7 @@
     <string name="downloads_error_monitorChanged">Cài đặt theo dõi phim bộ này đã thay đổi trên máy chủ. Vui lòng thử lại.</string>
     <string name="downloads_error_monitorRemoved">Phim bộ này không còn được theo dõi.</string>
     <string name="downloads_error_monitoredFailed">Tải xuống được theo dõi không thành công</string>
-    <string name="downloads_error_monitoringUncertain">Silo không thể xác nhận thay đổi theo dõi. Kiểm tra lại phim bộ này khi bạn trực tuyến trở lại.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave không thể xác nhận thay đổi theo dõi. Kiểm tra lại phim bộ này khi bạn trực tuyến trở lại.</string>
     <string name="downloads_error_needsLogin">Cần thông tin đăng nhập đã lưu để tải xuống.</string>
     <string name="downloads_error_ownerChanged">Chủ sở hữu bản tải xuống đã thay đổi.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1498,7 +1498,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Chỉ tập này</string>
     <string name="downloads_settings_deleteWatched">Xóa sau khi xem</string>
     <string name="downloads_settings_otherData">Dữ liệu tải xuống khác</string>
-    <string name="downloads_settings_otherDataFooter">Được lưu cho máy chủ khác, hồ sơ khác hoặc bởi phiên bản Silo khác. Dữ liệu này không xuất hiện trong Tải xuống cho hồ sơ này.</string>
+    <string name="downloads_settings_otherDataFooter">Được lưu cho máy chủ khác, hồ sơ khác hoặc bởi phiên bản Grainwave khác. Dữ liệu này không xuất hiện trong Tải xuống cho hồ sơ này.</string>
     <string name="downloads_settings_otherProfiles">Hồ sơ và tài khoản khác trên máy chủ này</string>
     <string name="downloads_settings_otherServer">Một máy chủ khác bạn đã thêm</string>
     <string name="downloads_settings_remove">Xóa</string>
@@ -2532,7 +2532,7 @@
     <string name="player_creditsUpNext_autoPlay">Tự động bắt đầu sau phần danh đề cuối</string>
     <string name="player_creditsUpNext_autoPlayOff">Đã tắt tự động phát</string>
     <string name="player_error_cantPlayTitle">Không thể phát nội dung này</string>
-    <string name="player_error_connectionLost">Mất kết nối\nSilo không thể kết nối lại với máy chủ. Kiểm tra kết nối, rồi thử lại để tiếp tục từ chỗ bạn đã dừng.</string>
+    <string name="player_error_connectionLost">Mất kết nối\nGrainwave không thể kết nối lại với máy chủ. Kiểm tra kết nối, rồi thử lại để tiếp tục từ chỗ bạn đã dừng.</string>
     <string name="player_error_damagedVideo">Tệp video này có vẻ đã bị hỏng. Hãy thử phiên bản khác hoặc báo sự cố cho quản trị viên máy chủ.</string>
     <string name="player_error_directUnavailable">Hiện không có kết nối trực tiếp, và thiết bị này đang được đặt ở chế độ Chỉ trực tiếp.</string>
     <string name="player_error_loadFailed">Không thể tải nội dung: %1$s</string>
@@ -3073,13 +3073,13 @@
     <string name="profiles_delete_option">Xóa hồ sơ</string>
     <string name="profiles_delete_titleQuoted">Xóa “%1$s”?</string>
     <string name="profiles_edit_age">Độ tuổi khuyến nghị tối đa</string>
-    <string name="profiles_edit_allowancesError">Silo không thể kiểm tra xem bạn có thể cho phép từng nội dung riêng lẻ hay không.</string>
+    <string name="profiles_edit_allowancesError">Grainwave không thể kiểm tra xem bạn có thể cho phép từng nội dung riêng lẻ hay không.</string>
     <string name="profiles_edit_initials">Dùng chữ cái đầu</string>
     <string name="profiles_edit_noLimit">Không giới hạn</string>
     <string name="profiles_edit_photo">Chọn ảnh</string>
-    <string name="profiles_edit_photoError">Chọn ảnh khác. Silo không thể đọc ảnh này.</string>
+    <string name="profiles_edit_photoError">Chọn ảnh khác. Grainwave không thể đọc ảnh này.</string>
     <string name="profiles_edit_photoOnly">Đã lưu ảnh. Kiểm tra các thay đổi khác trước khi thử lại.</string>
-    <string name="profiles_edit_photoUnconfirmed">Đã lưu ảnh. Silo không thể xác nhận các thay đổi khác. Kiểm tra hồ sơ trước khi thử lại.</string>
+    <string name="profiles_edit_photoUnconfirmed">Đã lưu ảnh. Grainwave không thể xác nhận các thay đổi khác. Kiểm tra hồ sơ trước khi thử lại.</string>
     <string name="profiles_edit_pinHintTv">PIN mới gồm 4 chữ số (để trống để giữ nguyên)</string>
     <string name="profiles_edit_pinLabel">PIN mới gồm 4 chữ số (để trống để giữ PIN hiện tại)</string>
     <string name="profiles_edit_quality">Chất lượng phát tối đa</string>
@@ -3087,7 +3087,7 @@
     <string name="profiles_edit_save">Lưu thay đổi</string>
     <string name="profiles_edit_subtitle">Chọn giao diện và cập nhật hồ sơ này.</string>
     <string name="profiles_edit_title">Chỉnh sửa hồ sơ</string>
-    <string name="profiles_edit_unconfirmed">Kiểm tra hồ sơ trước khi thử lại. Silo không thể xác nhận thay đổi.</string>
+    <string name="profiles_edit_unconfirmed">Kiểm tra hồ sơ trước khi thử lại. Grainwave không thể xác nhận thay đổi.</string>
     <string name="profiles_error_deleteFailed">Không thể xóa hồ sơ</string>
     <string name="profiles_error_enterName">Nhập tên hồ sơ</string>
     <string name="profiles_error_loadFailed">Không thể tải hồ sơ</string>
@@ -4396,7 +4396,7 @@
     <string name="setup_protocol_field">Giao thức</string>
     <string name="setup_recent">Gần đây</string>
     <string name="setup_recovery_badgeNotRecognized">Không nhận dạng được</string>
-    <string name="setup_recovery_error_forgetFailed">Silo không thể quên máy chủ này. Vui lòng thử lại.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave không thể quên máy chủ này. Vui lòng thử lại.</string>
     <string name="setup_recovery_forget">Quên máy chủ này</string>
     <string name="setup_recovery_forgetBody">Thao tác này sẽ xóa kết nối và thông tin đăng nhập đã lưu cho %1$s khỏi thiết bị này. Không thể hoàn tác thao tác này.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Thao tác này sẽ xóa kết nối và thông tin đăng nhập đã lưu cho máy chủ này khỏi thiết bị này. Không thể hoàn tác thao tác này.</string>
@@ -4409,11 +4409,11 @@
     <string name="setup_recovery_serverAddress">Địa chỉ máy chủ: %1$s</string>
     <string name="setup_recovery_serverChanged">Máy chủ đã thay đổi trong lúc kiểm tra. Vui lòng thử lại.</string>
     <string name="setup_recovery_serverFallback">Máy chủ của bạn</string>
-    <string name="setup_recovery_stillAppUpdate">Máy chủ này vẫn yêu cầu phiên bản Silo mới hơn.</string>
+    <string name="setup_recovery_stillAppUpdate">Máy chủ này vẫn yêu cầu phiên bản Grainwave mới hơn.</string>
     <string name="setup_recovery_stillNotRecognized">Địa chỉ này vẫn không giống máy chủ Silo.</string>
     <string name="setup_recovery_stillServerUpdate">Máy chủ này vẫn cần được cập nhật.</string>
     <string name="setup_recovery_stillUnreachable">Vẫn không thể kết nối với máy chủ này. Thông tin đăng nhập đã lưu của bạn không thay đổi.</string>
-    <string name="setup_recovery_titleAppUpdate">Cập nhật Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Cập nhật Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">Không thể mở máy chủ này</string>
     <string name="setup_scheme_auto">Tự động</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5099,10 +5099,10 @@
     <string name="upNext_startFailedWithError">Không thể bắt đầu tập tiếp theo: %1$s Vui lòng thử lại hoặc quay lại.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Không thể bắt đầu tập tiếp theo: %1$s Vui lòng thử lại, chọn nội dung trong Đang xem hoặc quay lại.</string>
     <string name="upNext_stopShuffling">Dừng phát ngẫu nhiên</string>
-    <string name="update_appRequired">Cập nhật Silo để tiếp tục dùng máy chủ này.</string>
+    <string name="update_appRequired">Cập nhật Grainwave để tiếp tục dùng máy chủ này.</string>
     <string name="update_body">Máy chủ này chạy phiên bản Silo cũ mà ứng dụng này không còn hỗ trợ. Cập nhật máy chủ, rồi thử lại.</string>
     <string name="update_headline">Cần cập nhật máy chủ</string>
-    <string name="update_serverRequired">Máy chủ này cần được cập nhật trước khi phiên bản Silo này có thể sử dụng.</string>
+    <string name="update_serverRequired">Máy chủ này cần được cập nhật trước khi phiên bản Grainwave này có thể sử dụng.</string>
     <string name="watchParty_action_dismiss">Đóng</string>
     <string name="watchParty_activity_joined">%1$s đã tham gia Watch Party</string>
     <string name="watchParty_activity_left">%1$s đã rời Watch Party</string>

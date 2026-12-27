@@ -426,7 +426,7 @@
     <string name="collections_error_missingLibrary">Nincs kiválasztott könyvtár</string>
     <string name="collections_error_reload">Nem sikerült újratölteni a gyűjteményt</string>
     <string name="collections_error_removeItem">Nem sikerült eltávolítani az elemet</string>
-    <string name="collections_error_unconfirmedChange">A Silo nem tudta megerősíteni ezt a módosítást. Az újbóli próbálkozás előtt töltse újra, és ellenőrizze, hogy mentésre került-e.</string>
+    <string name="collections_error_unconfirmedChange">A Grainwave nem tudta megerősíteni ezt a módosítást. Az újbóli próbálkozás előtt töltse újra, és ellenőrizze, hogy mentésre került-e.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s elem</item>
         <item quantity="other">%2$s elem</item>
@@ -1243,7 +1243,7 @@
     <string name="downloads_error_monitorChanged">A sorozat figyelése módosult a szerveren. Próbálja újra.</string>
     <string name="downloads_error_monitorRemoved">Ez a sorozat már nincs figyelve.</string>
     <string name="downloads_error_monitoredFailed">Sikertelen figyelt letöltés</string>
-    <string name="downloads_error_monitoringUncertain">A Silo nem tudta megerősíteni a figyelés módosítását. Ellenőrizze újra ezt a sorozatot, ha ismét online lesz.</string>
+    <string name="downloads_error_monitoringUncertain">A Grainwave nem tudta megerősíteni a figyelés módosítását. Ellenőrizze újra ezt a sorozatot, ha ismét online lesz.</string>
     <string name="downloads_error_needsLogin">A letöltésekhez mentett bejelentkezés szükséges.</string>
     <string name="downloads_error_ownerChanged">A letöltés tulajdonosa megváltozott.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1498,7 +1498,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Csak ez az epizód</string>
     <string name="downloads_settings_deleteWatched">Törlés megtekintés után</string>
     <string name="downloads_settings_otherData">Egyéb letöltési adatok</string>
-    <string name="downloads_settings_otherDataFooter">Más szerverekhez vagy más profilokhoz, illetve a Silo más verzióival mentve. Ennél a profilnál nem jelenik meg a Letöltések között.</string>
+    <string name="downloads_settings_otherDataFooter">Más szerverekhez vagy más profilokhoz, illetve a Grainwave más verzióival mentve. Ennél a profilnál nem jelenik meg a Letöltések között.</string>
     <string name="downloads_settings_otherProfiles">Más profilok és fiókok ezen a szerveren</string>
     <string name="downloads_settings_otherServer">Egy másik hozzáadott szerver</string>
     <string name="downloads_settings_remove">Eltávolítás</string>
@@ -2532,7 +2532,7 @@
     <string name="player_creditsUpNext_autoPlay">A stáblista után automatikusan indul</string>
     <string name="player_creditsUpNext_autoPlayOff">Az automatikus lejátszás ki van kapcsolva</string>
     <string name="player_error_cantPlayTitle">Ez az elem nem játszható le</string>
-    <string name="player_error_connectionLost">Megszakadt a kapcsolat\nA Silo nem tudott újracsatlakozni a szerverhez. Ellenőrizze a kapcsolatot, majd próbálja újra, hogy ott folytassa, ahol abbahagyta.</string>
+    <string name="player_error_connectionLost">Megszakadt a kapcsolat\nA Grainwave nem tudott újracsatlakozni a szerverhez. Ellenőrizze a kapcsolatot, majd próbálja újra, hogy ott folytassa, ahol abbahagyta.</string>
     <string name="player_error_damagedVideo">Úgy tűnik, hogy ez a videófájl sérült. Próbáljon ki egy másik verziót, vagy jelezze a problémát a szerver rendszergazdájának.</string>
     <string name="player_error_directUnavailable">Jelenleg nem érhető el közvetlen kapcsolat, és ezen az eszközön a Csak közvetlen beállítás van megadva.</string>
     <string name="player_error_loadFailed">Nem sikerült betölteni a tartalmat: %1$s</string>
@@ -3073,13 +3073,13 @@
     <string name="profiles_delete_option">Profil törlése</string>
     <string name="profiles_delete_titleQuoted">Törli a(z) „%1$s” nevű profilt?</string>
     <string name="profiles_edit_age">Maximális ajánlott korhatár</string>
-    <string name="profiles_edit_allowancesError">A Silo nem tudta ellenőrizni, hogy engedélyezhet-e egyes címeket.</string>
+    <string name="profiles_edit_allowancesError">A Grainwave nem tudta ellenőrizni, hogy engedélyezhet-e egyes címeket.</string>
     <string name="profiles_edit_initials">Kezdőbetűk használata</string>
     <string name="profiles_edit_noLimit">Nincs korlát</string>
     <string name="profiles_edit_photo">Fotó kiválasztása</string>
-    <string name="profiles_edit_photoError">Válasszon másik fotót. A Silo nem tudta beolvasni ezt a képet.</string>
+    <string name="profiles_edit_photoError">Válasszon másik fotót. A Grainwave nem tudta beolvasni ezt a képet.</string>
     <string name="profiles_edit_photoOnly">A fotó mentve. Az újrapróbálkozás előtt ellenőrizze a többi módosítást.</string>
-    <string name="profiles_edit_photoUnconfirmed">A fotó mentve. A Silo nem tudta megerősíteni a többi módosítást. Az újrapróbálkozás előtt ellenőrizze a profilt.</string>
+    <string name="profiles_edit_photoUnconfirmed">A fotó mentve. A Grainwave nem tudta megerősíteni a többi módosítást. Az újrapróbálkozás előtt ellenőrizze a profilt.</string>
     <string name="profiles_edit_pinHintTv">Új 4 jegyű PIN-kód (üresen hagyva marad)</string>
     <string name="profiles_edit_pinLabel">Új 4 jegyű PIN-kód (üresen hagyva a jelenlegi marad)</string>
     <string name="profiles_edit_quality">Maximális lejátszási minőség</string>
@@ -3087,7 +3087,7 @@
     <string name="profiles_edit_save">Módosítások mentése</string>
     <string name="profiles_edit_subtitle">Válasszon megjelenést, és frissítse a profilt.</string>
     <string name="profiles_edit_title">Profil szerkesztése</string>
-    <string name="profiles_edit_unconfirmed">Az újrapróbálkozás előtt ellenőrizze a profilt. A Silo nem tudta megerősíteni a módosítást.</string>
+    <string name="profiles_edit_unconfirmed">Az újrapróbálkozás előtt ellenőrizze a profilt. A Grainwave nem tudta megerősíteni a módosítást.</string>
     <string name="profiles_error_deleteFailed">Nem sikerült törölni a profilt</string>
     <string name="profiles_error_enterName">Adja meg a profil nevét</string>
     <string name="profiles_error_loadFailed">Nem sikerült betölteni a profilokat</string>
@@ -4396,7 +4396,7 @@
     <string name="setup_protocol_field">Protokoll</string>
     <string name="setup_recent">Legutóbbiak</string>
     <string name="setup_recovery_badgeNotRecognized">Nem felismert</string>
-    <string name="setup_recovery_error_forgetFailed">A Silónak nem sikerült elfelejtenie ezt a szervert. Próbálja újra.</string>
+    <string name="setup_recovery_error_forgetFailed">A Grainwave-nek nem sikerült elfelejtenie ezt a szervert. Próbálja újra.</string>
     <string name="setup_recovery_forget">A szerver elfelejtése</string>
     <string name="setup_recovery_forgetBody">Ez eltávolítja a(z) %1$s szerver mentett kapcsolatát és bejelentkezési adatait erről az eszközről. Ez nem vonható vissza.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Ez eltávolítja ennek a szervernek a mentett kapcsolatát és bejelentkezési adatait erről az eszközről. Ez nem vonható vissza.</string>
@@ -4409,11 +4409,11 @@
     <string name="setup_recovery_serverAddress">Szervercím: %1$s</string>
     <string name="setup_recovery_serverChanged">A szerver megváltozott az ellenőrzés közben. Próbálja újra.</string>
     <string name="setup_recovery_serverFallback">Az Ön szervere</string>
-    <string name="setup_recovery_stillAppUpdate">Ehhez a szerverhez továbbra is a Silo újabb verziója szükséges.</string>
+    <string name="setup_recovery_stillAppUpdate">Ehhez a szerverhez továbbra is a Grainwave újabb verziója szükséges.</string>
     <string name="setup_recovery_stillNotRecognized">Ez a cím továbbra sem tűnik Silo szervernek.</string>
     <string name="setup_recovery_stillServerUpdate">Ezt a szervert továbbra is frissíteni kell.</string>
     <string name="setup_recovery_stillUnreachable">Továbbra sem sikerül elérni ezt a szervert. A mentett bejelentkezési adatok nem változtak.</string>
-    <string name="setup_recovery_titleAppUpdate">A Silo frissítése</string>
+    <string name="setup_recovery_titleAppUpdate">A Grainwave frissítése</string>
     <string name="setup_recovery_titleNotRecognized">Ez a szerver nem nyitható meg</string>
     <string name="setup_scheme_auto">Auto</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5099,10 +5099,10 @@
     <string name="upNext_startFailedWithError">Nem sikerült elindítani a következő epizódot: %1$s Próbálja újra, vagy lépjen vissza.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Nem sikerült elindítani a következő epizódot: %1$s Próbálja újra, válasszon valamit a Folyamatban sorból, vagy lépjen vissza.</string>
     <string name="upNext_stopShuffling">Keverés leállítása</string>
-    <string name="update_appRequired">Frissítse a Silót, hogy továbbra is használhassa ezt a szervert.</string>
+    <string name="update_appRequired">Frissítse a Grainwave-et, hogy továbbra is használhassa ezt a szervert.</string>
     <string name="update_body">Ez a szerver a Silo egy régebbi kiadását futtatja, amelyet ez az alkalmazás már nem támogat. Frissítse a szervert, majd próbálja újra.</string>
     <string name="update_headline">Szerverfrissítés szükséges</string>
-    <string name="update_serverRequired">Ezt a szervert frissíteni kell, mielőtt a Silo ezen verziója használhatná.</string>
+    <string name="update_serverRequired">Ezt a szervert frissíteni kell, mielőtt a Grainwave ezen verziója használhatná.</string>
     <string name="watchParty_action_dismiss">Bezárás</string>
     <string name="watchParty_activity_joined">%1$s csatlakozott a Watch Partyhoz</string>
     <string name="watchParty_activity_left">%1$s kilépett a Watch Partyból</string>

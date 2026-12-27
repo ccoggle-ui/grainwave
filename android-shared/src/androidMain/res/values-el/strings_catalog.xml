@@ -426,7 +426,7 @@
     <string name="collections_error_missingLibrary">Δεν έχει επιλεγεί βιβλιοθήκη</string>
     <string name="collections_error_reload">Δεν ήταν δυνατή η ανανέωση της συλλογής</string>
     <string name="collections_error_removeItem">Δεν ήταν δυνατή η αφαίρεση του στοιχείου</string>
-    <string name="collections_error_unconfirmedChange">Το Silo δεν μπόρεσε να επιβεβαιώσει αυτή την αλλαγή. Επιλέξτε «Ανανέωση» για να ελέγξετε αν αποθηκεύτηκε πριν δοκιμάσετε ξανά.</string>
+    <string name="collections_error_unconfirmedChange">Το Grainwave δεν μπόρεσε να επιβεβαιώσει αυτή την αλλαγή. Επιλέξτε «Ανανέωση» για να ελέγξετε αν αποθηκεύτηκε πριν δοκιμάσετε ξανά.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s στοιχείο</item>
         <item quantity="other">%2$s στοιχεία</item>
@@ -1243,7 +1243,7 @@
     <string name="downloads_error_monitorChanged">Η παρακολούθηση αυτής της σειράς άλλαξε στον διακομιστή. Δοκιμάστε ξανά.</string>
     <string name="downloads_error_monitorRemoved">Αυτή η σειρά δεν παρακολουθείται πλέον.</string>
     <string name="downloads_error_monitoredFailed">Η παρακολουθούμενη λήψη απέτυχε</string>
-    <string name="downloads_error_monitoringUncertain">Το Silo δεν μπόρεσε να επιβεβαιώσει την αλλαγή παρακολούθησης. Ελέγξτε ξανά αυτή τη σειρά μόλις συνδεθείτε ξανά στο διαδίκτυο.</string>
+    <string name="downloads_error_monitoringUncertain">Το Grainwave δεν μπόρεσε να επιβεβαιώσει την αλλαγή παρακολούθησης. Ελέγξτε ξανά αυτή τη σειρά μόλις συνδεθείτε ξανά στο διαδίκτυο.</string>
     <string name="downloads_error_needsLogin">Για τις λήψεις απαιτείται αποθηκευμένη σύνδεση.</string>
     <string name="downloads_error_ownerChanged">Ο κάτοχος της λήψης άλλαξε.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1498,7 +1498,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Μόνο αυτό το επεισόδιο</string>
     <string name="downloads_settings_deleteWatched">Διαγραφή μετά την παρακολούθηση</string>
     <string name="downloads_settings_otherData">Άλλα δεδομένα λήψεων</string>
-    <string name="downloads_settings_otherDataFooter">Αποθηκεύτηκαν για άλλους διακομιστές, για άλλα προφίλ ή από άλλες εκδόσεις του Silo. Δεν εμφανίζονται στις Λήψεις για αυτό το προφίλ.</string>
+    <string name="downloads_settings_otherDataFooter">Αποθηκεύτηκαν για άλλους διακομιστές, για άλλα προφίλ ή από άλλες εκδόσεις του Grainwave. Δεν εμφανίζονται στις Λήψεις για αυτό το προφίλ.</string>
     <string name="downloads_settings_otherProfiles">Άλλα προφίλ και λογαριασμοί σε αυτόν τον διακομιστή</string>
     <string name="downloads_settings_otherServer">Άλλος διακομιστής που έχετε προσθέσει</string>
     <string name="downloads_settings_remove">Αφαίρεση</string>
@@ -2532,7 +2532,7 @@
     <string name="player_creditsUpNext_autoPlay">Ξεκινά αυτόματα μετά τους τίτλους τέλους</string>
     <string name="player_creditsUpNext_autoPlayOff">Η αυτόματη αναπαραγωγή είναι απενεργοποιημένη</string>
     <string name="player_error_cantPlayTitle">Δεν είναι δυνατή η αναπαραγωγή αυτού του στοιχείου</string>
-    <string name="player_error_connectionLost">Η σύνδεση χάθηκε\nΤο Silo δεν μπόρεσε να επανασυνδεθεί στον διακομιστή. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά για να συνεχίσετε από εκεί που σταματήσατε.</string>
+    <string name="player_error_connectionLost">Η σύνδεση χάθηκε\nΤο Grainwave δεν μπόρεσε να επανασυνδεθεί στον διακομιστή. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά για να συνεχίσετε από εκεί που σταματήσατε.</string>
     <string name="player_error_damagedVideo">Αυτό το αρχείο βίντεο φαίνεται να είναι κατεστραμμένο. Δοκιμάστε άλλη έκδοση ή αναφέρετε το πρόβλημα στον διαχειριστή του διακομιστή σας.</string>
     <string name="player_error_directUnavailable">Δεν υπάρχει διαθέσιμη απευθείας σύνδεση αυτή τη στιγμή και αυτή η συσκευή έχει ρυθμιστεί σε «Μόνο απευθείας».</string>
     <string name="player_error_loadFailed">Αποτυχία φόρτωσης περιεχομένου: %1$s</string>
@@ -3073,13 +3073,13 @@
     <string name="profiles_delete_option">Διαγραφή προφίλ</string>
     <string name="profiles_delete_titleQuoted">Διαγραφή του προφίλ «%1$s»;</string>
     <string name="profiles_edit_age">Μέγιστη ηλικία καταλληλότητας</string>
-    <string name="profiles_edit_allowancesError">Το Silo δεν μπόρεσε να ελέγξει αν μπορείτε να επιτρέψετε μεμονωμένους τίτλους.</string>
+    <string name="profiles_edit_allowancesError">Το Grainwave δεν μπόρεσε να ελέγξει αν μπορείτε να επιτρέψετε μεμονωμένους τίτλους.</string>
     <string name="profiles_edit_initials">Χρήση αρχικών</string>
     <string name="profiles_edit_noLimit">Χωρίς όριο</string>
     <string name="profiles_edit_photo">Επιλογή φωτογραφίας</string>
-    <string name="profiles_edit_photoError">Επιλέξτε άλλη φωτογραφία. Το Silo δεν μπόρεσε να διαβάσει αυτή την εικόνα.</string>
+    <string name="profiles_edit_photoError">Επιλέξτε άλλη φωτογραφία. Το Grainwave δεν μπόρεσε να διαβάσει αυτή την εικόνα.</string>
     <string name="profiles_edit_photoOnly">Η φωτογραφία αποθηκεύτηκε. Ελέγξτε τις υπόλοιπες αλλαγές πριν δοκιμάσετε ξανά.</string>
-    <string name="profiles_edit_photoUnconfirmed">Η φωτογραφία αποθηκεύτηκε. Το Silo δεν μπόρεσε να επιβεβαιώσει τις υπόλοιπες αλλαγές. Ελέγξτε το προφίλ πριν δοκιμάσετε ξανά.</string>
+    <string name="profiles_edit_photoUnconfirmed">Η φωτογραφία αποθηκεύτηκε. Το Grainwave δεν μπόρεσε να επιβεβαιώσει τις υπόλοιπες αλλαγές. Ελέγξτε το προφίλ πριν δοκιμάσετε ξανά.</string>
     <string name="profiles_edit_pinHintTv">Νέο 4ψήφιο PIN (αφήστε κενό για διατήρηση)</string>
     <string name="profiles_edit_pinLabel">Νέο 4ψήφιο PIN (αφήστε κενό για διατήρηση του τρέχοντος)</string>
     <string name="profiles_edit_quality">Μέγιστη ποιότητα αναπαραγωγής</string>
@@ -3087,7 +3087,7 @@
     <string name="profiles_edit_save">Αποθήκευση αλλαγών</string>
     <string name="profiles_edit_subtitle">Επιλέξτε εμφάνιση και ενημερώστε αυτό το προφίλ.</string>
     <string name="profiles_edit_title">Επεξεργασία προφίλ</string>
-    <string name="profiles_edit_unconfirmed">Ελέγξτε το προφίλ πριν δοκιμάσετε ξανά. Το Silo δεν μπόρεσε να επιβεβαιώσει την αλλαγή.</string>
+    <string name="profiles_edit_unconfirmed">Ελέγξτε το προφίλ πριν δοκιμάσετε ξανά. Το Grainwave δεν μπόρεσε να επιβεβαιώσει την αλλαγή.</string>
     <string name="profiles_error_deleteFailed">Αποτυχία διαγραφής προφίλ</string>
     <string name="profiles_error_enterName">Εισαγάγετε όνομα προφίλ</string>
     <string name="profiles_error_loadFailed">Αποτυχία φόρτωσης προφίλ</string>
@@ -4396,7 +4396,7 @@
     <string name="setup_protocol_field">Πρωτόκολλο</string>
     <string name="setup_recent">Πρόσφατοι</string>
     <string name="setup_recovery_badgeNotRecognized">Δεν αναγνωρίστηκε</string>
-    <string name="setup_recovery_error_forgetFailed">Το Silo δεν μπόρεσε να αφαιρέσει αυτόν τον διακομιστή. Δοκιμάστε ξανά.</string>
+    <string name="setup_recovery_error_forgetFailed">Το Grainwave δεν μπόρεσε να αφαιρέσει αυτόν τον διακομιστή. Δοκιμάστε ξανά.</string>
     <string name="setup_recovery_forget">Αφαίρεση αυτού του διακομιστή</string>
     <string name="setup_recovery_forgetBody">Αυτή η ενέργεια αφαιρεί την αποθηκευμένη σύνδεση και τα διαπιστευτήρια σύνδεσης για τον διακομιστή %1$s από αυτή τη συσκευή. Δεν είναι δυνατή η αναίρεση.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Αυτή η ενέργεια αφαιρεί την αποθηκευμένη σύνδεση και τα διαπιστευτήρια σύνδεσης για αυτόν τον διακομιστή από αυτή τη συσκευή. Δεν είναι δυνατή η αναίρεση.</string>
@@ -4409,11 +4409,11 @@
     <string name="setup_recovery_serverAddress">Διεύθυνση διακομιστή: %1$s</string>
     <string name="setup_recovery_serverChanged">Ο διακομιστής άλλαξε κατά τη διάρκεια του ελέγχου. Δοκιμάστε ξανά.</string>
     <string name="setup_recovery_serverFallback">Ο διακομιστής σας</string>
-    <string name="setup_recovery_stillAppUpdate">Αυτός ο διακομιστής εξακολουθεί να απαιτεί νεότερη έκδοση του Silo.</string>
+    <string name="setup_recovery_stillAppUpdate">Αυτός ο διακομιστής εξακολουθεί να απαιτεί νεότερη έκδοση του Grainwave.</string>
     <string name="setup_recovery_stillNotRecognized">Αυτή η διεύθυνση εξακολουθεί να μη μοιάζει με διακομιστή Silo.</string>
     <string name="setup_recovery_stillServerUpdate">Αυτός ο διακομιστής χρειάζεται ακόμα ενημέρωση.</string>
     <string name="setup_recovery_stillUnreachable">Εξακολουθεί να μην είναι δυνατή η πρόσβαση σε αυτόν τον διακομιστή. Τα αποθηκευμένα στοιχεία σύνδεσης δεν έχουν αλλάξει.</string>
-    <string name="setup_recovery_titleAppUpdate">Ενημέρωση του Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Ενημέρωση του Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">Δεν είναι δυνατό το άνοιγμα αυτού του διακομιστή</string>
     <string name="setup_scheme_auto">Αυτόματα</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5099,10 +5099,10 @@
     <string name="upNext_startFailedWithError">Δεν ήταν δυνατή η έναρξη του επόμενου επεισοδίου: %1$s Δοκιμάστε ξανά ή επιστρέψτε.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Δεν ήταν δυνατή η έναρξη του επόμενου επεισοδίου: %1$s Δοκιμάστε ξανά, επιλέξτε κάτι από την ενότητα «Σε εξέλιξη» ή επιστρέψτε.</string>
     <string name="upNext_stopShuffling">Διακοπή τυχαίας αναπαραγωγής</string>
-    <string name="update_appRequired">Ενημερώστε το Silo για να συνεχίσετε να χρησιμοποιείτε αυτόν τον διακομιστή.</string>
+    <string name="update_appRequired">Ενημερώστε το Grainwave για να συνεχίσετε να χρησιμοποιείτε αυτόν τον διακομιστή.</string>
     <string name="update_body">Αυτός ο διακομιστής εκτελεί μια παλαιότερη έκδοση του Silo που δεν υποστηρίζεται πλέον από αυτή την εφαρμογή. Ενημερώστε τον διακομιστή και, στη συνέχεια, δοκιμάστε ξανά.</string>
     <string name="update_headline">Απαιτείται ενημέρωση του διακομιστή</string>
-    <string name="update_serverRequired">Αυτός ο διακομιστής πρέπει να ενημερωθεί για να μπορεί να τον χρησιμοποιήσει αυτή η έκδοση του Silo.</string>
+    <string name="update_serverRequired">Αυτός ο διακομιστής πρέπει να ενημερωθεί για να μπορεί να τον χρησιμοποιήσει αυτή η έκδοση του Grainwave.</string>
     <string name="watchParty_action_dismiss">Κλείσιμο</string>
     <string name="watchParty_activity_joined">%1$s μπήκε στο Watch Party</string>
     <string name="watchParty_activity_left">%1$s αποχώρησε από το Watch Party</string>

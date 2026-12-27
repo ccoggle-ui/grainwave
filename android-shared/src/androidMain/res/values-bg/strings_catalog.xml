@@ -426,7 +426,7 @@
     <string name="collections_error_missingLibrary">Не е избрана библиотека</string>
     <string name="collections_error_reload">Не можа да се презареди колекцията</string>
     <string name="collections_error_removeItem">Не можа да се премахне елементът</string>
-    <string name="collections_error_unconfirmedChange">Silo не можа да потвърди тази промяна. Презаредете, за да проверите дали е запазена, преди да опитате отново.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave не можа да потвърди тази промяна. Презаредете, за да проверите дали е запазена, преди да опитате отново.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s елемент</item>
         <item quantity="other">%2$s елемента</item>
@@ -1243,7 +1243,7 @@
     <string name="downloads_error_monitorChanged">Наблюдението на този сериал е променено на сървъра. Опитайте отново.</string>
     <string name="downloads_error_monitorRemoved">Този сериал вече не се наблюдава.</string>
     <string name="downloads_error_monitoredFailed">Неуспешно наблюдавано изтегляне</string>
-    <string name="downloads_error_monitoringUncertain">Silo не можа да потвърди промяната в наблюдението. Проверете този сериал отново, когато сте пак онлайн.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave не можа да потвърди промяната в наблюдението. Проверете този сериал отново, когато сте пак онлайн.</string>
     <string name="downloads_error_needsLogin">За изтеглянията е нужен запазен вход.</string>
     <string name="downloads_error_ownerChanged">Собственикът на изтеглянето се промени.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1498,7 +1498,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Само този епизод</string>
     <string name="downloads_settings_deleteWatched">Изтриване след гледане</string>
     <string name="downloads_settings_otherData">Други данни от изтегляния</string>
-    <string name="downloads_settings_otherDataFooter">Запазени за други сървъри, други профили или от други версии на Silo. Не се показват в „Изтеглени“ за този профил.</string>
+    <string name="downloads_settings_otherDataFooter">Запазени за други сървъри, други профили или от други версии на Grainwave. Не се показват в „Изтеглени“ за този профил.</string>
     <string name="downloads_settings_otherProfiles">Други профили и акаунти на този сървър</string>
     <string name="downloads_settings_otherServer">Друг сървър, който сте добавили</string>
     <string name="downloads_settings_remove">Премахване</string>
@@ -2532,7 +2532,7 @@
     <string name="player_creditsUpNext_autoPlay">Започва автоматично след надписите</string>
     <string name="player_creditsUpNext_autoPlayOff">Автоматичното пускане е изключено</string>
     <string name="player_error_cantPlayTitle">Заглавието не може да се възпроизведе</string>
-    <string name="player_error_connectionLost">Връзката е прекъсната\nSilo не можа да се свърже отново със сървъра. Проверете връзката си и опитайте отново, за да продължите оттам, докъдето сте стигнали.</string>
+    <string name="player_error_connectionLost">Връзката е прекъсната\nGrainwave не можа да се свърже отново със сървъра. Проверете връзката си и опитайте отново, за да продължите оттам, докъдето сте стигнали.</string>
     <string name="player_error_damagedVideo">Изглежда, че този видеофайл е повреден. Опитайте с друга версия или съобщете за проблема на администратора на сървъра си.</string>
     <string name="player_error_directUnavailable">В момента няма налична директна връзка, а това устройство е настроено на „Само директно“.</string>
     <string name="player_error_loadFailed">Не можа да се зареди съдържанието: %1$s</string>
@@ -3073,13 +3073,13 @@
     <string name="profiles_delete_option">Изтриване на профила</string>
     <string name="profiles_delete_titleQuoted">Да се изтрие ли „%1$s“?</string>
     <string name="profiles_edit_age">Максимална препоръчителна възраст</string>
-    <string name="profiles_edit_allowancesError">Silo не можа да провери дали можете да разрешавате отделни заглавия.</string>
+    <string name="profiles_edit_allowancesError">Grainwave не можа да провери дали можете да разрешавате отделни заглавия.</string>
     <string name="profiles_edit_initials">Използване на инициали</string>
     <string name="profiles_edit_noLimit">Без ограничение</string>
     <string name="profiles_edit_photo">Избор на снимка</string>
-    <string name="profiles_edit_photoError">Изберете друга снимка. Silo не можа да прочете това изображение.</string>
+    <string name="profiles_edit_photoError">Изберете друга снимка. Grainwave не можа да прочете това изображение.</string>
     <string name="profiles_edit_photoOnly">Снимката е запазена. Проверете другите промени, преди да опитате отново.</string>
-    <string name="profiles_edit_photoUnconfirmed">Снимката е запазена. Silo не можа да потвърди другите промени. Проверете профила, преди да опитате отново.</string>
+    <string name="profiles_edit_photoUnconfirmed">Снимката е запазена. Grainwave не можа да потвърди другите промени. Проверете профила, преди да опитате отново.</string>
     <string name="profiles_edit_pinHintTv">Нов 4-цифрен PIN (оставете празно, за да се запази)</string>
     <string name="profiles_edit_pinLabel">Нов 4-цифрен PIN (оставете празно, за да запазите текущия)</string>
     <string name="profiles_edit_quality">Максимално качество на възпроизвеждане</string>
@@ -3087,7 +3087,7 @@
     <string name="profiles_edit_save">Запазване на промените</string>
     <string name="profiles_edit_subtitle">Изберете визия и обновете този профил.</string>
     <string name="profiles_edit_title">Редактиране на профила</string>
-    <string name="profiles_edit_unconfirmed">Проверете профила, преди да опитате отново. Silo не можа да потвърди промяната.</string>
+    <string name="profiles_edit_unconfirmed">Проверете профила, преди да опитате отново. Grainwave не можа да потвърди промяната.</string>
     <string name="profiles_error_deleteFailed">Неуспешно изтриване на профила</string>
     <string name="profiles_error_enterName">Въведете име на профила</string>
     <string name="profiles_error_loadFailed">Неуспешно зареждане на профилите</string>
@@ -4396,7 +4396,7 @@
     <string name="setup_protocol_field">Протокол</string>
     <string name="setup_recent">Скорошни</string>
     <string name="setup_recovery_badgeNotRecognized">Не е разпознат</string>
-    <string name="setup_recovery_error_forgetFailed">Silo не можа да забрави този сървър. Опитайте отново.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave не можа да забрави този сървър. Опитайте отново.</string>
     <string name="setup_recovery_forget">Забравяне на този сървър</string>
     <string name="setup_recovery_forgetBody">Това премахва запазената връзка и данните за вход за сървъра %1$s от това устройство. Действието не може да бъде отменено.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Това премахва запазената връзка и данните за вход за този сървър от това устройство. Действието не може да бъде отменено.</string>
@@ -4409,11 +4409,11 @@
     <string name="setup_recovery_serverAddress">Адрес на сървъра: %1$s</string>
     <string name="setup_recovery_serverChanged">Сървърът се промени по време на проверката. Опитайте отново.</string>
     <string name="setup_recovery_serverFallback">Вашият сървър</string>
-    <string name="setup_recovery_stillAppUpdate">Този сървър все още изисква по-нова версия на Silo.</string>
+    <string name="setup_recovery_stillAppUpdate">Този сървър все още изисква по-нова версия на Grainwave.</string>
     <string name="setup_recovery_stillNotRecognized">Този адрес все още не изглежда като сървър Silo.</string>
     <string name="setup_recovery_stillServerUpdate">Този сървър все още трябва да бъде актуализиран.</string>
     <string name="setup_recovery_stillUnreachable">Все още няма връзка с този сървър. Запазените ви данни за вход не са променени.</string>
-    <string name="setup_recovery_titleAppUpdate">Актуализиране на Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Актуализиране на Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">Този сървър не може да се отвори</string>
     <string name="setup_scheme_auto">Авто</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5099,10 +5099,10 @@
     <string name="upNext_startFailedWithError">Не можа да се пусне следващият епизод: %1$s Опитайте отново или се върнете назад.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Не можа да се пусне следващият епизод: %1$s Опитайте отново, изберете нещо от „В процес“ или се върнете назад.</string>
     <string name="upNext_stopShuffling">Спиране на разбъркването</string>
-    <string name="update_appRequired">Актуализирайте Silo, за да продължите да използвате този сървър.</string>
+    <string name="update_appRequired">Актуализирайте Grainwave, за да продължите да използвате този сървър.</string>
     <string name="update_body">Този сървър работи с по-стара версия на Silo, която това приложение вече не поддържа. Актуализирайте сървъра и опитайте отново.</string>
     <string name="update_headline">Нужна е актуализация на сървъра</string>
-    <string name="update_serverRequired">Този сървър трябва да се актуализира, преди тази версия на Silo да може да го използва.</string>
+    <string name="update_serverRequired">Този сървър трябва да се актуализира, преди тази версия на Grainwave да може да го използва.</string>
     <string name="watchParty_action_dismiss">Затваряне</string>
     <string name="watchParty_activity_joined">%1$s се присъедини към Watch Party</string>
     <string name="watchParty_activity_left">%1$s напусна Watch Party</string>

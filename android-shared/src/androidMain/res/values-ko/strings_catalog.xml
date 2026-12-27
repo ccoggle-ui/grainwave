@@ -414,7 +414,7 @@
     <string name="collections_error_missingLibrary">선택한 라이브러리가 없어요</string>
     <string name="collections_error_reload">컬렉션을 새로고침할 수 없어요</string>
     <string name="collections_error_removeItem">항목을 제거할 수 없어요</string>
-    <string name="collections_error_unconfirmedChange">Silo에서 이 변경 사항을 확인할 수 없어요. 다시 시도하기 전에 새로고침해서 저장됐는지 확인하세요.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave에서 이 변경 사항을 확인할 수 없어요. 다시 시도하기 전에 새로고침해서 저장됐는지 확인하세요.</string>
     <plurals name="collections_itemCount">
         <item quantity="other">%2$s개 항목</item>
     </plurals>
@@ -1202,7 +1202,7 @@
     <string name="downloads_error_monitorChanged">서버에서 이 시리즈의 모니터링 설정이 변경됐어요. 다시 시도해 주세요.</string>
     <string name="downloads_error_monitorRemoved">이 시리즈는 더 이상 모니터링되지 않아요.</string>
     <string name="downloads_error_monitoredFailed">모니터링 다운로드 실패</string>
-    <string name="downloads_error_monitoringUncertain">Silo에서 모니터링 변경 사항을 확인하지 못했어요. 다시 온라인 상태가 되면 이 시리즈를 다시 확인해 주세요.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave에서 모니터링 변경 사항을 확인하지 못했어요. 다시 온라인 상태가 되면 이 시리즈를 다시 확인해 주세요.</string>
     <string name="downloads_error_needsLogin">다운로드하려면 저장된 로그인 정보가 필요해요.</string>
     <string name="downloads_error_ownerChanged">다운로드 소유자가 변경됐어요.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1434,7 +1434,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">이 에피소드만</string>
     <string name="downloads_settings_deleteWatched">시청 후 삭제</string>
     <string name="downloads_settings_otherData">기타 다운로드 데이터</string>
-    <string name="downloads_settings_otherDataFooter">다른 서버나 다른 프로필용으로 저장됐거나 다른 버전의 Silo에서 저장한 데이터예요. 이 프로필의 다운로드에는 표시되지 않아요.</string>
+    <string name="downloads_settings_otherDataFooter">다른 서버나 다른 프로필용으로 저장됐거나 다른 버전의 Grainwave에서 저장한 데이터예요. 이 프로필의 다운로드에는 표시되지 않아요.</string>
     <string name="downloads_settings_otherProfiles">이 서버의 다른 프로필 및 계정</string>
     <string name="downloads_settings_otherServer">추가한 다른 서버</string>
     <string name="downloads_settings_remove">제거</string>
@@ -2438,7 +2438,7 @@
     <string name="player_creditsUpNext_autoPlay">크레딧이 끝나면 자동으로 시작돼요</string>
     <string name="player_creditsUpNext_autoPlayOff">자동 재생 끔</string>
     <string name="player_error_cantPlayTitle">이 타이틀을 재생할 수 없어요</string>
-    <string name="player_error_connectionLost">연결 끊김\nSilo에서 서버에 다시 연결할 수 없어요. 연결을 확인한 후 다시 시도하면 중단한 곳부터 이어서 볼 수 있어요.</string>
+    <string name="player_error_connectionLost">연결 끊김\nGrainwave에서 서버에 다시 연결할 수 없어요. 연결을 확인한 후 다시 시도하면 중단한 곳부터 이어서 볼 수 있어요.</string>
     <string name="player_error_damagedVideo">이 동영상 파일이 손상된 것 같아요. 다른 버전을 사용해 보거나 서버 관리자에게 문제를 알려 주세요.</string>
     <string name="player_error_directUnavailable">지금은 직접 연결을 사용할 수 없는데, 이 기기는 “직접 연결만”으로 설정돼 있어요.</string>
     <string name="player_error_loadFailed">콘텐츠를 불러오지 못했어요: %1$s</string>
@@ -2965,13 +2965,13 @@
     <string name="profiles_delete_option">프로필 삭제</string>
     <string name="profiles_delete_titleQuoted">“%1$s” 프로필을 삭제할까요?</string>
     <string name="profiles_edit_age">최대 권장 연령</string>
-    <string name="profiles_edit_allowancesError">Silo에서 개별 콘텐츠 허용 기능을 사용할 수 있는지 확인하지 못했어요.</string>
+    <string name="profiles_edit_allowancesError">Grainwave에서 개별 콘텐츠 허용 기능을 사용할 수 있는지 확인하지 못했어요.</string>
     <string name="profiles_edit_initials">이니셜 사용</string>
     <string name="profiles_edit_noLimit">제한 없음</string>
     <string name="profiles_edit_photo">사진 선택</string>
-    <string name="profiles_edit_photoError">다른 사진을 선택하세요. Silo에서 이 이미지를 읽을 수 없어요.</string>
+    <string name="profiles_edit_photoError">다른 사진을 선택하세요. Grainwave에서 이 이미지를 읽을 수 없어요.</string>
     <string name="profiles_edit_photoOnly">사진을 저장했어요. 다시 시도하기 전에 다른 변경 사항을 확인하세요.</string>
-    <string name="profiles_edit_photoUnconfirmed">사진을 저장했어요. Silo에서 다른 변경 사항을 확인하지 못했어요. 다시 시도하기 전에 프로필을 확인하세요.</string>
+    <string name="profiles_edit_photoUnconfirmed">사진을 저장했어요. Grainwave에서 다른 변경 사항을 확인하지 못했어요. 다시 시도하기 전에 프로필을 확인하세요.</string>
     <string name="profiles_edit_pinHintTv">새 4자리 PIN (비워 두면 유지)</string>
     <string name="profiles_edit_pinLabel">새 4자리 PIN (비워 두면 현재 PIN 유지)</string>
     <string name="profiles_edit_quality">최대 재생 화질</string>
@@ -2979,7 +2979,7 @@
     <string name="profiles_edit_save">변경 사항 저장</string>
     <string name="profiles_edit_subtitle">모습을 고르고 이 프로필을 수정하세요.</string>
     <string name="profiles_edit_title">프로필 편집</string>
-    <string name="profiles_edit_unconfirmed">다시 시도하기 전에 프로필을 확인하세요. Silo에서 변경 사항을 확인하지 못했어요.</string>
+    <string name="profiles_edit_unconfirmed">다시 시도하기 전에 프로필을 확인하세요. Grainwave에서 변경 사항을 확인하지 못했어요.</string>
     <string name="profiles_error_deleteFailed">프로필을 삭제하지 못했어요</string>
     <string name="profiles_error_enterName">프로필 이름을 입력하세요</string>
     <string name="profiles_error_loadFailed">프로필을 불러오지 못했어요</string>
@@ -4270,7 +4270,7 @@
     <string name="setup_protocol_field">프로토콜</string>
     <string name="setup_recent">최근</string>
     <string name="setup_recovery_badgeNotRecognized">인식되지 않음</string>
-    <string name="setup_recovery_error_forgetFailed">Silo에서 이 서버를 삭제하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave에서 이 서버를 삭제하지 못했어요. 다시 시도해 주세요.</string>
     <string name="setup_recovery_forget">이 서버 삭제</string>
     <string name="setup_recovery_forgetBody">이 기기에서 %1$s 서버의 저장된 연결 및 로그인 정보를 삭제해요. 이 작업은 실행 취소할 수 없어요.</string>
     <string name="setup_recovery_forgetBodyUnnamed">이 기기에서 이 서버의 저장된 연결 및 로그인 정보를 삭제해요. 이 작업은 실행 취소할 수 없어요.</string>
@@ -4283,11 +4283,11 @@
     <string name="setup_recovery_serverAddress">서버 주소: %1$s</string>
     <string name="setup_recovery_serverChanged">확인하는 동안 서버 상태가 바뀌었어요. 다시 시도해 주세요.</string>
     <string name="setup_recovery_serverFallback">내 서버</string>
-    <string name="setup_recovery_stillAppUpdate">이 서버에는 여전히 최신 버전의 Silo가 필요해요.</string>
+    <string name="setup_recovery_stillAppUpdate">이 서버에는 여전히 최신 버전의 Grainwave가 필요해요.</string>
     <string name="setup_recovery_stillNotRecognized">이 주소는 여전히 Silo 서버가 아닌 것 같아요.</string>
     <string name="setup_recovery_stillServerUpdate">이 서버는 여전히 업데이트가 필요해요.</string>
     <string name="setup_recovery_stillUnreachable">여전히 이 서버에 연결할 수 없어요. 저장된 로그인 정보는 변경되지 않았어요.</string>
-    <string name="setup_recovery_titleAppUpdate">Silo 업데이트</string>
+    <string name="setup_recovery_titleAppUpdate">Grainwave 업데이트</string>
     <string name="setup_recovery_titleNotRecognized">이 서버를 열 수 없어요</string>
     <string name="setup_scheme_auto">자동</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -4969,10 +4969,10 @@
     <string name="upNext_startFailedWithError">다음 에피소드를 시작할 수 없어요: %1$s 다시 시도하거나 뒤로 돌아가세요.</string>
     <string name="upNext_startFailedWithErrorOnDeck">다음 에피소드를 시작할 수 없어요: %1$s 다시 시도하거나, 시청 중에서 선택하거나, 뒤로 돌아가세요.</string>
     <string name="upNext_stopShuffling">셔플 중지</string>
-    <string name="update_appRequired">이 서버를 계속 사용하려면 Silo를 업데이트하세요.</string>
+    <string name="update_appRequired">이 서버를 계속 사용하려면 Grainwave를 업데이트하세요.</string>
     <string name="update_body">이 서버는 이 앱에서 더 이상 지원하지 않는 이전 Silo 버전을 실행하고 있어요. 서버를 업데이트한 후 다시 시도해 주세요.</string>
     <string name="update_headline">서버 업데이트 필요</string>
-    <string name="update_serverRequired">이 버전의 Silo에서 사용하려면 먼저 이 서버를 업데이트해야 해요.</string>
+    <string name="update_serverRequired">이 버전의 Grainwave에서 사용하려면 먼저 이 서버를 업데이트해야 해요.</string>
     <string name="watchParty_action_dismiss">닫기</string>
     <string name="watchParty_activity_joined">%1$s님이 Watch Party에 참여했어요</string>
     <string name="watchParty_activity_left">%1$s님이 Watch Party에서 나갔어요</string>

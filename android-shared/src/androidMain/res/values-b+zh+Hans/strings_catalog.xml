@@ -414,7 +414,7 @@
     <string name="collections_error_missingLibrary">未选择媒体库</string>
     <string name="collections_error_reload">无法重新加载合集</string>
     <string name="collections_error_removeItem">无法移除项目</string>
-    <string name="collections_error_unconfirmedChange">Silo无法确认此更改。请重新加载，检查是否已保存，然后再重试。</string>
+    <string name="collections_error_unconfirmedChange">Grainwave无法确认此更改。请重新加载，检查是否已保存，然后再重试。</string>
     <plurals name="collections_itemCount">
         <item quantity="other">%2$s项</item>
     </plurals>
@@ -1202,7 +1202,7 @@
     <string name="downloads_error_monitorChanged">此剧集的监控设置已在服务器上更改。请重试。</string>
     <string name="downloads_error_monitorRemoved">此剧集已不再受监控。</string>
     <string name="downloads_error_monitoredFailed">受监控的下载失败</string>
-    <string name="downloads_error_monitoringUncertain">Silo无法确认监控更改。恢复联网后，请再次检查此剧集。</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave无法确认监控更改。恢复联网后，请再次检查此剧集。</string>
     <string name="downloads_error_needsLogin">下载需要已保存的登录信息。</string>
     <string name="downloads_error_ownerChanged">下载所有者已更改。</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1434,7 +1434,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">仅本集</string>
     <string name="downloads_settings_deleteWatched">看完后删除</string>
     <string name="downloads_settings_otherData">其他下载数据</string>
-    <string name="downloads_settings_otherDataFooter">为其他服务器、其他个人资料或由其他版本的Silo保存。这些数据不会显示在此个人资料的下载中。</string>
+    <string name="downloads_settings_otherDataFooter">为其他服务器、其他个人资料或由其他版本的Grainwave保存。这些数据不会显示在此个人资料的下载中。</string>
     <string name="downloads_settings_otherProfiles">此服务器上的其他个人资料和账户</string>
     <string name="downloads_settings_otherServer">你添加的另一台服务器</string>
     <string name="downloads_settings_remove">移除</string>
@@ -2438,7 +2438,7 @@
     <string name="player_creditsUpNext_autoPlay">片尾结束后自动开始播放</string>
     <string name="player_creditsUpNext_autoPlayOff">自动播放已关闭</string>
     <string name="player_error_cantPlayTitle">无法播放此作品</string>
-    <string name="player_error_connectionLost">连接已断开\nSilo无法重新连接到服务器。请检查你的网络连接，然后重试，从上次离开的位置继续播放。</string>
+    <string name="player_error_connectionLost">连接已断开\nGrainwave无法重新连接到服务器。请检查你的网络连接，然后重试，从上次离开的位置继续播放。</string>
     <string name="player_error_damagedVideo">此视频文件似乎已损坏。请尝试其他版本，或向你的服务器管理员报告此问题。</string>
     <string name="player_error_directUnavailable">目前无法使用直连，而此设备已设为仅直连。</string>
     <string name="player_error_loadFailed">无法加载内容：%1$s</string>
@@ -2965,13 +2965,13 @@
     <string name="profiles_delete_option">删除个人资料</string>
     <string name="profiles_delete_titleQuoted">删除“%1$s”？</string>
     <string name="profiles_edit_age">最高建议年龄</string>
-    <string name="profiles_edit_allowancesError">Silo无法确认你是否可以允许单个内容。</string>
+    <string name="profiles_edit_allowancesError">Grainwave无法确认你是否可以允许单个内容。</string>
     <string name="profiles_edit_initials">使用首字母</string>
     <string name="profiles_edit_noLimit">不限</string>
     <string name="profiles_edit_photo">选择照片</string>
-    <string name="profiles_edit_photoError">请选择其他照片。Silo无法读取此图片。</string>
+    <string name="profiles_edit_photoError">请选择其他照片。Grainwave无法读取此图片。</string>
     <string name="profiles_edit_photoOnly">照片已保存。请检查其他更改，然后重试。</string>
-    <string name="profiles_edit_photoUnconfirmed">照片已保存。Silo无法确认其他更改。请检查个人资料，然后重试。</string>
+    <string name="profiles_edit_photoUnconfirmed">照片已保存。Grainwave无法确认其他更改。请检查个人资料，然后重试。</string>
     <string name="profiles_edit_pinHintTv">新的4位PIN（留空则保持不变）</string>
     <string name="profiles_edit_pinLabel">新的4位PIN（留空则保留当前PIN）</string>
     <string name="profiles_edit_quality">最高播放质量</string>
@@ -2979,7 +2979,7 @@
     <string name="profiles_edit_save">保存更改</string>
     <string name="profiles_edit_subtitle">选择外观并更新此个人资料。</string>
     <string name="profiles_edit_title">编辑个人资料</string>
-    <string name="profiles_edit_unconfirmed">请检查个人资料，然后重试。Silo无法确认此更改。</string>
+    <string name="profiles_edit_unconfirmed">请检查个人资料，然后重试。Grainwave无法确认此更改。</string>
     <string name="profiles_error_deleteFailed">无法删除个人资料</string>
     <string name="profiles_error_enterName">请输入个人资料名称</string>
     <string name="profiles_error_loadFailed">无法加载个人资料</string>
@@ -4270,7 +4270,7 @@
     <string name="setup_protocol_field">协议</string>
     <string name="setup_recent">最近使用</string>
     <string name="setup_recovery_badgeNotRecognized">无法识别</string>
-    <string name="setup_recovery_error_forgetFailed">Silo无法忘记此服务器。请重试。</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave无法忘记此服务器。请重试。</string>
     <string name="setup_recovery_forget">忘记此服务器</string>
     <string name="setup_recovery_forgetBody">这会从此设备中移除%1$s的已保存连接和登录凭据。此操作无法撤销。</string>
     <string name="setup_recovery_forgetBodyUnnamed">这会从此设备中移除此服务器的已保存连接和登录凭据。此操作无法撤销。</string>
@@ -4283,11 +4283,11 @@
     <string name="setup_recovery_serverAddress">服务器地址：%1$s</string>
     <string name="setup_recovery_serverChanged">检查期间服务器发生了变化。请重试。</string>
     <string name="setup_recovery_serverFallback">你的服务器</string>
-    <string name="setup_recovery_stillAppUpdate">此服务器仍需要更新版本的Silo。</string>
+    <string name="setup_recovery_stillAppUpdate">此服务器仍需要更新版本的Grainwave。</string>
     <string name="setup_recovery_stillNotRecognized">此地址看起来仍不是Silo服务器。</string>
     <string name="setup_recovery_stillServerUpdate">此服务器仍需要更新。</string>
     <string name="setup_recovery_stillUnreachable">仍无法访问此服务器。你已保存的登录信息未更改。</string>
-    <string name="setup_recovery_titleAppUpdate">更新Silo</string>
+    <string name="setup_recovery_titleAppUpdate">更新Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">无法打开此服务器</string>
     <string name="setup_scheme_auto">自动</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -4969,10 +4969,10 @@
     <string name="upNext_startFailedWithError">无法开始播放下一集：%1$s请重试或返回。</string>
     <string name="upNext_startFailedWithErrorOnDeck">无法开始播放下一集：%1$s请重试、从进行中选择内容，或返回。</string>
     <string name="upNext_stopShuffling">停止随机播放</string>
-    <string name="update_appRequired">请更新Silo以继续使用此服务器。</string>
+    <string name="update_appRequired">请更新Grainwave以继续使用此服务器。</string>
     <string name="update_body">此服务器运行的是旧版Silo，此应用已不再支持。请更新服务器，然后重试。</string>
     <string name="update_headline">需要更新服务器</string>
-    <string name="update_serverRequired">此服务器需要更新后，此版本的Silo才能使用它。</string>
+    <string name="update_serverRequired">此服务器需要更新后，此版本的Grainwave才能使用它。</string>
     <string name="watchParty_action_dismiss">关闭</string>
     <string name="watchParty_activity_joined">%1$s加入了Watch Party</string>
     <string name="watchParty_activity_left">%1$s离开了Watch Party</string>

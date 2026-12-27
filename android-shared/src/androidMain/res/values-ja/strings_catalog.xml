@@ -414,7 +414,7 @@
     <string name="collections_error_missingLibrary">ライブラリが選択されていません</string>
     <string name="collections_error_reload">コレクションを再読み込みできませんでした</string>
     <string name="collections_error_removeItem">アイテムを外せませんでした</string>
-    <string name="collections_error_unconfirmedChange">Siloはこの変更を確認できませんでした。もう一度お試しになる前に、再読み込みして保存されたかどうかを確認してください。</string>
+    <string name="collections_error_unconfirmedChange">Grainwaveはこの変更を確認できませんでした。もう一度お試しになる前に、再読み込みして保存されたかどうかを確認してください。</string>
     <plurals name="collections_itemCount">
         <item quantity="other">%2$s件</item>
     </plurals>
@@ -1202,7 +1202,7 @@
     <string name="downloads_error_monitorChanged">このシリーズの監視設定がサーバー上で変更されました。もう一度お試しください。</string>
     <string name="downloads_error_monitorRemoved">このシリーズは監視されなくなりました。</string>
     <string name="downloads_error_monitoredFailed">監視中のダウンロードに失敗しました</string>
-    <string name="downloads_error_monitoringUncertain">Siloは監視設定の変更を確認できませんでした。オンラインに戻ったら、このシリーズをもう一度確認してください。</string>
+    <string name="downloads_error_monitoringUncertain">Grainwaveは監視設定の変更を確認できませんでした。オンラインに戻ったら、このシリーズをもう一度確認してください。</string>
     <string name="downloads_error_needsLogin">ダウンロードにはログイン情報の保存が必要です。</string>
     <string name="downloads_error_ownerChanged">ダウンロードの所有者が変更されました。</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1434,7 +1434,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">このエピソードのみ</string>
     <string name="downloads_settings_deleteWatched">視聴後に削除</string>
     <string name="downloads_settings_otherData">その他のダウンロードデータ</string>
-    <string name="downloads_settings_otherDataFooter">他のサーバーや他のプロフィール用に、またはSiloの他のバージョンによって保存されたデータです。このプロフィールのダウンロードには表示されません。</string>
+    <string name="downloads_settings_otherDataFooter">他のサーバーや他のプロフィール用に、またはGrainwaveの他のバージョンによって保存されたデータです。このプロフィールのダウンロードには表示されません。</string>
     <string name="downloads_settings_otherProfiles">このサーバーの他のプロフィールとアカウント</string>
     <string name="downloads_settings_otherServer">追加済みの別のサーバー</string>
     <string name="downloads_settings_remove">削除</string>
@@ -2438,7 +2438,7 @@
     <string name="player_creditsUpNext_autoPlay">クレジット後に自動で再生されます</string>
     <string name="player_creditsUpNext_autoPlayOff">自動再生はオフです</string>
     <string name="player_error_cantPlayTitle">このタイトルを再生できません</string>
-    <string name="player_error_connectionLost">接続が切断されました\nSiloはサーバーに再接続できませんでした。接続を確認してから、もう一度お試しください。中断したところから再開します。</string>
+    <string name="player_error_connectionLost">接続が切断されました\nGrainwaveはサーバーに再接続できませんでした。接続を確認してから、もう一度お試しください。中断したところから再開します。</string>
     <string name="player_error_damagedVideo">この動画ファイルは破損しているようです。別のバージョンをお試しいただくか、サーバーの管理者に問題を報告してください。</string>
     <string name="player_error_directUnavailable">現在、直接接続を利用できません。このデバイスは「直接のみ」に設定されています。</string>
     <string name="player_error_loadFailed">コンテンツを読み込めませんでした：%1$s</string>
@@ -2965,13 +2965,13 @@
     <string name="profiles_delete_option">プロフィールを削除</string>
     <string name="profiles_delete_titleQuoted">「%1$s」を削除しますか？</string>
     <string name="profiles_edit_age">推奨年齢の上限</string>
-    <string name="profiles_edit_allowancesError">Siloは作品ごとの許可を設定できるかどうかを確認できませんでした。</string>
+    <string name="profiles_edit_allowancesError">Grainwaveは作品ごとの許可を設定できるかどうかを確認できませんでした。</string>
     <string name="profiles_edit_initials">イニシャルを使用</string>
     <string name="profiles_edit_noLimit">制限なし</string>
     <string name="profiles_edit_photo">写真を選択</string>
-    <string name="profiles_edit_photoError">別の写真を選択してください。Siloはこの画像を読み込めませんでした。</string>
+    <string name="profiles_edit_photoError">別の写真を選択してください。Grainwaveはこの画像を読み込めませんでした。</string>
     <string name="profiles_edit_photoOnly">写真は保存されました。ほかの変更を確認してから、もう一度お試しください。</string>
-    <string name="profiles_edit_photoUnconfirmed">写真は保存されました。Siloはほかの変更を確認できませんでした。プロフィールを確認してから、もう一度お試しください。</string>
+    <string name="profiles_edit_photoUnconfirmed">写真は保存されました。Grainwaveはほかの変更を確認できませんでした。プロフィールを確認してから、もう一度お試しください。</string>
     <string name="profiles_edit_pinHintTv">新しい4桁のPIN（空欄で変更なし）</string>
     <string name="profiles_edit_pinLabel">新しい4桁のPIN（空欄にすると現在のPINを維持）</string>
     <string name="profiles_edit_quality">最大再生画質</string>
@@ -2979,7 +2979,7 @@
     <string name="profiles_edit_save">変更を保存</string>
     <string name="profiles_edit_subtitle">見た目を選んで、このプロフィールを更新します。</string>
     <string name="profiles_edit_title">プロフィールを編集</string>
-    <string name="profiles_edit_unconfirmed">プロフィールを確認してから、もう一度お試しください。Siloは変更を確認できませんでした。</string>
+    <string name="profiles_edit_unconfirmed">プロフィールを確認してから、もう一度お試しください。Grainwaveは変更を確認できませんでした。</string>
     <string name="profiles_error_deleteFailed">プロフィールを削除できませんでした</string>
     <string name="profiles_error_enterName">プロフィール名を入力してください</string>
     <string name="profiles_error_loadFailed">プロフィールを読み込めませんでした</string>
@@ -4283,11 +4283,11 @@
     <string name="setup_recovery_serverAddress">サーバーアドレス：%1$s</string>
     <string name="setup_recovery_serverChanged">確認中にサーバーの状態が変わりました。もう一度お試しください。</string>
     <string name="setup_recovery_serverFallback">サーバー</string>
-    <string name="setup_recovery_stillAppUpdate">このサーバーには引き続き新しいバージョンのSiloが必要です。</string>
+    <string name="setup_recovery_stillAppUpdate">このサーバーには引き続き新しいバージョンのGrainwaveが必要です。</string>
     <string name="setup_recovery_stillNotRecognized">このアドレスは引き続きSiloサーバーとして認識できません。</string>
     <string name="setup_recovery_stillServerUpdate">このサーバーは引き続きアップデートが必要です。</string>
     <string name="setup_recovery_stillUnreachable">引き続きこのサーバーに接続できません。保存済みのサインイン情報は変更されていません。</string>
-    <string name="setup_recovery_titleAppUpdate">Siloをアップデート</string>
+    <string name="setup_recovery_titleAppUpdate">Grainwaveをアップデート</string>
     <string name="setup_recovery_titleNotRecognized">このサーバーを開けません</string>
     <string name="setup_scheme_auto">自動</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -4969,10 +4969,10 @@
     <string name="upNext_startFailedWithError">次のエピソードを開始できませんでした：%1$sもう一度お試しいただくか、戻ってください。</string>
     <string name="upNext_startFailedWithErrorOnDeck">次のエピソードを開始できませんでした：%1$sもう一度お試しいただくか、視聴中から選ぶか、戻ってください。</string>
     <string name="upNext_stopShuffling">シャッフルを停止</string>
-    <string name="update_appRequired">このサーバーを引き続き使用するには、Siloをアップデートしてください。</string>
+    <string name="update_appRequired">このサーバーを引き続き使用するには、Grainwaveをアップデートしてください。</string>
     <string name="update_body">このサーバーでは、このアプリがサポートしていない古いリリースのSiloが動作しています。サーバーをアップデートしてから、もう一度お試しください。</string>
     <string name="update_headline">サーバーのアップデートが必要です</string>
-    <string name="update_serverRequired">このバージョンのSiloで使用するには、このサーバーをアップデートする必要があります。</string>
+    <string name="update_serverRequired">このバージョンのGrainwaveで使用するには、このサーバーをアップデートする必要があります。</string>
     <string name="watchParty_action_dismiss">閉じる</string>
     <string name="watchParty_activity_joined">%1$sさんがWatch Partyに参加しました</string>
     <string name="watchParty_activity_left">%1$sさんがWatch Partyから退出しました</string>

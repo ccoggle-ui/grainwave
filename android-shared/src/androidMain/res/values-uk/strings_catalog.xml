@@ -450,7 +450,7 @@
     <string name="collections_error_missingLibrary">Не вибрано бібліотеку</string>
     <string name="collections_error_reload">Не вдалося перезавантажити колекцію</string>
     <string name="collections_error_removeItem">Не вдалося вилучити елемент</string>
-    <string name="collections_error_unconfirmedChange">Silo не вдалося підтвердити цю зміну. Перезавантажте, щоб перевірити, чи її збережено, перш ніж спробувати ще раз.</string>
+    <string name="collections_error_unconfirmedChange">Grainwave не вдалося підтвердити цю зміну. Перезавантажте, щоб перевірити, чи її збережено, перш ніж спробувати ще раз.</string>
     <plurals name="collections_itemCount">
         <item quantity="one">%2$s елемент</item>
         <item quantity="few">%2$s елементи</item>
@@ -1325,7 +1325,7 @@
     <string name="downloads_error_monitorChanged">Відстеження цього серіалу змінилося на сервері. Спробуйте ще раз.</string>
     <string name="downloads_error_monitorRemoved">Цей серіал більше не відстежується.</string>
     <string name="downloads_error_monitoredFailed">Помилка відстежуваного завантаження</string>
-    <string name="downloads_error_monitoringUncertain">Silo не вдалося підтвердити зміну відстеження. Перевірте цей серіал ще раз, коли знову будете онлайн.</string>
+    <string name="downloads_error_monitoringUncertain">Grainwave не вдалося підтвердити зміну відстеження. Перевірте цей серіал ще раз, коли знову будете онлайн.</string>
     <string name="downloads_error_needsLogin">Для завантажень потрібен збережений вхід.</string>
     <string name="downloads_error_ownerChanged">Власник завантаження змінився.</string>
     <plurals name="downloads_error_partiallySkipped">
@@ -1626,7 +1626,7 @@
     <string name="downloads_seriesSheet_thisEpisodeOnly">Лише цей епізод</string>
     <string name="downloads_settings_deleteWatched">Видаляти після перегляду</string>
     <string name="downloads_settings_otherData">Інші дані завантажень</string>
-    <string name="downloads_settings_otherDataFooter">Збережено для інших серверів, інших профілів або іншими версіями Silo. Ці дані не відображаються в розділі «Завантаження» цього профілю.</string>
+    <string name="downloads_settings_otherDataFooter">Збережено для інших серверів, інших профілів або іншими версіями Grainwave. Ці дані не відображаються в розділі «Завантаження» цього профілю.</string>
     <string name="downloads_settings_otherProfiles">Інші профілі й облікові записи на цьому сервері</string>
     <string name="downloads_settings_otherServer">Інший доданий вами сервер</string>
     <string name="downloads_settings_remove">Видалити</string>
@@ -2720,7 +2720,7 @@
     <string name="player_creditsUpNext_autoPlay">Почнеться автоматично після титрів</string>
     <string name="player_creditsUpNext_autoPlayOff">Автовідтворення вимкнено</string>
     <string name="player_error_cantPlayTitle">Не вдається відтворити цей твір</string>
-    <string name="player_error_connectionLost">З’єднання втрачено\nSilo не вдалося знову під’єднатися до сервера. Перевірте з’єднання й спробуйте ще раз, щоб продовжити з того самого місця.</string>
+    <string name="player_error_connectionLost">З’єднання втрачено\nGrainwave не вдалося знову під’єднатися до сервера. Перевірте з’єднання й спробуйте ще раз, щоб продовжити з того самого місця.</string>
     <string name="player_error_damagedVideo">Схоже, цей відеофайл пошкоджено. Спробуйте іншу версію або повідомте про проблему адміністратору сервера.</string>
     <string name="player_error_directUnavailable">Пряме з’єднання зараз недоступне, а на цьому пристрої вибрано «Лише напряму».</string>
     <string name="player_error_loadFailed">Не вдалося завантажити вміст: %1$s</string>
@@ -3289,13 +3289,13 @@
     <string name="profiles_delete_option">Видалити профіль</string>
     <string name="profiles_delete_titleQuoted">Видалити «%1$s»?</string>
     <string name="profiles_edit_age">Максимальний рекомендований вік</string>
-    <string name="profiles_edit_allowancesError">Silo не вдалося перевірити, чи можна дозволяти окремі назви.</string>
+    <string name="profiles_edit_allowancesError">Grainwave не вдалося перевірити, чи можна дозволяти окремі назви.</string>
     <string name="profiles_edit_initials">Використовувати ініціали</string>
     <string name="profiles_edit_noLimit">Без обмежень</string>
     <string name="profiles_edit_photo">Вибрати фото</string>
-    <string name="profiles_edit_photoError">Виберіть інше фото. Silo не вдалося прочитати це зображення.</string>
+    <string name="profiles_edit_photoError">Виберіть інше фото. Grainwave не вдалося прочитати це зображення.</string>
     <string name="profiles_edit_photoOnly">Фото збережено. Перевірте інші зміни, перш ніж спробувати ще раз.</string>
-    <string name="profiles_edit_photoUnconfirmed">Фото збережено. Silo не вдалося підтвердити інші зміни. Перевірте профіль, перш ніж спробувати ще раз.</string>
+    <string name="profiles_edit_photoUnconfirmed">Фото збережено. Grainwave не вдалося підтвердити інші зміни. Перевірте профіль, перш ніж спробувати ще раз.</string>
     <string name="profiles_edit_pinHintTv">Новий PIN-код із 4 цифр (порожньо – без змін)</string>
     <string name="profiles_edit_pinLabel">Новий PIN-код із 4 цифр (залиште порожнім, щоб не змінювати)</string>
     <string name="profiles_edit_quality">Максимальна якість відтворення</string>
@@ -3303,7 +3303,7 @@
     <string name="profiles_edit_save">Зберегти зміни</string>
     <string name="profiles_edit_subtitle">Виберіть вигляд і оновіть цей профіль.</string>
     <string name="profiles_edit_title">Редагувати профіль</string>
-    <string name="profiles_edit_unconfirmed">Перевірте профіль, перш ніж спробувати ще раз. Silo не вдалося підтвердити зміну.</string>
+    <string name="profiles_edit_unconfirmed">Перевірте профіль, перш ніж спробувати ще раз. Grainwave не вдалося підтвердити зміну.</string>
     <string name="profiles_error_deleteFailed">Не вдалося видалити профіль</string>
     <string name="profiles_error_enterName">Введіть ім’я профілю</string>
     <string name="profiles_error_loadFailed">Не вдалося завантажити профілі</string>
@@ -4648,7 +4648,7 @@
     <string name="setup_protocol_field">Протокол</string>
     <string name="setup_recent">Нещодавні</string>
     <string name="setup_recovery_badgeNotRecognized">Не розпізнано</string>
-    <string name="setup_recovery_error_forgetFailed">Silo не вдалося забути цей сервер. Спробуйте ще раз.</string>
+    <string name="setup_recovery_error_forgetFailed">Grainwave не вдалося забути цей сервер. Спробуйте ще раз.</string>
     <string name="setup_recovery_forget">Забути цей сервер</string>
     <string name="setup_recovery_forgetBody">Збережене з’єднання й облікові дані для входу на %1$s буде видалено з цього пристрою. Цю дію не можна скасувати.</string>
     <string name="setup_recovery_forgetBodyUnnamed">Збережене з’єднання й облікові дані для входу на цей сервер буде видалено з цього пристрою. Цю дію не можна скасувати.</string>
@@ -4661,11 +4661,11 @@
     <string name="setup_recovery_serverAddress">Адреса сервера: %1$s</string>
     <string name="setup_recovery_serverChanged">Сервер змінився під час перевірки. Спробуйте ще раз.</string>
     <string name="setup_recovery_serverFallback">Ваш сервер</string>
-    <string name="setup_recovery_stillAppUpdate">Цьому серверу досі потрібна новіша версія Silo.</string>
+    <string name="setup_recovery_stillAppUpdate">Цьому серверу досі потрібна новіша версія Grainwave.</string>
     <string name="setup_recovery_stillNotRecognized">Ця адреса досі не схожа на сервер Silo.</string>
     <string name="setup_recovery_stillServerUpdate">Цей сервер досі потрібно оновити.</string>
     <string name="setup_recovery_stillUnreachable">Досі не вдається зв’язатися з цим сервером. Збережені дані для входу не змінено.</string>
-    <string name="setup_recovery_titleAppUpdate">Оновіть Silo</string>
+    <string name="setup_recovery_titleAppUpdate">Оновіть Grainwave</string>
     <string name="setup_recovery_titleNotRecognized">Не вдається відкрити цей сервер</string>
     <string name="setup_scheme_auto">Авто</string>
     <string name="setup_scheme_http">HTTP</string>
@@ -5359,10 +5359,10 @@
     <string name="upNext_startFailedWithError">Не вдалося запустити наступний епізод: %1$s Спробуйте ще раз або поверніться назад.</string>
     <string name="upNext_startFailedWithErrorOnDeck">Не вдалося запустити наступний епізод: %1$s Спробуйте ще раз, виберіть щось із розділу «Розпочате» або поверніться назад.</string>
     <string name="upNext_stopShuffling">Вимкнути перемішування</string>
-    <string name="update_appRequired">Оновіть Silo, щоб і далі користуватися цим сервером.</string>
+    <string name="update_appRequired">Оновіть Grainwave, щоб і далі користуватися цим сервером.</string>
     <string name="update_body">На цьому сервері працює старіша версія Silo, яку цей застосунок більше не підтримує. Оновіть сервер і спробуйте ще раз.</string>
     <string name="update_headline">Потрібно оновити сервер</string>
-    <string name="update_serverRequired">Цей сервер потрібно оновити, перш ніж ця версія Silo зможе ним користуватися.</string>
+    <string name="update_serverRequired">Цей сервер потрібно оновити, перш ніж ця версія Grainwave зможе ним користуватися.</string>
     <string name="watchParty_action_dismiss">Закрити</string>
     <string name="watchParty_activity_joined">%1$s приєднується до Watch Party</string>
     <string name="watchParty_activity_left">%1$s виходить із Watch Party</string>
