@@ -44,6 +44,7 @@ File pointers are repository-relative.
 | Seek-bar thumbnails (server trickplay) | ✅ | ✅ | When the file's library generates previews (`trickplay_available`): phone above the drag bubble, TV above the focused scrubber and under the hold-seek chip. Sheets load on demand into a bounded cache; offline playback and files without previews keep the time-only preview. Shared `TrickplayPreviews` |
 | Sleep timer | ✅ | ✅ | Configurable default |
 | Sleep timer: End of episode / End of movie | ✅ | ✅ | Stops when the playing movie or episode finishes (after all parts) without auto-advancing; hidden in Watch Party and while casting |
+| Clearer voices / Night sound | ✅ | ✅ | Two switches per device, in the player's Audio menu and in playback settings; off by default. While either is on the app decodes the sound itself, so a receiver gets plain sound instead of Dolby or DTS. Never applied to audiobooks or Live TV. `:audio-fx`, `FilmAudioFxController` |
 | Playback speed | ✅ | ✅ | |
 | Video gravity (fit / fill / stretch) | ✅ | ✅ | |
 | Lock-screen / notification / headset / Assistant controls | ✅ | ✅ | Via `MediaSession` |
