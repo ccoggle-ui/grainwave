@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.grainwave.livetv.api.GuideProgrammeDto
+import app.grainwave.livetv.player.LiveStreamInfo
 import app.grainwave.livetv.player.LiveTimeshift
 import app.grainwave.livetv.player.LiveTimeshiftEvent
 import app.grainwave.livetv.player.LiveTimeshiftLostReason
@@ -53,6 +54,7 @@ import app.grainwave.livetv.tv.ui.LiveTvShapes
 import app.grainwave.livetv.tv.ui.LiveTvSpinner
 import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.tv.ui.liveTvDialogSurface
+import java.text.NumberFormat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -76,6 +78,7 @@ object LivePauseOverlayTags {
     const val GO_LIVE: String = "live_pause_go_live"
     const val AUDIO: String = "live_pause_audio"
     const val SUBTITLES: String = "live_pause_subtitles"
+    const val STREAM_INFO: String = "live_pause_stream_info"
     const val BADGE: String = "live_pause_badge"
     const val LOST: String = "live_pause_lost"
     const val MESSAGE: String = "live_pause_message"
@@ -219,7 +222,7 @@ private fun rememberBehindLiveMs(timeshiftFlow: StateFlow<LiveTimeshift>): Long 
 
 /**
  * The bar along the bottom while a channel is paused or behind live: what is on, whether it plays,
- * how far behind live it is, and the action row ("Go to live", "Record" when available, "Audio",
+ * its resolution, bitrate and formats, how far behind live it is, and the action row ("Go to live", "Record" when available, "Audio",
  * and "Subtitles" when the channel has text tracks). The host owns the keys and moves focus between
  * the buttons through [goLiveFocus], [recordButton], [audioFocus] and [subtitlesFocus].
  */
@@ -230,6 +233,7 @@ internal fun LivePauseBar(
     programmes: List<LiveProgrammeSpan>,
     timeshiftMode: LiveTimeshiftMode,
     timeshift: StateFlow<LiveTimeshift>,
+    streamInfo: StateFlow<LiveStreamInfo?>,
     switchingFrozenAtMs: Long,
     nowUtcMs: Long,
     goLiveFocus: FocusRequester,
@@ -279,6 +283,7 @@ internal fun LivePauseBar(
                     nowUtcMs = nowUtcMs,
                     clockMs = clockMs,
                 )
+                StreamInfoLine(streamInfo)
             }
             // End-aligned in a slot wide enough for h:mm:ss, so a ticking time moves nothing around it.
             BehindLiveTimeText(
@@ -358,6 +363,44 @@ private fun WatchedProgrammeTitle(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+@Composable
+private fun StreamInfoLine(streamInfo: StateFlow<LiveStreamInfo?>) {
+    val info by streamInfo.collectAsState()
+    val number = remember { NumberFormat.getInstance().apply { maximumFractionDigits = 2 } }
+    val frameRate = info?.frameRate?.let { stringResource(R.string.livetv_player_stream_fps, number.format(it)) }
+    val bitrate = info?.bitrateBps?.let {
+        stringResource(R.string.livetv_player_stream_mbps, number.format(it / 1_000_000.0))
+    }
+    val line = info?.let { liveStreamInfoLine(it, frameRate, bitrate) }.orEmpty()
+    if (line.isEmpty()) return
+    Text(
+        text = line,
+        style = LiveTvType.time(),
+        color = LiveTvColors.SecondaryText,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.testTag(LivePauseOverlayTags.STREAM_INFO),
+    )
+}
+
+/** What is known of [info] in one line, picture first; unknown parts are left out. */
+internal fun liveStreamInfoLine(
+    info: LiveStreamInfo,
+    frameRate: String?,
+    bitrate: String?,
+): String {
+    val width = info.width
+    val height = info.height
+    return listOfNotNull(
+        if (width != null && height != null) "$width\u00D7$height" else null,
+        frameRate,
+        info.videoCodec,
+        info.dynamicRange?.takeIf { it != info.videoCodec },
+        bitrate,
+        listOfNotNull(info.audioCodec, info.audioChannels).joinToString(" ").ifEmpty { null },
+    ).joinToString(" \u00B7 ")
 }
 
 @Composable

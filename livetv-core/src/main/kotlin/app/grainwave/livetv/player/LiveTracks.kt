@@ -252,7 +252,7 @@ private fun languageDisplayName(rawLanguage: String?, locale: Locale): String? {
     }
 }
 
-private fun channelCountLabel(channelCount: Int): String? = when {
+internal fun channelCountLabel(channelCount: Int): String? = when {
     channelCount <= 0 -> null
     channelCount == 1 -> "Mono"
     channelCount == 2 -> "Stereo"
@@ -310,7 +310,7 @@ private fun textCodecLabel(sampleMimeType: String?, codecs: String?): String? {
     }
 }
 
-private fun audioCodecLabel(sampleMimeType: String?, codecs: String?): String? {
+internal fun audioCodecLabel(sampleMimeType: String?, codecs: String?): String? {
     val mime = sampleMimeType?.trim()?.lowercase(Locale.US)?.takeIf { it.isNotEmpty() }
     val codec = codecs?.trim()?.lowercase(Locale.US)?.takeIf { it.isNotEmpty() }
     return when {

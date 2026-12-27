@@ -19,11 +19,13 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.TimestampAdjuster
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -310,6 +312,9 @@ interface LivePlayerEngine {
     /** Clears any per-tune sound-effects decode fallback before a new tune, recording, or stop. */
     fun clearSoundEffectsFallback() = Unit
 
+    /** Clears cached stream metadata and measurements before a new tune, recording, variant change, or stop. */
+    fun clearStreamInfo() = Unit
+
     /**
      * Routes a missing video decoder to [listener] instead of [Listener.onError].
      *
@@ -363,6 +368,9 @@ interface LivePlayerEngine {
         /** Whether sound effects are unavailable for the current audio track or tune. */
         fun onSoundEffectsUnavailableChanged(unavailable: Boolean) = Unit
 
+        /** Technical metadata for the active stream changed, or cleared to null. */
+        fun onStreamInfoChanged(info: LiveStreamInfo?) = Unit
+
         /**
          * The sound failed only because it was decoded for a sound effect. The engine has set the
          * effects aside for this tune, so preparing a live stream again plays it untouched. A
@@ -414,8 +422,13 @@ class ExoLivePlayerEngine(
     private val genericDataSourceFactory: HttpDataSource.Factory =
         OkHttpDataSource.Factory(callFactory)
 
+    private val transferByteCounter: SourceTransferByteCounter = SourceTransferByteCounter()
+
     private val delegatingDataSourceFactory: DelegatingHttpDataSourceFactory =
-        DelegatingHttpDataSourceFactory(dataSourceFactoryProvider?.invoke() ?: genericDataSourceFactory)
+        DelegatingHttpDataSourceFactory(
+            dataSourceFactoryProvider?.invoke() ?: genericDataSourceFactory,
+            transferByteCounter,
+        )
 
     override fun setDataSourceFactory(factory: HttpDataSource.Factory?) {
         delegatingDataSourceFactory.delegate = factory ?: genericDataSourceFactory
@@ -462,6 +475,18 @@ class ExoLivePlayerEngine(
     private val stallDetector = VideoStallDetector()
     private val steadyDetector = SteadyVideoDetector()
     private val dropDetector = DropRateDetector()
+    private val streamInfoMetrics = LiveStreamInfoEstimator()
+
+    private var streamWidth: Int? = null
+    private var streamHeight: Int? = null
+    private var streamDeclaredFrameRate: Float? = null
+    private var streamVideoCodec: String? = null
+    private var streamDynamicRange: String? = null
+    private var streamAudioCodec: String? = null
+    private var streamAudioChannels: String? = null
+    private var sourceHasVideoSize: Boolean = false
+    private var lastPublishedStreamInfo: LiveStreamInfo? = null
+    private var lastStreamInfoPollMs: Long = Long.MIN_VALUE
 
     private val mediaCodecSelector: MediaCodecSelector =
         MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
@@ -596,6 +621,22 @@ class ExoLivePlayerEngine(
                     videoDecoderName = decoderName
                     if (diagConfig.logCounters) Log.i("LiveDiag", "video decoder initialized: $decoderName")
                 }
+
+                override fun onVideoInputFormatChanged(
+                    eventTime: AnalyticsListener.EventTime,
+                    format: Format,
+                    decoderReuseEvaluation: DecoderReuseEvaluation?,
+                ) {
+                    updateStreamFormatsFromPlayer()
+                }
+
+                override fun onAudioInputFormatChanged(
+                    eventTime: AnalyticsListener.EventTime,
+                    format: Format,
+                    decoderReuseEvaluation: DecoderReuseEvaluation?,
+                ) {
+                    updateStreamFormatsFromPlayer()
+                }
             },
         )
     }
@@ -620,10 +661,12 @@ class ExoLivePlayerEngine(
         object : Runnable {
             override fun run() {
                 if (!watchingForStall) return
-                if (pollVideoHealth()) {
+                val now = SystemClock.elapsedRealtime()
+                if (pollVideoHealth(now)) {
                     watchingForStall = false
                     return
                 }
+                pollStreamInfo(now)
                 stallHandler.postDelayed(this, STALL_POLL_MS)
             }
         }
@@ -636,10 +679,9 @@ class ExoLivePlayerEngine(
      *
      * @return true when a stall or overload was reported, which ends the watch until the next prepare.
      */
-    private fun pollVideoHealth(): Boolean {
+    private fun pollVideoHealth(now: Long): Boolean {
         val video = exoPlayer.videoDecoderCounters
         val tracks = exoPlayer.currentTracks
-        val now = SystemClock.elapsedRealtime()
         val eligible =
             video != null &&
                 exoPlayer.playWhenReady &&
@@ -731,6 +773,10 @@ class ExoLivePlayerEngine(
     private var playerListener: Player.Listener? = null
     private var decoderFailureListener: (() -> Unit)? = null
 
+    /** Disabled on multi-view tiles (which register [decoderFailureListener]) so they pay no sampling cost. */
+    private val streamInfoEnabled: Boolean
+        get() = decoderFailureListener == null
+
     override val player: Player
         get() = exoPlayer
 
@@ -739,7 +785,177 @@ class ExoLivePlayerEngine(
         currentRecording = recording
         stallHandler.removeCallbacks(reportRebuffer)
         audioFx.rules.onSourceStarting()
+        transferByteCounter.startSource()
+        streamInfoMetrics.onSourceChanged()
+        sourceHasVideoSize = false
+        lastStreamInfoPollMs = Long.MIN_VALUE
         return sourceAdjusters.startSource()
+    }
+
+    private fun pollStreamInfo(nowMs: Long) {
+        if (!streamInfoEnabled || currentRecording != null) return
+        if (lastStreamInfoPollMs != Long.MIN_VALUE && nowMs - lastStreamInfoPollMs < STREAM_INFO_POLL_MS) return
+        lastStreamInfoPollMs = nowMs
+
+        val playbackState = exoPlayer.playbackState
+        if (playbackState != Player.STATE_READY) return
+        val timeline = exoPlayer.currentTimeline
+        if (timeline.isEmpty) return
+
+        val windowIndex = exoPlayer.currentMediaItemIndex.coerceIn(0, timeline.windowCount - 1)
+        val window = timeline.getWindow(windowIndex, reusableWindow)
+        val windowStartInPeriodMs = window.positionInFirstPeriodUs.coerceAtLeast(0L) / 1_000L
+
+        val periodBufferedPositionMs = windowStartInPeriodMs + exoPlayer.bufferedPosition.coerceAtLeast(0L)
+        streamInfoMetrics.sampleBitrate(
+            bufferedPositionMs = periodBufferedPositionMs,
+            totalBytesReceived = transferByteCounter.bytesReceived(),
+        )
+
+        if (streamDeclaredFrameRate == null && exoPlayer.isPlaying) {
+            val video = exoPlayer.videoDecoderCounters
+            if (video != null) {
+                video.ensureUpdated()
+                val outputFrames =
+                    video.renderedOutputBufferCount.toLong() +
+                        video.droppedBufferCount.toLong() +
+                        video.skippedOutputBufferCount.toLong()
+                val periodPositionMs = windowStartInPeriodMs + exoPlayer.currentPosition.coerceAtLeast(0L)
+                streamInfoMetrics.sampleFrameRate(
+                    positionMs = periodPositionMs,
+                    outputFrameCount = outputFrames,
+                    droppedToKeyframeCount = video.droppedToKeyframeCount,
+                )
+            }
+        }
+        publishStreamInfoIfChanged()
+    }
+
+    private fun updateStreamFormatsFromPlayer() {
+        if (!streamInfoEnabled || currentRecording != null) return
+        val tracks = exoPlayer.currentTracks
+        val trackVideo = selectedTrackFormat(tracks, C.TRACK_TYPE_VIDEO)
+        val videoFormat = exoPlayer.videoFormat ?: trackVideo
+        if (videoFormat != null) {
+            val size = exoPlayer.videoSize
+            val newWidth =
+                if (sourceHasVideoSize && size.width > 0) size.width else videoFormat.width.takeIf { it > 0 }
+            val newHeight =
+                if (sourceHasVideoSize && size.height > 0) size.height else videoFormat.height.takeIf { it > 0 }
+            if (streamWidth != null &&
+                streamHeight != null &&
+                newWidth != null &&
+                newHeight != null &&
+                (newWidth != streamWidth || newHeight != streamHeight)
+            ) {
+                // Delivered resolution changed mid-tune (e.g. adaptive step down): stale measurements no longer apply.
+                streamInfoMetrics.resetAll()
+            }
+            if (newWidth != null) streamWidth = newWidth
+            if (newHeight != null) streamHeight = newHeight
+            streamDeclaredFrameRate = videoFormat.frameRate.takeIf { it.isFinite() && it > 0f }
+            streamVideoCodec = videoCodecLabel(videoFormat.sampleMimeType, videoFormat.codecs)
+            streamDynamicRange = videoDynamicRangeLabel(videoFormat)
+        } else if (!tracks.groups.isEmpty() && !hasTrackType(tracks, C.TRACK_TYPE_VIDEO)) {
+            streamWidth = null
+            streamHeight = null
+            streamDeclaredFrameRate = null
+            streamVideoCodec = null
+            streamDynamicRange = null
+        }
+
+        val trackAudio = selectedTrackFormat(tracks, C.TRACK_TYPE_AUDIO)
+        val rendererAudio = exoPlayer.audioFormat
+        val effectiveAudio =
+            when {
+                trackAudio != null && rendererAudio != null && trackAudio.id == rendererAudio.id -> rendererAudio
+                trackAudio != null -> trackAudio
+                else -> rendererAudio
+            }
+        if (effectiveAudio != null) {
+            streamAudioCodec =
+                audioCodecLabel(effectiveAudio.sampleMimeType, effectiveAudio.codecs)
+                    ?: trackAudio?.let { audioCodecLabel(it.sampleMimeType, it.codecs) }
+            streamAudioChannels =
+                channelCountLabel(effectiveAudio.channelCount)
+                    ?: trackAudio?.let { channelCountLabel(it.channelCount) }
+        } else if (!tracks.groups.isEmpty() && !hasTrackType(tracks, C.TRACK_TYPE_AUDIO)) {
+            streamAudioCodec = null
+            streamAudioChannels = null
+        }
+
+        publishStreamInfoIfChanged()
+    }
+
+    private fun publishStreamInfoIfChanged() {
+        if (!streamInfoEnabled || currentRecording != null) return
+        val frameRate = streamDeclaredFrameRate ?: streamInfoMetrics.frameRate
+        val bitrateBps = streamInfoMetrics.bitrateBps
+        val prev = lastPublishedStreamInfo
+        val allNull =
+            streamWidth == null &&
+                streamHeight == null &&
+                frameRate == null &&
+                streamVideoCodec == null &&
+                streamDynamicRange == null &&
+                bitrateBps == null &&
+                streamAudioCodec == null &&
+                streamAudioChannels == null
+        if (allNull) {
+            if (prev != null) {
+                lastPublishedStreamInfo = null
+                listener?.onStreamInfoChanged(null)
+            }
+            return
+        }
+        if (prev != null &&
+            prev.width == streamWidth &&
+            prev.height == streamHeight &&
+            prev.frameRate == frameRate &&
+            prev.videoCodec == streamVideoCodec &&
+            prev.dynamicRange == streamDynamicRange &&
+            prev.bitrateBps == bitrateBps &&
+            prev.audioCodec == streamAudioCodec &&
+            prev.audioChannels == streamAudioChannels
+        ) {
+            return
+        }
+        val next =
+            LiveStreamInfo(
+                width = streamWidth,
+                height = streamHeight,
+                frameRate = frameRate,
+                videoCodec = streamVideoCodec,
+                dynamicRange = streamDynamicRange,
+                bitrateBps = bitrateBps,
+                audioCodec = streamAudioCodec,
+                audioChannels = streamAudioChannels,
+            )
+        lastPublishedStreamInfo = next
+        listener?.onStreamInfoChanged(next)
+    }
+
+    private fun selectedTrackFormat(
+        tracks: Tracks,
+        trackType: Int,
+    ): Format? {
+        for (group in tracks.groups) {
+            if (group.type != trackType || !group.isSelected) continue
+            for (i in 0 until group.length) {
+                if (group.isTrackSelected(i)) return group.getTrackFormat(i)
+            }
+        }
+        return null
+    }
+
+    private fun hasTrackType(
+        tracks: Tracks,
+        trackType: Int,
+    ): Boolean {
+        for (group in tracks.groups) {
+            if (group.type == trackType) return true
+        }
+        return false
     }
 
     override fun prepare(url: String) {
@@ -813,10 +1029,12 @@ class ExoLivePlayerEngine(
 
     override fun pause() {
         stopStallWatch()
+        streamInfoMetrics.onDiscontinuity()
         exoPlayer.pause()
     }
 
     override fun seekTo(positionMs: Long) {
+        streamInfoMetrics.onDiscontinuity()
         exoPlayer.seekTo(positionMs.coerceAtLeast(0L))
     }
 
@@ -878,6 +1096,20 @@ class ExoLivePlayerEngine(
         audioFx.rules.onNewTune()
     }
 
+    override fun clearStreamInfo() {
+        streamInfoMetrics.resetAll()
+        streamWidth = null
+        streamHeight = null
+        streamDeclaredFrameRate = null
+        streamVideoCodec = null
+        streamDynamicRange = null
+        streamAudioCodec = null
+        streamAudioChannels = null
+        sourceHasVideoSize = false
+        lastPublishedStreamInfo = null
+        lastStreamInfoPollMs = Long.MIN_VALUE
+    }
+
     private fun tsMediaSource(
         url: String,
         sourceGen: Long,
@@ -930,6 +1162,7 @@ class ExoLivePlayerEngine(
         stallHandler.removeCallbacks(applyAudioFocusRunnable)
         stallHandler.removeCallbacks(reportRebuffer)
         stopStallWatch()
+        clearStreamInfo()
         counterLogger?.stop()
         audioFx.release()
         playerListener?.let { exoPlayer.removeListener(it) }
@@ -942,6 +1175,7 @@ class ExoLivePlayerEngine(
     override fun addListener(listener: LivePlayerEngine.Listener) {
         this.listener = listener
         listener.onSoundEffectsUnavailableChanged(audioFx.rules.unavailable)
+        lastPublishedStreamInfo?.let(listener::onStreamInfoChanged)
         val playerListener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) listener.onPlaying()
@@ -971,6 +1205,22 @@ class ExoLivePlayerEngine(
             override fun onTracksChanged(tracks: Tracks) {
                 listener.onAudioTracksChanged(extractLiveAudioTracks(tracks))
                 listener.onTextTracksChanged(extractLiveTextTracks(tracks))
+                updateStreamFormatsFromPlayer()
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    sourceHasVideoSize = true
+                    updateStreamFormatsFromPlayer()
+                }
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                streamInfoMetrics.onDiscontinuity()
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -1104,7 +1354,17 @@ class ExoLivePlayerEngine(
     }
 
     override fun setDecoderFailureListener(listener: (() -> Unit)?) {
+        val wasEnabled = streamInfoEnabled
         decoderFailureListener = listener
+        val nowEnabled = streamInfoEnabled
+        transferByteCounter.enabled = nowEnabled
+        if (wasEnabled && !nowEnabled) {
+            clearStreamInfo()
+        } else if (!wasEnabled && nowEnabled) {
+            streamInfoMetrics.onSourceChanged()
+            lastStreamInfoPollMs = Long.MIN_VALUE
+            updateStreamFormatsFromPlayer()
+        }
     }
 
     /**
@@ -1176,6 +1436,7 @@ class ExoLivePlayerEngine(
         const val RETRY_AFTER: String = "Retry-After"
         const val MAX_CAUSE_DEPTH: Int = 4
         const val STALL_POLL_MS: Long = 500L
+        const val STREAM_INFO_POLL_MS: Long = 1_000L
         const val STALLED_DECODERS_PREFS: String = "livetv_stalled_decoders"
         const val STREAM_VARIANT_PREFS: String = "livetv_stream_variant"
 
@@ -1286,11 +1547,13 @@ private class AdjusterRecordingHlsExtractorFactory(
  */
 private class DelegatingHttpDataSourceFactory(
     initialDelegate: HttpDataSource.Factory,
+    private val byteCounter: SourceTransferByteCounter,
 ) : HttpDataSource.Factory {
     @Volatile
     var delegate: HttpDataSource.Factory = initialDelegate
 
-    override fun createDataSource(): HttpDataSource = delegate.createDataSource()
+    override fun createDataSource(): HttpDataSource =
+        delegate.createDataSource().also(byteCounter::attachTo)
 
     override fun setDefaultRequestProperties(
         defaultRequestProperties: Map<String, String>,
@@ -1474,6 +1737,11 @@ class LivePlayerController(
      */
     val soundEffectsUnavailable: StateFlow<Boolean> = _soundEffectsUnavailable.asStateFlow()
 
+    private val _streamInfo = MutableStateFlow<LiveStreamInfo?>(null)
+
+    /** Technical metadata for the active live stream, or null when nothing is tuned. */
+    val streamInfo: StateFlow<LiveStreamInfo?> = _streamInfo.asStateFlow()
+
     /** True from [playRecording] until the next [tune] or [stop]; live events are ignored while it holds. */
     private var recordingMode: Boolean = false
     private var recordingRefresh: (suspend () -> RecordingPlayTarget?)? = null
@@ -1582,6 +1850,11 @@ class LivePlayerController(
                 _soundEffectsUnavailable.value = unavailable
             }
 
+            override fun onStreamInfoChanged(info: LiveStreamInfo?) {
+                if (recordingMode || current == null || released) return
+                _streamInfo.value = info
+            }
+
             override fun onSoundEffectsSetAside() {
                 if (recordingMode || released) return
                 // Live pause prepares its own stream again, at the position it holds.
@@ -1640,6 +1913,8 @@ class LivePlayerController(
         val expected = beginSession(channel)
         _soundEffectsUnavailable.value = false
         engine.clearSoundEffectsFallback()
+        _streamInfo.value = null
+        engine.clearStreamInfo()
         timeshiftController.endSession(leftHlsSession)
         _state.value = LiveState.Tuning(channel)
         perf.mark(LivePerf.TUNE_START, channel.id)
@@ -1736,15 +2011,20 @@ class LivePlayerController(
         retuneAfterShortPause(channel)
     }
 
-    /** Opens [channel] again with a fresh signed URL, as the same tune unless [clearSoundEffectsFallback] is set. */
+    /** Opens [channel] again with a fresh signed URL, as the same tune unless fallback/stream info is cleared. */
     private fun retuneAfterShortPause(
         channel: LiveChannel,
         clearSoundEffectsFallback: Boolean = false,
+        clearStreamInfo: Boolean = false,
     ) {
         val expected = beginSession(channel)
         if (clearSoundEffectsFallback) {
             _soundEffectsUnavailable.value = false
             engine.clearSoundEffectsFallback()
+        }
+        if (clearStreamInfo) {
+            _streamInfo.value = null
+            engine.clearStreamInfo()
         }
         _state.value = LiveState.Tuning(channel)
         tuneJob =
@@ -1773,7 +2053,7 @@ class LivePlayerController(
         variant = next
         unconfirmedVariant = next
         Log.w(TAG, "video overloaded; trying $next: channel=${channel.id}")
-        retuneAfterShortPause(channel, clearSoundEffectsFallback = true)
+        retuneAfterShortPause(channel, clearSoundEffectsFallback = true, clearStreamInfo = true)
     }
 
     /** Stops playback, cancels any pending retry and returns to [LiveState.Idle]. */
@@ -1799,6 +2079,8 @@ class LivePlayerController(
         engine.clearMediaItems()
         _soundEffectsUnavailable.value = false
         engine.clearSoundEffectsFallback()
+        _streamInfo.value = null
+        engine.clearStreamInfo()
         timeshiftController.endSession(leftHlsSession)
         leaveRecordingMode()
         _state.value = LiveState.Idle
@@ -1900,6 +2182,8 @@ class LivePlayerController(
         engine.clearMediaItems()
         _soundEffectsUnavailable.value = false
         engine.clearSoundEffectsFallback()
+        _streamInfo.value = null
+        engine.clearStreamInfo()
         timeshiftController.endSession(leftHlsSession)
         // Recordings are gateway relay URLs: they keep the generic client.
         engine.setDataSourceFactory(null)

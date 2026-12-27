@@ -2,6 +2,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <string name="livetv_player_audio">Audio</string>
+    <string name="livetv_player_stream_fps" translatable="false">%1$s fps</string>
+    <string name="livetv_player_stream_mbps" translatable="false">%1$s Mbps</string>
     <string name="livetv_player_audio_title">Audio</string>
     <string name="livetv_player_audio_auto">Auto</string>
     <string name="livetv_player_sound_clear_voices">Clearer voices</string>

@@ -206,6 +206,83 @@ class LiveTimeshiftTest {
         }
 
     @Test
+    fun `streamInfo survives pause, behind live and return to live, and clears on new tune`() =
+        withController { controller ->
+            assertNull(controller.streamInfo.value)
+
+            controller.tune(CHANNEL)
+            engine.playing()
+            val measured =
+                LiveStreamInfo(
+                    width = 1920,
+                    height = 1080,
+                    frameRate = 60_000f / 1_001f,
+                    videoCodec = "H.264",
+                    bitrateBps = 8_200_000L,
+                    audioCodec = "AC-3",
+                    audioChannels = "5.1",
+                )
+            engine.emitStreamInfo(measured)
+            assertEquals(measured, controller.streamInfo.value)
+            val clearsAfterTune = engine.streamInfoClears
+
+            // Pause live -> HLS swap -> Paused -> Resume (BehindLive) -> Go live: values stay.
+            engine.snapshot = LivePlaybackSnapshot(windowPositionMs = 20_000L, rawPts90k = 9_000_000L)
+            gateway.playlists.addLast(LiveTimeshiftPlaylistResult.Success(playlistWithSegments(7, 2.0)))
+            gateway.firstSegmentPts90k = 8_100_000L
+
+            controller.pauseLive()
+            assertEquals(measured, controller.streamInfo.value)
+
+            engine.snapshot =
+                LivePlaybackSnapshot(
+                    windowPositionMs = 10_000L,
+                    windowDurationMs = 14_000L,
+                    windowStartInPeriodMs = 50_000L,
+                    rawPts90k = 9_000_000L,
+                )
+            engine.ready()
+            assertEquals(measured, controller.streamInfo.value)
+
+            controller.resumeLive()
+            assertEquals(measured, controller.streamInfo.value)
+
+            controller.goLive()
+            engine.playing()
+            assertEquals(measured, controller.streamInfo.value)
+            assertEquals(clearsAfterTune, engine.streamInfoClears)
+
+            // Stepping down the delivered variant clears stale stream info.
+            engine.videoOverloaded()
+            assertNull(controller.streamInfo.value)
+            assertEquals(clearsAfterTune + 1, engine.streamInfoClears)
+            waits.releaseAll()
+            engine.playing()
+            engine.emitStreamInfo(measured)
+            assertEquals(measured, controller.streamInfo.value)
+
+            // A new tune clears stream info.
+            controller.tune(CHANNEL_B)
+            assertNull(controller.streamInfo.value)
+            assertEquals(clearsAfterTune + 2, engine.streamInfoClears)
+
+            // Recording mode clears stream info and ignores subsequent updates.
+            engine.playing()
+            engine.emitStreamInfo(measured)
+            controller.playRecording("Game", "https://gateway.test/rec/1", hls = false)
+            assertNull(controller.streamInfo.value)
+            engine.emitStreamInfo(measured)
+            assertNull(controller.streamInfo.value)
+
+            // Stop clears stream info.
+            controller.tune(CHANNEL)
+            engine.playing()
+            engine.emitStreamInfo(measured)
+            controller.stop()
+            assertNull(controller.streamInfo.value)
+        }
+
+    @Test
     fun `refinement does not seek when HLS load is within 250 ms of pause point`() =
         withController { controller ->
             controller.tune(CHANNEL)
@@ -1917,6 +1994,7 @@ class LiveTimeshiftTest {
         val selectedAudioIds = mutableListOf<String>()
         val selectedTextIds = mutableListOf<String>()
         var autoAudioCalls: Int = 0
+        var streamInfoClears: Int = 0
         var onCall: ((String) -> Unit)? = null
 
         val lastSwapStartPositionMs: Long?
@@ -1979,6 +2057,10 @@ class LiveTimeshiftTest {
             selectedTextIds += id
         }
 
+        override fun clearStreamInfo() {
+            streamInfoClears++
+        }
+
         override fun stop() {
             record("stop")
         }
@@ -2018,6 +2100,8 @@ class LiveTimeshiftTest {
         fun emitAudioTracks(tracks: List<LiveAudioTrack>) = listener?.onAudioTracksChanged(tracks)
 
         fun emitTextTracks(tracks: List<LiveTextTrack>) = listener?.onTextTracksChanged(tracks)
+
+        fun emitStreamInfo(info: LiveStreamInfo?) = listener?.onStreamInfoChanged(info)
     }
 
     private class FakeTimeshiftStreamSource : LiveStreamSource {

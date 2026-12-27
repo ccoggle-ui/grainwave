@@ -6,6 +6,7 @@ import app.grainwave.livetv.player.LiveAudioTrack
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.player.LiveStreamInfo
 import app.grainwave.livetv.player.LiveTextTrack
 import app.grainwave.livetv.player.LiveTimeshift
 import app.grainwave.livetv.player.LiveTimeshiftEvent
@@ -24,6 +25,9 @@ private val DefaultAutoAudio: StateFlow<Boolean> =
 
 private val EffectsAvailable: StateFlow<Boolean> =
     MutableStateFlow(false).asStateFlow()
+
+private val NoStreamInfo: StateFlow<LiveStreamInfo?> =
+    MutableStateFlow<LiveStreamInfo?>(null).asStateFlow()
 
 private val EmptyTextTracks: StateFlow<List<LiveTextTrack>> =
     MutableStateFlow<List<LiveTextTrack>>(emptyList()).asStateFlow()
@@ -58,6 +62,10 @@ interface LivePlayerSession {
     /** True while the sound switches cannot act on what is playing. */
     val soundEffectsUnavailable: StateFlow<Boolean>
         get() = EffectsAvailable
+
+    /** Resolution, bitrate and formats of the channel on screen, or null while unknown. */
+    val streamInfo: StateFlow<LiveStreamInfo?>
+        get() = NoStreamInfo
 
     val textTracks: StateFlow<List<LiveTextTrack>>
         get() = EmptyTextTracks
@@ -114,6 +122,9 @@ fun LivePlayerController.asLivePlayerSession(): LivePlayerSession =
 
         override val soundEffectsUnavailable: StateFlow<Boolean>
             get() = this@asLivePlayerSession.soundEffectsUnavailable
+
+        override val streamInfo: StateFlow<LiveStreamInfo?>
+            get() = this@asLivePlayerSession.streamInfo
 
         override val textTracks: StateFlow<List<LiveTextTrack>>
             get() = this@asLivePlayerSession.textTracks

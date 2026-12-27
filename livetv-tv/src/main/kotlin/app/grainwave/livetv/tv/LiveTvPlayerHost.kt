@@ -71,6 +71,7 @@ import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveErrorKind
 import app.grainwave.livetv.player.LivePlayerController
 import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.player.LiveStreamInfo
 import app.grainwave.livetv.player.LiveTextTrack
 import app.grainwave.livetv.player.LiveTimeshift
 import app.grainwave.livetv.player.LiveTimeshiftEvent
@@ -251,6 +252,9 @@ internal class LiveTvPlayback(
 
         override val soundEffectsUnavailable: StateFlow<Boolean>
             get() = controller.soundEffectsUnavailable
+
+        override val streamInfo: StateFlow<LiveStreamInfo?>
+            get() = controller.streamInfo
 
         override val textTracks: StateFlow<List<LiveTextTrack>>
             get() = controller.textTracks
@@ -1655,6 +1659,7 @@ internal fun LiveTvPlayerHost(
                     programmes = watchedProgrammes,
                     timeshiftMode = timeshiftMode,
                     timeshift = session.timeshift,
+                    streamInfo = session.streamInfo,
                     switchingFrozenAtMs = switchingFrozenAtMs,
                     nowUtcMs = nowUtcMs,
                     goLiveFocus = goLiveFocus,
