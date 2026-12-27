@@ -338,7 +338,8 @@ class LiveSleepTimer(
      * Updates the viewer's pause and behind-live state.
      *
      * A minutes timer ignores pause and keeps running. An "End of programme" timer waits while
-     * [paused] is true and adjusts its deadline to follow [behindMs] when playing.
+     * [paused] is true and adjusts its deadline to follow [behindMs] when playing. Jumping past the
+     * programme's end (for example with "Go to live") gives the usual one-minute warning first.
      */
     fun updatePlayback(
         paused: Boolean,
@@ -347,13 +348,11 @@ class LiveSleepTimer(
         val safeBehindMs = behindMs.coerceAtLeast(0L)
         val outcome =
             synchronized(lock) {
-                val current = active ?: return
-                if (current !is ActiveTimer.EndOfProgramme) {
-                    return
-                }
+                val previous = active as? ActiveTimer.EndOfProgramme ?: return
                 val nowWall = clock.wallMs()
                 val nowElapsed = clock.elapsedMs()
                 val watchedUtcMs = nowWall - safeBehindMs
+                val current = withWarningAfterJump(previous, watchedUtcMs, nowElapsed)
 
                 if (paused) {
                     val pausedRemaining = (current.programmeEndUtcMs - watchedUtcMs).coerceAtLeast(0L)
@@ -569,6 +568,25 @@ class LiveSleepTimer(
         }
     }
 
+    /**
+     * When the viewer jumped from inside the programme to past its end, moves the end one warning
+     * ahead of [watchedUtcMs]. The guide programme is forgotten so a refresh cannot move it back.
+     */
+    private fun withWarningAfterJump(
+        current: ActiveTimer.EndOfProgramme,
+        watchedUtcMs: Long,
+        nowElapsedMs: Long,
+    ): ActiveTimer.EndOfProgramme {
+        val remainingBefore = current.deadlineElapsedMs?.let { it - nowElapsedMs } ?: current.pausedRemainingMs ?: 0L
+        val jumpedPastEnd = watchedUtcMs >= current.programmeEndUtcMs && remainingBefore > JUMP_MIN_MS
+        if (!jumpedPastEnd) return current
+        return current.copy(
+            programmeId = null,
+            programmeStartUtcMs = null,
+            programmeEndUtcMs = watchedUtcMs + warningLeadMs,
+        )
+    }
+
     private fun findUpdatedProgrammeEndMs(
         tracked: ActiveTimer.EndOfProgramme,
         programmes: List<GuideProgrammeDto>,
@@ -669,6 +687,9 @@ class LiveSleepTimer(
     companion object {
         /** One minute before the deadline the timer enters warning state. */
         const val WARNING_LEAD_MS: Long = 60_000L
+
+        /** Smaller steps past the end are ordinary drift in the behind-live time, not a jump. */
+        private const val JUMP_MIN_MS: Long = 5_000L
 
         private const val MINUTE_MS: Long = 60_000L
     }

@@ -296,10 +296,47 @@ class LiveSleepTimerTest {
             assertTrue(warning.warning)
             assertEquals(30_000L, timer.remainingMs())
 
-            // Viewer presses Go Live (jumps past the programme's end -> fires at once).
+            // Viewer presses Go Live (jumps past the programme's end -> one more minute, with the warning).
+            timer.updateTimeshift(LiveTimeshift.Live)
+            assertTrue((timer.state.value as LiveSleepTimerState.Running).warning)
+            assertEquals(MINUTE_MS, timer.remainingMs())
+            assertTrue(events.isEmpty())
+
+            // Neither a guide refresh nor a small drift changes that minute.
+            timer.onGuideProgrammesUpdated(channelId = 4, programmes = listOf(prog))
+            assertEquals(MINUTE_MS, timer.remainingMs())
+            clock.advance(58_000L)
+            timer.updateTimeshift(LiveTimeshift.BehindLive(behindMs = 1_000L, limitMs = 30 * MINUTE_MS))
+            assertEquals(3_000L, timer.remainingMs())
+            clock.advance(2_500L)
             timer.updateTimeshift(LiveTimeshift.Live)
             assertEquals(LiveSleepTimerState.Off, timer.state.value)
             assertEquals(listOf(LiveSleepTimerEvent.Fired(LiveSleepTimerChoice.EndOfProgramme)), events)
+        }
+
+    @Test
+    fun `going live from a pause after the programme ended warns before stopping`() =
+        withTimer { timer, events ->
+            val prog = programme(
+                id = "p1",
+                startMs = BASE_WALL_MS - 10 * MINUTE_MS,
+                endMs = BASE_WALL_MS + 10 * MINUTE_MS,
+            )
+            assertTrue(timer.chooseEndOfProgramme(channelId = 4, programme = prog))
+            clock.advance(20 * MINUTE_MS)
+            timer.updateTimeshift(LiveTimeshift.Paused(behindMs = 18 * MINUTE_MS, limitMs = 60 * MINUTE_MS))
+            assertEquals(8 * MINUTE_MS, timer.remainingMs())
+
+            timer.updateTimeshift(LiveTimeshift.Live)
+            assertTrue((timer.state.value as LiveSleepTimerState.Running).warning)
+            assertEquals(MINUTE_MS, timer.remainingMs())
+            assertTrue(events.isEmpty())
+
+            timer.keepWatching()
+            assertEquals(LiveSleepTimerState.Off, timer.state.value)
+            clock.advance(2 * MINUTE_MS)
+            waits.releaseAll()
+            assertTrue(events.isEmpty())
         }
 
     @Test
