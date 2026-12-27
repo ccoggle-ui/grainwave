@@ -7,4 +7,5 @@
     <string name="mini_guide_no_programme">No programme information</string>
     <string name="mini_guide_empty_group">No channels in this group</string>
     <string name="mini_guide_add_to_multi_view">Add to multi-view</string>
+    <string name="mini_guide_hold_hint">Hold OK for options</string>
 </resources>

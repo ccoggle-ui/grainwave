@@ -48,7 +48,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.NativeKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -134,7 +136,8 @@ data class MiniGuideAction(
 
 /**
  * In-player channel list for the current group, opened with Left on the player, or with OK on a
- * channel that cannot be paused.
+ * channel that cannot be paused. Holding OK on a channel jumps to the rows below the list, which act on
+ * that channel, so nobody has to scroll past every channel to reach them.
  */
 @Composable
 fun MiniGuideOverlay(
@@ -194,15 +197,17 @@ fun MiniGuideOverlay(
     val focusRequester = remember { FocusRequester() }
     val recordFocus = remember { FocusRequester() }
     val sleepTimerFocus = remember { FocusRequester() }
+    val holdFocus = remember { FocusRequester() }
     var recordFocusPending by remember { mutableStateOf(openOnRecord) }
     val focusTargetIndex = channels.indexOfFirst { it.channelId == currentChannelId }.coerceAtLeast(0)
     var highlightedChannelId by remember { mutableStateOf(currentChannelId) }
+    var focusedChannelId by remember { mutableStateOf<String?>(null) }
+    val okPress = remember { MiniGuideOkPress() }
     val timeFormat = remember { DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()) }
     // Keep clockMs monotonic for the idle timer; always compare programme bounds against epoch wall-clock time.
     val nowMs = remember(nowUtcMs) { nowUtcMs ?: System.currentTimeMillis() }
     val firstEnabledExtraIndex = extraActions.indexOfFirst { it.enabled }.takeIf { it >= 0 }
-    val emptyFocusTarget = when {
-        channels.isNotEmpty() -> null
+    val firstAction = when {
         onOpenAudio != null -> "audio"
         onOpenSubtitles != null -> "subtitles"
         onOpenPicture != null -> "picture"
@@ -211,7 +216,18 @@ fun MiniGuideOverlay(
         onAddToMultiView != null && highlightedChannelId != null -> "add_to_multi_view"
         firstEnabledExtraIndex != null -> "extra_$firstEnabledExtraIndex"
         recordRow != null -> "record"
-        else -> "empty"
+        else -> null
+    }
+    val emptyFocusTarget = if (channels.isEmpty()) firstAction ?: "empty" else null
+    val holdTarget = when {
+        channels.isEmpty() -> null
+        onAddToMultiView != null -> "add_to_multi_view"
+        else -> firstAction
+    }
+    fun Modifier.actionFocus(action: String): Modifier = when (action) {
+        emptyFocusTarget -> focusRequester(focusRequester)
+        holdTarget -> focusRequester(holdFocus)
+        else -> this
     }
 
     LaunchedEffect(selectedGroupId, channels.isEmpty(), focusTargetIndex, emptyFocusTarget) {
@@ -234,14 +250,44 @@ fun MiniGuideOverlay(
         if (sleepTimerFocusTick > 0 && onOpenSleepTimer != null) requestFocusWhenAttached { sleepTimerFocus }
     }
 
+    // OK on a channel is handled here, not by its row: the hold moves focus while the key is still down,
+    // and the row or the action under the new focus must not take the rest of that press as its own.
+    fun onOkDown(native: NativeKeyEvent): Boolean {
+        if (native.repeatCount == 0 && !native.isLongPress) {
+            okPress.held = false
+            okPress.channelId = focusedChannelId
+            return focusedChannelId != null
+        }
+        if (okPress.held) return true
+        // A hold that began before the list opened belongs to whatever opened it.
+        if (okPress.channelId == null) return focusedChannelId != null
+        if (holdTarget != null) {
+            okPress.held = true
+            runCatching { holdFocus.requestFocus() }
+        }
+        return true
+    }
+    fun onOkUp(): Boolean {
+        val pressed = okPress.channelId
+        val held = okPress.held
+        okPress.channelId = null
+        okPress.held = false
+        if (held) return true
+        if (pressed == null) return focusedChannelId != null
+        if (pressed == focusedChannelId) channels.firstOrNull { it.channelId == pressed }?.let(onTune)
+        return true
+    }
+
     Box(
         modifier = modifier
             .testTag(MiniGuideTestTags.ROOT)
             .fillMaxSize()
             .background(LiveTvColors.MiniGuideScrim)
             .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyUp && event.isOk) return@onPreviewKeyEvent onOkUp()
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 markActivity()
+                if (event.isOk) return@onPreviewKeyEvent onOkDown(event.nativeKeyEvent)
                 when (event.key) {
                     Key.Back, Key.Escape -> {
                         currentOnClose()
@@ -280,6 +326,15 @@ fun MiniGuideOverlay(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (holdTarget != null) {
+                    Text(
+                        text = stringResource(R.string.mini_guide_hold_hint),
+                        style = LiveTvType.rowDetail(),
+                        color = LiveTvColors.SecondaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -329,7 +384,14 @@ fun MiniGuideOverlay(
                                 nowNext = nowNext,
                                 nowProgress = nowProgress,
                                 timeFormat = timeFormat,
-                                onFocused = { highlightedChannelId = channel.channelId },
+                                onFocusChanged = { focused ->
+                                    if (focused) {
+                                        highlightedChannelId = channel.channelId
+                                        focusedChannelId = channel.channelId
+                                    } else if (focusedChannelId == channel.channelId) {
+                                        focusedChannelId = null
+                                    }
+                                },
                                 onTune = { onTune(channel) },
                                 modifier = if (index == focusTargetIndex) {
                                     Modifier.focusRequester(focusRequester)
@@ -342,7 +404,7 @@ fun MiniGuideOverlay(
                 }
                 recordRow?.invoke(
                     Modifier
-                        .then(if (emptyFocusTarget == "record") Modifier.focusRequester(focusRequester) else Modifier)
+                        .actionFocus("record")
                         .focusRequester(recordFocus),
                 )
                 onOpenAudio?.let { openAudio ->
@@ -351,7 +413,7 @@ fun MiniGuideOverlay(
                         icon = Icons.AutoMirrored.Rounded.VolumeUp,
                         onClick = openAudio,
                         modifier = Modifier
-                            .then(if (emptyFocusTarget == "audio") Modifier.focusRequester(focusRequester) else Modifier)
+                            .actionFocus("audio")
                             .testTag(MiniGuideTestTags.AUDIO_OPTIONS),
                     )
                 }
@@ -361,7 +423,7 @@ fun MiniGuideOverlay(
                         icon = Icons.Rounded.Subtitles,
                         onClick = openSubtitles,
                         modifier = Modifier
-                            .then(if (emptyFocusTarget == "subtitles") Modifier.focusRequester(focusRequester) else Modifier)
+                            .actionFocus("subtitles")
                             .testTag(MiniGuideTestTags.SUBTITLE_OPTIONS),
                     )
                 }
@@ -371,7 +433,7 @@ fun MiniGuideOverlay(
                         icon = Icons.Rounded.AspectRatio,
                         onClick = openPicture,
                         modifier = Modifier
-                            .then(if (emptyFocusTarget == "picture") Modifier.focusRequester(focusRequester) else Modifier)
+                            .actionFocus("picture")
                             .testTag(MiniGuideTestTags.PICTURE_OPTIONS),
                     )
                 }
@@ -382,7 +444,7 @@ fun MiniGuideOverlay(
                         detail = sleepTimerDetail,
                         onClick = openSleepTimer,
                         modifier = Modifier
-                            .then(if (emptyFocusTarget == "sleep_timer") Modifier.focusRequester(focusRequester) else Modifier)
+                            .actionFocus("sleep_timer")
                             .focusRequester(sleepTimerFocus)
                             .testTag(MiniGuideTestTags.SLEEP_TIMER),
                     )
@@ -395,7 +457,7 @@ fun MiniGuideOverlay(
                         enabled = target != null,
                         onClick = { target?.let(addToList) },
                         modifier = Modifier
-                            .then(if (emptyFocusTarget == "add_to_list") Modifier.focusRequester(focusRequester) else Modifier)
+                            .actionFocus("add_to_list")
                             .testTag(MiniGuideTestTags.ADD_TO_LIST),
                     )
                 }
@@ -407,15 +469,12 @@ fun MiniGuideOverlay(
                         enabled = target != null,
                         onClick = { target?.let(addToMultiView) },
                         modifier = Modifier
-                            .then(if (emptyFocusTarget == "add_to_multi_view") Modifier.focusRequester(focusRequester) else Modifier)
+                            .actionFocus("add_to_multi_view")
                             .testTag(MiniGuideTestTags.ADD_TO_MULTI_VIEW),
                     )
                 }
                 extraActions.forEachIndexed { index, action ->
-                    var actionModifier: Modifier = Modifier
-                    if (emptyFocusTarget == "extra_$index") {
-                        actionModifier = actionModifier.focusRequester(focusRequester)
-                    }
+                    var actionModifier: Modifier = Modifier.actionFocus("extra_$index")
                     action.testTag?.let { tag ->
                         actionModifier = actionModifier.testTag(tag)
                     }
@@ -437,6 +496,15 @@ fun MiniGuideOverlay(
         }
     }
 }
+
+/** The OK press in progress on a channel: the channel it began on, and whether it already counted as a hold. */
+private class MiniGuideOkPress {
+    var channelId: String? = null
+    var held: Boolean = false
+}
+
+private val KeyEvent.isOk: Boolean
+    get() = key == Key.DirectionCenter || key == Key.Enter || key == Key.NumPadEnter
 
 @Composable
 private fun MiniGuideActionRow(
@@ -515,7 +583,7 @@ private fun MiniGuideRow(
     nowNext: MiniGuideNowNext,
     nowProgress: Float?,
     timeFormat: DateFormat,
-    onFocused: () -> Unit,
+    onFocusChanged: (Boolean) -> Unit,
     onTune: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -550,9 +618,7 @@ private fun MiniGuideRow(
         modifier = modifier
             .testTag(MiniGuideTestTags.row(channel.channelId))
             .fillMaxWidth()
-            .onFocusChanged { state ->
-                if (state.isFocused) onFocused()
-            },
+            .onFocusChanged { state -> onFocusChanged(state.isFocused) },
     ) {
         Column(
             modifier = Modifier
