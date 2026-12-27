@@ -1763,7 +1763,7 @@ class LivePlayerController(
 
     private val _streamInfo = MutableStateFlow<LiveStreamInfo?>(null)
 
-    /** Technical metadata for the active live stream, or null when nothing is tuned. */
+    /** Technical metadata for the channel's live stream, kept through a pause, or null when nothing is tuned. */
     val streamInfo: StateFlow<LiveStreamInfo?> = _streamInfo.asStateFlow()
 
     /** True from [playRecording] until the next [tune] or [stop]; live events are ignored while it holds. */
@@ -1877,6 +1877,8 @@ class LivePlayerController(
 
             override fun onStreamInfoChanged(info: LiveStreamInfo?) {
                 if (recordingMode || current == null || released) return
+                // The paused stream is the server's own copy, with stereo sound; the details stay the channel's.
+                if (timeshiftController.isActive) return
                 _streamInfo.value = info
             }
 

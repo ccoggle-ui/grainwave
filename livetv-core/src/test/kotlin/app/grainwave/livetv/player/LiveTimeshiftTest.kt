@@ -245,6 +245,8 @@ class LiveTimeshiftTest {
             assertEquals(measured, controller.streamInfo.value)
 
             controller.resumeLive()
+            // The paused copy has stereo sound; the details stay the channel's own.
+            engine.emitStreamInfo(measured.copy(audioCodec = "AAC", audioChannels = "Stereo"))
             assertEquals(measured, controller.streamInfo.value)
 
             controller.goLive()
