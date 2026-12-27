@@ -185,12 +185,10 @@ internal class LiveAudioFxSink(
     fun takesUndecoded(format: Format): Boolean = delegate.supportsFormat(format)
 
     /** Whether nothing but an effect keeps [format] from reaching the wrapped sink as a bitstream. */
-    fun isDecodedForEffects(format: Format): Boolean {
-        val bitstream =
-            delegate.getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED ||
-                delegate.getFormatOffloadSupport(format).isFormatSupported
-        return bitstream && isEncodedAudio(format) && canDecode(format)
-    }
+    fun isDecodedForEffects(format: Format): Boolean =
+        delegate.getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED &&
+            isEncodedAudio(format) &&
+            canDecode(format)
 
     private fun hidesBitstream(format: Format): Boolean = effectsWanted() && isEncodedAudio(format) && canDecode(format)
 }
@@ -270,8 +268,12 @@ internal class LiveMediaCodecAudioRenderer(
     ) {
     private var latestFormat: Format? = null
 
-    /** The codec that is running empty before it is replaced. Any other codec, or none, is not. */
-    private var drainingCodec: MediaCodecAdapter? = null
+    /**
+     * True while Media3 is draining the codec for a flush or re-init; [resetCodecStateForFlush]
+     * clears it when the drain, seek, or release finishes, and [render] / [onPositionReset] retry.
+     */
+    private var codecDraining: Boolean = false
+    private var lineUpPending: Boolean = false
 
     /**
      * Without a platform decoder the way out of bypass is another renderer, which the new selection
@@ -282,10 +284,28 @@ internal class LiveMediaCodecAudioRenderer(
 
     override fun onInputFormatChanged(formatHolder: FormatHolder): DecoderReuseEvaluation? {
         latestFormat = formatHolder.format
-        val before = getCodec()
+        val hadQueuedBuffers = shouldFlushCodec()
         val evaluation = super.onInputFormatChanged(formatHolder)
-        if (evaluation?.result == DecoderReuseEvaluation.REUSE_RESULT_NO) drainingCodec = before
+        if (hadQueuedBuffers &&
+            (evaluation?.result == DecoderReuseEvaluation.REUSE_RESULT_NO ||
+                evaluation?.result == DecoderReuseEvaluation.REUSE_RESULT_YES_WITH_FLUSH)
+        ) {
+            codecDraining = true
+        }
         return evaluation
+    }
+
+    override fun resetCodecStateForFlush() {
+        codecDraining = false
+        super.resetCodecStateForFlush()
+    }
+
+    override fun render(
+        positionUs: Long,
+        elapsedRealtimeUs: Long,
+    ) {
+        super.render(positionUs, elapsedRealtimeUs)
+        if (lineUpPending && !codecDraining) lineUpWithSink()
     }
 
     /** A seek empties bypass at once, and Media3 then forgets that bypass was about to end. */
@@ -300,7 +320,8 @@ internal class LiveMediaCodecAudioRenderer(
 
     override fun onDisabled() {
         latestFormat = null
-        drainingCodec = null
+        codecDraining = false
+        lineUpPending = false
         super.onDisabled()
     }
 
@@ -313,16 +334,20 @@ internal class LiveMediaCodecAudioRenderer(
 
     /**
      * Treats the current format as a new one, which is how Media3 leaves bypass or a codec without
-     * losing sound. What follows is chosen from the sink's answer once the old path has run empty, so
-     * a drain under way needs nothing, and starting it twice would queue a second end of stream.
+     * losing sound. Starting a second drain while one is running would queue a second end of stream,
+     * so this defers until the current drain finishes.
      */
     private fun lineUpWithSink() {
+        if (codecDraining) {
+            lineUpPending = true
+            return
+        }
+        lineUpPending = false
         val format = latestFormat ?: return
         val codec = getCodec()
         val bypass = isBypassEnabled()
         // With neither, the next render picks one.
         if (codec == null && !bypass) return
-        if (codec != null && codec === drainingCodec) return
         if (bypass == isBypassPossible(format)) return
         onInputFormatChanged(FormatHolder().apply { this.format = format })
     }
@@ -399,6 +424,7 @@ internal class LiveAudioFxBridge(
 
     fun release() {
         scope?.cancel()
+        mainHandler.removeCallbacksAndMessages(null)
         player = null
     }
 
@@ -440,6 +466,9 @@ internal class LiveAudioFxBridge(
         return try {
             question.blockUntilDelivered(SINK_ANSWER_TIMEOUT_MS) && answer
         } catch (_: TimeoutException) {
+            false
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
             false
         }
     }

@@ -1637,9 +1637,9 @@ class LivePlayerController(
         engine.selectAutoAudio()
         _textTracks.value = emptyList()
         engine.subtitlesOff()
+        val expected = beginSession(channel)
         _soundEffectsUnavailable.value = false
         engine.clearSoundEffectsFallback()
-        val expected = beginSession(channel)
         timeshiftController.endSession(leftHlsSession)
         _state.value = LiveState.Tuning(channel)
         perf.mark(LivePerf.TUNE_START, channel.id)
@@ -1736,9 +1736,16 @@ class LivePlayerController(
         retuneAfterShortPause(channel)
     }
 
-    /** Opens [channel] again with a fresh signed URL, as the same tune. */
-    private fun retuneAfterShortPause(channel: LiveChannel) {
+    /** Opens [channel] again with a fresh signed URL, as the same tune unless [clearSoundEffectsFallback] is set. */
+    private fun retuneAfterShortPause(
+        channel: LiveChannel,
+        clearSoundEffectsFallback: Boolean = false,
+    ) {
         val expected = beginSession(channel)
+        if (clearSoundEffectsFallback) {
+            _soundEffectsUnavailable.value = false
+            engine.clearSoundEffectsFallback()
+        }
         _state.value = LiveState.Tuning(channel)
         tuneJob =
             scope.launch {
@@ -1766,9 +1773,7 @@ class LivePlayerController(
         variant = next
         unconfirmedVariant = next
         Log.w(TAG, "video overloaded; trying $next: channel=${channel.id}")
-        _soundEffectsUnavailable.value = false
-        engine.clearSoundEffectsFallback()
-        retuneAfterShortPause(channel)
+        retuneAfterShortPause(channel, clearSoundEffectsFallback = true)
     }
 
     /** Stops playback, cancels any pending retry and returns to [LiveState.Idle]. */
@@ -1790,10 +1795,10 @@ class LivePlayerController(
         engine.selectAutoAudio()
         _textTracks.value = emptyList()
         engine.subtitlesOff()
-        _soundEffectsUnavailable.value = false
-        engine.clearSoundEffectsFallback()
         engine.stop()
         engine.clearMediaItems()
+        _soundEffectsUnavailable.value = false
+        engine.clearSoundEffectsFallback()
         timeshiftController.endSession(leftHlsSession)
         leaveRecordingMode()
         _state.value = LiveState.Idle
@@ -1891,10 +1896,10 @@ class LivePlayerController(
         engine.selectAutoAudio()
         _textTracks.value = emptyList()
         engine.subtitlesOff()
-        _soundEffectsUnavailable.value = false
-        engine.clearSoundEffectsFallback()
         engine.stop()
         engine.clearMediaItems()
+        _soundEffectsUnavailable.value = false
+        engine.clearSoundEffectsFallback()
         timeshiftController.endSession(leftHlsSession)
         // Recordings are gateway relay URLs: they keep the generic client.
         engine.setDataSourceFactory(null)

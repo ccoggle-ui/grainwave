@@ -106,15 +106,15 @@ class LiveAudioFxTest {
     }
 
     @Test
-    fun `a format the device only offloads is hidden and recognised as well`() {
+    fun `a format the device only offloads is hidden, not counted as decoded for effects`() {
         deviceSink = FakeAudioSink(offload = { it.sampleMimeType == MimeTypes.AUDIO_AAC })
         assertTrue(sink.getFormatOffloadSupport(aac).isFormatSupported)
 
         rules.onSwitches(on)
 
         assertFalse(sink.getFormatOffloadSupport(aac).isFormatSupported)
-        assertTrue(sink.isDecodedForEffects(aac))
-        assertFalse(sink.isDecodedForEffects(ac3))
+        assertFalse(sink.isDecodedForEffects(aac))
+        assertFalse(rules.setAsideAfterError(DECODER_INIT_FAILED, aac, aac))
     }
 
     @Test

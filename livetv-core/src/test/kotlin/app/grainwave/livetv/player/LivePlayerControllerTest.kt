@@ -164,6 +164,7 @@ class LivePlayerControllerTest {
     fun `sound effects set aside open the stream again within the same tune, whatever stalls came before`() =
         withController { controller ->
             controller.tune(CHANNEL_ONE)
+            assertEquals(listOf("stop", "clearFallback", "prepare"), engine.fallbackOrder)
             repeat(2) {
                 engine.videoStalled()
                 waits.releaseAll()
@@ -179,10 +180,26 @@ class LivePlayerControllerTest {
             // Only the tune itself: clearing it here would decode the sound again, and fail again.
             assertEquals(1, engine.fallbackClears)
 
+            engine.fallbackOrder.clear()
+            engine.playing()
+            engine.videoOverloaded()
+            waits.releaseAll()
+            assertEquals(listOf("stop", "clearFallback", "prepare"), engine.fallbackOrder)
+
+            engine.fallbackOrder.clear()
+            controller.tune(CHANNEL_B)
+            assertEquals(listOf("stop", "clearFallback", "prepare"), engine.fallbackOrder)
+
+            engine.fallbackOrder.clear()
             controller.playRecording("Game", "https://example.invalid/rec.ts", hls = false)
+            assertEquals(listOf("stop", "clearFallback", "prepareRecording"), engine.fallbackOrder)
             engine.soundEffectsSetAside()
             waits.releaseAll()
-            assertEquals(4, streamSource.requested.size)
+            assertEquals(6, streamSource.requested.size)
+
+            engine.fallbackOrder.clear()
+            controller.stop()
+            assertEquals(listOf("stop", "clearFallback"), engine.fallbackOrder)
         }
 
     @Test
@@ -711,6 +728,7 @@ private class FakeLivePlayerEngine : LivePlayerEngine {
     }
 
     val calls = mutableListOf<String>()
+    val fallbackOrder = mutableListOf<String>()
     val prepared = mutableListOf<String>()
     val replaced = mutableListOf<String>()
     var released: Boolean = false
@@ -722,15 +740,18 @@ private class FakeLivePlayerEngine : LivePlayerEngine {
 
     override fun clearSoundEffectsFallback() {
         fallbackClears++
+        fallbackOrder += "clearFallback"
     }
 
     override fun prepare(url: String) {
         calls += "prepare"
+        fallbackOrder += "prepare"
         prepared += url
     }
 
     override fun prepareRecording(url: String, hls: Boolean) {
         calls += "prepareRecording"
+        fallbackOrder += "prepareRecording"
         prepared += url
     }
 
@@ -750,6 +771,7 @@ private class FakeLivePlayerEngine : LivePlayerEngine {
 
     override fun stop() {
         calls += "stop"
+        fallbackOrder += "stop"
     }
 
     override fun clearMediaItems() {
