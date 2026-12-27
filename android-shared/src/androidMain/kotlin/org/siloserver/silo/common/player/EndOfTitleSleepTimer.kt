@@ -108,16 +108,15 @@ class EndOfTitleSleepTimer {
 
     /**
      * Notifies that playback is loading [contentId]. Same-title loads keep the
-     * armed choice; loading any other title clears it and any finished latch.
+     * armed choice; loading any other title clears it. Any load clears the finished
+     * latch, so replaying the title follows the autoplay setting again.
      */
     fun onContentLoading(contentId: String) {
         val current = _state.value
         if (current is EndOfTitleSleepState.Active && current.contentId != contentId) {
             _state.value = EndOfTitleSleepState.Idle
         }
-        if (completedContentId != null && completedContentId != contentId) {
-            completedContentId = null
-        }
+        completedContentId = null
     }
 
     /** Clears the choice when the current playback surface can no longer use it. */

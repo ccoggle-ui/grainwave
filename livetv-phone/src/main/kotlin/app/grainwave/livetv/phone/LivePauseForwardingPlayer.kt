@@ -38,6 +38,7 @@ internal class LivePauseForwardingPlayer(
     private val controller: LivePlayerController,
     initialMetadata: LivePauseMetadata,
     private val fallbackTitle: String,
+    private val onStopped: () -> Unit = {},
 ) : ForwardingPlayer(player) {
     private var currentMetadata: LivePauseMetadata = initialMetadata
     private val currentTimeshift: LiveTimeshift get() = controller.timeshift.value
@@ -199,6 +200,7 @@ internal class LivePauseForwardingPlayer(
     }
 
     override fun stop() {
+        onStopped()
         controller.stop()
     }
 

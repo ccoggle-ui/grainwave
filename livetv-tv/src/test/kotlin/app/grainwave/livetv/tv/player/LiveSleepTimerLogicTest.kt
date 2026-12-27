@@ -246,6 +246,20 @@ class LiveSleepTimerLogicTest {
     }
 
     @Test
+    fun newOkPressWorksWhenTheFirstReleaseNeverArrived() {
+        val guard = SleepTimerWarningKeyGuard()
+        fun press(warningInteractive: Boolean) = guard.onKeyEvent(
+            keyCode = LiveKeyMap.KEYCODE_DPAD_CENTER,
+            isKeyDown = true,
+            isKeyUp = false,
+            isRepeat = false,
+            warningInteractive = warningInteractive,
+        )
+        assertEquals(SleepTimerWarningKeyOutcome.KeepWatching, press(warningInteractive = true))
+        assertEquals(SleepTimerWarningKeyOutcome.PassThrough, press(warningInteractive = false))
+    }
+
+    @Test
     fun playbackMoveTransitionsKeepTimerWhileNonPlaybackDestinationsEndIt() {
         val playbackSurfaces =
             listOf(LiveTvScreen.Guide, LiveTvScreen.Player, LiveTvScreen.MultiView, LiveTvScreen.Search)

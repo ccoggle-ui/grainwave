@@ -143,8 +143,8 @@ class EndOfTitleSleepTimerTest {
         assertEquals(EndOfTitleSleepState.Idle, timer.state.value)
         assertTrue(timer.suppressesAutoAdvance("mv-1"))
 
-        // Starting another title or clearing releases the latch.
-        timer.onContentLoading("mv-2")
+        // Starting anything, the same title included, releases the latch.
+        timer.onContentLoading("mv-1")
         assertFalse(timer.suppressesAutoAdvance("mv-1"))
     }
 

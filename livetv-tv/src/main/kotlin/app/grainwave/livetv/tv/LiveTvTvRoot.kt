@@ -160,6 +160,7 @@ import app.grainwave.livetv.zap.LastChannelTracker
 import app.grainwave.livetv.zap.RepositoryZapChannelSource
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -481,6 +482,8 @@ private fun LiveTvHome(
     var reminderNotice by remember { mutableStateOf<Int?>(null) }
     // Held true after the sleep timer fires so guide preview does not reopen a stream until a key press.
     var suppressPreviewUntilKey by remember { mutableStateOf(false) }
+    // Set when the timer fires with focus in the top bar, which takes the key press that enters the guide.
+    val releasePreviewOnFocus = remember { BooleanArray(1) }
     var sleepTimerStoppedNotice by remember { mutableStateOf(false) }
     var clearKeepScreenOnPending by remember { mutableStateOf(false) }
     // The outcome of the last recording action, over the guide or the player. The Recordings screen shows its own.
@@ -681,6 +684,7 @@ private fun LiveTvHome(
         activeSportsTune = null
         showProScreen = false
         suppressPreviewUntilKey = true
+        releasePreviewOnFocus[0] = screen == LiveTvScreen.Guide && !contentHasFocus[0]
         sleepTimerStoppedNotice = true
         clearKeepScreenOnPending = true
         clearKeepScreenOnWindowFlag()
@@ -695,7 +699,8 @@ private fun LiveTvHome(
         }
     }
     LaunchedEffect(sleepTimer) {
-        launch(start = CoroutineStart.UNDISPATCHED) {
+        // Immediate, so a timer that ran out behind the screensaver ends the pause before ON_START redraws it.
+        launch(Dispatchers.Main.immediate, start = CoroutineStart.UNDISPATCHED) {
             sleepTimer.events.collect { event ->
                 when (event) {
                     // Nothing plays behind search, so a timer that ends there just ends.
@@ -1513,7 +1518,13 @@ private fun LiveTvHome(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .onFocusChanged { contentHasFocus[0] = it.hasFocus },
+                .onFocusChanged {
+                    contentHasFocus[0] = it.hasFocus
+                    if (it.hasFocus && releasePreviewOnFocus[0]) {
+                        releasePreviewOnFocus[0] = false
+                        suppressPreviewUntilKey = false
+                    }
+                },
         ) {
         when (screen) {
             LiveTvScreen.Guide -> LiveTvGuideScreen(

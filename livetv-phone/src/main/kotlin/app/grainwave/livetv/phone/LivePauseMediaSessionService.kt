@@ -167,6 +167,7 @@ class LivePauseMediaSessionService : MediaSessionService() {
             controller = handle.controller,
             initialMetadata = handle.metadata.value,
             fallbackTitle = getString(R.string.livetv_phone_media_default_title),
+            onStopped = handle.onPlaybackEnded,
         )
         val tapIntent = Intent(this, LivePlayerPhoneActivity::class.java).apply {
             putExtra(LivePlayerPhoneActivity.EXTRA_RETURN_TO_EXISTING, true)

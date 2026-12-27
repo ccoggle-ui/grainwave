@@ -235,6 +235,10 @@ internal fun PhoneLivePlayerScreen(
     } else {
         0L
     }
+    LaunchedEffect(sleepTimerSheetVisible, activeChannel?.id) {
+        val channelId = activeChannel?.id
+        if (sleepTimerSheetVisible && channelId != null) sleepTimer?.onSheetOpened?.invoke(channelId)
+    }
     val recordSheetVisible = recordUi.sheet != null
     val anySideSheetVisible = miniSheetVisible || audioSheetVisible || subtitlesSheetVisible ||
         pictureSheetVisible || sleepTimerSheetVisible || recordSheetVisible

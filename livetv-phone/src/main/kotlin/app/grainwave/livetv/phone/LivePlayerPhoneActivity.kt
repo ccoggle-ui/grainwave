@@ -44,6 +44,7 @@ import app.grainwave.livetv.discovery.LiveTvAvailabilityHolder
 import app.grainwave.livetv.discovery.LiveTvPreferences
 import app.grainwave.livetv.guide.GuideChannelSource
 import app.grainwave.livetv.guide.GuideWindowCache
+import app.grainwave.livetv.guide.GuideWindowLoad
 import app.grainwave.livetv.guide.GuideWindowLoader
 import app.grainwave.livetv.phone.ui.LiveTvPhoneTheme
 import app.grainwave.livetv.player.LiveChannel
@@ -364,6 +365,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                             state = sleepTimerState,
                             nowElapsedMs = sleepTimer::nowElapsedMs,
                             watchedProgrammeFor = sleepTimer::watchedProgrammeFor,
+                            onSheetOpened = ::loadSleepTimerProgrammes,
                             onChooseMinutes = sleepTimer::chooseMinutes,
                             onChooseEndOfProgramme = { channelId, programme ->
                                 sleepTimer.chooseEndOfProgramme(
@@ -565,7 +567,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
     override fun onDestroy() {
         LiveTvPhonePlayerWindow.detach(this)
         runCatching { unregisterReceiver(pipReceiver) }
-        if (isFinishing && shouldEndSleepTimerOnStopFinish(
+        if (shouldEndSleepTimerOnStopFinish(
                 begun = begun,
                 released = released,
                 isRecording = isRecordingMode(),
@@ -815,6 +817,24 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
         if (entry != null) {
             programmesByChannel = entry.programmesByChannelId
             reportGuideProgrammesToSleepTimer(entry.programmesByChannelId)
+        }
+        val tracked = (sleepTimer.state.value as? LiveSleepTimerState.Running)?.channelId
+        if (tracked != null && entry?.programmesByChannelId?.containsKey(tracked) != true) {
+            loadSleepTimerProgrammes(tracked)
+        }
+    }
+
+    /** The guide cache only has what the guide loaded, so ask for the one channel the sleep timer needs. */
+    private fun loadSleepTimerProgrammes(channelId: Int) {
+        if (released || isRecordingMode()) return
+        activityScope.launch {
+            val loaded = (guideWindowLoader.window(nowUtcMs, listOf(channelId)) as? GuideWindowLoad.Loaded)
+                ?.programmesByChannelId
+                ?.get(channelId)
+                .orEmpty()
+            if (released || loaded.isEmpty()) return@launch
+            programmesByChannel = programmesByChannel + (channelId to loaded)
+            sleepTimer.onGuideProgrammesUpdated(channelId, loaded)
         }
     }
 

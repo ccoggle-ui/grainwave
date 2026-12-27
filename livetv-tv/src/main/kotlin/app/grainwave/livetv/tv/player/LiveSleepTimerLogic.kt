@@ -55,7 +55,9 @@ internal class SleepTimerWarningKeyGuard {
             if (isKeyUp) {
                 consumedKeyCode = null
             }
-            return SleepTimerWarningKeyOutcome.Consume
+            if (isKeyUp || isRepeat) return SleepTimerWarningKeyOutcome.Consume
+            // A new press: the release of the first one went to another window.
+            consumedKeyCode = null
         }
         if (isKeyDown && !isRepeat && warningInteractive && isSleepTimerOkKey(keyCode)) {
             consumedKeyCode = keyCode

@@ -83,6 +83,7 @@ internal class PlayerSleepTimerControls(
     val state: LiveSleepTimerState,
     val nowElapsedMs: () -> Long,
     val watchedProgrammeFor: (List<GuideProgrammeDto>, LiveTimeshift) -> WatchedProgramme?,
+    val onSheetOpened: (channelId: Int) -> Unit,
     val onChooseMinutes: (Int) -> Unit,
     val onChooseEndOfProgramme: (channelId: Int, programme: WatchedProgramme) -> Unit,
     val onTurnOff: () -> Unit,
