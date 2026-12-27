@@ -452,7 +452,7 @@ internal fun LiveTvOptionDialogRow(
                         text = it,
                         style = LiveTvType.rowDetail(),
                         color = if (isFocused) LiveTvColors.InkMuted else LiveTvColors.Graphite,
-                        maxLines = 1,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
                     )

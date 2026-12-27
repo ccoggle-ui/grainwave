@@ -682,6 +682,92 @@ class LiveTimeshiftTest {
         }
 
     @Test
+    fun `playFullQuality from a paused channel ends the HLS session, requests source, returns live and locks drop-rate step-downs`() =
+        withController { controller ->
+            val eng = LiveAudioTrack("0:0", "English · Stereo · AAC", isSelected = true, language = "eng", mimeType = "audio/mp4a-latm", channelCount = 2)
+            val spa = LiveAudioTrack("1:0", "Spanish · Stereo · AAC", isSelected = false, language = "spa", mimeType = "audio/mp4a-latm", channelCount = 2)
+            val cc = LiveTextTrack("0:0", "English · CC1 · CEA-608", isSelected = false)
+
+            engine.preferredVariants[CHANNEL.id] = StreamVariants.P720_60
+            controller.tune(CHANNEL)
+            engine.playing()
+            assertTrue(controller.lighterVersion.value)
+            assertEquals(listOf(StreamVariants.P720_60), streamSource.requestedVariants)
+
+            engine.emitAudioTracks(listOf(eng, spa))
+            engine.emitTextTracks(listOf(cc))
+            controller.selectAudioTrack("1:0")
+            engine.emitAudioTracks(listOf(eng.copy(isSelected = false), spa.copy(isSelected = true)))
+            controller.selectTextTrack("0:0")
+            engine.emitStreamInfo(LiveStreamInfo(width = 1280, height = 720, frameRate = 60f))
+
+            pauseIntoHls(controller, alreadyPlaying = true)
+            assertTrue(controller.timeshift.value is LiveTimeshift.Paused)
+            assertTrue(controller.lighterVersion.value)
+            assertEquals(StreamVariants.P720_60, gateway.lastIssuedVariant)
+
+            // goLive after a step-down still keeps the current variant.
+            controller.goLive()
+            assertEquals(listOf(StreamVariants.P720_60, StreamVariants.P720_60), streamSource.requestedVariants)
+            assertTrue(controller.lighterVersion.value)
+            engine.playing()
+            engine.emitAudioTracks(listOf(eng.copy(isSelected = false), spa.copy(isSelected = true)))
+            engine.emitTextTracks(listOf(cc.copy(isSelected = true)))
+            engine.emitStreamInfo(LiveStreamInfo(width = 1280, height = 720, frameRate = 60f))
+
+            // Pause again, gate DELETE, and ask for full quality.
+            gateway.endedUrls.clear()
+            pauseIntoHls(controller, alreadyPlaying = true)
+            engine.selectedAudioIds.clear()
+            engine.selectedTextIds.clear()
+            val deleteGate = CompletableDeferred<Unit>()
+            gateway.endSessionGate = deleteGate
+            val issuesBefore = streamSource.requested.size
+            val fallbackClearsBefore = engine.fallbackClears
+            val streamInfoClearsBefore = engine.streamInfoClears
+
+            controller.playFullQuality()
+
+            assertEquals(listOf(CHANNEL.id), engine.forgotten)
+            assertFalse(controller.lighterVersion.value)
+            assertEquals(LiveTimeshift.Unavailable, controller.timeshift.value)
+            assertNull(controller.streamInfo.value)
+            assertEquals(fallbackClearsBefore + 1, engine.fallbackClears)
+            assertEquals(streamInfoClearsBefore + 1, engine.streamInfoClears)
+            assertEquals(listOf(HLS_URL), gateway.endedUrls)
+            assertEquals("must await DELETE before requesting source stream", issuesBefore, streamSource.requested.size)
+
+            deleteGate.complete(Unit)
+
+            assertEquals(issuesBefore + 1, streamSource.requested.size)
+            assertEquals(StreamVariants.SOURCE, streamSource.requestedVariants.last())
+
+            // Tracks carry over to the full-quality live stream and timeshift returns to Live.
+            val srcAc3 = LiveAudioTrack("0:0", "English · 5.1 · AC-3", isSelected = true, language = "eng", mimeType = "audio/ac3", channelCount = 6)
+            engine.emitAudioTracks(listOf(srcAc3, spa.copy(id = "2:0", isSelected = false)))
+            engine.emitTextTracks(listOf(cc.copy(id = "1:0", isSelected = false)))
+            assertEquals(listOf("2:0"), engine.selectedAudioIds)
+            assertEquals(listOf("1:0"), engine.selectedTextIds)
+
+            engine.playing()
+            assertEquals(LiveState.Playing(CHANNEL), controller.state.value)
+            assertEquals(LiveTimeshift.Live, controller.timeshift.value)
+
+            // Drop-rate overload stays locked; a stalled overload steps down and clears the lock.
+            val issuesLive = streamSource.requested.size
+            engine.videoOverloaded(stalled = false)
+            waits.releaseAll()
+            assertEquals(issuesLive, streamSource.requested.size)
+            assertFalse(controller.lighterVersion.value)
+
+            engine.videoOverloaded(stalled = true)
+            waits.releaseAll()
+            assertEquals(issuesLive + 1, streamSource.requested.size)
+            assertEquals(StreamVariants.P720_60, streamSource.requestedVariants.last())
+            assertTrue(controller.lighterVersion.value)
+        }
+
+    @Test
     fun `a video decoder is only at fault when it fails during playback and was not taken back`() {
         val failed = PlaybackException.ERROR_CODE_DECODING_FAILED
         val reclaimed = PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED
@@ -1986,6 +2072,8 @@ class LiveTimeshiftTest {
 
     private class FakeTimeshiftEngine : LivePlayerEngine {
         override val player: Player? = null
+        val preferredVariants = mutableMapOf<Int, String>()
+        val forgotten = mutableListOf<Int>()
         var snapshot: LivePlaybackSnapshot = LivePlaybackSnapshot(windowPositionMs = 0L)
         val calls = mutableListOf<String>()
         val prepared = mutableListOf<String>()
@@ -1994,8 +2082,20 @@ class LiveTimeshiftTest {
         val selectedAudioIds = mutableListOf<String>()
         val selectedTextIds = mutableListOf<String>()
         var autoAudioCalls: Int = 0
+        var fallbackClears: Int = 0
         var streamInfoClears: Int = 0
         var onCall: ((String) -> Unit)? = null
+
+        override fun preferredVariant(channelId: Int): String = preferredVariants[channelId] ?: StreamVariants.SOURCE
+
+        override fun forgetVariant(channelId: Int) {
+            forgotten += channelId
+            preferredVariants.remove(channelId)
+        }
+
+        override fun clearSoundEffectsFallback() {
+            fallbackClears++
+        }
 
         val lastSwapStartPositionMs: Long?
             get() = swaps.lastOrNull()?.startPositionMs
@@ -2093,7 +2193,7 @@ class LiveTimeshiftTest {
 
         fun soundEffectsSetAside() = listener?.onSoundEffectsSetAside()
 
-        fun videoOverloaded() = listener?.onVideoOverloaded()
+        fun videoOverloaded(stalled: Boolean = false) = listener?.onVideoOverloaded(stalled)
 
         fun externalPauseRequested() = listener?.onExternalPauseRequested()
 

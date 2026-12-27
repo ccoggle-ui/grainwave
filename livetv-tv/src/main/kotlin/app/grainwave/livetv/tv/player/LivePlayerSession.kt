@@ -29,6 +29,9 @@ private val EffectsAvailable: StateFlow<Boolean> =
 private val NoStreamInfo: StateFlow<LiveStreamInfo?> =
     MutableStateFlow<LiveStreamInfo?>(null).asStateFlow()
 
+private val NotLighterVersion: StateFlow<Boolean> =
+    MutableStateFlow(false).asStateFlow()
+
 private val EmptyTextTracks: StateFlow<List<LiveTextTrack>> =
     MutableStateFlow<List<LiveTextTrack>>(emptyList()).asStateFlow()
 
@@ -66,6 +69,13 @@ interface LivePlayerSession {
     /** Resolution, bitrate and formats of the channel on screen, or null while unknown. */
     val streamInfo: StateFlow<LiveStreamInfo?>
         get() = NoStreamInfo
+
+    /** True while the channel is playing a lighter version because this device couldn't keep up. */
+    val lighterVersion: StateFlow<Boolean>
+        get() = NotLighterVersion
+
+    /** Re-opens the channel live at full quality; no-op otherwise. */
+    fun playFullQuality() = Unit
 
     val textTracks: StateFlow<List<LiveTextTrack>>
         get() = EmptyTextTracks
@@ -125,6 +135,13 @@ fun LivePlayerController.asLivePlayerSession(): LivePlayerSession =
 
         override val streamInfo: StateFlow<LiveStreamInfo?>
             get() = this@asLivePlayerSession.streamInfo
+
+        override val lighterVersion: StateFlow<Boolean>
+            get() = this@asLivePlayerSession.lighterVersion
+
+        override fun playFullQuality() {
+            this@asLivePlayerSession.playFullQuality()
+        }
 
         override val textTracks: StateFlow<List<LiveTextTrack>>
             get() = this@asLivePlayerSession.textTracks

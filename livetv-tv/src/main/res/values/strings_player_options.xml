@@ -21,4 +21,6 @@
     <string name="livetv_player_picture_stretch">Stretch</string>
     <string name="livetv_player_picture_16_9">16:9</string>
     <string name="livetv_player_picture_4_3">4:3</string>
+    <string name="livetv_player_full_quality">Full quality</string>
+    <string name="livetv_player_full_quality_note">Playing a lighter version because this device couldn\'t keep up</string>
 </resources>

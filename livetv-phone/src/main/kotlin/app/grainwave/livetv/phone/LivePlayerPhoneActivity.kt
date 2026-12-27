@@ -289,6 +289,7 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                 val soundEffectsUnavailable by controller.soundEffectsUnavailable.collectAsState()
 
                 val textTracks by controller.textTracks.collectAsState()
+                val lighterVersion by controller.lighterVersion.collectAsState()
                 val sleepTimerState by sleepTimer.state.collectAsState()
                 val aspectMode by preferences.liveAspectMode.collectAsState(
                     initial = preferences.current.liveAspectMode,
@@ -355,6 +356,8 @@ class LivePlayerPhoneActivity : ComponentActivity(), KoinComponent {
                         onSelectAspectMode = { mode ->
                             activityScope.launch { preferences.setLiveAspectMode(mode) }
                         },
+                        lighterVersion = lighterVersion,
+                        onPlayFullQuality = controller::playFullQuality,
                         timeshiftEvents = controller.timeshiftEvents,
                         onToggleLive = controller::toggleLive,
                         onSeekLive = controller::seekLive,

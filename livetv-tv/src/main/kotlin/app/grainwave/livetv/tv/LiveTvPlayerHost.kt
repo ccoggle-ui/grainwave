@@ -256,6 +256,13 @@ internal class LiveTvPlayback(
         override val streamInfo: StateFlow<LiveStreamInfo?>
             get() = controller.streamInfo
 
+        override val lighterVersion: StateFlow<Boolean>
+            get() = controller.lighterVersion
+
+        override fun playFullQuality() {
+            controller.playFullQuality()
+        }
+
         override val textTracks: StateFlow<List<LiveTextTrack>>
             get() = controller.textTracks
 
@@ -690,6 +697,7 @@ internal fun LiveTvPlayerHost(
     val audioTracks by session.audioTracks.collectAsState()
     val isAutoAudio by session.isAutoAudio.collectAsState()
     val textTracks by session.textTracks.collectAsState()
+    val lighterVersion by session.lighterVersion.collectAsState()
     val digits by playback.digits.collectAsState()
     var miniGuideOpen by remember { mutableStateOf(false) }
     var sleepTimerPickerOpen by remember { mutableStateOf(false) }
@@ -721,6 +729,7 @@ internal fun LiveTvPlayerHost(
     val recordFocus = remember { FocusRequester() }
     val audioFocus = remember { FocusRequester() }
     val subtitlesFocus = remember { FocusRequester() }
+    val fullQualityFocus = remember { FocusRequester() }
     val pauseBarVisible = !playback.zapPending &&
         (timeshiftMode is LiveTimeshiftMode.Switching ||
             timeshiftMode is LiveTimeshiftMode.Paused ||
@@ -735,10 +744,12 @@ internal fun LiveTvPlayerHost(
         channelHidden = (state as? LiveState.Error)?.kind == LiveErrorKind.ChannelHidden,
     )
     val subtitlesVisible = recording == null && textTracks.isNotEmpty()
+    val fullQualityVisible = recording == null && lighterVersion
     val focusedPauseBarButton = requestedPauseBarButton?.takeIf { button ->
         pauseBarVisible && when (button) {
             LivePauseBarButton.Record -> recordVisible
             LivePauseBarButton.Subtitles -> subtitlesVisible
+            LivePauseBarButton.FullQuality -> fullQualityVisible
             LivePauseBarButton.GoLive, LivePauseBarButton.Audio -> true
         }
     }
@@ -773,6 +784,10 @@ internal fun LiveTvPlayerHost(
             subtitlePickerOpen = true
         }
     }
+    val playFullQuality: () -> Unit = {
+        requestedPauseBarButton = null
+        session.playFullQuality()
+    }
 
     val pauseBarDialogOpen = recordDialog != null || audioPickerOpen || subtitlePickerOpen
     LaunchedEffect(behindLive, pauseBarTick) {
@@ -804,6 +819,11 @@ internal fun LiveTvPlayerHost(
                 requestedPauseBarButton = null
             }
             subtitlePickerOpen = false
+        }
+    }
+    LaunchedEffect(fullQualityVisible) {
+        if (!fullQualityVisible && requestedPauseBarButton == LivePauseBarButton.FullQuality) {
+            requestedPauseBarButton = null
         }
     }
     LaunchedEffect(recordDialog != null) {
@@ -1245,6 +1265,8 @@ internal fun LiveTvPlayerHost(
                     requestFocusWhenAttached { audioFocus }
                 focusedPauseBarButton == LivePauseBarButton.Subtitles ->
                     requestFocusWhenAttached { subtitlesFocus }
+                focusedPauseBarButton == LivePauseBarButton.FullQuality ->
+                    requestFocusWhenAttached { fullQualityFocus }
                 else -> hostFocus.requestFocus()
             }
         }
@@ -1358,6 +1380,7 @@ internal fun LiveTvPlayerHost(
                     focusedPauseBarButton = focusedPauseBarButton,
                     recordVisible = recordVisible,
                     subtitlesVisible = subtitlesVisible,
+                    fullQualityVisible = fullQualityVisible,
                 )
                 when (outcome) {
                     LivePlayerKeyOutcome.CancelNumber -> playback.cancelNumber()
@@ -1442,7 +1465,7 @@ internal fun LiveTvPlayerHost(
                     LivePauseBarButton.Subtitles -> if (focusedPauseBarButton == LivePauseBarButton.Subtitles) {
                         openSubtitlesFromPauseBar()
                     }
-                    LivePauseBarButton.GoLive, null -> Unit
+                    LivePauseBarButton.GoLive, LivePauseBarButton.FullQuality, null -> Unit
                 }
             }
             return true
@@ -1474,6 +1497,7 @@ internal fun LiveTvPlayerHost(
             // Right stays with "Try again" too, so the mini-guide does not open over an error.
             recordVisible = recordVisible && !(actionableError && keyCode == LIVE_PLAYER_KEYCODE_DPAD_RIGHT),
             subtitlesVisible = subtitlesVisible,
+            fullQualityVisible = fullQualityVisible,
         )
         if (outcome.isOneShot()) {
             if (isRepeat) return true
@@ -1553,6 +1577,10 @@ internal fun LiveTvPlayerHost(
             }
             LivePlayerKeyOutcome.OpenSubtitles -> {
                 pauseBarKeyDown = keyCode to LivePauseBarButton.Subtitles
+                true
+            }
+            LivePlayerKeyOutcome.PlayFullQuality -> {
+                playFullQuality()
                 true
             }
             LivePlayerKeyOutcome.OpenRecordRow -> {
@@ -1677,6 +1705,8 @@ internal fun LiveTvPlayerHost(
                     },
                     subtitlesFocus = subtitlesFocus,
                     onSubtitles = if (subtitlesVisible) openSubtitlesFromPauseBar else null,
+                    fullQualityFocus = fullQualityFocus,
+                    onFullQuality = if (fullQualityVisible) playFullQuality else null,
                 )
             } else if (!playback.zapPending) {
                 LiveBehindBadge(
@@ -1890,16 +1920,36 @@ internal fun LiveTvPlayerHost(
             )
         }
         if (picturePickerOpen) {
-            val options = LiveAspectMode.entries.map { mode ->
-                LiveTvDialogOption(
-                    key = mode.wireValue,
-                    title = stringResource(mode.labelRes),
-                    selected = aspectMode == mode,
-                    onClick = {
-                        optionScope.launch { preferences.setLiveAspectMode(mode) }
-                        picturePickerOpen = false
-                    },
-                )
+            val fullQualityTitle = stringResource(R.string.livetv_player_full_quality)
+            val fullQualityNote = stringResource(R.string.livetv_player_full_quality_note)
+            val options = buildList {
+                if (fullQualityVisible) {
+                    add(
+                        LiveTvDialogOption(
+                            key = "full_quality",
+                            title = fullQualityTitle,
+                            subtitle = fullQualityNote,
+                            selected = false,
+                            onClick = {
+                                picturePickerOpen = false
+                                session.playFullQuality()
+                            },
+                        ),
+                    )
+                }
+                LiveAspectMode.entries.forEach { mode ->
+                    add(
+                        LiveTvDialogOption(
+                            key = mode.wireValue,
+                            title = stringResource(mode.labelRes),
+                            selected = aspectMode == mode,
+                            onClick = {
+                                optionScope.launch { preferences.setLiveAspectMode(mode) }
+                                picturePickerOpen = false
+                            },
+                        ),
+                    )
+                }
             }
             LiveTvOptionDialog(
                 title = stringResource(R.string.livetv_player_picture_title),

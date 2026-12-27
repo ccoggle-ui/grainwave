@@ -213,6 +213,7 @@ fun LivePlayerScreen(
                 LivePlayerKeyOutcome.PressRecord,
                 LivePlayerKeyOutcome.OpenAudio,
                 LivePlayerKeyOutcome.OpenSubtitles,
+                LivePlayerKeyOutcome.PlayFullQuality,
                 LivePlayerKeyOutcome.OpenRecordRow,
                 LivePlayerKeyOutcome.HidePauseBar,
                 LivePlayerKeyOutcome.Ignored,

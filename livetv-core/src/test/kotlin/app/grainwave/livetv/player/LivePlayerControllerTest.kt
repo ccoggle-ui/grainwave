@@ -87,20 +87,24 @@ class LivePlayerControllerTest {
     @Test
     fun `an overloaded decoder steps down one version at a time and remembers it only once steady`() =
         withController { controller ->
+            assertFalse(controller.lighterVersion.value)
             controller.tune(CHANNEL_ONE)
             engine.playing()
+            assertFalse(controller.lighterVersion.value)
 
             engine.videoOverloaded()
+            assertTrue(controller.lighterVersion.value)
             waits.releaseAll()
             assertEquals(listOf("source", "p720_60"), streamSource.requestedVariants)
-            assertEquals(emptyList<String>(), engine.remembered)
+            assertEquals(emptyList<Pair<Int, String>>(), engine.remembered)
 
             engine.videoSteady()
-            assertEquals(listOf("p720_60"), engine.remembered)
+            assertEquals(listOf(CHANNEL_ONE to "p720_60"), engine.remembered)
 
             engine.videoOverloaded()
             waits.releaseAll()
             assertEquals(listOf("source", "p720_60", "p720_30"), streamSource.requestedVariants)
+            assertTrue(controller.lighterVersion.value)
 
             engine.videoOverloaded()
             waits.releaseAll()
@@ -108,19 +112,22 @@ class LivePlayerControllerTest {
         }
 
     @Test
-    fun `a remembered version is asked for on a tune, and a stepped-down version nobody confirmed is not remembered`() =
+    fun `a remembered version applies only to its own channel, and an unconfirmed step is not remembered`() =
         withController { controller ->
-            engine.preferredVariant = StreamVariants.P720_60
+            engine.preferredVariants[CHANNEL_ONE] = StreamVariants.P720_60
 
             controller.tune(CHANNEL_ONE)
             assertEquals(listOf("p720_60"), streamSource.requestedVariants)
+            assertTrue(controller.lighterVersion.value)
 
             engine.videoOverloaded()
             waits.releaseAll()
             controller.tune(CHANNEL_B)
+            assertFalse(controller.lighterVersion.value)
+            assertEquals(listOf("p720_60", "p720_30", "source"), streamSource.requestedVariants)
             engine.videoSteady()
 
-            assertEquals(emptyList<String>(), engine.remembered)
+            assertEquals(emptyList<Pair<Int, String>>(), engine.remembered)
         }
 
     @Test
@@ -132,12 +139,156 @@ class LivePlayerControllerTest {
 
             engine.videoOverloaded()
             waits.releaseAll()
+            assertFalse(controller.lighterVersion.value)
             engine.videoOverloaded()
             waits.releaseAll()
 
             assertEquals(listOf("source", "p720_60"), streamSource.requestedVariants)
             engine.videoSteady()
-            assertEquals(emptyList<String>(), engine.remembered)
+            assertEquals(emptyList<Pair<Int, String>>(), engine.remembered)
+        }
+
+    @Test
+    fun `playFullQuality from live forgets saved variant, carries explicit tracks, locks drop-rate step-downs and clears on stall or tune`() =
+        withController { controller ->
+            // No-op when idle or already on source.
+            controller.playFullQuality()
+            assertTrue(streamSource.requested.isEmpty())
+
+            controller.tune(CHANNEL_ONE)
+            engine.playing()
+            controller.playFullQuality()
+            assertEquals(1, streamSource.requested.size)
+            assertTrue(engine.forgotten.isEmpty())
+
+            // Start on a remembered lighter version.
+            engine.preferredVariants[CHANNEL_ONE] = StreamVariants.P720_60
+            controller.tune(CHANNEL_ONE)
+            engine.playing()
+            assertTrue(controller.lighterVersion.value)
+            assertEquals("p720_60", streamSource.requestedVariants.last())
+
+            // Exhaust stall budget and set stream info, explicit audio, and subtitles.
+            repeat(2) {
+                engine.videoStalled()
+                waits.releaseAll()
+            }
+            engine.playing()
+            val info = LiveStreamInfo(width = 1280, height = 720, frameRate = 60f)
+            engine.emitStreamInfo(info)
+            assertEquals(info, controller.streamInfo.value)
+
+            val eng = LiveAudioTrack("0:0", "English · Stereo · AAC", isSelected = true, language = "eng", mimeType = "audio/mp4a-latm", channelCount = 2)
+            val spa = LiveAudioTrack("1:0", "Spanish · Stereo · AAC", isSelected = false, language = "spa", mimeType = "audio/mp4a-latm", channelCount = 2)
+            val cc = LiveTextTrack("0:0", "English · CC1 · CEA-608", isSelected = false)
+            engine.emitAudioTracks(listOf(eng, spa))
+            engine.emitTextTracks(listOf(cc))
+            controller.selectAudioTrack("1:0")
+            engine.emitAudioTracks(listOf(eng.copy(isSelected = false), spa.copy(isSelected = true)))
+            controller.selectTextTrack("0:0")
+            engine.selectedAudioIds.clear()
+            engine.selectedTextIds.clear()
+            val fallbackClearsBefore = engine.fallbackClears
+            val streamInfoClearsBefore = engine.streamInfoClears
+
+            controller.playFullQuality()
+
+            assertEquals(listOf(CHANNEL_ONE), engine.forgotten)
+            assertFalse(controller.lighterVersion.value)
+            assertNull(controller.streamInfo.value)
+            assertEquals(fallbackClearsBefore + 1, engine.fallbackClears)
+            assertEquals(streamInfoClearsBefore + 1, engine.streamInfoClears)
+            assertEquals(LiveState.Tuning(CHANNEL), controller.state.value)
+            // Short pause before issuing the source stream for one-stream accounts.
+            assertEquals(750L, waits.recorded.last())
+            val requestedBeforeRelease = streamSource.requested.size
+            waits.releaseAll()
+            assertEquals(requestedBeforeRelease + 1, streamSource.requested.size)
+            assertEquals("source", streamSource.requestedVariants.last())
+
+            // Full-quality tracks arrive with different IDs: explicit audio and subtitles carry over.
+            val srcAc3 = LiveAudioTrack("0:0", "English · 5.1 · AC-3", isSelected = true, language = "eng", mimeType = "audio/ac3", channelCount = 6)
+            val srcSpa = spa.copy(id = "2:0", isSelected = false)
+            engine.emitAudioTracks(listOf(srcAc3, srcSpa))
+            engine.emitTextTracks(listOf(cc.copy(id = "1:0", isSelected = false)))
+            assertEquals(listOf("2:0"), engine.selectedAudioIds)
+            assertEquals(listOf("1:0"), engine.selectedTextIds)
+            engine.playing()
+
+            // Fresh stall-recovery budget after playFullQuality.
+            val reqBeforeStall = streamSource.requested.size
+            engine.videoStalled()
+            waits.releaseAll()
+            assertEquals(reqBeforeStall + 1, streamSource.requested.size)
+            engine.playing()
+
+            // Drop-rate overload is ignored while locked.
+            val reqBeforeDrop = streamSource.requested.size
+            engine.videoOverloaded(stalled = false)
+            waits.releaseAll()
+            assertEquals(reqBeforeDrop, streamSource.requested.size)
+            assertFalse(controller.lighterVersion.value)
+
+            // A stalled (frozen picture) overload still steps down and clears the lock.
+            engine.videoOverloaded(stalled = true)
+            assertTrue(controller.lighterVersion.value)
+            waits.releaseAll()
+            assertEquals("p720_60", streamSource.requestedVariants.last())
+            engine.playing()
+
+            // With the lock cleared, a later drop-rate overload steps down again.
+            engine.videoOverloaded(stalled = false)
+            waits.releaseAll()
+            assertEquals("p720_30", streamSource.requestedVariants.last())
+            assertTrue(controller.lighterVersion.value)
+
+            // playFullQuality re-locks; a new tune clears the lock so drop-rate overload works again.
+            controller.playFullQuality()
+            waits.releaseAll()
+            assertFalse(controller.lighterVersion.value)
+            controller.tune(CHANNEL_ONE)
+            engine.playing()
+            engine.videoOverloaded(stalled = false)
+            waits.releaseAll()
+            assertEquals("p720_60", streamSource.requestedVariants.last())
+            assertTrue(controller.lighterVersion.value)
+
+            // playRecording and stop clear lighterVersion (and playFullQuality is a no-op in recording/released).
+            controller.playRecording("Game", "https://example.invalid/rec.ts", hls = false)
+            assertFalse(controller.lighterVersion.value)
+            val reqInRecording = streamSource.requested.size
+            controller.playFullQuality()
+            assertEquals(reqInRecording, streamSource.requested.size)
+
+            engine.preferredVariants[CHANNEL_ONE] = StreamVariants.P720_60
+            controller.tune(CHANNEL_ONE)
+            assertTrue(controller.lighterVersion.value)
+            controller.stop()
+            assertFalse(controller.lighterVersion.value)
+
+            controller.release()
+            controller.playFullQuality()
+            assertFalse(controller.lighterVersion.value)
+        }
+
+    @Test
+    fun `playFullQuality with auto audio lets full quality pick its own default track`() =
+        withController { controller ->
+            engine.preferredVariants[CHANNEL_ONE] = StreamVariants.P720_60
+            controller.tune(CHANNEL_ONE)
+            engine.playing()
+            val liteAac = LiveAudioTrack("0:0", "English · Stereo · AAC", isSelected = true, language = "eng", mimeType = "audio/mp4a-latm", channelCount = 2)
+            engine.emitAudioTracks(listOf(liteAac))
+
+            controller.playFullQuality()
+            waits.releaseAll()
+
+            val srcAc3 = LiveAudioTrack("0:0", "English · 5.1 · AC-3", isSelected = true, language = "eng", mimeType = "audio/ac3", channelCount = 6)
+            val srcAac = liteAac.copy(id = "1:0", isSelected = false)
+            engine.emitAudioTracks(listOf(srcAc3, srcAac))
+
+            assertTrue("auto audio must not pin transcoded stereo track", engine.selectedAudioIds.isEmpty())
+            assertTrue(controller.isAutoAudio.value)
         }
 
     @Test
@@ -720,20 +871,32 @@ class LivePlayerControllerTest {
 /** Records the engine calls the controller makes and lets a test fire player events. */
 private class FakeLivePlayerEngine : LivePlayerEngine {
     override val player: Player? = null
-    override var preferredVariant: String = StreamVariants.SOURCE
-    val remembered = mutableListOf<String>()
+    val preferredVariants = mutableMapOf<Int, String>()
+    val remembered = mutableListOf<Pair<Int, String>>()
+    val forgotten = mutableListOf<Int>()
 
-    override fun rememberVariant(variant: String) {
-        remembered += variant
+    override fun preferredVariant(channelId: Int): String = preferredVariants[channelId] ?: StreamVariants.SOURCE
+
+    override fun rememberVariant(channelId: Int, variant: String) {
+        remembered += channelId to variant
+    }
+
+    override fun forgetVariant(channelId: Int) {
+        forgotten += channelId
+        preferredVariants.remove(channelId)
     }
 
     val calls = mutableListOf<String>()
     val fallbackOrder = mutableListOf<String>()
     val prepared = mutableListOf<String>()
     val replaced = mutableListOf<String>()
+    val selectedAudioIds = mutableListOf<String>()
+    val selectedTextIds = mutableListOf<String>()
     var released: Boolean = false
         private set
     var fallbackClears: Int = 0
+        private set
+    var streamInfoClears: Int = 0
         private set
 
     private var listener: LivePlayerEngine.Listener? = null
@@ -741,6 +904,18 @@ private class FakeLivePlayerEngine : LivePlayerEngine {
     override fun clearSoundEffectsFallback() {
         fallbackClears++
         fallbackOrder += "clearFallback"
+    }
+
+    override fun clearStreamInfo() {
+        streamInfoClears++
+    }
+
+    override fun selectAudioTrack(id: String) {
+        selectedAudioIds += id
+    }
+
+    override fun selectTextTrack(id: String) {
+        selectedTextIds += id
     }
 
     override fun prepare(url: String) {
@@ -811,12 +986,24 @@ private class FakeLivePlayerEngine : LivePlayerEngine {
         listener?.onSoundEffectsSetAside()
     }
 
-    fun videoOverloaded() {
-        listener?.onVideoOverloaded()
+    fun videoOverloaded(stalled: Boolean = false) {
+        listener?.onVideoOverloaded(stalled)
     }
 
     fun videoSteady() {
         listener?.onVideoSteady()
+    }
+
+    fun emitAudioTracks(tracks: List<LiveAudioTrack>) {
+        listener?.onAudioTracksChanged(tracks)
+    }
+
+    fun emitTextTracks(tracks: List<LiveTextTrack>) {
+        listener?.onTextTracksChanged(tracks)
+    }
+
+    fun emitStreamInfo(info: LiveStreamInfo?) {
+        listener?.onStreamInfoChanged(info)
     }
 
     fun error(failure: LiveFailure) {

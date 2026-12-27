@@ -516,10 +516,13 @@ internal class LiveTimeshiftController(
         retuneKeepingTracks()
     }
 
-    /** Leaves timeshift for a fresh `.ts` stream, carrying the audio and subtitle choice over. */
-    private fun retuneKeepingTracks() {
+    /**
+     * Leaves any active timeshift session and stages audio/subtitle carry-over for the next
+     * live stream. Returns the HLS session that was open, if any.
+     */
+    fun leaveKeepingTracks(carryAudio: Boolean = true): LeftHlsSession? {
         rememberSelectedTracks()
-        val audio = pendingAudioCarryOver
+        val audio = if (carryAudio) pendingAudioCarryOver else null
         val text = pendingTextCarryOver
         val left = detachForNewSession()
         // The overrides point at the old source's tracks; the carry-over picks the new ones.
@@ -527,7 +530,12 @@ internal class LiveTimeshiftController(
         engine.subtitlesOff()
         pendingAudioCarryOver = audio
         pendingTextCarryOver = text
-        onRetuneCurrentChannel(left)
+        return left
+    }
+
+    /** Leaves timeshift for a fresh `.ts` stream, carrying the audio and subtitle choice over. */
+    private fun retuneKeepingTracks() {
+        onRetuneCurrentChannel(leaveKeepingTracks())
     }
 
     /** Notes the tracks to carry over. A wish the current source could not meet outranks what it plays. */

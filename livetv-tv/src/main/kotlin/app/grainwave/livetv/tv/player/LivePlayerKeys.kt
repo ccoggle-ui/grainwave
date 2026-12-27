@@ -29,6 +29,7 @@ enum class LivePauseBarButton {
     Record,
     Audio,
     Subtitles,
+    FullQuality,
 }
 
 /** What a remote key means on the fullscreen player, after the digit buffer is taken into account. */
@@ -89,6 +90,9 @@ sealed interface LivePlayerKeyOutcome {
     /** OK on the pause bar's Subtitles button: open the subtitle picker without touching the pause. */
     data object OpenSubtitles : LivePlayerKeyOutcome
 
+    /** OK on the pause bar's Full quality button: re-open the channel live at full quality. */
+    data object PlayFullQuality : LivePlayerKeyOutcome
+
     /** Right at the live picture: open the mini-guide on its record row. */
     data object OpenRecordRow : LivePlayerKeyOutcome
 
@@ -117,7 +121,8 @@ sealed interface LivePlayerKeyOutcome {
  * their meaning on the pause bar; everywhere else Up and Down zap.
  *
  * The record keys and Record button mean something only while [recordVisible], when the channel can
- * be recorded; Subtitles is included only while [subtitlesVisible], when the channel has text tracks.
+ * be recorded; Subtitles is included only while [subtitlesVisible], when the channel has text tracks;
+ * Full quality is included only while [fullQualityVisible], when a lighter version is playing.
  */
 fun livePlayerKeyOutcome(
     keyCode: Int,
@@ -127,8 +132,13 @@ fun livePlayerKeyOutcome(
     focusedPauseBarButton: LivePauseBarButton? = null,
     recordVisible: Boolean = false,
     subtitlesVisible: Boolean = false,
+    fullQualityVisible: Boolean = false,
 ): LivePlayerKeyOutcome {
-    val visibleButtons = visiblePauseBarButtons(recordVisible = recordVisible, subtitlesVisible = subtitlesVisible)
+    val visibleButtons = visiblePauseBarButtons(
+        recordVisible = recordVisible,
+        subtitlesVisible = subtitlesVisible,
+        fullQualityVisible = fullQualityVisible,
+    )
     val focusedButton = focusedPauseBarButton?.takeIf { it in visibleButtons }
     return when (keyCode) {
         LIVE_PLAYER_KEYCODE_BACK ->
@@ -205,12 +215,14 @@ fun livePlayerKeyOutcome(
 private fun visiblePauseBarButtons(
     recordVisible: Boolean,
     subtitlesVisible: Boolean,
+    fullQualityVisible: Boolean,
 ): List<LivePauseBarButton> =
-    buildList(4) {
+    buildList(5) {
         add(LivePauseBarButton.GoLive)
         if (recordVisible) add(LivePauseBarButton.Record)
         add(LivePauseBarButton.Audio)
         if (subtitlesVisible) add(LivePauseBarButton.Subtitles)
+        if (fullQualityVisible) add(LivePauseBarButton.FullQuality)
     }
 
 private fun stepPauseBarButton(
@@ -228,6 +240,7 @@ private fun pauseBarOkOutcome(button: LivePauseBarButton): LivePlayerKeyOutcome 
         LivePauseBarButton.Record -> LivePlayerKeyOutcome.PressRecord
         LivePauseBarButton.Audio -> LivePlayerKeyOutcome.OpenAudio
         LivePauseBarButton.Subtitles -> LivePlayerKeyOutcome.OpenSubtitles
+        LivePauseBarButton.FullQuality -> LivePlayerKeyOutcome.PlayFullQuality
     }
 
 private fun okOutcome(timeshift: LiveTimeshift): LivePlayerKeyOutcome =
@@ -281,6 +294,7 @@ internal fun LivePlayerKeyOutcome.isOneShot(): Boolean =
         LivePlayerKeyOutcome.PressRecord,
         LivePlayerKeyOutcome.OpenAudio,
         LivePlayerKeyOutcome.OpenSubtitles,
+        LivePlayerKeyOutcome.PlayFullQuality,
         LivePlayerKeyOutcome.OpenRecordRow,
         LivePlayerKeyOutcome.HidePauseBar,
         -> true

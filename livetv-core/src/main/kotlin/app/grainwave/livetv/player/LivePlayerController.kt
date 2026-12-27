@@ -352,9 +352,10 @@ interface LivePlayerEngine {
 
         /**
          * The video decoder cannot keep up with this stream: it drops most frames, or a second
-         * decoder stalled too. A lower-rate version of the channel is the way out.
+         * decoder stalled too ([stalled] is true when the picture froze). A lower-rate version
+         * of the channel is the way out.
          */
-        fun onVideoOverloaded() = Unit
+        fun onVideoOverloaded(stalled: Boolean = false) = Unit
 
         /** The video has advanced steadily for a while, so whatever was switched last works. */
         fun onVideoSteady() = Unit
@@ -379,11 +380,20 @@ interface LivePlayerEngine {
         fun onSoundEffectsSetAside() = Unit
     }
 
-    /** The lowest-rate version this device was found to need, or `source`. Engines with no memory answer `source`. */
-    val preferredVariant: String get() = StreamVariants.SOURCE
+    /**
+     * False while this engine plays a multi-view tile, where shared-decoder load can force a
+     * step-down that does not reflect single-stream playback.
+     */
+    val canRememberVariant: Boolean get() = true
 
-    /** Remembers [variant] across launches once it has played steadily. */
-    fun rememberVariant(variant: String) = Unit
+    /** The lowest-rate version [channelId] was found to need on this device, or `source`. Engines with no memory answer `source`. */
+    fun preferredVariant(channelId: Int): String = StreamVariants.SOURCE
+
+    /** Remembers [variant] for [channelId] across launches once it has played steadily. */
+    fun rememberVariant(channelId: Int, variant: String) = Unit
+
+    /** Forgets any remembered version for [channelId]. */
+    fun forgetVariant(channelId: Int) = Unit
 }
 
 /**
@@ -447,10 +457,14 @@ class ExoLivePlayerEngine(
         )
     }
 
-    override val preferredVariant: String
-        get() = StreamVariantMemory.current()
+    override val canRememberVariant: Boolean
+        get() = decoderFailureListener == null
 
-    override fun rememberVariant(variant: String) = StreamVariantMemory.remember(variant)
+    override fun preferredVariant(channelId: Int): String = StreamVariantMemory.current(channelId)
+
+    override fun rememberVariant(channelId: Int, variant: String) = StreamVariantMemory.remember(channelId, variant)
+
+    override fun forgetVariant(channelId: Int) = StreamVariantMemory.forget(channelId)
 
     private val tsExtractorFlags: Int =
         (if (diagConfig.allowNonIdrKeyframes) DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES else 0) or
@@ -677,7 +691,7 @@ class ExoLivePlayerEngine(
      * keeps audio-only channels, muted multi-view tiles, a paused player and a backgrounded
      * surface out of it.
      *
-     * @return true when a stall or overload was reported, which ends the watch until the next prepare.
+     * @return true when a stall was reported or an overload started a re-tune, which ends the watch until the next prepare.
      */
     private fun pollVideoHealth(now: Long): Boolean {
         val video = exoPlayer.videoDecoderCounters
@@ -706,8 +720,8 @@ class ExoLivePlayerEngine(
         }
         if (dropDetector.sample(now, rendered, dropped, eligible)) {
             Log.w(TAG, "video decoder drops most frames; decoder=$videoDecoderName")
-            listener?.onVideoOverloaded()
-            return true
+            listener?.onVideoOverloaded(stalled = false)
+            return !watchingForStall
         }
         if (steadyDetector.sample(now, rendered, eligible && videoDecoderName != unconfirmedStall)) {
             unconfirmedStall?.let {
@@ -730,7 +744,7 @@ class ExoLivePlayerEngine(
             Log.w(TAG, "second stall after switching away from $earlier; trying a lower-rate stream")
             StalledVideoDecoders.revoke(earlier)
             unconfirmedStall = null
-            listener?.onVideoOverloaded()
+            listener?.onVideoOverloaded(stalled = true)
             return
         }
         if (name == null || !StalledVideoDecoders.add(name)) return
@@ -1703,11 +1717,21 @@ class LivePlayerController(
     private var released: Boolean = false
     private var stallRecoveries: Int = 0
 
+    private val _lighterVersion = MutableStateFlow(false)
+
+    /** True while the channel on screen is asked for as a lower-rate version than [StreamVariants.SOURCE]. */
+    val lighterVersion: StateFlow<Boolean> = _lighterVersion.asStateFlow()
+
     /** The version of the channel this tune asks for; lowered, one rung at a time, when the device cannot keep up. */
     private var variant: String = StreamVariants.SOURCE
+        set(value) {
+            field = value
+            _lighterVersion.value = value != StreamVariants.SOURCE
+        }
     private var variantSteps: Int = 0
     private var variantsUnsupported: Boolean = false
     private var unconfirmedVariant: String? = null
+    private var dropStepDownLocked: Boolean = false
 
     private val _recording = MutableStateFlow<RecordingPlayback?>(null)
 
@@ -1821,15 +1845,16 @@ class LivePlayerController(
                 recoverFromVideoStall()
             }
 
-            override fun onVideoOverloaded() {
+            override fun onVideoOverloaded(stalled: Boolean) {
                 if (recordingMode || timeshiftController.isActive) return
-                stepDownVariant()
+                stepDownVariant(stalled = stalled)
             }
 
             override fun onVideoSteady() {
                 if (timeshiftController.isActive) return
+                val channel = current ?: return
                 unconfirmedVariant?.let {
-                    engine.rememberVariant(it)
+                    engine.rememberVariant(channel.id, it)
                     unconfirmedVariant = null
                 }
             }
@@ -1904,7 +1929,8 @@ class LivePlayerController(
         variantSteps = 0
         variantsUnsupported = false
         unconfirmedVariant = null
-        variant = if (channel.id >= 0) engine.preferredVariant else StreamVariants.SOURCE
+        dropStepDownLocked = false
+        variant = if (channel.id >= 0) engine.preferredVariant(channel.id) else StreamVariants.SOURCE
         _audioTracks.value = emptyList()
         _isAutoAudio.value = true
         engine.selectAutoAudio()
@@ -1961,6 +1987,34 @@ class LivePlayerController(
     }
 
     /**
+     * Switches the active channel back to full quality ([StreamVariants.SOURCE]), forgets any
+     * remembered lower-rate version for it, and locks automatic drop-rate step-downs for the
+     * rest of this tune (a frozen-picture stall overload can still step down).
+     *
+     * From a paused, behind-live, switching, or lost session this ends the HLS session first
+     * and returns live, carrying any explicit audio choice and active subtitles over.
+     */
+    fun playFullQuality() {
+        if (released || recordingMode) return
+        val channel = current ?: return
+        if (variant == StreamVariants.SOURCE) return
+        engine.forgetVariant(channel.id)
+        variant = StreamVariants.SOURCE
+        unconfirmedVariant = null
+        variantSteps = 0
+        dropStepDownLocked = true
+        stallRecoveries = 0
+        val carryAudio = !_isAutoAudio.value
+        if (timeshiftController.isActive) {
+            val left = timeshiftController.leaveKeepingTracks(carryAudio = carryAudio)
+            retuneCurrentChannel(left, clearSoundEffectsFallback = true, clearStreamInfo = true)
+        } else {
+            timeshiftController.leaveKeepingTracks(carryAudio = carryAudio)
+            retuneAfterShortPause(channel, clearSoundEffectsFallback = true, clearStreamInfo = true)
+        }
+    }
+
+    /**
      * Pauses like [pauseLive], but nothing except [resumeLive] starts sound again: a resume already
      * asked for is dropped, and a pause that fails stays paused instead of playing live. For a screen
      * that is going away.
@@ -1979,7 +2033,11 @@ class LivePlayerController(
     }
 
     /** Re-tunes the current channel with its tracks kept, ending [leftHlsSession] first. */
-    private fun retuneCurrentChannel(leftHlsSession: LeftHlsSession?) {
+    private fun retuneCurrentChannel(
+        leftHlsSession: LeftHlsSession?,
+        clearSoundEffectsFallback: Boolean = false,
+        clearStreamInfo: Boolean = false,
+    ) {
         val channel = current
         if (released || recordingMode || channel == null) {
             timeshiftController.endSession(leftHlsSession)
@@ -1987,6 +2045,14 @@ class LivePlayerController(
         }
         stallRecoveries = 0
         val expected = beginSession(channel)
+        if (clearSoundEffectsFallback) {
+            _soundEffectsUnavailable.value = false
+            engine.clearSoundEffectsFallback()
+        }
+        if (clearStreamInfo) {
+            _streamInfo.value = null
+            engine.clearStreamInfo()
+        }
         timeshiftController.endSession(leftHlsSession)
         _state.value = LiveState.Tuning(channel)
         perf.mark(LivePerf.TUNE_START, channel.id)
@@ -2039,20 +2105,25 @@ class LivePlayerController(
     /**
      * Re-tunes the current channel as the next lower-rate version after the video decoder
      * could not keep up (it drops most frames, or a second decoder stalled). The step is
-     * remembered across launches only once that version has played steadily, so a broken
-     * channel cannot push the device onto transcoded streams for good. At most
-     * [MAX_VARIANT_STEPS] per tune, and none for a local source or a gateway that has no
-     * lower-rate versions (it answered a request for one with the source).
+     * remembered for this channel across launches only once that version has played steadily
+     * outside multi-view, so a momentary hiccup or shared-decoder load cannot stick a channel
+     * on a transcoded stream. At most [MAX_VARIANT_STEPS] per tune, and none for a local source
+     * or a gateway that has no lower-rate versions (it answered a request for one with the source).
+     *
+     * While [dropStepDownLocked] holds after [playFullQuality], drop-rate overloads are ignored
+     * and only a [stalled] overload steps down, clearing the lock.
      */
-    private fun stepDownVariant() {
+    private fun stepDownVariant(stalled: Boolean) {
         if (released || recordingMode) return
         val channel = current ?: return
+        if (!stalled && dropStepDownLocked) return
         if (channel.id < 0 || variantsUnsupported || variantSteps >= MAX_VARIANT_STEPS) return
         val next = StreamVariants.next(variant) ?: return
+        if (stalled) dropStepDownLocked = false
         variantSteps++
         variant = next
-        unconfirmedVariant = next
-        Log.w(TAG, "video overloaded; trying $next: channel=${channel.id}")
+        unconfirmedVariant = if (engine.canRememberVariant) next else null
+        Log.w(TAG, "video overloaded (stalled=$stalled); trying $next: channel=${channel.id}")
         retuneAfterShortPause(channel, clearSoundEffectsFallback = true, clearStreamInfo = true)
     }
 
@@ -2070,6 +2141,11 @@ class LivePlayerController(
         history = LiveRetryHistory()
         lastUrl = null
         lastDataSourceFactory = null
+        variant = StreamVariants.SOURCE
+        variantSteps = 0
+        variantsUnsupported = false
+        unconfirmedVariant = null
+        dropStepDownLocked = false
         _audioTracks.value = emptyList()
         _isAutoAudio.value = true
         engine.selectAutoAudio()
@@ -2173,6 +2249,11 @@ class LivePlayerController(
         history = LiveRetryHistory()
         lastUrl = null
         lastDataSourceFactory = null
+        variant = StreamVariants.SOURCE
+        variantSteps = 0
+        variantsUnsupported = false
+        unconfirmedVariant = null
+        dropStepDownLocked = false
         _audioTracks.value = emptyList()
         _isAutoAudio.value = true
         engine.selectAutoAudio()
@@ -2343,6 +2424,8 @@ class LivePlayerController(
             if (expected != generation || released) return
             current = null
             history = LiveRetryHistory()
+            variant = StreamVariants.SOURCE
+            unconfirmedVariant = null
             Log.i(TAG, "live tune refused (hidden): channel=${channel.id}")
             _state.value = LiveState.Error(channel, LiveErrorKind.ChannelHidden)
             return

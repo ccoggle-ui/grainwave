@@ -280,6 +280,38 @@ class MultiViewPlayerPoolTest {
             assertEquals(LiveState.Error(CHANNEL_ONE, LiveErrorKind.NotEnabled), survivor.state.value)
         }
 
+    @Test
+    fun `a multi-view step-down is not remembered, also after hand-off to fullscreen`() =
+        withPool(maxTiles = 2) { pool ->
+            pool.tune(0, CHANNEL_ONE)
+            pool.tune(1, CHANNEL_TWO)
+            engines.forEach { it.playing() }
+
+            // Overload on tile 0 steps down, but steady video in multi-view does not remember it.
+            engines[0].videoOverloaded()
+            testScheduler.advanceTimeBy(1_000L)
+            testScheduler.runCurrent()
+            assertEquals(StreamVariants.P720_60, streamSource.requestedVariants.last())
+            engines[0].playing()
+            engines[0].videoSteady()
+            assertTrue(engines[0].remembered.isEmpty())
+
+            // After hand-off to fullscreen, steady video still must not remember the multi-view step.
+            val survivor = checkNotNull(pool.leave(focusedIndex = 0))
+            assertTrue(survivor.lighterVersion.value)
+            engines[0].videoSteady()
+            assertTrue(engines[0].remembered.isEmpty())
+
+            // A new step-down taken in fullscreen after hand-off is remembered once steady.
+            engines[0].videoOverloaded()
+            testScheduler.advanceTimeBy(1_000L)
+            testScheduler.runCurrent()
+            assertEquals(StreamVariants.P720_30, streamSource.requestedVariants.last())
+            engines[0].playing()
+            engines[0].videoSteady()
+            assertEquals(listOf(CHANNEL_ONE_ID to StreamVariants.P720_30), engines[0].remembered)
+        }
+
     private fun tuneAll(pool: MultiViewPlayerPool) {
         pool.tune(0, CHANNEL_ONE)
         pool.tune(1, CHANNEL_TWO)
@@ -293,6 +325,7 @@ class MultiViewPlayerPoolTest {
     ) = runTest {
         engines.clear()
         streamSource.requested.clear()
+        streamSource.requestedVariants.clear()
         val job = Job()
         val scope = CoroutineScope(job + UnconfinedTestDispatcher(testScheduler))
         val pool =
@@ -347,7 +380,11 @@ class MultiViewPlayerPoolTest {
 private class FakeTileEngine : LivePlayerEngine {
     override val player: Player? = null
 
+    override val canRememberVariant: Boolean
+        get() = decoderFailure == null
+
     val prepared = mutableListOf<String>()
+    val remembered = mutableListOf<Pair<Int, String>>()
 
     var profile: LiveTrackProfile = LiveTrackProfile(maxVideoWidth = 3840, maxVideoHeight = 2160, audioEnabled = true)
         private set
@@ -357,6 +394,10 @@ private class FakeTileEngine : LivePlayerEngine {
 
     private var listener: LivePlayerEngine.Listener? = null
     private var decoderFailure: (() -> Unit)? = null
+
+    override fun rememberVariant(channelId: Int, variant: String) {
+        remembered += channelId to variant
+    }
 
     override fun prepare(url: String) {
         prepared += url
@@ -397,6 +438,14 @@ private class FakeTileEngine : LivePlayerEngine {
         listener?.onPlaying()
     }
 
+    fun videoOverloaded(stalled: Boolean = false) {
+        listener?.onVideoOverloaded(stalled)
+    }
+
+    fun videoSteady() {
+        listener?.onVideoSteady()
+    }
+
     /** What the device does when it has no decoder left for this tile. */
     fun failDecoder() {
         decoderFailure?.invoke()
@@ -406,10 +455,21 @@ private class FakeTileEngine : LivePlayerEngine {
 /** Issues a unique signed URL per request, in the order the tiles asked for one. */
 private class FakeTileStreamSource : LiveStreamSource {
     val requested = mutableListOf<Int>()
+    val requestedVariants = mutableListOf<String>()
 
     override suspend fun issue(channelId: Int): LiveStreamIssue {
         requested += channelId
+        requestedVariants += StreamVariants.SOURCE
         return LiveStreamIssue.Issued("https://gateway.test/stream/$channelId-${requested.size}.ts")
+    }
+
+    override suspend fun issueVariant(
+        channelId: Int,
+        variant: String,
+    ): LiveStreamIssue {
+        requested += channelId
+        requestedVariants += variant
+        return LiveStreamIssue.Issued("https://gateway.test/stream/$channelId-${requested.size}.ts", variant = variant)
     }
 }
 

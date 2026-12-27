@@ -78,6 +78,7 @@ object LivePauseOverlayTags {
     const val GO_LIVE: String = "live_pause_go_live"
     const val AUDIO: String = "live_pause_audio"
     const val SUBTITLES: String = "live_pause_subtitles"
+    const val FULL_QUALITY: String = "live_pause_full_quality"
     const val STREAM_INFO: String = "live_pause_stream_info"
     const val BADGE: String = "live_pause_badge"
     const val LOST: String = "live_pause_lost"
@@ -222,9 +223,11 @@ private fun rememberBehindLiveMs(timeshiftFlow: StateFlow<LiveTimeshift>): Long 
 
 /**
  * The bar along the bottom while a channel is paused or behind live: what is on, whether it plays,
- * its resolution, bitrate and formats, how far behind live it is, and the action row ("Go to live", "Record" when available, "Audio",
- * and "Subtitles" when the channel has text tracks). The host owns the keys and moves focus between
- * the buttons through [goLiveFocus], [recordButton], [audioFocus] and [subtitlesFocus].
+ * its resolution, bitrate and formats, how far behind live it is, and the action row ("Go to live",
+ * "Record" when available, "Audio", "Subtitles" when the channel has text tracks, and "Full
+ * quality" while a lighter version plays). The host owns the keys and moves focus between the
+ * buttons through [goLiveFocus], [recordButton], [audioFocus], [subtitlesFocus] and
+ * [fullQualityFocus].
  */
 @Composable
 internal fun LivePauseBar(
@@ -247,6 +250,9 @@ internal fun LivePauseBar(
     subtitlesFocus: FocusRequester? = null,
     /** Opens the subtitle picker; null hides the button when the channel has no text tracks. */
     onSubtitles: (() -> Unit)? = null,
+    fullQualityFocus: FocusRequester? = null,
+    /** Re-opens the channel live at full quality; null hides the button unless a lighter version plays. */
+    onFullQuality: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(16.dp)
     Column(
@@ -321,6 +327,16 @@ internal fun LivePauseBar(
                     modifier = Modifier
                         .then(if (subtitlesFocus != null) Modifier.focusRequester(subtitlesFocus) else Modifier)
                         .testTag(LivePauseOverlayTags.SUBTITLES),
+                )
+            }
+            if (onFullQuality != null) {
+                LiveTvDialogButton(
+                    label = stringResource(R.string.livetv_player_full_quality),
+                    onClick = onFullQuality,
+                    style = LiveTvDialogActionStyle.Default,
+                    modifier = Modifier
+                        .then(if (fullQualityFocus != null) Modifier.focusRequester(fullQualityFocus) else Modifier)
+                        .testTag(LivePauseOverlayTags.FULL_QUALITY),
                 )
             }
         }

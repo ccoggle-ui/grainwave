@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.player
 
+import android.content.SharedPreferences
+import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VideoStallDetectorTest {
     private val detector = VideoStallDetector(stallAfterMs = 4_000L, firstFrameAfterMs = 8_000L)
+
+    @After
+    fun tearDown() {
+        StreamVariantMemory.clearForTest()
+        StalledVideoDecoders.clearForTest()
+    }
 
     private fun sample(
         nowMs: Long,
@@ -90,29 +99,92 @@ class VideoStallDetectorTest {
     }
 
     @Test
-    fun `a decoder dropping most frames over a window fires, one that drops few does not`() {
-        val drops = DropRateDetector(windowMs = 6_000L, minFrames = 100L, dropShare = 0.4)
+    fun `a single burst of drops does not fire, three consecutive bad windows do, and a good window resets the run`() {
+        val drops = DropRateDetector()
+        // Baseline, then one huge catch-up burst in a single window: must not fire.
         assertFalse(drops.sample(0, rendered = 0, dropped = 0, eligible = true))
-        assertFalse(drops.sample(5_000, rendered = 120, dropped = 100, eligible = true))
-        assertTrue(drops.sample(6_000, rendered = 150, dropped = 150, eligible = true))
-        assertFalse(drops.sample(12_000, rendered = 300, dropped = 300, eligible = true))
+        assertFalse(drops.sample(4_000, rendered = 0, dropped = 5_000, eligible = true))
 
-        val healthy = DropRateDetector(windowMs = 6_000L, minFrames = 100L, dropShare = 0.4)
+        // Second bad window, then a good window resets the consecutive run.
+        assertFalse(drops.sample(8_000, rendered = 60, dropped = 5_060, eligible = true))
+        assertFalse(drops.sample(12_000, rendered = 300, dropped = 5_060, eligible = true))
+
+        // Three bad windows in a row fire once, then stay silent until reset().
+        assertFalse(drops.sample(16_000, rendered = 330, dropped = 5_100, eligible = true))
+        assertFalse(drops.sample(20_000, rendered = 360, dropped = 5_140, eligible = true))
+        assertTrue(drops.sample(24_000, rendered = 390, dropped = 5_180, eligible = true))
+        assertFalse(drops.sample(28_000, rendered = 420, dropped = 5_220, eligible = true))
+
+        drops.reset()
+        assertFalse(drops.sample(30_000, rendered = 420, dropped = 5_220, eligible = true))
+        assertFalse(drops.sample(34_000, rendered = 450, dropped = 5_260, eligible = true))
+        assertFalse(drops.sample(38_000, rendered = 480, dropped = 5_300, eligible = true))
+        // Too few frames in the third window resets the run.
+        assertFalse(drops.sample(42_000, rendered = 490, dropped = 5_320, eligible = true))
+        assertFalse(drops.sample(46_000, rendered = 520, dropped = 5_360, eligible = true))
+        assertFalse(drops.sample(50_000, rendered = 550, dropped = 5_400, eligible = true))
+        // An ineligible sample resets the run.
+        assertFalse(drops.sample(51_000, rendered = 550, dropped = 5_400, eligible = false))
+        assertFalse(drops.sample(52_000, rendered = 550, dropped = 5_400, eligible = true))
+        assertFalse(drops.sample(56_000, rendered = 580, dropped = 5_440, eligible = true))
+        assertFalse(drops.sample(60_000, rendered = 610, dropped = 5_480, eligible = true))
+        // A restarted counter resets the run.
+        assertFalse(drops.sample(61_000, rendered = 10, dropped = 0, eligible = true))
+        assertFalse(drops.sample(65_000, rendered = 40, dropped = 40, eligible = true))
+        assertFalse(drops.sample(69_000, rendered = 70, dropped = 80, eligible = true))
+        assertTrue(drops.sample(73_000, rendered = 100, dropped = 120, eligible = true))
+
+        val healthy = DropRateDetector()
         assertFalse(healthy.sample(0, 0, 0, eligible = true))
-        assertFalse(healthy.sample(6_000, rendered = 350, dropped = 10, eligible = true))
-
-        val idle = DropRateDetector(windowMs = 6_000L, minFrames = 100L, dropShare = 0.4)
-        assertFalse(idle.sample(0, 0, 0, eligible = true))
-        assertFalse(idle.sample(6_000, rendered = 20, dropped = 30, eligible = true))
+        assertFalse(healthy.sample(4_000, rendered = 240, dropped = 5, eligible = true))
+        assertFalse(healthy.sample(8_000, rendered = 480, dropped = 10, eligible = true))
+        assertFalse(healthy.sample(12_000, rendered = 720, dropped = 15, eligible = true))
     }
 
     @Test
-    fun `a remembered version applies only for the same build within the ttl`() {
-        val saved = "p720_60|google/tangorpro:15/BP1A|1000"
-        assertTrue(StreamVariantMemory.isCurrent(saved, "google/tangorpro:15/BP1A", 1_000L + StreamVariantMemory.TTL_MS))
+    fun `stream variant memory is per channel, drops legacy and stale entries, and forgets one channel`() {
+        val fp = "google/tangorpro:15/BP1A"
+        val now = 10_000L + StreamVariantMemory.TTL_MS
+        val saved = "p720_60|$fp|1000"
+        assertTrue(StreamVariantMemory.isCurrent(saved, fp, 1_000L + StreamVariantMemory.TTL_MS))
         assertFalse(StreamVariantMemory.isCurrent(saved, "google/tangorpro:15/BP2A", 2_000L))
-        assertFalse(StreamVariantMemory.isCurrent(saved, "google/tangorpro:15/BP1A", 1_001L + StreamVariantMemory.TTL_MS))
+        assertFalse(StreamVariantMemory.isCurrent(saved, fp, 1_001L + StreamVariantMemory.TTL_MS))
         assertFalse(StreamVariantMemory.isCurrent("p720_60", "x", 0L))
+
+        val prefs = InMemorySharedPreferences()
+        prefs.edit()
+            .putString("variant", "p720_60|$fp|$now")
+            .putString("channel_10", "p720_60|$fp|$now")
+            .putString("channel_11", "p720_30|$fp|${now - StreamVariantMemory.TTL_MS - 1L}")
+            .putString("channel_12", "p720_60|google/tangorpro:15/BP0A|$now")
+            .apply()
+
+        StreamVariantMemory.attach(prefs, fp, nowMs = now)
+
+        assertFalse("legacy global key is dropped", prefs.contains("variant"))
+        assertTrue(prefs.contains("channel_10"))
+        assertFalse("expired entry is dropped", prefs.contains("channel_11"))
+        assertFalse("other-fingerprint entry is dropped", prefs.contains("channel_12"))
+        assertEquals(StreamVariants.P720_60, StreamVariantMemory.current(10))
+        assertEquals(StreamVariants.SOURCE, StreamVariantMemory.current(11))
+        assertEquals(StreamVariants.SOURCE, StreamVariantMemory.current(12))
+        assertEquals(StreamVariants.SOURCE, StreamVariantMemory.current(20))
+
+        // Higher or equal versions are ignored; a lower version updates only that channel.
+        StreamVariantMemory.remember(10, StreamVariants.SOURCE, nowMs = now)
+        StreamVariantMemory.remember(10, StreamVariants.P720_60, nowMs = now)
+        assertEquals(StreamVariants.P720_60, StreamVariantMemory.current(10))
+
+        StreamVariantMemory.remember(10, StreamVariants.P720_30, nowMs = now)
+        StreamVariantMemory.remember(20, StreamVariants.P720_60, nowMs = now)
+        assertEquals(StreamVariants.P720_30, StreamVariantMemory.current(10))
+        assertEquals(StreamVariants.P720_60, StreamVariantMemory.current(20))
+
+        StreamVariantMemory.forget(10)
+        assertEquals(StreamVariants.SOURCE, StreamVariantMemory.current(10))
+        assertFalse(prefs.contains("channel_10"))
+        assertEquals(StreamVariants.P720_60, StreamVariantMemory.current(20))
+        assertTrue(prefs.contains("channel_20"))
     }
 
     @Test
@@ -123,5 +195,60 @@ class VideoStallDetectorTest {
         assertTrue(StalledVideoDecoders.contains("c2.vendor.h264.decoder"))
         StalledVideoDecoders.clearForTest()
         assertFalse(StalledVideoDecoders.contains("c2.vendor.h264.decoder"))
+    }
+}
+
+private class InMemorySharedPreferences : SharedPreferences {
+    private val values = mutableMapOf<String, Any?>()
+
+    override fun getAll(): MutableMap<String, *> = values.toMutableMap()
+    override fun getString(key: String?, defValue: String?): String? = values[key] as String? ?: defValue
+    override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? = defValues
+    override fun getInt(key: String?, defValue: Int): Int = defValue
+    override fun getLong(key: String?, defValue: Long): Long = values[key] as Long? ?: defValue
+    override fun getFloat(key: String?, defValue: Float): Float = defValue
+    override fun getBoolean(key: String?, defValue: Boolean): Boolean = values[key] as Boolean? ?: defValue
+    override fun contains(key: String?): Boolean = key in values
+    override fun edit(): SharedPreferences.Editor = Editor()
+    override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) {}
+    override fun unregisterOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) {}
+
+    private inner class Editor : SharedPreferences.Editor {
+        private val pending = mutableMapOf<String, Any?>()
+        private val removed = mutableSetOf<String>()
+
+        override fun putString(key: String, value: String?): SharedPreferences.Editor {
+            pending[key] = value
+            return this
+        }
+
+        override fun putLong(key: String, value: Long): SharedPreferences.Editor {
+            pending[key] = value
+            return this
+        }
+
+        override fun remove(key: String): SharedPreferences.Editor {
+            removed += key
+            return this
+        }
+
+        override fun putStringSet(key: String, values: MutableSet<String>?): SharedPreferences.Editor = this
+        override fun putInt(key: String, value: Int): SharedPreferences.Editor = this
+        override fun putFloat(key: String, value: Float): SharedPreferences.Editor = this
+        override fun putBoolean(key: String, value: Boolean): SharedPreferences.Editor {
+            pending[key] = value
+            return this
+        }
+
+        override fun clear(): SharedPreferences.Editor = this
+        override fun commit(): Boolean {
+            apply()
+            return true
+        }
+
+        override fun apply() {
+            removed.forEach(values::remove)
+            values.putAll(pending)
+        }
     }
 }

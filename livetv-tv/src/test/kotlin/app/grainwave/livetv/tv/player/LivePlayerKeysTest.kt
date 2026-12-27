@@ -106,6 +106,7 @@ class LivePlayerKeysTest {
                         focusedPauseBarButton = button,
                         recordVisible = true,
                         subtitlesVisible = true,
+                        fullQualityVisible = true,
                     ),
                 )
             }
@@ -232,8 +233,44 @@ class LivePlayerKeysTest {
     }
 
     @Test
+    fun pauseBarWalksFullQualityWithoutRecordOrSubtitlesAndStopsAtBothEnds() {
+        fun barKey(keyCode: Int, focused: LivePauseBarButton): LivePlayerKeyOutcome =
+            livePlayerKeyOutcome(
+                keyCode,
+                digitsPending = false,
+                timeshift = paused,
+                pauseBarVisible = true,
+                focusedPauseBarButton = focused,
+                recordVisible = false,
+                subtitlesVisible = false,
+                fullQualityVisible = true,
+            )
+
+        assertEquals(LivePlayerKeyOutcome.Ignored, barKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, LivePauseBarButton.GoLive))
+        assertEquals(
+            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Audio),
+            barKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, LivePauseBarButton.GoLive),
+        )
+        assertEquals(
+            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.FullQuality),
+            barKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, LivePauseBarButton.Audio),
+        )
+        assertEquals(LivePlayerKeyOutcome.Ignored, barKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, LivePauseBarButton.FullQuality))
+        assertEquals(
+            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Audio),
+            barKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, LivePauseBarButton.FullQuality),
+        )
+        assertEquals(
+            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.GoLive),
+            barKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, LivePauseBarButton.Audio),
+        )
+        assertEquals(LivePlayerKeyOutcome.PlayFullQuality, barKey(LiveKeyMap.KEYCODE_DPAD_CENTER, LivePauseBarButton.FullQuality))
+        assertEquals(LivePlayerKeyOutcome.PlayFullQuality, barKey(LiveKeyMap.KEYCODE_ENTER, LivePauseBarButton.FullQuality))
+    }
+
+    @Test
     fun hiddenOptionalButtonFocusFallsBackToUnfocusedPictureKeys() {
-        listOf(LivePauseBarButton.Record, LivePauseBarButton.Subtitles).forEach { hidden ->
+        listOf(LivePauseBarButton.Record, LivePauseBarButton.Subtitles, LivePauseBarButton.FullQuality).forEach { hidden ->
             fun staleKey(keyCode: Int): LivePlayerKeyOutcome =
                 livePlayerKeyOutcome(
                     keyCode,
@@ -243,6 +280,7 @@ class LivePlayerKeysTest {
                     focusedPauseBarButton = hidden,
                     recordVisible = false,
                     subtitlesVisible = false,
+                    fullQualityVisible = false,
                 )
             assertEquals("$hidden Left", LivePlayerKeyOutcome.SeekLive(-10_000L), staleKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT))
             assertEquals("$hidden Right", LivePlayerKeyOutcome.SeekLive(10_000L), staleKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT))
@@ -286,64 +324,86 @@ class LivePlayerKeysTest {
     }
 
     @Test
-    fun leftAndRightWalkAllFourPauseBarButtonsAndUpOrBackLeavesThem() {
+    fun leftAndRightWalkAllFivePauseBarButtonsAndUpOrBackLeavesThem() {
         assertEquals(
             LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.GoLive),
-            recordKey(LiveKeyMap.KEYCODE_DPAD_DOWN, paused, subtitlesVisible = true),
+            recordKey(LiveKeyMap.KEYCODE_DPAD_DOWN, paused, subtitlesVisible = true, fullQualityVisible = true),
         )
         assertEquals(
             LivePlayerKeyOutcome.Ignored,
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.GoLive, subtitlesVisible = true),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.GoLive, subtitlesVisible = true, fullQualityVisible = true),
         )
         assertEquals(
             LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Record),
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.GoLive, subtitlesVisible = true),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.GoLive, subtitlesVisible = true, fullQualityVisible = true),
         )
         assertEquals(
             LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.GoLive),
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.Record, subtitlesVisible = true),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.Record, subtitlesVisible = true, fullQualityVisible = true),
         )
         assertEquals(
             LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Audio),
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.Record, subtitlesVisible = true),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.Record, subtitlesVisible = true, fullQualityVisible = true),
         )
         assertEquals(
             LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Record),
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.Audio, subtitlesVisible = true),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.Audio, subtitlesVisible = true, fullQualityVisible = true),
         )
         assertEquals(
             LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Subtitles),
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.Audio, subtitlesVisible = true),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.Audio, subtitlesVisible = true, fullQualityVisible = true),
         )
         assertEquals(
             LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Audio),
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.Subtitles, subtitlesVisible = true),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.Subtitles, subtitlesVisible = true, fullQualityVisible = true),
+        )
+        assertEquals(
+            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.FullQuality),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.Subtitles, subtitlesVisible = true, fullQualityVisible = true),
+        )
+        assertEquals(
+            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Subtitles),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.FullQuality, subtitlesVisible = true, fullQualityVisible = true),
         )
         assertEquals(
             LivePlayerKeyOutcome.Ignored,
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.Subtitles, subtitlesVisible = true),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.FullQuality, subtitlesVisible = true, fullQualityVisible = true),
         )
-        // Without Subtitles, Audio is the right end.
+        // Without Full quality, Subtitles is the right end.
         assertEquals(
             LivePlayerKeyOutcome.Ignored,
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.Audio, subtitlesVisible = false),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.Subtitles, subtitlesVisible = true, fullQualityVisible = false),
+        )
+        // Without Subtitles, Full quality is reachable straight from Audio.
+        assertEquals(
+            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.FullQuality),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.Audio, subtitlesVisible = false, fullQualityVisible = true),
+        )
+        assertEquals(
+            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Audio),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.FullQuality, subtitlesVisible = false, fullQualityVisible = true),
+        )
+        // Without Subtitles or Full quality, Audio is the right end.
+        assertEquals(
+            LivePlayerKeyOutcome.Ignored,
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.Audio, subtitlesVisible = false, fullQualityVisible = false),
         )
 
         LivePauseBarButton.entries.forEach { button ->
             assertEquals(
                 "$button Up",
                 LivePlayerKeyOutcome.LeavePauseBar,
-                recordKey(LiveKeyMap.KEYCODE_DPAD_UP, paused, button, subtitlesVisible = true),
+                recordKey(LiveKeyMap.KEYCODE_DPAD_UP, paused, button, subtitlesVisible = true, fullQualityVisible = true),
             )
             assertEquals(
                 "$button Down",
                 LivePlayerKeyOutcome.Ignored,
-                recordKey(LiveKeyMap.KEYCODE_DPAD_DOWN, paused, button, subtitlesVisible = true),
+                recordKey(LiveKeyMap.KEYCODE_DPAD_DOWN, paused, button, subtitlesVisible = true, fullQualityVisible = true),
             )
             assertEquals(
                 "$button Back",
                 LivePlayerKeyOutcome.LeavePauseBar,
-                recordKey(LIVE_PLAYER_KEYCODE_BACK, behindLive, button, subtitlesVisible = true),
+                recordKey(LIVE_PLAYER_KEYCODE_BACK, behindLive, button, subtitlesVisible = true, fullQualityVisible = true),
             )
         }
     }
@@ -352,30 +412,38 @@ class LivePlayerKeysTest {
     fun okPressesEachPauseBarButtonAndChannelKeysStillZap() {
         assertEquals(
             LivePlayerKeyOutcome.GoLive,
-            recordKey(LiveKeyMap.KEYCODE_DPAD_CENTER, paused, LivePauseBarButton.GoLive, subtitlesVisible = true),
+            recordKey(LiveKeyMap.KEYCODE_DPAD_CENTER, paused, LivePauseBarButton.GoLive, subtitlesVisible = true, fullQualityVisible = true),
         )
         assertEquals(
             LivePlayerKeyOutcome.PressRecord,
-            recordKey(LiveKeyMap.KEYCODE_DPAD_CENTER, paused, LivePauseBarButton.Record, subtitlesVisible = true),
+            recordKey(LiveKeyMap.KEYCODE_DPAD_CENTER, paused, LivePauseBarButton.Record, subtitlesVisible = true, fullQualityVisible = true),
         )
         assertEquals(
             LivePlayerKeyOutcome.OpenAudio,
-            recordKey(LiveKeyMap.KEYCODE_DPAD_CENTER, paused, LivePauseBarButton.Audio, subtitlesVisible = true),
+            recordKey(LiveKeyMap.KEYCODE_DPAD_CENTER, paused, LivePauseBarButton.Audio, subtitlesVisible = true, fullQualityVisible = true),
         )
         assertEquals(
             LivePlayerKeyOutcome.OpenSubtitles,
-            recordKey(LiveKeyMap.KEYCODE_DPAD_CENTER, paused, LivePauseBarButton.Subtitles, subtitlesVisible = true),
+            recordKey(LiveKeyMap.KEYCODE_DPAD_CENTER, paused, LivePauseBarButton.Subtitles, subtitlesVisible = true, fullQualityVisible = true),
+        )
+        assertEquals(
+            LivePlayerKeyOutcome.PlayFullQuality,
+            recordKey(LiveKeyMap.KEYCODE_DPAD_CENTER, paused, LivePauseBarButton.FullQuality, subtitlesVisible = true, fullQualityVisible = true),
+        )
+        assertEquals(
+            LivePlayerKeyOutcome.PlayFullQuality,
+            recordKey(LiveKeyMap.KEYCODE_ENTER, paused, LivePauseBarButton.FullQuality, subtitlesVisible = true, fullQualityVisible = true),
         )
         LivePauseBarButton.entries.forEach { button ->
             assertEquals(
                 "$button channel down",
                 LivePlayerKeyOutcome.Zap(ZapDirection.DOWN),
-                recordKey(LiveKeyMap.KEYCODE_CHANNEL_DOWN, paused, button, subtitlesVisible = true),
+                recordKey(LiveKeyMap.KEYCODE_CHANNEL_DOWN, paused, button, subtitlesVisible = true, fullQualityVisible = true),
             )
             assertEquals(
                 "$button channel up",
                 LivePlayerKeyOutcome.Zap(ZapDirection.UP),
-                recordKey(LiveKeyMap.KEYCODE_CHANNEL_UP, paused, button, subtitlesVisible = true),
+                recordKey(LiveKeyMap.KEYCODE_CHANNEL_UP, paused, button, subtitlesVisible = true, fullQualityVisible = true),
             )
         }
     }
@@ -386,6 +454,7 @@ class LivePlayerKeysTest {
         timeshift: LiveTimeshift,
         focusedButton: LivePauseBarButton? = null,
         subtitlesVisible: Boolean = false,
+        fullQualityVisible: Boolean = false,
     ): LivePlayerKeyOutcome =
         livePlayerKeyOutcome(
             keyCode,
@@ -395,6 +464,7 @@ class LivePlayerKeysTest {
             focusedPauseBarButton = focusedButton,
             recordVisible = true,
             subtitlesVisible = subtitlesVisible,
+            fullQualityVisible = fullQualityVisible,
         )
 
     private fun assertKey(

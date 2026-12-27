@@ -117,20 +117,24 @@ internal class SteadyVideoDetector(
 /**
  * Notices a decoder that keeps up with the stream only by dropping most of its frames,
  * which shows as choppy video while the frame count keeps moving, so the stall detector
- * never fires. Looks at one window at a time and fires once per [reset].
+ * never fires. Requires [badWindows] bad windows in a row so a single catch-up burst does
+ * not trigger it, and fires once per [reset].
  */
 internal class DropRateDetector(
     private val windowMs: Long = WINDOW_MS,
     private val minFrames: Long = MIN_FRAMES,
     private val dropShare: Double = DROP_SHARE,
+    private val badWindows: Int = BAD_WINDOWS,
 ) {
     private var windowStartMs: Long = NONE
     private var startRendered: Long = 0L
     private var startDropped: Long = 0L
+    private var consecutiveBadWindows: Int = 0
     private var fired: Boolean = false
 
     fun reset() {
         windowStartMs = NONE
+        consecutiveBadWindows = 0
         fired = false
     }
 
@@ -144,6 +148,7 @@ internal class DropRateDetector(
             windowStartMs = if (eligible) nowMs else NONE
             startRendered = rendered
             startDropped = dropped
+            consecutiveBadWindows = 0
             return false
         }
         if (nowMs - windowStartMs < windowMs) return false
@@ -152,17 +157,23 @@ internal class DropRateDetector(
         windowStartMs = nowMs
         startRendered = rendered
         startDropped = dropped
+        if (fired) return false
         val total = deltaRendered + deltaDropped
-        if (fired || total < minFrames) return false
-        if (deltaDropped.toDouble() / total < dropShare) return false
+        if (total < minFrames || deltaDropped.toDouble() / total < dropShare) {
+            consecutiveBadWindows = 0
+            return false
+        }
+        consecutiveBadWindows++
+        if (consecutiveBadWindows < badWindows) return false
         fired = true
         return true
     }
 
     companion object {
-        const val WINDOW_MS: Long = 6_000L
-        const val MIN_FRAMES: Long = 100L
+        const val WINDOW_MS: Long = 4_000L
+        const val MIN_FRAMES: Long = 60L
         const val DROP_SHARE: Double = 0.4
+        const val BAD_WINDOWS: Int = 3
         private const val NONE: Long = -1L
     }
 }

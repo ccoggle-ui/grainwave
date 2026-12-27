@@ -156,6 +156,8 @@ internal fun PhoneLivePlayerScreen(
     onSubtitlesOff: () -> Unit = {},
     aspectMode: LiveAspectMode = LiveAspectMode.DEFAULT,
     onSelectAspectMode: (LiveAspectMode) -> Unit = {},
+    lighterVersion: Boolean = false,
+    onPlayFullQuality: () -> Unit = {},
     timeshiftEvents: Flow<LiveTimeshiftEvent> = emptyFlow(),
     onToggleLive: () -> Unit = {},
     onSeekLive: (Long) -> Unit = {},
@@ -631,6 +633,13 @@ internal fun PhoneLivePlayerScreen(
                     controlsVisible = true
                     interactionTick++
                     onSelectAspectMode(mode)
+                },
+                lighterVersion = lighterVersion,
+                onPlayFullQuality = {
+                    pictureSheetVisible = false
+                    controlsVisible = true
+                    interactionTick++
+                    onPlayFullQuality()
                 },
                 onDismiss = {
                     pictureSheetVisible = false
@@ -1302,17 +1311,30 @@ private fun SubtitleTrackSheetOverlay(
 private fun PictureAspectSheetOverlay(
     selectedMode: LiveAspectMode,
     onSelectMode: (LiveAspectMode) -> Unit,
+    lighterVersion: Boolean = false,
+    onPlayFullQuality: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     PlayerOptionSideSheet(
         title = stringResource(R.string.livetv_phone_player_picture_title),
         onDismiss = onDismiss,
     ) {
+        if (lighterVersion) {
+            item(key = "full_quality") {
+                TrackSheetRow(
+                    label = stringResource(R.string.livetv_phone_player_full_quality),
+                    isSelected = false,
+                    showDivider = false,
+                    onClick = onPlayFullQuality,
+                    supportingText = stringResource(R.string.livetv_phone_player_full_quality_note),
+                )
+            }
+        }
         itemsIndexed(LiveAspectMode.entries, key = { _, mode -> mode.wireValue }) { index, mode ->
             TrackSheetRow(
                 label = stringResource(mode.labelRes),
                 isSelected = mode == selectedMode,
-                showDivider = index > 0,
+                showDivider = lighterVersion || index > 0,
                 onClick = { onSelectMode(mode) },
             )
         }
@@ -1454,6 +1476,7 @@ internal fun TrackSheetRow(
     isSelected: Boolean,
     showDivider: Boolean,
     onClick: () -> Unit,
+    supportingText: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -1481,17 +1504,28 @@ internal fun TrackSheetRow(
                 .clip(RoundedCornerShape(1.5.dp))
                 .background(if (isSelected) LiveTvPhoneColors.Paper else Color.Transparent),
         )
-        Text(
-            text = label,
-            color = LiveTvPhoneColors.Paper,
-            style = LiveTvPhoneText.Body.copy(
-                fontSize = 14.5.sp,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                color = LiveTvPhoneColors.Paper,
+                style = LiveTvPhoneText.Body.copy(
+                    fontSize = 14.5.sp,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!supportingText.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = supportingText,
+                    color = LiveTvPhoneColors.PlayerGraphite,
+                    style = LiveTvPhoneText.Caption,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         if (isSelected) {
             Icon(
                 imageVector = Icons.Rounded.Check,
