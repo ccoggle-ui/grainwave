@@ -148,6 +148,7 @@ import org.siloserver.silo.common.player.SleepTimerState
 import org.siloserver.silo.domain.player.IntroSkipMode
 import org.siloserver.silo.model.settings.SubtitleBrightness
 import org.siloserver.silo.model.settings.SubtitleDynamicRange
+import org.siloserver.silo.model.settings.PlaybackSpeedOptions
 import org.siloserver.silo.model.settings.QualityChoices
 import org.siloserver.silo.model.catalog.VersionChapter
 import org.siloserver.silo.model.playback.PLAYBACK_QUALITY_AUTO
@@ -736,7 +737,7 @@ private fun Modifier.hudPanel(window: HudPanelWindow? = null): Modifier {
 }
 
 /** A shadow drawn only around [shape]: under see-through glass it would show as a darker frame. */
-private fun Modifier.outerShadow(shape: Shape): Modifier = drawWithCache {
+internal fun Modifier.outerShadow(shape: Shape): Modifier = drawWithCache {
     val outline = shape.createOutline(size, layoutDirection, this)
     val panel = Path().apply { addOutline(outline) }
     val shadow = obtainGraphicsLayer().apply {
@@ -1194,10 +1195,11 @@ private fun HudPlaybackMenu(
                 value = formatTvPlaybackSpeed(playbackSpeed),
                 enabled = enabled,
                 onActivate = {
+                    val speeds = PlaybackSpeedOptions.choices(playbackSpeed)
                     onPresentPicker(
                         HudPickerPresentation(
                             title = playbackSpeedTitle,
-                            options = PLAYBACK_SPEED_OPTIONS.map {
+                            options = speeds.map {
                                 if (it == 1.0) {
                                     HudPickerOption(speedOptionId(it), normalSpeedLabel, trailing = formatTvPlaybackSpeed(it))
                                 } else {
@@ -1207,7 +1209,7 @@ private fun HudPlaybackMenu(
                             selectedId = speedOptionId(playbackSpeed),
                             dismissesHud = true,
                             onSelect = { id ->
-                                PLAYBACK_SPEED_OPTIONS.firstOrNull { speedOptionId(it) == id }?.let(onPlaybackSpeedChanged)
+                                speeds.firstOrNull { speedOptionId(it) == id }?.let(onPlaybackSpeedChanged)
                             },
                         ),
                     )
@@ -2214,11 +2216,6 @@ private fun HudStatsPane(sections: List<PlaybackStatsSection>, modifier: Modifie
         }
     }
 }
-
-/**
- * Playback-speed presets — aligned to tvOS (0.75 / 1.0 / 1.25 / 1.5 / 2.0).
- */
-private val PLAYBACK_SPEED_OPTIONS = listOf(0.75, 1.0, 1.25, 1.5, 2.0)
 
 /**
  * Locale-independent option id for a playback speed. `"%.2f".format(...)` uses
