@@ -47,6 +47,8 @@ import androidx.media3.exoplayer.source.BehindLiveWindowException
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorInput
@@ -557,6 +559,43 @@ class ExoLivePlayerEngine(
                 enableAudioTrackPlaybackParams: Boolean,
             ): AudioSink = audioFx.audioSink
 
+            override fun buildVideoRenderers(
+                context: Context,
+                extensionRendererMode: Int,
+                mediaCodecSelector: MediaCodecSelector,
+                enableDecoderFallback: Boolean,
+                eventHandler: Handler,
+                eventListener: VideoRendererEventListener,
+                allowedVideoJoiningTimeMs: Long,
+                out: ArrayList<Renderer>,
+            ) {
+                val firstNew = out.size
+                super.buildVideoRenderers(
+                    context,
+                    extensionRendererMode,
+                    mediaCodecSelector,
+                    enableDecoderFallback,
+                    eventHandler,
+                    eventListener,
+                    allowedVideoJoiningTimeMs,
+                    out,
+                )
+                val platformIndex = (firstNew until out.size).firstOrNull { out[it] is MediaCodecVideoRenderer }
+                if (platformIndex != null) {
+                    out[platformIndex] =
+                        LiveMediaCodecVideoRenderer(
+                            MediaCodecVideoRenderer.Builder(context)
+                                .setCodecAdapterFactory(getCodecAdapterFactory())
+                                .setMediaCodecSelector(mediaCodecSelector)
+                                .setAllowedJoiningTimeMs(allowedVideoJoiningTimeMs)
+                                .setEnableDecoderFallback(enableDecoderFallback)
+                                .setEventHandler(eventHandler)
+                                .setEventListener(eventListener)
+                                .setMaxDroppedFramesToNotify(MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY),
+                        )
+                }
+            }
+
             override fun buildAudioRenderers(
                 context: Context,
                 extensionRendererMode: Int,
@@ -776,7 +815,7 @@ class ExoLivePlayerEngine(
         Log.w(TAG, "video decoder drops most frames; decoder=$videoDecoderName")
         val putBack =
             if (decoderFailureListener == null) {
-                decoderPolicy.onOverload(now, decodersForCurrentVideo(hardwareOnly = true))
+                decoderPolicy.onOverload(decodersForCurrentVideo(hardwareOnly = true))
             } else {
                 null
             }

@@ -287,19 +287,19 @@ class VideoStallDetectorTest {
         attachDecoders(HARDWARE)
         assertTrue(StalledVideoDecoders.contains(HARDWARE))
 
-        assertEquals(HARDWARE, policy.onOverload(12_000L, listOf(HARDWARE)))
+        assertEquals(HARDWARE, policy.onOverload(listOf(HARDWARE)))
         assertFalse(StalledVideoDecoders.contains(HARDWARE))
         assertFalse(prefs.contains(HARDWARE))
 
-        // A stall soon after goes straight to the lighter version, and never back to the slow one.
-        assertEquals(StallResponse.LIGHTER_VERSION, stall(30_000L, HARDWARE))
+        // One stall is still only a first one; the next goes to the lighter version, never back to the slow one.
+        assertEquals(StallResponse.SAME_DECODER, stall(30_000L, HARDWARE))
         assertEquals(StallResponse.LIGHTER_VERSION, stall(60_000L, HARDWARE))
         assertFalse(StalledVideoDecoders.contains(HARDWARE))
 
         // Later on, one glitch is a first stall again.
         assertEquals(StallResponse.SAME_DECODER, stall(600_000L, HARDWARE))
         assertEquals(StallResponse.LIGHTER_VERSION, stall(610_000L, HARDWARE))
-        assertEquals(null, policy.onOverload(700_000L, listOf(HARDWARE)))
+        assertEquals(null, policy.onOverload(listOf(HARDWARE)))
     }
 
     @Test
@@ -308,7 +308,7 @@ class VideoStallDetectorTest {
         assertTrue(StalledVideoDecoders.addFailed(HARDWARE))
         StalledVideoDecoders.persist(HARDWARE)
 
-        assertEquals(null, policy.onOverload(12_000L, listOf(HARDWARE)))
+        assertEquals(null, policy.onOverload(listOf(HARDWARE)))
         assertTrue(prefs.contains(HARDWARE))
     }
 
@@ -348,7 +348,7 @@ class VideoStallDetectorTest {
     @Test
     fun `another chance clears every decoder set aside, but not that a replacement is slow`() {
         attachDecoders(HARDWARE)
-        policy.onOverload(0L, listOf(HARDWARE))
+        policy.onOverload(listOf(HARDWARE))
         StalledVideoDecoders.persist(OTHER_HARDWARE)
         policy.retryAll()
 

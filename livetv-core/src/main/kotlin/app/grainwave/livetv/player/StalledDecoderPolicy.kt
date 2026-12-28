@@ -140,10 +140,7 @@ internal class StalledDecoderPolicy(
      * @return the decoder that was put back and should play the same stream now, or null when only
      *   a lower-rate version can help. A decoder that failed with an error stays set aside.
      */
-    fun onOverload(
-        nowMs: Long,
-        candidates: List<String>,
-    ): String? {
+    fun onOverload(candidates: List<String>): String? {
         val original =
             candidates.firstOrNull {
                 decoders.contains(it) && !decoders.hasFailed(it) && !decoders.hasSlowReplacement(it)
@@ -151,8 +148,8 @@ internal class StalledDecoderPolicy(
         decoders.revoke(original)
         decoders.noteSlowReplacement(original)
         if (unproven == original) unproven = null
-        // It was set aside for stalling, so its next stall soon is not a first one.
-        noteStall(original, nowMs)
+        // What set it aside may be long past, so its next stall counts as a first one.
+        lastStalled = null
         return original
     }
 
