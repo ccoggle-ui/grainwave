@@ -274,6 +274,28 @@ internal class LiveMediaCodecAudioRenderer(
      */
     private var codecDraining: Boolean = false
     private var lineUpPending: Boolean = false
+    private var lastSinkPositionUs: Long = AudioSink.CURRENT_POSITION_NOT_SET
+
+    /**
+     * Lets the player's position follow the sound when the stream's clock jumps back. Media3 allows
+     * one step back, but as soon as the first sound after the jump is handed to the sink, and spends
+     * it while older sound is still playing. The position would then stand still, and the picture
+     * with it, until the repeated part is over.
+     */
+    override fun getPositionUs(): Long {
+        if (state == Renderer.STATE_STARTED) {
+            val sinkPositionUs = fxSink.getCurrentPositionUs(isEnded)
+            if (sinkPositionUs != AudioSink.CURRENT_POSITION_NOT_SET) {
+                if (lastSinkPositionUs != AudioSink.CURRENT_POSITION_NOT_SET &&
+                    sinkPositionUs < lastSinkPositionUs - StreamClockJump.MIN_JUMP_US
+                ) {
+                    onPositionDiscontinuity()
+                }
+                lastSinkPositionUs = sinkPositionUs
+            }
+        }
+        return super.getPositionUs()
+    }
 
     /**
      * Without a platform decoder the way out of bypass is another renderer, which the new selection
@@ -314,6 +336,7 @@ internal class LiveMediaCodecAudioRenderer(
         joining: Boolean,
         sampleStreamIsResetToKeyFrame: Boolean,
     ) {
+        lastSinkPositionUs = AudioSink.CURRENT_POSITION_NOT_SET
         super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame)
         lineUpWithSink()
     }

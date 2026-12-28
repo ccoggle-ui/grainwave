@@ -13,10 +13,10 @@ import kotlin.math.abs
  * Keeps the picture moving when a live stream's clock jumps back.
  *
  * A provider that reconnects can send the last seconds again with their old timestamps. The player
- * takes its position from the audio, which jumps back as soon as the first repeated sound is handed
- * over, while the last frames from before the jump are still waiting. Those are then many seconds
- * early, and Media3 holds the picture still until the position reaches them again. If the video
- * reaches the jump first, its frames look late instead and are thrown away.
+ * takes its position from the audio (see [LiveMediaCodecAudioRenderer.getPositionUs]), and sound and
+ * picture never reach the jump at the same moment. If the sound is first, the last frames from
+ * before the jump are many seconds early, and Media3 holds the picture still until the position
+ * reaches them again. If the picture is first, its frames look late instead and are thrown away.
  *
  * So a frame is timed with the clock it was sent with: each jump, of the position or of the frames,
  * moves [shiftUs] by its size, and the two cancel out once both have passed it. A jump that only one

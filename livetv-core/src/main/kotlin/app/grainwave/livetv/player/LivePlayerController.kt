@@ -781,7 +781,7 @@ class ExoLivePlayerEngine(
             return !watchingForStall
         }
         if (dropDetector.sample(now, rendered, dropped, eligible)) {
-            onVideoOverloadDetected(now)
+            onVideoOverloadDetected()
             return !watchingForStall
         }
         val steady = steadyDetector.sample(now, rendered, eligible && videoDecoderName != decoderPolicy.unproven)
@@ -811,7 +811,7 @@ class ExoLivePlayerEngine(
      * A decoder set aside earlier is put back first. Not on a multi-view tile: there the decoders
      * share the device, so one being slow says nothing about how it plays a single stream.
      */
-    private fun onVideoOverloadDetected(now: Long) {
+    private fun onVideoOverloadDetected() {
         Log.w(TAG, "video decoder drops most frames; decoder=$videoDecoderName")
         val putBack =
             if (decoderFailureListener == null) {
