@@ -217,6 +217,29 @@ class LivePlayerControllerTest {
         }
 
     @Test
+    fun `a stream limit right after the player reopened the channel is waited out, a later one is final`() =
+        withController { controller ->
+            val limit = LiveFailure(LiveFailureKind.STREAM_LIMIT, reason = "user_limit_reached", status = 429)
+            controller.tune(CHANNEL_ONE)
+            engine.playing()
+            engine.videoStalled()
+            waits.releaseAll()
+
+            clock.now = 5_000L
+            engine.error(limit)
+            assertTrue(controller.state.value is LiveState.Retrying)
+            waits.releaseAll()
+            assertEquals(3, streamSource.requested.size)
+
+            clock.now = 20_000L
+            engine.error(limit)
+            assertEquals(
+                LiveState.Error(CHANNEL, LiveErrorKind.StreamLimit("user_limit_reached")),
+                controller.state.value,
+            )
+        }
+
+    @Test
     fun `a gateway with no lower-rate version is not asked again`() =
         withController { controller ->
             streamSource.supportsVariants = false

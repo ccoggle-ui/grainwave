@@ -2175,6 +2175,7 @@ class LivePlayerController(
         clearStreamInfo: Boolean = false,
     ) {
         val expected = beginSession(channel)
+        history = LiveRetryHistory(ownStreamClosesByMs = clock.elapsedMs() + OWN_STREAM_CLOSE_MS)
         if (clearSoundEffectsFallback) {
             _soundEffectsUnavailable.value = false
             engine.clearSoundEffectsFallback()
@@ -2641,5 +2642,8 @@ class LivePlayerController(
         const val MAX_STALL_RECOVERIES: Int = 3
         const val MAX_VARIANT_STEPS: Int = 2
         const val STALL_RECOVERY_DELAY_MS: Long = 750L
+
+        /** The server has been seen to count a closed stream for 9 s more when the player had buffered far ahead. */
+        const val OWN_STREAM_CLOSE_MS: Long = 20_000L
     }
 }

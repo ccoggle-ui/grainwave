@@ -71,12 +71,17 @@ data class LiveFailure(
  *   `elapsedMs`; null before the first URL-refresh failure.
  * @param authRefreshCount signed URLs re-issued after a 401/403.
  * @param unavailableRetryCount retries after a 503.
+ * @param streamLimitRetryCount retries after a 429 while our own old stream was still counted.
+ * @param ownStreamClosesByMs until when a 429 may only mean that the server still counts the
+ *   stream the player has just closed to open this channel again; null when it closed none.
  */
 data class LiveRetryHistory(
     val urlRefreshCount: Int = 0,
     val urlRefreshWindowStartMs: Long? = null,
     val authRefreshCount: Int = 0,
     val unavailableRetryCount: Int = 0,
+    val streamLimitRetryCount: Int = 0,
+    val ownStreamClosesByMs: Long? = null,
 )
 
 /** The policy's answer: wait and try again, or stop and tell the viewer. */
@@ -133,6 +138,10 @@ class LiveRetryPolicy(
     val maxUnavailableRetries: Int = 3,
     /** Wait used for a 503 when the response carried no usable `Retry-After`. */
     val defaultRetryAfterMs: Long = 3_000L,
+    /** Wait before asking again while our own old stream is still being closed. */
+    val streamLimitRetryMs: Long = 2_000L,
+    /** Retries allowed while our own old stream is still being closed. */
+    val maxStreamLimitRetries: Int = 8,
 ) {
     fun decide(
         failure: LiveFailure,
@@ -148,7 +157,7 @@ class LiveRetryPolicy(
             LiveFailureKind.FORBIDDEN -> authDecision(history)
 
             LiveFailureKind.UNAVAILABLE -> unavailableDecision(failure, history)
-            LiveFailureKind.STREAM_LIMIT -> LiveRetryDecision.GiveUp(streamLimit(failure))
+            LiveFailureKind.STREAM_LIMIT -> streamLimitDecision(failure, history, nowMs)
             LiveFailureKind.NOT_ENABLED -> LiveRetryDecision.GiveUp(LiveErrorKind.NotEnabled)
             LiveFailureKind.NOT_FOUND -> LiveRetryDecision.GiveUp(unexpected(failure, NOT_FOUND))
             LiveFailureKind.UNKNOWN -> LiveRetryDecision.GiveUp(unexpected(failure, UNKNOWN))
@@ -216,6 +225,26 @@ class LiveRetryPolicy(
             attempt = attempt,
             maxAttempts = maxUnavailableRetries,
             history = history.copy(unavailableRetryCount = attempt),
+        )
+    }
+
+    /** A 429 is final, unless the stream in the way may be the one this player has just closed. */
+    private fun streamLimitDecision(
+        failure: LiveFailure,
+        history: LiveRetryHistory,
+        nowMs: Long,
+    ): LiveRetryDecision {
+        val closesByMs = history.ownStreamClosesByMs
+        if (closesByMs == null || nowMs >= closesByMs || history.streamLimitRetryCount >= maxStreamLimitRetries) {
+            return LiveRetryDecision.GiveUp(streamLimit(failure))
+        }
+        val attempt = history.streamLimitRetryCount + 1
+        return LiveRetryDecision.Retry(
+            delayMs = streamLimitRetryMs,
+            refreshUrl = true,
+            attempt = attempt,
+            maxAttempts = maxStreamLimitRetries,
+            history = history.copy(streamLimitRetryCount = attempt),
         )
     }
 
