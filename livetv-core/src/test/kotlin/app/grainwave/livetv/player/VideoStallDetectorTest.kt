@@ -196,6 +196,175 @@ class VideoStallDetectorTest {
         StalledVideoDecoders.clearForTest()
         assertFalse(StalledVideoDecoders.contains("c2.vendor.h264.decoder"))
     }
+
+    // ---------- Which decoder plays on after a stall or an overload ----------
+
+    private val prefs = InMemorySharedPreferences()
+    private val policy = StalledDecoderPolicy(StalledVideoDecoders)
+
+    private fun attachDecoders(vararg persisted: String) {
+        persisted.forEach { prefs.edit().putString(it, "$BUILD|${System.currentTimeMillis()}").apply() }
+        StalledVideoDecoders.attach(prefs, BUILD)
+        policy.onChannelTuned(CHANNEL)
+    }
+
+    private fun stall(
+        atMs: Long,
+        decoder: String,
+    ): StallResponse =
+        policy.onStall(atMs, decoder, replacementAvailable = !StalledVideoDecoders.contains(other(decoder)))
+
+    private fun other(decoder: String): String = if (decoder == HARDWARE) SOFTWARE else HARDWARE
+
+    /** Plays a fresh stream for [seconds]; the decoder remembered in that time, or null. */
+    private fun play(
+        fromMs: Long,
+        decoder: String,
+        seconds: Int,
+        droppedPerSecond: Int = 0,
+    ): String? {
+        policy.onPrepared()
+        return (0..seconds).firstNotNullOfOrNull { second ->
+            policy.sampleReplacement(
+                nowMs = fromMs + second * 1_000L,
+                decoder = decoder,
+                rendered = second * (60L - droppedPerSecond),
+                dropped = second * droppedPerSecond.toLong(),
+                eligible = true,
+            )
+        }
+    }
+
+    @Test
+    fun `lone glitches keep the hardware decoder, and a stall on another channel does not add up`() {
+        attachDecoders()
+
+        assertEquals(StallResponse.SAME_DECODER, stall(0L, HARDWARE))
+        assertEquals(StallResponse.SAME_DECODER, stall(StalledDecoderPolicy.REPEAT_WITHIN_MS + 1L, HARDWARE))
+        policy.onChannelTuned(CHANNEL + 1)
+        assertEquals(StallResponse.SAME_DECODER, stall(StalledDecoderPolicy.REPEAT_WITHIN_MS + 20_000L, HARDWARE))
+
+        assertFalse(StalledVideoDecoders.contains(HARDWARE))
+        assertFalse(prefs.contains(HARDWARE))
+    }
+
+    @Test
+    fun `a hardware decoder that stalls twice is remembered once the software decoder plays well`() {
+        attachDecoders()
+
+        assertEquals(StallResponse.SAME_DECODER, stall(0L, HARDWARE))
+        // Tuning the same channel again does not hide the first stall.
+        policy.onChannelTuned(CHANNEL)
+        assertEquals(StallResponse.OTHER_DECODER, stall(15_000L, HARDWARE))
+        assertTrue(StalledVideoDecoders.contains(HARDWARE))
+        assertFalse(prefs.contains(HARDWARE))
+
+        assertEquals(HARDWARE, play(20_000L, SOFTWARE, seconds = 12))
+        assertTrue(prefs.contains(HARDWARE))
+
+        // From here a lone glitch on the software decoder is only that.
+        assertEquals(StallResponse.SAME_DECODER, stall(60_000L, SOFTWARE))
+        assertTrue(StalledVideoDecoders.contains(HARDWARE))
+    }
+
+    @Test
+    fun `steady video that drops frames, or plays on another channel, is no proof`() {
+        attachDecoders()
+        stall(0L, HARDWARE)
+        stall(15_000L, HARDWARE)
+
+        assertEquals(null, play(20_000L, SOFTWARE, seconds = 60, droppedPerSecond = 12))
+        assertFalse(prefs.contains(HARDWARE))
+
+        policy.onChannelTuned(CHANNEL + 1)
+        assertEquals(null, play(90_000L, SOFTWARE, seconds = 60))
+        assertFalse(prefs.contains(HARDWARE))
+        assertTrue(StalledVideoDecoders.contains(HARDWARE))
+    }
+
+    @Test
+    fun `a remembered hardware decoder comes back once its replacement is too slow, and stays`() {
+        attachDecoders(HARDWARE)
+        assertTrue(StalledVideoDecoders.contains(HARDWARE))
+
+        assertEquals(HARDWARE, policy.onOverload(12_000L, listOf(HARDWARE)))
+        assertFalse(StalledVideoDecoders.contains(HARDWARE))
+        assertFalse(prefs.contains(HARDWARE))
+
+        // A stall soon after goes straight to the lighter version, and never back to the slow one.
+        assertEquals(StallResponse.LIGHTER_VERSION, stall(30_000L, HARDWARE))
+        assertEquals(StallResponse.LIGHTER_VERSION, stall(60_000L, HARDWARE))
+        assertFalse(StalledVideoDecoders.contains(HARDWARE))
+
+        // Later on, one glitch is a first stall again.
+        assertEquals(StallResponse.SAME_DECODER, stall(600_000L, HARDWARE))
+        assertEquals(StallResponse.LIGHTER_VERSION, stall(610_000L, HARDWARE))
+        assertEquals(null, policy.onOverload(700_000L, listOf(HARDWARE)))
+    }
+
+    @Test
+    fun `a decoder that failed with an error is not put back for an overload`() {
+        attachDecoders()
+        assertTrue(StalledVideoDecoders.addFailed(HARDWARE))
+        StalledVideoDecoders.persist(HARDWARE)
+
+        assertEquals(null, policy.onOverload(12_000L, listOf(HARDWARE)))
+        assertTrue(prefs.contains(HARDWARE))
+    }
+
+    @Test
+    fun `when both decoders stall the lighter version plays on the first one, without another round`() {
+        attachDecoders()
+
+        val responses =
+            (1..5).map { round ->
+                stall(round * 15_000L, if (StalledVideoDecoders.contains(HARDWARE)) SOFTWARE else HARDWARE)
+            }
+
+        assertEquals(
+            listOf(
+                StallResponse.SAME_DECODER,
+                StallResponse.OTHER_DECODER,
+                StallResponse.LIGHTER_VERSION,
+                StallResponse.LIGHTER_VERSION,
+                StallResponse.LIGHTER_VERSION,
+            ),
+            responses,
+        )
+        assertFalse(StalledVideoDecoders.contains(HARDWARE))
+        assertFalse(prefs.contains(HARDWARE))
+    }
+
+    @Test
+    fun `with no other decoder a second stall asks for the lighter version`() {
+        attachDecoders()
+
+        assertEquals(StallResponse.IGNORE, policy.onStall(0L, decoder = null, replacementAvailable = true))
+        assertEquals(StallResponse.SAME_DECODER, policy.onStall(0L, HARDWARE, replacementAvailable = false))
+        assertEquals(StallResponse.LIGHTER_VERSION, policy.onStall(15_000L, HARDWARE, replacementAvailable = false))
+        assertFalse(StalledVideoDecoders.contains(HARDWARE))
+    }
+
+    @Test
+    fun `another chance clears every decoder set aside, but not that a replacement is slow`() {
+        attachDecoders(HARDWARE)
+        policy.onOverload(0L, listOf(HARDWARE))
+        StalledVideoDecoders.persist(OTHER_HARDWARE)
+        policy.retryAll()
+
+        assertEquals(emptySet<String>(), StalledVideoDecoders.snapshot())
+        assertFalse(prefs.contains(OTHER_HARDWARE))
+        assertEquals(StallResponse.SAME_DECODER, stall(15_000L, HARDWARE))
+        assertEquals(StallResponse.LIGHTER_VERSION, stall(30_000L, HARDWARE))
+    }
+
+    private companion object {
+        const val BUILD: String = "vendor/device:15/BP1A"
+        const val CHANNEL: Int = 7001
+        const val HARDWARE: String = "c2.vendor.avc.decoder"
+        const val OTHER_HARDWARE: String = "c2.vendor.hevc.decoder"
+        const val SOFTWARE: String = "c2.android.avc.decoder"
+    }
 }
 
 private class InMemorySharedPreferences : SharedPreferences {

@@ -684,6 +684,24 @@ class LiveTimeshiftTest {
         }
 
     @Test
+    fun `a decoder put back re-prepares HLS at same position and never ends the session`() =
+        withController { controller ->
+            pauseIntoHls(controller, initialWindowPosMs = 12_000L)
+            controller.resumeLive()
+            val swapsBefore = engine.swaps.size
+
+            // The stall budget of the session is spent, so one more stall would end it.
+            repeat(3) { engine.videoStalled() }
+            engine.videoDecoderPutBack()
+
+            assertEquals(swapsBefore + 4, engine.swaps.size)
+            assertEquals(12_000L, engine.lastSwapStartPositionMs)
+            assertEquals(true, engine.lastSwapPlayWhenReady)
+            assertTrue(controller.timeshift.value is LiveTimeshift.BehindLive)
+            assertEquals(1, streamSource.requested.size)
+        }
+
+    @Test
     fun `playFullQuality from a paused channel ends the HLS session, requests source, returns live and locks drop-rate step-downs`() =
         withController { controller ->
             val eng = LiveAudioTrack("0:0", "English · Stereo · AAC", isSelected = true, language = "eng", mimeType = "audio/mp4a-latm", channelCount = 2)
@@ -2192,6 +2210,8 @@ class LiveTimeshiftTest {
         fun error(failure: LiveFailure) = listener?.onError(failure)
 
         fun videoStalled() = listener?.onVideoStalled()
+
+        fun videoDecoderPutBack() = listener?.onVideoDecoderPutBack()
 
         fun soundEffectsSetAside() = listener?.onSoundEffectsSetAside()
 

@@ -42,6 +42,7 @@ import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException
 import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.source.BehindLiveWindowException
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
@@ -345,15 +346,23 @@ interface LivePlayerEngine {
 
         /**
          * The video decoder stopped producing frames while audio carried on, or failed
-         * outright. The engine has already set that decoder aside, so re-tuning the
-         * channel prepares the stream on another one.
+         * outright. The engine has already chosen what to play on next, so re-tune the
+         * channel: a first stall gets the same decoder again, a repeated one or a failure
+         * another decoder.
          */
         fun onVideoStalled() = Unit
 
         /**
-         * The video decoder cannot keep up with this stream: it drops most frames, or a second
-         * decoder stalled too ([stalled] is true when the picture froze). A lower-rate version
-         * of the channel is the way out.
+         * The video decoder drops most frames, and the engine has put back a faster one that was
+         * set aside. Preparing the same version of the channel again plays it on that one. Comes at
+         * most once per decoder in a process.
+         */
+        fun onVideoDecoderPutBack() = Unit
+
+        /**
+         * No decoder keeps up with this stream: the best one drops most frames, or the picture
+         * keeps freezing whichever plays it ([stalled] is true then). A lower-rate version of the
+         * channel is the way out.
          */
         fun onVideoOverloaded(stalled: Boolean = false) = Unit
 
@@ -394,6 +403,15 @@ interface LivePlayerEngine {
 
     /** Forgets any remembered version for [channelId]. */
     fun forgetVariant(channelId: Int) = Unit
+
+    /**
+     * The viewer tuned [channelId], as opposed to the controller opening the same channel again.
+     * What the last channel did to a video decoder says nothing about this one.
+     */
+    fun onChannelTuned(channelId: Int) = Unit
+
+    /** Gives every video decoder that was set aside, now or in an earlier launch, another chance from the next prepare. */
+    fun retrySetAsideDecoders() = Unit
 }
 
 /**
@@ -466,6 +484,10 @@ class ExoLivePlayerEngine(
 
     override fun forgetVariant(channelId: Int) = StreamVariantMemory.forget(channelId)
 
+    override fun onChannelTuned(channelId: Int) = decoderPolicy.onChannelTuned(channelId)
+
+    override fun retrySetAsideDecoders() = decoderPolicy.retryAll()
+
     private val tsExtractorFlags: Int =
         (if (diagConfig.allowNonIdrKeyframes) DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES else 0) or
             DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
@@ -489,6 +511,7 @@ class ExoLivePlayerEngine(
     private val stallDetector = VideoStallDetector()
     private val steadyDetector = SteadyVideoDetector()
     private val dropDetector = DropRateDetector()
+    private val decoderPolicy = StalledDecoderPolicy(StalledVideoDecoders)
     private val streamInfoMetrics = LiveStreamInfoEstimator()
 
     private var streamWidth: Int? = null
@@ -668,8 +691,8 @@ class ExoLivePlayerEngine(
             exoPlayer.setAudioAttributes(liveAudioAttributes, /* handleAudioFocus = */ true)
         }
 
-    /** The decoder set aside for this process after a stall, until another decoder proves the stream plays. */
-    private var unconfirmedStall: String? = null
+    /** Set when the next source must get a new decoder, which a swap on a running player does not do by itself. */
+    private var renewDecoderOnSwap: Boolean = false
 
     private val stallPoll: Runnable =
         object : Runnable {
@@ -715,46 +738,87 @@ class ExoLivePlayerEngine(
                 eligible = eligible,
             )
         ) {
-            onVideoStallDetected()
+            onVideoStallDetected(now)
             return !watchingForStall
         }
         if (dropDetector.sample(now, rendered, dropped, eligible)) {
-            Log.w(TAG, "video decoder drops most frames; decoder=$videoDecoderName")
-            listener?.onVideoOverloaded(stalled = false)
+            onVideoOverloadDetected(now)
             return !watchingForStall
         }
-        if (steadyDetector.sample(now, rendered, eligible && videoDecoderName != unconfirmedStall)) {
-            unconfirmedStall?.let {
-                Log.i(TAG, "video decoder $it confirmed stalled; remembering it")
-                StalledVideoDecoders.persist(it)
-                unconfirmedStall = null
-            }
-            listener?.onVideoSteady()
+        val steady = steadyDetector.sample(now, rendered, eligible && videoDecoderName != decoderPolicy.unproven)
+        decoderPolicy.sampleReplacement(now, videoDecoderName, rendered, dropped, eligible)?.let {
+            Log.i(TAG, "video decoder $it confirmed stalled; remembering it")
         }
+        if (steady) listener?.onVideoSteady()
         return false
     }
 
-    private fun onVideoStallDetected() {
+    private fun onVideoStallDetected(now: Long) {
         val name = videoDecoderName
-        Log.w(TAG, "video stalled with audio advancing; decoder=$name")
-        val earlier = unconfirmedStall
-        if (earlier != null) {
-            // Video stalled again straight after a switch: the stream or the device, not the first
-            // decoder. Put it back, and let the controller try a lower-rate stream.
-            Log.w(TAG, "second stall after switching away from $earlier; trying a lower-rate stream")
-            StalledVideoDecoders.revoke(earlier)
-            unconfirmedStall = null
+        val replacementAvailable =
+            decodersForCurrentVideo(hardwareOnly = false).any { it != name && !StalledVideoDecoders.contains(it) }
+        val response = decoderPolicy.onStall(now, name, replacementAvailable)
+        Log.w(TAG, "video stalled with audio advancing; decoder=$name response=$response")
+        if (response == StallResponse.IGNORE) return
+        renewDecoderOnSwap = true
+        if (response == StallResponse.LIGHTER_VERSION) {
             listener?.onVideoOverloaded(stalled = true)
+        } else {
+            listener?.onVideoStalled()
+        }
+    }
+
+    /**
+     * A decoder set aside earlier is put back first. Not on a multi-view tile: there the decoders
+     * share the device, so one being slow says nothing about how it plays a single stream.
+     */
+    private fun onVideoOverloadDetected(now: Long) {
+        Log.w(TAG, "video decoder drops most frames; decoder=$videoDecoderName")
+        val putBack =
+            if (decoderFailureListener == null) {
+                decoderPolicy.onOverload(now, decodersForCurrentVideo(hardwareOnly = true))
+            } else {
+                null
+            }
+        if (putBack == null) {
+            listener?.onVideoOverloaded(stalled = false)
             return
         }
-        if (name == null || !StalledVideoDecoders.add(name)) return
-        unconfirmedStall = name
-        listener?.onVideoStalled()
+        Log.w(TAG, "video decoder $putBack put back; its replacement is too slow")
+        renewDecoderOnSwap = true
+        listener?.onVideoDecoderPutBack()
     }
+
+    /** Names of the device's decoders that can decode the current video, best first, set aside or not. */
+    private fun decodersForCurrentVideo(hardwareOnly: Boolean): List<String> {
+        val format =
+            exoPlayer.videoFormat
+                ?: selectedTrackFormat(exoPlayer.currentTracks, C.TRACK_TYPE_VIDEO)
+                ?: return emptyList()
+        if (format.sampleMimeType == null) return emptyList()
+        val infos =
+            try {
+                MediaCodecUtil.getDecoderInfosSoftMatch(
+                    MediaCodecSelector.DEFAULT,
+                    format,
+                    /* requiresSecureDecoder = */ false,
+                    /* requiresTunnelingDecoder = */ false,
+                )
+            } catch (_: MediaCodecUtil.DecoderQueryException) {
+                emptyList()
+            }
+        return infos
+            .filter { it.name !in diagConfig.excludedDecoders && (it.hardwareAccelerated || !hardwareOnly) }
+            // Speed is left out: a decoder's own claims about it are what cannot be trusted here.
+            .filter { it.isFormatFunctionallySupported(appContext, format) }
+            .map { it.name }
+    }
+
     private fun resetVideoHealthDetectors() {
         stallDetector.reset()
         steadyDetector.reset()
         dropDetector.reset()
+        decoderPolicy.onPrepared()
     }
 
     private fun startStallWatch() {
@@ -980,6 +1044,7 @@ class ExoLivePlayerEngine(
         // close API: stopping the read is what releases the upstream slot).
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
+        renewDecoderOnSwap = false
         val sourceGen = startSource()
         val source =
             if (liveMimeTypeFor(url) == MimeTypes.APPLICATION_M3U8) {
@@ -1060,6 +1125,12 @@ class ExoLivePlayerEngine(
         playWhenReady: Boolean,
     ) {
         if (playWhenReady) startStallWatch() else stopStallWatch()
+        if (renewDecoderOnSwap) {
+            // A running player flushes its decoder and keeps it for the next source, so only a
+            // stop lets the decoder choice take effect. The last picture stays on the surface.
+            renewDecoderOnSwap = false
+            exoPlayer.stop()
+        }
         val sourceGen = startSource()
         val source = hlsMediaSource(url, sourceGen)
         exoPlayer.playWhenReady = playWhenReady
@@ -1289,7 +1360,7 @@ class ExoLivePlayerEngine(
             Log.w(TAG, "video decoder taken away (${error.errorCodeName}); keeping ${info.name}")
             return false
         }
-        if (!StalledVideoDecoders.add(info.name)) return false
+        if (!StalledVideoDecoders.addFailed(info.name)) return false
         // A decoder that fails outright is not a stream problem, so no confirmation is needed.
         StalledVideoDecoders.persist(info.name)
         Log.w(TAG, "video decoder failed (${error.errorCodeName}); set aside ${info.name}")
@@ -1847,14 +1918,26 @@ class LivePlayerController(
                 recoverFromVideoStall()
             }
 
+            override fun onVideoDecoderPutBack() {
+                if (recordingMode || released) return
+                if (timeshiftController.onVideoDecoderPutBack()) return
+                val channel = current ?: return
+                // The decoder changes, not the version, so dropStepDownLocked has no say here.
+                Log.w(TAG, "video decoder put back: channel=${channel.id}")
+                retuneAfterShortPause(channel)
+            }
+
             override fun onVideoOverloaded(stalled: Boolean) {
                 if (recordingMode || timeshiftController.isActive) return
-                stepDownVariant(stalled = stalled)
+                // With no lighter version left, a frozen picture is still worth opening again.
+                if (!stepDownVariant(stalled = stalled) && stalled) recoverFromVideoStall()
             }
 
             override fun onVideoSteady() {
                 if (timeshiftController.isActive) return
                 val channel = current ?: return
+                // Freezes hours apart on one channel must not use up its recoveries.
+                stallRecoveries = 0
                 unconfirmedVariant?.let {
                     engine.rememberVariant(channel.id, it)
                     unconfirmedVariant = null
@@ -1940,6 +2023,7 @@ class LivePlayerController(
         engine.selectAutoAudio()
         _textTracks.value = emptyList()
         engine.subtitlesOff()
+        engine.onChannelTuned(channel.id)
         val expected = beginSession(channel)
         _soundEffectsUnavailable.value = false
         engine.clearSoundEffectsFallback()
@@ -1993,7 +2077,8 @@ class LivePlayerController(
     /**
      * Switches the active channel back to full quality ([StreamVariants.SOURCE]), forgets any
      * remembered lower-rate version for it, and locks automatic drop-rate step-downs for the
-     * rest of this tune (a frozen-picture stall overload can still step down).
+     * rest of this tune (a frozen-picture stall overload can still step down). Video decoders that
+     * were set aside get another chance, since a slow replacement may be what made it look bad.
      *
      * From a paused, behind-live, switching, or lost session this ends the HLS session first
      * and returns live, carrying any explicit audio choice and active subtitles over.
@@ -2003,6 +2088,7 @@ class LivePlayerController(
         val channel = current ?: return
         if (variant == StreamVariants.SOURCE) return
         engine.forgetVariant(channel.id)
+        engine.retrySetAsideDecoders()
         variant = StreamVariants.SOURCE
         unconfirmedVariant = null
         variantSteps = 0
@@ -2064,10 +2150,11 @@ class LivePlayerController(
     }
 
     /**
-     * Re-tunes the current channel after the engine set a stalled or failed video decoder
-     * aside, so the stream is prepared on another decoder with a fresh signed URL. A
-     * stalled stream can be minutes old, and its URL lives five minutes. At most
-     * [MAX_STALL_RECOVERIES] per tune; a recording, or a channel that was never tuned, is left alone.
+     * Re-tunes the current channel after its video decoder stalled or failed, so the stream is
+     * prepared with a fresh signed URL on the decoder the engine chose: the same one after a
+     * first stall, another one after that. A stalled stream can be minutes old, and its URL
+     * lives five minutes. At most [MAX_STALL_RECOVERIES] until the video plays steadily again;
+     * a recording, or a channel that was never tuned, is left alone.
      */
     private fun recoverFromVideoStall() {
         if (released || recordingMode) return
@@ -2108,7 +2195,7 @@ class LivePlayerController(
 
     /**
      * Re-tunes the current channel as the next lower-rate version after the video decoder
-     * could not keep up (it drops most frames, or a second decoder stalled). The step is
+     * could not keep up (it drops most frames, or stalls whichever decoder plays it). The step is
      * remembered for this channel across launches only once that version has played steadily
      * outside multi-view, so a momentary hiccup or shared-decoder load cannot stick a channel
      * on a transcoded stream. At most [MAX_VARIANT_STEPS] per tune, and none for a local source
@@ -2116,19 +2203,22 @@ class LivePlayerController(
      *
      * While [dropStepDownLocked] holds after [playFullQuality], drop-rate overloads are ignored
      * and only a [stalled] overload steps down, clearing the lock.
+     *
+     * @return true when the channel is being opened again as a lower-rate version.
      */
-    private fun stepDownVariant(stalled: Boolean) {
-        if (released || recordingMode) return
-        val channel = current ?: return
-        if (!stalled && dropStepDownLocked) return
-        if (channel.id < 0 || variantsUnsupported || variantSteps >= MAX_VARIANT_STEPS) return
-        val next = StreamVariants.next(variant) ?: return
+    private fun stepDownVariant(stalled: Boolean): Boolean {
+        if (released || recordingMode) return false
+        val channel = current ?: return false
+        if (!stalled && dropStepDownLocked) return false
+        if (channel.id < 0 || variantsUnsupported || variantSteps >= MAX_VARIANT_STEPS) return false
+        val next = StreamVariants.next(variant) ?: return false
         if (stalled) dropStepDownLocked = false
         variantSteps++
         variant = next
         unconfirmedVariant = if (engine.canRememberVariant) next else null
         Log.w(TAG, "video overloaded (stalled=$stalled); trying $next: channel=${channel.id}")
         retuneAfterShortPause(channel, clearSoundEffectsFallback = true, clearStreamInfo = true)
+        return true
     }
 
     /** Stops playback, cancels any pending retry and returns to [LiveState.Idle]. */
@@ -2546,7 +2636,9 @@ class LivePlayerController(
 
     private companion object {
         const val TAG: String = "GrainwaveLive"
-        const val MAX_STALL_RECOVERIES: Int = 2
+
+        /** One lone glitch, then a stall that comes back: once on the same decoder, once on another. */
+        const val MAX_STALL_RECOVERIES: Int = 3
         const val MAX_VARIANT_STEPS: Int = 2
         const val STALL_RECOVERY_DELAY_MS: Long = 750L
     }

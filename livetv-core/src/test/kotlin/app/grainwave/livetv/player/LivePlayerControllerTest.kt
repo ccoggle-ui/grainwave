@@ -65,23 +65,94 @@ class LivePlayerControllerTest {
         }
 
     @Test
-    fun `a video stall re-issues the stream after a short pause, at most twice per tune`() =
+    fun `a video stall re-issues the stream after a short pause, at most three times per tune`() =
         withController { controller ->
             controller.tune(CHANNEL_ONE)
             engine.playing()
 
-            repeat(2) {
+            repeat(3) {
                 engine.videoStalled()
                 assertEquals(LiveState.Tuning(CHANNEL), controller.state.value)
                 waits.releaseAll()
             }
-            assertEquals(3, streamSource.requested.size)
-            assertEquals(3, engine.prepared.size)
+            assertEquals(4, streamSource.requested.size)
+            assertEquals(4, engine.prepared.size)
 
             engine.videoStalled()
             waits.releaseAll()
 
-            assertEquals(3, streamSource.requested.size)
+            assertEquals(4, streamSource.requested.size)
+        }
+
+    @Test
+    fun `a decoder put back opens the same version again, while step-downs are locked and stall recoveries spent`() =
+        withController { controller ->
+            engine.preferredVariants[CHANNEL_ONE] = StreamVariants.P720_60
+            controller.tune(CHANNEL_ONE)
+            controller.playFullQuality()
+            waits.releaseAll()
+            repeat(3) {
+                engine.videoStalled()
+                waits.releaseAll()
+            }
+            engine.playing()
+            val issued = streamSource.requested.size
+
+            engine.videoDecoderPutBack()
+            assertEquals(LiveState.Tuning(CHANNEL), controller.state.value)
+            waits.releaseAll()
+
+            assertEquals(issued + 1, streamSource.requested.size)
+            assertEquals("source", streamSource.requestedVariants.last())
+            assertFalse(controller.lighterVersion.value)
+
+            controller.playRecording("Game", "https://example.invalid/rec.ts", hls = false)
+            engine.videoDecoderPutBack()
+            waits.releaseAll()
+            assertEquals(issued + 1, streamSource.requested.size)
+        }
+
+    @Test
+    fun `stall, retry, other decoder, put back and step-downs all fit in one tune, which then stops trying`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+            repeat(2) {
+                engine.videoStalled()
+                waits.releaseAll()
+            }
+            engine.videoDecoderPutBack()
+            waits.releaseAll()
+            repeat(10) {
+                engine.videoOverloaded(stalled = true)
+                waits.releaseAll()
+            }
+
+            // The last one is the stall recovery that was left, once no lighter version was.
+            assertEquals(
+                listOf("source", "source", "source", "source", "p720_60", "p720_30", "p720_30"),
+                streamSource.requestedVariants,
+            )
+        }
+
+    @Test
+    fun `only a tune by the viewer counts as a new channel, and only full quality gives set-aside decoders another chance`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+            engine.videoStalled()
+            waits.releaseAll()
+            engine.videoOverloaded()
+            waits.releaseAll()
+            assertEquals(listOf(CHANNEL_ONE), engine.tunedChannels)
+            assertEquals(0, engine.setAsideRetries)
+
+            controller.playFullQuality()
+            waits.releaseAll()
+            assertEquals(1, engine.setAsideRetries)
+            assertEquals(listOf(CHANNEL_ONE), engine.tunedChannels)
+
+            controller.tune(CHANNEL_B)
+            assertEquals(listOf(CHANNEL_ONE, CHANNEL_TWO), engine.tunedChannels)
+            assertEquals(1, engine.setAsideRetries)
         }
 
     @Test
@@ -131,6 +202,21 @@ class LivePlayerControllerTest {
         }
 
     @Test
+    fun `steady video gives the stall recoveries back within the same tune`() =
+        withController { controller ->
+            controller.tune(CHANNEL_ONE)
+            engine.playing()
+            repeat(6) {
+                engine.videoStalled()
+                waits.releaseAll()
+                engine.playing()
+                engine.videoSteady()
+            }
+
+            assertEquals(7, streamSource.requested.size)
+        }
+
+    @Test
     fun `a gateway with no lower-rate version is not asked again`() =
         withController { controller ->
             streamSource.supportsVariants = false
@@ -169,7 +255,7 @@ class LivePlayerControllerTest {
             assertEquals("p720_60", streamSource.requestedVariants.last())
 
             // Exhaust stall budget and set stream info, explicit audio, and subtitles.
-            repeat(2) {
+            repeat(3) {
                 engine.videoStalled()
                 waits.releaseAll()
             }
@@ -295,7 +381,7 @@ class LivePlayerControllerTest {
     fun `a new tune gives the stall recovery budget back and a recording ignores a stall`() =
         withController { controller ->
             controller.tune(CHANNEL_ONE)
-            repeat(2) {
+            repeat(3) {
                 engine.videoStalled()
                 waits.releaseAll()
             }
@@ -303,12 +389,12 @@ class LivePlayerControllerTest {
             controller.tune(CHANNEL_ONE)
             engine.videoStalled()
             waits.releaseAll()
-            assertEquals(5, streamSource.requested.size)
+            assertEquals(6, streamSource.requested.size)
 
             controller.playRecording("Game", "https://example.invalid/rec.ts", hls = false)
             engine.videoStalled()
             waits.releaseAll()
-            assertEquals(5, streamSource.requested.size)
+            assertEquals(6, streamSource.requested.size)
         }
 
     @Test
@@ -316,7 +402,7 @@ class LivePlayerControllerTest {
         withController { controller ->
             controller.tune(CHANNEL_ONE)
             assertEquals(listOf("stop", "clearFallback", "prepare"), engine.fallbackOrder)
-            repeat(2) {
+            repeat(3) {
                 engine.videoStalled()
                 waits.releaseAll()
             }
@@ -326,8 +412,8 @@ class LivePlayerControllerTest {
             assertEquals(LiveState.Tuning(CHANNEL), controller.state.value)
             waits.releaseAll()
 
-            assertEquals(4, streamSource.requested.size)
-            assertEquals(4, engine.prepared.size)
+            assertEquals(5, streamSource.requested.size)
+            assertEquals(5, engine.prepared.size)
             // Only the tune itself: clearing it here would decode the sound again, and fail again.
             assertEquals(1, engine.fallbackClears)
 
@@ -346,7 +432,7 @@ class LivePlayerControllerTest {
             assertEquals(listOf("stop", "clearFallback", "prepareRecording"), engine.fallbackOrder)
             engine.soundEffectsSetAside()
             waits.releaseAll()
-            assertEquals(6, streamSource.requested.size)
+            assertEquals(7, streamSource.requested.size)
 
             engine.fallbackOrder.clear()
             controller.stop()
@@ -886,6 +972,18 @@ private class FakeLivePlayerEngine : LivePlayerEngine {
         preferredVariants.remove(channelId)
     }
 
+    val tunedChannels = mutableListOf<Int>()
+    var setAsideRetries: Int = 0
+        private set
+
+    override fun onChannelTuned(channelId: Int) {
+        tunedChannels += channelId
+    }
+
+    override fun retrySetAsideDecoders() {
+        setAsideRetries++
+    }
+
     val calls = mutableListOf<String>()
     val fallbackOrder = mutableListOf<String>()
     val prepared = mutableListOf<String>()
@@ -980,6 +1078,10 @@ private class FakeLivePlayerEngine : LivePlayerEngine {
 
     fun videoStalled() {
         listener?.onVideoStalled()
+    }
+
+    fun videoDecoderPutBack() {
+        listener?.onVideoDecoderPutBack()
     }
 
     fun soundEffectsSetAside() {

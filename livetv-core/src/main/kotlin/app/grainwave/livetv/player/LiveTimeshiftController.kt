@@ -313,7 +313,8 @@ internal class LiveTimeshiftController(
 
     /**
      * Handles a decoder stall or failure while timeshifted by re-preparing the same HLS URL
-     * at the same position (the engine has already set the bad decoder aside).
+     * at the same position (the engine has already chosen the decoder to play it on). At most
+     * [MAX_STALL_RECOVERIES] per session.
      */
     fun onVideoStalled(): Boolean {
         if (!isActive) return false
@@ -330,6 +331,20 @@ internal class LiveTimeshiftController(
         }
         timeshiftStallRecoveries++
         Log.w(TAG, "timeshift video stall recovery $timeshiftStallRecoveries: channel=${liveChannel?.id}")
+        if (!awaitingSwapReady) captureHealthySnapshot()
+        reprepareAtLastPosition(hlsUrl)
+        return true
+    }
+
+    /**
+     * Re-prepares like [onVideoStalled] after the engine put a decoder back because its replacement
+     * drops most frames. The picture still moves, so this never ends the session: the engine puts
+     * each decoder back at most once, and the stall budget is not touched.
+     */
+    fun onVideoDecoderPutBack(): Boolean {
+        if (!isActive) return false
+        val hlsUrl = activeHlsUrl.takeIf { swappedToHls } ?: return true
+        redrawSeekInFlight = false
         if (!awaitingSwapReady) captureHealthySnapshot()
         reprepareAtLastPosition(hlsUrl)
         return true
@@ -1315,7 +1330,9 @@ internal class LiveTimeshiftController(
         private const val MAX_CATCHUP_AHEAD_MS: Long = 30_000L
         private const val MAX_REFINE_CORRECTION_MS: Long = 30_000L
         private const val MAX_SKIP_PTS_DELTA_MS: Long = 12L * 60L * 60L * 1_000L
-        private const val MAX_STALL_RECOVERIES: Int = 2
+
+        /** One lone glitch, then a stall that comes back: once on the same decoder, once on another. */
+        private const val MAX_STALL_RECOVERIES: Int = 3
 
         /** Waits between failed pause and resume calls, far inside the server's 45 s idle rule. */
         private val SERVER_PAUSE_RETRY_MS: List<Long> = listOf(1_000L, 2_000L, 4_000L, 8_000L)

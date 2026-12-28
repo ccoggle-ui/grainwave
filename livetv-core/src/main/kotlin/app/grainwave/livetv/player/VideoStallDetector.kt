@@ -79,12 +79,18 @@ internal class VideoStallDetector(
 /**
  * Fires once after the video has shown new frames at every sample for [steadyForMs]: the
  * proof that a switch (another decoder, a lower-rate stream) actually fixed playback.
+ *
+ * @param maxDropShare the most frames, as a share of all, that may be dropped in that time; more
+ *   restart the wait. The default accepts any number.
  */
 internal class SteadyVideoDetector(
     private val steadyForMs: Long = STEADY_FOR_MS,
+    private val maxDropShare: Double = 1.0,
 ) {
     private var lastFrames: Long = NONE
     private var sinceMs: Long = 0L
+    private var sinceFrames: Long = 0L
+    private var sinceDropped: Long = 0L
     private var fired: Boolean = false
 
     fun reset() {
@@ -96,16 +102,32 @@ internal class SteadyVideoDetector(
         nowMs: Long,
         frames: Long,
         eligible: Boolean,
+        dropped: Long = 0L,
     ): Boolean {
         val progressed = frames > 0L && lastFrames != NONE && frames > lastFrames
         lastFrames = frames
         if (!eligible || !progressed) {
-            sinceMs = nowMs
+            startWait(nowMs, frames, dropped)
             return false
         }
         if (fired || nowMs - sinceMs < steadyForMs) return false
+        val droppedSince = dropped - sinceDropped
+        if (droppedSince > maxDropShare * (frames - sinceFrames + droppedSince)) {
+            startWait(nowMs, frames, dropped)
+            return false
+        }
         fired = true
         return true
+    }
+
+    private fun startWait(
+        nowMs: Long,
+        frames: Long,
+        dropped: Long,
+    ) {
+        sinceMs = nowMs
+        sinceFrames = frames
+        sinceDropped = dropped
     }
 
     companion object {
@@ -179,19 +201,21 @@ internal class DropRateDetector(
 }
 
 /**
- * Video decoders set aside after a stall, so the next prepare skips them.
+ * Video decoders set aside after repeated stalls or an error, so the next prepare skips them.
  *
  * [add] sets one aside for this process only. A stall on a stream that is itself broken
- * would look the same as a stalled decoder, so the engine calls [persist] only after the
- * next decoder has shown video for a while, and [revoke] if that one stalls too. A
- * persisted entry is remembered across launches, and dropped when the device's build
- * fingerprint changes (a system update can fix a codec) or after [TTL_MS], which gives the
- * hardware decoder another chance now and then.
+ * would look the same as a stalled decoder, so [StalledDecoderPolicy] calls [persist] only
+ * after the next decoder has played well for a while, and [revoke] if that one stalls too or
+ * cannot keep up. A persisted entry is remembered across launches, and dropped when the
+ * device's build fingerprint changes (a system update can fix a codec) or after [TTL_MS],
+ * which gives the hardware decoder another chance now and then.
  */
-internal object StalledVideoDecoders {
+internal object StalledVideoDecoders : SetAsideDecoders {
     const val TTL_MS: Long = 14L * 24 * 60 * 60 * 1000
 
     private val names: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val failed: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val slowReplacements: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     @Volatile
     private var store: SharedPreferences? = null
@@ -215,25 +239,44 @@ internal object StalledVideoDecoders {
         editor.apply()
     }
 
-    /** Sets [name] aside for this process; true when it was not already. */
-    fun add(name: String): Boolean = names.add(name)
+    override fun add(name: String): Boolean = names.add(name)
 
-    /** Remembers [name] across launches; call only once another decoder has proved the stream plays. */
-    fun persist(
-        name: String,
-        nowMs: Long = System.currentTimeMillis(),
-    ) {
-        names.add(name)
-        store?.edit()?.putString(name, "$fingerprint$SEPARATOR$nowMs")?.apply()
+    /** [add] for a decoder that failed with an error. */
+    fun addFailed(name: String): Boolean {
+        failed.add(name)
+        return names.add(name)
     }
 
-    /** Puts [name] back: the stall was the stream, not the decoder. */
-    fun revoke(name: String) {
+    /** Remembers [name] across launches; after a stall, only once another decoder has proved the stream plays. */
+    override fun persist(name: String) {
+        names.add(name)
+        store?.edit()?.putString(name, "$fingerprint$SEPARATOR${System.currentTimeMillis()}")?.apply()
+    }
+
+    /** Puts [name] back: the stall was the stream's fault, or the replacement is worse. */
+    override fun revoke(name: String) {
         names.remove(name)
         store?.edit()?.remove(name)?.apply()
     }
 
-    fun contains(name: String): Boolean = name in names
+    override fun clear() {
+        store?.edit()?.let { editor ->
+            names.forEach { editor.remove(it) }
+            editor.apply()
+        }
+        names.clear()
+        failed.clear()
+    }
+
+    override fun contains(name: String): Boolean = name in names
+
+    override fun hasFailed(name: String): Boolean = name in failed
+
+    override fun noteSlowReplacement(name: String) {
+        slowReplacements.add(name)
+    }
+
+    override fun hasSlowReplacement(name: String): Boolean = name in slowReplacements
 
     fun snapshot(): Set<String> = names.toSet()
 
@@ -254,6 +297,8 @@ internal object StalledVideoDecoders {
     /** Tests only. */
     fun clearForTest() {
         names.clear()
+        failed.clear()
+        slowReplacements.clear()
         store = null
         fingerprint = ""
     }
