@@ -150,7 +150,7 @@ Play build hides in-app account creation (sign-up, first-admin setup, invite cla
 
 The 15-line cap applies per seam. Branding resource rewrites (string catalogs and removed Silo drawables) and generated metadata are exempt from it.
 
-The owner accepted the TV shell and verification-metadata exceptions earlier. The other entries below are listed for owner confirmation. Listing them here does not record approval. Counts are `git diff --numstat upstream/main`, measured 2026-12-26 against `ba1894e00`. Per-seam counts within a file were not all re-measured individually.
+The owner accepted the TV shell and verification-metadata exceptions earlier. The other entries below are listed for owner confirmation. Listing them here does not record approval. Counts are `git diff --numstat upstream/main`, measured 2026-12-26 against `ba1894e00`; the 2026-12-28 merge of Silo 1.2.0 (35), `8041c26c4`, had no conflicts and added no seams. Per-seam counts within a file were not all re-measured individually.
 
 | File | Changed lines | What the lines are | Status |
 |------|---------------|--------------------|--------|
