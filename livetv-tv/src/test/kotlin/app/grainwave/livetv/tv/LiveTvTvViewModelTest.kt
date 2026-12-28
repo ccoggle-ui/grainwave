@@ -127,7 +127,8 @@ class LiveTvTvViewModelTest {
             it.selectedGroupId == "20" && it.programmesByChannel.containsKey(2)
         }
         assertEquals(listOf("2"), switched.channels.map { it.channelId })
-        assertEquals(GuideFocus(row = 0, column = 0), switched.focusedPosition)
+        assertEquals(0, switched.focusedPosition.row)
+        assertEquals("2026-12-03T18:00:00Z", switched.focusedProgramme?.start)
         assertEquals("2", switched.focusedChannel?.channelId)
         assertFalse("group 20 must not expose channel 1 programmes", switched.programmesByChannel.containsKey(1))
         assertFalse("group 20 must not expose channel 3 programmes", switched.programmesByChannel.containsKey(3))

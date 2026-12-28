@@ -78,7 +78,7 @@ class GuideStateMachineTest {
     }
 
     @Test
-    fun `selecting a group resets focus and keeps only that group's programmes`() = runTest {
+    fun `selecting a group focuses the first row at the window start and keeps only that group's programmes`() = runTest {
         val fixture = Fixture(this)
         fixture.machine.state.first { it.programmesByChannel.containsKey(2) }
 
@@ -88,7 +88,8 @@ class GuideStateMachineTest {
             it.selectedGroupId == "10" && it.programmesByChannel.containsKey(1)
         }
         assertEquals(listOf("1", "3"), state.channels.map { it.channelId })
-        assertEquals(GuideFocus(row = 0, column = 0), state.focusedPosition)
+        assertEquals(0, state.focusedPosition.row)
+        assertEquals(AIRING_START, state.focusedProgramme?.start)
         assertFalse("group 10 must not expose channel 2 programmes", state.programmesByChannel.containsKey(2))
     }
 

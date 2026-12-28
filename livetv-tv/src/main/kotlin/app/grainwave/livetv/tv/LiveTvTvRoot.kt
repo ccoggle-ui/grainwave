@@ -146,6 +146,7 @@ import app.grainwave.livetv.tv.player.isSleepTimerWarningVisible
 import app.grainwave.livetv.tv.player.shouldClearSleepTimerOnDispose
 import app.grainwave.livetv.tv.player.shouldEndSleepTimerOnScreenChange
 import app.grainwave.livetv.tv.player.shouldSuppressGuidePreview
+import app.grainwave.livetv.tv.reminders.LiveReminderBannerFocus
 import app.grainwave.livetv.tv.reminders.LiveReminderBannerHost
 import app.grainwave.livetv.tv.reminders.RemindersTvScreen
 import app.grainwave.livetv.tv.search.LiveSearchRoute
@@ -243,6 +244,9 @@ object LiveTvBackOwnership {
      * the destination that replaced it. Defaults to true for standalone hosts without the shell.
      */
     var routeActive: Boolean by mutableStateOf(true)
+
+    /** Whether the shell must step aside for Back: a Live TV screen owns it, or the reminder banner has focus. */
+    fun ownsBack(onLiveTv: Boolean): Boolean = (onLiveTv && screenOwnsBack) || LiveReminderBannerFocus.hasFocus
 }
 
 /**
