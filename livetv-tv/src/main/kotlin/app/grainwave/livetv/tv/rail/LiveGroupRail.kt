@@ -93,11 +93,12 @@ private const val REVEAL_MAX_FRAMES: Int = 60
 
 /**
  * Left-hand channel group rail for the Live TV guide. Stateless apart from the focus memory of
- * the last row the user visited, which lives in [rememberSaveable] because it is UI state.
+ * the last row the user visited while the rail is open, which lives in [rememberSaveable] because
+ * it is UI state.
  *
  * Collapsed, the rail is a narrow handle. Moving focus onto the handle (the caller points the
- * guide's first column's `left` at [railFocusRequester]) opens it, and focus lands on the last
- * row visited. Leaving the rail collapses it again. Pressing right from a row moves focus to
+ * guide's first column's `left` at [railFocusRequester]) opens it, and focus lands on the selected
+ * group. Leaving the rail collapses it again. Pressing right from a row moves focus to
  * [guideFocusRequester].
  *
  * [groups] is the `ChannelRepository` group list: Favorites, All, then the gateway groups. When
@@ -129,7 +130,12 @@ fun LiveGroupRail(
     // Cleared once focus reaches a group row or the rail collapses, so later visits restore a group as usual.
     var entryOnEdit by remember { mutableStateOf(enterOnEditGroups && onEditGroups != null) }
     val canExpand = groups.isNotEmpty() || onEditGroups != null
-    LaunchedEffect(expanded) { if (!expanded) entryOnEdit = false }
+    LaunchedEffect(expanded) {
+        if (!expanded) {
+            entryOnEdit = false
+            lastFocusedGroupId = null
+        }
+    }
     LaunchedEffect(expanded, canExpand) { if (expanded && !canExpand) onExpandedChange(false) }
 
     val restoreId = lastFocusedGroupId?.takeIf { id -> groups.any { it.id == id } } ?: selectedGroupId
