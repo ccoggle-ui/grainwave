@@ -177,7 +177,7 @@ internal fun LiveRecordPauseBarButton(
         restColor = Color.White.copy(alpha = 0.14f),
         textStyle = LiveTvType.dialogButton(),
         minHeight = 44.dp,
-        horizontalPadding = 22.dp,
+        horizontalPadding = 16.dp,
         modifier = modifier.testTag(LiveRecordTags.PAUSE_BAR_BUTTON),
     )
 }

@@ -20,6 +20,10 @@
     <string name="livetv_player_recording">Recording</string>
     <!-- Pausing live TV. %1$s is a duration such as 12:34 or 1:02:03. -->
     <string name="livetv_player_behind_live">Behind live %1$s</string>
+    <string name="livetv_player_play">Play</string>
+    <string name="livetv_player_pause">Pause</string>
+    <string name="livetv_player_seek_back_10">Back 10 seconds</string>
+    <string name="livetv_player_seek_forward_10">Forward 10 seconds</string>
     <string name="livetv_player_go_live">Go to live</string>
     <string name="livetv_player_pause_state_paused">Paused</string>
     <string name="livetv_player_pause_state_starting">Starting playback</string>

@@ -151,11 +151,11 @@ class LivePlayerKeysTest {
     }
 
     @Test
-    fun downReachesGoToLiveOnlyFromTheVisiblePauseBar() {
+    fun downReachesPlayPauseOnlyFromTheVisiblePauseBar() {
         assertKey(
             LiveKeyMap.KEYCODE_DPAD_DOWN,
             paused,
-            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.GoLive),
+            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.PlayPause),
             barVisible = true,
         )
         assertKey(LiveKeyMap.KEYCODE_DPAD_DOWN, behindLive, LivePlayerKeyOutcome.Zap(ZapDirection.DOWN))
@@ -164,7 +164,7 @@ class LivePlayerKeysTest {
     }
 
     @Test
-    fun pauseBarWalksGoToLiveAndAudioWithoutRecordOrSubtitlesAndStopsAtBothEnds() {
+    fun pauseBarWalksCoreButtonsWithoutOptionalOnesAndStopsAtBothEnds() {
         fun barKey(keyCode: Int, focused: LivePauseBarButton, timeshift: LiveTimeshift = paused): LivePlayerKeyOutcome =
             livePlayerKeyOutcome(
                 keyCode,
@@ -176,20 +176,22 @@ class LivePlayerKeysTest {
                 subtitlesVisible = false,
             )
 
-        assertEquals(LivePlayerKeyOutcome.Ignored, barKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, LivePauseBarButton.GoLive))
-        assertEquals(
-            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Audio),
-            barKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, LivePauseBarButton.GoLive),
+        val core = listOf(
+            LivePauseBarButton.SeekBack,
+            LivePauseBarButton.PlayPause,
+            LivePauseBarButton.SeekForward,
+            LivePauseBarButton.GoLive,
+            LivePauseBarButton.Audio,
         )
-        assertEquals(
-            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.GoLive),
-            barKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, LivePauseBarButton.Audio),
-        )
-        assertEquals(LivePlayerKeyOutcome.Ignored, barKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, LivePauseBarButton.Audio))
+        assertEquals(LivePlayerKeyOutcome.Ignored, barKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, core.first()))
+        core.zipWithNext().forEach { (from, to) ->
+            assertEquals("$from Right", LivePlayerKeyOutcome.FocusPauseBar(to), barKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, from))
+            assertEquals("$to Left", LivePlayerKeyOutcome.FocusPauseBar(from), barKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, to))
+        }
+        assertEquals(LivePlayerKeyOutcome.Ignored, barKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, core.last()))
 
-        listOf(LivePauseBarButton.GoLive, LivePauseBarButton.Audio).forEach { button ->
+        core.forEach { button ->
             assertEquals("$button Up", LivePlayerKeyOutcome.LeavePauseBar, barKey(LiveKeyMap.KEYCODE_DPAD_UP, button))
-            assertEquals("$button Back", LivePlayerKeyOutcome.LeavePauseBar, barKey(LIVE_PLAYER_KEYCODE_BACK, button, behindLive))
             assertEquals("$button Down", LivePlayerKeyOutcome.Ignored, barKey(LiveKeyMap.KEYCODE_DPAD_DOWN, button))
         }
         assertEquals(LivePlayerKeyOutcome.GoLive, barKey(LiveKeyMap.KEYCODE_DPAD_CENTER, LivePauseBarButton.GoLive))
@@ -210,7 +212,7 @@ class LivePlayerKeysTest {
                 subtitlesVisible = true,
             )
 
-        assertEquals(LivePlayerKeyOutcome.Ignored, barKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, LivePauseBarButton.GoLive))
+        assertEquals(LivePlayerKeyOutcome.Ignored, barKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, LivePauseBarButton.SeekBack))
         assertEquals(
             LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Audio),
             barKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, LivePauseBarButton.GoLive),
@@ -246,7 +248,7 @@ class LivePlayerKeysTest {
                 fullQualityVisible = true,
             )
 
-        assertEquals(LivePlayerKeyOutcome.Ignored, barKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, LivePauseBarButton.GoLive))
+        assertEquals(LivePlayerKeyOutcome.Ignored, barKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, LivePauseBarButton.SeekBack))
         assertEquals(
             LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Audio),
             barKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, LivePauseBarButton.GoLive),
@@ -287,8 +289,163 @@ class LivePlayerKeysTest {
             assertEquals("$hidden OK", LivePlayerKeyOutcome.ResumeLive, staleKey(LiveKeyMap.KEYCODE_DPAD_CENTER))
             assertEquals(
                 "$hidden Down",
-                LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.GoLive),
+                LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.PlayPause),
                 staleKey(LiveKeyMap.KEYCODE_DPAD_DOWN),
+            )
+        }
+    }
+
+    @Test
+    fun okOnPlayPauseMatchesUnfocusedOkInEveryState() {
+        val expected = listOf(
+            LiveTimeshift.Unavailable to LivePlayerKeyOutcome.OpenMiniGuide,
+            LiveTimeshift.Live to LivePlayerKeyOutcome.PauseLive,
+            switching to LivePlayerKeyOutcome.ResumeLive,
+            switchingToPlay to LivePlayerKeyOutcome.ResumeLive,
+            paused to LivePlayerKeyOutcome.ResumeLive,
+            behindLive to LivePlayerKeyOutcome.PauseLive,
+            lost to LivePlayerKeyOutcome.GoLive,
+        )
+        expected.forEach { (timeshift, outcome) ->
+            listOf(LiveKeyMap.KEYCODE_DPAD_CENTER, LiveKeyMap.KEYCODE_ENTER).forEach { keyCode ->
+                assertEquals(
+                    "$timeshift / key $keyCode",
+                    outcome,
+                    livePlayerKeyOutcome(
+                        keyCode,
+                        digitsPending = false,
+                        timeshift = timeshift,
+                        pauseBarVisible = true,
+                        focusedPauseBarButton = LivePauseBarButton.PlayPause,
+                    ),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun okOnSeekButtonsSeeksWhilePausedOrBehindLiveAndIgnoresOtherStates() {
+        val cases = listOf(
+            LivePauseBarButton.SeekBack to -LIVE_SEEK_STEP_MS,
+            LivePauseBarButton.SeekForward to LIVE_SEEK_STEP_MS,
+        )
+        cases.forEach { (button, deltaMs) ->
+            listOf(LiveKeyMap.KEYCODE_DPAD_CENTER, LiveKeyMap.KEYCODE_ENTER).forEach { keyCode ->
+                listOf(paused, behindLive).forEach { timeshift ->
+                    assertEquals(
+                        "$button / $timeshift / key $keyCode",
+                        LivePlayerKeyOutcome.SeekLive(deltaMs),
+                        livePlayerKeyOutcome(
+                            keyCode,
+                            digitsPending = false,
+                            timeshift = timeshift,
+                            pauseBarVisible = true,
+                            focusedPauseBarButton = button,
+                        ),
+                    )
+                }
+                listOf(LiveTimeshift.Unavailable, LiveTimeshift.Live, switching, switchingToPlay, lost).forEach { timeshift ->
+                    assertEquals(
+                        "$button / $timeshift / key $keyCode",
+                        LivePlayerKeyOutcome.Ignored,
+                        livePlayerKeyOutcome(
+                            keyCode,
+                            digitsPending = false,
+                            timeshift = timeshift,
+                            pauseBarVisible = true,
+                            focusedPauseBarButton = button,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun backOnTransportButtonsMatchesUnfocusedBackAndOnOtherButtonsFocusesPlayPause() {
+        val transport = listOf(
+            LivePauseBarButton.SeekBack,
+            LivePauseBarButton.PlayPause,
+            LivePauseBarButton.SeekForward,
+        )
+        transport.forEach { button ->
+            assertEquals(
+                "$button behindLive visible",
+                LivePlayerKeyOutcome.HidePauseBar,
+                livePlayerKeyOutcome(
+                    LIVE_PLAYER_KEYCODE_BACK,
+                    digitsPending = false,
+                    timeshift = behindLive,
+                    pauseBarVisible = true,
+                    focusedPauseBarButton = button,
+                ),
+            )
+            assertEquals(
+                "$button behindLive hidden",
+                LivePlayerKeyOutcome.ReturnToGuide,
+                livePlayerKeyOutcome(
+                    LIVE_PLAYER_KEYCODE_BACK,
+                    digitsPending = false,
+                    timeshift = behindLive,
+                    pauseBarVisible = false,
+                    focusedPauseBarButton = button,
+                ),
+            )
+            listOf(paused, switching, switchingToPlay).forEach { timeshift ->
+                assertEquals(
+                    "$button $timeshift",
+                    LivePlayerKeyOutcome.ReturnToGuide,
+                    livePlayerKeyOutcome(
+                        LIVE_PLAYER_KEYCODE_BACK,
+                        digitsPending = false,
+                        timeshift = timeshift,
+                        pauseBarVisible = true,
+                        focusedPauseBarButton = button,
+                    ),
+                )
+            }
+        }
+
+        val secondary = listOf(
+            LivePauseBarButton.GoLive,
+            LivePauseBarButton.Record,
+            LivePauseBarButton.Audio,
+            LivePauseBarButton.Subtitles,
+            LivePauseBarButton.FullQuality,
+        )
+        secondary.forEach { button ->
+            listOf(paused, behindLive, switching).forEach { timeshift ->
+                assertEquals(
+                    "$button $timeshift",
+                    LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.PlayPause),
+                    livePlayerKeyOutcome(
+                        LIVE_PLAYER_KEYCODE_BACK,
+                        digitsPending = false,
+                        timeshift = timeshift,
+                        pauseBarVisible = true,
+                        focusedPauseBarButton = button,
+                        recordVisible = true,
+                        subtitlesVisible = true,
+                        fullQualityVisible = true,
+                    ),
+                )
+            }
+        }
+
+        LivePauseBarButton.entries.forEach { button ->
+            assertEquals(
+                "$button digitsPending",
+                LivePlayerKeyOutcome.CancelNumber,
+                livePlayerKeyOutcome(
+                    LIVE_PLAYER_KEYCODE_BACK,
+                    digitsPending = true,
+                    timeshift = behindLive,
+                    pauseBarVisible = true,
+                    focusedPauseBarButton = button,
+                    recordVisible = true,
+                    subtitlesVisible = true,
+                    fullQualityVisible = true,
+                ),
             )
         }
     }
@@ -324,50 +481,31 @@ class LivePlayerKeysTest {
     }
 
     @Test
-    fun leftAndRightWalkAllFivePauseBarButtonsAndUpOrBackLeavesThem() {
+    fun leftAndRightWalkAllEightPauseBarButtonsAndUpLeavesThem() {
         assertEquals(
-            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.GoLive),
+            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.PlayPause),
             recordKey(LiveKeyMap.KEYCODE_DPAD_DOWN, paused, subtitlesVisible = true, fullQualityVisible = true),
         )
+        val all = LivePauseBarButton.entries
         assertEquals(
             LivePlayerKeyOutcome.Ignored,
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.GoLive, subtitlesVisible = true, fullQualityVisible = true),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, all.first(), subtitlesVisible = true, fullQualityVisible = true),
         )
-        assertEquals(
-            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Record),
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.GoLive, subtitlesVisible = true, fullQualityVisible = true),
-        )
-        assertEquals(
-            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.GoLive),
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.Record, subtitlesVisible = true, fullQualityVisible = true),
-        )
-        assertEquals(
-            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Audio),
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.Record, subtitlesVisible = true, fullQualityVisible = true),
-        )
-        assertEquals(
-            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Record),
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.Audio, subtitlesVisible = true, fullQualityVisible = true),
-        )
-        assertEquals(
-            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Subtitles),
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.Audio, subtitlesVisible = true, fullQualityVisible = true),
-        )
-        assertEquals(
-            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Audio),
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.Subtitles, subtitlesVisible = true, fullQualityVisible = true),
-        )
-        assertEquals(
-            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.FullQuality),
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.Subtitles, subtitlesVisible = true, fullQualityVisible = true),
-        )
-        assertEquals(
-            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.Subtitles),
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, LivePauseBarButton.FullQuality, subtitlesVisible = true, fullQualityVisible = true),
-        )
+        all.zipWithNext().forEach { (from, to) ->
+            assertEquals(
+                "$from Right",
+                LivePlayerKeyOutcome.FocusPauseBar(to),
+                recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, from, subtitlesVisible = true, fullQualityVisible = true),
+            )
+            assertEquals(
+                "$to Left",
+                LivePlayerKeyOutcome.FocusPauseBar(from),
+                recordKey(LIVE_PLAYER_KEYCODE_DPAD_LEFT, paused, to, subtitlesVisible = true, fullQualityVisible = true),
+            )
+        }
         assertEquals(
             LivePlayerKeyOutcome.Ignored,
-            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, LivePauseBarButton.FullQuality, subtitlesVisible = true, fullQualityVisible = true),
+            recordKey(LIVE_PLAYER_KEYCODE_DPAD_RIGHT, paused, all.last(), subtitlesVisible = true, fullQualityVisible = true),
         )
         // Without Full quality, Subtitles is the right end.
         assertEquals(
@@ -400,16 +538,23 @@ class LivePlayerKeysTest {
                 LivePlayerKeyOutcome.Ignored,
                 recordKey(LiveKeyMap.KEYCODE_DPAD_DOWN, paused, button, subtitlesVisible = true, fullQualityVisible = true),
             )
-            assertEquals(
-                "$button Back",
-                LivePlayerKeyOutcome.LeavePauseBar,
-                recordKey(LIVE_PLAYER_KEYCODE_BACK, behindLive, button, subtitlesVisible = true, fullQualityVisible = true),
-            )
         }
     }
 
     @Test
     fun okPressesEachPauseBarButtonAndChannelKeysStillZap() {
+        assertEquals(
+            LivePlayerKeyOutcome.SeekLive(-LIVE_SEEK_STEP_MS),
+            recordKey(LiveKeyMap.KEYCODE_DPAD_CENTER, paused, LivePauseBarButton.SeekBack, subtitlesVisible = true, fullQualityVisible = true),
+        )
+        assertEquals(
+            LivePlayerKeyOutcome.ResumeLive,
+            recordKey(LiveKeyMap.KEYCODE_DPAD_CENTER, paused, LivePauseBarButton.PlayPause, subtitlesVisible = true, fullQualityVisible = true),
+        )
+        assertEquals(
+            LivePlayerKeyOutcome.SeekLive(LIVE_SEEK_STEP_MS),
+            recordKey(LiveKeyMap.KEYCODE_DPAD_CENTER, paused, LivePauseBarButton.SeekForward, subtitlesVisible = true, fullQualityVisible = true),
+        )
         assertEquals(
             LivePlayerKeyOutcome.GoLive,
             recordKey(LiveKeyMap.KEYCODE_DPAD_CENTER, paused, LivePauseBarButton.GoLive, subtitlesVisible = true, fullQualityVisible = true),

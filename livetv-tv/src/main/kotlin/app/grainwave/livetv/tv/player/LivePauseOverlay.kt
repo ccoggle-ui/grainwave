@@ -5,18 +5,18 @@ import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -50,6 +50,7 @@ import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
 import app.grainwave.livetv.tv.ui.LiveTvDialogButton
+import app.grainwave.livetv.tv.ui.LiveTvDialogIconButton
 import app.grainwave.livetv.tv.ui.LiveTvShapes
 import app.grainwave.livetv.tv.ui.LiveTvSpinner
 import app.grainwave.livetv.tv.ui.LiveTvType
@@ -68,13 +69,16 @@ internal const val LIVE_PAUSE_MESSAGE_TIMEOUT_MS: Long = 5_000L
 
 private const val WATCHED_MINUTE_MS: Long = 60_000L
 
-private val PAUSE_INDICATOR_SIZE = 44.dp
 private val TOP_ROW_SPACING = 16.dp
-private val BUTTON_ROW_START_INSET = PAUSE_INDICATOR_SIZE + TOP_ROW_SPACING
+private val ACTION_ROW_SPACING = 10.dp
+private val ACTION_BUTTON_HORIZONTAL_PADDING = 18.dp
 
 /** Test tags for the live-pause overlays. */
 object LivePauseOverlayTags {
     const val BAR: String = "live_pause_bar"
+    const val SEEK_BACK: String = "live_pause_seek_back"
+    const val PLAY_PAUSE: String = "live_pause_play_pause"
+    const val SEEK_FORWARD: String = "live_pause_seek_forward"
     const val GO_LIVE: String = "live_pause_go_live"
     const val AUDIO: String = "live_pause_audio"
     const val SUBTITLES: String = "live_pause_subtitles"
@@ -222,12 +226,12 @@ private fun rememberBehindLiveMs(timeshiftFlow: StateFlow<LiveTimeshift>): Long 
 }
 
 /**
- * The bar along the bottom while a channel is paused or behind live: what is on, whether it plays,
- * its resolution, bitrate and formats, how far behind live it is, and the action row ("Go to live",
- * "Record" when available, "Audio", "Subtitles" when the channel has text tracks, and "Full
- * quality" while a lighter version plays). The host owns the keys and moves focus between the
- * buttons through [goLiveFocus], [recordButton], [audioFocus], [subtitlesFocus] and
- * [fullQualityFocus].
+ * The bar along the bottom while a channel is paused or behind live: what is on, its resolution,
+ * bitrate and formats, how far behind live it is, and the action row (Back 10 s, Play/Pause,
+ * Forward 10 s, "Go to live", "Record" when available, "Audio", "Subtitles" when the channel has
+ * text tracks, and "Full quality" while a lighter version plays). The host owns the keys and moves
+ * focus between the buttons through [seekBackFocus], [playPauseFocus], [seekForwardFocus],
+ * [goLiveFocus], [recordButton], [audioFocus], [subtitlesFocus] and [fullQualityFocus].
  */
 @Composable
 internal fun LivePauseBar(
@@ -239,6 +243,12 @@ internal fun LivePauseBar(
     streamInfo: StateFlow<LiveStreamInfo?>,
     switchingFrozenAtMs: Long,
     nowUtcMs: Long,
+    seekBackFocus: FocusRequester,
+    onSeekBack: () -> Unit,
+    playPauseFocus: FocusRequester,
+    onPlayPause: () -> Unit,
+    seekForwardFocus: FocusRequester,
+    onSeekForward: () -> Unit,
     goLiveFocus: FocusRequester,
     onGoLive: () -> Unit,
     audioFocus: FocusRequester,
@@ -254,6 +264,22 @@ internal fun LivePauseBar(
     /** Re-opens the channel live at full quality; null hides the button unless a lighter version plays. */
     onFullQuality: (() -> Unit)? = null,
 ) {
+    val starting = timeshiftMode is LiveTimeshiftMode.Switching && timeshiftMode.resumeRequested
+    val playing = timeshiftMode is LiveTimeshiftMode.BehindLive
+    val pauseStateLabel = stringResource(
+        when {
+            starting -> R.string.livetv_player_pause_state_starting
+            playing -> R.string.livetv_player_pause_state_playing
+            else -> R.string.livetv_player_pause_state_paused
+        },
+    )
+    val playPauseDescription = stringResource(
+        when {
+            starting -> R.string.livetv_player_pause_state_starting
+            playing -> R.string.livetv_player_pause
+            else -> R.string.livetv_player_play
+        },
+    )
     val shape = RoundedCornerShape(16.dp)
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -270,10 +296,16 @@ internal fun LivePauseBar(
             horizontalArrangement = Arrangement.spacedBy(TOP_ROW_SPACING),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            PauseIndicator(timeshiftMode)
+            // The bar's live region sits on this column rather than on the row with the ticking
+            // behind-live time, so TalkBack announces each state change once and never every second.
             Column(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics {
+                        contentDescription = pauseStateLabel
+                        liveRegion = LiveRegionMode.Polite
+                    },
             ) {
                 Text(
                     text = if (channelNumber.isEmpty()) channelName else "$channelNumber  $channelName",
@@ -299,13 +331,59 @@ internal fun LivePauseBar(
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(start = BUTTON_ROW_START_INSET),
+            horizontalArrangement = Arrangement.spacedBy(ACTION_ROW_SPACING),
         ) {
+            LiveTvDialogIconButton(
+                contentDescription = stringResource(R.string.livetv_player_seek_back_10),
+                onClick = onSeekBack,
+                modifier = Modifier
+                    .focusRequester(seekBackFocus)
+                    .testTag(LivePauseOverlayTags.SEEK_BACK),
+            ) { contentColor ->
+                Icon(
+                    imageVector = Icons.Rounded.Replay10,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            LiveTvDialogIconButton(
+                contentDescription = playPauseDescription,
+                onClick = onPlayPause,
+                modifier = Modifier
+                    .focusRequester(playPauseFocus)
+                    .testTag(LivePauseOverlayTags.PLAY_PAUSE),
+            ) { contentColor ->
+                if (starting) {
+                    LiveTvSpinner(size = 22.dp, color = contentColor)
+                } else {
+                    Icon(
+                        imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+            LiveTvDialogIconButton(
+                contentDescription = stringResource(R.string.livetv_player_seek_forward_10),
+                onClick = onSeekForward,
+                modifier = Modifier
+                    .focusRequester(seekForwardFocus)
+                    .testTag(LivePauseOverlayTags.SEEK_FORWARD),
+            ) { contentColor ->
+                Icon(
+                    imageVector = Icons.Rounded.Forward10,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
             LiveTvDialogButton(
                 label = stringResource(R.string.livetv_player_go_live),
                 onClick = onGoLive,
                 style = LiveTvDialogActionStyle.Primary,
+                horizontalPadding = ACTION_BUTTON_HORIZONTAL_PADDING,
                 modifier = Modifier
                     .focusRequester(goLiveFocus)
                     .testTag(LivePauseOverlayTags.GO_LIVE),
@@ -315,6 +393,7 @@ internal fun LivePauseBar(
                 label = stringResource(R.string.livetv_player_audio),
                 onClick = onAudio,
                 style = LiveTvDialogActionStyle.Default,
+                horizontalPadding = ACTION_BUTTON_HORIZONTAL_PADDING,
                 modifier = Modifier
                     .focusRequester(audioFocus)
                     .testTag(LivePauseOverlayTags.AUDIO),
@@ -324,6 +403,7 @@ internal fun LivePauseBar(
                     label = stringResource(R.string.livetv_player_subtitles),
                     onClick = onSubtitles,
                     style = LiveTvDialogActionStyle.Default,
+                    horizontalPadding = ACTION_BUTTON_HORIZONTAL_PADDING,
                     modifier = Modifier
                         .then(if (subtitlesFocus != null) Modifier.focusRequester(subtitlesFocus) else Modifier)
                         .testTag(LivePauseOverlayTags.SUBTITLES),
@@ -334,6 +414,7 @@ internal fun LivePauseBar(
                     label = stringResource(R.string.livetv_player_full_quality),
                     onClick = onFullQuality,
                     style = LiveTvDialogActionStyle.Default,
+                    horizontalPadding = ACTION_BUTTON_HORIZONTAL_PADDING,
                     modifier = Modifier
                         .then(if (fullQualityFocus != null) Modifier.focusRequester(fullQualityFocus) else Modifier)
                         .testTag(LivePauseOverlayTags.FULL_QUALITY),
@@ -433,45 +514,6 @@ private fun BehindLiveTimeText(
         maxLines = 1,
         modifier = modifier,
     )
-}
-
-/**
- * Paused, starting or playing. This is the bar's live region: its description changes only with the
- * state, so TalkBack reads each change once and never the ticking time beside it.
- */
-@Composable
-private fun PauseIndicator(timeshiftMode: LiveTimeshiftMode) {
-    val starting = timeshiftMode is LiveTimeshiftMode.Switching && timeshiftMode.resumeRequested
-    val playing = timeshiftMode is LiveTimeshiftMode.BehindLive
-    val label = stringResource(
-        when {
-            starting -> R.string.livetv_player_pause_state_starting
-            playing -> R.string.livetv_player_pause_state_playing
-            else -> R.string.livetv_player_pause_state_paused
-        },
-    )
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(PAUSE_INDICATOR_SIZE)
-            .clip(CircleShape)
-            .background(LiveTvColors.RowRest)
-            .semantics {
-                contentDescription = label
-                liveRegion = LiveRegionMode.Polite
-            },
-    ) {
-        if (starting) {
-            LiveTvSpinner(size = 22.dp)
-        } else {
-            Icon(
-                imageVector = if (playing) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                contentDescription = null,
-                tint = LiveTvColors.Paper,
-                modifier = Modifier.size(26.dp),
-            )
-        }
-    }
 }
 
 /** What stays on screen once the pause bar has hidden over playing video. Takes no focus. */

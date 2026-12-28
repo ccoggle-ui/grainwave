@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -200,6 +201,23 @@ internal fun LiveTvDialogCard(
     }
 }
 
+private val DIALOG_BUTTON_HEIGHT: Dp = 44.dp
+
+private fun liveTvDialogButtonColors(
+    style: LiveTvDialogActionStyle,
+    isFocused: Boolean,
+): Pair<Color, Color> {
+    val destructive = style == LiveTvDialogActionStyle.Destructive
+    val primary = style == LiveTvDialogActionStyle.Primary
+    return when {
+        isFocused && destructive -> LiveTvColors.Stop to Color.White
+        isFocused -> LiveTvColors.Paper to LiveTvColors.Ink
+        destructive -> LiveTvColors.StopRest to LiveTvColors.StopText
+        primary -> Color.White.copy(alpha = 0.14f) to LiveTvColors.Paper
+        else -> Color.White.copy(alpha = 0.08f) to LiveTvColors.Paper
+    }
+}
+
 @Composable
 internal fun LiveTvDialogButton(
     label: String,
@@ -207,22 +225,15 @@ internal fun LiveTvDialogButton(
     modifier: Modifier = Modifier,
     style: LiveTvDialogActionStyle = LiveTvDialogActionStyle.Default,
     enabled: Boolean = true,
+    horizontalPadding: Dp = 26.dp,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val destructive = style == LiveTvDialogActionStyle.Destructive
-    val primary = style == LiveTvDialogActionStyle.Primary
-    val (fill, textColor) = when {
-        isFocused && destructive -> LiveTvColors.Stop to Color.White
-        isFocused -> LiveTvColors.Paper to LiveTvColors.Ink
-        destructive -> LiveTvColors.StopRest to LiveTvColors.StopText
-        primary -> Color.White.copy(alpha = 0.14f) to LiveTvColors.Paper
-        else -> Color.White.copy(alpha = 0.08f) to LiveTvColors.Paper
-    }
+    val (fill, textColor) = liveTvDialogButtonColors(style = style, isFocused = isFocused)
     val shape = RoundedCornerShape(22.dp)
     Box(
         modifier = modifier
-            .height(44.dp)
+            .height(DIALOG_BUTTON_HEIGHT)
             .then(
                 if (isFocused) {
                     Modifier.shadow(elevation = 12.dp, shape = shape, ambientColor = Color.Black, spotColor = Color.Black)
@@ -240,7 +251,7 @@ internal fun LiveTvDialogButton(
                 onClick = onClick,
             )
             .alpha(if (enabled) 1f else 0.4f)
-            .padding(horizontal = 26.dp),
+            .padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -249,6 +260,46 @@ internal fun LiveTvDialogButton(
             color = textColor,
             maxLines = 1,
         )
+    }
+}
+
+/** Round icon button matching [LiveTvDialogButton]'s height and focus/rest colours. */
+@Composable
+internal fun LiveTvDialogIconButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: LiveTvDialogActionStyle = LiveTvDialogActionStyle.Default,
+    enabled: Boolean = true,
+    content: @Composable (contentColor: Color) -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val (fill, contentColor) = liveTvDialogButtonColors(style = style, isFocused = isFocused)
+    Box(
+        modifier = modifier
+            .size(DIALOG_BUTTON_HEIGHT)
+            .then(
+                if (isFocused) {
+                    Modifier.shadow(elevation = 12.dp, shape = CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                } else {
+                    Modifier
+                },
+            )
+            .clip(CircleShape)
+            .background(fill)
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { this.contentDescription = contentDescription }
+            .alpha(if (enabled) 1f else 0.4f),
+        contentAlignment = Alignment.Center,
+    ) {
+        content(contentColor)
     }
 }
 

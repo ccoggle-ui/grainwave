@@ -25,6 +25,9 @@ internal const val LIVE_SEEK_STEP_MS: Long = 10_000L
 
 /** The pause bar button that holds focus, in visual left-to-right order. */
 enum class LivePauseBarButton {
+    SeekBack,
+    PlayPause,
+    SeekForward,
     GoLive,
     Record,
     Audio,
@@ -73,12 +76,12 @@ sealed interface LivePlayerKeyOutcome {
         val deltaMs: Long,
     ) : LivePlayerKeyOutcome
 
-    /** Down with the pause bar up, or Left/Right between its buttons: focus [button]. */
+    /** Down with the pause bar up, Left/Right between its buttons, or Back from a secondary button: focus [button]. */
     data class FocusPauseBar(
         val button: LivePauseBarButton,
     ) : LivePlayerKeyOutcome
 
-    /** Up or Back on any pause bar button: back to the picture, with the pause untouched. */
+    /** Up on any pause bar button: back to the picture, with the pause untouched. */
     data object LeavePauseBar : LivePlayerKeyOutcome
 
     /** OK on the pause bar's record button, or the remote's Record key. */
@@ -96,7 +99,7 @@ sealed interface LivePlayerKeyOutcome {
     /** Right at the live picture: open the mini-guide on its record row. */
     data object OpenRecordRow : LivePlayerKeyOutcome
 
-    /** Back with the pause bar over playing video: hide the bar and stay. */
+    /** Back with the pause bar over playing video (unfocused or on a transport button): hide the bar and stay. */
     data object HidePauseBar : LivePlayerKeyOutcome
 
     /** INFO: show the channel banner for the playing channel. */
@@ -144,7 +147,8 @@ fun livePlayerKeyOutcome(
         LIVE_PLAYER_KEYCODE_BACK ->
             when {
                 digitsPending -> LivePlayerKeyOutcome.CancelNumber
-                focusedButton != null -> LivePlayerKeyOutcome.LeavePauseBar
+                focusedButton != null && !focusedButton.isTransport() ->
+                    LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.PlayPause)
                 pauseBarVisible && timeshift is LiveTimeshift.BehindLive -> LivePlayerKeyOutcome.HidePauseBar
                 else -> LivePlayerKeyOutcome.ReturnToGuide
             }
@@ -195,7 +199,7 @@ fun livePlayerKeyOutcome(
                         keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN && focusedButton != null ->
                             LivePlayerKeyOutcome.Ignored
                         keyCode == LiveKeyMap.KEYCODE_DPAD_DOWN && pauseBarVisible ->
-                            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.GoLive)
+                            LivePlayerKeyOutcome.FocusPauseBar(LivePauseBarButton.PlayPause)
                         else -> LivePlayerKeyOutcome.Zap(action.direction)
                     }
                 is LiveKeyAction.Digit -> LivePlayerKeyOutcome.Digit(action.digit)
@@ -203,7 +207,7 @@ fun livePlayerKeyOutcome(
                 LiveKeyAction.ToggleOsd ->
                     when {
                         digitsPending -> LivePlayerKeyOutcome.CommitNumber
-                        focusedButton != null -> pauseBarOkOutcome(focusedButton)
+                        focusedButton != null -> pauseBarOkOutcome(focusedButton, timeshift)
                         else -> okOutcome(timeshift)
                     }
                 LiveKeyAction.OpenGuide -> LivePlayerKeyOutcome.ReturnToGuide
@@ -217,12 +221,29 @@ private fun visiblePauseBarButtons(
     subtitlesVisible: Boolean,
     fullQualityVisible: Boolean,
 ): List<LivePauseBarButton> =
-    buildList(5) {
+    buildList(8) {
+        add(LivePauseBarButton.SeekBack)
+        add(LivePauseBarButton.PlayPause)
+        add(LivePauseBarButton.SeekForward)
         add(LivePauseBarButton.GoLive)
         if (recordVisible) add(LivePauseBarButton.Record)
         add(LivePauseBarButton.Audio)
         if (subtitlesVisible) add(LivePauseBarButton.Subtitles)
         if (fullQualityVisible) add(LivePauseBarButton.FullQuality)
+    }
+
+private fun LivePauseBarButton.isTransport(): Boolean =
+    when (this) {
+        LivePauseBarButton.SeekBack,
+        LivePauseBarButton.PlayPause,
+        LivePauseBarButton.SeekForward,
+        -> true
+        LivePauseBarButton.GoLive,
+        LivePauseBarButton.Record,
+        LivePauseBarButton.Audio,
+        LivePauseBarButton.Subtitles,
+        LivePauseBarButton.FullQuality,
+        -> false
     }
 
 private fun stepPauseBarButton(
@@ -234,13 +255,32 @@ private fun stepPauseBarButton(
     return if (index < 0) null else visibleButtons.getOrNull(index + step)
 }
 
-private fun pauseBarOkOutcome(button: LivePauseBarButton): LivePlayerKeyOutcome =
+private fun pauseBarOkOutcome(
+    button: LivePauseBarButton,
+    timeshift: LiveTimeshift,
+): LivePlayerKeyOutcome =
     when (button) {
+        LivePauseBarButton.SeekBack -> seekBarOutcome(timeshift, -LIVE_SEEK_STEP_MS)
+        LivePauseBarButton.PlayPause -> okOutcome(timeshift)
+        LivePauseBarButton.SeekForward -> seekBarOutcome(timeshift, LIVE_SEEK_STEP_MS)
         LivePauseBarButton.GoLive -> LivePlayerKeyOutcome.GoLive
         LivePauseBarButton.Record -> LivePlayerKeyOutcome.PressRecord
         LivePauseBarButton.Audio -> LivePlayerKeyOutcome.OpenAudio
         LivePauseBarButton.Subtitles -> LivePlayerKeyOutcome.OpenSubtitles
         LivePauseBarButton.FullQuality -> LivePlayerKeyOutcome.PlayFullQuality
+    }
+
+private fun seekBarOutcome(
+    timeshift: LiveTimeshift,
+    deltaMs: Long,
+): LivePlayerKeyOutcome =
+    when (timeshift) {
+        is LiveTimeshift.Paused, is LiveTimeshift.BehindLive -> LivePlayerKeyOutcome.SeekLive(deltaMs)
+        LiveTimeshift.Unavailable,
+        LiveTimeshift.Live,
+        is LiveTimeshift.Switching,
+        is LiveTimeshift.Lost,
+        -> LivePlayerKeyOutcome.Ignored
     }
 
 private fun okOutcome(timeshift: LiveTimeshift): LivePlayerKeyOutcome =
