@@ -237,9 +237,6 @@ fun FavoriteListsTvScreen(
         if (isFocused) {
             currentFocus = target
             lastFocusedWasEditable = target.isEditableControl()
-            if (!subDialogOpen && pendingFocus != null) {
-                pendingFocus = null
-            }
         } else if (currentFocus == target) {
             currentFocus = null
         }
@@ -415,6 +412,12 @@ fun FavoriteListsTvScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                // Only a key press cancels a pending focus move: when a control disappears, focus lands
+                // on another one by itself.
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown) pendingFocus = null
+                    false
+                }
                 .background(LiveTvColors.Background)
                 .safeDrawingPadding()
                 .padding(horizontal = LiveTvDimens.SafeAreaX, vertical = LiveTvDimens.SafeAreaVertical),
@@ -489,9 +492,6 @@ fun FavoriteListsTvScreen(
                                     if (state.isFocused) {
                                         currentFocus = null
                                         lastFocusedWasEditable = false
-                                        if (!subDialogOpen && pendingFocus != null) {
-                                            pendingFocus = null
-                                        }
                                     }
                                 },
                             )
