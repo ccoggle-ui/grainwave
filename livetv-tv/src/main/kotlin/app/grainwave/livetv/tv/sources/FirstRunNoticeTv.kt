@@ -13,12 +13,14 @@ import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
  * First-run TV notice informing the user that Grainwave supplies no channels, playlists, or
  * streams and that direct sources connect only to user-entered hosts.
  *
- * Its OK button takes initial D-pad focus and exposes a TalkBack `contentDescription`. Callers are
- * responsible for persisting the acknowledgement flag when [onDismiss] fires.
+ * Its OK button takes initial D-pad focus and exposes a TalkBack `contentDescription`. Callers
+ * persist the acknowledgement flag and advance only when [onAccept] fires; Back invokes
+ * [onDismiss] to cancel without acknowledging.
  */
 @Composable
 fun FirstRunNoticeTv(
     onDismiss: () -> Unit,
+    onAccept: () -> Unit = onDismiss,
 ) {
     val okText = stringResource(R.string.livetv_tv_source_notice_ok)
     LiveTvDialog(
@@ -29,7 +31,7 @@ fun FirstRunNoticeTv(
         actions = listOf(
             LiveTvDialogAction(
                 label = okText,
-                onClick = onDismiss,
+                onClick = onAccept,
                 style = LiveTvDialogActionStyle.Primary,
                 contentDescription = okText,
             ),

@@ -5,15 +5,18 @@ import app.grainwave.livetv.api.DetailChannelDto
 import app.grainwave.livetv.api.GameDetailResponse
 import app.grainwave.livetv.api.InjuryEntryDto
 import app.grainwave.livetv.api.InjuryTeamDto
+import app.grainwave.livetv.api.OddsLineDto
 import app.grainwave.livetv.api.ScheduleGameDto
 import app.grainwave.livetv.api.ScheduleTeamDto
 import app.grainwave.livetv.api.SportsContract
 import app.grainwave.livetv.sports.GameDetailLoadState
 import app.grainwave.livetv.sports.GameDetailUiState
 import app.grainwave.livetv.sports.InjuriesSectionState
+import app.grainwave.livetv.sports.OddsSectionState
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Where focus starts and goes on the game detail screen, and what its injuries say. */
@@ -68,14 +71,73 @@ class GameDetailFocusTest {
         assertEquals(null, injuryReturnLabel(" ", Locale.US))
     }
 
+    @Test
+    fun `remembered odds and injury places wait only for their own loading section`() {
+        val loadingBoth = layout(state(odds = OddsSectionState.Loading, injuries = InjuriesSectionState.Loading))
+        assertFalse(shouldSettleTeamBoardPlace(GameDetailKeys.ODDS, loadingBoth))
+        assertFalse(shouldSettleTeamBoardPlace(GameDetailKeys.injury(0, 1), loadingBoth))
+        assertTrue(shouldSettleTeamBoardPlace(TeamBoardKeys.channel("boxd:1"), loadingBoth))
+
+        val oddsDone = layout(state(odds = OddsSectionState.NotAvailable, injuries = InjuriesSectionState.Loading))
+        assertTrue(shouldSettleTeamBoardPlace(GameDetailKeys.ODDS, oddsDone))
+        assertFalse(shouldSettleTeamBoardPlace(GameDetailKeys.injury(0, 1), oddsDone))
+
+        val injuriesDoneWithoutItem =
+            layout(state(odds = OddsSectionState.Loading, injuries = InjuriesSectionState.NotAvailable))
+        assertFalse(shouldSettleTeamBoardPlace(GameDetailKeys.ODDS, injuriesDoneWithoutItem))
+        assertTrue(shouldSettleTeamBoardPlace(GameDetailKeys.injury(0, 1), injuriesDoneWithoutItem))
+    }
+
+    @Test
+    fun `info rail item keys place odds and injuries for scrolling back`() {
+        val odds = OddsSectionState.Available(OddsLineDto(provider = "ESPN"))
+        val injuries =
+            InjuriesSectionState.Available(
+                teams =
+                    listOf(
+                        InjuryTeamDto(
+                            name = "Chiefs",
+                            entries = listOf(InjuryEntryDto(name = "A"), InjuryEntryDto(name = "B")),
+                        ),
+                    ),
+                asOfUtc = null,
+            )
+
+        val infoLayout = layout(state(odds = odds, injuries = injuries))
+
+        assertEquals(
+            listOf(
+                "item:label-odds",
+                GameDetailKeys.ODDS,
+                "item:label-injuries",
+                "item:injuries-0",
+                GameDetailKeys.injury(0, 0),
+                GameDetailKeys.injury(0, 1),
+            ),
+            infoLayout.sideItems,
+        )
+        assertEquals(1, infoLayout.sideItemIndex(GameDetailKeys.ODDS))
+        assertEquals(5, infoLayout.sideItemIndex(GameDetailKeys.injury(0, 1)))
+        assertEquals(-1, infoLayout.sideItemIndex(TeamBoardKeys.channel("boxd:1")))
+        assertTrue(shouldSettleTeamBoardPlace(GameDetailKeys.injury(0, 1), infoLayout))
+    }
+
     private fun layout(
         state: GameDetailUiState,
         firstChannelId: String? = null,
     ): TeamBoardLayout =
         gameDetailLayout(state, sportsChannelRows(sportsChannelGroups(state.channels, teamChannels = true)), firstChannelId)
 
-    private fun state(channels: List<DetailChannelDto> = CHANNELS): GameDetailUiState =
-        GameDetailUiState(detail = GameDetailLoadState.Ready(GameDetailResponse(game = GAME, channels = channels)))
+    private fun state(
+        channels: List<DetailChannelDto> = CHANNELS,
+        odds: OddsSectionState = OddsSectionState.Disabled,
+        injuries: InjuriesSectionState = InjuriesSectionState.Disabled,
+    ): GameDetailUiState =
+        GameDetailUiState(
+            detail = GameDetailLoadState.Ready(GameDetailResponse(game = GAME, channels = channels)),
+            odds = odds,
+            injuries = injuries,
+        )
 
     private companion object {
         val GAME =

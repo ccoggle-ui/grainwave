@@ -55,11 +55,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -132,7 +133,22 @@ import app.grainwave.livetv.tv.ui.liveTvImeAwareFieldContext
 import app.grainwave.livetv.tv.ui.liveTvInvertedRowBorder
 import app.grainwave.livetv.tv.ui.liveTvInvertedRowColors
 import java.util.Locale
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+private const val HIGHLIGHT_ADD_KEYWORD_KEY = "add_keyword"
+private const val HIGHLIGHT_ADD_TEAM_KEY = "add_team"
+private const val RULE_ACTION_CHANGE_COLOR_KEY = "change_color"
+
+private enum class GuideLookRow {
+    STYLE,
+    DENSITY,
+    THEME,
+    ACCENT,
+    GENRE_COLORS,
+    HIGHLIGHT_RULES,
+    RESET,
+}
 
 private sealed interface GuideLookDialog {
     data object StylePicker : GuideLookDialog
@@ -144,9 +160,38 @@ private sealed interface GuideLookDialog {
     data object HighlightRulesList : GuideLookDialog
     data object AddKeywordRule : GuideLookDialog
     data object AddTeamRule : GuideLookDialog
-    data class RuleActions(val index: Int) : GuideLookDialog
+    data class RuleActions(val index: Int, val initialFocusKey: String? = null) : GuideLookDialog
     data class RuleColorPicker(val index: Int) : GuideLookDialog
     data object ResetConfirm : GuideLookDialog
+}
+
+private fun highlightRuleFocusKey(rule: HighlightRule): String =
+    "${rule.kind.name}|${rule.value.trim().lowercase(Locale.ROOT)}"
+
+private fun buildHighlightRuleKeys(rules: List<HighlightRule>): List<String> {
+    val seen = HashMap<String, Int>(rules.size)
+    return rules.map { rule ->
+        val base = highlightRuleFocusKey(rule)
+        val count = seen[base] ?: 0
+        seen[base] = count + 1
+        if (count == 0) base else "$base|$count"
+    }
+}
+
+private fun isLazyItemFullyVisible(listState: LazyListState, index: Int): Boolean {
+    val info = listState.layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
+    return item.offset >= info.viewportStartOffset &&
+        item.offset + item.size <= info.viewportEndOffset
+}
+
+private suspend fun waitForLazyItemLayout(listState: LazyListState, index: Int) {
+    val info = listState.layoutInfo
+    if (info.visibleItemsInfo.isNotEmpty() && info.totalItemsCount > index) return
+    snapshotFlow {
+        val current = listState.layoutInfo
+        current.visibleItemsInfo.isNotEmpty() && current.totalItemsCount > index
+    }.first { it }
 }
 
 private data class TeamRuleCandidate(
@@ -173,14 +218,42 @@ internal fun GuideLookSettingsSection(
 ) {
     val scope = rememberCoroutineScope()
     var activeDialog by remember { mutableStateOf<GuideLookDialog?>(null) }
+    val rowFocusRequesters = remember {
+        GuideLookRow.entries.associateWith { FocusRequester() }
+    }
+    var returnRow by remember { mutableStateOf<GuideLookRow?>(null) }
+
+    val genreListState = rememberLazyListState()
+    var lastGenre by remember { mutableStateOf(GuideGenre.entries.first()) }
+    var genreResetFocusToken by remember { mutableIntStateOf(0) }
+
+    val highlightListState = rememberLazyListState()
+    var lastHighlightRowKey by remember { mutableStateOf(HIGHLIGHT_ADD_KEYWORD_KEY) }
+    var waitingForHighlightKey by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(hasGuideCustomization) {
-        if (!hasGuideCustomization) activeDialog = null
+        if (!hasGuideCustomization) {
+            returnRow = null
+            waitingForHighlightKey = null
+            activeDialog = null
+        }
+    }
+
+    LaunchedEffect(activeDialog == null, returnRow) {
+        val target = returnRow ?: return@LaunchedEffect
+        if (activeDialog != null) return@LaunchedEffect
+        val requester = rowFocusRequesters[target]
+        requestFocusWhenAttached(
+            stopWhen = { activeDialog != null || returnRow != target },
+        ) { requester }
+        if (returnRow == target) returnRow = null
     }
 
     fun applyUpdate(transform: (GuideCustomization) -> GuideCustomization) {
         scope.launch {
             if (resolver.update(transform) == GuideCustomizationResult.NeedsPro) {
+                returnRow = null
+                waitingForHighlightKey = null
                 activeDialog = null
                 onOpenPro()
             }
@@ -190,6 +263,8 @@ internal fun GuideLookSettingsSection(
     fun applySet(value: GuideCustomization) {
         scope.launch {
             if (resolver.set(value) == GuideCustomizationResult.NeedsPro) {
+                returnRow = null
+                waitingForHighlightKey = null
                 activeDialog = null
                 onOpenPro()
             }
@@ -201,23 +276,39 @@ internal fun GuideLookSettingsSection(
             LiveTvSettingsValueRow(
                 label = stringResource(R.string.livetv_guide_look_style_label),
                 value = stringResource(guideGenreStyleLabelRes(savedCustomization.style)),
-                onClick = { activeDialog = GuideLookDialog.StylePicker },
+                focusRequester = rowFocusRequesters[GuideLookRow.STYLE],
+                onClick = {
+                    returnRow = GuideLookRow.STYLE
+                    activeDialog = GuideLookDialog.StylePicker
+                },
             )
             LiveTvSettingsValueRow(
                 label = stringResource(R.string.livetv_guide_look_density_label),
                 value = stringResource(guideDensityLabelRes(savedCustomization.density)),
-                onClick = { activeDialog = GuideLookDialog.DensityPicker },
+                focusRequester = rowFocusRequesters[GuideLookRow.DENSITY],
+                onClick = {
+                    returnRow = GuideLookRow.DENSITY
+                    activeDialog = GuideLookDialog.DensityPicker
+                },
             )
             LiveTvSettingsValueRow(
                 label = stringResource(R.string.livetv_guide_look_theme_label),
                 value = stringResource(guideThemeLabelRes(savedCustomization.theme)),
-                onClick = { activeDialog = GuideLookDialog.ThemePicker },
+                focusRequester = rowFocusRequesters[GuideLookRow.THEME],
+                onClick = {
+                    returnRow = GuideLookRow.THEME
+                    activeDialog = GuideLookDialog.ThemePicker
+                },
             )
             GuideLookColorValueRow(
                 label = stringResource(R.string.livetv_guide_look_accent_label),
                 value = stringResource(guideSwatchLabelRes(savedCustomization.accentColor)),
                 swatchColor = savedCustomization.accentColor?.let(::ensureReadableAccent) ?: LiveTvColors.Paper,
-                onClick = { activeDialog = GuideLookDialog.AccentSwatchPicker },
+                focusRequester = rowFocusRequesters[GuideLookRow.ACCENT],
+                onClick = {
+                    returnRow = GuideLookRow.ACCENT
+                    activeDialog = GuideLookDialog.AccentSwatchPicker
+                },
             )
 
             val customGenreCount = savedCustomization.genreColors?.size ?: 0
@@ -229,7 +320,12 @@ internal fun GuideLookSettingsSection(
             LiveTvSettingsValueRow(
                 label = stringResource(R.string.livetv_guide_look_genre_colors_label),
                 value = genreColorsSummary,
-                onClick = { activeDialog = GuideLookDialog.GenreColorsList },
+                focusRequester = rowFocusRequesters[GuideLookRow.GENRE_COLORS],
+                onClick = {
+                    returnRow = GuideLookRow.GENRE_COLORS
+                    lastGenre = GuideGenre.entries.first()
+                    activeDialog = GuideLookDialog.GenreColorsList
+                },
             )
 
             LiveTvSettingsNestedGroup {
@@ -293,7 +389,13 @@ internal fun GuideLookSettingsSection(
             LiveTvSettingsValueRow(
                 label = stringResource(R.string.livetv_guide_look_highlights_label),
                 value = rulesSummary,
-                onClick = { activeDialog = GuideLookDialog.HighlightRulesList },
+                focusRequester = rowFocusRequesters[GuideLookRow.HIGHLIGHT_RULES],
+                onClick = {
+                    returnRow = GuideLookRow.HIGHLIGHT_RULES
+                    lastHighlightRowKey = HIGHLIGHT_ADD_KEYWORD_KEY
+                    waitingForHighlightKey = null
+                    activeDialog = GuideLookDialog.HighlightRulesList
+                },
             )
 
             LiveTvSettingsActionRow(
@@ -301,7 +403,11 @@ internal fun GuideLookSettingsSection(
                 leadingIcon = Icons.Outlined.Refresh,
                 destructive = true,
                 enabled = !savedCustomization.isDefault,
-                onClick = { activeDialog = GuideLookDialog.ResetConfirm },
+                focusRequester = rowFocusRequesters[GuideLookRow.RESET],
+                onClick = {
+                    returnRow = GuideLookRow.RESET
+                    activeDialog = GuideLookDialog.ResetConfirm
+                },
             )
         } else {
             LiveTvSettingsProLockedRow(
@@ -415,9 +521,17 @@ internal fun GuideLookSettingsSection(
         GuideLookDialog.GenreColorsList -> {
             GuideGenreColorsDialog(
                 savedCustomization = savedCustomization,
+                listState = genreListState,
+                initialGenre = lastGenre,
+                resetFocusToken = genreResetFocusToken,
                 backToCloseText = backToCloseText,
-                onSelectGenre = { genre -> activeDialog = GuideLookDialog.GenreSwatchPicker(genre) },
+                onSelectGenre = { genre ->
+                    lastGenre = genre
+                    activeDialog = GuideLookDialog.GenreSwatchPicker(genre)
+                },
                 onResetAll = {
+                    lastGenre = GuideGenre.entries.first()
+                    genreResetFocusToken++
                     applyUpdate { it.copy(genreColors = null) }
                 },
                 onDismiss = { activeDialog = null },
@@ -452,12 +566,32 @@ internal fun GuideLookSettingsSection(
         GuideLookDialog.HighlightRulesList -> {
             GuideHighlightRulesDialog(
                 rules = savedCustomization.highlightRules,
+                listState = highlightListState,
+                initialFocusKey = lastHighlightRowKey,
+                waitForFocusKey = waitingForHighlightKey == lastHighlightRowKey,
                 defaultHighlightColor = defaultHighlightColor,
                 backToCloseText = backToCloseText,
-                onAddKeyword = { activeDialog = GuideLookDialog.AddKeywordRule },
-                onAddTeam = { activeDialog = GuideLookDialog.AddTeamRule },
-                onSelectRule = { index -> activeDialog = GuideLookDialog.RuleActions(index) },
-                onDismiss = { activeDialog = null },
+                onFocusTargetHandled = { waitingForHighlightKey = null },
+                onAddKeyword = {
+                    lastHighlightRowKey = HIGHLIGHT_ADD_KEYWORD_KEY
+                    waitingForHighlightKey = null
+                    activeDialog = GuideLookDialog.AddKeywordRule
+                },
+                onAddTeam = {
+                    lastHighlightRowKey = HIGHLIGHT_ADD_TEAM_KEY
+                    waitingForHighlightKey = null
+                    activeDialog = GuideLookDialog.AddTeamRule
+                },
+                onSelectRule = { index ->
+                    val ruleKeys = buildHighlightRuleKeys(savedCustomization.highlightRules)
+                    lastHighlightRowKey = ruleKeys.getOrNull(index) ?: HIGHLIGHT_ADD_KEYWORD_KEY
+                    waitingForHighlightKey = null
+                    activeDialog = GuideLookDialog.RuleActions(index)
+                },
+                onDismiss = {
+                    waitingForHighlightKey = null
+                    activeDialog = null
+                },
             )
         }
 
@@ -465,20 +599,28 @@ internal fun GuideLookSettingsSection(
             GuideKeywordRuleDialog(
                 defaultHighlightColor = defaultHighlightColor,
                 onConfirm = { keyword, colorArgb ->
+                    val trimmed = keyword.trim()
+                    val newRule = HighlightRule(
+                        kind = HighlightRuleKind.KEYWORD,
+                        value = trimmed,
+                        color = colorArgb,
+                    )
+                    val newKey = highlightRuleFocusKey(newRule)
+                    lastHighlightRowKey = newKey
+                    waitingForHighlightKey = if (
+                        savedCustomization.highlightRules.none { highlightRuleFocusKey(it) == newKey }
+                    ) {
+                        newKey
+                    } else {
+                        null
+                    }
                     activeDialog = GuideLookDialog.HighlightRulesList
                     applyUpdate { current ->
-                        val trimmed = keyword.trim()
                         val filtered = current.highlightRules.filterNot {
                             it.kind == HighlightRuleKind.KEYWORD &&
                                 it.value.trim().equals(trimmed, ignoreCase = true)
                         }
-                        current.copy(
-                            highlightRules = filtered + HighlightRule(
-                                kind = HighlightRuleKind.KEYWORD,
-                                value = trimmed,
-                                color = colorArgb,
-                            ),
-                        )
+                        current.copy(highlightRules = filtered + newRule)
                     }
                 },
                 onDismiss = { activeDialog = GuideLookDialog.HighlightRulesList },
@@ -491,20 +633,29 @@ internal fun GuideLookSettingsSection(
                 defaultHighlightColor = defaultHighlightColor,
                 backToCloseText = backToCloseText,
                 onConfirm = { teamValue, colorArgb ->
+                    val trimmed = teamValue.trim()
+                    val normalizedNew = trimmed.lowercase(Locale.ROOT)
+                    val newRule = HighlightRule(
+                        kind = HighlightRuleKind.TEAM,
+                        value = trimmed,
+                        color = colorArgb,
+                    )
+                    val newKey = highlightRuleFocusKey(newRule)
+                    lastHighlightRowKey = newKey
+                    waitingForHighlightKey = if (
+                        savedCustomization.highlightRules.none { highlightRuleFocusKey(it) == newKey }
+                    ) {
+                        newKey
+                    } else {
+                        null
+                    }
                     activeDialog = GuideLookDialog.HighlightRulesList
                     applyUpdate { current ->
-                        val normalizedNew = teamValue.trim().lowercase(Locale.ROOT)
                         val filtered = current.highlightRules.filterNot {
                             it.kind == HighlightRuleKind.TEAM &&
                                 it.value.trim().lowercase(Locale.ROOT) == normalizedNew
                         }
-                        current.copy(
-                            highlightRules = filtered + HighlightRule(
-                                kind = HighlightRuleKind.TEAM,
-                                value = teamValue.trim(),
-                                color = colorArgb,
-                            ),
-                        )
+                        current.copy(highlightRules = filtered + newRule)
                     }
                 },
                 onDismiss = { activeDialog = GuideLookDialog.HighlightRulesList },
@@ -514,7 +665,11 @@ internal fun GuideLookSettingsSection(
         is GuideLookDialog.RuleActions -> {
             val rule = savedCustomization.highlightRules.getOrNull(dialog.index)
             if (rule == null) {
-                activeDialog = GuideLookDialog.HighlightRulesList
+                LaunchedEffect(dialog) {
+                    if (activeDialog == dialog) {
+                        activeDialog = GuideLookDialog.HighlightRulesList
+                    }
+                }
             } else {
                 val anyTeamLabel = stringResource(R.string.livetv_guide_look_highlights_any_followed_team)
                 val ruleTitle = highlightRuleDisplayLabel(rule, anyTeamLabel)
@@ -526,9 +681,10 @@ internal fun GuideLookSettingsSection(
                             HighlightRuleKind.TEAM -> R.string.livetv_guide_look_highlights_kind_team
                         },
                     ),
+                    initialFocusKey = dialog.initialFocusKey,
                     options = listOf(
                         LiveTvDialogOption(
-                            key = "change_color",
+                            key = RULE_ACTION_CHANGE_COLOR_KEY,
                             title = stringResource(R.string.livetv_guide_look_highlights_rule_change_color),
                             icon = Icons.Outlined.Palette,
                             onClick = { activeDialog = GuideLookDialog.RuleColorPicker(dialog.index) },
@@ -539,6 +695,14 @@ internal fun GuideLookSettingsSection(
                             icon = Icons.Outlined.Delete,
                             onClick = {
                                 val targetIndex = dialog.index
+                                val remaining = savedCustomization.highlightRules.filterIndexed { i, _ ->
+                                    i != targetIndex
+                                }
+                                val remainingKeys = buildHighlightRuleKeys(remaining)
+                                lastHighlightRowKey = remainingKeys.getOrNull(targetIndex)
+                                    ?: remainingKeys.getOrNull(targetIndex - 1)
+                                    ?: HIGHLIGHT_ADD_KEYWORD_KEY
+                                waitingForHighlightKey = null
                                 activeDialog = GuideLookDialog.HighlightRulesList
                                 applyUpdate { current ->
                                     if (targetIndex !in current.highlightRules.indices) {
@@ -560,7 +724,11 @@ internal fun GuideLookSettingsSection(
         is GuideLookDialog.RuleColorPicker -> {
             val rule = savedCustomization.highlightRules.getOrNull(dialog.index)
             if (rule == null) {
-                activeDialog = GuideLookDialog.HighlightRulesList
+                LaunchedEffect(dialog) {
+                    if (activeDialog == dialog) {
+                        activeDialog = GuideLookDialog.HighlightRulesList
+                    }
+                }
             } else {
                 val anyTeamLabel = stringResource(R.string.livetv_guide_look_highlights_any_followed_team)
                 GuideSwatchPickerDialog(
@@ -571,7 +739,10 @@ internal fun GuideLookSettingsSection(
                     backToCloseText = backToCloseText,
                     onSelect = { argb ->
                         val targetIndex = dialog.index
-                        activeDialog = GuideLookDialog.HighlightRulesList
+                        activeDialog = GuideLookDialog.RuleActions(
+                            index = targetIndex,
+                            initialFocusKey = RULE_ACTION_CHANGE_COLOR_KEY,
+                        )
                         applyUpdate { current ->
                             if (targetIndex !in current.highlightRules.indices) {
                                 current
@@ -582,7 +753,12 @@ internal fun GuideLookSettingsSection(
                             }
                         }
                     },
-                    onDismiss = { activeDialog = GuideLookDialog.HighlightRulesList },
+                    onDismiss = {
+                        activeDialog = GuideLookDialog.RuleActions(
+                            index = dialog.index,
+                            initialFocusKey = RULE_ACTION_CHANGE_COLOR_KEY,
+                        )
+                    },
                 )
             }
         }
@@ -601,6 +777,7 @@ internal fun GuideLookSettingsSection(
                     LiveTvDialogAction(
                         label = stringResource(R.string.livetv_guide_look_reset_confirm_action),
                         onClick = {
+                            returnRow = GuideLookRow.STYLE
                             activeDialog = null
                             applySet(GuideCustomization.DEFAULT)
                         },
@@ -831,8 +1008,7 @@ private fun GuideSwatchPickerDialog(
 ) {
     BackHandler(onBack = onDismiss)
     val initialFocus = remember { FocusRequester() }
-    var targetHasFocus by remember { mutableStateOf(false) }
-    val selectedIndex = remember(selectedArgb) {
+    val initialSelectedIndex = remember(title) {
         if (selectedArgb == null) {
             0
         } else {
@@ -842,13 +1018,9 @@ private fun GuideSwatchPickerDialog(
     }
     val listState: LazyListState = rememberLazyListState()
 
-    LaunchedEffect(title, selectedArgb) {
-        runCatching { listState.scrollToItem(selectedIndex) }
-        repeat(12) {
-            withFrameNanos { }
-            if (targetHasFocus) return@LaunchedEffect
-            runCatching { initialFocus.requestFocus() }
-        }
+    LaunchedEffect(title) {
+        runCatching { listState.scrollToItem(initialSelectedIndex) }
+        requestFocusWhenAttached { initialFocus }
     }
 
     Dialog(
@@ -883,13 +1055,9 @@ private fun GuideSwatchPickerDialog(
                             swatchColor = defaultColor,
                             selected = selectedArgb == null,
                             onClick = { onSelect(null) },
-                            modifier = if (selectedIndex == 0) {
-                                Modifier
-                                    .focusRequester(initialFocus)
-                                    .onFocusChanged { targetHasFocus = it.isFocused }
-                            } else {
-                                Modifier
-                            },
+                            modifier = (
+                                if (initialSelectedIndex == 0) Modifier.focusRequester(initialFocus) else Modifier
+                            ),
                         )
                     }
                     itemsIndexed(GUIDE_LOOK_SWATCHES, key = { _, s -> s.argb }) { idx, swatch ->
@@ -899,13 +1067,9 @@ private fun GuideSwatchPickerDialog(
                             swatchColor = swatch.color,
                             selected = selectedArgb == swatch.argb,
                             onClick = { onSelect(swatch.argb) },
-                            modifier = if (selectedIndex == itemIndex) {
-                                Modifier
-                                    .focusRequester(initialFocus)
-                                    .onFocusChanged { targetHasFocus = it.isFocused }
-                            } else {
-                                Modifier
-                            },
+                            modifier = (
+                                if (initialSelectedIndex == itemIndex) Modifier.focusRequester(initialFocus) else Modifier
+                            ),
                         )
                     }
                 }
@@ -972,21 +1136,37 @@ private fun GuideSwatchOptionRow(
 @Composable
 private fun GuideGenreColorsDialog(
     savedCustomization: GuideCustomization,
+    listState: LazyListState,
+    initialGenre: GuideGenre,
+    resetFocusToken: Int,
     backToCloseText: String,
     onSelectGenre: (GuideGenre) -> Unit,
     onResetAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
-    val firstFocus = remember { FocusRequester() }
-    var firstHasFocus by remember { mutableStateOf(false) }
+    val targetFocus = remember { FocusRequester() }
+    var focusedKey by remember { mutableStateOf<String?>(null) }
+    var lastHandledResetToken by remember { mutableIntStateOf(resetFocusToken) }
+    val targetKey = initialGenre.name
+    val targetIndex = remember(initialGenre) {
+        GuideGenre.entries.indexOf(initialGenre).coerceAtLeast(0)
+    }
 
-    LaunchedEffect(Unit) {
-        repeat(12) {
-            withFrameNanos { }
-            if (firstHasFocus) return@LaunchedEffect
-            runCatching { firstFocus.requestFocus() }
+    LaunchedEffect(resetFocusToken) {
+        val isReset = resetFocusToken != lastHandledResetToken
+        lastHandledResetToken = resetFocusToken
+        val startingFocus = focusedKey
+        waitForLazyItemLayout(listState, targetIndex)
+        if (!isLazyItemFullyVisible(listState, targetIndex)) {
+            runCatching { listState.scrollToItem(targetIndex) }
         }
+        requestFocusWhenAttached(
+            stopWhen = {
+                val current = focusedKey
+                current != null && (current == targetKey || (!isReset && current != startingFocus))
+            },
+        ) { targetFocus }
     }
 
     Dialog(
@@ -1011,23 +1191,21 @@ private fun GuideGenreColorsDialog(
                     backToCloseText = backToCloseText,
                 )
                 LazyColumn(
+                    state = listState,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(LiveTvDimens.RowSpacing),
                 ) {
-                    itemsIndexed(GuideGenre.entries, key = { _, g -> g.name }) { index, genre ->
+                    itemsIndexed(GuideGenre.entries, key = { _, g -> g.name }) { _, genre ->
                         val customArgb = savedCustomization.genreColors?.get(genre)
                         val resolvedColor = Color(savedCustomization.colorForGenre(genre)).copy(alpha = 1f)
                         GuideLookColorValueRow(
                             label = stringResource(guideGenreLabelRes(genre)),
                             value = stringResource(guideSwatchLabelRes(customArgb)),
                             swatchColor = resolvedColor,
+                            focusRequester = if (genre == initialGenre) targetFocus else null,
                             onClick = { onSelectGenre(genre) },
-                            modifier = if (index == 0) {
-                                Modifier
-                                    .focusRequester(firstFocus)
-                                    .onFocusChanged { firstHasFocus = it.isFocused }
-                            } else {
-                                Modifier
+                            modifier = Modifier.onFocusChanged {
+                                if (it.isFocused) focusedKey = genre.name
                             },
                         )
                     }
@@ -1038,6 +1216,9 @@ private fun GuideGenreColorsDialog(
                             destructive = true,
                             enabled = !savedCustomization.genreColors.isNullOrEmpty(),
                             onClick = onResetAll,
+                            modifier = Modifier.onFocusChanged {
+                                if (it.isFocused) focusedKey = "reset_genres"
+                            },
                         )
                     }
                 }
@@ -1049,23 +1230,65 @@ private fun GuideGenreColorsDialog(
 @Composable
 private fun GuideHighlightRulesDialog(
     rules: List<HighlightRule>,
+    listState: LazyListState,
+    initialFocusKey: String,
+    waitForFocusKey: Boolean,
     defaultHighlightColor: Color,
     backToCloseText: String,
+    onFocusTargetHandled: () -> Unit,
     onAddKeyword: () -> Unit,
     onAddTeam: () -> Unit,
     onSelectRule: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
-    val firstFocus = remember { FocusRequester() }
-    var firstHasFocus by remember { mutableStateOf(false) }
+    val addKeywordFocus = remember { FocusRequester() }
+    val addTeamFocus = remember { FocusRequester() }
+    val ruleFocus = remember { FocusRequester() }
+    var focusedKey by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
-        repeat(12) {
-            withFrameNanos { }
-            if (firstHasFocus) return@LaunchedEffect
-            runCatching { firstFocus.requestFocus() }
+    val ruleKeys = remember(rules) { buildHighlightRuleKeys(rules) }
+    val targetIndexInRules = remember(ruleKeys, initialFocusKey) {
+        when (initialFocusKey) {
+            HIGHLIGHT_ADD_KEYWORD_KEY, HIGHLIGHT_ADD_TEAM_KEY -> -1
+            else -> ruleKeys.indexOf(initialFocusKey)
         }
+    }
+    val targetExists = initialFocusKey == HIGHLIGHT_ADD_KEYWORD_KEY ||
+        initialFocusKey == HIGHLIGHT_ADD_TEAM_KEY ||
+        targetIndexInRules >= 0
+    var awaitingNewRule by remember(initialFocusKey) {
+        mutableStateOf(waitForFocusKey && !targetExists)
+    }
+
+    val resolvedKey = if (targetExists) initialFocusKey else HIGHLIGHT_ADD_KEYWORD_KEY
+    val resolvedItemIndex = when (resolvedKey) {
+        HIGHLIGHT_ADD_KEYWORD_KEY -> 0
+        HIGHLIGHT_ADD_TEAM_KEY -> 1
+        else -> targetIndexInRules + 2
+    }
+
+    LaunchedEffect(initialFocusKey, targetExists) {
+        if (awaitingNewRule && !targetExists) return@LaunchedEffect
+        val wasAwaiting = awaitingNewRule
+        awaitingNewRule = false
+        if (wasAwaiting) onFocusTargetHandled()
+        val startingFocus = focusedKey
+        waitForLazyItemLayout(listState, resolvedItemIndex)
+        if (!isLazyItemFullyVisible(listState, resolvedItemIndex)) {
+            runCatching { listState.scrollToItem(resolvedItemIndex) }
+        }
+        val requester = when (resolvedKey) {
+            HIGHLIGHT_ADD_KEYWORD_KEY -> addKeywordFocus
+            HIGHLIGHT_ADD_TEAM_KEY -> addTeamFocus
+            else -> ruleFocus
+        }
+        requestFocusWhenAttached(
+            stopWhen = {
+                val current = focusedKey
+                current != null && (current == resolvedKey || current != startingFocus)
+            },
+        ) { requester }
     }
 
     val anyFollowedTeamLabel = stringResource(R.string.livetv_guide_look_highlights_any_followed_team)
@@ -1094,23 +1317,30 @@ private fun GuideHighlightRulesDialog(
                     backToCloseText = backToCloseText,
                 )
                 LazyColumn(
+                    state = listState,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(LiveTvDimens.RowSpacing),
                 ) {
-                    item(key = "add_keyword") {
+                    item(key = HIGHLIGHT_ADD_KEYWORD_KEY) {
                         LiveTvSettingsActionRow(
                             label = stringResource(R.string.livetv_guide_look_highlights_add_keyword),
                             leadingIcon = Icons.Outlined.Add,
-                            focusRequester = firstFocus,
+                            focusRequester = addKeywordFocus,
                             onClick = onAddKeyword,
-                            modifier = Modifier.onFocusChanged { firstHasFocus = it.isFocused },
+                            modifier = Modifier.onFocusChanged {
+                                if (it.isFocused) focusedKey = HIGHLIGHT_ADD_KEYWORD_KEY
+                            },
                         )
                     }
-                    item(key = "add_team") {
+                    item(key = HIGHLIGHT_ADD_TEAM_KEY) {
                         LiveTvSettingsActionRow(
                             label = stringResource(R.string.livetv_guide_look_highlights_add_team),
                             leadingIcon = Icons.Outlined.Add,
+                            focusRequester = addTeamFocus,
                             onClick = onAddTeam,
+                            modifier = Modifier.onFocusChanged {
+                                if (it.isFocused) focusedKey = HIGHLIGHT_ADD_TEAM_KEY
+                            },
                         )
                     }
                     if (rules.isEmpty()) {
@@ -1122,8 +1352,9 @@ private fun GuideHighlightRulesDialog(
                     } else {
                         itemsIndexed(
                             items = rules,
-                            key = { index, rule -> "${rule.kind.name}|${rule.value}|$index" },
+                            key = { index, _ -> ruleKeys[index] },
                         ) { index, rule ->
+                            val itemKey = ruleKeys[index]
                             val swatchColor = rule.color?.let(::ensureReadableAccent) ?: defaultHighlightColor
                             val ruleLabel = highlightRuleDisplayLabel(rule, anyFollowedTeamLabel)
                             val kindLabel = when (rule.kind) {
@@ -1134,7 +1365,11 @@ private fun GuideHighlightRulesDialog(
                                 label = ruleLabel,
                                 value = kindLabel,
                                 swatchColor = swatchColor,
+                                focusRequester = if (itemKey == resolvedKey) ruleFocus else null,
                                 onClick = { onSelectRule(index) },
+                                modifier = Modifier.onFocusChanged {
+                                    if (it.isFocused) focusedKey = itemKey
+                                },
                             )
                         }
                     }
@@ -1164,14 +1399,9 @@ private fun GuideKeywordRuleDialog(
     val colorFocus = remember { FocusRequester() }
     val cancelFocus = remember { FocusRequester() }
     val addFocus = remember { FocusRequester() }
-    var fieldHasFocus by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        repeat(12) {
-            withFrameNanos { }
-            if (fieldHasFocus) return@LaunchedEffect
-            runCatching { fieldFocus.requestFocus() }
-        }
+        requestFocusWhenAttached { fieldFocus }
     }
 
     val labelText = stringResource(R.string.livetv_guide_look_highlights_keyword_field_label)
@@ -1266,7 +1496,6 @@ private fun GuideKeywordRuleDialog(
                                 focusRequester = fieldFocus,
                                 downFocus = colorFocus,
                                 nextFocus = colorFocus,
-                                modifier = Modifier.onFocusChanged { fieldHasFocus = it.hasFocus },
                             )
                         }
 
@@ -1294,10 +1523,11 @@ private fun GuideKeywordRuleDialog(
                             showChevron = false,
                             focusRequester = colorFocus,
                             onClick = { selectedColorArgb = nextCycleSwatchArgb(selectedColorArgb) },
-                            modifier = Modifier.focusProperties {
-                                up = fieldFocus
-                                down = addFocus
-                            },
+                            modifier = Modifier
+                                .focusProperties {
+                                    up = fieldFocus
+                                    down = addFocus
+                                },
                         )
 
                         Row(
@@ -1362,14 +1592,9 @@ private fun GuideTeamRulePickerDialog(
     }
 
     val firstFocus = remember { FocusRequester() }
-    var firstHasFocus by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        repeat(12) {
-            withFrameNanos { }
-            if (firstHasFocus) return@LaunchedEffect
-            runCatching { firstFocus.requestFocus() }
-        }
+        requestFocusWhenAttached { firstFocus }
     }
 
     val colorValueLabel = if (selectedColorArgb == null) {
@@ -1419,7 +1644,6 @@ private fun GuideTeamRulePickerDialog(
                             focusRequester = firstFocus,
                             showChevron = false,
                             onClick = { onConfirm(HighlightRule.ANY_FOLLOWED_TEAM, selectedColorArgb) },
-                            modifier = Modifier.onFocusChanged { firstHasFocus = it.isFocused },
                         )
                     }
                     item(key = "any_followed_detail") {

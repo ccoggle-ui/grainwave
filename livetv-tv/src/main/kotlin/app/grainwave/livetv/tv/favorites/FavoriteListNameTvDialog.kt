@@ -30,10 +30,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -55,6 +55,7 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import app.grainwave.livetv.data.FavoriteListKind
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
 import app.grainwave.livetv.tv.ui.LiveTvDialogButton
@@ -151,15 +152,36 @@ internal fun NameEntryTvDialog(
     val cancelFocus = remember { FocusRequester() }
     val confirmFocus = remember { FocusRequester() }
     var fieldHasFocus by remember { mutableStateOf(false) }
+    var confirmHasFocus by remember { mutableStateOf(false) }
+    var focusConfirmPending by remember { mutableStateOf(false) }
+    var focusConfirmTick by remember { mutableIntStateOf(0) }
+    var focusFieldTick by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         fieldHasFocus = false
-        repeat(12) {
-            withFrameNanos { }
-            if (fieldHasFocus) return@LaunchedEffect
-            runCatching { fieldFocus.requestFocus() }
-            if (fieldHasFocus) return@LaunchedEffect
+        requestFocusWhenAttached(
+            stopWhen = { fieldHasFocus },
+            lookup = { fieldFocus },
+        )
+    }
+
+    LaunchedEffect(focusConfirmTick) {
+        if (focusConfirmTick == 0) return@LaunchedEffect
+        val granted = requestFocusWhenAttached(
+            stopWhen = { !focusConfirmPending || confirmHasFocus },
+            lookup = { confirmFocus },
+        )
+        if (granted || confirmHasFocus) {
+            focusConfirmPending = false
         }
+    }
+
+    LaunchedEffect(focusFieldTick) {
+        if (focusFieldTick == 0) return@LaunchedEffect
+        requestFocusWhenAttached(
+            stopWhen = { fieldHasFocus },
+            lookup = { fieldFocus },
+        )
     }
 
     val labelText = stringResource(R.string.livetv_fav_lists_name_label)
@@ -169,7 +191,7 @@ internal fun NameEntryTvDialog(
         val trimmed = draft.trim()
         if (trimmed.isEmpty() && blankErrorText != null) {
             showBlankError = true
-            runCatching { fieldFocus.requestFocus() }
+            focusFieldTick++
             return
         }
         onConfirm(trimmed)
@@ -252,7 +274,10 @@ internal fun NameEntryTvDialog(
                                 isError = showBlankError,
                                 singleLine = true,
                                 imeAction = ImeAction.Done,
-                                onImeAction = { runCatching { confirmFocus.requestFocus() } },
+                                onImeAction = {
+                                    focusConfirmPending = true
+                                    focusConfirmTick++
+                                },
                                 focusRequester = fieldFocus,
                                 downFocus = confirmFocus,
                                 nextFocus = confirmFocus,
@@ -288,6 +313,11 @@ internal fun NameEntryTvDialog(
                                 style = LiveTvDialogActionStyle.Default,
                                 modifier = Modifier
                                     .focusRequester(cancelFocus)
+                                    .onFocusChanged { state ->
+                                        if (state.isFocused) {
+                                            focusConfirmPending = false
+                                        }
+                                    }
                                     .focusProperties {
                                         up = fieldFocus
                                         right = confirmFocus
@@ -301,6 +331,12 @@ internal fun NameEntryTvDialog(
                                 style = LiveTvDialogActionStyle.Primary,
                                 modifier = Modifier
                                     .focusRequester(confirmFocus)
+                                    .onFocusChanged { state ->
+                                        confirmHasFocus = state.isFocused
+                                        if (state.isFocused) {
+                                            focusConfirmPending = false
+                                        }
+                                    }
                                     .focusProperties {
                                         up = fieldFocus
                                         left = cancelFocus

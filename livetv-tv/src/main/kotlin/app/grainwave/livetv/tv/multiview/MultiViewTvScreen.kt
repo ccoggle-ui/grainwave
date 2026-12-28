@@ -32,7 +32,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +69,7 @@ import app.grainwave.livetv.sleep.LiveSleepTimerState
 import app.grainwave.livetv.sleep.WatchedProgramme
 import app.grainwave.livetv.tv.LiveTvBackHandler
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.osd.MiniGuideAction
 import app.grainwave.livetv.tv.osd.MiniGuideOverlay
 import app.grainwave.livetv.tv.player.LIVE_PLAYER_KEYCODE_BACK
@@ -170,6 +170,7 @@ internal fun MultiViewTvScreen(
     onSleepTimerKeepWatching: (() -> Unit)? = null,
     onTileRemoved: ((slot: Int) -> Unit)? = null,
     onTileReplaced: ((slot: Int, newChannelId: Int?) -> Unit)? = null,
+    initialFocusedSlot: Int? = null,
 ) {
     val tileStates by pool.tileStates.collectAsState(
         initial = List<MultiViewTileState>(pool.tileCount) { MultiViewTileState.Idle },
@@ -185,7 +186,9 @@ internal fun MultiViewTvScreen(
     var tileOrder by remember(pool) { mutableStateOf<List<Int>>(emptyList()) }
     var presetLoading by remember { mutableStateOf(false) }
     var noticeRes by remember { mutableStateOf<Int?>(null) }
+    var initialFocusApplied by remember(pool, initialFocusedSlot) { mutableStateOf(false) }
     val press = remember { CenterKeyPress() }
+    val escapePendingClose = remember { BooleanArray(1) }
     val warningKeyGuard = remember { SleepTimerWarningKeyGuard() }
     val retiredDecoderSlots = remember(pool) { mutableSetOf<Int>() }
     val scope = rememberCoroutineScope()
@@ -217,41 +220,42 @@ internal fun MultiViewTvScreen(
         orderedShown.size == MultiViewCapability.MAX_TILES && onToggleFourTileLayout != null
     val firstIdleSlot: Int? = tileStates.indices.firstOrNull { tileStates[it] == MultiViewTileState.Idle }
 
+    fun closeSleepTimerPicker() {
+        sleepTimerPickerOpen = false
+        when {
+            sleepTimerOpenedFromMiniGuide -> {
+                sleepTimerOpenedFromMiniGuide = false
+                sleepTimerFocusTick++
+            }
+            sleepTimerOpenedFromTileActions -> {
+                sleepTimerOpenedFromTileActions = false
+                tileActionsInitialFocusKey = "sleep_timer"
+                tileActionsOpen = true
+            }
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             press.cancel()
+            escapePendingClose[0] = false
             warningKeyGuard.reset()
         }
     }
-    LaunchedEffect(Unit) { rootFocus.requestFocus() }
     LaunchedEffect(miniGuideOpen, tileActionsOpen, sleepTimerPickerOpen) {
         if (miniGuideOpen || tileActionsOpen || sleepTimerPickerOpen) {
             press.cancel()
-        } else {
-            runCatching { rootFocus.requestFocus() }
-            withFrameNanos { }
-            runCatching { rootFocus.requestFocus() }
-        }
-    }
-    LaunchedEffect(sleepTimerPickerOpen) {
-        if (!sleepTimerPickerOpen) {
-            when {
-                sleepTimerOpenedFromMiniGuide -> {
-                    sleepTimerOpenedFromMiniGuide = false
-                    sleepTimerFocusTick++
-                }
-                sleepTimerOpenedFromTileActions -> {
-                    sleepTimerOpenedFromTileActions = false
-                    tileActionsInitialFocusKey = "sleep_timer"
-                    tileActionsOpen = true
-                }
-            }
+        } else if (!sleepTimerOpenedFromTileActions && !sleepTimerOpenedFromMiniGuide) {
+            requestFocusWhenAttached(
+                stopWhen = { miniGuideOpen || tileActionsOpen || sleepTimerPickerOpen },
+            ) { rootFocus }
         }
     }
     LaunchedEffect(miniGuideOpen) {
         if (!miniGuideOpen) {
             sleepTimerOpenedFromMiniGuide = false
             sleepTimerFocusTick = 0
+            escapePendingClose[0] = false
         }
     }
     LaunchedEffect(tileActionsOpen, sleepTimerPickerOpen) {
@@ -268,6 +272,14 @@ internal fun MultiViewTvScreen(
             } else {
                 retiredDecoderSlots.remove(slot)
             }
+        }
+    }
+    LaunchedEffect(pool, initialFocusedSlot, orderedShown) {
+        val targetSlot = initialFocusedSlot ?: return@LaunchedEffect
+        if (initialFocusApplied) return@LaunchedEffect
+        if (targetSlot in orderedShown) {
+            initialFocusApplied = true
+            pool.focus(targetSlot)
         }
     }
     // Removing the focused tile leaves focus on an empty slot, so move it to a tile that is on screen.
@@ -292,7 +304,7 @@ internal fun MultiViewTvScreen(
 
     LiveTvBackHandler(enabled = true, reattachKey = listOf(miniGuideOpen, tileActionsOpen, sleepTimerPickerOpen)) {
         when {
-            sleepTimerPickerOpen -> sleepTimerPickerOpen = false
+            sleepTimerPickerOpen -> closeSleepTimerPicker()
             tileActionsOpen -> tileActionsOpen = false
             miniGuideOpen -> miniGuideOpen = false
             else -> onExit()
@@ -300,6 +312,7 @@ internal fun MultiViewTvScreen(
     }
 
     fun move(direction: MultiViewDirection) {
+        initialFocusApplied = true
         multiViewNeighbor(frameBySlot, focused, direction)?.let(pool::focus)
     }
 
@@ -355,6 +368,7 @@ internal fun MultiViewTvScreen(
                     }
                 }
                 tileOrder = resolved.indices.toList()
+                initialFocusApplied = true
                 pool.focus(0)
             } finally {
                 presetLoading = false
@@ -365,6 +379,26 @@ internal fun MultiViewTvScreen(
     fun onKey(event: KeyEvent): Boolean {
         // Back is LiveTvBackHandler's. Consuming the key here stops the same press from running twice.
         if (event.nativeKeyEvent.keyCode == LIVE_PLAYER_KEYCODE_BACK) return true
+        // Close the mini-guide through one layer per Escape press so MiniGuideOverlay's KeyDown
+        // close cannot combine with TvMainShell's KeyUp fallback to exit multi-view.
+        if (event.key == Key.Escape) {
+            if (miniGuideOpen && !tileActionsOpen && !sleepTimerPickerOpen) {
+                return when (event.type) {
+                    KeyEventType.KeyDown -> {
+                        escapePendingClose[0] = true
+                        true
+                    }
+                    KeyEventType.KeyUp -> {
+                        val pending = escapePendingClose[0]
+                        escapePendingClose[0] = false
+                        if (pending && !event.nativeKeyEvent.isCanceled) miniGuideOpen = false
+                        true
+                    }
+                    else -> false
+                }
+            }
+            return false
+        }
         val warningAction = warningKeyGuard.onKeyEvent(
             keyCode = event.nativeKeyEvent.keyCode,
             isKeyDown = event.type == KeyEventType.KeyDown,
@@ -739,7 +773,7 @@ internal fun MultiViewTvScreen(
                         onSleepTimerChooseEndOfProgramme?.invoke(channelId, programme, focused)
                     }
                 },
-                onDismiss = { sleepTimerPickerOpen = false },
+                onDismiss = ::closeSleepTimerPicker,
             )
         }
     }

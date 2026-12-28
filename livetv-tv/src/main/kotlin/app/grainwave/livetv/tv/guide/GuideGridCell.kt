@@ -87,9 +87,10 @@ private val GUIDE_BADGE_WIDTH_PREMIERE = 56.dp
 private const val GUIDE_PAST_ALPHA = 0.5f
 private const val GUIDE_FILTERED_OUT_ALPHA = 0.25f
 
-/** The OK press in progress on one cell: its long-press timer, and whether that timer already fired. */
+/** The OK press in progress on one cell: its long-press timer, press state, and whether hold fired. */
 private class CenterKeyPress {
     var job: Job? = null
+    var pressed: Boolean = false
     var longPressed: Boolean = false
 }
 
@@ -206,6 +207,7 @@ internal fun GuideGridCell(
         onDispose {
             centerPress.job?.cancel()
             centerPress.job = null
+            centerPress.pressed = false
             centerPress.longPressed = false
         }
     }
@@ -220,9 +222,11 @@ internal fun GuideGridCell(
                 if (it.isFocused) {
                     onFocused()
                 } else {
+                    // Blur cancels any pending short press, but keeps longPressed intact so a late
+                    // KeyUp or repeat arriving while a dialog window takes focus cannot activate this cell.
                     centerPress.job?.cancel()
                     centerPress.job = null
-                    centerPress.longPressed = false
+                    centerPress.pressed = false
                 }
             }
             // A held D-pad OK is a long press. combinedClickable's long click only fires from a pointer
@@ -234,26 +238,32 @@ internal fun GuideGridCell(
                         val native = event.nativeKeyEvent
                         if (native.repeatCount == 0 && !native.isLongPress) {
                             centerPress.job?.cancel()
+                            centerPress.pressed = true
                             centerPress.longPressed = false
                             centerPress.job = scope.launch {
                                 delay(longPressTimeoutMs)
                                 centerPress.longPressed = true
+                                centerPress.pressed = false
                                 currentLongPress()
                             }
-                        } else if (!centerPress.longPressed) {
+                        } else if (centerPress.pressed && !centerPress.longPressed) {
                             // A repeat or a FLAG_LONG_PRESS down is the hold itself: `input keyevent --longpress`
                             // sends it straight after the first down, before any timer could fire, and a held
                             // remote key repeats after the same timeout. Either way the hold is a long press now.
                             centerPress.job?.cancel()
                             centerPress.job = null
                             centerPress.longPressed = true
+                            centerPress.pressed = false
                             currentLongPress()
                         }
                     }
                     KeyEventType.KeyUp -> {
                         centerPress.job?.cancel()
                         centerPress.job = null
-                        if (!centerPress.longPressed) activate()
+                        val shouldActivate = centerPress.pressed && !centerPress.longPressed
+                        centerPress.pressed = false
+                        centerPress.longPressed = false
+                        if (shouldActivate) activate()
                     }
                     else -> return@onPreviewKeyEvent false
                 }

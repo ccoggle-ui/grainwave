@@ -11,6 +11,7 @@ import app.grainwave.livetv.sports.TeamBrowserUiState
 import app.grainwave.livetv.sports.TeamPageLoadState
 import app.grainwave.livetv.sports.TeamPageUiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -59,6 +60,32 @@ class TeamBoardFocusTest {
         assertTrue(layout.itemIndex("game:1#2") > layout.itemIndex("game:1"))
         assertEquals("channel:a#2", target("channel:a#2", null, layout))
         assertEquals("channel:a", target("channel:a#2", layout, page(games = listOf("1"), channels = listOf("a"))))
+    }
+
+    @Test
+    fun `remembered place settles only once its content finished loading or it is present`() {
+        val loading = teamPageLayout(TeamPageUiState(load = TeamPageLoadState.Loading), emptySet())
+        val error =
+            teamPageLayout(
+                TeamPageUiState(load = TeamPageLoadState.Error(app.grainwave.livetv.sports.SportsError.Unavailable())),
+                emptySet(),
+            )
+        assertFalse(shouldSettleTeamBoardPlace("channel:a", loading))
+        assertFalse(shouldSettleTeamBoardPlace("channel:a", error))
+
+        val partial =
+            TeamBoardLayout(
+                focusable = listOf("channel:a"),
+                items = listOf("channel:a"),
+                initial = "channel:a",
+                loadingKeyPrefixes = setOf("info:odds"),
+            )
+        assertFalse(shouldSettleTeamBoardPlace("info:odds", partial))
+        assertTrue(shouldSettleTeamBoardPlace("channel:a", partial))
+        assertTrue(shouldSettleTeamBoardPlace("info:injury-0-0", partial))
+
+        val finishedMissing = partial.copy(loadingKeyPrefixes = emptySet())
+        assertTrue(shouldSettleTeamBoardPlace("info:odds", finishedMissing))
     }
 
     private fun target(

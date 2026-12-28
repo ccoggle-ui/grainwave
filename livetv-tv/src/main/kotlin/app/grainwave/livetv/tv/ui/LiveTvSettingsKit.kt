@@ -37,10 +37,11 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -540,21 +542,55 @@ internal fun LiveTvSettingsPickerSheet(
     onDismiss: () -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
-    val initialFocus = remember { FocusRequester() }
-    val selectedIndex = options.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
-    var targetHasFocus by remember { mutableStateOf(false) }
-    val focusTargetIndex = if (options.isEmpty()) -1 else selectedIndex
+    val targetFocus = remember(title) { FocusRequester() }
+    val initialKey = remember(title) {
+        options.firstOrNull { it.id == selectedId }?.id ?: options.firstOrNull()?.id
+    }
+    var targetKey by remember(title) { mutableStateOf(initialKey) }
+    var focusedKey by remember(title) { mutableStateOf<String?>(null) }
+    var initialFocusHandled by remember(title) { mutableStateOf(initialKey != null) }
+    var requestToken by remember(title) { mutableIntStateOf(if (initialKey != null) 1 else 0) }
+    var previousOptions by remember(title) { mutableStateOf(options) }
+    val currentOptions by rememberUpdatedState(options)
     val listState: LazyListState = rememberLazyListState()
+    val optionIds = options.map { it.id }
 
-    LaunchedEffect(title, selectedId) {
-        if (focusTargetIndex >= 0) {
-            runCatching { listState.scrollToItem(focusTargetIndex) }
-            repeat(12) {
-                withFrameNanos { }
-                if (targetHasFocus) return@LaunchedEffect
-                runCatching { initialFocus.requestFocus() }
-            }
+    LaunchedEffect(title, optionIds) {
+        if (options.isEmpty()) {
+            focusedKey = null
+            targetKey = null
+            initialFocusHandled = false
+            previousOptions = options
+            return@LaunchedEffect
         }
+        if (!initialFocusHandled) {
+            targetKey = options.firstOrNull { it.id == selectedId }?.id ?: options.first().id
+            initialFocusHandled = true
+            requestToken++
+            previousOptions = options
+            return@LaunchedEffect
+        }
+        val lostKey = focusedKey ?: targetKey
+        if (lostKey != null && options.none { it.id == lostKey }) {
+            val oldIndex = previousOptions.indexOfFirst { it.id == lostKey }.coerceAtLeast(0)
+            val nextIndex = if (oldIndex < options.size) oldIndex else options.lastIndex
+            if (focusedKey != null && options.none { it.id == focusedKey }) {
+                focusedKey = null
+            }
+            targetKey = options[nextIndex].id
+            requestToken++
+        }
+        previousOptions = options
+    }
+
+    LaunchedEffect(title, requestToken) {
+        val requestedKey = targetKey
+        if (requestToken <= 0 || requestedKey == null) return@LaunchedEffect
+        val targetIndex = currentOptions.indexOfFirst { it.id == requestedKey }
+        if (targetIndex >= 0) {
+            runCatching { listState.scrollToItem(targetIndex) }
+        }
+        requestFocusWhenAttached(stopWhen = { focusedKey == requestedKey }) { targetFocus }
     }
 
     Dialog(
@@ -627,18 +663,20 @@ internal fun LiveTvSettingsPickerSheet(
                     verticalArrangement = Arrangement.spacedBy(LiveTvDimens.RowSpacing),
                 ) {
                     items(options, key = { it.id }) { option ->
-                        val isFocusTarget = option.id == options.getOrNull(focusTargetIndex)?.id
+                        val isFocusTarget = option.id == targetKey
                         LiveTvSettingsPickerOptionRow(
                             option = option,
                             selected = option.id == selectedId,
                             onClick = { onSelect(option.id) },
-                            modifier = if (isFocusTarget) {
-                                Modifier
-                                    .focusRequester(initialFocus)
-                                    .onFocusChanged { targetHasFocus = it.isFocused }
-                            } else {
-                                Modifier
-                            },
+                            modifier = Modifier
+                                .then(if (isFocusTarget) Modifier.focusRequester(targetFocus) else Modifier)
+                                .onFocusChanged { state ->
+                                    if (state.isFocused) {
+                                        focusedKey = option.id
+                                    } else if (focusedKey == option.id) {
+                                        focusedKey = null
+                                    }
+                                },
                         )
                     }
                 }

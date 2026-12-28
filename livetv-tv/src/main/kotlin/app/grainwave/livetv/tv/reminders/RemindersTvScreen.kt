@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Notifications
@@ -32,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,10 +121,17 @@ internal fun RemindersTvContent(
     val sorted = remember(reminders) {
         reminders.sortedBy { it.startMs() ?: Long.MAX_VALUE }
     }
+    val listState = rememberLazyListState()
     val emptyFocus = remember { FocusRequester() }
     val firstRowFocus = remember { FocusRequester() }
+    val rowFocus = remember { FocusRequester() }
     val emptyHasFocus = remember { BooleanArray(1) }
     val wasEmpty = remember { BooleanArray(1) }
+    var pendingAction by remember { mutableStateOf<ReminderRowAction?>(null) }
+    var sawRemovingForAction by remember { mutableStateOf(false) }
+    var focusTargetKey by remember { mutableStateOf<String?>(null) }
+    var focusedRowKey by remember { mutableStateOf<String?>(null) }
+    val currentSorted by rememberUpdatedState(sorted)
     val handOffFromEmpty = remember(sorted.isEmpty()) {
         val previous = wasEmpty[0]
         wasEmpty[0] = sorted.isEmpty()
@@ -131,9 +140,51 @@ internal fun RemindersTvContent(
     LaunchedEffect(sorted.isEmpty()) {
         if (sorted.isEmpty()) {
             requestFocusWhenAttached { emptyFocus }
-        } else if (handOffFromEmpty) {
+        } else if (handOffFromEmpty && focusTargetKey == null) {
             requestFocusWhenAttached { firstRowFocus }
         }
+    }
+    LaunchedEffect(sorted, removingKey, pendingAction) {
+        val action = pendingAction ?: return@LaunchedEffect
+        val keys = sorted.map { it.key }
+        if (removingKey == action.key) {
+            sawRemovingForAction = true
+        }
+        if (action.key in keys) {
+            if (sawRemovingForAction && removingKey == null) {
+                pendingAction = null
+                sawRemovingForAction = false
+            }
+            return@LaunchedEffect
+        }
+        pendingAction = null
+        sawRemovingForAction = false
+        val currentFocused = focusedRowKey
+        val movedToAnotherRow = currentFocused != null &&
+            currentFocused != action.key &&
+            currentFocused in keys
+        if (movedToAnotherRow) return@LaunchedEffect
+        reminderKeyToFocusAfter(
+            removedKey = action.key,
+            rowsBefore = action.rowsBefore,
+            remainingKeys = keys,
+        )?.let { target -> focusTargetKey = target }
+    }
+    LaunchedEffect(focusTargetKey) {
+        val targetKey = focusTargetKey ?: return@LaunchedEffect
+        val index = currentSorted.indexOfFirst { it.key == targetKey }
+        if (index >= 0) {
+            listState.scrollToItem(index)
+            requestFocusWhenAttached(
+                stopWhen = {
+                    val currentFocused = focusedRowKey
+                    currentFocused != null &&
+                        currentFocused != targetKey &&
+                        currentSorted.any { it.key == currentFocused }
+                },
+            ) { rowFocus }
+        }
+        if (focusTargetKey == targetKey) focusTargetKey = null
     }
 
     Column(
@@ -182,22 +233,61 @@ internal fun RemindersTvContent(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = LiveTvDimens.SafeAreaVertical),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 itemsIndexed(sorted, key = { _, reminder -> reminder.key }) { index, reminder ->
+                    val busy = removingKey == reminder.key
+                    val rowRequester = when {
+                        focusTargetKey == reminder.key -> rowFocus
+                        focusTargetKey == null && index == 0 -> firstRowFocus
+                        else -> null
+                    }
                     ReminderRow(
                         reminder = reminder,
                         channelName = channelNameFor(reminder.channelId),
-                        busy = removingKey == reminder.key,
-                        onRemove = { onRemove(reminder) },
-                        focusRequester = firstRowFocus.takeIf { index == 0 },
+                        busy = busy,
+                        onRemove = {
+                            if (!busy && removingKey == null) {
+                                sawRemovingForAction = false
+                                pendingAction = ReminderRowAction(reminder.key, sorted.map { it.key })
+                                onRemove(reminder)
+                            }
+                        },
+                        onFocusChanged = { hasFocus ->
+                            if (hasFocus) {
+                                focusedRowKey = reminder.key
+                            } else if (focusedRowKey == reminder.key) {
+                                focusedRowKey = null
+                            }
+                        },
+                        focusRequester = rowRequester,
                     )
                 }
             }
         }
     }
+}
+
+private data class ReminderRowAction(
+    val key: String,
+    val rowsBefore: List<String>,
+)
+
+private fun reminderKeyToFocusAfter(
+    removedKey: String,
+    rowsBefore: List<String>,
+    remainingKeys: List<String>,
+): String? {
+    if (remainingKeys.isEmpty()) return null
+    val remaining = remainingKeys.toSet()
+    val index = rowsBefore.indexOf(removedKey)
+    if (index < 0) return remainingKeys.first()
+    return rowsBefore.drop(index + 1).firstOrNull { it in remaining }
+        ?: rowsBefore.take(index).lastOrNull { it in remaining }
+        ?: remainingKeys.first()
 }
 
 @Composable
@@ -206,6 +296,7 @@ private fun ReminderRow(
     channelName: String?,
     busy: Boolean,
     onRemove: () -> Unit,
+    onFocusChanged: (Boolean) -> Unit = {},
     focusRequester: FocusRequester? = null,
 ) {
     val shape = LiveTvShapes.NestedGroupShape
@@ -223,6 +314,10 @@ private fun ReminderRow(
         modifier = Modifier
             .widthIn(max = 760.dp)
             .fillMaxWidth()
+            .onFocusChanged {
+                rowFocused = it.hasFocus
+                onFocusChanged(it.hasFocus)
+            }
             .clip(shape)
             .background(if (rowFocused) LiveTvColors.CardFocusedFill else LiveTvColors.CardRest)
             .border(
@@ -230,9 +325,6 @@ private fun ReminderRow(
                 color = if (rowFocused) LiveTvColors.CardFocusBorder else LiveTvColors.CardBorder,
                 shape = shape,
             )
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .onFocusChanged { rowFocused = it.hasFocus }
-            .focusable()
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Column(
@@ -257,8 +349,9 @@ private fun ReminderRow(
         }
         ReminderRemoveButton(
             label = stringResource(R.string.livetv_reminders_remove),
-            onClick = onRemove,
-            enabled = !busy,
+            onClick = { if (!busy) onRemove() },
+            busy = busy,
+            focusRequester = focusRequester,
         )
     }
 }
@@ -268,15 +361,16 @@ private fun ReminderRow(
 private fun ReminderRemoveButton(
     label: String,
     onClick: () -> Unit,
-    enabled: Boolean,
+    busy: Boolean,
+    focusRequester: FocusRequester? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val foreground = if (isFocused) Color.White else LiveTvColors.StopText
 
+    // Keep the button enabled while removing so focus does not jump off it to the top bar.
     Surface(
         onClick = onClick,
-        enabled = enabled,
         interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(LiveTvShapes.PillShape),
         colors = ClickableSurfaceDefaults.colors(
@@ -288,7 +382,9 @@ private fun ReminderRemoveButton(
             pressedContentColor = Color.White,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-        modifier = Modifier.alpha(if (enabled) 1f else 0.45f),
+        modifier = Modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .alpha(if (busy) 0.45f else 1f),
     ) {
         Row(
             modifier = Modifier

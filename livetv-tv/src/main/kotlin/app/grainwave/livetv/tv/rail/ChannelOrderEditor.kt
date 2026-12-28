@@ -21,10 +21,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -45,6 +52,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.grainwave.livetv.data.LiveChannelEntity
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDimens
 import app.grainwave.livetv.tv.ui.LiveTvSettingsFooterText
@@ -66,20 +74,36 @@ fun ChannelOrderEditor(
     channels: List<LiveChannelEntity>,
     state: ChannelOrderEditorState,
     modifier: Modifier = Modifier,
+    initialFocusChannelId: String? = null,
 ) {
     val model by state.model.collectAsState()
     val byId = remember(channels) { channels.associateBy { it.channelId } }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    val selectedIndex = model.selectedId?.let { model.ids.indexOf(it) } ?: -1
+    val initialFocus = remember { FocusRequester() }
+    val initialTargetId = remember(state, initialFocusChannelId) {
+        val ids = state.model.value.ids
+        initialFocusChannelId?.takeIf { it in ids } ?: ids.firstOrNull()
+    }
+    var lastFocusedId by remember(state) { mutableStateOf(initialTargetId) }
+    var editorHasFocus by remember { mutableStateOf(false) }
+    val currentEditorHasFocus by rememberUpdatedState(editorHasFocus)
 
-    // Keep the moved channel on screen; a move changes its index, not the focus target.
-    LaunchedEffect(selectedIndex) {
-        if (selectedIndex >= 0 &&
-            listState.layoutInfo.visibleItemsInfo.none { it.index == selectedIndex }
-        ) {
-            listState.scrollToItem(selectedIndex)
-        }
+    LaunchedEffect(state, initialTargetId) {
+        val targetId = initialTargetId ?: return@LaunchedEffect
+        val index = state.model.value.ids.indexOf(targetId)
+        if (index >= 0) listState.revealRow(index)
+        requestFocusWhenAttached(
+            traceLabel = "channelOrderInitial",
+            stopWhen = { currentEditorHasFocus },
+        ) { initialFocus }
+    }
+
+    // Keep the focused or moved channel on screen; a move or cancel changes its index, not the focus target.
+    LaunchedEffect(model.ids, model.selectedId) {
+        val targetId = model.selectedId ?: lastFocusedId ?: return@LaunchedEffect
+        val index = model.ids.indexOf(targetId)
+        if (index >= 0) listState.revealRow(index)
     }
 
     val rowKeys = remember(model.ids) {
@@ -91,8 +115,27 @@ fun ChannelOrderEditor(
         }
     }
 
+    fun onMoveKey(event: KeyEvent): Boolean {
+        val delta = when (event.key) {
+            Key.DirectionUp -> -1
+            Key.DirectionDown -> 1
+            // The picked-up row keeps focus until it is dropped.
+            Key.DirectionLeft, Key.DirectionRight -> 0
+            else -> return false
+        }
+        if (event.type == KeyEventType.KeyDown && delta != 0) {
+            // Without this the list follows its first visible row when that row is the one moving.
+            listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+            state.moveSelected(delta)
+        }
+        return true
+    }
+
     Column(
-        modifier = modifier.fillMaxSize().testTag(CHANNEL_ORDER_EDITOR_TAG),
+        modifier = modifier
+            .fillMaxSize()
+            .onFocusChanged { editorHasFocus = it.hasFocus }
+            .testTag(CHANNEL_ORDER_EDITOR_TAG),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (model.saving) {
@@ -109,9 +152,11 @@ fun ChannelOrderEditor(
             verticalArrangement = Arrangement.spacedBy(LiveTvDimens.RowSpacing),
             modifier = Modifier.fillMaxSize(),
         ) {
-            itemsIndexed(model.ids, key = { index, _ -> rowKeys[index] }) { _, id ->
+            itemsIndexed(model.ids, key = { index, _ -> rowKeys[index] }) { index, id ->
                 val channel = byId[id] ?: return@itemsIndexed
                 val selected = id == model.selectedId
+                val isFirst = index == 0
+                val isLast = index == model.ids.lastIndex
                 ChannelOrderRow(
                     label = "${channel.displayNumber}  ${channel.name}",
                     selected = selected,
@@ -122,31 +167,19 @@ fun ChannelOrderEditor(
                             state.pickUp(id)
                         }
                     },
-                    onKey = { event ->
-                        if (event.type != KeyEventType.KeyDown || !selected) {
-                            false
-                        } else {
-                            when (event.key) {
-                                Key.DirectionUp -> {
-                                    state.moveSelected(-1)
-                                    true
-                                }
-
-                                Key.DirectionDown -> {
-                                    state.moveSelected(1)
-                                    true
-                                }
-
-                                Key.Back -> {
-                                    state.cancel()
-                                    true
-                                }
-
-                                else -> false
-                            }
-                        }
-                    },
-                    modifier = Modifier.testTag(channelOrderRowTag(id)),
+                    // Back is owned solely by the overlay's LiveTvBackHandler so one press cannot
+                    // both cancel a pickup on KeyDown and close the overlay on Back dispatch.
+                    onKey = { event -> selected && onMoveKey(event) },
+                    modifier = Modifier
+                        .testTag(channelOrderRowTag(id))
+                        .then(if (id == initialTargetId) Modifier.focusRequester(initialFocus) else Modifier)
+                        .onFocusChanged { if (it.isFocused) lastFocusedId = id }
+                        .focusProperties {
+                            left = FocusRequester.Cancel
+                            right = FocusRequester.Cancel
+                            up = if (isFirst) FocusRequester.Cancel else FocusRequester.Default
+                            down = if (isLast) FocusRequester.Cancel else FocusRequester.Default
+                        },
                 )
             }
         }

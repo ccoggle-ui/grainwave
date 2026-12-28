@@ -45,7 +45,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -118,6 +117,7 @@ import app.grainwave.livetv.source.SourceImporter
 import app.grainwave.livetv.source.SourceWriter
 import app.grainwave.livetv.source.UnreachableKind
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.pairing.ListenerState
 import app.grainwave.livetv.tv.rememberLiveTvAvailability
 import java.net.Inet4Address
@@ -129,7 +129,6 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 private const val QR_BITMAP_SIZE_PX: Int = 320
-private const val INITIAL_FOCUS_MAX_ATTEMPTS: Int = 12
 
 /**
  * 10-foot TV setup wizard for adding a direct Live TV source
@@ -155,6 +154,26 @@ fun SourceWizardTvScreen(
     LaunchedEffect(resolvedViewModel) {
         resolvedViewModel.checkSession(scope)
     }
+
+    var lastStepClass by remember { mutableStateOf<Class<out WizardStep>?>(null) }
+    val currentStepClass = uiState.step::class.java
+    val previousStepClass = remember(currentStepClass) { lastStepClass }
+    LaunchedEffect(currentStepClass) {
+        lastStepClass = currentStepClass
+    }
+
+    val received = uiState.pairing as? ListenerState.Received
+    val showConfirmDraftDialog = uiState.step is WizardStep.Choice && received != null
+    var wasConfirmDraftDialogOpen by remember { mutableStateOf(false) }
+    var choiceRestoreFocusToken by remember { mutableStateOf(0) }
+    LaunchedEffect(showConfirmDraftDialog) {
+        if (wasConfirmDraftDialogOpen && !showConfirmDraftDialog && uiState.step is WizardStep.Choice) {
+            choiceRestoreFocusToken++
+        }
+        wasConfirmDraftDialogOpen = showConfirmDraftDialog
+    }
+
+    var headerBackHasFocus by remember { mutableStateOf(false) }
 
     Dialog(
         // System Back steps back through the wizard (keeping the draft) like the
@@ -225,6 +244,7 @@ fun SourceWizardTvScreen(
                                     onDismiss()
                                 }
                             },
+                            onBackFocusChanged = { headerBackHasFocus = it },
                         )
 
                         val scrollState = rememberScrollState()
@@ -248,6 +268,13 @@ fun SourceWizardTvScreen(
                                     onOpenGatewaySettings = onOpenGatewaySettings,
                                     onRegenerateCode = { resolvedViewModel.startPairing(scope) },
                                     onScrollToTop = { scope.launch { scrollState.animateScrollTo(0) } },
+                                    initialFocusTarget = if (previousStepClass == WizardStep.ManualDetails::class.java) {
+                                        ChoiceFocusTarget.MANUAL
+                                    } else {
+                                        ChoiceFocusTarget.PHONE_PUSH
+                                    },
+                                    restoreFocusToken = choiceRestoreFocusToken,
+                                    externalFocusActive = headerBackHasFocus && uiState.step !is WizardStep.Importing,
                                 )
 
                                 is WizardStep.ManualDetails -> TvWizardManualDetailsStep(
@@ -257,6 +284,8 @@ fun SourceWizardTvScreen(
                                     onPlaylistUrlChange = resolvedViewModel::setPlaylistUrl,
                                     onEpgUrlChange = resolvedViewModel::setEpgUrl,
                                     onCheckPlaylist = { scope.launch { resolvedViewModel.runPreflight() } },
+                                    focusCheckOnEnter = previousStepClass == WizardStep.Preflight::class.java ||
+                                        previousStepClass == WizardStep.Groups::class.java,
                                 )
 
                                 is WizardStep.Preflight -> TvWizardPreflightStep(
@@ -276,6 +305,7 @@ fun SourceWizardTvScreen(
                                     onClearAll = resolvedViewModel::clearGroupSelection,
                                     onManualGroupsChange = resolvedViewModel::setManualGroupsInput,
                                     onContinue = resolvedViewModel::confirmGroups,
+                                    focusContinueOnEnter = previousStepClass == WizardStep.AdultPin::class.java,
                                 )
 
                                 is WizardStep.AdultPin -> TvWizardAdultPinStep(
@@ -285,6 +315,7 @@ fun SourceWizardTvScreen(
                                     onPinChange = resolvedViewModel::setAdultPin,
                                     onPinConfirmChange = resolvedViewModel::setAdultPinConfirm,
                                     onImport = { scope.launch { resolvedViewModel.confirmAdultAndImport() } },
+                                    focusImportOnEnter = previousStepClass == WizardStep.ImportFailed::class.java,
                                 )
 
                                 is WizardStep.Importing -> TvWizardImportingStep(step = step)
@@ -310,8 +341,7 @@ fun SourceWizardTvScreen(
         }
     }
 
-    val received = uiState.pairing as? ListenerState.Received
-    if (uiState.step is WizardStep.Choice && received != null) {
+    if (showConfirmDraftDialog && received != null) {
         TvWizardConfirmDraftDialog(
             draft = received.draft,
             onAccept = { scope.launch { resolvedViewModel.confirmReceivedDraft() } },
@@ -354,6 +384,7 @@ private fun rememberTvWizardViewModel(): SourceWizardTvViewModel {
 private fun TvWizardHeader(
     step: WizardStep,
     onBack: () -> Unit,
+    onBackFocusChanged: (Boolean) -> Unit = {},
 ) {
     val backCd = stringResource(R.string.livetv_tv_source_wizard_back)
     Row(
@@ -372,7 +403,9 @@ private fun TvWizardHeader(
                 iconSizeOverride = 16.dp,
                 iconLabelSpacingOverride = 6.dp,
                 labelStyle = LiveTvType.tabLabel(),
-                modifier = Modifier.semantics { contentDescription = backCd },
+                modifier = Modifier
+                    .onFocusChanged { onBackFocusChanged(it.isFocused) }
+                    .semantics { contentDescription = backCd },
             )
         }
         Box(
@@ -431,6 +464,12 @@ internal fun TvWizardSignInRequiredStep(onClose: () -> Unit) {
     }
 }
 
+internal enum class ChoiceFocusTarget {
+    PHONE_PUSH,
+    MANUAL,
+    GATEWAY,
+}
+
 @Composable
 internal fun TvWizardChoiceStep(
     uiState: WizardUiState,
@@ -439,11 +478,67 @@ internal fun TvWizardChoiceStep(
     onOpenGatewaySettings: () -> Unit,
     onRegenerateCode: () -> Unit,
     onScrollToTop: () -> Unit = {},
+    initialFocusTarget: ChoiceFocusTarget = ChoiceFocusTarget.PHONE_PUSH,
+    restoreFocusToken: Int = 0,
+    externalFocusActive: Boolean = false,
 ) {
     val firstCardFocus = remember { FocusRequester() }
+    val manualFocus = remember { FocusRequester() }
+    val gatewayFocus = remember { FocusRequester() }
     var containerHasFocus by remember { mutableStateOf(false) }
+    var lastFocusedInChoice by remember { mutableStateOf<ChoiceFocusTarget?>(initialFocusTarget) }
+    var regenerateRequestedToken by remember { mutableStateOf(0) }
+
+    val initialTarget = when (initialFocusTarget) {
+        ChoiceFocusTarget.MANUAL -> manualFocus
+        ChoiceFocusTarget.GATEWAY -> gatewayFocus
+        ChoiceFocusTarget.PHONE_PUSH -> firstCardFocus
+    }
     LaunchedEffect(Unit) {
-        requestInitialFocus(firstCardFocus) { containerHasFocus }
+        requestInitialFocus(initialTarget) { containerHasFocus || externalFocusActive }
+    }
+
+    val regenerateSlot = when (uiState.pairing) {
+        is ListenerState.Waiting -> 0
+        is ListenerState.Failed -> 1
+        else -> 2
+    }
+    var previousRegenerateSlot by remember { mutableStateOf(regenerateSlot) }
+    LaunchedEffect(regenerateSlot) {
+        if (previousRegenerateSlot != regenerateSlot) {
+            previousRegenerateSlot = regenerateSlot
+            if (uiState.pairing !is ListenerState.Received &&
+                !externalFocusActive &&
+                (lastFocusedInChoice == null || lastFocusedInChoice == ChoiceFocusTarget.PHONE_PUSH)
+            ) {
+                requestFocusWhenAttached(
+                    stopWhen = {
+                        externalFocusActive ||
+                            (lastFocusedInChoice != null && lastFocusedInChoice != ChoiceFocusTarget.PHONE_PUSH)
+                    },
+                ) { firstCardFocus }
+            }
+        }
+    }
+
+    LaunchedEffect(regenerateRequestedToken) {
+        if (regenerateRequestedToken > 0) {
+            requestFocusWhenAttached(
+                stopWhen = {
+                    externalFocusActive ||
+                        (lastFocusedInChoice != null && lastFocusedInChoice != ChoiceFocusTarget.PHONE_PUSH)
+                },
+            ) { firstCardFocus }
+        }
+    }
+
+    var handledRestoreToken by remember { mutableStateOf(restoreFocusToken) }
+    LaunchedEffect(restoreFocusToken) {
+        if (restoreFocusToken > handledRestoreToken) {
+            handledRestoreToken = restoreFocusToken
+            lastFocusedInChoice = ChoiceFocusTarget.PHONE_PUSH
+            requestFocusWhenAttached { firstCardFocus }
+        }
     }
 
     Column(
@@ -458,7 +553,12 @@ internal fun TvWizardChoiceStep(
             port = uiState.pairingPort,
             webPort = uiState.webPort,
             focusRequester = firstCardFocus,
-            onRegenerateCode = onRegenerateCode,
+            onRegenerateCode = {
+                lastFocusedInChoice = ChoiceFocusTarget.PHONE_PUSH
+                regenerateRequestedToken++
+                onRegenerateCode()
+            },
+            onRegenerateFocused = { lastFocusedInChoice = ChoiceFocusTarget.PHONE_PUSH },
             onScrollToTop = onScrollToTop,
         )
 
@@ -491,10 +591,15 @@ internal fun TvWizardChoiceStep(
                     label = manualButtonText,
                     onClick = onSelectManual,
                     variant = LiveTvPillVariant.Filled,
+                    focusRequester = manualFocus,
                     heightOverride = 36.dp,
                     horizontalPaddingOverride = 16.dp,
                     labelStyle = LiveTvType.tabLabel(),
-                    modifier = Modifier.semantics { contentDescription = manualButtonText },
+                    modifier = Modifier
+                        .onFocusChanged {
+                            if (it.isFocused) lastFocusedInChoice = ChoiceFocusTarget.MANUAL
+                        }
+                        .semantics { contentDescription = manualButtonText },
                 )
             }
 
@@ -535,10 +640,15 @@ internal fun TvWizardChoiceStep(
                     label = gatewayButtonText,
                     onClick = onOpenGatewaySettings,
                     variant = LiveTvPillVariant.Hollow,
+                    focusRequester = gatewayFocus,
                     heightOverride = 36.dp,
                     horizontalPaddingOverride = 16.dp,
                     labelStyle = LiveTvType.tabLabel(),
-                    modifier = Modifier.semantics { contentDescription = gatewayButtonText },
+                    modifier = Modifier
+                        .onFocusChanged {
+                            if (it.isFocused) lastFocusedInChoice = ChoiceFocusTarget.GATEWAY
+                        }
+                        .semantics { contentDescription = gatewayButtonText },
                 )
             }
         }
@@ -589,6 +699,7 @@ private fun PhonePushCard(
     webPort: Int,
     focusRequester: FocusRequester,
     onRegenerateCode: () -> Unit,
+    onRegenerateFocused: () -> Unit = {},
     onScrollToTop: () -> Unit = {},
 ) {
     val regenerateText = stringResource(R.string.livetv_tv_source_choice_phone_regenerate)
@@ -626,6 +737,7 @@ private fun PhonePushCard(
                     modifier = Modifier
                         .focusRequester(focusRequester)
                         .onFocusChanged {
+                            if (it.isFocused) onRegenerateFocused()
                             if (shouldScrollToTopOnFocus(it.isFocused, layoutSpec)) {
                                 onScrollToTop()
                             }
@@ -793,6 +905,7 @@ private fun PhonePushCard(
                     modifier = Modifier
                         .focusRequester(focusRequester)
                         .onFocusChanged {
+                            if (it.isFocused) onRegenerateFocused()
                             if (shouldScrollToTopOnFocus(it.isFocused, layoutSpec)) {
                                 onScrollToTop()
                             }
@@ -813,6 +926,7 @@ private fun PhonePushCard(
                     modifier = Modifier
                         .focusRequester(focusRequester)
                         .onFocusChanged {
+                            if (it.isFocused) onRegenerateFocused()
                             if (shouldScrollToTopOnFocus(it.isFocused, layoutSpec)) {
                                 onScrollToTop()
                             }
@@ -880,14 +994,16 @@ internal fun TvWizardManualDetailsStep(
     onPlaylistUrlChange: (String) -> Unit,
     onEpgUrlChange: (String) -> Unit,
     onCheckPlaylist: () -> Unit,
+    focusCheckOnEnter: Boolean = false,
 ) {
     val labelFocus = remember { FocusRequester() }
     val playlistFocus = remember { FocusRequester() }
     val epgFocus = remember { FocusRequester() }
     val checkFocus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
+    val initialFocus = if (focusCheckOnEnter && error == null) checkFocus else labelFocus
     LaunchedEffect(Unit) {
-        requestInitialFocus(labelFocus) { hasFocus }
+        requestInitialFocus(initialFocus) { hasFocus }
     }
 
     val labelTitle = stringResource(R.string.livetv_tv_source_details_label)
@@ -1154,11 +1270,15 @@ internal fun TvWizardGroupsStep(
     onClearAll: () -> Unit,
     onManualGroupsChange: (String) -> Unit,
     onContinue: () -> Unit,
+    focusContinueOnEnter: Boolean = false,
 ) {
     val primaryFocus = remember { FocusRequester() }
+    val continueFocus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
+    val isManualGroupsInput = step.forcedByLimit && draft.availableGroups.isEmpty()
+    val initialFocus = if (focusContinueOnEnter) continueFocus else primaryFocus
     LaunchedEffect(Unit) {
-        requestInitialFocus(primaryFocus) { hasFocus }
+        requestInitialFocus(initialFocus) { hasFocus }
     }
 
     val selectAllText = stringResource(R.string.livetv_tv_source_groups_select_all)
@@ -1209,7 +1329,10 @@ internal fun TvWizardGroupsStep(
                     hint = stringResource(R.string.livetv_tv_source_groups_manual_hint),
                     fieldDescription = manualLabel,
                     imeAction = ImeAction.Done,
+                    onImeAction = { runCatching { continueFocus.requestFocus() } },
                     focusRequester = primaryFocus,
+                    downFocus = continueFocus,
+                    nextFocus = continueFocus,
                 )
             }
         } else {
@@ -1289,8 +1412,19 @@ internal fun TvWizardGroupsStep(
             heightOverride = 40.dp,
             horizontalPaddingOverride = 22.dp,
             labelStyle = LiveTvType.dialogButton(),
+            focusRequester = continueFocus,
             modifier = Modifier
                 .padding(top = 4.dp)
+                .then(
+                    if (isManualGroupsInput) {
+                        Modifier.focusProperties {
+                            up = primaryFocus
+                            previous = primaryFocus
+                        }
+                    } else {
+                        Modifier
+                    },
+                )
                 .semantics { contentDescription = continueText },
         )
     }
@@ -1371,11 +1505,16 @@ internal fun TvWizardAdultPinStep(
     onPinChange: (String) -> Unit,
     onPinConfirmChange: (String) -> Unit,
     onImport: () -> Unit,
+    focusImportOnEnter: Boolean = false,
 ) {
     val toggleFocus = remember { FocusRequester() }
+    val pinFocus = remember { FocusRequester() }
+    val confirmPinFocus = remember { FocusRequester() }
+    val importFocus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
+    val initialFocus = if (focusImportOnEnter && error == null) importFocus else toggleFocus
     LaunchedEffect(Unit) {
-        requestInitialFocus(toggleFocus) { hasFocus }
+        requestInitialFocus(initialFocus) { hasFocus }
     }
 
     val toggleLabel = stringResource(R.string.livetv_tv_source_adult_toggle)
@@ -1386,9 +1525,6 @@ internal fun TvWizardAdultPinStep(
     val pinLabel = stringResource(R.string.livetv_tv_source_adult_pin_label)
     val confirmLabel = stringResource(R.string.livetv_tv_source_adult_pin_confirm_label)
     val importText = stringResource(R.string.livetv_tv_source_adult_import)
-    val pinFocus = remember { FocusRequester() }
-    val confirmPinFocus = remember { FocusRequester() }
-    val importFocus = remember { FocusRequester() }
 
     Column(
         modifier = Modifier
@@ -1693,12 +1829,7 @@ private suspend fun requestInitialFocus(
     focusRequester: FocusRequester,
     isFocused: () -> Boolean,
 ) {
-    for (attempt in 0 until INITIAL_FOCUS_MAX_ATTEMPTS) {
-        withFrameNanos { }
-        if (isFocused()) return
-        runCatching { focusRequester.requestFocus() }
-        if (isFocused()) return
-    }
+    requestFocusWhenAttached(stopWhen = isFocused) { focusRequester }
 }
 
 private fun formatCountdown(seconds: Long): String {

@@ -34,9 +34,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -57,6 +57,7 @@ import app.grainwave.livetv.favorites.favoriteChannelKey
 import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvOptionDialogRow
 import app.grainwave.livetv.tv.ui.LiveTvShapes
@@ -64,6 +65,7 @@ import app.grainwave.livetv.tv.ui.LiveTvSpinner
 import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.tv.ui.liveTvDialogSurface
 import app.grainwave.livetv.tv.ui.liveTvDisplayUppercase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -72,6 +74,16 @@ private const val PICKER_KEY_NEW_GROUP = "picker_new_group"
 private const val PICKER_KEY_DONE = "picker_done"
 
 private fun pickerListKey(listId: Long): String = "picker_list_$listId"
+
+private fun pickerRowIndex(lists: List<ChannelListView>, targetKey: String): Int {
+    val headerCount = lists.size.coerceAtLeast(1)
+    return when (targetKey) {
+        PICKER_KEY_NEW_LIST -> headerCount + 1
+        PICKER_KEY_NEW_GROUP -> headerCount + 2
+        PICKER_KEY_DONE -> headerCount + 3
+        else -> lists.indexOfFirst { pickerListKey(it.id) == targetKey }
+    }
+}
 
 /**
  * D-pad list picker opened from "Add to list…" in channel actions or the mini guide.
@@ -116,18 +128,18 @@ fun AddToListTvDialog(
         val targetKey = pendingFocusKey ?: return@LaunchedEffect
         if (focusTick == 0) return@LaunchedEffect
         val loaded = lists ?: return@LaunchedEffect
-        val targetIndex = loaded.indexOfFirst { pickerListKey(it.id) == targetKey }
+        val targetIndex = pickerRowIndex(loaded, targetKey)
         if (targetIndex >= 0) {
             runCatching { listState.scrollToItem(targetIndex) }
         }
-        repeat(12) {
-            withFrameNanos { }
-            if (focusedRowKey == targetKey) return@LaunchedEffect
-            val requester = rowFocusMap[targetKey]
-            if (requester != null) {
-                runCatching { requester.requestFocus() }
-                if (focusedRowKey == targetKey) return@LaunchedEffect
-            }
+        val granted = requestFocusWhenAttached(
+            stopWhen = {
+                createKind != null || pendingFocusKey != targetKey || focusedRowKey == targetKey
+            },
+            lookup = { rowFocusMap[targetKey] },
+        )
+        if ((granted || focusedRowKey == targetKey) && pendingFocusKey == targetKey) {
+            pendingFocusKey = null
         }
     }
 
@@ -136,13 +148,23 @@ fun AddToListTvDialog(
         focusTick++
     }
 
+    fun onRowFocusChanged(key: String, isFocused: Boolean) {
+        if (isFocused) {
+            focusedRowKey = key
+            if (createKind == null && pendingFocusKey != null) {
+                pendingFocusKey = null
+            }
+        } else if (focusedRowKey == key) {
+            focusedRowKey = null
+        }
+    }
+
     fun toggleMembership(list: ChannelListView, isMember: Boolean) {
         if (mutating) return
         if (isReadOnly) {
             onOpenPro()
             return
         }
-        val rowKey = pickerListKey(list.id)
         mutating = true
         scope.launch {
             try {
@@ -153,8 +175,6 @@ fun AddToListTvDialog(
                 }
                 if (result is FavoriteListResult.NeedsPro) {
                     onOpenPro()
-                } else {
-                    requestRowFocus(rowKey)
                 }
             } finally {
                 mutating = false
@@ -278,20 +298,13 @@ fun AddToListTvDialog(
                                     title = list.name,
                                     subtitle = subtitle,
                                     selected = isMember,
-                                    enabled = !mutating,
                                     icon = if (isMember) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
                                     onClick = { toggleMembership(list, isMember) },
                                     modifier = Modifier
+                                        .alpha(if (mutating) 0.55f else 1f)
                                         .focusRequester(requester)
                                         .onFocusChanged { state ->
-                                            if (state.isFocused) {
-                                                focusedRowKey = rowKey
-                                                if (pendingFocusKey != null && pendingFocusKey != rowKey) {
-                                                    pendingFocusKey = null
-                                                }
-                                            } else if (focusedRowKey == rowKey) {
-                                                focusedRowKey = null
-                                            }
+                                            onRowFocusChanged(rowKey, state.isFocused)
                                         },
                                 )
                             }
@@ -315,9 +328,9 @@ fun AddToListTvDialog(
                             }
                             LiveTvOptionDialogRow(
                                 title = stringResource(R.string.livetv_fav_lists_picker_new_list),
-                                enabled = !mutating,
                                 icon = Icons.Outlined.Add,
                                 onClick = {
+                                    if (mutating) return@LiveTvOptionDialogRow
                                     if (isReadOnly) {
                                         onOpenPro()
                                     } else {
@@ -325,13 +338,10 @@ fun AddToListTvDialog(
                                     }
                                 },
                                 modifier = Modifier
+                                    .alpha(if (mutating) 0.55f else 1f)
                                     .focusRequester(requester)
                                     .onFocusChanged { state ->
-                                        if (state.isFocused) {
-                                            focusedRowKey = PICKER_KEY_NEW_LIST
-                                        } else if (focusedRowKey == PICKER_KEY_NEW_LIST) {
-                                            focusedRowKey = null
-                                        }
+                                        onRowFocusChanged(PICKER_KEY_NEW_LIST, state.isFocused)
                                     },
                             )
                         }
@@ -344,9 +354,9 @@ fun AddToListTvDialog(
                             }
                             LiveTvOptionDialogRow(
                                 title = stringResource(R.string.livetv_fav_lists_picker_new_group),
-                                enabled = !mutating,
                                 icon = Icons.Outlined.CreateNewFolder,
                                 onClick = {
+                                    if (mutating) return@LiveTvOptionDialogRow
                                     if (isReadOnly) {
                                         onOpenPro()
                                     } else {
@@ -354,13 +364,10 @@ fun AddToListTvDialog(
                                     }
                                 },
                                 modifier = Modifier
+                                    .alpha(if (mutating) 0.55f else 1f)
                                     .focusRequester(requester)
                                     .onFocusChanged { state ->
-                                        if (state.isFocused) {
-                                            focusedRowKey = PICKER_KEY_NEW_GROUP
-                                        } else if (focusedRowKey == PICKER_KEY_NEW_GROUP) {
-                                            focusedRowKey = null
-                                        }
+                                        onRowFocusChanged(PICKER_KEY_NEW_GROUP, state.isFocused)
                                     },
                             )
                         }
@@ -378,11 +385,7 @@ fun AddToListTvDialog(
                                 modifier = Modifier
                                     .focusRequester(requester)
                                     .onFocusChanged { state ->
-                                        if (state.isFocused) {
-                                            focusedRowKey = PICKER_KEY_DONE
-                                        } else if (focusedRowKey == PICKER_KEY_DONE) {
-                                            focusedRowKey = null
-                                        }
+                                        onRowFocusChanged(PICKER_KEY_DONE, state.isFocused)
                                     },
                             )
                         }
@@ -400,15 +403,25 @@ fun AddToListTvDialog(
         FavoriteListNameTvDialog(
             mode = FavoriteListNameDialogMode.Create(kind),
             onConfirm = { name ->
+                pendingFocusKey = null
                 createKind = null
-                if (mutating) return@FavoriteListNameTvDialog
+                if (mutating) {
+                    requestRowFocus(fallbackKey)
+                    return@FavoriteListNameTvDialog
+                }
                 mutating = true
                 scope.launch {
+                    var needsFallback = true
                     try {
                         when (val created = repository.createList(name = name, kind = kind)) {
-                            FavoriteListResult.NeedsPro -> onOpenPro()
+                            FavoriteListResult.NeedsPro -> {
+                                needsFallback = false
+                                onOpenPro()
+                            }
+
                             is FavoriteListResult.Ok -> {
                                 val added = repository.addChannel(listId = created.value, channel = channel)
+                                needsFallback = false
                                 if (added is FavoriteListResult.NeedsPro) {
                                     onOpenPro()
                                 } else {
@@ -416,8 +429,14 @@ fun AddToListTvDialog(
                                 }
                             }
                         }
+                    } catch (e: CancellationException) {
+                        needsFallback = false
+                        throw e
                     } finally {
                         mutating = false
+                        if (needsFallback) {
+                            requestRowFocus(fallbackKey)
+                        }
                     }
                 }
             },

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -19,6 +18,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
 import app.grainwave.livetv.tv.ui.LiveTvDialogButton
@@ -45,6 +45,8 @@ fun LivePlayerErrorOverlay(
     overlay: LivePlayerOverlay,
     onTryAgain: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    tryAgainFocus: FocusRequester = remember { FocusRequester() },
+    autoFocus: Boolean = true,
 ) {
     if (overlay == LivePlayerOverlay.None) return
     Column(
@@ -126,11 +128,9 @@ fun LivePlayerErrorOverlay(
             }
         }
         val retryAction = onTryAgain?.takeIf { overlay.retriable() }
-        val tryAgainFocus = remember { FocusRequester() }
-        LaunchedEffect(overlay, retryAction != null) {
-            if (retryAction != null) {
-                withFrameNanos { }
-                runCatching { tryAgainFocus.requestFocus() }
+        LaunchedEffect(overlay, retryAction != null, autoFocus) {
+            if (autoFocus && retryAction != null) {
+                requestFocusWhenAttached { tryAgainFocus }
             }
         }
         if (retryAction != null) {

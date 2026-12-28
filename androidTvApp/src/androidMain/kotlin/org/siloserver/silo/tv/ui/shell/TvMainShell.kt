@@ -1254,10 +1254,16 @@ fun TvMainShell(
                 ) ||
                 nestedNav.previousBackStackEntry != null
     }
-    // GRAINWAVE-SEAM: live tv — a Live TV screen other than the guide owns Back; the shell steps aside on both paths.
-    val liveTvOwnsBack = app.grainwave.livetv.tv.LiveTvBackOwnership.screenOwnsBack
+    // GRAINWAVE-SEAM: live tv — a Live TV screen other than the guide, or a focused reminder banner, owns Back; the shell steps aside on both paths.
+    val reminderBannerHasFocus = app.grainwave.livetv.tv.reminders.LiveReminderBannerFocus.hasFocus // GRAINWAVE-SEAM: live tv
+    val liveTvOwnsBack =
+        (currentRoute == TvMainRoute.LiveTv.route && app.grainwave.livetv.tv.LiveTvBackOwnership.screenOwnsBack) ||
+            reminderBannerHasFocus // GRAINWAVE-SEAM: live tv
     val hideTopBarForLiveTv = currentRoute == TvMainRoute.LiveTv.route &&
         app.grainwave.livetv.tv.LiveTvHostChrome.hideTopBar // GRAINWAVE-SEAM: live tv
+    androidx.compose.runtime.SideEffect { // GRAINWAVE-SEAM: live tv
+        app.grainwave.livetv.tv.LiveTvBackOwnership.routeActive = currentRoute == TvMainRoute.LiveTv.route
+    }
     val liveTvBackDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     // NavHost installs its own predictive-back callback before composing the
     // active destination. Put the shell callback inside each destination so
@@ -1992,6 +1998,29 @@ fun TvMainShell(
                     )
                     .zIndex(2f),
             )
+        }
+        // GRAINWAVE-SEAM: reminder banner — return focus to the top bar if the banner took it from there.
+        var reminderBannerTookMenuFocus by remember { mutableStateOf(false) }
+        var prevReminderBannerHasFocus by remember { mutableStateOf(false) }
+        var prevMenuFocusedBeforeBanner by remember { mutableStateOf(false) }
+        LaunchedEffect(reminderBannerHasFocus, focusState.isMenuFocused) {
+            val wasBannerFocused = prevReminderBannerHasFocus
+            prevReminderBannerHasFocus = reminderBannerHasFocus
+            if (reminderBannerHasFocus && !wasBannerFocused) {
+                reminderBannerTookMenuFocus = prevMenuFocusedBeforeBanner
+            } else if (!reminderBannerHasFocus && wasBannerFocused) {
+                prevMenuFocusedBeforeBanner = focusState.isMenuFocused
+                val shouldRestoreMenu = reminderBannerTookMenuFocus
+                reminderBannerTookMenuFocus = false
+                if (shouldRestoreMenu && !app.grainwave.livetv.tv.LiveTvLaunch.hasPending()) {
+                    withFrameNanos { }
+                    if (!contentHasFocus && !focusState.isMenuFocused && !hideTopBarForLiveTv) {
+                        focusState.requestMenuFocus(target = selectedMenuFocusTarget, suppressDwellPreview = true)
+                    }
+                }
+            } else if (!reminderBannerHasFocus) {
+                prevMenuFocusedBeforeBanner = focusState.isMenuFocused
+            }
         }
         app.grainwave.livetv.tv.reminders.LiveReminderBannerHost(
             restoreFocusRequester = contentFocusRequester,

@@ -138,21 +138,55 @@ internal fun EditGroupsTvScreen(
     var lastRowId by remember { mutableStateOf<Int?>(null) }
     var focusTargetId by remember { mutableStateOf<Int?>(null) }
     var focusRequests by remember { mutableIntStateOf(0) }
+    var pendingRowFocus by remember { mutableStateOf(false) }
+    var pendingResetAllFocus by remember { mutableStateOf(false) }
     val rowFocus = remember { FocusRequester() }
     val emptyFocus = remember { FocusRequester() }
+    val resetAllFocus = remember { FocusRequester() }
 
     fun focusRow(groupId: Int?) {
         val shown = state.model.value.groups
+        pendingResetAllFocus = false
         focusTargetId = (shown.firstOrNull { it.groupId == groupId } ?: shown.firstOrNull())?.groupId
+        pendingRowFocus = true
         focusRequests++
     }
 
-    LaunchedEffect(focusRequests) {
-        if (focusRequests == 0) return@LaunchedEffect
+    LaunchedEffect(focusRequests, renaming, confirmResetAll) {
+        if (!pendingRowFocus || renaming != null || confirmResetAll) return@LaunchedEffect
         val index = state.model.value.groups.indexOfFirst { it.groupId == focusTargetId }
-        if (index < 0) return@LaunchedEffect
+        if (index < 0) {
+            pendingRowFocus = false
+            return@LaunchedEffect
+        }
         listState.revealRow(index)
-        requestFocusWhenAttached(traceLabel = "editGroupsRow") { rowFocus }
+        val targetId = focusTargetId
+        val granted = requestFocusWhenAttached(
+            traceLabel = "editGroupsRow",
+            stopWhen = { !pendingRowFocus || renaming != null || confirmResetAll || focusTargetId != targetId },
+        ) { rowFocus }
+        if (granted || focusTargetId == targetId) {
+            pendingRowFocus = false
+        }
+    }
+
+    LaunchedEffect(pendingResetAllFocus, confirmResetAll) {
+        if (!pendingResetAllFocus || confirmResetAll) return@LaunchedEffect
+        if (overrides.isEmpty() || model.groups.isEmpty()) {
+            pendingResetAllFocus = false
+            if (model.groups.isNotEmpty()) focusRow(lastRowId)
+            return@LaunchedEffect
+        }
+        val granted = requestFocusWhenAttached(
+            traceLabel = "editGroupsResetAll",
+            stopWhen = { !pendingResetAllFocus || confirmResetAll },
+        ) {
+            if (overrides.isNotEmpty() && model.groups.isNotEmpty()) resetAllFocus else null
+        }
+        pendingResetAllFocus = false
+        if (!granted && !confirmResetAll && model.groups.isNotEmpty()) {
+            focusRow(lastRowId)
+        }
     }
 
     LaunchedEffect(model.groups.isEmpty()) {
@@ -227,6 +261,10 @@ internal fun EditGroupsTvScreen(
                             label = stringResource(R.string.livetv_edit_groups_reset_all),
                             onClick = { confirmResetAll = true },
                             enabled = overrides.isNotEmpty(),
+                            focusRequester = resetAllFocus,
+                            modifier = Modifier.onFocusChanged {
+                                if (it.isFocused) pendingRowFocus = false
+                            },
                         )
                     }
                 },
@@ -330,23 +368,26 @@ internal fun EditGroupsTvScreen(
     }
 
     if (confirmResetAll) {
-        fun close() {
+        fun cancel() {
             confirmResetAll = false
-            focusRow(lastRowId)
+            pendingRowFocus = false
+            pendingResetAllFocus = true
         }
         LiveTvDialog(
             title = stringResource(R.string.livetv_edit_groups_reset_all_title),
             message = stringResource(R.string.livetv_edit_groups_reset_all_body),
-            onDismissRequest = ::close,
+            onDismissRequest = ::cancel,
             actions = listOf(
                 LiveTvDialogAction(
                     label = stringResource(R.string.livetv_fav_lists_action_cancel),
-                    onClick = ::close,
+                    onClick = ::cancel,
                 ),
                 LiveTvDialogAction(
                     label = stringResource(R.string.livetv_edit_groups_reset_all),
                     onClick = {
-                        close()
+                        confirmResetAll = false
+                        pendingResetAllFocus = false
+                        focusRow(lastRowId)
                         commitScope.launch { state.resetAll() }
                     },
                     style = LiveTvDialogActionStyle.Destructive,
@@ -444,6 +485,8 @@ private fun EditGroupsPill(
     onClick: () -> Unit,
     description: String = label,
     enabled: Boolean = true,
+    focusRequester: FocusRequester? = null,
+    modifier: Modifier = Modifier,
 ) {
     LiveTvHeroActionPill(
         label = label,
@@ -453,7 +496,8 @@ private fun EditGroupsPill(
         horizontalPaddingOverride = 14.dp,
         labelStyle = LiveTvType.tabLabel(),
         enabled = enabled,
-        modifier = Modifier
+        focusRequester = focusRequester,
+        modifier = modifier
             .focusProperties { canFocus = enabled }
             .semantics { contentDescription = description },
     )

@@ -3,7 +3,6 @@
 
 package app.grainwave.livetv.tv.hidden
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,7 +39,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -76,6 +74,8 @@ import app.grainwave.livetv.hidden.HiddenChannelCatalog
 import app.grainwave.livetv.hidden.HiddenChannels
 import app.grainwave.livetv.hidden.HiddenSet
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
+import app.grainwave.livetv.tv.rail.revealRow
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDimens
 import app.grainwave.livetv.tv.ui.LiveTvHeroActionPill
@@ -131,6 +131,10 @@ fun HiddenChannelsTvScreen(
         loadingSources = false
     }
 
+    var backToSourcesFocused by remember { mutableStateOf(false) }
+    var closeFocused by remember { mutableStateOf(false) }
+    val headerHasFocus = backToSourcesFocused || closeFocused
+
     val hasMultipleSources = sources.size > 1
     fun handleBack() {
         if (hasMultipleSources && selectedSource != null) {
@@ -139,8 +143,6 @@ fun HiddenChannelsTvScreen(
             onDismiss()
         }
     }
-
-    BackHandler(onBack = ::handleBack)
 
     Dialog(
         onDismissRequest = ::handleBack,
@@ -192,6 +194,7 @@ fun HiddenChannelsTvScreen(
                                     heightOverride = 34.dp,
                                     horizontalPaddingOverride = 16.dp,
                                     labelStyle = LiveTvType.tabLabel(),
+                                    modifier = Modifier.onFocusChanged { backToSourcesFocused = it.isFocused },
                                 )
                             }
                             LiveTvHeroActionPill(
@@ -201,6 +204,7 @@ fun HiddenChannelsTvScreen(
                                 heightOverride = 34.dp,
                                 horizontalPaddingOverride = 16.dp,
                                 labelStyle = LiveTvType.tabLabel(),
+                                modifier = Modifier.onFocusChanged { closeFocused = it.isFocused },
                             )
                         }
                     },
@@ -216,6 +220,7 @@ fun HiddenChannelsTvScreen(
                             message = stringResource(R.string.livetv_hidden_empty_sources),
                             actionLabel = stringResource(R.string.livetv_hidden_close),
                             onAction = onDismiss,
+                            headerHasFocus = headerHasFocus,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                         )
                     }
@@ -229,6 +234,7 @@ fun HiddenChannelsTvScreen(
                                 lastSelectedSourceId = source.sourceId
                                 selectedSource = source
                             },
+                            headerHasFocus = headerHasFocus,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                         )
                     }
@@ -264,6 +270,7 @@ fun HiddenChannelsTvScreen(
                                 },
                             ),
                             onEmptyAction = ::handleBack,
+                            headerHasFocus = headerHasFocus,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                         )
                     }
@@ -279,24 +286,25 @@ private fun HiddenSourcePicker(
     hiddenSet: HiddenSet,
     initialFocusSourceId: String,
     onSelectSource: (CatalogSource) -> Unit,
+    headerHasFocus: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
     val targetFocus = remember { FocusRequester() }
-    var targetHasFocus by remember { mutableStateOf(false) }
     val targetIndex = remember(sources, initialFocusSourceId) {
         sources.indexOfFirst { it.sourceId == initialFocusSourceId }.coerceAtLeast(0)
     }
+    val targetSourceId = remember(sources, targetIndex) {
+        sources.getOrNull(targetIndex)?.sourceId
+    }
 
-    LaunchedEffect(sources, targetIndex) {
-        if (sources.isEmpty()) return@LaunchedEffect
-        targetHasFocus = false
+    LaunchedEffect(targetSourceId) {
+        if (targetSourceId == null) return@LaunchedEffect
         runCatching { listState.scrollToItem(targetIndex) }
-        repeat(12) {
-            withFrameNanos { }
-            if (targetHasFocus) return@LaunchedEffect
-            runCatching { targetFocus.requestFocus() }
-            if (targetHasFocus) return@LaunchedEffect
+        requestFocusWhenAttached(
+            traceLabel = "hiddenSourcePicker",
+        ) {
+            targetFocus
         }
     }
 
@@ -323,7 +331,7 @@ private fun HiddenSourcePicker(
                 } else {
                     null
                 }
-                val isTarget = source.sourceId == sources.getOrNull(targetIndex)?.sourceId
+                val isTarget = source.sourceId == targetSourceId
                 LiveTvSettingsActionRow(
                     label = source.name,
                     leadingIcon = Icons.Outlined.LiveTv,
@@ -331,11 +339,6 @@ private fun HiddenSourcePicker(
                     onClick = { onSelectSource(source) },
                     focusRequester = if (isTarget) targetFocus else null,
                     maxWidth = 620.dp,
-                    modifier = if (isTarget) {
-                        Modifier.onFocusChanged { targetHasFocus = it.hasFocus }
-                    } else {
-                        Modifier
-                    },
                 )
             }
         }
@@ -351,6 +354,7 @@ private fun HiddenSourceGroupsManager(
     onToggleChannel: (channelKey: String, currentlyHidden: Boolean) -> Unit,
     emptyActionLabel: String,
     onEmptyAction: () -> Unit,
+    headerHasFocus: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     var loadingGroups by remember(source.sourceId) { mutableStateOf(true) }
@@ -378,6 +382,7 @@ private fun HiddenSourceGroupsManager(
             message = stringResource(R.string.livetv_hidden_empty_groups),
             actionLabel = emptyActionLabel,
             onAction = onEmptyAction,
+            headerHasFocus = headerHasFocus,
             modifier = modifier,
         )
         return
@@ -392,7 +397,7 @@ private fun HiddenSourceGroupsManager(
     val groupFocusRequesters = remember(source.sourceId, groups) {
         List(groups.size) { FocusRequester() }
     }
-    var firstGroupHasFocus by remember(source.sourceId, groups) { mutableStateOf(false) }
+    var anyGroupHasFocus by remember(source.sourceId, groups) { mutableStateOf(false) }
 
     // Map of currently composed right-pane row keys -> FocusRequester for focus entry & restore.
     val rightRowFocusMap = remember(source.sourceId, safeGroupIndex) {
@@ -400,16 +405,25 @@ private fun HiddenSourceGroupsManager(
     }
     var focusedRightKey by remember(source.sourceId, safeGroupIndex) { mutableStateOf<String?>(null) }
     var pendingRestoreRightKey by remember(source.sourceId, safeGroupIndex) { mutableStateOf<String?>(null) }
+    var pendingRestoreRightIndex by remember(source.sourceId, safeGroupIndex) { mutableIntStateOf(-1) }
     var restoreFocusTick by remember(source.sourceId, safeGroupIndex) { mutableIntStateOf(0) }
+    var pendingRightEntry by remember(source.sourceId) { mutableStateOf(false) }
+    var pendingRightEntryGroup by remember(source.sourceId) { mutableIntStateOf(-1) }
+
+    LaunchedEffect(headerHasFocus) {
+        if (headerHasFocus) {
+            pendingRestoreRightKey = null
+            pendingRightEntry = false
+        }
+    }
 
     LaunchedEffect(source.sourceId, groups) {
-        firstGroupHasFocus = false
         runCatching { groupListState.scrollToItem(0) }
-        repeat(12) {
-            withFrameNanos { }
-            if (firstGroupHasFocus) return@LaunchedEffect
-            runCatching { groupFocusRequesters[0].requestFocus() }
-            if (firstGroupHasFocus) return@LaunchedEffect
+        requestFocusWhenAttached(
+            traceLabel = "hiddenGroupFirst",
+            stopWhen = { anyGroupHasFocus || focusedRightKey != null || headerHasFocus },
+        ) {
+            groupFocusRequesters.firstOrNull()
         }
     }
 
@@ -417,52 +431,81 @@ private fun HiddenSourceGroupsManager(
         runCatching { channelListState.scrollToItem(0) }
     }
 
-    LaunchedEffect(restoreFocusTick, hiddenSet) {
-        val targetKey = pendingRestoreRightKey ?: return@LaunchedEffect
-        if (restoreFocusTick == 0) return@LaunchedEffect
-        repeat(6) {
-            withFrameNanos { }
-            if (focusedRightKey == targetKey) return@LaunchedEffect
-            val requester = rightRowFocusMap[targetKey]
-            if (requester != null) {
-                runCatching { requester.requestFocus() }
-                if (focusedRightKey == targetKey) return@LaunchedEffect
-            }
-        }
-    }
-
     val canHideActiveGroup = activeGroup.key.isNotEmpty()
     val activeGroupHidden = canHideActiveGroup && hiddenSet.isGroupHidden(source.sourceId, activeGroup.key)
     val groupToggleKey = "group_toggle_${safeGroupIndex}_${activeGroup.key}"
-    val firstRightKey = when {
-        canHideActiveGroup -> groupToggleKey
-        activeGroup.channels.isNotEmpty() -> channelRowKey(safeGroupIndex, 0, activeGroup.channels.first().key)
-        else -> null
+    val rightRowKeys = remember(safeGroupIndex, activeGroup, canHideActiveGroup) {
+        buildList {
+            if (canHideActiveGroup) add(groupToggleKey)
+            activeGroup.channels.forEachIndexed { idx, channel ->
+                add(channelRowKey(safeGroupIndex, idx, channel.key))
+            }
+        }
+    }
+    val firstRightKey = rightRowKeys.firstOrNull()
+
+    fun focusActiveGroupInLeftPane() {
+        pendingRestoreRightKey = null
+        pendingRightEntry = false
+        val target = groupFocusRequesters.getOrNull(safeGroupIndex) ?: return
+        runCatching { target.requestFocus() }
+    }
+
+    LaunchedEffect(restoreFocusTick) {
+        val targetKey = pendingRestoreRightKey ?: return@LaunchedEffect
+        if (restoreFocusTick == 0) return@LaunchedEffect
+        val resolvedKey = when {
+            targetKey in rightRowKeys -> targetKey
+            pendingRestoreRightIndex >= 0 && rightRowKeys.isNotEmpty() ->
+                rightRowKeys[pendingRestoreRightIndex.coerceAtMost(rightRowKeys.lastIndex)]
+            else -> null
+        }
+        if (resolvedKey == null) {
+            pendingRestoreRightKey = null
+            focusActiveGroupInLeftPane()
+            return@LaunchedEffect
+        }
+        val resolvedIndex = rightRowKeys.indexOf(resolvedKey)
+        if (resolvedIndex >= 0) {
+            runCatching { channelListState.revealRow(resolvedIndex) }
+        }
+        val granted = requestFocusWhenAttached(
+            traceLabel = "hiddenRestoreRight",
+            stopWhen = { pendingRestoreRightKey != targetKey || headerHasFocus },
+        ) {
+            rightRowFocusMap[resolvedKey]
+        }
+        if (granted && pendingRestoreRightKey == targetKey) {
+            pendingRestoreRightKey = null
+        }
     }
 
     var focusRightPaneTick by remember(source.sourceId) { mutableIntStateOf(0) }
     LaunchedEffect(focusRightPaneTick) {
         if (focusRightPaneTick == 0) return@LaunchedEffect
-        val key = firstRightKey ?: return@LaunchedEffect
+        val requestTick = focusRightPaneTick
+        val key = firstRightKey
+        if (key == null) {
+            pendingRightEntry = false
+            return@LaunchedEffect
+        }
         runCatching { channelListState.scrollToItem(0) }
-        repeat(6) {
-            withFrameNanos { }
-            val requester = rightRowFocusMap[key]
-            if (requester != null) {
-                runCatching { requester.requestFocus() }
-                return@LaunchedEffect
-            }
+        val granted = requestFocusWhenAttached(
+            traceLabel = "hiddenRightEntry",
+            stopWhen = { !pendingRightEntry || focusRightPaneTick != requestTick || headerHasFocus },
+        ) {
+            rightRowFocusMap[key]
+        }
+        if (granted && focusRightPaneTick == requestTick) {
+            pendingRightEntry = false
         }
     }
 
-    fun focusRightPane() {
-        focusRightPaneTick++
-    }
-
-    fun focusActiveGroupInLeftPane() {
+    fun focusRightPane(groupIndex: Int) {
         pendingRestoreRightKey = null
-        val target = groupFocusRequesters.getOrNull(safeGroupIndex) ?: return
-        runCatching { target.requestFocus() }
+        pendingRightEntry = true
+        pendingRightEntryGroup = groupIndex
+        focusRightPaneTick++
     }
 
     val ungroupedTitle = stringResource(R.string.livetv_hidden_ungrouped)
@@ -525,20 +568,24 @@ private fun HiddenSourceGroupsManager(
                         isGroupHidden = isGroupHidden,
                         onClick = {
                             selectedGroupIndex = index
-                            focusRightPane()
+                            focusRightPane(index)
                         },
                         modifier = Modifier
                             .focusRequester(groupFocusRequesters[index])
                             .onFocusChanged { state ->
-                                if (index == 0) firstGroupHasFocus = state.isFocused
                                 if (state.isFocused) {
+                                    anyGroupHasFocus = true
+                                    pendingRestoreRightKey = null
+                                    if (index != pendingRightEntryGroup) {
+                                        pendingRightEntry = false
+                                    }
                                     selectedGroupIndex = index
                                 }
                             }
                             .onPreviewKeyEvent { event ->
                                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
                                     selectedGroupIndex = index
-                                    focusRightPane()
+                                    focusRightPane(index)
                                     true
                                 } else {
                                     false
@@ -605,7 +652,9 @@ private fun HiddenSourceGroupsManager(
                             enabled = true,
                             emphasized = true,
                             onClick = {
+                                pendingRightEntry = false
                                 pendingRestoreRightKey = groupToggleKey
+                                pendingRestoreRightIndex = 0
                                 onToggleGroup(activeGroup.key, activeGroupHidden)
                                 restoreFocusTick++
                             },
@@ -614,6 +663,7 @@ private fun HiddenSourceGroupsManager(
                                 .onFocusChanged { state ->
                                     if (state.isFocused) {
                                         focusedRightKey = groupToggleKey
+                                        pendingRightEntry = false
                                         if (pendingRestoreRightKey != null && pendingRestoreRightKey != groupToggleKey) {
                                             pendingRestoreRightKey = null
                                         }
@@ -670,7 +720,9 @@ private fun HiddenSourceGroupsManager(
                             emphasized = false,
                             onClick = {
                                 if (!rowEnabled) return@HiddenToggleRow
+                                pendingRightEntry = false
                                 pendingRestoreRightKey = rowKey
+                                pendingRestoreRightIndex = (if (canHideActiveGroup) 1 else 0) + idx
                                 onToggleChannel(channel.key, channelKeyHidden)
                                 restoreFocusTick++
                             },
@@ -679,6 +731,7 @@ private fun HiddenSourceGroupsManager(
                                 .onFocusChanged { state ->
                                     if (state.isFocused) {
                                         focusedRightKey = rowKey
+                                        pendingRightEntry = false
                                         if (pendingRestoreRightKey != null && pendingRestoreRightKey != rowKey) {
                                             pendingRestoreRightKey = null
                                         }
@@ -860,17 +913,18 @@ private fun HiddenEmptyState(
     message: String,
     actionLabel: String,
     onAction: () -> Unit,
+    headerHasFocus: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val actionFocus = remember { FocusRequester() }
     var actionHasFocus by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        repeat(12) {
-            withFrameNanos { }
-            if (actionHasFocus) return@LaunchedEffect
-            runCatching { actionFocus.requestFocus() }
-            if (actionHasFocus) return@LaunchedEffect
+        requestFocusWhenAttached(
+            traceLabel = "hiddenEmptyState",
+            stopWhen = { actionHasFocus || headerHasFocus },
+        ) {
+            actionFocus
         }
     }
 

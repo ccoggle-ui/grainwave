@@ -97,9 +97,10 @@ fun ChannelActionsDialog(
             LiveTvDialogOption(
                 key = "favorite",
                 title = favoriteLabel,
-                enabled = !state.isWritingFavorites,
                 icon = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                onClick = { viewModel.toggleFavorite(channel.channelId) },
+                onClick = {
+                    if (!state.isWritingFavorites) viewModel.toggleFavorite(channel.channelId)
+                },
             ),
         )
         if (onAddToList != null) {

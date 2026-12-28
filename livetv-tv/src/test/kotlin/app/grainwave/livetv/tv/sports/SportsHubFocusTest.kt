@@ -79,6 +79,25 @@ class SportsHubFocusTest {
     }
 
     @Test
+    fun `remembered featured slots wait while featured channels are loading`() {
+        val loadingSlots = layoutOf(live, slots = listOf(FeaturedSlot.Loading))
+        assertTrue(loadingSlots.featuredChannelsLoading)
+        assertFalse(shouldSettleSportsHubPlace(SportsHubKeys.slot(1), loadingSlots))
+        assertFalse(shouldSettleSportsHubPlace(SportsHubKeys.slot(2), loadingSlots))
+        // Slot 0 is already composed as the loading placeholder, and unrelated games do not wait.
+        assertTrue(shouldSettleSportsHubPlace(SportsHubKeys.slot(0), loadingSlots))
+        assertTrue(shouldSettleSportsHubPlace(SportsHubKeys.live("2"), loadingSlots))
+
+        val loadedWithOne = layoutOf(live, slots = listOf(channelSlot(1)))
+        assertFalse(loadedWithOne.featuredChannelsLoading)
+        assertTrue(shouldSettleSportsHubPlace(SportsHubKeys.slot(2), loadedWithOne))
+
+        val loadedWithThree = layoutOf(live, slots = listOf(channelSlot(1), channelSlot(2), channelSlot(3)))
+        assertTrue(shouldSettleSportsHubPlace(SportsHubKeys.slot(2), loadedWithThree))
+        assertEquals(SportsHubKeys.slot(2), sportsHubFocusTarget(SportsHubKeys.slot(2), null, loadedWithThree))
+    }
+
+    @Test
     fun `the follow tile and Teams need a gateway with teams`() {
         val without = layoutOf(live, slots = listOf(channelSlot(1)), teamsSupported = false)
         val with = layoutOf(live, slots = listOf(channelSlot(1)), teamsSupported = true)

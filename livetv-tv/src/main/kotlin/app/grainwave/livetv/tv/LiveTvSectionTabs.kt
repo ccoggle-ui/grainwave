@@ -91,9 +91,12 @@ internal fun LiveTvSectionTabs(
     focusRequest: SectionTabFocusRequest? = null,
     stopFocusRequestWhen: () -> Boolean = { false },
     onFocusRequestHandled: () -> Unit = {},
+    tabFocusRequesters: Map<LiveTvSection, FocusRequester> = emptyMap(),
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
-    val tabRequesters = remember { LiveTvSection.entries.associateWith { FocusRequester() } }
+    val defaultRequesters = remember { LiveTvSection.entries.associateWith { FocusRequester() } }
+    fun requesterFor(section: LiveTvSection): FocusRequester =
+        tabFocusRequesters[section] ?: defaultRequesters.getValue(section)
     val currentStopWhen by rememberUpdatedState(stopFocusRequestWhen)
     val currentOnHandled by rememberUpdatedState(onFocusRequestHandled)
     LaunchedEffect(focusRequest) {
@@ -102,7 +105,7 @@ internal fun LiveTvSectionTabs(
             requestFocusWhenAttached(
                 traceLabel = "sectionTab_${request.section.name}",
                 stopWhen = currentStopWhen,
-            ) { tabRequesters[request.section] }
+            ) { requesterFor(request.section) }
         }
         currentOnHandled()
     }
@@ -118,7 +121,7 @@ internal fun LiveTvSectionTabs(
     ) {
         visibleSections.forEach { section ->
             val isSelected = section == selected
-            val tabRequester = tabRequesters.getValue(section)
+            val tabRequester = requesterFor(section)
             LiveTvFilterChip(
                 text = stringResource(section.labelRes),
                 selected = isSelected,

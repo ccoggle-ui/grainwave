@@ -43,9 +43,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -90,6 +91,7 @@ import app.grainwave.livetv.backup.RestoreSummary
 import app.grainwave.livetv.transfer.ConfigTransferResult
 import app.grainwave.livetv.transfer.ConfigTransferValidator
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.sources.qrBitmap
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
@@ -898,9 +900,10 @@ fun TvCreateBackupDialog(
                                     LiveTvDialogButton(
                                         label = stringResource(R.string.livetv_tv_backup_done),
                                         style = LiveTvDialogActionStyle.Primary,
-                                        enabled = !isRevoking,
-                                        onClick = onDismiss,
+                                        onClick = { if (!isRevoking) onDismiss() },
                                         modifier = Modifier
+                                            .alpha(if (isRevoking) 0.4f else 1f)
+                                            .then(if (isRevoking) Modifier.semantics { disabled() } else Modifier)
                                             .focusRequester(resultDoneFocus)
                                             .focusProperties {
                                                 right = resultRevokeFocus
@@ -917,7 +920,6 @@ fun TvCreateBackupDialog(
                                             },
                                         ),
                                         style = LiveTvDialogActionStyle.Destructive,
-                                        enabled = !isRevoking,
                                         onClick = {
                                             if (isRevoking) return@LiveTvDialogButton
                                             isRevoking = true
@@ -949,12 +951,20 @@ fun TvCreateBackupDialog(
                                                             )
                                                         }
                                                     }
+                                                } catch (cancelled: CancellationException) {
+                                                    throw cancelled
+                                                } catch (_: Exception) {
+                                                    revokeError = resources.getString(
+                                                        R.string.livetv_tv_backup_relay_error_revoke_failed,
+                                                    )
                                                 } finally {
                                                     isRevoking = false
                                                 }
                                             }
                                         },
                                         modifier = Modifier
+                                            .alpha(if (isRevoking) 0.4f else 1f)
+                                            .then(if (isRevoking) Modifier.semantics { disabled() } else Modifier)
                                             .focusRequester(resultRevokeFocus)
                                             .focusProperties {
                                                 left = resultDoneFocus
@@ -1261,6 +1271,7 @@ fun TvRestoreBackupFromCodeDialog(
                                         LiveTvTextField(
                                             value = codeInput,
                                             onValueChange = { raw ->
+                                                if (isDownloading) return@LiveTvTextField
                                                 codeInput = raw
                                                     .replace("\n", "")
                                                     .replace("\r", "")
@@ -1275,6 +1286,7 @@ fun TvRestoreBackupFromCodeDialog(
                                             keyboardType = KeyboardType.Ascii,
                                             imeAction = ImeAction.Done,
                                             onImeAction = {
+                                                if (isDownloading) return@LiveTvTextField
                                                 if (codeInput.isNotBlank()) {
                                                     startDownload()
                                                 } else {
@@ -1284,7 +1296,10 @@ fun TvRestoreBackupFromCodeDialog(
                                             focusRequester = codeFocus,
                                             downFocus = downloadFocus,
                                             nextFocus = downloadFocus,
-                                            modifier = Modifier.onFocusChanged { codeFieldHasFocus = it.hasFocus },
+                                            modifier = Modifier
+                                                .alpha(if (isDownloading) 0.4f else 1f)
+                                                .then(if (isDownloading) Modifier.semantics { disabled() } else Modifier)
+                                                .onFocusChanged { codeFieldHasFocus = it.hasFocus },
                                         )
                                     }
 
@@ -1322,9 +1337,10 @@ fun TvRestoreBackupFromCodeDialog(
                                     LiveTvDialogButton(
                                         label = stringResource(R.string.livetv_tv_backup_code_download_action),
                                         style = LiveTvDialogActionStyle.Primary,
-                                        enabled = !isDownloading,
                                         onClick = ::startDownload,
                                         modifier = Modifier
+                                            .alpha(if (isDownloading) 0.4f else 1f)
+                                            .then(if (isDownloading) Modifier.semantics { disabled() } else Modifier)
                                             .focusRequester(downloadFocus)
                                             .focusProperties {
                                                 up = codeFocus
@@ -1336,9 +1352,10 @@ fun TvRestoreBackupFromCodeDialog(
                                     LiveTvDialogButton(
                                         label = stringResource(R.string.livetv_tv_backup_cancel),
                                         style = LiveTvDialogActionStyle.Default,
-                                        enabled = !isDownloading,
                                         onClick = handleBack,
                                         modifier = Modifier
+                                            .alpha(if (isDownloading) 0.4f else 1f)
+                                            .then(if (isDownloading) Modifier.semantics { disabled() } else Modifier)
                                             .focusRequester(codeCancelFocus)
                                             .focusProperties {
                                                 up = codeFocus
@@ -1394,6 +1411,7 @@ fun TvRestoreBackupFromCodeDialog(
                                         LiveTvTextField(
                                             value = passphrase,
                                             onValueChange = {
+                                                if (isUnlocking) return@LiveTvTextField
                                                 passphrase = it
                                                 unlockError = null
                                             },
@@ -1404,6 +1422,7 @@ fun TvRestoreBackupFromCodeDialog(
                                             isError = unlockError != null,
                                             imeAction = ImeAction.Done,
                                             onImeAction = {
+                                                if (isUnlocking) return@LiveTvTextField
                                                 if (passphrase.isNotEmpty()) {
                                                     startUnlock(current.blob)
                                                 } else {
@@ -1413,9 +1432,12 @@ fun TvRestoreBackupFromCodeDialog(
                                             focusRequester = unlockPassphraseFocus,
                                             downFocus = unlockFocus,
                                             nextFocus = unlockFocus,
-                                            modifier = Modifier.onFocusChanged {
-                                                unlockPassphraseHasFocus = it.hasFocus
-                                            },
+                                            modifier = Modifier
+                                                .alpha(if (isUnlocking) 0.4f else 1f)
+                                                .then(if (isUnlocking) Modifier.semantics { disabled() } else Modifier)
+                                                .onFocusChanged {
+                                                    unlockPassphraseHasFocus = it.hasFocus
+                                                },
                                         )
                                     }
 
@@ -1453,9 +1475,10 @@ fun TvRestoreBackupFromCodeDialog(
                                     LiveTvDialogButton(
                                         label = stringResource(R.string.livetv_tv_backup_unlock_action),
                                         style = LiveTvDialogActionStyle.Primary,
-                                        enabled = !isUnlocking,
                                         onClick = { startUnlock(current.blob) },
                                         modifier = Modifier
+                                            .alpha(if (isUnlocking) 0.4f else 1f)
+                                            .then(if (isUnlocking) Modifier.semantics { disabled() } else Modifier)
                                             .focusRequester(unlockFocus)
                                             .focusProperties {
                                                 up = unlockPassphraseFocus
@@ -1467,14 +1490,16 @@ fun TvRestoreBackupFromCodeDialog(
                                     LiveTvDialogButton(
                                         label = stringResource(R.string.livetv_tv_backup_use_different_code),
                                         style = LiveTvDialogActionStyle.Default,
-                                        enabled = !isUnlocking,
                                         onClick = {
+                                            if (isUnlocking) return@LiveTvDialogButton
                                             passphrase = ""
                                             unlockError = null
                                             codeError = null
                                             step = RestoreDialogStep.EnterCode
                                         },
                                         modifier = Modifier
+                                            .alpha(if (isUnlocking) 0.4f else 1f)
+                                            .then(if (isUnlocking) Modifier.semantics { disabled() } else Modifier)
                                             .focusRequester(changeCodeFocus)
                                             .focusProperties {
                                                 up = unlockPassphraseFocus
@@ -1619,15 +1644,17 @@ fun TvRestoreBackupFromCodeDialog(
                                             LiveTvSettingsToggleRow(
                                                 label = stringResource(R.string.livetv_tv_backup_preview_server_toggle),
                                                 checked = applyServer,
-                                                enabled = !isRestoring,
                                                 onCheckedChange = {
+                                                    if (isRestoring) return@LiveTvSettingsToggleRow
                                                     applyServer = it
                                                     restoreError = null
                                                 },
                                                 onText = onText,
                                                 offText = offText,
                                                 maxWidth = Dp.Unspecified,
-                                                modifier = claimFirstFocusModifier(),
+                                                modifier = claimFirstFocusModifier()
+                                                    .alpha(if (isRestoring) 0.4f else 1f)
+                                                    .then(if (isRestoring) Modifier.semantics { disabled() } else Modifier),
                                             )
                                         }
 
@@ -1635,15 +1662,17 @@ fun TvRestoreBackupFromCodeDialog(
                                             LiveTvSettingsToggleRow(
                                                 label = stringResource(R.string.livetv_tv_backup_preview_prefs_title),
                                                 checked = applyPrefs,
-                                                enabled = !isRestoring,
                                                 onCheckedChange = {
+                                                    if (isRestoring) return@LiveTvSettingsToggleRow
                                                     applyPrefs = it
                                                     restoreError = null
                                                 },
                                                 onText = onText,
                                                 offText = offText,
                                                 maxWidth = Dp.Unspecified,
-                                                modifier = claimFirstFocusModifier(),
+                                                modifier = claimFirstFocusModifier()
+                                                    .alpha(if (isRestoring) 0.4f else 1f)
+                                                    .then(if (isRestoring) Modifier.semantics { disabled() } else Modifier),
                                             )
                                             LiveTvSettingsFooterText(
                                                 text = stringResource(R.string.livetv_tv_backup_preview_prefs_desc),
@@ -1663,15 +1692,17 @@ fun TvRestoreBackupFromCodeDialog(
                                                     sources.size,
                                                 ),
                                                 checked = applySources,
-                                                enabled = !isRestoring,
                                                 onCheckedChange = {
+                                                    if (isRestoring) return@LiveTvSettingsToggleRow
                                                     applySources = it
                                                     restoreError = null
                                                 },
                                                 onText = onText,
                                                 offText = offText,
                                                 maxWidth = Dp.Unspecified,
-                                                modifier = claimFirstFocusModifier(),
+                                                modifier = claimFirstFocusModifier()
+                                                    .alpha(if (isRestoring) 0.4f else 1f)
+                                                    .then(if (isRestoring) Modifier.semantics { disabled() } else Modifier),
                                             )
                                             sources.forEach { source ->
                                                 val sourceOrigin = remember(source.playlistUrl) {
@@ -1703,15 +1734,17 @@ fun TvRestoreBackupFromCodeDialog(
                                                     preview.hiddenCount,
                                                 ),
                                                 checked = applyHidden,
-                                                enabled = !isRestoring,
                                                 onCheckedChange = {
+                                                    if (isRestoring) return@LiveTvSettingsToggleRow
                                                     applyHidden = it
                                                     restoreError = null
                                                 },
                                                 onText = onText,
                                                 offText = offText,
                                                 maxWidth = Dp.Unspecified,
-                                                modifier = claimFirstFocusModifier(),
+                                                modifier = claimFirstFocusModifier()
+                                                    .alpha(if (isRestoring) 0.4f else 1f)
+                                                    .then(if (isRestoring) Modifier.semantics { disabled() } else Modifier),
                                             )
                                         }
 
@@ -1723,15 +1756,17 @@ fun TvRestoreBackupFromCodeDialog(
                                                     favoriteChannelTotal,
                                                 ),
                                                 checked = applyFavorites,
-                                                enabled = !isRestoring,
                                                 onCheckedChange = {
+                                                    if (isRestoring) return@LiveTvSettingsToggleRow
                                                     applyFavorites = it
                                                     restoreError = null
                                                 },
                                                 onText = onText,
                                                 offText = offText,
                                                 maxWidth = Dp.Unspecified,
-                                                modifier = claimFirstFocusModifier(),
+                                                modifier = claimFirstFocusModifier()
+                                                    .alpha(if (isRestoring) 0.4f else 1f)
+                                                    .then(if (isRestoring) Modifier.semantics { disabled() } else Modifier),
                                             )
                                             LiveTvSettingsFooterText(
                                                 text = pluralStringResource(
@@ -1751,15 +1786,17 @@ fun TvRestoreBackupFromCodeDialog(
                                                     preview.channelOrderSourceCount,
                                                 ),
                                                 checked = applyChannelOrder,
-                                                enabled = !isRestoring,
                                                 onCheckedChange = {
+                                                    if (isRestoring) return@LiveTvSettingsToggleRow
                                                     applyChannelOrder = it
                                                     restoreError = null
                                                 },
                                                 onText = onText,
                                                 offText = offText,
                                                 maxWidth = Dp.Unspecified,
-                                                modifier = claimFirstFocusModifier(),
+                                                modifier = claimFirstFocusModifier()
+                                                    .alpha(if (isRestoring) 0.4f else 1f)
+                                                    .then(if (isRestoring) Modifier.semantics { disabled() } else Modifier),
                                             )
                                         }
 
@@ -1771,15 +1808,17 @@ fun TvRestoreBackupFromCodeDialog(
                                                     preview.favoriteListCount,
                                                 ),
                                                 checked = applyFavoriteLists,
-                                                enabled = !isRestoring,
                                                 onCheckedChange = {
+                                                    if (isRestoring) return@LiveTvSettingsToggleRow
                                                     applyFavoriteLists = it
                                                     restoreError = null
                                                 },
                                                 onText = onText,
                                                 offText = offText,
                                                 maxWidth = Dp.Unspecified,
-                                                modifier = claimFirstFocusModifier(),
+                                                modifier = claimFirstFocusModifier()
+                                                    .alpha(if (isRestoring) 0.4f else 1f)
+                                                    .then(if (isRestoring) Modifier.semantics { disabled() } else Modifier),
                                             )
                                             LiveTvSettingsFooterText(
                                                 text = pluralStringResource(
@@ -1795,15 +1834,17 @@ fun TvRestoreBackupFromCodeDialog(
                                             LiveTvSettingsToggleRow(
                                                 label = stringResource(R.string.livetv_tv_backup_preview_guide_title),
                                                 checked = applyGuideCustomization,
-                                                enabled = !isRestoring,
                                                 onCheckedChange = {
+                                                    if (isRestoring) return@LiveTvSettingsToggleRow
                                                     applyGuideCustomization = it
                                                     restoreError = null
                                                 },
                                                 onText = onText,
                                                 offText = offText,
                                                 maxWidth = Dp.Unspecified,
-                                                modifier = claimFirstFocusModifier(),
+                                                modifier = claimFirstFocusModifier()
+                                                    .alpha(if (isRestoring) 0.4f else 1f)
+                                                    .then(if (isRestoring) Modifier.semantics { disabled() } else Modifier),
                                             )
                                         }
 
@@ -1862,7 +1903,6 @@ fun TvRestoreBackupFromCodeDialog(
                                                 },
                                             ),
                                             style = LiveTvDialogActionStyle.Primary,
-                                            enabled = !isRestoring,
                                             onClick = {
                                                 if (isRestoring) return@LiveTvDialogButton
                                                 if (!hasAnySelection) {
@@ -1916,6 +1956,8 @@ fun TvRestoreBackupFromCodeDialog(
                                                 }
                                             },
                                             modifier = Modifier
+                                                .alpha(if (isRestoring) 0.4f else 1f)
+                                                .then(if (isRestoring) Modifier.semantics { disabled() } else Modifier)
                                                 .focusRequester(restoreConfirmFocus)
                                                 .focusProperties {
                                                     right = previewCancelFocus
@@ -1925,9 +1967,10 @@ fun TvRestoreBackupFromCodeDialog(
                                         LiveTvDialogButton(
                                             label = stringResource(R.string.livetv_tv_backup_cancel),
                                             style = LiveTvDialogActionStyle.Default,
-                                            enabled = !isRestoring,
-                                            onClick = onDismiss,
+                                            onClick = { if (!isRestoring) onDismiss() },
                                             modifier = Modifier
+                                                .alpha(if (isRestoring) 0.4f else 1f)
+                                                .then(if (isRestoring) Modifier.semantics { disabled() } else Modifier)
                                                 .focusRequester(previewCancelFocus)
                                                 .focusProperties {
                                                     left = restoreConfirmFocus
@@ -2275,10 +2318,5 @@ private suspend fun requestBackupFocus(
     focusRequester: FocusRequester,
     isFocused: () -> Boolean,
 ) {
-    for (attempt in 0 until 12) {
-        withFrameNanos { }
-        if (isFocused()) return
-        runCatching { focusRequester.requestFocus() }
-        if (isFocused()) return
-    }
+    requestFocusWhenAttached(stopWhen = isFocused) { focusRequester }
 }

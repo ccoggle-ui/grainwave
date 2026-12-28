@@ -17,19 +17,47 @@ internal object GameDetailKeys {
     const val FOLLOW_HOME: String = "header:follow-home"
     const val REMIND: String = "header:remind"
     const val ODDS: String = "info:odds"
+    const val INJURY_PREFIX: String = "info:injury-"
 
     fun section(section: SportsChannelSection): String = "section:${section.name}"
 
     fun injury(
         team: Int,
         entry: Int,
-    ): String = "info:injury-$team-$entry"
+    ): String = "$INJURY_PREFIX$team-$entry"
 }
 
-/** What a game's detail keeps while the player covers it, so Back returns to the same channel. */
+/** What a game's detail keeps while the player covers it, so Back returns to the same channel or info tile. */
 internal class GameDetailMemory {
     var place: TeamBoardPlace? = null
+    var infoIndex: Int = 0
+    var infoOffset: Int = 0
 }
+
+/** Item keys of the game detail info rail's list, in order. */
+internal fun gameDetailInfoItemKeys(
+    odds: OddsSectionState,
+    injuries: InjuriesSectionState,
+): List<String> =
+    buildList {
+        if (odds != OddsSectionState.Disabled) {
+            add("item:label-odds")
+            add(if (odds is OddsSectionState.Available) GameDetailKeys.ODDS else "item:odds-status")
+        }
+        if (injuries != InjuriesSectionState.Disabled) {
+            add("item:label-injuries")
+            val teams = (injuries as? InjuriesSectionState.Available)?.teams.orEmpty()
+            if (teams.all { it.entries.isEmpty() }) {
+                add("item:injuries-status")
+            } else {
+                teams.forEachIndexed { team, list ->
+                    if (list.entries.isEmpty()) return@forEachIndexed
+                    add("item:injuries-$team")
+                    list.entries.indices.mapTo(this) { GameDetailKeys.injury(team, it) }
+                }
+            }
+        }
+    }
 
 /** True while a press of Reveal would show something. */
 internal fun canRevealScores(state: GameDetailUiState): Boolean =
@@ -85,6 +113,12 @@ internal fun gameDetailLayout(
                 ?: TeamBoardKeys.REVEAL.takeIf { canReveal }
                 ?: focusable.firstOrNull { it != GameDetailKeys.BACK }
                 ?: GameDetailKeys.BACK,
+        sideItems = gameDetailInfoItemKeys(state.odds, state.injuries),
+        loadingKeyPrefixes =
+            buildSet {
+                if (state.odds == OddsSectionState.Loading) add(GameDetailKeys.ODDS)
+                if (state.injuries == InjuriesSectionState.Loading) add(GameDetailKeys.INJURY_PREFIX)
+            },
     )
 }
 

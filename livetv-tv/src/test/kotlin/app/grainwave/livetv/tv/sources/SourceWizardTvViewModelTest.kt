@@ -17,13 +17,18 @@ import app.grainwave.livetv.source.SourceKind
 import app.grainwave.livetv.source.SourceWriter
 import app.grainwave.livetv.tv.pairing.ListenerState
 import java.io.ByteArrayInputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -422,6 +427,185 @@ class SourceWizardTvViewModelTest {
         assertFalse(vm.back())
     }
 
+    @Test
+    fun backDuringImportIsHandledAndKeepsWizardOnImporting() = runTest {
+        val m3u = """
+            #EXTM3U
+            #EXTINF:-1 tvg-id="ch1" group-title="General",General 1
+            https://stream.example/1.ts
+        """.trimIndent()
+        val insertGate = CompletableDeferred<Unit>()
+        val registry = FakeTvSourceRegistry().apply { beforeInsert = { insertGate.await() } }
+        val vm = createViewModel(
+            pairingFactory = { FakeTvPairingHandle(code = "CODE000001") },
+            fetcherFactory = {
+                object : SourceFetcher {
+                    override suspend fun open(url: String, headers: Map<String, String>): FetchResponse =
+                        FetchResponse(200, ByteArrayInputStream(m3u.toByteArray()), url)
+                }
+            },
+            sourceRegistry = registry,
+        )
+
+        vm.checkSession(backgroundScope)
+        runCurrent()
+        vm.selectManualEntry()
+        vm.setLabel("Living Room TV")
+        vm.setPlaylistUrl("https://example.com/list.m3u")
+        vm.runPreflight()
+        vm.confirmGroups()
+
+        val importJob = launch { vm.confirmAdultAndImport() }
+        runCurrent()
+
+        assertTrue(vm.state.value.step is WizardStep.Importing)
+        assertTrue(vm.back())
+        assertTrue(vm.state.value.step is WizardStep.Importing)
+
+        insertGate.complete(Unit)
+        importJob.join()
+        assertTrue(vm.state.value.step is WizardStep.Done)
+    }
+
+    @Test
+    fun backFromAdultPinRestoresForcedByLimitGroupsAndTotalBytesHint() = runTest {
+        val totalBytes = 42L * 1024L * 1024L
+        var returnTooLarge = true
+        val vm = createViewModel(
+            pairingFactory = { FakeTvPairingHandle(code = "CODE000001") },
+            preflightProbe = { _, _, _ ->
+                if (returnTooLarge) {
+                    PreflightResult.TooLarge(totalBytesHint = totalBytes)
+                } else {
+                    PreflightResult.Ok(channelCount = 2, groupTitles = listOf("News"))
+                }
+            },
+        )
+
+        vm.checkSession(backgroundScope)
+        runCurrent()
+        vm.selectManualEntry()
+        vm.setLabel("Huge Playlist")
+        vm.setPlaylistUrl("https://example.com/huge.m3u")
+        vm.runPreflight()
+        assertEquals(
+            WizardStep.Groups(forcedByLimit = true, totalBytesHint = totalBytes),
+            vm.state.value.step,
+        )
+
+        vm.setManualGroupsInput("News")
+        vm.confirmGroups()
+        assertTrue(vm.state.value.step is WizardStep.AdultPin)
+
+        assertTrue(vm.back())
+        assertEquals(
+            WizardStep.Groups(forcedByLimit = true, totalBytesHint = totalBytes),
+            vm.state.value.step,
+        )
+
+        // Returning to details and running a normal preflight must not restore stale forced-limit state.
+        assertTrue(vm.back())
+        assertTrue(vm.state.value.step is WizardStep.ManualDetails)
+        returnTooLarge = false
+        vm.runPreflight()
+        vm.confirmGroups()
+        assertTrue(vm.state.value.step is WizardStep.AdultPin)
+
+        assertTrue(vm.back())
+        assertEquals(
+            WizardStep.Groups(forcedByLimit = false, totalBytesHint = null),
+            vm.state.value.step,
+        )
+    }
+
+    @Test
+    fun backDuringPreflightCancelsProbeAndAllowsRestart() = runTest {
+        val firstProbeGate = CompletableDeferred<Unit>()
+        var attempts = 0
+        var firstCancelled = false
+        val vm = createViewModel(
+            pairingFactory = { FakeTvPairingHandle(code = "CODE000001") },
+            preflightProbe = { _, _, _ ->
+                attempts++
+                if (attempts == 1) {
+                    try {
+                        firstProbeGate.await()
+                        PreflightResult.Ok(channelCount = 1, groupTitles = listOf("Stale"))
+                    } catch (cancelled: CancellationException) {
+                        firstCancelled = true
+                        throw cancelled
+                    }
+                } else {
+                    PreflightResult.Ok(channelCount = 2, groupTitles = listOf("Fresh"))
+                }
+            },
+        )
+
+        vm.checkSession(backgroundScope)
+        runCurrent()
+        vm.selectManualEntry()
+        vm.setLabel("Slow Playlist")
+        vm.setPlaylistUrl("https://example.com/slow.m3u")
+
+        val firstCheck = launch { vm.runPreflight() }
+        runCurrent()
+        assertEquals(WizardStep.Preflight(checking = true), vm.state.value.step)
+
+        assertTrue(vm.back())
+        runCurrent()
+        firstCheck.join()
+
+        assertTrue(firstCancelled)
+        assertEquals(WizardStep.ManualDetails(), vm.state.value.step)
+
+        vm.runPreflight()
+        assertEquals(WizardStep.Groups(forcedByLimit = false), vm.state.value.step)
+        assertEquals(listOf("Fresh"), vm.state.value.draft.availableGroups.map { it.title })
+    }
+
+    @Test
+    fun latePreflightResultAfterBackDoesNotChangeStepAndAllowsRestart() = runTest {
+        val lateResultGate = CompletableDeferred<Unit>()
+        var attempts = 0
+        val vm = createViewModel(
+            pairingFactory = { FakeTvPairingHandle(code = "CODE000001") },
+            preflightProbe = { _, _, _ ->
+                attempts++
+                if (attempts == 1) {
+                    withContext(NonCancellable) {
+                        lateResultGate.await()
+                        PreflightResult.Ok(channelCount = 5, groupTitles = listOf("Late"))
+                    }
+                } else {
+                    PreflightResult.Ok(channelCount = 2, groupTitles = listOf("Fresh"))
+                }
+            },
+        )
+
+        vm.checkSession(backgroundScope)
+        runCurrent()
+        vm.selectManualEntry()
+        vm.setLabel("Slow Playlist")
+        vm.setPlaylistUrl("https://example.com/slow.m3u")
+
+        val firstCheck = launch { vm.runPreflight() }
+        runCurrent()
+        assertEquals(WizardStep.Preflight(checking = true), vm.state.value.step)
+
+        assertTrue(vm.back())
+        assertEquals(WizardStep.ManualDetails(), vm.state.value.step)
+
+        lateResultGate.complete(Unit)
+        firstCheck.join()
+
+        assertEquals(WizardStep.ManualDetails(), vm.state.value.step)
+        assertTrue(vm.state.value.draft.availableGroups.isEmpty())
+
+        vm.runPreflight()
+        assertEquals(WizardStep.Groups(forcedByLimit = false), vm.state.value.step)
+        assertEquals(listOf("Fresh"), vm.state.value.draft.availableGroups.map { it.title })
+    }
+
     private fun createViewModel(
         sessionProvider: SiloSessionProvider = FakeTvSessionProvider(token = "token", serverUrl = "https://silo.example"),
         pairingFactory: () -> TvPairingHandle = { FakeTvPairingHandle(code = "DEFAULT001") },
@@ -524,7 +708,9 @@ private class FakeTvSessionProvider(
 private class FakeTvSourceRegistry : SourceRegistry {
     val inserted = mutableListOf<SourceConfig>()
     var insertThrows: Boolean = false
+    var beforeInsert: (suspend () -> Unit)? = null
     override suspend fun insertSource(config: SourceConfig) {
+        beforeInsert?.invoke()
         if (insertThrows) throw RuntimeException("registry store failed for https://secret.example/list.m3u?token=t")
         inserted.add(config)
     }

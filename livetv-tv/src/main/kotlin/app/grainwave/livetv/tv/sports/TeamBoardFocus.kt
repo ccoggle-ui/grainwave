@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.grainwave.livetv.tv.sports
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -62,11 +63,31 @@ internal data class TeamBoardLayout(
     val initial: String,
     /** Part of the layout because each message is a new element that has to be given focus. */
     val status: TeamBoardStatus? = null,
+    /** Item keys of an optional side list (such as game detail's odds and injuries), in order. */
+    val sideItems: List<String> = emptyList(),
+    /** Wait for content before giving up a remembered place that matches one of these prefixes. */
+    val loadingKeyPrefixes: Set<String> = emptySet(),
 ) {
     /** The grid item that holds the element with focus [key], or -1 when it is outside the grid. */
     fun itemIndex(key: String): Int =
         items.indexOf(if (key == TeamBoardKeys.REVEAL) TeamBoardItems.LABEL_GAMES else key)
+
+    /** The side-list item that holds the element with focus [key], or -1 when it is outside the side list. */
+    fun sideItemIndex(key: String): Int = sideItems.indexOf(key)
+
+    /** True while the content that would hold [key] has not finished loading yet. */
+    fun isAwaiting(key: String): Boolean =
+        status == TeamBoardStatus.LOADING || loadingKeyPrefixes.any { key.startsWith(it) }
 }
+
+/**
+ * True once a remembered [placeKey] may be given up: either it is present in [layout], or the
+ * content that would hold it has finished loading without it.
+ */
+internal fun shouldSettleTeamBoardPlace(
+    placeKey: String,
+    layout: TeamBoardLayout,
+): Boolean = layout.status == null && (placeKey in layout.focusable || !layout.isAwaiting(placeKey))
 
 private fun statusLayout(status: TeamBoardStatus): TeamBoardLayout =
     TeamBoardLayout(
@@ -226,6 +247,7 @@ internal fun TeamBoardFocusEffect(
     gridState: LazyGridState,
     place: TeamBoardPlace?,
     onLeave: (TeamBoardPlace) -> Unit,
+    sideListState: LazyListState? = null,
 ) {
     val placed = remember { PlacedLayout() }
     // Read while composing: once the new layout is applied, a removed element has lost its focus.
@@ -242,11 +264,12 @@ internal fun TeamBoardFocusEffect(
                 place != null -> teamBoardFocusTarget(place.key, null, layout)
                 else -> layout.initial
             }
-        if (place != null && layout.status == null) focus.settled = true
+        if (place != null && shouldSettleTeamBoardPlace(place.key, layout)) focus.settled = true
 
         focus.pendingKey = target
         focus.placedKey = target
         gridState.showItem(layout.itemIndex(target))
+        sideListState?.showItem(layout.sideItemIndex(target))
         val presses = focus.keyPresses
         requestFocusWhenAttached(stopWhen = { focus.keyPresses != presses && focus.focusedKey != null }) {
             focus.requester(target)
@@ -264,6 +287,12 @@ internal fun TeamBoardFocusEffect(
 
 /** Scrolls to item [index] unless it is on screen, since only a composed item can take focus. */
 private suspend fun LazyGridState.showItem(index: Int) {
+    if (index < 0) return
+    if (layoutInfo.visibleItemsInfo.isEmpty()) withFrameNanos { }
+    if (layoutInfo.visibleItemsInfo.none { it.index == index }) scrollToItem(index)
+}
+
+private suspend fun LazyListState.showItem(index: Int) {
     if (index < 0) return
     if (layoutInfo.visibleItemsInfo.isEmpty()) withFrameNanos { }
     if (layoutInfo.visibleItemsInfo.none { it.index == index }) scrollToItem(index)

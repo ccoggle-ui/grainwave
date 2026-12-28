@@ -39,6 +39,7 @@ import androidx.media3.ui.PlayerView
 import app.grainwave.livetv.player.LiveAspectMode
 import app.grainwave.livetv.player.LiveChannel
 import app.grainwave.livetv.player.LiveState
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.zap.LiveKeyMap
 import app.grainwave.livetv.zap.ZapDirection
 import kotlinx.coroutines.delay
@@ -81,6 +82,13 @@ fun LivePlayerScreen(
     modifier: Modifier = Modifier,
     /** True while the pause bar holds the banner's place at the bottom of the picture. */
     bannerSuppressed: Boolean = false,
+    /**
+     * When false, the caller owns player focus (including the retryable error button) so this
+     * screen never requests focus on its own or races with host overlays.
+     */
+    ownsFocus: Boolean = true,
+    /** Focus requester attached to the error overlay's "Try again" button when [ownsFocus] is false. */
+    tryAgainFocus: FocusRequester = remember { FocusRequester() },
 ) {
     val state by session.state.collectAsState()
     val timeshiftMode = rememberTimeshiftMode(session.timeshift)
@@ -162,9 +170,9 @@ fun LivePlayerScreen(
         onDispose { session.release() }
     }
 
-    LaunchedEffect(actionableError) {
-        if (!actionableError) {
-            runCatching { focusRequester.requestFocus() }
+    LaunchedEffect(ownsFocus, actionableError) {
+        if (ownsFocus && !actionableError) {
+            requestFocusWhenAttached { focusRequester }
         }
     }
 
@@ -232,9 +240,16 @@ fun LivePlayerScreen(
             modifier
                 .fillMaxSize()
                 .background(Color.Black)
-                .focusRequester(focusRequester)
-                .focusable()
-                .then(keyModifier),
+                .then(
+                    if (ownsFocus) {
+                        Modifier
+                            .focusRequester(focusRequester)
+                            .focusable()
+                            .then(keyModifier)
+                    } else {
+                        Modifier
+                    },
+                ),
     ) {
         val videoContainerModifier = when (aspectMode) {
             LiveAspectMode.RATIO_16_9 -> Modifier.aspectRatio(16f / 9f)
@@ -291,6 +306,8 @@ fun LivePlayerScreen(
             overlay = overlay,
             onTryAgain = onTryAgain,
             modifier = Modifier.align(Alignment.Center),
+            tryAgainFocus = tryAgainFocus,
+            autoFocus = ownsFocus,
         )
     }
 }

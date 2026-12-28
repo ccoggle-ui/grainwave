@@ -5,25 +5,27 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 
 /**
- * Back for a Live TV screen, registered on the activity's back dispatcher after the shell's callback.
+ * Whether Live TV is the active shell route for screen-level [LiveTvBackHandler]s. Provided inside
+ * `LiveTvHome` from `LiveTvBackOwnership.routeActive` so a fading-out Live TV screen cannot handle
+ * Back for the destination that replaced it, while leaving outside hosts (such as the app-wide
+ * reminder banner) unaffected.
+ */
+internal val LocalLiveTvBackActive = compositionLocalOf { true }
+
+/**
+ * Back for a Live TV screen, registered synchronously on the activity's back dispatcher.
  *
- * The dispatcher runs the most recently added enabled callback first. TvMainShell registers its own
- * Back callback around every destination, and Live TV is one of them, so a screen that uses a plain
- * `BackHandler` can lose to the shell. This adds the callback from a [LaunchedEffect]: effects of the
- * same composition have already run by then, so the callback is the last one added. It is removed
- * synchronously in `onDispose`, and re-added when [reattachKey] changes, so a caller can re-take the
- * last slot after a state change.
- *
- * The Live TV screens other than the guide do not depend on that ordering. `LiveTvBackOwnership.screenOwnsBack`
- * makes the shell step aside for them (its callback disabled, its Back key handed to this dispatcher), so on
- * those screens this callback is the only Live TV handler whatever the registration order is.
+ * `TvMainShell` steps aside whenever a Live TV screen or focused reminder banner owns Back (its
+ * callback disabled, its Back key handed to this dispatcher), so registering synchronously in
+ * [DisposableEffect] avoids any one-frame gap on screen entry or overlay transitions while staying
+ * behind the shell's own callback in composition order. Re-attaches when [reattachKey] changes.
  */
 @Composable
 internal fun LiveTvBackHandler(
@@ -32,19 +34,20 @@ internal fun LiveTvBackHandler(
     onBack: () -> Unit,
 ) {
     val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val effectivelyEnabled = enabled && LocalLiveTvBackActive.current
+    val currentEnabled by rememberUpdatedState(effectivelyEnabled)
     val currentOnBack by rememberUpdatedState(onBack)
     val callback = remember {
-        object : OnBackPressedCallback(enabled) {
+        object : OnBackPressedCallback(effectivelyEnabled) {
             override fun handleOnBackPressed() {
-                currentOnBack()
+                if (currentEnabled) currentOnBack()
             }
         }
     }
-    SideEffect { callback.isEnabled = enabled }
+    SideEffect { callback.isEnabled = effectivelyEnabled }
     DisposableEffect(dispatcher, reattachKey) {
-        onDispose { callback.remove() }
-    }
-    LaunchedEffect(dispatcher, reattachKey) {
+        callback.isEnabled = effectivelyEnabled
         dispatcher?.addCallback(callback)
+        onDispose { callback.remove() }
     }
 }

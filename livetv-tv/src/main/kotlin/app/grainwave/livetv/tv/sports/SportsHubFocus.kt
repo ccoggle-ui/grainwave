@@ -26,6 +26,8 @@ internal object SportsHubKeys {
 
     fun slot(index: Int): String = "featured:slot$index"
 
+    fun isSlot(key: String): Boolean = key.startsWith("featured:slot")
+
     fun team(tileKey: String): String = "rail:$tileKey"
 
     fun next(gameId: String): String = "next:$gameId"
@@ -66,6 +68,8 @@ internal data class SportsHubLayout(
     val featured: List<String>,
     val featuredGameId: String?,
     val initial: String,
+    /** True while the featured game's watch buttons are still waiting on channel data. */
+    val featuredChannelsLoading: Boolean = false,
 ) {
     /** Every element that can take focus. */
     val focusable: List<String> by lazy {
@@ -154,8 +158,20 @@ internal fun sportsHubLayout(
                 canRemind && !hasChannelButton -> SportsHubKeys.REMIND
                 else -> SportsHubKeys.slot(0)
             },
+        featuredChannelsLoading = slots.any { it is FeaturedSlot.Loading },
     )
 }
+
+/**
+ * True once a remembered [placeKey] may be given up: either it is present in [layout], or the
+ * content that would hold it has finished loading without it.
+ */
+internal fun shouldSettleSportsHubPlace(
+    placeKey: String,
+    layout: SportsHubLayout,
+): Boolean =
+    layout.status == null &&
+        (placeKey in layout.focusable || !(layout.featuredChannelsLoading && SportsHubKeys.isSlot(placeKey)))
 
 /**
  * The element of [now] that takes over focus from [wanted].

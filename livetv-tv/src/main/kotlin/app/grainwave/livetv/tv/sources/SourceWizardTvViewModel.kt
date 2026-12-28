@@ -26,8 +26,10 @@ import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -310,6 +312,9 @@ class SourceWizardTvViewModel(
     private var pairingScope: CoroutineScope? = null
     private var activeHandle: TvPairingHandle? = null
     private var pairingCollectorJob: Job? = null
+    private var preflightJob: Job? = null
+    private var preflightGeneration: Long = 0L
+    private var lastGroupsStep: WizardStep.Groups? = null
 
     /**
      * Checks the Silo session gate (IS-1). Without an active access token, the wizard
@@ -348,7 +353,9 @@ class SourceWizardTvViewModel(
     /** Transitions from Choice to the on-TV manual entry form. */
     suspend fun selectManualEntry() {
         if (!checkSession()) return
+        cancelPreflight()
         stopPairing()
+        lastGroupsStep = null
         _state.update {
             it.copy(
                 step = WizardStep.ManualDetails(),
@@ -393,8 +400,10 @@ class SourceWizardTvViewModel(
 
     /** Rejects an incoming phone/web draft and returns to Choice with a fresh pairing session. */
     fun rejectReceivedDraft() {
+        cancelPreflight()
         activeHandle?.reject()
         stopPairing()
+        lastGroupsStep = null
         _state.update { it.copy(step = WizardStep.Choice, pairing = null, fromPhonePush = false) }
         pairingScope?.let { startFreshPairing(it) }
     }
@@ -493,20 +502,45 @@ class SourceWizardTvViewModel(
             return
         }
 
+        val generation = ++preflightGeneration
+        preflightJob?.cancel()
+        lastGroupsStep = null
         _state.update { it.copy(step = WizardStep.Preflight(checking = true)) }
 
         val config = buildProbeConfig(draft)
-        val result =
-            try {
-                preflightProbe(config, fetcherFactory(config), buildCredentialsMap(draft))
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Throwable) {
-                // Fixed, URL-free failure: lands on the Preflight failure state
-                // below instead of escaping the screen's bare scope.launch.
-                PreflightResult.MalformedOrEmpty
+        try {
+            coroutineScope {
+                val job = launch(start = CoroutineStart.LAZY) {
+                    if (generation != preflightGeneration) return@launch
+                    val result =
+                        try {
+                            preflightProbe(config, fetcherFactory(config), buildCredentialsMap(draft))
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Throwable) {
+                            // Fixed, URL-free failure: lands on the Preflight failure state
+                            // below instead of escaping the screen's bare scope.launch.
+                            PreflightResult.MalformedOrEmpty
+                        }
+                    if (generation != preflightGeneration) return@launch
+                    applyPreflightResult(generation = generation, draft = draft, result = result)
+                }
+                preflightJob = job
+                job.start()
+                job.join()
             }
+        } finally {
+            if (generation == preflightGeneration) {
+                preflightJob = null
+            }
+        }
+    }
 
+    private fun applyPreflightResult(
+        generation: Long,
+        draft: SourceDraft,
+        result: PreflightResult,
+    ) {
         when (result) {
             is PreflightResult.Ok -> {
                 // M3uParser emits "" for ungrouped channels, but SourceImporter
@@ -522,15 +556,19 @@ class SourceWizardTvViewModel(
                                 isAdult = isAdultGroup(title, draft.adultKeywords),
                             )
                         }
-                val initialSelection =
-                    if (draft.selectedGroups.isNotEmpty()) {
-                        val availableSet = options.map { it.title }.toSet()
-                        draft.selectedGroups.intersect(availableSet)
-                            .ifEmpty { availableSet }
-                    } else {
-                        options.map { it.title }.toSet()
-                    }
                 _state.update { current ->
+                    val preflight = current.step as? WizardStep.Preflight
+                    if (generation != preflightGeneration || preflight == null || !preflight.checking) {
+                        return@update current
+                    }
+                    val initialSelection =
+                        if (draft.selectedGroups.isNotEmpty()) {
+                            val availableSet = options.map { it.title }.toSet()
+                            draft.selectedGroups.intersect(availableSet)
+                                .ifEmpty { availableSet }
+                        } else {
+                            options.map { it.title }.toSet()
+                        }
                     current.copy(
                         draft = current.draft.copy(
                             availableGroups = options,
@@ -546,6 +584,10 @@ class SourceWizardTvViewModel(
 
             is PreflightResult.TooLarge -> {
                 _state.update { current ->
+                    val preflight = current.step as? WizardStep.Preflight
+                    if (generation != preflightGeneration || preflight == null || !preflight.checking) {
+                        return@update current
+                    }
                     current.copy(
                         draft = current.draft.copy(
                             availableGroups = emptyList(),
@@ -560,7 +602,13 @@ class SourceWizardTvViewModel(
             }
 
             else -> {
-                _state.update { it.copy(step = WizardStep.Preflight(checking = false, failure = result)) }
+                _state.update { current ->
+                    val preflight = current.step as? WizardStep.Preflight
+                    if (generation != preflightGeneration || preflight == null || !preflight.checking) {
+                        return@update current
+                    }
+                    current.copy(step = WizardStep.Preflight(checking = false, failure = result))
+                }
             }
         }
     }
@@ -587,6 +635,7 @@ class SourceWizardTvViewModel(
             _state.update { it.copy(step = groupsStep.copy(error = GroupsError.OVER_CAP)) }
             return
         }
+        lastGroupsStep = groupsStep.copy(error = null)
         _state.update { it.copy(step = WizardStep.AdultPin()) }
     }
 
@@ -737,27 +786,38 @@ class SourceWizardTvViewModel(
         }
     }
 
-    /** Steps backward along the wizard flow; returns false when already at Choice/SignInRequired/Done. */
+    /**
+     * Steps backward along the wizard flow; returns true when handled (including ignoring
+     * Back during import) and false when already at Choice/SignInRequired/Done.
+     */
     fun back(): Boolean {
         val current = _state.value
         val previous: WizardStep =
             when (current.step) {
-                is WizardStep.ManualDetails -> WizardStep.Choice
-                is WizardStep.Preflight ->
+                is WizardStep.ManualDetails -> {
+                    lastGroupsStep = null
+                    WizardStep.Choice
+                }
+                is WizardStep.Preflight -> {
+                    cancelPreflight()
+                    lastGroupsStep = null
                     when {
                         current.fromPhonePush -> WizardStep.Choice
                         else -> WizardStep.ManualDetails()
                     }
-                is WizardStep.Groups ->
+                }
+                is WizardStep.Groups -> {
+                    lastGroupsStep = null
                     when {
                         current.fromPhonePush -> WizardStep.Choice
                         else -> WizardStep.ManualDetails()
                     }
-                is WizardStep.AdultPin -> WizardStep.Groups()
+                }
+                is WizardStep.AdultPin -> lastGroupsStep ?: WizardStep.Groups()
                 is WizardStep.ImportFailed -> WizardStep.AdultPin()
+                is WizardStep.Importing -> return true
                 WizardStep.SignInRequired,
                 WizardStep.Choice,
-                is WizardStep.Importing,
                 is WizardStep.Done,
                 -> return false
             }
@@ -770,8 +830,15 @@ class SourceWizardTvViewModel(
 
     /** Stops the active pairing listener and web fallback. Call on screen disposal. */
     fun dispose() {
+        cancelPreflight()
         stopPairing()
         pairingScope = null
+    }
+
+    private fun cancelPreflight() {
+        preflightGeneration++
+        preflightJob?.cancel()
+        preflightJob = null
     }
 
     private fun startFreshPairing(scope: CoroutineScope) {

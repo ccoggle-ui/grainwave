@@ -44,6 +44,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -112,6 +117,7 @@ fun LiveGroupRail(
     backgroundColor: Color = LiveTvColors.Background,
     onEditGroups: (() -> Unit)? = null,
     enterOnEditGroups: Boolean = false,
+    onExitToGuide: () -> Unit = {},
 ) {
     val entryFocusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
@@ -122,15 +128,23 @@ fun LiveGroupRail(
     var reopening by remember { mutableStateOf(false) }
     // Cleared once focus reaches a group row or the rail collapses, so later visits restore a group as usual.
     var entryOnEdit by remember { mutableStateOf(enterOnEditGroups && onEditGroups != null) }
+    val canExpand = groups.isNotEmpty() || onEditGroups != null
     LaunchedEffect(expanded) { if (!expanded) entryOnEdit = false }
+    LaunchedEffect(expanded, canExpand) { if (expanded && !canExpand) onExpandedChange(false) }
 
     val restoreId = lastFocusedGroupId?.takeIf { id -> groups.any { it.id == id } } ?: selectedGroupId
     val restoreIndex = groups.indexOfFirst { it.id == restoreId }
+    val resolvedRestoreIndex = when {
+        restoreIndex >= 0 -> restoreIndex
+        groups.isNotEmpty() -> 0
+        else -> -1
+    }
+    val focusEditGroups = onEditGroups != null && (entryOnEdit || resolvedRestoreIndex < 0)
 
     // Only when the rail itself holds focus, so a rail that starts expanded does not steal focus
     // from the guide.
     LaunchedEffect(expanded, railHasFocus) {
-        if (expanded && railHasFocus) {
+        if (expanded && railHasFocus && canExpand) {
             withFrameNanos { }
             val granted = entryFocusRequester.tryRequestFocus()
             liveRailTrace { "expanded with rail focus: entry requestFocus granted=$granted" }
@@ -141,9 +155,13 @@ fun LiveGroupRail(
     // visible. Keyed on `reopening` alone, so the focus loss from replacing the handle cannot cancel it.
     LaunchedEffect(expanded, reopening) {
         if (expanded && reopening) {
-            liveRailTrace { "reopen start restoreIndex=$restoreIndex railHasFocus=$railHasFocus" }
+            if (!canExpand) {
+                reopening = false
+                return@LaunchedEffect
+            }
+            liveRailTrace { "reopen start restoreIndex=$resolvedRestoreIndex focusEdit=$focusEditGroups railHasFocus=$railHasFocus" }
             try {
-                if (restoreIndex >= 0) listState.revealRow(restoreIndex)
+                if (!focusEditGroups && resolvedRestoreIndex >= 0) listState.revealRow(resolvedRestoreIndex)
                 liveRailTrace { "reopen revealRow done firstVisible=${listState.firstVisibleItemIndex}" }
                 // A refused request (the row is not attached or focusable yet) retries on later frames.
                 requestFocusWhenAttached(traceLabel = "reopenRow", stopWhen = { railHasFocus }) { entryFocusRequester }
@@ -154,10 +172,19 @@ fun LiveGroupRail(
         }
     }
 
+    val groupKeys = remember(groups) {
+        val seen = HashMap<String, Int>(groups.size)
+        groups.map { group ->
+            val count = seen.getOrDefault(group.id, 0)
+            seen[group.id] = count + 1
+            if (count == 0) group.id else "${group.id}#$count"
+        }
+    }
+
     Box(
         modifier =
             modifier
-                .width(if (expanded) LIVE_GROUP_RAIL_WIDTH else LIVE_GROUP_RAIL_COLLAPSED_WIDTH)
+                .width(if (expanded && canExpand) LIVE_GROUP_RAIL_WIDTH else LIVE_GROUP_RAIL_COLLAPSED_WIDTH)
                 .fillMaxHeight()
                 .background(backgroundColor)
                 .testTag(LIVE_GROUP_RAIL_TAG)
@@ -177,7 +204,7 @@ fun LiveGroupRail(
                     }
                 },
     ) {
-        if (expanded) {
+        if (expanded && canExpand) {
             Column(modifier = Modifier.fillMaxSize().padding(end = 4.dp)) {
                 LazyColumn(
                     state = listState,
@@ -185,7 +212,7 @@ fun LiveGroupRail(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 ) {
-                    itemsIndexed(groups, key = { index, group -> "$index:${group.id}" }) { index, group ->
+                    itemsIndexed(groups, key = { index, _ -> groupKeys[index] }) { index, group ->
                         val label =
                             when (group.id) {
                                 ChannelGroupIds.FAVORITES -> stringResource(R.string.livetv_group_rail_favorites)
@@ -201,7 +228,7 @@ fun LiveGroupRail(
                                 Modifier
                                     .testTag(liveGroupRailItemTag(group.id))
                                     .then(
-                                        if (index == restoreIndex && !entryOnEdit) {
+                                        if (index == resolvedRestoreIndex && !focusEditGroups) {
                                             Modifier.focusRequester(entryFocusRequester)
                                         } else {
                                             Modifier
@@ -212,6 +239,12 @@ fun LiveGroupRail(
                                             lastFocusedGroupId = group.id
                                             entryOnEdit = false
                                         }
+                                    }
+                                    .onPreviewKeyEvent { event ->
+                                        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
+                                            onExitToGuide()
+                                        }
+                                        false
                                     }
                                     .focusProperties { right = guideFocusRequester },
                         )
@@ -228,7 +261,13 @@ fun LiveGroupRail(
                             Modifier
                                 .padding(start = 2.dp, top = 4.dp, end = 2.dp)
                                 .testTag(LIVE_GROUP_RAIL_EDIT_TAG)
-                                .then(if (entryOnEdit) Modifier.focusRequester(entryFocusRequester) else Modifier)
+                                .then(if (focusEditGroups) Modifier.focusRequester(entryFocusRequester) else Modifier)
+                                .onPreviewKeyEvent { event ->
+                                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
+                                        onExitToGuide()
+                                    }
+                                    false
+                                }
                                 .focusProperties { right = guideFocusRequester },
                     )
                 }
@@ -236,6 +275,7 @@ fun LiveGroupRail(
         } else {
             CollapsedRailHandle(
                 onOpen = {
+                    if (!canExpand) return@CollapsedRailHandle
                     liveRailTrace { "handle open: reopening=true, expanding" }
                     reopening = true
                     onExpandedChange(true)

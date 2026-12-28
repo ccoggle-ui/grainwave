@@ -76,6 +76,72 @@ fun programmeActionFor(programme: GuideProgrammeDto, nowMs: Long): SearchProgram
     }
 }
 
+/** Stable focus key for a channel card in [LiveSearchStatus.Results]. */
+internal fun searchChannelResultKey(channelId: Int): String = "c:$channelId"
+
+/** Stable focus key for a programme card in [LiveSearchStatus.Results]. */
+internal fun searchProgrammeResultKey(channelId: Int, programmeId: String): String =
+    "p:$channelId:$programmeId"
+
+/** A focusable result card inside [LiveSearchStatus.Results], with its index in its row. */
+internal sealed interface SearchResultTarget {
+    val index: Int
+    val key: String
+
+    data class Channel(
+        override val index: Int,
+        override val key: String,
+    ) : SearchResultTarget
+
+    data class Programme(
+        override val index: Int,
+        override val key: String,
+    ) : SearchResultTarget
+}
+
+/**
+ * The initial focus target when moving from the search field into [results].
+ *
+ * Prefers the first channel, else the first usable programme (Watch or Reminder), else the first
+ * ended programme so ended results remain reachable when nothing usable exists.
+ */
+internal fun firstSearchResultTarget(
+    results: LiveSearchStatus.Results,
+    programmeAction: (SearchProgrammeHitDto) -> SearchProgrammeAction,
+): SearchResultTarget? {
+    results.channels.firstOrNull()?.let { channel ->
+        return SearchResultTarget.Channel(index = 0, key = searchChannelResultKey(channel.id))
+    }
+    if (results.programmes.isEmpty()) return null
+    val usableIndex = results.programmes.indexOfFirst { hit ->
+        programmeAction(hit) != SearchProgrammeAction.Unavailable
+    }
+    val chosenIndex = if (usableIndex >= 0) usableIndex else 0
+    val hit = results.programmes[chosenIndex]
+    return SearchResultTarget.Programme(
+        index = chosenIndex,
+        key = searchProgrammeResultKey(hit.channelId, hit.programme.id),
+    )
+}
+
+/** Finds the card matching [key] in [results], or null if it is no longer present. */
+internal fun findSearchResultTarget(
+    results: LiveSearchStatus.Results,
+    key: String,
+): SearchResultTarget? {
+    results.channels.forEachIndexed { index, channel ->
+        if (searchChannelResultKey(channel.id) == key) {
+            return SearchResultTarget.Channel(index = index, key = key)
+        }
+    }
+    results.programmes.forEachIndexed { index, hit ->
+        if (searchProgrammeResultKey(hit.channelId, hit.programme.id) == key) {
+            return SearchResultTarget.Programme(index = index, key = key)
+        }
+    }
+    return null
+}
+
 /**
  * Query state for the TV search screen. Each keystroke restarts a [debounceMs] delay on [scope];
  * only the last query inside a quiet window reaches [search]. A query that is superseded while in

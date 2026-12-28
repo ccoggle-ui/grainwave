@@ -41,9 +41,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -85,6 +86,7 @@ import app.grainwave.livetv.transfer.ImportPreview
 import app.grainwave.livetv.transfer.ImportPreviewOutcome
 import app.grainwave.livetv.transfer.ImportSelection
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.sources.qrBitmap
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
@@ -325,14 +327,21 @@ fun TvExportSetupCodeDialog(
                                         maxRedemptions = maxRedemptions,
                                     )
                                     scope.launch {
-                                        when (val outcome = repository.exportConfig(options)) {
-                                            is ExportOutcome.Success -> {
-                                                step = ExportDialogStep.Result(outcome.result)
+                                        try {
+                                            when (val outcome = repository.exportConfig(options)) {
+                                                is ExportOutcome.Success -> {
+                                                    step = ExportDialogStep.Result(outcome.result)
+                                                }
+                                                else -> {
+                                                    errorMessage = formatExportError(context, outcome)
+                                                    step = ExportDialogStep.Options
+                                                }
                                             }
-                                            else -> {
-                                                errorMessage = formatExportError(context, outcome)
-                                                step = ExportDialogStep.Options
-                                            }
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (_: Exception) {
+                                            errorMessage = resources.getString(R.string.livetv_tv_transfer_error_unavailable)
+                                            step = ExportDialogStep.Options
                                         }
                                     }
                                 },
@@ -511,9 +520,10 @@ fun TvExportSetupCodeDialog(
                             LiveTvDialogButton(
                                 label = stringResource(R.string.livetv_tv_transfer_export_done),
                                 style = LiveTvDialogActionStyle.Primary,
-                                enabled = !isRevoking,
-                                onClick = onDismiss,
+                                onClick = { if (!isRevoking) onDismiss() },
                                 modifier = Modifier
+                                    .alpha(if (isRevoking) 0.4f else 1f)
+                                    .then(if (isRevoking) Modifier.semantics { disabled() } else Modifier)
                                     .focusRequester(doneFocus)
                                     .onFocusChanged { doneHasFocus = it.hasFocus },
                             )
@@ -524,28 +534,34 @@ fun TvExportSetupCodeDialog(
                                     stringResource(R.string.livetv_tv_transfer_export_revoke)
                                 },
                                 style = LiveTvDialogActionStyle.Destructive,
-                                enabled = !isRevoking,
                                 onClick = {
                                     if (isRevoking) return@LiveTvDialogButton
                                     isRevoking = true
                                     revokeErrorMessage = null
                                     scope.launch {
-                                        when (repository.deleteExport(result.lookupId, result.deleteToken)) {
-                                            is ConfigTransferResult.Success,
-                                            ConfigTransferResult.NotFound,
-                                            -> {
-                                                isRevoking = false
-                                                step = ExportDialogStep.Revoked
-                                            }
-                                            else -> {
-                                                isRevoking = false
-                                                revokeErrorMessage = resources.getString(
+                                        try {
+                                            when (repository.deleteExport(result.lookupId, result.deleteToken)) {
+                                                is ConfigTransferResult.Success,
+                                                ConfigTransferResult.NotFound,
+                                                -> step = ExportDialogStep.Revoked
+                                                else -> revokeErrorMessage = resources.getString(
                                                     R.string.livetv_tv_transfer_error_revoke_failed,
                                                 )
                                             }
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (_: Exception) {
+                                            revokeErrorMessage = resources.getString(
+                                                R.string.livetv_tv_transfer_error_revoke_failed,
+                                            )
+                                        } finally {
+                                            isRevoking = false
                                         }
                                     }
                                 },
+                                modifier = Modifier
+                                    .alpha(if (isRevoking) 0.4f else 1f)
+                                    .then(if (isRevoking) Modifier.semantics { disabled() } else Modifier),
                             )
                         }
                     }
@@ -629,24 +645,30 @@ fun TvImportSetupCodeDialog(
         isLookingUp = true
         val raw = codeInput
         scope.launch {
-            when (val outcome = repository.previewImport(raw)) {
-                is ImportPreviewOutcome.Success -> {
-                    val preview = outcome.preview
-                    applySiloServer = preview.payload.siloServer != null
-                    applyLiveTvPrefs = preview.payload.liveTvPrefs != null
-                    selectedSourceIndices = preview.payload.m3uSources.mapIndexedNotNull { index, source ->
-                        val normalized = ConfigTransferValidator.normalizeUrl(source.playlistUrl)
-                        if (normalized in preview.duplicateSourceUrls) null else index
-                    }.toSet()
-                    lawfulSourceConfirmed = false
-                    previewError = null
-                    isLookingUp = false
-                    step = ImportDialogStep.Preview(preview)
+            try {
+                when (val outcome = repository.previewImport(raw)) {
+                    is ImportPreviewOutcome.Success -> {
+                        val preview = outcome.preview
+                        applySiloServer = preview.payload.siloServer != null
+                        applyLiveTvPrefs = preview.payload.liveTvPrefs != null
+                        selectedSourceIndices = preview.payload.m3uSources.mapIndexedNotNull { index, source ->
+                            val normalized = ConfigTransferValidator.normalizeUrl(source.playlistUrl)
+                            if (normalized in preview.duplicateSourceUrls) null else index
+                        }.toSet()
+                        lawfulSourceConfirmed = false
+                        previewError = null
+                        step = ImportDialogStep.Preview(preview)
+                    }
+                    else -> {
+                        lookupError = formatImportPreviewError(context, outcome)
+                    }
                 }
-                else -> {
-                    isLookingUp = false
-                    lookupError = formatImportPreviewError(context, outcome)
-                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                lookupError = resources.getString(R.string.livetv_tv_transfer_error_unavailable)
+            } finally {
+                isLookingUp = false
             }
         }
     }
@@ -749,6 +771,7 @@ fun TvImportSetupCodeDialog(
                                         LiveTvTextField(
                                             value = codeInput,
                                             onValueChange = {
+                                                if (isLookingUp) return@LiveTvTextField
                                                 codeInput = it
                                                 lookupError = null
                                             },
@@ -759,6 +782,7 @@ fun TvImportSetupCodeDialog(
                                             keyboardType = KeyboardType.Ascii,
                                             imeAction = ImeAction.Done,
                                             onImeAction = {
+                                                if (isLookingUp) return@LiveTvTextField
                                                 if (codeInput.isNotBlank()) {
                                                     startLookup()
                                                 } else {
@@ -768,7 +792,10 @@ fun TvImportSetupCodeDialog(
                                             focusRequester = codeFocus,
                                             downFocus = lookupFocus,
                                             nextFocus = lookupFocus,
-                                            modifier = Modifier.onFocusChanged { codeFieldHasFocus = it.hasFocus },
+                                            modifier = Modifier
+                                                .alpha(if (isLookingUp) 0.4f else 1f)
+                                                .then(if (isLookingUp) Modifier.semantics { disabled() } else Modifier)
+                                                .onFocusChanged { codeFieldHasFocus = it.hasFocus },
                                         )
                                     }
 
@@ -806,9 +833,10 @@ fun TvImportSetupCodeDialog(
                                     LiveTvDialogButton(
                                         label = stringResource(R.string.livetv_tv_transfer_import_lookup),
                                         style = LiveTvDialogActionStyle.Primary,
-                                        enabled = true,
                                         onClick = ::startLookup,
                                         modifier = Modifier
+                                            .alpha(if (isLookingUp) 0.4f else 1f)
+                                            .then(if (isLookingUp) Modifier.semantics { disabled() } else Modifier)
                                             .focusRequester(lookupFocus)
                                             .focusProperties {
                                                 up = codeFocus
@@ -820,9 +848,10 @@ fun TvImportSetupCodeDialog(
                                     LiveTvDialogButton(
                                         label = stringResource(R.string.livetv_tv_transfer_import_cancel),
                                         style = LiveTvDialogActionStyle.Default,
-                                        enabled = !isLookingUp,
                                         onClick = handleBack,
                                         modifier = Modifier
+                                            .alpha(if (isLookingUp) 0.4f else 1f)
+                                            .then(if (isLookingUp) Modifier.semantics { disabled() } else Modifier)
                                             .focusRequester(cancelFocus)
                                             .focusProperties {
                                                 up = codeFocus
@@ -930,13 +959,16 @@ fun TvImportSetupCodeDialog(
                                             label = stringResource(R.string.livetv_tv_transfer_preview_include_server),
                                             checked = applySiloServer,
                                             onCheckedChange = {
+                                                if (isApplying) return@LiveTvSettingsToggleRow
                                                 applySiloServer = it
                                                 previewError = null
                                             },
                                             onText = onText,
                                             offText = offText,
                                             maxWidth = Dp.Unspecified,
-                                            modifier = claimFirstFocusModifier(),
+                                            modifier = claimFirstFocusModifier()
+                                                .alpha(if (isApplying) 0.4f else 1f)
+                                                .then(if (isApplying) Modifier.semantics { disabled() } else Modifier),
                                         )
                                     }
 
@@ -952,13 +984,16 @@ fun TvImportSetupCodeDialog(
                                             label = stringResource(R.string.livetv_tv_transfer_preview_apply_prefs),
                                             checked = applyLiveTvPrefs,
                                             onCheckedChange = {
+                                                if (isApplying) return@LiveTvSettingsToggleRow
                                                 applyLiveTvPrefs = it
                                                 previewError = null
                                             },
                                             onText = onText,
                                             offText = offText,
                                             maxWidth = Dp.Unspecified,
-                                            modifier = if (!hasSiloServer) claimFirstFocusModifier() else Modifier,
+                                            modifier = (if (!hasSiloServer) claimFirstFocusModifier() else Modifier)
+                                                .alpha(if (isApplying) 0.4f else 1f)
+                                                .then(if (isApplying) Modifier.semantics { disabled() } else Modifier),
                                         )
 
                                         val bufferLabel = startBufferDisplayLabel(
@@ -1016,6 +1051,7 @@ fun TvImportSetupCodeDialog(
                                                     label = source.label,
                                                     checked = index in selectedSourceIndices,
                                                     onCheckedChange = { checked ->
+                                                        if (isApplying) return@LiveTvSettingsToggleRow
                                                         selectedSourceIndices = if (checked) {
                                                             selectedSourceIndices + index
                                                         } else {
@@ -1029,11 +1065,13 @@ fun TvImportSetupCodeDialog(
                                                     onText = onText,
                                                     offText = offText,
                                                     maxWidth = Dp.Unspecified,
-                                                    modifier = if (isFirstAvailableSource) {
+                                                    modifier = (if (isFirstAvailableSource) {
                                                         claimFirstFocusModifier()
                                                     } else {
                                                         Modifier
-                                                    },
+                                                    })
+                                                        .alpha(if (isApplying) 0.4f else 1f)
+                                                        .then(if (isApplying) Modifier.semantics { disabled() } else Modifier),
                                                 )
                                             }
                                             LiveTvSettingsFooterText(
@@ -1059,12 +1097,16 @@ fun TvImportSetupCodeDialog(
                                                 label = stringResource(R.string.livetv_tv_transfer_preview_lawful_confirm),
                                                 checked = lawfulSourceConfirmed,
                                                 onCheckedChange = {
+                                                    if (isApplying) return@LiveTvSettingsToggleRow
                                                     lawfulSourceConfirmed = it
                                                     previewError = null
                                                 },
                                                 onText = onText,
                                                 offText = offText,
                                                 maxWidth = Dp.Unspecified,
+                                                modifier = Modifier
+                                                    .alpha(if (isApplying) 0.4f else 1f)
+                                                    .then(if (isApplying) Modifier.semantics { disabled() } else Modifier),
                                             )
                                             LiveTvSettingsFooterText(
                                                 text = stringResource(R.string.livetv_tv_transfer_preview_lawful_help),
@@ -1125,7 +1167,6 @@ fun TvImportSetupCodeDialog(
                                     LiveTvDialogButton(
                                         label = stringResource(R.string.livetv_tv_transfer_preview_apply),
                                         style = LiveTvDialogActionStyle.Primary,
-                                        enabled = !isApplying,
                                         onClick = {
                                             if (isApplying) return@LiveTvDialogButton
                                             val nothingSelected = !applySiloServer &&
@@ -1174,16 +1215,21 @@ fun TvImportSetupCodeDialog(
                                                 }
                                             }
                                         },
-                                        modifier = applyModifier,
+                                        modifier = applyModifier
+                                            .alpha(if (isApplying) 0.4f else 1f)
+                                            .then(if (isApplying) Modifier.semantics { disabled() } else Modifier),
                                     )
                                     LiveTvDialogButton(
                                         label = stringResource(R.string.livetv_tv_transfer_preview_back),
                                         style = LiveTvDialogActionStyle.Default,
-                                        enabled = !isApplying,
                                         onClick = {
+                                            if (isApplying) return@LiveTvDialogButton
                                             previewError = null
                                             step = ImportDialogStep.EnterCode
                                         },
+                                        modifier = Modifier
+                                            .alpha(if (isApplying) 0.4f else 1f)
+                                            .then(if (isApplying) Modifier.semantics { disabled() } else Modifier),
                                     )
                                 }
                             }
@@ -1328,10 +1374,5 @@ private suspend fun requestTransferFocus(
     focusRequester: FocusRequester,
     isFocused: () -> Boolean,
 ) {
-    for (attempt in 0 until 12) {
-        withFrameNanos { }
-        if (isFocused()) return
-        runCatching { focusRequester.requestFocus() }
-        if (isFocused()) return
-    }
+    requestFocusWhenAttached(stopWhen = isFocused) { focusRequester }
 }

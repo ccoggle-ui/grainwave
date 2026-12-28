@@ -38,7 +38,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -134,6 +133,32 @@ data class MiniGuideAction(
     val testTag: String? = null,
 )
 
+/** Action rows in top-to-bottom order that can open a dialog and receive focus back on close. */
+internal enum class MiniGuideReturnRow {
+    Record,
+    Audio,
+    Subtitles,
+    Picture,
+    SleepTimer,
+    AddToList,
+}
+
+/**
+ * Picks the row to focus when a dialog opened from [requested] closes: [requested] itself while
+ * still in [available], else the next available row below it, else the nearest available row above
+ * it, else null so the caller falls back to the channel list or empty-group control.
+ */
+internal fun resolveMiniGuideReturnRow(
+    requested: MiniGuideReturnRow,
+    available: Set<MiniGuideReturnRow>,
+): MiniGuideReturnRow? {
+    if (requested in available) return requested
+    val ordered = MiniGuideReturnRow.entries
+    val index = ordered.indexOf(requested)
+    return ordered.drop(index + 1).firstOrNull { it in available }
+        ?: ordered.take(index).lastOrNull { it in available }
+}
+
 /**
  * In-player channel list for the current group, opened with Left on the player, or with OK on a
  * channel that cannot be paused. Holding OK on a channel jumps to the rows below the list, which act on
@@ -171,6 +196,14 @@ fun MiniGuideOverlay(
     recordFocusTick: Int = 0,
     /** Holds the idle timer while a dialog covers the overlay. */
     keepOpen: Boolean = false,
+    /** Each new value above zero takes focus back to the Audio row after its dialog closes. */
+    audioFocusTick: Int = 0,
+    /** Each new value above zero takes focus back to the Subtitles row after its dialog closes. */
+    subtitlesFocusTick: Int = 0,
+    /** Each new value above zero takes focus back to the Picture row after its dialog closes. */
+    pictureFocusTick: Int = 0,
+    /** Each new value above zero takes focus back to the Add-to-list row after its dialog closes. */
+    addToListFocusTick: Int = 0,
 ) {
     val currentOnClose by rememberUpdatedState(onClose)
     val idleTimer = remember(idleTimeoutMs, clockMs) { MiniGuideIdleTimer(idleTimeoutMs, clockMs) }
@@ -196,9 +229,14 @@ fun MiniGuideOverlay(
     val listState = rememberLazyListState()
     val focusRequester = remember { FocusRequester() }
     val recordFocus = remember { FocusRequester() }
+    val audioFocus = remember { FocusRequester() }
+    val subtitlesFocus = remember { FocusRequester() }
+    val pictureFocus = remember { FocusRequester() }
     val sleepTimerFocus = remember { FocusRequester() }
+    val addToListFocus = remember { FocusRequester() }
     val holdFocus = remember { FocusRequester() }
     var recordFocusPending by remember { mutableStateOf(openOnRecord) }
+    var navMoveCount by remember { mutableIntStateOf(0) }
     val focusTargetIndex = channels.indexOfFirst { it.channelId == currentChannelId }.coerceAtLeast(0)
     var highlightedChannelId by remember { mutableStateOf(currentChannelId) }
     var focusedChannelId by remember { mutableStateOf<String?>(null) }
@@ -224,30 +262,75 @@ fun MiniGuideOverlay(
         onAddToMultiView != null -> "add_to_multi_view"
         else -> firstAction
     }
+    val availableReturnRows = buildSet {
+        if (recordRow != null) add(MiniGuideReturnRow.Record)
+        if (onOpenAudio != null) add(MiniGuideReturnRow.Audio)
+        if (onOpenSubtitles != null) add(MiniGuideReturnRow.Subtitles)
+        if (onOpenPicture != null) add(MiniGuideReturnRow.Picture)
+        if (onOpenSleepTimer != null) add(MiniGuideReturnRow.SleepTimer)
+        if (onAddToList != null && highlightedChannelId != null) add(MiniGuideReturnRow.AddToList)
+    }
+    val currentAvailableReturnRows by rememberUpdatedState(availableReturnRows)
+    val currentChannelsNotEmpty by rememberUpdatedState(channels.isNotEmpty())
+    val currentFocusTargetIndex by rememberUpdatedState(focusTargetIndex)
+    val currentHasRecordRow by rememberUpdatedState(recordRow != null)
     fun Modifier.actionFocus(action: String): Modifier = when (action) {
         emptyFocusTarget -> focusRequester(focusRequester)
         holdTarget -> focusRequester(holdFocus)
         else -> this
     }
 
-    LaunchedEffect(selectedGroupId, channels.isEmpty(), focusTargetIndex, emptyFocusTarget) {
-        if (channels.isNotEmpty()) listState.scrollToItem(focusTargetIndex)
-        if (recordFocusPending && recordRow != null) {
-            recordFocusPending = false
-            requestFocusWhenAttached { recordFocus }
-        } else if (channels.isNotEmpty()) {
-            withFrameNanos { }
-            runCatching { focusRequester.requestFocus() }
+    suspend fun focusReturnRow(requested: MiniGuideReturnRow) {
+        val startNavMove = navMoveCount
+        if (resolveMiniGuideReturnRow(requested, currentAvailableReturnRows) == null && currentChannelsNotEmpty) {
+            listState.scrollToItem(currentFocusTargetIndex)
+        }
+        requestFocusWhenAttached(stopWhen = { navMoveCount != startNavMove }) {
+            when (resolveMiniGuideReturnRow(requested, currentAvailableReturnRows)) {
+                MiniGuideReturnRow.Record -> recordFocus
+                MiniGuideReturnRow.Audio -> audioFocus
+                MiniGuideReturnRow.Subtitles -> subtitlesFocus
+                MiniGuideReturnRow.Picture -> pictureFocus
+                MiniGuideReturnRow.SleepTimer -> sleepTimerFocus
+                MiniGuideReturnRow.AddToList -> addToListFocus
+                null -> focusRequester
+            }
+        }
+    }
+
+    // Only opening and group switches move focus on their own; background channel, programme or
+    // action updates leave the viewer's cursor where it is.
+    LaunchedEffect(selectedGroupId) {
+        val focusRecord = recordFocusPending
+        recordFocusPending = false
+        val startNavMove = navMoveCount
+        if (currentChannelsNotEmpty) listState.scrollToItem(currentFocusTargetIndex)
+        val stopWhen = { navMoveCount != startNavMove }
+        if (focusRecord && currentHasRecordRow) {
+            requestFocusWhenAttached(stopWhen = stopWhen) {
+                if (currentHasRecordRow) recordFocus else focusRequester
+            }
         } else {
-            withFrameNanos { }
-            runCatching { focusRequester.requestFocus() }
+            requestFocusWhenAttached(stopWhen = stopWhen) { focusRequester }
         }
     }
     LaunchedEffect(recordFocusTick) {
-        if (recordFocusTick > 0 && recordRow != null) requestFocusWhenAttached { recordFocus }
+        if (recordFocusTick > 0) focusReturnRow(MiniGuideReturnRow.Record)
+    }
+    LaunchedEffect(audioFocusTick) {
+        if (audioFocusTick > 0) focusReturnRow(MiniGuideReturnRow.Audio)
+    }
+    LaunchedEffect(subtitlesFocusTick) {
+        if (subtitlesFocusTick > 0) focusReturnRow(MiniGuideReturnRow.Subtitles)
+    }
+    LaunchedEffect(pictureFocusTick) {
+        if (pictureFocusTick > 0) focusReturnRow(MiniGuideReturnRow.Picture)
     }
     LaunchedEffect(sleepTimerFocusTick) {
-        if (sleepTimerFocusTick > 0 && onOpenSleepTimer != null) requestFocusWhenAttached { sleepTimerFocus }
+        if (sleepTimerFocusTick > 0) focusReturnRow(MiniGuideReturnRow.SleepTimer)
+    }
+    LaunchedEffect(addToListFocusTick) {
+        if (addToListFocusTick > 0) focusReturnRow(MiniGuideReturnRow.AddToList)
     }
 
     // OK on a channel is handled here, not by its row: the hold moves focus while the key is still down,
@@ -263,6 +346,7 @@ fun MiniGuideOverlay(
         if (okPress.channelId == null) return focusedChannelId != null
         if (holdTarget != null) {
             okPress.held = true
+            navMoveCount++
             runCatching { holdFocus.requestFocus() }
         }
         return true
@@ -300,6 +384,10 @@ fun MiniGuideOverlay(
                     Key.DirectionRight -> {
                         groups.getOrNull(selectedIndex + 1)?.let { onSelectGroup(it.id) }
                         true
+                    }
+                    Key.DirectionUp, Key.DirectionDown -> {
+                        navMoveCount++
+                        false
                     }
                     else -> false
                 }
@@ -414,6 +502,7 @@ fun MiniGuideOverlay(
                         onClick = openAudio,
                         modifier = Modifier
                             .actionFocus("audio")
+                            .focusRequester(audioFocus)
                             .testTag(MiniGuideTestTags.AUDIO_OPTIONS),
                     )
                 }
@@ -424,6 +513,7 @@ fun MiniGuideOverlay(
                         onClick = openSubtitles,
                         modifier = Modifier
                             .actionFocus("subtitles")
+                            .focusRequester(subtitlesFocus)
                             .testTag(MiniGuideTestTags.SUBTITLE_OPTIONS),
                     )
                 }
@@ -434,6 +524,7 @@ fun MiniGuideOverlay(
                         onClick = openPicture,
                         modifier = Modifier
                             .actionFocus("picture")
+                            .focusRequester(pictureFocus)
                             .testTag(MiniGuideTestTags.PICTURE_OPTIONS),
                     )
                 }
@@ -458,6 +549,7 @@ fun MiniGuideOverlay(
                         onClick = { target?.let(addToList) },
                         modifier = Modifier
                             .actionFocus("add_to_list")
+                            .focusRequester(addToListFocus)
                             .testTag(MiniGuideTestTags.ADD_TO_LIST),
                     )
                 }

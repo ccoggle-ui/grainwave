@@ -4,6 +4,7 @@ package app.grainwave.livetv.tv.guide
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -39,6 +40,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -125,13 +131,19 @@ fun LiveTvGuideGrid(
     scheduledRecordingKeys: Set<String> = emptySet(),
     guideLook: ResolvedGuideLook = ResolvedGuideLook.Default,
     followedTeams: List<FollowedTeam> = emptyList(),
+    focusRequestToken: Int = 0,
+    externalFocusActive: Boolean = false,
+    expectInitialGridFocus: Boolean = false,
 ) {
     val channels = state.channels
     val currentOnFirstPaint by rememberUpdatedState(onFirstPaint)
     val windowStart = state.windowStartUtcMs
     val windowEnd = state.windowEndUtcMs
     val density = LocalDensity.current
-    val listState = rememberLazyListState()
+    val initialListRow = remember {
+        if (state.focusPlaced) (state.focusedPosition.row - 2).coerceAtLeast(0) else 0
+    }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialListRow)
     val requesters = remember { HashMap<String, FocusRequester>() }
     val paintMarked = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val usableMarked = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
@@ -158,19 +170,47 @@ fun LiveTvGuideGrid(
         buildGuideCells(focusedProgrammes, windowStart, windowEnd)
     }
     val focusedCell = focusedRowCells.firstOrNull { it.column == focusedColumn }
+    val effectiveFocusedCell = focusedCell ?: focusedRowCells.firstOrNull()
     val focusedKeys = remember(focusedChannel?.channelId, focusedProgrammes) {
         focusedChannel?.let { guideCellKeys(it.channelId, focusedProgrammes) }.orEmpty()
     }
     val focusedKey = focusedChannel?.let { channel ->
-        focusedCell?.let { cell ->
+        effectiveFocusedCell?.let { cell ->
             if (cell.programme == null) guidePlaceholderKey(channel.channelId) else focusedKeys[cell.column]
         }
     }
-    val currentCell by rememberUpdatedState(focusedCell)
+    val currentCell by rememberUpdatedState(effectiveFocusedCell)
     // Set by the initial now move, until the state's cell takes focus or the user presses a D-pad key in the
     // grid. Until then, a focus event on another cell is the default focus landing, not the user.
     var initialNowPending by remember { mutableStateOf(false) }
     val currentInitialNowPending by rememberUpdatedState(initialNowPending)
+    // Set when returning to a previously placed channel cell so stray default focus on row 0 cannot overwrite it.
+    var awaitTargetFocus by remember { mutableStateOf(state.focusPlaced && expectInitialGridFocus) }
+    val currentAwaitTargetFocus by rememberUpdatedState(awaitTargetFocus)
+    LaunchedEffect(expectInitialGridFocus) {
+        if (!expectInitialGridFocus) awaitTargetFocus = false
+    }
+    // Tracks whether focus belongs to the grid (surviving a 1-2 frame cell replacement on data loads,
+    // cleared immediately when focus leaves to toolbar/rail/top bar).
+    var gridHasFocus by remember { mutableStateOf(false) }
+    var gridOwnsFocus by remember { mutableStateOf(false) }
+    val currentGridHasFocus by rememberUpdatedState(gridHasFocus)
+    val currentGridOwnsFocus by rememberUpdatedState(gridOwnsFocus)
+    val currentEntryAllowed by rememberUpdatedState(entryFocusAllowed)
+    val currentFocusActive by rememberUpdatedState(focusActive)
+    val currentExternalFocusActive by rememberUpdatedState(externalFocusActive)
+    LaunchedEffect(focusActive, externalFocusActive) {
+        if (!focusActive || externalFocusActive) gridOwnsFocus = false
+    }
+    LaunchedEffect(gridHasFocus) {
+        if (gridHasFocus) {
+            gridOwnsFocus = true
+        } else if (gridOwnsFocus) {
+            withFrameNanos { }
+            withFrameNanos { }
+            if (!currentGridHasFocus) gridOwnsFocus = false
+        }
+    }
     LaunchedEffect(Unit) { liveRailTrace { "guideGrid open nowUtcMs=$nowUtcMs" } }
     LaunchedEffect(focusedRow, focusedColumn) { liveRailTrace { "stateColumn row=$focusedRow column=$focusedColumn" } }
 
@@ -213,14 +253,16 @@ fun LiveTvGuideGrid(
         if (usableMarked.compareAndSet(false, true)) LivePerf.mark("guide_usable")
         val stateKey = currentFocusedKey
         val pendingNow = currentInitialNowPending
+        val awaitingTarget = currentAwaitTargetFocus
         liveRailTrace {
-            "cellFocus row=$row column=$column key=$key pendingNow=$pendingNow stateKey=$stateKey"
+            "cellFocus row=$row column=$column key=$key pendingNow=$pendingNow awaitingTarget=$awaitingTarget stateKey=$stateKey"
         }
-        if (pendingNow) {
+        if (pendingNow || awaitingTarget) {
             if (key == stateKey) {
                 initialNowPending = false
+                awaitTargetFocus = false
             } else {
-                liveRailTrace { "cellFocus ignored row=$row column=$column pendingNow=true" }
+                liveRailTrace { "cellFocus ignored row=$row column=$column pendingNow=$pendingNow awaitingTarget=$awaitingTarget" }
             }
             return
         }
@@ -229,11 +271,13 @@ fun LiveTvGuideGrid(
 
     fun onStep(row: Int, column: Int, step: GuideStep, anchorMs: Long): Boolean {
         initialNowPending = false
+        awaitTargetFocus = false
         return when (step) {
             GuideStep.Left -> if (column > 0) {
                 moveTo(row, column - 1)
                 true
             } else {
+                gridOwnsFocus = false
                 false
             }
             GuideStep.Right -> {
@@ -245,6 +289,7 @@ fun LiveTvGuideGrid(
                 moveRow(row - 1, anchorMs)
                 true
             } else {
+                gridOwnsFocus = false
                 false
             }
             GuideStep.Down -> {
@@ -278,10 +323,16 @@ fun LiveTvGuideGrid(
         }
     }
 
-    // One-time initial focus: a fresh grid lands on the programme airing now. The state machine reads the airing
-    // column from its own list and moves focus in the same step, so a window merge cannot re-index it in between.
-    var initialNowFocusDone by remember { mutableStateOf(false) }
-    LaunchedEffect(channels.isNotEmpty(), state.programmesByChannel) {
+    // One-time initial focus: a fresh grid lands on the programme airing now. When the state machine
+    // already placed focus (e.g. returning from fullscreen player), start settled so frame 1 attaches
+    // the entry requester directly to the focused channel instead of row 0.
+    var initialNowFocusDone by remember { mutableStateOf(state.focusPlaced) }
+    val initialFocusSettled = initialNowFocusDone || state.focusPlaced
+    LaunchedEffect(channels.isNotEmpty(), state.programmesByChannel, state.focusPlaced) {
+        if (state.focusPlaced) {
+            initialNowFocusDone = true
+            return@LaunchedEffect
+        }
         if (initialNowFocusDone || channels.isEmpty()) return@LaunchedEffect
         // Nothing airing in the cached snapshot yet: wait for the next programme load.
         if (guideAiringColumn(programmesAt(0), nowUtcMs) == null) return@LaunchedEffect
@@ -291,12 +342,21 @@ fun LiveTvGuideGrid(
         if (column != null && column != 0) initialNowPending = true
     }
 
-    // Where focus entering the guide lands. Until the initial now-cell focus has run, that is the first
-    // row's now cell; after it, the cell the user last focused. The entry requester is attached to that
-    // cell only, so it is null (and the entry hook falls back to the default) while no such cell is composed.
-    val entryIsFocused = initialNowFocusDone && focusedCell != null
+    // Where focus entering the guide lands. Until initial focus is settled, that is the first row's
+    // airing cell (falling back to its first visible cell when row 0 has no airing programme); after
+    // it, the cell the user or returnToChannel focused.
+    val row0Programmes = channels.firstOrNull()?.let { state.programmesFor(it) }.orEmpty()
+    val row0AiringColumn = guideAiringColumn(row0Programmes, nowUtcMs)
+    val row0FallbackColumn = remember(row0Programmes, windowStart, windowEnd) {
+        buildGuideCells(row0Programmes, windowStart, windowEnd).firstOrNull()?.column
+    }
+    val entryIsFocused = initialFocusSettled && effectiveFocusedCell != null
     val entryRow = if (entryIsFocused) focusedRow else 0
-    val entryColumn = if (entryIsFocused) focusedColumn else guideAiringColumn(programmesAt(0), nowUtcMs)
+    val entryColumn = if (initialFocusSettled && effectiveFocusedCell != null) {
+        effectiveFocusedCell.column
+    } else {
+        row0AiringColumn ?: row0FallbackColumn
+    }
 
     // Focus entering the guide can run before the data is loaded. Then no entry cell is composed, the
     // entry request is refused, and the default focus search lands on the toolbar. Once the entry cell
@@ -304,29 +364,29 @@ fun LiveTvGuideGrid(
     // user has not pressed a D-pad key (entryFocusAllowed). It keys on the cell's availability and on
     // entryFocusAllowed, so it restarts when the guide gains focus after the data loaded, and stops as
     // soon as the grid holds focus on a settled target, the rail or a sheet takes it, or the request lands.
-    // While the initial now move is pending, the grid holding focus is not enough: the focus may be on the
-    // default first cell, so the claim keeps asking for the entry cell.
+    // While the initial now move or target-channel return is pending, the grid holding focus is not enough:
+    // the focus may be on the default first cell, so the claim keeps asking for the entry cell.
     val entryReady = entryFocusRequester != null && channels.isNotEmpty() && entryColumn != null
-    var gridHasFocus by remember { mutableStateOf(false) }
-    val currentGridHasFocus by rememberUpdatedState(gridHasFocus)
-    val currentEntryAllowed by rememberUpdatedState(entryFocusAllowed)
-    val currentFocusActive by rememberUpdatedState(focusActive)
     LaunchedEffect(entryReady, entryFocusAllowed) {
         if (!entryReady || !entryFocusAllowed) return@LaunchedEffect
         val requester = entryFocusRequester ?: return@LaunchedEffect
         requestFocusWhenAttached(
             traceLabel = "gridEntry",
             stopWhen = {
-                !currentEntryAllowed || (currentGridHasFocus && !currentInitialNowPending) || !currentFocusActive
+                !currentEntryAllowed ||
+                    (currentGridHasFocus && !currentInitialNowPending && !currentAwaitTargetFocus) ||
+                    !currentFocusActive
             },
         ) { requester }
     }
     LaunchedEffect(entryRow, entryColumn) { liveRailTrace { "entryAttach row=$entryRow column=$entryColumn" } }
 
-    // Keep the focused row and cell in view, then move real focus onto it.
-    LaunchedEffect(focusActive, focusedRow, focusedKey, windowStart) {
+    // Keep the focused row and cell in view, then move real focus onto it only when the grid owns focus,
+    // an explicit focus transfer was requested (closing a dialog/rail), or the grid is used standalone.
+    var handledFocusRequestToken by remember { mutableIntStateOf(0) }
+    LaunchedEffect(focusActive, focusedRow, focusedKey, windowStart, focusRequestToken) {
         val key = focusedKey ?: return@LaunchedEffect
-        if (!focusActive) return@LaunchedEffect
+        val hasExplicitRequest = focusRequestToken > handledFocusRequestToken
 
         val layoutInfo = listState.layoutInfo
         val visible = layoutInfo.visibleItemsInfo
@@ -385,8 +445,24 @@ fun LiveTvGuideGrid(
                 lanesScroll.animateScrollTo((leftPx - leadPx).coerceAtLeast(0))
             }
         }
-        liveRailTrace { "gridFocus target row=$focusedRow column=$focusedColumn key=$key" }
-        requestFocusWhenAttached(traceLabel = "gridFocus") { requesters[key] }
+
+        if (!focusActive) return@LaunchedEffect
+        val standalone = entryFocusRequester == null
+        val shouldFocus = standalone || hasExplicitRequest || (currentGridOwnsFocus && !currentExternalFocusActive)
+        if (!shouldFocus) return@LaunchedEffect
+        if (hasExplicitRequest) {
+            handledFocusRequestToken = focusRequestToken
+            // Let any closing Dialog window finish releasing focus before requesting it here.
+            withFrameNanos { }
+        }
+        liveRailTrace { "gridFocus target row=$focusedRow column=$focusedColumn key=$key explicit=$hasExplicitRequest" }
+        requestFocusWhenAttached(
+            traceLabel = "gridFocus",
+            stopWhen = {
+                !currentFocusActive ||
+                    (!standalone && !hasExplicitRequest && currentExternalFocusActive)
+            },
+        ) { requesters[key] }
     }
 
     val laneWidth = guideDurationDp(state.windowDurationMs)
@@ -425,10 +501,26 @@ fun LiveTvGuideGrid(
 
     Box(
         modifier = modifier
+            .focusProperties {
+                onEnter = {
+                    if (!currentGridHasFocus && !currentInitialNowPending && !currentAwaitTargetFocus) {
+                        currentFocusedKey?.let { key ->
+                            runCatching { requesters[key]?.requestFocus() }
+                        }
+                    }
+                }
+            }
+            .focusGroup()
             .fillMaxSize()
             .background(guideLook.theme.surface)
             .onSizeChanged { gridWidthPx = it.width }
-            .onFocusChanged { gridHasFocus = it.hasFocus },
+            .onFocusChanged { gridHasFocus = it.hasFocus }
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.Back) {
+                    gridOwnsFocus = false
+                }
+                false
+            },
     ) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             items(
@@ -575,13 +667,9 @@ private fun GuideGridRow(
                                 }
                             }
                         }
-                        val cellOnKey = remember(rowIndex, cell.column, cell.startMs, isLeftmost) {
+                        val cellOnKey = remember(rowIndex, cell.column, cell.startMs) {
                             { step: GuideStep ->
-                                if (isLeftmost && step == GuideStep.Left) {
-                                    false
-                                } else {
-                                    currentOnStep(rowIndex, cell.column, step, cell.startMs)
-                                }
+                                currentOnStep(rowIndex, cell.column, step, cell.startMs)
                             }
                         }
                         val cellOnFocused = remember(rowIndex, cell.column, cellKey) {

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -134,6 +135,67 @@ class LiveSearchStateHolderTest {
             SearchProgrammeAction.Unavailable,
             holder.programmeAction(hit(programme("not-a-time", "2026-12-04T19:00:00Z"))),
         )
+    }
+
+    @Test
+    fun `firstSearchResultTarget prefers channels, then first usable programme, else ended`() {
+        val clockNow = requireNotNull(parseGuideInstantMs("2026-12-04T18:30:00Z"))
+        val actionOf: (SearchProgrammeHitDto) -> SearchProgrammeAction = { hit ->
+            programmeActionFor(hit.programme, clockNow)
+        }
+        val ended1 = SearchProgrammeHitDto(
+            channelId = 7,
+            programme = GuideProgrammeDto(id = "ended-1", start = "2026-12-04T16:00:00Z", end = "2026-12-04T17:00:00Z", title = "Past 1"),
+        )
+        val ended2 = SearchProgrammeHitDto(
+            channelId = 7,
+            programme = GuideProgrammeDto(id = "ended-2", start = "2026-12-04T17:00:00Z", end = "2026-12-04T18:00:00Z", title = "Past 2"),
+        )
+        val live = SearchProgrammeHitDto(
+            channelId = 8,
+            programme = GuideProgrammeDto(id = "live-1", start = "2026-12-04T18:00:00Z", end = "2026-12-04T19:00:00Z", title = "Live"),
+        )
+        val upcoming = SearchProgrammeHitDto(
+            channelId = 9,
+            programme = GuideProgrammeDto(id = "next-1", start = "2026-12-04T19:00:00Z", end = "2026-12-04T20:00:00Z", title = "Next"),
+        )
+        val channel = ChannelDto(id = 42, name = "ESPN", groupId = 1)
+
+        assertEquals(
+            SearchResultTarget.Channel(index = 0, key = searchChannelResultKey(42)),
+            firstSearchResultTarget(LiveSearchStatus.Results(listOf(channel), listOf(ended1, live)), actionOf),
+        )
+        assertEquals(
+            SearchResultTarget.Programme(index = 2, key = searchProgrammeResultKey(8, "live-1")),
+            firstSearchResultTarget(LiveSearchStatus.Results(emptyList(), listOf(ended1, ended2, live, upcoming)), actionOf),
+        )
+        assertEquals(
+            SearchResultTarget.Programme(index = 1, key = searchProgrammeResultKey(9, "next-1")),
+            firstSearchResultTarget(LiveSearchStatus.Results(emptyList(), listOf(ended1, upcoming)), actionOf),
+        )
+        assertEquals(
+            SearchResultTarget.Programme(index = 0, key = searchProgrammeResultKey(7, "ended-1")),
+            firstSearchResultTarget(LiveSearchStatus.Results(emptyList(), listOf(ended1, ended2)), actionOf),
+        )
+        assertNull(firstSearchResultTarget(LiveSearchStatus.Results(emptyList(), emptyList()), actionOf))
+    }
+
+    @Test
+    fun `findSearchResultTarget locates saved channel or programme key`() {
+        val c1 = ChannelDto(id = 10, name = "A", groupId = 1)
+        val c2 = ChannelDto(id = 20, name = "B", groupId = 1)
+        val p1 = SearchProgrammeHitDto(channelId = 10, programme = programme("2026-12-04T18:00:00Z", "2026-12-04T19:00:00Z"))
+        val results = LiveSearchStatus.Results(listOf(c1, c2), listOf(p1))
+
+        assertEquals(
+            SearchResultTarget.Channel(index = 1, key = searchChannelResultKey(20)),
+            findSearchResultTarget(results, searchChannelResultKey(20)),
+        )
+        assertEquals(
+            SearchResultTarget.Programme(index = 0, key = searchProgrammeResultKey(10, "p1")),
+            findSearchResultTarget(results, searchProgrammeResultKey(10, "p1")),
+        )
+        assertNull(findSearchResultTarget(results, searchChannelResultKey(99)))
     }
 
     private fun programme(start: String, end: String) = GuideProgrammeDto(

@@ -234,6 +234,15 @@ internal fun RecordingsTvContent(
         }
         val target = rowToFocusAfter(action, visibleState) ?: return@LaunchedEffect
         rowAction = null
+        val currentFocused = focusedRowId
+        if (!action.keeps &&
+            currentFocused != null &&
+            currentFocused != action.recordingId &&
+            currentFocused in visibleState.rowIds() &&
+            currentFocused !in visibleState.pendingIds
+        ) {
+            return@LaunchedEffect
+        }
         focusTarget = RecordingFocusTarget(
             recordingId = target,
             button = RecordingRowFocusButton.Primary,
@@ -247,11 +256,17 @@ internal fun RecordingsTvContent(
             listState.scrollToItem(index)
             val focused = requestFocusWhenAttached(
                 stopWhen = {
+                    val currentFocused = focusedRowId
+                    val movedToAnotherRow = currentFocused != null &&
+                        currentFocused != target.recordingId &&
+                        currentFocused in currentVisibleState.rowIds() &&
+                        currentFocused !in currentVisibleState.pendingIds
                     confirming != null ||
                         (
                             target.restoreAfterFailure &&
-                                (viewerMovedOn || (focusedRowId != null && focusedRowId != target.recordingId))
-                            )
+                                (viewerMovedOn || (currentFocused != null && currentFocused != target.recordingId))
+                            ) ||
+                        (target.afterDelete && movedToAnotherRow)
                 },
             ) { rowFocus }
             if (focused && shouldArmDeleteGuardOnFocus(target, currentVisibleState)) {

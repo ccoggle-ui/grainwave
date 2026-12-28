@@ -509,7 +509,7 @@ private fun SportsHubFocusEffect(
                 place != null -> sportsHubFocusTarget(place.key, null, layout)
                 else -> layout.initial
             }
-        if (place != null && layout.status == null) focus.settled = true
+        if (place != null && shouldSettleSportsHubPlace(place.key, layout)) focus.settled = true
         if (restoring) focus.settled = true
 
         focus.pendingKey = target

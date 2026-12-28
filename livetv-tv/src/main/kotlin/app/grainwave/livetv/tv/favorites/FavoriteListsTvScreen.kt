@@ -51,9 +51,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -91,6 +91,7 @@ import app.grainwave.livetv.pro.Entitlements
 import app.grainwave.livetv.pro.ProFeature
 import app.grainwave.livetv.tv.ProScreen
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDialog
 import app.grainwave.livetv.tv.ui.LiveTvDialogAction
@@ -108,6 +109,7 @@ import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.tv.ui.liveTvDisplayUppercase
 import app.grainwave.livetv.tv.ui.liveTvInvertedRowBorder
 import app.grainwave.livetv.tv.ui.liveTvInvertedRowColors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -133,13 +135,32 @@ private sealed interface ManagerFocusTarget {
 
     data object EmptyCreateList : ManagerFocusTarget
 
+    data object EmptyCreateGroup : ManagerFocusTarget
+
     data object ReadOnlyGetPro : ManagerFocusTarget
+}
+
+private fun ManagerFocusTarget?.isEditableControl(): Boolean = when (this) {
+    ManagerFocusTarget.HeaderNewList,
+    ManagerFocusTarget.HeaderNewGroup,
+    ManagerFocusTarget.RenameButton,
+    ManagerFocusTarget.MoveUpButton,
+    ManagerFocusTarget.MoveDownButton,
+    ManagerFocusTarget.DeleteButton,
+    ManagerFocusTarget.EmptyCreateList,
+    ManagerFocusTarget.EmptyCreateGroup -> true
+
+    is ManagerFocusTarget.LeftList,
+    is ManagerFocusTarget.RightChannel,
+    ManagerFocusTarget.ReadOnlyGetPro,
+    null -> false
 }
 
 private data class ChannelActionTarget(
     val listId: Long,
     val sourceId: String,
     val channelKey: String,
+    val channelIndex: Int = 0,
     val initialFocusKey: String = "move_up",
 )
 
@@ -195,24 +216,55 @@ fun FavoriteListsTvScreen(
     val moveDownFocus = remember { FocusRequester() }
     val deleteFocus = remember { FocusRequester() }
     val emptyCreateListFocus = remember { FocusRequester() }
+    val emptyCreateGroupFocus = remember { FocusRequester() }
     val getProFocus = remember { FocusRequester() }
 
     var currentFocus by remember { mutableStateOf<ManagerFocusTarget?>(null) }
+    var lastFocusedWasEditable by remember { mutableStateOf(false) }
     var pendingFocus by remember { mutableStateOf<ManagerFocusTarget?>(null) }
     var focusTick by remember { mutableIntStateOf(0) }
     var initialFocusDone by remember { mutableStateOf(false) }
+    var wasReadOnly by remember { mutableStateOf(isReadOnly) }
+
+    val subDialogOpen = showPro || nameDialogMode != null || pendingDeleteList != null || channelActionTarget != null
 
     fun scheduleFocus(target: ManagerFocusTarget) {
         pendingFocus = target
         focusTick++
     }
 
-    // Close channel edit actions if Pro ends while the dialog is open.
+    fun updateControlFocus(target: ManagerFocusTarget, isFocused: Boolean) {
+        if (isFocused) {
+            currentFocus = target
+            lastFocusedWasEditable = target.isEditableControl()
+            if (!subDialogOpen && pendingFocus != null) {
+                pendingFocus = null
+            }
+        } else if (currentFocus == target) {
+            currentFocus = null
+        }
+    }
+
+    // Close edit actions and recover focus if Pro ends while this screen is open.
     LaunchedEffect(isReadOnly) {
+        val expired = !wasReadOnly && isReadOnly
+        wasReadOnly = isReadOnly
         if (isReadOnly) {
+            val hadEditDialogOpen =
+                channelActionTarget != null || nameDialogMode != null || pendingDeleteList != null
             channelActionTarget = null
             nameDialogMode = null
             pendingDeleteList = null
+            val lostEditableFocus = currentFocus == null && lastFocusedWasEditable
+            if (expired && (
+                    hadEditDialogOpen ||
+                        lostEditableFocus ||
+                        currentFocus.isEditableControl() ||
+                        pendingFocus.isEditableControl()
+                    )
+            ) {
+                scheduleFocus(ManagerFocusTarget.ReadOnlyGetPro)
+            }
         }
     }
 
@@ -234,7 +286,6 @@ fun FavoriteListsTvScreen(
         runCatching { channelListState.scrollToItem(0) }
     }
 
-    val subDialogOpen = showPro || nameDialogMode != null || pendingDeleteList != null || channelActionTarget != null
     LaunchedEffect(focusTick, listsOrNull, isReadOnly, subDialogOpen) {
         if (subDialogOpen) return@LaunchedEffect
         val target = pendingFocus ?: return@LaunchedEffect
@@ -262,33 +313,30 @@ fun FavoriteListsTvScreen(
             else -> Unit
         }
 
-        repeat(12) {
-            withFrameNanos { }
-            if (currentFocus == target) {
-                pendingFocus = null
-                return@LaunchedEffect
-            }
-            val requester = when (target) {
-                is ManagerFocusTarget.LeftList -> leftRowFocusMap[target.listId]
-                ManagerFocusTarget.HeaderNewList -> headerNewListFocus
-                ManagerFocusTarget.HeaderNewGroup -> headerNewGroupFocus
-                ManagerFocusTarget.RenameButton -> renameFocus
-                ManagerFocusTarget.MoveUpButton -> moveUpFocus
-                ManagerFocusTarget.MoveDownButton -> moveDownFocus
-                ManagerFocusTarget.DeleteButton -> deleteFocus
-                is ManagerFocusTarget.RightChannel ->
-                    rightRowFocusMap[rightChannelRowKey(target.listId, target.channelKey)]
+        val granted = requestFocusWhenAttached(
+            stopWhen = {
+                subDialogOpen || pendingFocus != target || currentFocus == target
+            },
+            lookup = {
+                when (target) {
+                    is ManagerFocusTarget.LeftList -> leftRowFocusMap[target.listId]
+                    ManagerFocusTarget.HeaderNewList -> headerNewListFocus
+                    ManagerFocusTarget.HeaderNewGroup -> headerNewGroupFocus
+                    ManagerFocusTarget.RenameButton -> renameFocus
+                    ManagerFocusTarget.MoveUpButton -> moveUpFocus
+                    ManagerFocusTarget.MoveDownButton -> moveDownFocus
+                    ManagerFocusTarget.DeleteButton -> deleteFocus
+                    is ManagerFocusTarget.RightChannel ->
+                        rightRowFocusMap[rightChannelRowKey(target.listId, target.channelKey)]
 
-                ManagerFocusTarget.EmptyCreateList -> emptyCreateListFocus
-                ManagerFocusTarget.ReadOnlyGetPro -> getProFocus
-            }
-            if (requester != null) {
-                runCatching { requester.requestFocus() }
-                if (currentFocus == target) {
-                    pendingFocus = null
-                    return@LaunchedEffect
+                    ManagerFocusTarget.EmptyCreateList -> emptyCreateListFocus
+                    ManagerFocusTarget.EmptyCreateGroup -> emptyCreateGroupFocus
+                    ManagerFocusTarget.ReadOnlyGetPro -> getProFocus
                 }
-            }
+            },
+        )
+        if ((granted || currentFocus == target) && pendingFocus == target) {
+            pendingFocus = null
         }
     }
 
@@ -311,6 +359,7 @@ fun FavoriteListsTvScreen(
         val toIndex = fromIndex + delta
         if (fromIndex !in lists.indices || toIndex !in lists.indices) return
         val reorderedIds = lists.map { it.id }.swapped(fromIndex, toIndex)
+        val pressedButton = if (delta < 0) ManagerFocusTarget.MoveUpButton else ManagerFocusTarget.MoveDownButton
         val nextFocus = when {
             delta < 0 && toIndex == 0 ->
                 if (lists.size > 1) ManagerFocusTarget.MoveDownButton else ManagerFocusTarget.RenameButton
@@ -329,7 +378,9 @@ fun FavoriteListsTvScreen(
                     is FavoriteListResult.Ok -> {
                         selectedListId = current.id
                         runCatching { leftListState.scrollToItem(toIndex) }
-                        scheduleFocus(nextFocus)
+                        if (nextFocus != pressedButton && (currentFocus == null || currentFocus == pressedButton)) {
+                            scheduleFocus(nextFocus)
+                        }
                     }
                 }
             } finally {
@@ -403,11 +454,7 @@ fun FavoriteListsTvScreen(
                                     iconLabelSpacingOverride = 6.dp,
                                     labelStyle = LiveTvType.tabLabel(),
                                     modifier = Modifier.onFocusChanged { state ->
-                                        if (state.isFocused) {
-                                            currentFocus = ManagerFocusTarget.HeaderNewList
-                                        } else if (currentFocus == ManagerFocusTarget.HeaderNewList) {
-                                            currentFocus = null
-                                        }
+                                        updateControlFocus(ManagerFocusTarget.HeaderNewList, state.isFocused)
                                     },
                                 )
                                 LiveTvHeroActionPill(
@@ -427,11 +474,7 @@ fun FavoriteListsTvScreen(
                                     iconLabelSpacingOverride = 6.dp,
                                     labelStyle = LiveTvType.tabLabel(),
                                     modifier = Modifier.onFocusChanged { state ->
-                                        if (state.isFocused) {
-                                            currentFocus = ManagerFocusTarget.HeaderNewGroup
-                                        } else if (currentFocus == ManagerFocusTarget.HeaderNewGroup) {
-                                            currentFocus = null
-                                        }
+                                        updateControlFocus(ManagerFocusTarget.HeaderNewGroup, state.isFocused)
                                     },
                                 )
                             }
@@ -442,6 +485,15 @@ fun FavoriteListsTvScreen(
                                 heightOverride = 34.dp,
                                 horizontalPaddingOverride = 16.dp,
                                 labelStyle = LiveTvType.tabLabel(),
+                                modifier = Modifier.onFocusChanged { state ->
+                                    if (state.isFocused) {
+                                        currentFocus = null
+                                        lastFocusedWasEditable = false
+                                        if (!subDialogOpen && pendingFocus != null) {
+                                            pendingFocus = null
+                                        }
+                                    }
+                                },
                             )
                         }
                     },
@@ -452,11 +504,7 @@ fun FavoriteListsTvScreen(
                         getProFocus = getProFocus,
                         onGetPro = { showPro = true },
                         onFocusChanged = { focused ->
-                            if (focused) {
-                                currentFocus = ManagerFocusTarget.ReadOnlyGetPro
-                            } else if (currentFocus == ManagerFocusTarget.ReadOnlyGetPro) {
-                                currentFocus = null
-                            }
+                            updateControlFocus(ManagerFocusTarget.ReadOnlyGetPro, focused)
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -473,6 +521,7 @@ fun FavoriteListsTvScreen(
                         FavoriteListsEmptyState(
                             isReadOnly = isReadOnly,
                             createListFocus = emptyCreateListFocus,
+                            createGroupFocus = emptyCreateGroupFocus,
                             onCreateList = {
                                 openCreateDialog(
                                     kind = FavoriteListKind.FAVORITES,
@@ -482,15 +531,14 @@ fun FavoriteListsTvScreen(
                             onCreateGroup = {
                                 openCreateDialog(
                                     kind = FavoriteListKind.GROUP,
-                                    cancelFocus = ManagerFocusTarget.EmptyCreateList,
+                                    cancelFocus = ManagerFocusTarget.EmptyCreateGroup,
                                 )
                             },
                             onCreateListFocusChanged = { focused ->
-                                if (focused) {
-                                    currentFocus = ManagerFocusTarget.EmptyCreateList
-                                } else if (currentFocus == ManagerFocusTarget.EmptyCreateList) {
-                                    currentFocus = null
-                                }
+                                updateControlFocus(ManagerFocusTarget.EmptyCreateList, focused)
+                            },
+                            onCreateGroupFocusChanged = { focused ->
+                                updateControlFocus(ManagerFocusTarget.EmptyCreateGroup, focused)
                             },
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                         )
@@ -563,13 +611,8 @@ fun FavoriteListsTvScreen(
                                                 .onFocusChanged { state ->
                                                     if (state.isFocused) {
                                                         selectedListId = list.id
-                                                        currentFocus = listFocusTarget
-                                                        if (pendingFocus != null && pendingFocus != listFocusTarget) {
-                                                            pendingFocus = null
-                                                        }
-                                                    } else if (currentFocus == listFocusTarget) {
-                                                        currentFocus = null
                                                     }
+                                                    updateControlFocus(listFocusTarget, state.isFocused)
                                                 }
                                                 .onPreviewKeyEvent { event ->
                                                     if (event.type == KeyEventType.KeyDown &&
@@ -630,8 +673,8 @@ fun FavoriteListsTvScreen(
                                 }
 
                                 if (!isReadOnly) {
-                                    val canMoveUp = activeListIndex > 0 && !mutating
-                                    val canMoveDown = activeListIndex in 0 until lists.lastIndex && !mutating
+                                    val canMoveUp = activeListIndex > 0
+                                    val canMoveDown = activeListIndex in 0 until lists.lastIndex
 
                                     Row(
                                         modifier = Modifier
@@ -643,8 +686,9 @@ fun FavoriteListsTvScreen(
                                         FavoriteListActionPill(
                                             label = stringResource(R.string.livetv_fav_lists_action_rename),
                                             icon = Icons.Outlined.Edit,
-                                            enabled = !mutating,
+                                            busy = mutating,
                                             onClick = {
+                                                if (mutating) return@FavoriteListActionPill
                                                 nameDialogCancelFocus = ManagerFocusTarget.RenameButton
                                                 nameDialogMode = FavoriteListNameDialogMode.Rename(
                                                     listId = currentList.id,
@@ -655,11 +699,7 @@ fun FavoriteListsTvScreen(
                                             modifier = Modifier
                                                 .focusRequester(renameFocus)
                                                 .onFocusChanged { state ->
-                                                    if (state.isFocused) {
-                                                        currentFocus = ManagerFocusTarget.RenameButton
-                                                    } else if (currentFocus == ManagerFocusTarget.RenameButton) {
-                                                        currentFocus = null
-                                                    }
+                                                    updateControlFocus(ManagerFocusTarget.RenameButton, state.isFocused)
                                                 }
                                                 .onPreviewKeyEvent { event ->
                                                     if (event.type == KeyEventType.KeyDown &&
@@ -676,46 +716,38 @@ fun FavoriteListsTvScreen(
                                             label = stringResource(R.string.livetv_fav_lists_action_move_up),
                                             icon = Icons.Outlined.ArrowUpward,
                                             enabled = canMoveUp,
+                                            busy = mutating,
                                             onClick = { moveActiveList(delta = -1) },
                                             modifier = Modifier
                                                 .focusRequester(moveUpFocus)
                                                 .onFocusChanged { state ->
-                                                    if (state.isFocused) {
-                                                        currentFocus = ManagerFocusTarget.MoveUpButton
-                                                    } else if (currentFocus == ManagerFocusTarget.MoveUpButton) {
-                                                        currentFocus = null
-                                                    }
+                                                    updateControlFocus(ManagerFocusTarget.MoveUpButton, state.isFocused)
                                                 },
                                         )
                                         FavoriteListActionPill(
                                             label = stringResource(R.string.livetv_fav_lists_action_move_down),
                                             icon = Icons.Outlined.ArrowDownward,
                                             enabled = canMoveDown,
+                                            busy = mutating,
                                             onClick = { moveActiveList(delta = 1) },
                                             modifier = Modifier
                                                 .focusRequester(moveDownFocus)
                                                 .onFocusChanged { state ->
-                                                    if (state.isFocused) {
-                                                        currentFocus = ManagerFocusTarget.MoveDownButton
-                                                    } else if (currentFocus == ManagerFocusTarget.MoveDownButton) {
-                                                        currentFocus = null
-                                                    }
+                                                    updateControlFocus(ManagerFocusTarget.MoveDownButton, state.isFocused)
                                                 },
                                         )
                                         FavoriteListActionPill(
                                             label = stringResource(R.string.livetv_fav_lists_action_delete),
                                             icon = Icons.Outlined.Delete,
                                             destructive = true,
-                                            enabled = !mutating,
-                                            onClick = { pendingDeleteList = currentList },
+                                            busy = mutating,
+                                            onClick = {
+                                                if (!mutating) pendingDeleteList = currentList
+                                            },
                                             modifier = Modifier
                                                 .focusRequester(deleteFocus)
                                                 .onFocusChanged { state ->
-                                                    if (state.isFocused) {
-                                                        currentFocus = ManagerFocusTarget.DeleteButton
-                                                    } else if (currentFocus == ManagerFocusTarget.DeleteButton) {
-                                                        currentFocus = null
-                                                    }
+                                                    updateControlFocus(ManagerFocusTarget.DeleteButton, state.isFocused)
                                                 },
                                         )
                                     }
@@ -771,6 +803,7 @@ fun FavoriteListsTvScreen(
                                                             listId = currentList.id,
                                                             sourceId = currentList.sourceId,
                                                             channelKey = chKey,
+                                                            channelIndex = index,
                                                             initialFocusKey = when {
                                                                 index > 0 -> "move_up"
                                                                 currentList.channels.size > 1 -> "move_down"
@@ -782,16 +815,7 @@ fun FavoriteListsTvScreen(
                                                 modifier = Modifier
                                                     .focusRequester(requester)
                                                     .onFocusChanged { state ->
-                                                        if (state.isFocused) {
-                                                            currentFocus = rowFocusTarget
-                                                            if (pendingFocus != null &&
-                                                                pendingFocus != rowFocusTarget
-                                                            ) {
-                                                                pendingFocus = null
-                                                            }
-                                                        } else if (currentFocus == rowFocusTarget) {
-                                                            currentFocus = null
-                                                        }
+                                                        updateControlFocus(rowFocusTarget, state.isFocused)
                                                     }
                                                     .onPreviewKeyEvent { event ->
                                                         if (event.type == KeyEventType.KeyDown &&
@@ -820,16 +844,26 @@ fun FavoriteListsTvScreen(
         FavoriteListNameTvDialog(
             mode = mode,
             onConfirm = { trimmedName ->
+                pendingFocus = null
                 nameDialogMode = null
-                if (mutating) return@FavoriteListNameTvDialog
+                if (mutating) {
+                    cancelFocus?.let(::scheduleFocus)
+                    return@FavoriteListNameTvDialog
+                }
                 mutating = true
                 scope.launch {
+                    var needsCancelFocus = true
                     try {
                         when (mode) {
                             is FavoriteListNameDialogMode.Create -> {
                                 when (val created = repository.createList(name = trimmedName, kind = mode.kind)) {
-                                    FavoriteListResult.NeedsPro -> showPro = true
+                                    FavoriteListResult.NeedsPro -> {
+                                        needsCancelFocus = false
+                                        showPro = true
+                                    }
+
                                     is FavoriteListResult.Ok -> {
+                                        needsCancelFocus = false
                                         selectedListId = created.value
                                         scheduleFocus(ManagerFocusTarget.LeftList(created.value))
                                     }
@@ -838,13 +872,26 @@ fun FavoriteListsTvScreen(
 
                             is FavoriteListNameDialogMode.Rename -> {
                                 when (repository.renameList(listId = mode.listId, name = trimmedName)) {
-                                    FavoriteListResult.NeedsPro -> showPro = true
-                                    is FavoriteListResult.Ok -> scheduleFocus(ManagerFocusTarget.RenameButton)
+                                    FavoriteListResult.NeedsPro -> {
+                                        needsCancelFocus = false
+                                        showPro = true
+                                    }
+
+                                    is FavoriteListResult.Ok -> {
+                                        needsCancelFocus = false
+                                        scheduleFocus(ManagerFocusTarget.RenameButton)
+                                    }
                                 }
                             }
                         }
+                    } catch (e: CancellationException) {
+                        needsCancelFocus = false
+                        throw e
                     } finally {
                         mutating = false
+                        if (needsCancelFocus) {
+                            cancelFocus?.let(::scheduleFocus)
+                        }
                     }
                 }
             },
@@ -878,14 +925,24 @@ fun FavoriteListsTvScreen(
                         val deletedIndex = lists.indexOfFirst { it.id == target.id }
                         val neighborId = lists.getOrNull(deletedIndex + 1)?.id
                             ?: lists.getOrNull(deletedIndex - 1)?.id
+                        pendingFocus = null
                         pendingDeleteList = null
-                        if (mutating) return@LiveTvDialogAction
+                        if (mutating) {
+                            scheduleFocus(ManagerFocusTarget.DeleteButton)
+                            return@LiveTvDialogAction
+                        }
                         mutating = true
                         scope.launch {
+                            var needsDeleteFocus = true
                             try {
                                 when (repository.deleteList(target.id)) {
-                                    FavoriteListResult.NeedsPro -> showPro = true
+                                    FavoriteListResult.NeedsPro -> {
+                                        needsDeleteFocus = false
+                                        showPro = true
+                                    }
+
                                     is FavoriteListResult.Ok -> {
+                                        needsDeleteFocus = false
                                         selectedListId = neighborId
                                         if (neighborId != null) {
                                             scheduleFocus(ManagerFocusTarget.LeftList(neighborId))
@@ -894,8 +951,14 @@ fun FavoriteListsTvScreen(
                                         }
                                     }
                                 }
+                            } catch (e: CancellationException) {
+                                needsDeleteFocus = false
+                                throw e
                             } finally {
                                 mutating = false
+                                if (needsDeleteFocus) {
+                                    scheduleFocus(ManagerFocusTarget.DeleteButton)
+                                }
                             }
                         }
                     },
@@ -914,11 +977,28 @@ fun FavoriteListsTvScreen(
         val channel = channels.getOrNull(channelIndex)
         if (targetList == null || channel == null) {
             LaunchedEffect(target) {
+                if (channelActionTarget != target) return@LaunchedEffect
+                val fallback = when {
+                    targetList != null && channels.isNotEmpty() -> {
+                        val fallbackChannel = channels.getOrNull(target.channelIndex) ?: channels.last()
+                        ManagerFocusTarget.RightChannel(
+                            targetList.id,
+                            favoriteChannelKey(targetList.sourceId, fallbackChannel),
+                        )
+                    }
+
+                    targetList != null && !isReadOnly -> ManagerFocusTarget.RenameButton
+                    targetList != null -> ManagerFocusTarget.LeftList(targetList.id)
+                    activeList != null -> ManagerFocusTarget.LeftList(activeList.id)
+                    isReadOnly -> ManagerFocusTarget.ReadOnlyGetPro
+                    else -> ManagerFocusTarget.EmptyCreateList
+                }
                 channelActionTarget = null
+                scheduleFocus(fallback)
             }
         } else {
-            val canMoveUp = channelIndex > 0 && !mutating
-            val canMoveDown = channelIndex in 0 until channels.lastIndex && !mutating
+            val canMoveUp = channelIndex > 0
+            val canMoveDown = channelIndex in 0 until channels.lastIndex
 
             fun reorderChannel(delta: Int) {
                 val toIndex = channelIndex + delta
@@ -949,7 +1029,10 @@ fun FavoriteListsTvScreen(
                             }
 
                             is FavoriteListResult.Ok -> {
-                                channelActionTarget = target.copy(initialFocusKey = nextKey)
+                                channelActionTarget = target.copy(
+                                    channelIndex = toIndex,
+                                    initialFocusKey = nextKey,
+                                )
                             }
                         }
                     } finally {
@@ -985,7 +1068,6 @@ fun FavoriteListsTvScreen(
                         key = "remove",
                         title = stringResource(R.string.livetv_fav_lists_action_remove),
                         icon = Icons.Outlined.RemoveCircleOutline,
-                        enabled = !mutating,
                         onClick = {
                             val neighborKey = channels.getOrNull(channelIndex + 1)
                                 ?.let { favoriteChannelKey(target.sourceId, it) }
@@ -1173,6 +1255,7 @@ private fun FavoriteListActionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    busy: Boolean = false,
     destructive: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -1214,7 +1297,7 @@ private fun FavoriteListActionPill(
             pressedBorder = Border.None,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
-        modifier = modifier,
+        modifier = modifier.alpha(if (busy && enabled) 0.55f else 1f),
     ) {
         Row(
             modifier = Modifier
@@ -1305,9 +1388,11 @@ private fun FavoriteListChannelRow(
 private fun FavoriteListsEmptyState(
     isReadOnly: Boolean,
     createListFocus: FocusRequester,
+    createGroupFocus: FocusRequester,
     onCreateList: () -> Unit,
     onCreateGroup: () -> Unit,
     onCreateListFocusChanged: (Boolean) -> Unit,
+    onCreateGroupFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -1349,6 +1434,8 @@ private fun FavoriteListsEmptyState(
                         icon = Icons.Outlined.Add,
                         onClick = onCreateGroup,
                         variant = LiveTvPillVariant.Hollow,
+                        focusRequester = createGroupFocus,
+                        modifier = Modifier.onFocusChanged { onCreateGroupFocusChanged(it.isFocused) },
                     )
                 }
             }

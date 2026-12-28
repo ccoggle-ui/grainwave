@@ -450,6 +450,161 @@ class GuideStateMachineTest {
         assertSame(before.programmesByChannel, after.programmesByChannel)
     }
 
+    @Test
+    fun `returnToChannel chooses preferredGroupId and airing programme in one update and blocks initial now`() = runTest {
+        val fixture = Fixture(this)
+        advanceTimeBy(SETTLE_MS)
+        val emissions = mutableListOf<GuideUiState>()
+        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            fixture.machine.state.collect { emissions.add(it) }
+        }
+        emissions.clear()
+
+        fixture.machine.returnToChannel(channelId = "3", preferredGroupId = "10")
+
+        assertEquals("group switch and focus must land in one state emission", 1, emissions.size)
+        val state = emissions.single()
+        assertEquals("10", state.selectedGroupId)
+        assertEquals("3", state.focusedChannel?.channelId)
+        assertEquals(1, state.focusedPosition.row)
+        assertEquals(AIRING_START, state.focusedProgramme?.start)
+        assertTrue(state.focusPlaced)
+        assertEquals(null, fixture.machine.focusAiringProgramme(row = 0, nowMs = parseGuideInstantMs(NOW_UTC)!!))
+        assertEquals("3", fixture.machine.state.value.focusedChannel?.channelId)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `returnToChannel falls back to current group when preferredGroupId lacks the channel`() = runTest {
+        val fixture = Fixture(this)
+        advanceTimeBy(SETTLE_MS)
+        fixture.machine.selectGroup("10")
+        advanceTimeBy(SETTLE_MS)
+
+        fixture.machine.returnToChannel(channelId = "3", preferredGroupId = "20")
+
+        val state = fixture.machine.state.value
+        assertEquals("10", state.selectedGroupId)
+        assertEquals("3", state.focusedChannel?.channelId)
+        assertEquals(1, state.focusedPosition.row)
+        assertEquals(AIRING_START, state.focusedProgramme?.start)
+        assertTrue(state.focusPlaced)
+    }
+
+    @Test
+    fun `returnToChannel falls back to All when preferred and current groups lack the channel`() = runTest {
+        val fixture = Fixture(this)
+        advanceTimeBy(SETTLE_MS)
+        fixture.machine.selectGroup("10")
+        advanceTimeBy(SETTLE_MS)
+
+        fixture.machine.returnToChannel(channelId = "2", preferredGroupId = ChannelGroupIds.FAVORITES)
+
+        val state = fixture.machine.state.value
+        assertEquals(ChannelGroupIds.ALL, state.selectedGroupId)
+        assertEquals("2", state.focusedChannel?.channelId)
+        assertEquals(1, state.focusedPosition.row)
+        assertEquals(AIRING_START, state.focusedProgramme?.start)
+        assertTrue(state.focusPlaced)
+    }
+
+    @Test
+    fun `returnToChannel falls back to preferredGroupId with selectGroup rules when channel is gone`() = runTest {
+        val fixture = Fixture(this)
+        advanceTimeBy(SETTLE_MS)
+        fixture.machine.setWindowStart(parseGuideInstantMs("2026-12-03T21:00:00Z")!!)
+        advanceTimeBy(SETTLE_MS)
+
+        fixture.machine.returnToChannel(channelId = "999", preferredGroupId = "10")
+
+        val state = fixture.machine.state.value
+        assertEquals("10", state.selectedGroupId)
+        assertEquals("1", state.focusedChannel?.channelId)
+        assertEquals(0, state.focusedPosition.row)
+        assertEquals("2026-12-03T21:00:00Z", state.focusedProgramme?.start)
+        assertTrue(state.focusPlaced)
+    }
+
+    @Test
+    fun `returnToChannel leaves state unchanged when neither channel nor preferredGroupId exists`() = runTest {
+        val fixture = Fixture(this)
+        advanceTimeBy(SETTLE_MS)
+        fixture.machine.moveFocus(row = 2, column = 2)
+        val before = fixture.machine.state.value
+
+        fixture.machine.returnToChannel(channelId = "999", preferredGroupId = "missing")
+
+        assertSame(before, fixture.machine.state.value)
+    }
+
+    @Test
+    fun `returnToChannel aligns a shifted window back to the airing programme in one update`() = runTest {
+        val fixture = Fixture(this)
+        advanceTimeBy(SETTLE_MS)
+        fixture.machine.setWindowStart(parseGuideInstantMs("2026-12-03T21:00:00Z")!!)
+        advanceTimeBy(SETTLE_MS)
+        val emissions = mutableListOf<GuideUiState>()
+        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            fixture.machine.state.collect { emissions.add(it) }
+        }
+        emissions.clear()
+
+        fixture.machine.returnToChannel(channelId = "3", preferredGroupId = "10")
+
+        assertEquals(1, emissions.size)
+        val state = emissions.single()
+        assertEquals("10", state.selectedGroupId)
+        assertEquals("3", state.focusedChannel?.channelId)
+        assertEquals(parseGuideInstantMs(AIRING_START), state.windowStartUtcMs)
+        assertEquals(AIRING_START, state.focusedProgramme?.start)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `selectGroup while scrolled forward picks a column visible in the current window`() = runTest {
+        val fixture = Fixture(this)
+        advanceTimeBy(SETTLE_MS)
+        val shifted = parseGuideInstantMs("2026-12-03T21:00:00Z")!!
+        fixture.machine.setWindowStart(shifted)
+        advanceTimeBy(SETTLE_MS)
+
+        fixture.machine.selectGroup("10")
+
+        val state = fixture.machine.state.value
+        val programmes = state.programmesByChannel.getValue(1)
+        val expectedColumn = programmes.indexOfFirst { it.start == "2026-12-03T21:00:00Z" }
+        assertTrue("21:00 programme must not be at column 0 once earlier windows are cached", expectedColumn > 0)
+        assertEquals(GuideFocus(row = 0, column = expectedColumn), state.focusedPosition)
+        assertEquals("2026-12-03T21:00:00Z", state.focusedProgramme?.start)
+    }
+
+    @Test
+    fun `removing the focused channel picks the replacement channel column by time anchor`() = runTest {
+        val fixture = Fixture(this)
+        advanceTimeBy(SETTLE_MS)
+        fixture.machine.selectGroup(ChannelGroupIds.FAVORITES)
+        advanceTimeBy(SETTLE_MS)
+        // Favorites has [3, 1]. Focus channel 3 at its 18:00 airing cell (column 2).
+        val airingCol = fixture.machine.state.value.programmesByChannel.getValue(3)
+            .indexOfFirst { it.start == AIRING_START }
+        fixture.machine.moveFocus(row = 0, column = airingCol)
+
+        // Remove channel 3 from Favorites and replace with channel 4 (which has no cached programmes yet).
+        val four = entity(4, 20)
+        fixture.source.catalog.update { catalog ->
+            catalog.copy(
+                channels = catalog.channels + four,
+                favoriteIds = setOf("4"),
+                groups = catalog.groups.map { group ->
+                    if (group.id == ChannelGroupIds.FAVORITES) group.copy(channels = listOf(four)) else group
+                },
+            )
+        }
+        val state = fixture.machine.state.first { it.focusedChannel?.channelId == "4" }
+
+        assertEquals(GuideFocus(row = 0, column = 0), state.focusedPosition)
+    }
+
     /**
      * A guide that has loaded the [EARLIER_WINDOW_START] window, with the merge that would show it held on the
      * io dispatcher until [HoldingDispatcher.release].

@@ -19,9 +19,10 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Search
@@ -31,6 +32,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +41,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -110,6 +117,8 @@ fun LiveSearchRoute(
     onRequestReminder: (channelId: Int, programme: GuideProgrammeDto) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    returnFocusKey: String? = null,
+    onReturnFocusHandled: () -> Unit = {},
 ) {
     val viewModel: LiveSearchViewModel = koinViewModel()
     val state by viewModel.holder.state.collectAsState()
@@ -122,6 +131,8 @@ fun LiveSearchRoute(
         onRequestReminder = onRequestReminder,
         onBack = onBack,
         modifier = modifier,
+        returnFocusKey = returnFocusKey,
+        onReturnFocusHandled = onReturnFocusHandled,
     )
 }
 
@@ -140,23 +151,26 @@ fun LiveSearchScreen(
     onRequestReminder: (channelId: Int, programme: GuideProgrammeDto) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    returnFocusKey: String? = null,
+    onReturnFocusHandled: () -> Unit = {},
 ) {
     LiveTvSelectToShowImeHost {
         val searchFieldFocus = remember { FocusRequester() }
-        val firstResultFocus = remember { FocusRequester() }
+        val resultsColumnState = rememberLazyListState()
+        val channelsRowState = rememberLazyListState()
+        val programmesRowState = rememberLazyListState()
+        val resultRequesters = remember { mutableMapOf<String, FocusRequester>() }
+        fun requesterFor(key: String): FocusRequester = resultRequesters.getOrPut(key) { FocusRequester() }
+
         val imeVisible = WindowInsets.isImeVisible
-        var previousImeVisible by remember { mutableStateOf(imeVisible) }
         var previousQuery by remember { mutableStateOf(state.query) }
         var focusResultsPending by remember { mutableStateOf(false) }
         var feedbackMessage by remember { mutableStateOf<String?>(null) }
+        val currentOnReturnFocusHandled by rememberUpdatedState(onReturnFocusHandled)
 
         val resultsStatus = state.status as? LiveSearchStatus.Results
-        val hasResults = resultsStatus != null &&
-            (resultsStatus.channels.isNotEmpty() || resultsStatus.programmes.isNotEmpty())
-        val firstResultKey = resultsStatus?.let { results ->
-            results.channels.firstOrNull()?.let { "c:${it.id}" }
-                ?: results.programmes.firstOrNull()?.let { "p:${it.channelId}:${it.programme.id}" }
-        }
+        val firstResultTarget = resultsStatus?.let { firstSearchResultTarget(it, programmeAction) }
+        val hasResults = firstResultTarget != null
         val settledWithoutResults = when (state.status) {
             LiveSearchStatus.Idle, LiveSearchStatus.Empty -> true
             is LiveSearchStatus.Error -> true
@@ -165,27 +179,61 @@ fun LiveSearchScreen(
         }
         val reminderRequestedTemplate = stringResource(R.string.livetv_search_reminder_requested)
 
+        suspend fun scrollAndFocusResult(target: SearchResultTarget, results: LiveSearchStatus.Results) {
+            when (target) {
+                is SearchResultTarget.Channel -> {
+                    resultsColumnState.scrollToItem(0)
+                    channelsRowState.scrollToItem(target.index)
+                }
+                is SearchResultTarget.Programme -> {
+                    val sectionIndex = if (results.channels.isNotEmpty()) 1 else 0
+                    resultsColumnState.scrollToItem(sectionIndex)
+                    programmesRowState.scrollToItem(target.index)
+                }
+            }
+            requestFocusWhenAttached(
+                traceLabel = "searchResult_${target.key}",
+            ) { resultRequesters[target.key] }
+        }
+
+        LaunchedEffect(resultsStatus) {
+            if (resultsStatus == null) {
+                resultRequesters.clear()
+            } else {
+                val activeKeys = buildSet {
+                    resultsStatus.channels.forEach { add(searchChannelResultKey(it.id)) }
+                    resultsStatus.programmes.forEach { add(searchProgrammeResultKey(it.channelId, it.programme.id)) }
+                }
+                resultRequesters.keys.retainAll(activeKeys)
+            }
+        }
+
         LaunchedEffect(Unit) {
-            requestFocusWhenAttached { searchFieldFocus }
+            val initialResults = state.status as? LiveSearchStatus.Results
+            val returnTarget = returnFocusKey?.let { key ->
+                initialResults?.let { findSearchResultTarget(it, key) ?: firstSearchResultTarget(it, programmeAction) }
+            }
+            if (initialResults != null && returnTarget != null) {
+                scrollAndFocusResult(returnTarget, initialResults)
+                currentOnReturnFocusHandled()
+            } else {
+                if (returnFocusKey != null) currentOnReturnFocusHandled()
+                requestFocusWhenAttached { searchFieldFocus }
+            }
         }
 
         LaunchedEffect(state.query, state.status, focusResultsPending, imeVisible) {
-            val imeHidden = previousImeVisible && !imeVisible
-            previousImeVisible = imeVisible
             val queryChanged = state.query != previousQuery
             previousQuery = state.query
             if (queryChanged || (focusResultsPending && settledWithoutResults)) {
                 focusResultsPending = false
                 return@LaunchedEffect
             }
-            firstResultKey ?: return@LaunchedEffect
-            if (focusResultsPending) {
-                if (imeVisible) return@LaunchedEffect
-                requestFocusWhenAttached { firstResultFocus }
-                focusResultsPending = false
-            } else if (imeHidden) {
-                requestFocusWhenAttached { firstResultFocus }
-            }
+            if (!focusResultsPending || imeVisible) return@LaunchedEffect
+            val results = resultsStatus ?: return@LaunchedEffect
+            val target = firstResultTarget ?: return@LaunchedEffect
+            scrollAndFocusResult(target, results)
+            focusResultsPending = false
         }
 
         LaunchedEffect(feedbackMessage) {
@@ -228,9 +276,35 @@ fun LiveSearchScreen(
                     imeAction = ImeAction.Search,
                     onImeAction = { focusResultsPending = true },
                     focusRequester = searchFieldFocus,
-                    downFocus = if (hasResults) firstResultFocus else null,
+                    downFocus = firstResultTarget?.let { requesterFor(it.key) },
                     fieldModifier = Modifier.testTag(LiveSearchTestTags.FIELD),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown &&
+                                event.key == Key.DirectionDown &&
+                                firstResultTarget != null
+                            ) {
+                                val sectionKey = when (firstResultTarget) {
+                                    is SearchResultTarget.Channel -> "channels-section"
+                                    is SearchResultTarget.Programme -> "programmes-section"
+                                }
+                                val sectionVisible = resultsColumnState.layoutInfo.visibleItemsInfo.any {
+                                    it.key == sectionKey
+                                }
+                                val rowState = when (firstResultTarget) {
+                                    is SearchResultTarget.Channel -> channelsRowState
+                                    is SearchResultTarget.Programme -> programmesRowState
+                                }
+                                val itemVisible = rowState.layoutInfo.visibleItemsInfo.any {
+                                    it.index == firstResultTarget.index
+                                }
+                                if (!sectionVisible || !itemVisible) {
+                                    focusResultsPending = true
+                                }
+                            }
+                            false
+                        },
                 )
             }
             feedbackMessage?.let { message ->
@@ -270,7 +344,10 @@ fun LiveSearchScreen(
                 is LiveSearchStatus.Results -> SearchResultRows(
                     status = status,
                     programmeAction = programmeAction,
-                    firstResultFocus = firstResultFocus,
+                    resultsColumnState = resultsColumnState,
+                    channelsRowState = channelsRowState,
+                    programmesRowState = programmesRowState,
+                    requesterFor = ::requesterFor,
                     onTuneChannel = onTuneChannel,
                     onTuneProgramme = onTuneProgramme,
                     onRequestReminder = { channelId, programme ->
@@ -309,13 +386,17 @@ private fun SearchStatusLine(
 private fun SearchResultRows(
     status: LiveSearchStatus.Results,
     programmeAction: (SearchProgrammeHitDto) -> SearchProgrammeAction,
-    firstResultFocus: FocusRequester,
+    resultsColumnState: LazyListState,
+    channelsRowState: LazyListState,
+    programmesRowState: LazyListState,
+    requesterFor: (String) -> FocusRequester,
     onTuneChannel: (channelId: Int) -> Unit,
     onTuneProgramme: (channelId: Int, programme: GuideProgrammeDto) -> Unit,
     onRequestReminder: (channelId: Int, programme: GuideProgrammeDto) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
+        state = resultsColumnState,
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(bottom = 16.dp),
@@ -325,15 +406,17 @@ private fun SearchResultRows(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     LiveTvSectionHeader(title = stringResource(R.string.livetv_search_channels))
                     LazyRow(
+                        state = channelsRowState,
                         modifier = Modifier.testTag(LiveSearchTestTags.CHANNEL_ROW),
                         contentPadding = PaddingValues(vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        itemsIndexed(items = status.channels, key = { _, channel -> channel.id }) { index, channel ->
+                        itemsIndexed(items = status.channels, key = { _, channel -> channel.id }) { _, channel ->
+                            val key = searchChannelResultKey(channel.id)
                             ChannelResultCard(
                                 channel = channel,
                                 onClick = { onTuneChannel(channel.id) },
-                                modifier = if (index == 0) Modifier.focusRequester(firstResultFocus) else Modifier,
+                                modifier = Modifier.focusRequester(requesterFor(key)),
                             )
                         }
                     }
@@ -341,11 +424,11 @@ private fun SearchResultRows(
             }
         }
         if (status.programmes.isNotEmpty()) {
-            val firstProgrammeIsFirstResult = status.channels.isEmpty()
             item(key = "programmes-section") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     LiveTvSectionHeader(title = stringResource(R.string.livetv_search_programmes))
                     LazyRow(
+                        state = programmesRowState,
                         modifier = Modifier.testTag(LiveSearchTestTags.PROGRAMME_ROW),
                         contentPadding = PaddingValues(vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -353,8 +436,9 @@ private fun SearchResultRows(
                         itemsIndexed(
                             items = status.programmes,
                             key = { _, hit -> "${hit.channelId}:${hit.programme.id}" },
-                        ) { index, hit ->
+                        ) { _, hit ->
                             val action = programmeAction(hit)
+                            val key = searchProgrammeResultKey(hit.channelId, hit.programme.id)
                             ProgrammeResultCard(
                                 hit = hit,
                                 action = action,
@@ -365,11 +449,7 @@ private fun SearchResultRows(
                                         SearchProgrammeAction.Unavailable -> Unit
                                     }
                                 },
-                                modifier = if (firstProgrammeIsFirstResult && index == 0) {
-                                    Modifier.focusRequester(firstResultFocus)
-                                } else {
-                                    Modifier
-                                },
+                                modifier = Modifier.focusRequester(requesterFor(key)),
                             )
                         }
                     }

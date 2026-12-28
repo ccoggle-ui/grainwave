@@ -34,9 +34,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -48,6 +49,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -82,8 +88,71 @@ internal fun Modifier.liveTvDialogSurface(shape: Shape = LiveTvShapes.DialogShap
     .background(LiveTvColors.DialogCard)
     .border(1.dp, LiveTvColors.PanelStroke, shape)
 
-internal fun defaultLiveTvDialogFocusIndex(actions: List<LiveTvDialogAction>): Int =
-    actions.indexOfFirst { it.style == LiveTvDialogActionStyle.Default }.coerceAtLeast(0)
+internal fun defaultLiveTvDialogFocusIndex(actions: List<LiveTvDialogAction>): Int {
+    val defaultIndex = actions.indexOfFirst { it.enabled && it.style == LiveTvDialogActionStyle.Default }
+    if (defaultIndex >= 0) return defaultIndex
+    val primaryIndex = actions.indexOfFirst { it.enabled && it.style == LiveTvDialogActionStyle.Primary }
+    if (primaryIndex >= 0) return primaryIndex
+    return actions.indexOfFirst { it.enabled }
+}
+
+private fun resolveEnabledDialogActionIndex(
+    actions: List<LiveTvDialogAction>,
+    preferredIndex: Int,
+): Int {
+    if (actions.isEmpty()) return -1
+    if (preferredIndex in actions.indices && actions[preferredIndex].enabled) {
+        return preferredIndex
+    }
+    return defaultLiveTvDialogFocusIndex(actions)
+}
+
+private fun nearestEnabledDialogActionIndex(
+    actions: List<LiveTvDialogAction>,
+    lostIndex: Int,
+): Int {
+    if (actions.isEmpty()) return -1
+    val start = lostIndex.coerceIn(0, actions.size)
+    for (i in start until actions.size) {
+        if (actions[i].enabled) return i
+    }
+    for (i in (start - 1).coerceAtMost(actions.lastIndex) downTo 0) {
+        if (actions[i].enabled) return i
+    }
+    return -1
+}
+
+private fun Key.isDialogConfirmKey(): Boolean =
+    this == Key.DirectionCenter || this == Key.Enter || this == Key.NumPadEnter
+
+private fun resolveInitialOptionKey(
+    options: List<LiveTvDialogOption>,
+    initialFocusKey: String?,
+): String? =
+    initialFocusKey?.takeIf { key -> options.any { it.key == key && it.enabled } }
+        ?: options.firstOrNull { it.selected && it.enabled }?.key
+        ?: options.firstOrNull { it.enabled }?.key
+
+private fun nearestEnabledOptionKey(
+    options: List<LiveTvDialogOption>,
+    previousOptions: List<LiveTvDialogOption>,
+    lostKey: String,
+): String? {
+    if (options.isEmpty()) return null
+    val currentIndex = options.indexOfFirst { it.key == lostKey }
+    val startIndex = if (currentIndex >= 0) {
+        currentIndex
+    } else {
+        previousOptions.indexOfFirst { it.key == lostKey }.takeIf { it >= 0 } ?: 0
+    }
+    for (i in startIndex.coerceAtLeast(0) until options.size) {
+        if (options[i].enabled) return options[i].key
+    }
+    for (i in (startIndex - 1).coerceAtMost(options.lastIndex) downTo 0) {
+        if (options[i].enabled) return options[i].key
+    }
+    return null
+}
 
 /**
  * Host `TvDialog` parity: opaque `#17181B` card with `1.dp` `White@0.10` border
@@ -135,19 +204,65 @@ internal fun LiveTvDialogCard(
     width: Dp = LiveTvDimens.DialogWidth,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    val initialFocus = remember { FocusRequester() }
-    var focusedIndex by remember { mutableIntStateOf(-1) }
+    val initialFocus = remember(title) { FocusRequester() }
+    val initialTarget = remember(title) { resolveEnabledDialogActionIndex(actions, initialFocusIndex) }
+    var targetIndex by remember(title) { mutableIntStateOf(initialTarget) }
+    var focusedIndex by remember(title) { mutableIntStateOf(-1) }
+    var initialFocusHandled by remember(title) { mutableStateOf(initialTarget >= 0) }
+    var requestToken by remember(title) { mutableIntStateOf(if (initialTarget >= 0) 1 else 0) }
+    val actionEnabled = actions.map { it.enabled }
+    // Only a key press means the viewer moved: the window can put focus on an action by itself.
+    val keyPresses = remember(title) { IntArray(1) }
 
-    LaunchedEffect(initialFocusIndex) {
-        if (actions.isNotEmpty()) {
-            requestFocusWhenAttached(stopWhen = { focusedIndex >= 0 }) { initialFocus }
+    LaunchedEffect(title, actionEnabled, initialFocusIndex) {
+        if (actions.none { it.enabled }) {
+            focusedIndex = -1
+            targetIndex = -1
+            initialFocusHandled = false
+            return@LaunchedEffect
         }
+        if (!initialFocusHandled) {
+            val next = resolveEnabledDialogActionIndex(actions, initialFocusIndex)
+            if (next >= 0) {
+                targetIndex = next
+                initialFocusHandled = true
+                requestToken++
+            }
+            return@LaunchedEffect
+        }
+        val lostIndex = if (focusedIndex >= 0) focusedIndex else targetIndex
+        val lostIsUnavailable = lostIndex < 0 || lostIndex !in actions.indices || !actions[lostIndex].enabled
+        if (lostIsUnavailable) {
+            val next = nearestEnabledDialogActionIndex(actions, lostIndex.coerceAtLeast(0))
+            if (focusedIndex >= 0 && (focusedIndex !in actions.indices || !actions[focusedIndex].enabled)) {
+                focusedIndex = -1
+            }
+            targetIndex = next
+            if (next >= 0) {
+                requestToken++
+            } else {
+                initialFocusHandled = false
+            }
+        }
+    }
+
+    LaunchedEffect(title, requestToken) {
+        val requestedIndex = targetIndex
+        if (requestToken <= 0 || requestedIndex < 0) return@LaunchedEffect
+        val pressesAtStart = keyPresses[0]
+        requestFocusWhenAttached(
+            stopWhen = { focusedIndex == requestedIndex || keyPresses[0] != pressesAtStart },
+        ) { initialFocus }
     }
 
     Column(
         modifier = modifier
             .width(width)
             .liveTvDialogSurface()
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) keyPresses[0]++
+                false
+            }
             .focusGroup()
             .padding(start = 32.dp, end = 32.dp, top = 30.dp, bottom = 28.dp),
     ) {
@@ -178,7 +293,7 @@ internal fun LiveTvDialogCard(
                         style = action.style,
                         enabled = action.enabled,
                         modifier = Modifier
-                            .then(if (index == initialFocusIndex) Modifier.focusRequester(initialFocus) else Modifier)
+                            .then(if (index == targetIndex) Modifier.focusRequester(initialFocus) else Modifier)
                             .then(if (action.testTag != null) Modifier.testTag(action.testTag) else Modifier)
                             .then(
                                 if (action.contentDescription != null) {
@@ -330,19 +445,87 @@ internal fun LiveTvOptionDialog(
     listTestTag: String? = null,
     footerContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    val firstRowFocus = remember { FocusRequester() }
-    val focusedKey = initialFocusKey?.takeIf { key -> options.any { it.key == key && it.enabled } }
-        ?: options.firstOrNull { it.selected && it.enabled }?.key
-        ?: options.firstOrNull { it.enabled }?.key
-    val focusedIndex = options.indexOfFirst { it.key == focusedKey }
+    val targetFocus = remember(title) { FocusRequester() }
+    val initialKey = remember(title) { resolveInitialOptionKey(options, initialFocusKey) }
+    var targetKey by remember(title) { mutableStateOf(initialKey) }
+    var focusedRowKey by remember(title) { mutableStateOf<String?>(null) }
+    var initialFocusHandled by remember(title) { mutableStateOf(initialKey != null) }
+    var requestToken by remember(title) { mutableIntStateOf(if (initialKey != null) 1 else 0) }
+    var lastExplicitInitialKey by remember(title) { mutableStateOf(initialFocusKey) }
+    var previousOptions by remember(title) { mutableStateOf(options) }
+    var selectPressed by remember(title) { mutableStateOf(false) }
+    // The row that last held focus. Kept when a row loses focus by being disabled, so it can be replaced.
+    val lastRowKey = remember(title) { arrayOfNulls<String>(1) }
+    // Only a key press means the viewer moved: the window can put focus on a row by itself.
+    val keyPresses = remember(title) { IntArray(1) }
+    val currentOptions by rememberUpdatedState(options)
     val listState: LazyListState = rememberLazyListState()
+    val optionAvailability = options.map { it.key to it.enabled }
 
-    LaunchedEffect(title, focusedKey) {
-        if (focusedIndex >= 0) {
-            runCatching { listState.scrollToItem(focusedIndex) }
+    LaunchedEffect(title, optionAvailability, initialFocusKey) {
+        val explicitKeyChanged = initialFocusKey != lastExplicitInitialKey
+        lastExplicitInitialKey = initialFocusKey
+
+        if (options.none { it.enabled }) {
+            focusedRowKey = null
+            targetKey = null
+            initialFocusHandled = false
+            previousOptions = options
+            return@LaunchedEffect
         }
-        withFrameNanos { }
-        runCatching { firstRowFocus.requestFocus() }
+
+        if (explicitKeyChanged && initialFocusKey != null && options.any { it.key == initialFocusKey && it.enabled }) {
+            targetKey = initialFocusKey
+            initialFocusHandled = true
+            requestToken++
+            previousOptions = options
+            return@LaunchedEffect
+        }
+
+        if (!initialFocusHandled) {
+            val next = resolveInitialOptionKey(options, initialFocusKey)
+            if (next != null) {
+                targetKey = next
+                initialFocusHandled = true
+                requestToken++
+            }
+            previousOptions = options
+            return@LaunchedEffect
+        }
+
+        val lostKey = lastRowKey[0] ?: targetKey
+        val lostIsUnavailable = lostKey == null || options.none { it.key == lostKey && it.enabled }
+        if (lostIsUnavailable) {
+            val preferredKey = initialFocusKey?.takeIf { key -> options.any { it.key == key && it.enabled } }
+            val replacement = when {
+                preferredKey != null -> preferredKey
+                lostKey != null -> nearestEnabledOptionKey(options, previousOptions, lostKey)
+                else -> resolveInitialOptionKey(options, initialFocusKey)
+            }
+            if (focusedRowKey != null && options.none { it.key == focusedRowKey && it.enabled }) {
+                focusedRowKey = null
+            }
+            targetKey = replacement
+            if (replacement != null) {
+                requestToken++
+            } else {
+                initialFocusHandled = false
+            }
+        }
+        previousOptions = options
+    }
+
+    LaunchedEffect(title, requestToken) {
+        val requestedKey = targetKey
+        if (requestToken <= 0 || requestedKey == null) return@LaunchedEffect
+        val targetIndex = currentOptions.indexOfFirst { it.key == requestedKey }
+        if (targetIndex >= 0) {
+            runCatching { listState.scrollToItem(targetIndex) }
+        }
+        val pressesAtStart = keyPresses[0]
+        requestFocusWhenAttached(
+            stopWhen = { focusedRowKey == requestedKey || keyPresses[0] != pressesAtStart },
+        ) { targetFocus }
     }
 
     Dialog(
@@ -363,6 +546,17 @@ internal fun LiveTvOptionDialog(
                 modifier = modifier
                     .width(width)
                     .liveTvDialogSurface(LiveTvShapes.OptionDialogShape)
+                    .onPreviewKeyEvent { event ->
+                        if (!event.key.isDialogConfirmKey()) {
+                            if (event.type == KeyEventType.KeyDown) keyPresses[0]++
+                            return@onPreviewKeyEvent false
+                        }
+                        // A held OK that opened this dialog must not press a row on repeat or release.
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                            selectPressed = true
+                        }
+                        !selectPressed
+                    }
                     .focusGroup()
                     .padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 10.dp),
             ) {
@@ -413,8 +607,16 @@ internal fun LiveTvOptionDialog(
                             icon = option.icon,
                             onClick = option.onClick,
                             modifier = Modifier
-                                .then(if (option.key == focusedKey) Modifier.focusRequester(firstRowFocus) else Modifier)
-                                .then(if (option.testTag != null) Modifier.testTag(option.testTag) else Modifier),
+                                .then(if (option.key == targetKey) Modifier.focusRequester(targetFocus) else Modifier)
+                                .then(if (option.testTag != null) Modifier.testTag(option.testTag) else Modifier)
+                                .onFocusChanged { state ->
+                                    if (state.isFocused) {
+                                        focusedRowKey = option.key
+                                        lastRowKey[0] = option.key
+                                    } else if (focusedRowKey == option.key) {
+                                        focusedRowKey = null
+                                    }
+                                },
                         )
                     }
                 }

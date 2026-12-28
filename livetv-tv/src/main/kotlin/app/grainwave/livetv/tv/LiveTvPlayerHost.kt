@@ -580,6 +580,48 @@ internal class GuideChannelHistory {
     }
 }
 
+/**
+ * Tracks the channel group active before the mini-guide opened so browsing groups in the mini-guide
+ * can be undone when the mini-guide closes without choosing a channel.
+ */
+internal class MiniGuideGroupRestore {
+    private var groupBeforeOpen: String? = null
+    private var groupChanged: Boolean = false
+
+    /** Records [groupId] as the group to restore if the mini-guide closes without choosing a channel. */
+    fun onOpen(groupId: String, changedOnOpen: Boolean = false) {
+        if (groupBeforeOpen == null) {
+            groupBeforeOpen = groupId
+            groupChanged = changedOnOpen
+        }
+    }
+
+    /** Tracks whether the viewer has moved away from the saved group while the mini-guide is open. */
+    fun onGroupSelected(groupId: String) {
+        if (groupBeforeOpen != null) {
+            groupChanged = groupId != groupBeforeOpen
+        }
+    }
+
+    /** Clears the saved group because a channel was chosen, keeping the browsed group. */
+    fun onChannelChosen() {
+        groupBeforeOpen = null
+        groupChanged = false
+    }
+
+    /**
+     * Ends the mini-guide session without a channel choice and returns the group id to pass to
+     * `onSelectGroup`, or null when the group does not need to be restored.
+     */
+    fun onClosedWithoutChoice(currentGroupId: String): String? {
+        val target = groupBeforeOpen
+        val changed = groupChanged
+        groupBeforeOpen = null
+        groupChanged = false
+        return target?.takeIf { changed || it != currentGroupId }
+    }
+}
+
 /** The channel a controller state is about, when it has one. */
 private fun liveStateChannel(state: LiveState): LiveChannel? =
     when (state) {
@@ -706,15 +748,45 @@ internal fun LiveTvPlayerHost(
     var sleepTimerOpenedFromMiniGuide by remember { mutableStateOf(false) }
     var sleepTimerFocusTick by remember { mutableIntStateOf(0) }
     var audioPickerOpen by remember { mutableStateOf(false) }
+    var audioOpenedFromMiniGuide by remember { mutableStateOf(false) }
+    var audioFocusTick by remember { mutableIntStateOf(0) }
     var subtitlePickerOpen by remember { mutableStateOf(false) }
+    var subtitlesOpenedFromMiniGuide by remember { mutableStateOf(false) }
+    var subtitlesFocusTick by remember { mutableIntStateOf(0) }
     var picturePickerOpen by remember { mutableStateOf(false) }
+    var pictureOpenedFromMiniGuide by remember { mutableStateOf(false) }
+    var pictureFocusTick by remember { mutableIntStateOf(0) }
     var addToListChannel by remember { mutableStateOf<LiveChannelEntity?>(null) }
+    var addToListOpenedFromMiniGuide by remember { mutableStateOf(false) }
+    var addToListFocusTick by remember { mutableIntStateOf(0) }
     var showProFallback by remember { mutableStateOf(false) }
     var recordingOverlayTick by remember { mutableIntStateOf(0) }
     val warningKeyGuard = remember { SleepTimerWarningKeyGuard() }
     val hostFocus = remember { FocusRequester() }
+    val tryAgainFocus = remember { FocusRequester() }
     val latestGuide by rememberUpdatedState(guide)
+    val latestOnSelectGroup by rememberUpdatedState(onSelectGroup)
     val latestOnBack by rememberUpdatedState(onBack)
+    val miniGuideGroupRestore = remember { MiniGuideGroupRestore() }
+    fun openMiniGuide(
+        groupBefore: String = latestGuide.selectedGroupId,
+        changedOnOpen: Boolean = false,
+    ) {
+        if (!miniGuideOpen) {
+            miniGuideGroupRestore.onOpen(groupBefore, changedOnOpen = changedOnOpen)
+        }
+        miniGuideOpen = true
+    }
+    fun closeMiniGuide(restoreGroup: Boolean) {
+        miniGuideOpen = false
+        if (restoreGroup) {
+            miniGuideGroupRestore.onClosedWithoutChoice(latestGuide.selectedGroupId)?.let { previousGroup ->
+                latestOnSelectGroup(previousGroup)
+            }
+        } else {
+            miniGuideGroupRestore.onChannelChosen()
+        }
+    }
     val castErrorMessages = rememberLiveCastErrorMessages()
     val actionableError = recording == null && livePlayerOverlay(state).retriable()
 
@@ -771,6 +843,7 @@ internal fun LiveTvPlayerHost(
     var miniGuideOnRecord by remember { mutableStateOf(false) }
     var recordRowFocusTick by remember { mutableIntStateOf(0) }
     var recordRowPressed by remember { mutableStateOf(false) }
+    var recordLookupFromMiniGuide by remember { mutableStateOf(false) }
     val lostPause = (timeshiftMode as? LiveTimeshiftMode.Lost)?.takeUnless { playback.zapPending }
 
     fun showPauseBar() {
@@ -892,7 +965,7 @@ internal fun LiveTvPlayerHost(
     LaunchedEffect(recordDialog != null) {
         if (recordDialog == null && recordRowPressed) {
             recordRowPressed = false
-            recordRowFocusTick++
+            if (miniGuideOpen) recordRowFocusTick++
         }
     }
     val latestOnScreenChannelId by rememberUpdatedState(onScreenChannel?.id)
@@ -914,18 +987,26 @@ internal fun LiveTvPlayerHost(
                     latestOnScreenChannelId == id &&
                     profileGate.isAllowedNow()
             },
-            onSchedule = { request -> latestRecordings?.schedule(request) },
+            onSchedule = { request ->
+                recordLookupFromMiniGuide = false
+                latestRecordings?.schedule(request)
+            },
             onNoProgramme = { channelId, channelName ->
-                recordDialog = LiveRecordDialog.ChooseDuration(
-                    channelId = channelId,
-                    channelName = channelName,
-                )
+                val fromMiniGuide = recordLookupFromMiniGuide
+                recordLookupFromMiniGuide = false
+                if (!fromMiniGuide || miniGuideOpen) {
+                    recordDialog = LiveRecordDialog.ChooseDuration(
+                        channelId = channelId,
+                        channelName = channelName,
+                    )
+                }
             },
             clockMs = epochClockMs,
         )
     }
     LaunchedEffect(onScreenChannel?.id, playback.zapPending, recordVisible) {
         if (!recordVisible || playback.zapPending || programmeLookup.searchingChannelId.value != onScreenChannel?.id) {
+            recordLookupFromMiniGuide = false
             programmeLookup.cancel()
         }
     }
@@ -934,17 +1015,53 @@ internal fun LiveTvPlayerHost(
     }
     LaunchedEffect(miniGuideOpen) {
         if (!miniGuideOpen) {
+            if (recordLookupFromMiniGuide) {
+                recordLookupFromMiniGuide = false
+                programmeLookup.cancel()
+            }
             miniGuideOnRecord = false
             recordRowPressed = false
             recordRowFocusTick = 0
+            audioOpenedFromMiniGuide = false
+            audioFocusTick = 0
+            subtitlesOpenedFromMiniGuide = false
+            subtitlesFocusTick = 0
+            pictureOpenedFromMiniGuide = false
+            pictureFocusTick = 0
             sleepTimerOpenedFromMiniGuide = false
             sleepTimerFocusTick = 0
+            addToListOpenedFromMiniGuide = false
+            addToListFocusTick = 0
+        }
+    }
+    LaunchedEffect(audioPickerOpen) {
+        if (!audioPickerOpen && audioOpenedFromMiniGuide) {
+            audioOpenedFromMiniGuide = false
+            if (miniGuideOpen) audioFocusTick++
+        }
+    }
+    LaunchedEffect(subtitlePickerOpen) {
+        if (!subtitlePickerOpen && subtitlesOpenedFromMiniGuide) {
+            subtitlesOpenedFromMiniGuide = false
+            if (miniGuideOpen) subtitlesFocusTick++
+        }
+    }
+    LaunchedEffect(picturePickerOpen) {
+        if (!picturePickerOpen && pictureOpenedFromMiniGuide) {
+            pictureOpenedFromMiniGuide = false
+            if (miniGuideOpen) pictureFocusTick++
         }
     }
     LaunchedEffect(sleepTimerPickerOpen) {
         if (!sleepTimerPickerOpen && sleepTimerOpenedFromMiniGuide) {
             sleepTimerOpenedFromMiniGuide = false
-            sleepTimerFocusTick++
+            if (miniGuideOpen) sleepTimerFocusTick++
+        }
+    }
+    LaunchedEffect(addToListChannel != null) {
+        if (addToListChannel == null && addToListOpenedFromMiniGuide) {
+            addToListOpenedFromMiniGuide = false
+            if (miniGuideOpen) addToListFocusTick++
         }
     }
     LaunchedEffect(recording != null) {
@@ -992,12 +1109,15 @@ internal fun LiveTvPlayerHost(
                 val channelName = channel.name.ifBlank {
                     latestGuide.findChannel(channel.id.toString())?.name.orEmpty()
                 }
-                programmeLookup.start(
-                    channelId = channel.id,
-                    channelName = channelName,
-                    padding = preferences.current.recordingPadding,
-                    paddingSupported = viewModel.state.value.canPadRecordings,
-                )
+                if (programmeLookup.start(
+                        channelId = channel.id,
+                        channelName = channelName,
+                        padding = preferences.current.recordingPadding,
+                        paddingSupported = viewModel.state.value.canPadRecordings,
+                    )
+                ) {
+                    recordLookupFromMiniGuide = fromMiniGuideRow
+                }
             }
             is RecordPress.ManageRunning -> recordDialog = LiveRecordDialog.Running(
                 recording = press.recording,
@@ -1094,27 +1214,28 @@ internal fun LiveTvPlayerHost(
     val addToListAction: (String) -> Unit = { channelId ->
         val target = guide.findChannel(channelId)
         if (target != null) {
-            miniGuideOpen = false
             if (!entitlements.has(ProFeature.MULTIPLE_FAVORITES)) {
+                closeMiniGuide(restoreGroup = true)
                 if (onOpenPro != null) onOpenPro() else showProFallback = true
             } else {
+                addToListOpenedFromMiniGuide = true
                 addToListChannel = target
             }
         }
     }
     val onAddToList: ((String) -> Unit)? = if (recording == null) addToListAction else null
     val openAudioAction: () -> Unit = {
-        miniGuideOpen = false
+        audioOpenedFromMiniGuide = true
         audioPickerOpen = true
     }
     val onOpenAudio: (() -> Unit)? = if (recording == null) openAudioAction else null
     val openSubtitlesAction: () -> Unit = {
-        miniGuideOpen = false
+        subtitlesOpenedFromMiniGuide = true
         subtitlePickerOpen = true
     }
     val onOpenSubtitles: (() -> Unit)? = if (subtitlesVisible) openSubtitlesAction else null
     val openPictureAction: () -> Unit = {
-        miniGuideOpen = false
+        pictureOpenedFromMiniGuide = true
         picturePickerOpen = true
     }
     val onOpenPicture: (() -> Unit)? = if (recording == null) openPictureAction else null
@@ -1296,6 +1417,7 @@ internal fun LiveTvPlayerHost(
     // Not tied to the track list: a sound switch can make the player publish it again.
     LaunchedEffect(currentChannelId, recording != null) {
         audioPickerOpen = false
+        subtitlePickerOpen = false
         requestedPauseBarButton = null
         pauseBarKeyDown = null
     }
@@ -1319,12 +1441,13 @@ internal fun LiveTvPlayerHost(
             !subtitlePickerOpen &&
             !picturePickerOpen &&
             addToListChannel == null &&
-            !showProFallback &&
-            !actionableError
+            !showProFallback
         ) {
             when {
                 lostPause != null || focusedPauseBarButton == LivePauseBarButton.GoLive ->
                     requestFocusWhenAttached { goLiveFocus }
+                actionableError ->
+                    requestFocusWhenAttached { tryAgainFocus }
                 focusedPauseBarButton == LivePauseBarButton.SeekBack ->
                     requestFocusWhenAttached { seekBackFocus }
                 focusedPauseBarButton == LivePauseBarButton.PlayPause ->
@@ -1339,7 +1462,7 @@ internal fun LiveTvPlayerHost(
                     requestFocusWhenAttached { subtitlesFocus }
                 focusedPauseBarButton == LivePauseBarButton.FullQuality ->
                     requestFocusWhenAttached { fullQualityFocus }
-                else -> hostFocus.requestFocus()
+                else -> requestFocusWhenAttached { hostFocus }
             }
         }
     }
@@ -1352,8 +1475,12 @@ internal fun LiveTvPlayerHost(
                 RemoteAction.FAVORITES -> {
                     // The mini-guide stays out of reach until the channel is back at live.
                     if (!session.timeshift.value.isAwayFromLive()) {
+                        val groupBefore = latestGuide.selectedGroupId
                         onSelectGroup(ChannelGroupIds.FAVORITES)
-                        miniGuideOpen = true
+                        openMiniGuide(
+                            groupBefore = groupBefore,
+                            changedOnOpen = groupBefore != ChannelGroupIds.FAVORITES,
+                        )
                     }
                 }
                 RemoteAction.RECORDINGS -> onOpenRecordings?.invoke()
@@ -1368,7 +1495,7 @@ internal fun LiveTvPlayerHost(
                 RemoteAction.LAST_CHANNEL -> playback.flipToLastChannel()
                 RemoteAction.AUDIO_TRACK -> {
                     if (recording == null) {
-                        miniGuideOpen = false
+                        closeMiniGuide(restoreGroup = true)
                         audioPickerOpen = true
                     }
                 }
@@ -1423,16 +1550,7 @@ internal fun LiveTvPlayerHost(
     // before key events), so the key handler below only consumes the Back key.
     LiveTvBackHandler(
         enabled = true,
-        reattachKey = listOf(
-            miniGuideOpen,
-            sleepTimerPickerOpen,
-            audioPickerOpen,
-            subtitlePickerOpen,
-            picturePickerOpen,
-            addToListChannel != null,
-            showProFallback,
-            recordDialog != null,
-        ),
+        reattachKey = null,
     ) {
         when {
             recordDialog != null -> { recordDialog = null }
@@ -1442,7 +1560,7 @@ internal fun LiveTvPlayerHost(
             picturePickerOpen -> { picturePickerOpen = false }
             subtitlePickerOpen -> { subtitlePickerOpen = false }
             audioPickerOpen -> { audioPickerOpen = false }
-            miniGuideOpen -> { miniGuideOpen = false }
+            miniGuideOpen -> { closeMiniGuide(restoreGroup = true) }
             else -> {
                 val outcome = livePlayerKeyOutcome(
                     keyCode = LIVE_PLAYER_KEYCODE_BACK,
@@ -1474,14 +1592,15 @@ internal fun LiveTvPlayerHost(
         }
     }
 
-    val otherPanelOpen = miniGuideOpen ||
+    val miniGuideDialogOpen = recordDialog != null ||
         sleepTimerPickerOpen ||
         audioPickerOpen ||
         subtitlePickerOpen ||
         picturePickerOpen ||
-        addToListChannel != null ||
-        showProFallback ||
-        recordDialog != null
+        addToListChannel != null
+    val otherPanelOpen = miniGuideOpen ||
+        miniGuideDialogOpen ||
+        showProFallback
     val sleepWarningVisible = isSleepTimerWarningVisible(sleepTimerState, playingRecording = recording != null)
     val sleepWarningInteractive = isSleepTimerWarningInteractive(
         state = sleepTimerState,
@@ -1564,7 +1683,7 @@ internal fun LiveTvPlayerHost(
                 return true
             }
         }
-        if (miniGuideOpen && !sleepTimerPickerOpen && recordVisible && keyCode == LIVE_PLAYER_KEYCODE_MEDIA_RECORD) {
+        if (miniGuideOpen && !miniGuideDialogOpen && recordVisible && keyCode == LIVE_PLAYER_KEYCODE_MEDIA_RECORD) {
             if (event.type == KeyEventType.KeyDown && !isRepeat) pressRecord()
             return true
         }
@@ -1620,7 +1739,7 @@ internal fun LiveTvPlayerHost(
                 true
             }
             LivePlayerKeyOutcome.OpenMiniGuide -> {
-                miniGuideOpen = true
+                openMiniGuide()
                 true
             }
             LivePlayerKeyOutcome.PauseLive -> {
@@ -1685,7 +1804,7 @@ internal fun LiveTvPlayerHost(
             }
             LivePlayerKeyOutcome.OpenRecordRow -> {
                 miniGuideOnRecord = true
-                miniGuideOpen = true
+                openMiniGuide()
                 true
             }
             LivePlayerKeyOutcome.HidePauseBar -> {
@@ -1745,11 +1864,13 @@ internal fun LiveTvPlayerHost(
             onCommitNumber = playback::commitNumber,
             onCancelNumber = playback::cancelNumber,
             onLastChannel = playback::flipToLastChannel,
-            onOpenMiniGuide = { miniGuideOpen = true },
+            onOpenMiniGuide = { openMiniGuide() },
             onBack = onBack,
             aspectMode = if (recording == null) aspectMode else LiveAspectMode.FIT,
             modifier = Modifier.fillMaxSize(),
             bannerSuppressed = pauseBarVisible,
+            ownsFocus = false,
+            tryAgainFocus = tryAgainFocus,
         )
         // Built by local functions for the same reason as addToMultiViewAction above.
         fun recordMiniGuideRow(viewModel: RecordingsViewModel, channel: LiveChannel): @Composable (Modifier) -> Unit =
@@ -1877,10 +1998,13 @@ internal fun LiveTvPlayerHost(
                 currentChannelId = liveStateChannel(state)?.id?.toString(),
                 onTune = { channel ->
                     channel.channelId.toIntOrNull()?.let { id -> playback.enter(LiveChannel(id = id, name = channel.name)) }
-                    miniGuideOpen = false
+                    closeMiniGuide(restoreGroup = false)
                 },
-                onSelectGroup = onSelectGroup,
-                onClose = { miniGuideOpen = false },
+                onSelectGroup = { groupId ->
+                    miniGuideGroupRestore.onGroupSelected(groupId)
+                    onSelectGroup(groupId)
+                },
+                onClose = { closeMiniGuide(restoreGroup = true) },
                 onAddToList = onAddToList,
                 onAddToMultiView = addToMultiView,
                 onOpenAudio = onOpenAudio,
@@ -1898,7 +2022,11 @@ internal fun LiveTvPlayerHost(
                 },
                 openOnRecord = miniGuideOnRecord,
                 recordFocusTick = recordRowFocusTick,
-                keepOpen = recordDialog != null || sleepTimerPickerOpen,
+                keepOpen = miniGuideDialogOpen,
+                audioFocusTick = audioFocusTick,
+                subtitlesFocusTick = subtitlesFocusTick,
+                pictureFocusTick = pictureFocusTick,
+                addToListFocusTick = addToListFocusTick,
             )
         }
         recordingMessage?.let { message ->
@@ -2072,6 +2200,7 @@ internal fun LiveTvPlayerHost(
                 channel = target,
                 onOpenPro = {
                     addToListChannel = null
+                    closeMiniGuide(restoreGroup = true)
                     if (onOpenPro != null) onOpenPro() else showProFallback = true
                 },
                 onDismiss = { addToListChannel = null },

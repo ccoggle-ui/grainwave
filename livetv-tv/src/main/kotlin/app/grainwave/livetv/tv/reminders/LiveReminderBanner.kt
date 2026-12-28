@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -28,10 +30,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +62,7 @@ import app.grainwave.livetv.sports.FollowReminderSync
 import app.grainwave.livetv.tv.LiveTvBackHandler
 import app.grainwave.livetv.tv.LiveTvLaunch
 import app.grainwave.livetv.tv.R
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.rememberLiveTvEnabled
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -80,6 +85,15 @@ private val SAFE_BOTTOM = 27.dp
 
 /** Above the shell's profile dropdown (zIndex 2) and the content layer. */
 private const val HOST_Z_INDEX: Float = 3f
+
+/**
+ * Tracks whether the reminder banner holds focus so the host shell can route Back to it on
+ * pre-API-36 remotes even when the underlying screen does not own Back.
+ */
+object LiveReminderBannerFocus {
+    var hasFocus: Boolean by mutableStateOf(false)
+        internal set
+}
 
 /**
  * Hosts that are composed right now, oldest first. The Live TV root and the shell seam both place a
@@ -139,22 +153,30 @@ private fun LiveReminderBannerOverlay(
     val hiddenChannels: HiddenChannels = koinInject()
     val hiddenSnapshot by hiddenChannels.snapshot.collectAsState()
     val context = LocalContext.current
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
     var current by remember { mutableStateOf<ReminderEvent?>(null) }
     var channelName by remember { mutableStateOf<String?>(null) }
     var savedContentFocus by remember { mutableStateOf(false) }
     var bannerHasFocus by remember { mutableStateOf(false) }
+    var bannerArmed by remember { mutableStateOf(false) }
+    var restoreTick by remember { mutableStateOf<Any?>(null) }
+
+    fun clearBannerWithoutRestore() {
+        restoreTick = null
+        savedContentFocus = false
+        bannerHasFocus = false
+        bannerArmed = false
+        current = null
+    }
 
     fun dismissBanner() {
         val shouldRestore = savedContentFocus && bannerHasFocus
         savedContentFocus = false
         bannerHasFocus = false
+        bannerArmed = false
         current = null
-        if (shouldRestore) {
-            runCatching {
-                if (restoreFocusRequester?.restoreFocusedChild() != true) {
-                    restoreFocusRequester?.requestFocus()
-                }
-            }
+        if (shouldRestore && restoreFocusRequester != null) {
+            restoreTick = Any()
         }
     }
 
@@ -183,15 +205,43 @@ private fun LiveReminderBannerOverlay(
     LaunchedEffect(reminders, hiddenGate) {
         reminders.events.collect { incoming ->
             if (hiddenGate.allowsChannelId(incoming.channelId)) {
-                if (current == null && restoreFocusRequester != null) {
-                    savedContentFocus = runCatching { restoreFocusRequester.saveFocusedChild() }.getOrDefault(false)
-                }
                 current = incoming
             }
         }
     }
 
     val event = current
+    val showing = event != null && windowFocused
+    LaunchedEffect(showing) {
+        if (showing) {
+            restoreTick = null
+            savedContentFocus = restoreFocusRequester?.let {
+                runCatching { it.saveFocusedChild() }.getOrDefault(false)
+            } ?: false
+            bannerArmed = true
+        } else {
+            bannerArmed = false
+        }
+    }
+    LaunchedEffect(restoreTick) {
+        val token = restoreTick ?: return@LaunchedEffect
+        val requester = restoreFocusRequester ?: run {
+            restoreTick = null
+            return@LaunchedEffect
+        }
+        // Wait for the banner to leave composition before handing focus back.
+        withFrameNanos { }
+        if (current == null && windowFocused) {
+            val restored = runCatching { requester.restoreFocusedChild() }.getOrDefault(false)
+            if (!restored) {
+                requestFocusWhenAttached(
+                    traceLabel = "reminderBannerRestore",
+                    stopWhen = { current != null || !windowFocused },
+                ) { requester }
+            }
+        }
+        if (restoreTick === token) restoreTick = null
+    }
     LaunchedEffect(event, hiddenSnapshot) {
         if (event != null && !hiddenGate.allowsChannelId(event.channelId)) {
             channelName = null
@@ -208,15 +258,16 @@ private fun LiveReminderBannerOverlay(
     }
 
     Box(modifier = modifier) {
-        if (event != null) {
+        if (event != null && showing && bannerArmed) {
             LiveReminderBanner(
                 event = event,
                 channelName = channelName,
                 onWatch = {
-                    savedContentFocus = false
-                    bannerHasFocus = false
-                    watchReminder(event, profileGate)
-                    current = null
+                    if (watchReminder(event, profileGate)) {
+                        clearBannerWithoutRestore()
+                    } else {
+                        dismissBanner()
+                    }
                 },
                 onDismiss = ::dismissBanner,
                 onFocusChanged = { bannerHasFocus = it },
@@ -246,21 +297,29 @@ internal fun LiveReminderBanner(
     onFocusChanged: (Boolean) -> Unit = {},
 ) {
     val watchFocus = remember { FocusRequester() }
+    val dismissFocus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
 
-    LiveTvBackHandler(enabled = hasFocus, reattachKey = event, onBack = onDismiss)
+    LiveTvBackHandler(enabled = hasFocus, reattachKey = event, onBack = { currentOnDismiss() })
 
     DisposableEffect(Unit) {
-        onDispose { onFocusChanged(false) }
+        onDispose {
+            LiveReminderBannerFocus.hasFocus = false
+            onFocusChanged(false)
+        }
     }
 
-    LaunchedEffect(event) {
-        withFrameNanos { }
-        runCatching { watchFocus.requestFocus() }
+    // Keyed on Unit so a replacement reminder does not yank focus from Dismiss back to Watch.
+    LaunchedEffect(Unit) {
+        requestFocusWhenAttached(
+            traceLabel = "reminderBannerWatch",
+            stopWhen = { hasFocus },
+        ) { watchFocus }
     }
     LaunchedEffect(event) {
         delay(LIVE_REMINDER_BANNER_TIMEOUT_MS)
-        onDismiss()
+        currentOnDismiss()
     }
 
     val shape = RoundedCornerShape(16.dp)
@@ -273,8 +332,10 @@ internal fun LiveReminderBanner(
             .clip(shape)
             .background(LiveTvColors.DialogCard, shape)
             .border(1.dp, LiveTvColors.PanelStroke, shape)
+            .focusGroup()
             .onFocusChanged {
                 hasFocus = it.hasFocus
+                LiveReminderBannerFocus.hasFocus = it.hasFocus
                 onFocusChanged(it.hasFocus)
             }
             .padding(horizontal = 20.dp, vertical = 14.dp)
@@ -301,13 +362,31 @@ internal fun LiveReminderBanner(
             style = LiveTvDialogActionStyle.Primary,
             modifier = Modifier
                 .focusRequester(watchFocus)
+                .focusProperties {
+                    up = FocusRequester.Cancel
+                    down = FocusRequester.Cancel
+                    left = FocusRequester.Cancel
+                    right = dismissFocus
+                    previous = FocusRequester.Cancel
+                    next = dismissFocus
+                }
                 .testTag(LIVE_REMINDER_BANNER_WATCH_TAG),
         )
         LiveTvDialogButton(
             label = stringResource(R.string.livetv_reminder_banner_dismiss),
             onClick = onDismiss,
             style = LiveTvDialogActionStyle.Default,
-            modifier = Modifier.testTag(LIVE_REMINDER_BANNER_DISMISS_TAG),
+            modifier = Modifier
+                .focusRequester(dismissFocus)
+                .focusProperties {
+                    up = FocusRequester.Cancel
+                    down = FocusRequester.Cancel
+                    left = watchFocus
+                    right = FocusRequester.Cancel
+                    previous = watchFocus
+                    next = FocusRequester.Cancel
+                }
+                .testTag(LIVE_REMINDER_BANNER_DISMISS_TAG),
         )
     }
 }

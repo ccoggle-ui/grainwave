@@ -271,6 +271,13 @@ class LiveTvTvViewModel(
     fun focusChannelById(channelId: String) = machine.focusChannelById(channelId)
 
     /**
+     * Returns the guide to [channelId] in one state update, preferring [preferredGroupId],
+     * then the current group, then All, then [preferredGroupId] if it still exists.
+     */
+    fun returnToChannel(channelId: String, preferredGroupId: String?) =
+        machine.returnToChannel(channelId, preferredGroupId)
+
+    /**
      * Records focus on an explicit [programme] cell at `(row, column)` and feeds [GuideFocusScheduler].
      */
     fun focusProgramme(row: Int, column: Int, programme: GuideProgrammeDto?) =

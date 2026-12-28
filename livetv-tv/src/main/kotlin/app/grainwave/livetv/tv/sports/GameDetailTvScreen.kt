@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -183,8 +184,22 @@ internal fun GameDetailTvContent(
     val layout = remember(state, sections, firstChannelId) { gameDetailLayout(state, sections, firstChannelId) }
     val focus = remember { SportsHubFocus() }
     val place = remember { memory.place }
+    val infoIndex = remember { memory.infoIndex }
+    val infoOffset = remember { memory.infoOffset }
     val gridState = rememberLazyGridState(place?.index ?: 0, place?.offset ?: 0)
-    TeamBoardFocusEffect(layout, focus, gridState, place, onLeave = { memory.place = it })
+    val infoListState = rememberLazyListState(infoIndex, infoOffset)
+    TeamBoardFocusEffect(
+        layout = layout,
+        focus = focus,
+        gridState = gridState,
+        place = place,
+        onLeave = { leaving ->
+            memory.place = leaving
+            memory.infoIndex = infoListState.firstVisibleItemIndex
+            memory.infoOffset = infoListState.firstVisibleItemScrollOffset
+        },
+        sideListState = infoListState,
+    )
 
     val game = state.game
     GameDayBoard(
@@ -247,6 +262,7 @@ internal fun GameDetailTvContent(
                             injuries = state.injuries,
                             focus = focus,
                             modifier = Modifier.width(INFO_WIDTH).fillMaxHeight(),
+                            listState = infoListState,
                         )
                     }
                 }

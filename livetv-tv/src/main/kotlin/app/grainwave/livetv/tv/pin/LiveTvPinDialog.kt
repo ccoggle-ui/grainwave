@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -157,6 +159,7 @@ fun LiveTvPinDialog(
     var pendingNewPin by remember(mode) { mutableStateOf("") }
     var error by remember(mode) { mutableStateOf<PinDialogError?>(null) }
     var isBusy by remember(mode) { mutableStateOf(false) }
+    var wrongPinFocusTick by remember(mode) { mutableIntStateOf(0) }
 
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var pauseUntilEpochMs by remember(mode) {
@@ -188,7 +191,7 @@ fun LiveTvPinDialog(
     var key1HasFocus by remember { mutableStateOf(false) }
     var cancelHasFocus by remember { mutableStateOf(false) }
 
-    LaunchedEffect(isPaused, step) {
+    LaunchedEffect(isPaused, step, wrongPinFocusTick) {
         val target = if (isPaused) cancelFocus else keypadFocus[0]
         val isFocused: () -> Boolean = if (isPaused) {
             { cancelHasFocus }
@@ -274,6 +277,7 @@ fun LiveTvPinDialog(
                             is PinResult.Wrong -> {
                                 digits = ""
                                 error = PinDialogError.Wrong(result.remainingBeforePause)
+                                wrongPinFocusTick++
                             }
 
                             is PinResult.Paused -> applyPaused(result.untilEpochMs)
@@ -336,6 +340,7 @@ fun LiveTvPinDialog(
                             is PinResult.Wrong -> {
                                 digits = ""
                                 error = PinDialogError.Wrong(result.remainingBeforePause)
+                                wrongPinFocusTick++
                             }
 
                             is PinResult.Paused -> applyPaused(result.untilEpochMs)
@@ -380,6 +385,7 @@ fun LiveTvPinDialog(
                                 digits = ""
                                 step = PinDialogStep.CHANGE_CURRENT
                                 error = PinDialogError.Wrong(result.remainingBeforePause)
+                                wrongPinFocusTick++
                             }
 
                             is PinResult.Paused -> {
@@ -413,6 +419,7 @@ fun LiveTvPinDialog(
                             is PinResult.Wrong -> {
                                 digits = ""
                                 error = PinDialogError.Wrong(result.remainingBeforePause)
+                                wrongPinFocusTick++
                             }
 
                             is PinResult.Paused -> applyPaused(result.untilEpochMs)
@@ -477,7 +484,8 @@ fun LiveTvPinDialog(
     val okLabel = stringResource(R.string.livetv_pin_key_ok)
     val okCd = stringResource(R.string.livetv_pin_key_ok_cd)
     val cancelLabel = stringResource(R.string.livetv_pin_cancel)
-    val keypadEnabled = !isPaused && !isBusy
+    // Keep keypad focusable while busy (rule 5) so focus stays put on failure; disable only when paused.
+    val keypadEnabled = !isPaused
     val canConfirm = digits.length in LiveTvPin.MIN_PIN_LENGTH..LiveTvPin.MAX_PIN_LENGTH
 
     BackHandler(onBack = ::handleBack)
@@ -580,6 +588,7 @@ fun LiveTvPinDialog(
                                 PinKeypadButton(
                                     label = digitChar.toString(),
                                     enabled = keypadEnabled,
+                                    busy = isBusy,
                                     onClick = { appendDigit(digitChar) },
                                     modifier = Modifier
                                         .weight(1f)
@@ -611,6 +620,7 @@ fun LiveTvPinDialog(
                             icon = Icons.AutoMirrored.Outlined.Backspace,
                             iconContentDescription = backspaceCd,
                             enabled = keypadEnabled,
+                            busy = isBusy,
                             muted = digits.isEmpty(),
                             onClick = ::deleteLastDigit,
                             modifier = Modifier
@@ -625,6 +635,7 @@ fun LiveTvPinDialog(
                         PinKeypadButton(
                             label = "0",
                             enabled = keypadEnabled,
+                            busy = isBusy,
                             onClick = { appendDigit('0') },
                             modifier = Modifier
                                 .weight(1f)
@@ -640,6 +651,7 @@ fun LiveTvPinDialog(
                             label = okLabel,
                             accessibilityDescription = okCd,
                             enabled = keypadEnabled,
+                            busy = isBusy,
                             emphasized = canConfirm,
                             muted = !canConfirm,
                             onClick = ::submitPin,
@@ -657,11 +669,12 @@ fun LiveTvPinDialog(
 
                 LiveTvDialogButton(
                     label = cancelLabel,
-                    onClick = onDismiss,
+                    onClick = { if (!isBusy) onDismiss() },
                     style = LiveTvDialogActionStyle.Default,
-                    enabled = !isBusy,
                     modifier = Modifier
                         .padding(top = 14.dp)
+                        .alpha(if (isBusy) 0.4f else 1f)
+                        .then(if (isBusy) Modifier.semantics { disabled() } else Modifier)
                         .focusRequester(cancelFocus)
                         .onFocusChanged { cancelHasFocus = it.isFocused }
                         .focusProperties {
@@ -719,17 +732,19 @@ private fun PinKeypadButton(
     iconContentDescription: String? = null,
     accessibilityDescription: String? = null,
     enabled: Boolean = true,
+    busy: Boolean = false,
     emphasized: Boolean = false,
     muted: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val interactive = enabled && !busy
     val restContainer = when {
         emphasized -> LiveTvColors.SelectedRest
         else -> LiveTvColors.RowRest
     }
     val contentAlpha = when {
-        !enabled -> 0.35f
+        !interactive -> 0.35f
         isFocused -> 1f
         muted -> 0.52f
         else -> 1f
@@ -737,7 +752,7 @@ private fun PinKeypadButton(
     val foreground = (if (isFocused) LiveTvColors.DarkInk else LiveTvColors.Paper).copy(alpha = contentAlpha)
 
     Surface(
-        onClick = onClick,
+        onClick = { if (!busy) onClick() },
         enabled = enabled,
         interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(shape = KeypadShape),
@@ -759,7 +774,8 @@ private fun PinKeypadButton(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
         modifier = modifier
             .height(44.dp)
-            .alpha(if (enabled) 1f else 0.5f)
+            .alpha(if (interactive) 1f else 0.5f)
+            .then(if (busy) Modifier.semantics { disabled() } else Modifier)
             .then(
                 if (accessibilityDescription != null) {
                     Modifier.semantics { contentDescription = accessibilityDescription }

@@ -35,8 +35,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +65,7 @@ import app.grainwave.livetv.pro.ProPlan
 import app.grainwave.livetv.pro.ProStore
 import app.grainwave.livetv.pro.ProStoreState
 import app.grainwave.livetv.pro.PurchaseLaunchResult
+import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.ui.LiveTvColors
 import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
 import app.grainwave.livetv.tv.ui.LiveTvDialogButton
@@ -108,22 +109,85 @@ fun ProScreen(onDismiss: () -> Unit) {
     } else {
         emptyList()
     }
-    val canBuyOffers = readyOffers.isNotEmpty() && activity != null && !pending
-    val initialFocusKey = when {
-        canBuyOffers -> "offer_0"
-        showPurchaseUi -> "restore"
-        else -> "close"
+    val offersEnabled = activity != null && !pending
+    val offerKeys = if (showPurchaseUi && storeState is ProStoreState.Ready) {
+        readyOffers.map { "offer_${it.plan.name}" }
+    } else {
+        emptyList()
+    }
+    val enabledOfferKeys = if (offersEnabled) offerKeys else emptyList()
+    val canBuyOffers = enabledOfferKeys.isNotEmpty()
+    val availableKeys = buildList {
+        addAll(enabledOfferKeys)
+        if (showPurchaseUi) add("restore")
+        if (supportInfo == null) add("manage_subscription")
+        add("close")
     }
 
-    val initialFocus = remember { FocusRequester() }
-    var initialTargetHasFocus by remember { mutableStateOf(false) }
+    val controlRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    fun requesterFor(key: String): FocusRequester =
+        controlRequesters.getOrPut(key) { FocusRequester() }
 
-    LaunchedEffect(initialFocusKey) {
-        initialTargetHasFocus = false
-        repeat(12) {
-            withFrameNanos { }
-            if (initialTargetHasFocus) return@LaunchedEffect
-            runCatching { initialFocus.requestFocus() }
+    var focusedKey by remember { mutableStateOf<String?>(null) }
+    var lastFocusedKey by remember { mutableStateOf<String?>(null) }
+    var lastFocusedOfferIndex by remember { mutableStateOf(0) }
+    var hasPerformedInitialFocus by remember { mutableStateOf(false) }
+
+    val currentCanBuyOffers by rememberUpdatedState(canBuyOffers)
+    val currentShowPurchaseUi by rememberUpdatedState(showPurchaseUi)
+    val currentOfferKeys by rememberUpdatedState(enabledOfferKeys)
+    val currentAvailableKeys by rememberUpdatedState(availableKeys)
+
+    fun trackFocus(key: String, hasFocus: Boolean, offerIndex: Int? = null) {
+        if (hasFocus) {
+            focusedKey = key
+            lastFocusedKey = key
+            if (offerIndex != null) {
+                lastFocusedOfferIndex = offerIndex
+            }
+        } else if (focusedKey == key) {
+            focusedKey = null
+        }
+    }
+
+    // Move focus once when opening; async store updates never pull focus off a valid control.
+    LaunchedEffect(Unit) {
+        val target = when {
+            currentCanBuyOffers -> currentOfferKeys.first()
+            currentShowPurchaseUi -> "restore"
+            else -> "close"
+        }
+        val targetRequester = requesterFor(target)
+        val granted = requestFocusWhenAttached(
+            stopWhen = { focusedKey != null || target !in currentAvailableKeys },
+        ) { targetRequester }
+        if (!granted && focusedKey == null) {
+            lastFocusedKey = target
+        }
+        hasPerformedInitialFocus = true
+    }
+
+    // If the focused control disappears or is disabled, move focus to the nearest available one.
+    val trackedKey = focusedKey ?: lastFocusedKey
+    val isTrackedKeyValid = trackedKey == null ||
+        trackedKey.startsWith("feature_") ||
+        trackedKey in availableKeys
+
+    LaunchedEffect(hasPerformedInitialFocus, isTrackedKeyValid, trackedKey, availableKeys) {
+        if (!hasPerformedInitialFocus || isTrackedKeyValid) return@LaunchedEffect
+        val lostKey = trackedKey ?: return@LaunchedEffect
+        val target = nearestProControlKey(
+            lostKey = lostKey,
+            lostOfferIndex = lastFocusedOfferIndex,
+            availableKeys = availableKeys,
+            enabledOfferKeys = enabledOfferKeys,
+        ) ?: return@LaunchedEffect
+        val targetRequester = requesterFor(target)
+        val granted = requestFocusWhenAttached(
+            stopWhen = { focusedKey != null && focusedKey != lostKey },
+        ) { targetRequester }
+        if (granted) {
+            lastFocusedKey = target
         }
     }
 
@@ -216,10 +280,10 @@ fun ProScreen(onDismiss: () -> Unit) {
                                         items = readyOffers,
                                         key = { _, offer -> "offer_${offer.plan.name}" },
                                     ) { index, offer ->
-                                        val isInitial = initialFocusKey == "offer_0" && index == 0
+                                        val offerKey = "offer_${offer.plan.name}"
                                         ProTvOfferRow(
                                             offer = offer,
-                                            enabled = activity != null && !pending,
+                                            enabled = offersEnabled,
                                             onClick = {
                                                 val act = activity
                                                 if (act != null) {
@@ -231,13 +295,9 @@ fun ProScreen(onDismiss: () -> Unit) {
                                                     }
                                                 }
                                             },
-                                            modifier = if (isInitial) {
-                                                Modifier
-                                                    .focusRequester(initialFocus)
-                                                    .onFocusChanged { initialTargetHasFocus = it.hasFocus }
-                                            } else {
-                                                Modifier
-                                            },
+                                            modifier = Modifier
+                                                .focusRequester(requesterFor(offerKey))
+                                                .onFocusChanged { trackFocus(offerKey, it.hasFocus, offerIndex = index) },
                                         )
                                     }
                                 }
@@ -254,18 +314,13 @@ fun ProScreen(onDismiss: () -> Unit) {
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (showPurchaseUi) {
-                                val restoreIsInitial = initialFocusKey == "restore"
                                 LiveTvDialogButton(
                                     label = stringResource(R.string.livetv_pro_restore),
                                     onClick = { proStore.restorePurchases() },
                                     style = LiveTvDialogActionStyle.Default,
-                                    modifier = if (restoreIsInitial) {
-                                        Modifier
-                                            .focusRequester(initialFocus)
-                                            .onFocusChanged { initialTargetHasFocus = it.hasFocus }
-                                    } else {
-                                        Modifier
-                                    },
+                                    modifier = Modifier
+                                        .focusRequester(requesterFor("restore"))
+                                        .onFocusChanged { trackFocus("restore", it.hasFocus) },
                                 )
                             }
                             if (supportInfo == null) {
@@ -276,9 +331,11 @@ fun ProScreen(onDismiss: () -> Unit) {
                                             runCatching { uriHandler.openUri(MANAGE_SUBSCRIPTION_URL) }.isFailure
                                     },
                                     style = LiveTvDialogActionStyle.Default,
+                                    modifier = Modifier
+                                        .focusRequester(requesterFor("manage_subscription"))
+                                        .onFocusChanged { trackFocus("manage_subscription", it.hasFocus) },
                                 )
                             }
-                            val closeIsInitial = initialFocusKey == "close"
                             LiveTvDialogButton(
                                 label = stringResource(R.string.livetv_pro_close),
                                 onClick = onDismiss,
@@ -287,13 +344,9 @@ fun ProScreen(onDismiss: () -> Unit) {
                                 } else {
                                     LiveTvDialogActionStyle.Primary
                                 },
-                                modifier = if (closeIsInitial) {
-                                    Modifier
-                                        .focusRequester(initialFocus)
-                                        .onFocusChanged { initialTargetHasFocus = it.hasFocus }
-                                } else {
-                                    Modifier
-                                },
+                                modifier = Modifier
+                                    .focusRequester(requesterFor("close"))
+                                    .onFocusChanged { trackFocus("close", it.hasFocus) },
                             )
                         }
                     }
@@ -327,10 +380,12 @@ fun ProScreen(onDismiss: () -> Unit) {
                         items = ProFeature.entries,
                         key = { "feature_${it.name}" },
                     ) { feature ->
+                        val featureKey = "feature_${feature.name}"
                         ProTvFeatureRow(
                             title = stringResource(feature.titleRes),
                             description = stringResource(feature.descRes),
                             badge = if (feature.shipped) null else comingSoon,
+                            modifier = Modifier.onFocusChanged { trackFocus(featureKey, it.hasFocus) },
                         )
                     }
                 }
@@ -538,6 +593,19 @@ private fun ProTvFeatureRow(
             )
         }
     }
+}
+
+private fun nearestProControlKey(
+    lostKey: String,
+    lostOfferIndex: Int,
+    availableKeys: List<String>,
+    enabledOfferKeys: List<String>,
+): String? {
+    if (availableKeys.isEmpty()) return null
+    if (lostKey.startsWith("offer_") && enabledOfferKeys.isNotEmpty()) {
+        return enabledOfferKeys[lostOfferIndex.coerceIn(0, enabledOfferKeys.lastIndex)]
+    }
+    return availableKeys.first()
 }
 
 private const val MANAGE_SUBSCRIPTION_URL =
