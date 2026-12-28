@@ -238,7 +238,8 @@ object LiveTvBackOwnership {
     var screenOwnsBack: Boolean by mutableStateOf(false)
 
     /**
-     * True while Live TV is the shell's active route. Written by the shell seam and provided to
+     * True while Live TV is the shell's active route and none of the shell's own menus is open (those
+     * close first). Written by the shell seam and provided to
      * Live TV's screen-level [LiveTvBackHandler]s so a fading-out screen cannot handle Back for
      * the destination that replaced it. Defaults to true for standalone hosts without the shell.
      */

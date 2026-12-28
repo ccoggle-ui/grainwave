@@ -1255,10 +1255,11 @@ fun TvMainShell(
                 nestedNav.previousBackStackEntry != null
     }
     // GRAINWAVE-SEAM: live tv — a Live TV screen other than the guide owns Back; the shell steps aside on both paths.
-    val liveTvOwnsBack = app.grainwave.livetv.tv.LiveTvBackOwnership.ownsBack(onLiveTv = currentRoute == TvMainRoute.LiveTv.route)
+    val liveTvTakesBack = currentRoute == TvMainRoute.LiveTv.route && focusState.openPanel == null && !focusState.profileMenuOpen // GRAINWAVE-SEAM: live tv
+    val liveTvOwnsBack = app.grainwave.livetv.tv.LiveTvBackOwnership.ownsBack(onLiveTv = liveTvTakesBack)
     val hideTopBarForLiveTv = currentRoute == TvMainRoute.LiveTv.route &&
         app.grainwave.livetv.tv.LiveTvHostChrome.hideTopBar // GRAINWAVE-SEAM: live tv
-    androidx.compose.runtime.SideEffect { app.grainwave.livetv.tv.LiveTvBackOwnership.routeActive = currentRoute == TvMainRoute.LiveTv.route } // GRAINWAVE-SEAM: live tv
+    androidx.compose.runtime.SideEffect { app.grainwave.livetv.tv.LiveTvBackOwnership.routeActive = liveTvTakesBack } // GRAINWAVE-SEAM: live tv
     val liveTvBackDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     // NavHost installs its own predictive-back callback before composing the
     // active destination. Put the shell callback inside each destination so
