@@ -375,6 +375,12 @@ internal fun LiveTvGuideScreen(
                         traceLabel = "guideEmptyRetry",
                         stopWhen = { guideHasFocus || userNavigated || !currentFocusActive },
                     ) { emptyRetryFocus }
+                } else {
+                    // The grid takes focus from the tab once the channels are there.
+                    requestFocusWhenAttached(
+                        traceLabel = "guideLoadingTab",
+                        stopWhen = { guideHasFocus || userNavigated || !currentFocusActive },
+                    ) { tabFocusRequesters[LiveTvSection.Guide] }
                 }
             }
         }
@@ -407,7 +413,9 @@ internal fun LiveTvGuideScreen(
                 if (event.type == KeyEventType.KeyDown) {
                     onUserKeyPressed()
                 }
-                if (event.type == KeyEventType.KeyDown && event.key in GUIDE_DPAD_KEYS) {
+                // A new Back press leaves for the top bar, so the entry must not take focus back either.
+                val leaves = event.key == Key.Back && event.nativeKeyEvent.repeatCount == 0
+                if (event.type == KeyEventType.KeyDown && (event.key in GUIDE_DPAD_KEYS || leaves)) {
                     if (!userNavigated) liveRailTrace { "guide userNavigated=true" }
                     userNavigated = true
                 }

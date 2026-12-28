@@ -2,8 +2,11 @@
 // Structure follows JellyLive's ReminderBanner (owner-authored); written fresh for the Silo shell.
 package app.grainwave.livetv.tv.reminders
 
+import android.app.Dialog as AndroidDialog
 import android.content.Context
 import android.content.ContextWrapper
+import android.view.KeyEvent as AndroidKeyEvent
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -24,7 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,23 +36,26 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.tv.material3.Text
-import app.grainwave.livetv.tv.ui.LiveTvColors
-import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
-import app.grainwave.livetv.tv.ui.LiveTvDialogButton
-import app.grainwave.livetv.tv.ui.LiveTvDimens
-import app.grainwave.livetv.tv.ui.LiveTvType
 import app.grainwave.livetv.access.LiveTvProfileGate
 import app.grainwave.livetv.access.isAllowedNow
 import app.grainwave.livetv.hidden.HiddenChannelGate
@@ -59,11 +64,15 @@ import app.grainwave.livetv.reminders.ReminderEvent
 import app.grainwave.livetv.reminders.ReminderService
 import app.grainwave.livetv.repository.ChannelRepository
 import app.grainwave.livetv.sports.FollowReminderSync
-import app.grainwave.livetv.tv.LiveTvBackHandler
 import app.grainwave.livetv.tv.LiveTvLaunch
 import app.grainwave.livetv.tv.R
 import app.grainwave.livetv.tv.guide.requestFocusWhenAttached
 import app.grainwave.livetv.tv.rememberLiveTvEnabled
+import app.grainwave.livetv.tv.ui.LiveTvColors
+import app.grainwave.livetv.tv.ui.LiveTvDialogActionStyle
+import app.grainwave.livetv.tv.ui.LiveTvDialogButton
+import app.grainwave.livetv.tv.ui.LiveTvDimens
+import app.grainwave.livetv.tv.ui.LiveTvType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.koin.compose.koinInject
@@ -83,18 +92,6 @@ internal const val LIVE_REMINDER_BANNER_DISMISS_TAG: String = "live_reminder_ban
 private val SAFE_HORIZONTAL = LiveTvDimens.SafeArea
 private val SAFE_BOTTOM = 27.dp
 
-/** Above the shell's profile dropdown (zIndex 2) and the content layer. */
-private const val HOST_Z_INDEX: Float = 3f
-
-/**
- * Tracks whether the reminder banner holds focus so the host shell can route Back to it on
- * pre-API-36 remotes even when the underlying screen does not own Back.
- */
-object LiveReminderBannerFocus {
-    var hasFocus: Boolean by mutableStateOf(false)
-        internal set
-}
-
 /**
  * Hosts that are composed right now, oldest first. The Live TV root and the shell seam both place a
  * [LiveReminderBannerHost]; only the first one draws and collects events, so a reminder is never
@@ -103,22 +100,74 @@ object LiveReminderBannerFocus {
 private val composedHosts = mutableStateListOf<Any>()
 
 /**
+ * Whether the reminder banner dialog should be open. It may open only while the main window has
+ * focus (so it waits behind other dialogs); once open, it stays open despite the main window losing
+ * focus to the banner's own dialog window until the event is cleared.
+ */
+internal fun nextReminderBannerOpen(
+    currentlyOpen: Boolean,
+    hasEvent: Boolean,
+    mainWindowFocused: Boolean,
+): Boolean = when {
+    !hasEvent -> false
+    currentlyOpen -> true
+    else -> mainWindowFocused
+}
+
+/**
+ * Blocks stray OK/Back repeats and releases from a key press that began in the main window before
+ * the banner's dialog opened, letting through only presses whose initial down arrived here.
+ */
+internal class BannerOpeningKeyGuard {
+    private var confirmPressed = false
+    private var backPressed = false
+
+    fun shouldConsume(
+        isConfirm: Boolean,
+        isBack: Boolean,
+        isDown: Boolean,
+        repeatCount: Int,
+    ): Boolean = when {
+        isConfirm -> {
+            if (isDown && repeatCount == 0) confirmPressed = true
+            !confirmPressed
+        }
+        isBack -> {
+            if (isDown && repeatCount == 0) backPressed = true
+            !backPressed
+        }
+        else -> false
+    }
+}
+
+private fun Key.isBannerConfirmKey(): Boolean =
+    this == Key.DirectionCenter || this == Key.Enter || this == Key.NumPadEnter
+
+private fun Key.isBannerBackKey(): Boolean =
+    this == Key.Back || this == Key.Escape
+
+private fun isBannerConfirmKeyCode(keyCode: Int): Boolean =
+    keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
+        keyCode == AndroidKeyEvent.KEYCODE_ENTER ||
+        keyCode == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER
+
+private fun isBannerBackKeyCode(keyCode: Int): Boolean =
+    keyCode == AndroidKeyEvent.KEYCODE_BACK || keyCode == AndroidKeyEvent.KEYCODE_ESCAPE
+
+/**
  * The app-wide "starting now" overlay: one host, placed once in the shell and once in the Live TV
  * root (see [composedHosts]). It shows nothing, and does nothing, unless Live TV is enabled for the
  * account and the active profile is allowed to use it; a banner on screen goes as soon as it is not.
  *
- * While it draws, it also tells [ReminderService] the app is in front (so due reminders become
+ * While it runs, it also tells [ReminderService] the app is in front (so due reminders become
  * events instead of system notifications, and only while the activity is resumed) and starts
  * [FollowReminderSync], which turns followed teams' games into reminders.
  *
- * Fills its parent, so it must be a child of a `Box`; it takes no pointer input and no focus until a
- * banner is showing.
+ * The banner itself renders in its own focusable [Dialog] window so the main window keeps its exact
+ * Compose focus while the banner is up and gets it back as soon as the dialog closes.
  */
 @Composable
-fun LiveReminderBannerHost(
-    modifier: Modifier = Modifier,
-    restoreFocusRequester: FocusRequester? = null,
-) {
+fun LiveReminderBannerHost() {
     if (!rememberLiveTvEnabled()) return
     val token = remember { Any() }
     DisposableEffect(token) {
@@ -126,10 +175,7 @@ fun LiveReminderBannerHost(
         onDispose { composedHosts.remove(token) }
     }
     if (composedHosts.firstOrNull() === token) {
-        LiveReminderBannerOverlay(
-            modifier = modifier.fillMaxSize().zIndex(HOST_Z_INDEX),
-            restoreFocusRequester = restoreFocusRequester,
-        )
+        LiveReminderBannerOverlay()
     }
 }
 
@@ -141,10 +187,7 @@ internal fun watchReminder(event: ReminderEvent, gate: LiveTvProfileGate): Boole
     gate.isAllowedNow() && LiveTvLaunch.offer(event.deepLink)
 
 @Composable
-private fun LiveReminderBannerOverlay(
-    modifier: Modifier,
-    restoreFocusRequester: FocusRequester? = null,
-) {
+private fun LiveReminderBannerOverlay() {
     val reminders: ReminderService = koinInject()
     val channelRepository: ChannelRepository = koinInject()
     val followSync: FollowReminderSync = koinInject()
@@ -153,31 +196,15 @@ private fun LiveReminderBannerOverlay(
     val hiddenChannels: HiddenChannels = koinInject()
     val hiddenSnapshot by hiddenChannels.snapshot.collectAsState()
     val context = LocalContext.current
-    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    // Read the main window's focus outside the Dialog; inside Dialog it is the dialog's own.
+    val mainWindowFocused = LocalWindowInfo.current.isWindowFocused
     var current by remember { mutableStateOf<ReminderEvent?>(null) }
+    var bannerOpen by remember { mutableStateOf(false) }
     var channelName by remember { mutableStateOf<String?>(null) }
-    var savedContentFocus by remember { mutableStateOf(false) }
-    var bannerHasFocus by remember { mutableStateOf(false) }
-    var bannerArmed by remember { mutableStateOf(false) }
-    var restoreTick by remember { mutableStateOf<Any?>(null) }
-
-    fun clearBannerWithoutRestore() {
-        restoreTick = null
-        savedContentFocus = false
-        bannerHasFocus = false
-        bannerArmed = false
-        current = null
-    }
 
     fun dismissBanner() {
-        val shouldRestore = savedContentFocus && bannerHasFocus
-        savedContentFocus = false
-        bannerHasFocus = false
-        bannerArmed = false
+        bannerOpen = false
         current = null
-        if (shouldRestore && restoreFocusRequester != null) {
-            restoreTick = Any()
-        }
     }
 
     DisposableEffect(reminders, context) {
@@ -191,6 +218,7 @@ private fun LiveReminderBannerOverlay(
                     reminders.setForeground(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
                     // Another device may have added or removed a reminder while the app was away.
                     if (event == Lifecycle.Event.ON_RESUME) reminders.onAppResume()
+                    if (event == Lifecycle.Event.ON_STOP) dismissBanner()
                 }
             }
             reminders.setForeground(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
@@ -211,36 +239,12 @@ private fun LiveReminderBannerOverlay(
     }
 
     val event = current
-    val showing = event != null && windowFocused
-    LaunchedEffect(showing) {
-        if (showing) {
-            restoreTick = null
-            savedContentFocus = restoreFocusRequester?.let {
-                runCatching { it.saveFocusedChild() }.getOrDefault(false)
-            } ?: false
-            bannerArmed = true
-        } else {
-            bannerArmed = false
-        }
-    }
-    LaunchedEffect(restoreTick) {
-        val token = restoreTick ?: return@LaunchedEffect
-        val requester = restoreFocusRequester ?: run {
-            restoreTick = null
-            return@LaunchedEffect
-        }
-        // Wait for the banner to leave composition before handing focus back.
-        withFrameNanos { }
-        if (current == null && windowFocused) {
-            val restored = runCatching { requester.restoreFocusedChild() }.getOrDefault(false)
-            if (!restored) {
-                requestFocusWhenAttached(
-                    traceLabel = "reminderBannerRestore",
-                    stopWhen = { current != null || !windowFocused },
-                ) { requester }
-            }
-        }
-        if (restoreTick === token) restoreTick = null
+    LaunchedEffect(event != null, mainWindowFocused) {
+        bannerOpen = nextReminderBannerOpen(
+            currentlyOpen = bannerOpen,
+            hasEvent = event != null,
+            mainWindowFocused = mainWindowFocused,
+        )
     }
     LaunchedEffect(event, hiddenSnapshot) {
         if (event != null && !hiddenGate.allowsChannelId(event.channelId)) {
@@ -257,24 +261,55 @@ private fun LiveReminderBannerOverlay(
         }
     }
 
-    Box(modifier = modifier) {
-        if (event != null && showing && bannerArmed) {
-            LiveReminderBanner(
-                event = event,
-                channelName = channelName,
-                onWatch = {
-                    if (watchReminder(event, profileGate)) {
-                        clearBannerWithoutRestore()
-                    } else {
+    if (bannerOpen && event != null) {
+        val keyGuard = remember { BannerOpeningKeyGuard() }
+        Dialog(
+            onDismissRequest = ::dismissBanner,
+            properties = DialogProperties(
+                dismissOnBackPress = true,
+                dismissOnClickOutside = false,
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            val view = LocalView.current
+            DisposableEffect(view, keyGuard) {
+                val window = (view as? DialogWindowProvider)?.window
+                    ?: (view.parent as? DialogWindowProvider)?.window
+                window?.setDimAmount(0f)
+                window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                window?.setWindowAnimations(0)
+                val dialog = window?.callback as? AndroidDialog
+                dialog?.setOnKeyListener { _, keyCode, nativeEvent ->
+                    keyGuard.shouldConsume(
+                        isConfirm = isBannerConfirmKeyCode(keyCode),
+                        isBack = isBannerBackKeyCode(keyCode),
+                        isDown = nativeEvent.action == AndroidKeyEvent.ACTION_DOWN,
+                        repeatCount = nativeEvent.repeatCount,
+                    )
+                }
+                onDispose { dialog?.setOnKeyListener(null) }
+            }
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                LiveReminderBanner(
+                    event = event,
+                    channelName = channelName,
+                    onWatch = {
+                        watchReminder(event, profileGate)
                         dismissBanner()
-                    }
-                },
-                onDismiss = ::dismissBanner,
-                onFocusChanged = { bannerHasFocus = it },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = SAFE_HORIZONTAL, end = SAFE_HORIZONTAL, bottom = SAFE_BOTTOM),
-            )
+                    },
+                    onDismiss = ::dismissBanner,
+                    keyGuard = keyGuard,
+                    modifier = Modifier.padding(
+                        start = SAFE_HORIZONTAL,
+                        end = SAFE_HORIZONTAL,
+                        bottom = SAFE_BOTTOM,
+                    ),
+                )
+            }
         }
     }
 }
@@ -283,9 +318,8 @@ private fun LiveReminderBannerOverlay(
  * "Starting now: <title> on <channel>" with Watch and Dismiss.
  *
  * The card itself takes no focus; Watch takes it once when the banner appears, so OK tunes and Right
- * reaches Dismiss. Back dismisses while the banner holds focus and is otherwise left to the screens
- * underneath. [channelName] is null until the channel catalog answers, and the line then omits the
- * channel. The banner dismisses itself after [LIVE_REMINDER_BANNER_TIMEOUT_MS].
+ * reaches Dismiss. [channelName] is null until the channel catalog answers, and the line then omits
+ * the channel. The banner dismisses itself after [LIVE_REMINDER_BANNER_TIMEOUT_MS].
  */
 @Composable
 internal fun LiveReminderBanner(
@@ -294,27 +328,20 @@ internal fun LiveReminderBanner(
     onWatch: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    onFocusChanged: (Boolean) -> Unit = {},
+    keyGuard: BannerOpeningKeyGuard = remember { BannerOpeningKeyGuard() },
 ) {
     val watchFocus = remember { FocusRequester() }
     val dismissFocus = remember { FocusRequester() }
-    var hasFocus by remember { mutableStateOf(false) }
+    var watchFocused by remember { mutableStateOf(false) }
+    val keyPresses = remember { IntArray(1) }
     val currentOnDismiss by rememberUpdatedState(onDismiss)
-
-    LiveTvBackHandler(enabled = hasFocus, reattachKey = event, onBack = { currentOnDismiss() })
-
-    DisposableEffect(Unit) {
-        onDispose {
-            LiveReminderBannerFocus.hasFocus = false
-            onFocusChanged(false)
-        }
-    }
 
     // Keyed on Unit so a replacement reminder does not yank focus from Dismiss back to Watch.
     LaunchedEffect(Unit) {
+        val pressesAtStart = keyPresses[0]
         requestFocusWhenAttached(
             traceLabel = "reminderBannerWatch",
-            stopWhen = { hasFocus },
+            stopWhen = { watchFocused || keyPresses[0] != pressesAtStart },
         ) { watchFocus }
     }
     LaunchedEffect(event) {
@@ -332,12 +359,24 @@ internal fun LiveReminderBanner(
             .clip(shape)
             .background(LiveTvColors.DialogCard, shape)
             .border(1.dp, LiveTvColors.PanelStroke, shape)
-            .focusGroup()
-            .onFocusChanged {
-                hasFocus = it.hasFocus
-                LiveReminderBannerFocus.hasFocus = it.hasFocus
-                onFocusChanged(it.hasFocus)
+            .onPreviewKeyEvent { keyEvent ->
+                val isConfirm = keyEvent.key.isBannerConfirmKey()
+                val isBack = keyEvent.key.isBannerBackKey()
+                if (keyGuard.shouldConsume(
+                        isConfirm = isConfirm,
+                        isBack = isBack,
+                        isDown = keyEvent.type == KeyEventType.KeyDown,
+                        repeatCount = keyEvent.nativeKeyEvent.repeatCount,
+                    )
+                ) {
+                    return@onPreviewKeyEvent true
+                }
+                if (!isConfirm && !isBack && keyEvent.type == KeyEventType.KeyDown) {
+                    keyPresses[0]++
+                }
+                false
             }
+            .focusGroup()
             .padding(horizontal = 20.dp, vertical = 14.dp)
             .testTag(LIVE_REMINDER_BANNER_TAG),
     ) {
@@ -362,6 +401,7 @@ internal fun LiveReminderBanner(
             style = LiveTvDialogActionStyle.Primary,
             modifier = Modifier
                 .focusRequester(watchFocus)
+                .onFocusChanged { watchFocused = it.isFocused }
                 .focusProperties {
                     up = FocusRequester.Cancel
                     down = FocusRequester.Cancel

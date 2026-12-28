@@ -1254,7 +1254,7 @@ fun TvMainShell(
                 ) ||
                 nestedNav.previousBackStackEntry != null
     }
-    // GRAINWAVE-SEAM: live tv — a Live TV screen other than the guide, or a focused reminder banner, owns Back; the shell steps aside on both paths.
+    // GRAINWAVE-SEAM: live tv — a Live TV screen other than the guide owns Back; the shell steps aside on both paths.
     val liveTvOwnsBack = app.grainwave.livetv.tv.LiveTvBackOwnership.ownsBack(onLiveTv = currentRoute == TvMainRoute.LiveTv.route)
     val hideTopBarForLiveTv = currentRoute == TvMainRoute.LiveTv.route &&
         app.grainwave.livetv.tv.LiveTvHostChrome.hideTopBar // GRAINWAVE-SEAM: live tv
@@ -1994,14 +1994,7 @@ fun TvMainShell(
                     .zIndex(2f),
             )
         }
-        app.grainwave.livetv.tv.reminders.ReminderBannerMenuFocusReturn( // GRAINWAVE-SEAM: live tv
-            menuFocused = focusState.isMenuFocused,
-            canReturn = { !contentHasFocus && !focusState.isMenuFocused && !hideTopBarForLiveTv },
-            onReturn = { focusState.requestMenuFocus(target = selectedMenuFocusTarget, suppressDwellPreview = true) },
-        )
-        app.grainwave.livetv.tv.reminders.LiveReminderBannerHost(
-            restoreFocusRequester = contentFocusRequester,
-        ) // GRAINWAVE-SEAM: reminder banner
+        app.grainwave.livetv.tv.reminders.LiveReminderBannerHost() // GRAINWAVE-SEAM: reminder banner
     }
 }
 
